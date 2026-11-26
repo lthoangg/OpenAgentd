@@ -87,6 +87,77 @@ function page(path = '/cart') {
 }
 
 describe('SitePage', () => {
+  it('shows a download, tells the agent where it went, and reveals only on request', async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    await p.open(`${ORIGIN}/keys`, null)
+    await settle()
+    emit(viewId, { kind: 'download-started', name: 'AuthKey_A.p8', path: '/Users/me/Downloads/AuthKey_A.p8' })
+    await settle()
+    expect(p.getState().download).toEqual({ name: 'AuthKey_A.p8', path: '/Users/me/Downloads/AuthKey_A.p8', status: 'downloading' })
+    expect(p.getState().loading).toBe(false)
+    emit(viewId, { kind: 'download-finished', name: 'AuthKey_A.p8', path: '/Users/me/Downloads/AuthKey_A.p8', ok: true, size: 257 })
+    await settle()
+    expect(p.getState().download).toEqual({ name: 'AuthKey_A.p8', path: '/Users/me/Downloads/AuthKey_A.p8', status: 'saved', size: 257 })
+    const lines = consoles.flat() as { level: string; message: string }[]
+    expect(lines.at(-1)?.message).toContain('Downloaded AuthKey_A.p8 to /Users/me/Downloads/AuthKey_A.p8 (257 B)')
+    expect(lines.at(-1)?.level).toBe('info')
+    expect(calls('browser_view_reveal_download')).toEqual([])
+    await p.revealDownload()
+    expect(calls('browser_view_reveal_download')).toEqual([{ id: viewId, path: '/Users/me/Downloads/AuthKey_A.p8' }])
+    p.dismissDownload()
+    expect(p.getState().download).toBeNull()
+    release()
+  })
+
+  it('says a download failed, as an error the agent sees', async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    await p.open(`${ORIGIN}/keys`, null)
+    await settle()
+    emit(viewId, { kind: 'download-started', name: 'big.zip', path: '/d/big.zip' })
+    emit(viewId, { kind: 'download-finished', name: '', path: '', ok: false })
+    await settle()
+    expect(p.getState().download).toEqual({ name: 'big.zip', path: '/d/big.zip', status: 'failed', size: undefined })
+    const lines = consoles.flat() as { level: string; message: string }[]
+    expect(lines.at(-1)).toMatchObject({ level: 'error' })
+    release()
+  })
+
+  it('opens a link of another app only when the user says so', async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    await p.open(`${ORIGIN}/`, null)
+    await settle()
+    emit(viewId, { kind: 'app-link', url: 'mailto:help@shop.example' })
+    await settle()
+    expect(p.getState().appLink).toBe('mailto:help@shop.example')
+    expect(calls('browser_view_open_app_link')).toEqual([])
+    await p.openAppLink()
+    expect(calls('browser_view_open_app_link')).toEqual([{ id: viewId, url: 'mailto:help@shop.example' }])
+    expect(p.getState().appLink).toBeNull()
+    emit(viewId, { kind: 'app-link', url: 'vscode://file/x' })
+    await settle()
+    p.dismissAppLink()
+    expect(p.getState().appLink).toBeNull()
+    expect(calls('browser_view_open_app_link')).toHaveLength(1)
+    release()
+  })
+
+  it("records the page's dialogs and their answers in the console", async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    await p.open(`${ORIGIN}/`, null)
+    await settle()
+    emit(viewId, { kind: 'dialog', dialog: 'confirm', message: 'Revoke key?', answer: 'OK', shown: true })
+    emit(viewId, { kind: 'dialog', dialog: 'prompt', message: 'Name?', answer: null, shown: false })
+    await settle()
+    const lines = (consoles.flat() as { level: string; message: string }[]).map((l) => l.message)
+    expect(lines).toContain('[OpenAgentd] The page showed confirm("Revoke key?"), answered: OK.')
+    expect(lines).toContain('[OpenAgentd] The page showed prompt("Name?"), answered automatically because the page was out of sight: Cancel.')
+    release()
+  })
+
   it('is one page per workspace and site, and none for a local server', () => {
     const { p, workspace } = page()
     expect(sitePage(workspace, `${ORIGIN}/other`)).toBe(p)

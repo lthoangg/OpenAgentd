@@ -32,7 +32,13 @@ describe('browser view', () => {
     expect(parseBrowserViewEvent({ id: 'v', kind: 'blocked', url: 'file:///etc/passwd' })).toEqual({ id: 'v', kind: 'blocked', url: 'file:///etc/passwd' })
     expect(parseBrowserViewEvent({ id: 'v', kind: 'url', url: '', loading: false })).toEqual({ id: 'v', kind: 'url', url: '', loading: false })
     expect(parseBrowserViewEvent({ id: 'v', kind: 'url', url: 'https://example.com/', loading: 'no' })).toEqual({ id: 'v', kind: 'url', url: 'https://example.com/' })
-    for (const bad of [null, 'x', {}, { kind: 'load', phase: 'finished' }, { id: 'v', kind: 'load', phase: 'half' }, { id: 'v', kind: 'title' }, { id: 'v', kind: 'page', messages: 'no' }, { id: 'v', kind: 'eval' }]) {
+    expect(parseBrowserViewEvent({ id: 'v', kind: 'download-started', name: 'a.p8', path: '/d/a.p8' })).toEqual({ id: 'v', kind: 'download-started', name: 'a.p8', path: '/d/a.p8' })
+    expect(parseBrowserViewEvent({ id: 'v', kind: 'download-finished', name: 'a.p8', path: '/d/a.p8', ok: true, size: 3 })).toEqual({ id: 'v', kind: 'download-finished', name: 'a.p8', path: '/d/a.p8', ok: true, size: 3 })
+    expect(parseBrowserViewEvent({ id: 'v', kind: 'download-finished', name: 'a', path: '', ok: 'yes' })).toEqual({ id: 'v', kind: 'download-finished', name: 'a', path: '', ok: false })
+    expect(parseBrowserViewEvent({ id: 'v', kind: 'download-refused', url: 'https://e.com/x' })).toEqual({ id: 'v', kind: 'download-refused', url: 'https://e.com/x' })
+    expect(parseBrowserViewEvent({ id: 'v', kind: 'app-link', url: 'mailto:a@b.c' })).toEqual({ id: 'v', kind: 'app-link', url: 'mailto:a@b.c' })
+    expect(parseBrowserViewEvent({ id: 'v', kind: 'dialog', dialog: 'confirm', message: 'Sure?', answer: 'OK', shown: true })).toEqual({ id: 'v', kind: 'dialog', dialog: 'confirm', message: 'Sure?', answer: 'OK', shown: true })
+    for (const bad of [null, 'x', {}, { kind: 'load', phase: 'finished' }, { id: 'v', kind: 'load', phase: 'half' }, { id: 'v', kind: 'title' }, { id: 'v', kind: 'page', messages: 'no' }, { id: 'v', kind: 'eval' }, { id: 'v', kind: 'download-started', name: 'a' }, { id: 'v', kind: 'app-link' }, { id: 'v', kind: 'dialog', dialog: 'print' }]) {
       expect(parseBrowserViewEvent(bad)).toBeNull()
     }
   })

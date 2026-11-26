@@ -37,8 +37,10 @@ import {
   closeBrowserView,
   dockBrowserView,
   onBrowserViewEvent,
+  openBrowserAppLink,
   openBrowserView,
   publicUrl,
+  revealBrowserDownload,
   runInBrowserView,
   setBrowserViewFrame,
 } from '@/lib/browser-view'
@@ -64,6 +66,28 @@ const REPEAT_OPEN_MS = 2000
 /** The server's command that sends a loaded page to another address of its site. */
 const GOTO_ACTION = 'goto'
 
+/** The latest download of a page, for the Browser tab's bar. */
+export interface SiteDownload {
+  name: string
+  /** Where the file is saved, on this computer. */
+  path: string
+  status: 'downloading' | 'saved' | 'failed'
+  size?: number
+}
+
+/** `1234` → "1.2 KB". */
+export function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`
+  const units = ['KB', 'MB', 'GB']
+  let value = size / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`
+}
+
 export interface SitePageState {
   /** Where the page is. */
   url: string
@@ -75,6 +99,10 @@ export interface SitePageState {
   error: string | null
   /** Something the page tried that Preview does not do (a download, a refused address). */
   notice: string | null
+  /** The latest download, until dismissed. */
+  download: SiteDownload | null
+  /** A link of another app the page asked to open, until the user opens or dismisses it. */
+  appLink: string | null
   /** The agent's latest command in this page, shown briefly. */
   agentAction: string | null
   console: PreviewConsoleEntry[]
@@ -131,7 +159,7 @@ export class SitePage {
     this.workspace = workspace
     this.origin = origin
     this.viewId = browserViewId(workspace, origin)
-    this.state = { url: startUrl, title: '', loading: false, ready: false, error: null, notice: null, agentAction: null, console: [], previewId: null }
+    this.state = { url: startUrl, title: '', loading: false, ready: false, error: null, notice: null, download: null, appLink: null, agentAction: null, console: [], previewId: null }
   }
 
   getState = (): SitePageState => this.state
@@ -248,6 +276,49 @@ export class SitePage {
 
   clearConsole(): void {
     this.set({ console: [] })
+  }
+
+  /** Show the latest download in Finder. */
+  async revealDownload(): Promise<void> {
+    const download = this.state.download
+    if (!download || download.status !== 'saved') return
+    try {
+      await revealBrowserDownload(this.viewId, download.path)
+    } catch (err) {
+      this.set({ notice: reason(err) })
+    }
+  }
+
+  dismissDownload(): void {
+    this.set({ download: null })
+  }
+
+  /** Open the link of another app the page asked for: the user clicked Open. */
+  async openAppLink(): Promise<void> {
+    const link = this.state.appLink
+    if (!link) return
+    this.set({ appLink: null })
+    try {
+      await openBrowserAppLink(this.viewId, link)
+    } catch (err) {
+      this.set({ notice: reason(err) })
+    }
+  }
+
+  dismissAppLink(): void {
+    this.set({ appLink: null })
+  }
+
+  /**
+   * Add a line of OpenAgentd's own to the page's console, and pass it to the
+   * server, where the agent reads it with `browser logs`.
+   */
+  private note(level: PreviewConsoleEntry['level'], message: string): void {
+    const parsed = publicUrl(this.state.url)
+    const entry: PreviewConsoleEntry = { level, message: `[OpenAgentd] ${message}`, url: parsed ? `${parsed.pathname}${parsed.search}` : '/', ts: Date.now() }
+    this.set({ console: [...this.state.console, entry].slice(-MAX_CONSOLE_ENTRIES) })
+    const previewId = this.state.previewId
+    if (previewId) void sendSiteConsole(previewId, [entry]).catch(() => {})
   }
 
   // ── The link to the server ───────────────────────────────────────────────
@@ -374,10 +445,37 @@ export class SitePage {
         this.answered()
         this.set({ notice: `This page tried to open ${event.url.slice(0, 120)}, which the Browser tab does not open.` })
         break
-      case 'download':
+      case 'download-refused':
         this.answered()
-        this.set({ loading: false, notice: 'Downloads are not available in the Browser tab yet. Use Open in your browser to download this file.' })
+        this.set({ loading: false, notice: 'This site started too many downloads in a minute, so this one was refused. Try again in a minute.' })
+        this.note('warn', `A download of ${event.url.slice(0, 200)} was refused: too many downloads in a minute.`)
         break
+      case 'download-started':
+        this.answered()
+        this.set({ loading: false, download: { name: event.name, path: event.path, status: 'downloading' } })
+        this.note('info', `Downloading ${event.name} to ${event.path} …`)
+        break
+      case 'download-finished': {
+        const name = event.name || this.state.download?.name || 'the file'
+        const path = event.path || this.state.download?.path || ''
+        this.set({ download: { name, path, status: event.ok ? 'saved' : 'failed', size: event.size } })
+        if (event.ok) {
+          const size = event.size !== undefined ? ` (${formatBytes(event.size)})` : ''
+          this.note('info', `Downloaded ${name} to ${path}${size}. The file is on the computer running the OpenAgentd app.`)
+        } else this.note('error', `The download of ${name} failed; nothing was saved.`)
+        break
+      }
+      case 'app-link':
+        this.answered()
+        this.set({ appLink: event.url })
+        this.note('info', `The page asked to open ${event.url.slice(0, 200)} in another app. Only the user can open it, from the bar in the Browser tab.`)
+        break
+      case 'dialog': {
+        const answer = event.dialog === 'confirm' ? (event.answer === 'OK' ? 'OK' : 'Cancel') : event.dialog === 'prompt' ? (event.answer === null ? 'Cancel' : JSON.stringify(event.answer)) : 'OK'
+        const how = event.shown ? 'answered' : 'answered automatically because the page was out of sight'
+        this.note(event.shown ? 'info' : 'warn', `The page showed ${event.dialog}(${JSON.stringify(event.message.slice(0, 300))}), ${how}: ${answer}.`)
+        break
+      }
       case 'page':
         this.noteUrl(event.url)
         for (const data of event.messages) this.onPageData(data)

@@ -52,7 +52,16 @@ export type BrowserViewEvent =
   | { id: string; kind: 'title'; title: string }
   /** A navigation or a new window the view refused. */
   | { id: string; kind: 'blocked'; url: string }
-  | { id: string; kind: 'download'; url: string }
+  /** A download the view refused (too many in a short time). */
+  | { id: string; kind: 'download-refused'; url: string }
+  /** A download started, saved by the engine at `path` (in the Downloads folder). */
+  | { id: string; kind: 'download-started'; name: string; path: string }
+  /** A download ended; `size` (bytes) when it was saved. */
+  | { id: string; kind: 'download-finished'; name: string; path: string; ok: boolean; size?: number }
+  /** The page asked to open a link of another app (`mailto:`, `vscode://`…); only the user opens it. */
+  | { id: string; kind: 'app-link'; url: string }
+  /** The page showed `alert`, `confirm` or `prompt`; `answer` is what it got back. `shown` is false when the view was out of sight and it was answered for the user. */
+  | { id: string; kind: 'dialog'; dialog: 'alert' | 'confirm' | 'prompt'; message: string; answer: string | null; shown: boolean }
   /**
    * Where the view is now: its address changed (a navigation, or the page's
    * own history calls), or it started or stopped loading. `url` is empty when
@@ -159,6 +168,16 @@ export function clearBrowserProfile(): Promise<void> {
   return enqueue(() => invoke('browser_profile_clear'))
 }
 
+/** Show a file the view downloaded in Finder. Rejects for a file it did not download. */
+export function revealBrowserDownload(id: string, path: string): Promise<void> {
+  return invoke('browser_view_reveal_download', { id, path })
+}
+
+/** Open the link of another app the view's page asked to open last (on the user's click). */
+export function openBrowserAppLink(id: string, url: string): Promise<void> {
+  return invoke('browser_view_open_app_link', { id, url })
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -175,8 +194,26 @@ export function parseBrowserViewEvent(payload: unknown): BrowserViewEvent | null
       return typeof payload.title === 'string' ? { id, kind: 'title', title: payload.title.slice(0, 300) } : null
     case 'blocked':
       return { id, kind: 'blocked', url }
-    case 'download':
-      return { id, kind: 'download', url }
+    case 'download-refused':
+      return { id, kind: 'download-refused', url }
+    case 'download-started':
+    case 'download-finished': {
+      if (typeof payload.name !== 'string' || typeof payload.path !== 'string') return null
+      const name = payload.name.slice(0, 300)
+      const path = payload.path.slice(0, 4096)
+      if (payload.kind === 'download-started') return { id, kind: 'download-started', name, path }
+      const size = typeof payload.size === 'number' && Number.isFinite(payload.size) ? payload.size : undefined
+      return { id, kind: 'download-finished', name, path, ok: payload.ok === true, ...(size !== undefined ? { size } : {}) }
+    }
+    case 'app-link':
+      return url ? { id, kind: 'app-link', url } : null
+    case 'dialog': {
+      const dialog = payload.dialog
+      if (dialog !== 'alert' && dialog !== 'confirm' && dialog !== 'prompt') return null
+      const message = typeof payload.message === 'string' ? payload.message.slice(0, 1000) : ''
+      const answer = typeof payload.answer === 'string' ? payload.answer.slice(0, 1000) : null
+      return { id, kind: 'dialog', dialog, message, answer, shown: payload.shown === true }
+    }
     case 'url':
       return typeof payload.loading === 'boolean' ? { id, kind: 'url', url, loading: payload.loading } : { id, kind: 'url', url }
     case 'page':

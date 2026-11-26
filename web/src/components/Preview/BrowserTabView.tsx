@@ -16,7 +16,7 @@
  * local page, with the composer in the tab's flow instead of over the page.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, MousePointerClick, RefreshCw, RotateCw, Smartphone, SquareTerminal } from 'lucide-react'
+import { AppWindow, ArrowLeft, ArrowRight, Bot, Download, ExternalLink, Globe, MousePointerClick, RefreshCw, RotateCw, Smartphone, SquareTerminal, X } from 'lucide-react'
 import { type PreviewTarget, addRecentPreviewUrl, recentPreviewUrls } from '@/api/preview'
 import { Button } from '@/components/ui/button'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
@@ -37,7 +37,7 @@ import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, feedbac
 import { PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { PreviewConsole } from './PreviewConsole'
 import type { ElementDescriptor, InspectMode } from './preview-protocol'
-import { sitePage, useSitePageState } from './site-pages'
+import { type SiteDownload, formatBytes, sitePage, useSitePageState } from './site-pages'
 import { SiteAccessPicker, SiteMenu } from './SiteTools'
 import { ToolbarButton } from './ToolbarButton'
 import { useElementSize } from './use-element-size'
@@ -425,6 +425,28 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
           <p className="min-w-0 flex-1 break-words">{message}</p>
         </div>
       )}
+      {state.download && (
+        <DownloadBar
+          download={state.download}
+          revealLabel={os === 'macos' ? 'Show in Finder' : 'Show in folder'}
+          onReveal={() => void page.revealDownload()}
+          onDismiss={() => page.dismissDownload()}
+        />
+      )}
+      {state.appLink && (
+        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-key) px-3 py-1.5 text-meta text-(--color-text-muted)">
+          <AppWindow size={14} aria-hidden="true" className="shrink-0" />
+          <p className="min-w-0 flex-1 truncate" title={state.appLink}>
+            {host || 'This page'} wants to open <span className="font-medium text-(--color-text)">{state.appLink}</span> in another app.
+          </p>
+          <Button type="button" size="xs" variant="primary" className="shrink-0" onClick={() => void page.openAppLink()}>
+            Open
+          </Button>
+          <Button type="button" size="xs" variant="default" className="shrink-0" onClick={() => page.dismissAppLink()}>
+            Dismiss
+          </Button>
+        </div>
+      )}
       {/* The native view covers this while it shows; what is seen here is the moment it is hidden. */}
       <div ref={stageRef} data-browser-stage={page.viewId} className="min-h-0 flex-1 overflow-hidden bg-(--bg-sidebar)">
         {size && (
@@ -450,6 +472,38 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
           onSend={sendComments}
           onShow={(n) => page.dock({ type: 'show-pin', n })}
         />
+      )}
+    </div>
+  )
+}
+
+/** The page's latest download: under way, saved (with Show in Finder), or failed. */
+function DownloadBar({ download, revealLabel, onReveal, onDismiss }: { download: SiteDownload; revealLabel: string; onReveal: () => void; onDismiss: () => void }) {
+  const failed = download.status === 'failed'
+  const name = <span className="font-medium text-(--color-text)">{download.name}</span>
+  return (
+    <div
+      role={failed ? 'alert' : 'status'}
+      className={cn(
+        'flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-meta',
+        failed ? 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)' : 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-muted)',
+      )}
+    >
+      <Download size={14} aria-hidden="true" className={cn('shrink-0', download.status === 'downloading' && 'animate-pulse')} />
+      <p className="min-w-0 flex-1 truncate" title={download.path}>
+        {download.status === 'downloading' && <>Downloading {name}…</>}
+        {download.status === 'saved' && <>Downloaded {name} to Downloads{download.size !== undefined ? ` · ${formatBytes(download.size)}` : ''}</>}
+        {failed && <>Couldn&apos;t download {name}. Nothing was saved.</>}
+      </p>
+      {download.status === 'saved' && (
+        <Button type="button" size="xs" variant="default" className="shrink-0" onClick={onReveal}>
+          {revealLabel}
+        </Button>
+      )}
+      {download.status !== 'downloading' && (
+        <Button type="button" size="icon-xs" variant="ghost" className="shrink-0" aria-label="Dismiss" onClick={onDismiss}>
+          <X size={12} aria-hidden="true" />
+        </Button>
       )}
     </div>
   )

@@ -19,15 +19,25 @@
 //! [`collect`] asks for it a few times a second. Everything read back from
 //! a page is data a site chose, never an instruction.
 
-use std::collections::HashMap;
+pub mod app_links;
+pub mod downloads;
+mod popup;
+pub mod profile;
+
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::{Host, Url};
+
+use app_links::refuse;
+use downloads::downloads;
+use popup::build_popup;
 
 /// Labels of browser windows start with this; see [`is_browser_window`].
 pub const BROWSER_WINDOW_PREFIX: &str = "browser/";
@@ -108,12 +118,35 @@ struct View {
 
 /// The open views, by window label.
 #[derive(Default)]
-pub struct BrowserViews(Mutex<HashMap<String, View>>);
+pub struct BrowserViews(Mutex<HashMap<String, View>>, Mutex<HashMap<String, Records>>);
 
 impl BrowserViews {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, View>> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
+
+    fn records(&self) -> std::sync::MutexGuard<'_, HashMap<String, Records>> {
+        self.1.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// What a view did that a later command checks against: its downloads, and
+/// the last link to another app it asked to open. Kept by view label; a
+/// view's pop-ups share their view's records.
+#[derive(Default)]
+struct Records {
+    /// Downloads under way, with where each is saved (macOS does not say
+    /// where when one finishes).
+    pending: Vec<(String, PathBuf)>,
+    /// Files the view saved: the only ones Show in Finder reveals.
+    saved: VecDeque<PathBuf>,
+    /// When the latest downloads started.
+    recent: VecDeque<Instant>,
+    /// The link to another app the page asked to open last; opened only by
+    /// the user's click.
+    app_link: Option<String>,
+    /// Pop-ups opened so far, for their labels.
+    popups: u32,
 }
 
 /// What happened in a view, for the app window that owns it.
@@ -125,8 +158,26 @@ pub enum ViewEvent {
     Title { title: String },
     /// A navigation the view refused ([`navigation_allowed`]).
     Blocked { url: String },
-    /// A download the view did not start.
-    Download { url: String },
+    /// A download the view refused (too many in a short time).
+    DownloadRefused { url: String },
+    /// A download started; `path` is where it is saved.
+    DownloadStarted { name: String, path: String },
+    /// A download ended, saved or not.
+    DownloadFinished {
+        name: String,
+        path: String,
+        ok: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        size: Option<u64>,
+    },
+    /// The page asked to open a link of another app
+    /// ([`app_links::is_app_link`]): the user may open it with
+    /// `browser_view_open_app_link`.
+    AppLink { url: String },
+    /// The page showed `alert`, `confirm` or `prompt` and got `answer`
+    /// ("OK"/"Cancel" for confirm, the text or nothing for prompt). `shown`
+    /// is false when the view was out of sight and the default was given.
+    Dialog { dialog: &'static str, message: String, answer: Option<String>, shown: bool },
     /// Where the view is now: its address changed (a navigation, or the
     /// page's own history calls) or it started or stopped loading. `url` is
     /// empty when no page could be loaded; `loading` is absent where the
@@ -169,6 +220,27 @@ fn view_label(owner: &str, id: &str) -> Result<String, String> {
         return Err("id: use up to 64 letters, digits, '-' or '_'".to_string());
     }
     Ok(format!("{BROWSER_WINDOW_PREFIX}{owner}/{id}"))
+}
+
+/// The app window and view id of a browser window label: a view's
+/// (`browser/<owner>/<id>`) or one of its pop-ups' (`…/<id>/popup-<n>`).
+fn owner_and_id(label: &str) -> Option<(&str, &str)> {
+    let rest = label.strip_prefix(BROWSER_WINDOW_PREFIX)?;
+    let (owner, rest) = rest.split_once('/')?;
+    let id = rest.split('/').next().filter(|id| !id.is_empty())?;
+    Some((owner, id))
+}
+
+/// Is `label` a pop-up's window ([`build_popup`])?
+pub fn is_popup_window(label: &str) -> bool {
+    owner_and_id(label).is_some() && label.matches('/').count() > 2
+}
+
+/// Tell the app window of browser window `label` that its page showed a dialog.
+pub fn report_dialog(app: &AppHandle, label: &str, dialog: &'static str, message: String, answer: Option<String>, shown: bool) {
+    if let Some((owner, id)) = owner_and_id(label) {
+        Reporter { app: app.clone(), owner: owner.to_string(), id: id.to_string() }.send(ViewEvent::Dialog { dialog, message, answer, shown });
+    }
 }
 
 fn is_this_computer(host: &Host<&str>) -> bool {
@@ -457,7 +529,23 @@ fn app_window(window: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+/// The navigation guard of view `label` and its pop-ups.
+fn guard(app: &AppHandle, label: &str, reporter: &Reporter) -> impl Fn(&Url) -> bool + Send + 'static {
+    let (app, label, reporter) = (app.clone(), label.to_string(), reporter.clone());
+    move |url| {
+        let allowed = navigation_allowed(url);
+        if !allowed {
+            refuse(&app, &label, &reporter, url);
+        }
+        allowed
+    }
+}
+
 fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url, frame: Option<Frame>) -> Result<WebviewWindow, String> {
+    // Before the view's delegates are set: WebKit asks which methods they
+    // have only then.
+    #[cfg(target_os = "macos")]
+    crate::webkit_extras::install(app);
     let reporter = Reporter { app: app.clone(), owner: owner.label().to_string(), id: id.to_string() };
     // Built at its place, so it never flashes somewhere else first. A view
     // opened out of sight covers the app window's page, transparent: a page
@@ -467,11 +555,9 @@ fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url
     let pos = owner.inner_position().map_err(err)?;
     let size = owner.inner_size().map_err(err)?;
     let (x, y, width, height) = child_rect((pos.x, pos.y), (size.width, size.height), frame.unwrap_or(Frame { x: 0.0, y: 0.0, width: 1.0, height: 1.0, zoom: None }));
-    let navigation = reporter.clone();
     let new_window = (app.clone(), label.to_string(), reporter.clone());
     let loads = reporter.clone();
     let titles = reporter.clone();
-    let downloads = reporter.clone();
     let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title("OpenAgentd page")
         .parent(owner)
@@ -491,22 +577,24 @@ fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url
         // engine would otherwise slow or stop that page's timers.
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .initialization_script(PAGE_SCRIPT)
-        .on_navigation(move |url| {
-            let allowed = navigation_allowed(url);
-            if !allowed {
-                navigation.send(ViewEvent::Blocked { url: url.to_string() });
-            }
-            allowed
-        })
-        // A link that asks for a new window opens in this view.
-        .on_new_window(move |url, _features| {
+        .on_navigation(guard(app, label, &reporter))
+        // A link that asks for a new window opens in this view; a pop-up of
+        // a given size gets a window of its own ([`build_popup`]).
+        .on_new_window(move |url, features| {
             let (app, label, reporter) = &new_window;
+            let popup = features.size().is_some() && (navigation_allowed(&url) || url.as_str() == "about:blank");
+            if popup {
+                match build_popup(app, label, reporter, features) {
+                    Ok(window) => return NewWindowResponse::Create { window },
+                    Err(e) => log::warn!("browser view: pop-up failed: {e}"),
+                }
+            }
             if navigation_allowed(&url) && matches!(url.scheme(), "http" | "https") {
                 if let Some(view) = app.get_webview_window(label) {
                     let _ = view.navigate(url);
                 }
             } else {
-                reporter.send(ViewEvent::Blocked { url: url.to_string() });
+                refuse(app, label, reporter, &url);
             }
             NewWindowResponse::Deny
         })
@@ -518,12 +606,7 @@ fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url
             loads.send(ViewEvent::Load { phase, url: payload.url().to_string() });
         })
         .on_document_title_changed(move |_window, title| titles.send(ViewEvent::Title { title }))
-        .on_download(move |_webview, event| {
-            if let tauri::webview::DownloadEvent::Requested { url, .. } = event {
-                downloads.send(ViewEvent::Download { url: url.to_string() });
-            }
-            false
-        });
+        .on_download(downloads(app, label, &reporter));
     #[cfg(target_os = "macos")]
     {
         let major = macos_major();
@@ -543,6 +626,9 @@ fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url
         builder = builder.transparent(true);
     }
     let view = builder.build().map_err(err)?;
+    // Before the first page's response arrives (it waits on the network).
+    #[cfg(target_os = "macos")]
+    crate::webkit_extras::keep_native_dialogs(&view);
     match frame {
         Some(frame) => view.set_zoom(frame.zoom.unwrap_or(1.0)).map_err(err)?,
         None => set_shown(app, &view, false),
@@ -661,95 +747,17 @@ pub fn browser_view_dock(app: AppHandle, window: WebviewWindow, id: String, comm
     view.eval(bridge_call("dock", &command)).map_err(err)
 }
 
-/// What an import did. Counts only: no cookie leaves the shell again.
-#[derive(Debug, Serialize, PartialEq)]
-pub struct ImportReport {
-    /// The site the cookies were kept for.
-    site: String,
-    imported: usize,
-    /// Cookies of other sites, which were left out.
-    other_sites: usize,
-    /// Entries that were not cookies this app can store.
-    unreadable: usize,
-}
-
-/// Put the cookies of the pasted export `text` that belong to view `id`'s
-/// site into the profile, and load the page again. For a site that will
-/// not sign in inside the app: the user exports its cookies from a browser
-/// where they are signed in.
-#[tauri::command]
-pub async fn browser_view_import_cookies(app: AppHandle, window: WebviewWindow, id: String, text: String) -> Result<ImportReport, String> {
-    let (_, view) = existing(&app, &window, &id)?;
-    let host = address(&view).unwrap_or_default().host();
-    if host.is_empty() {
-        return Err("Open a page of the site first.".to_string());
-    }
-    let (cookies, unreadable) = crate::browser_cookies::parse_export(&text)?;
-    let (own, others): (Vec<_>, Vec<_>) = cookies.into_iter().partition(|c| crate::browser_cookies::belongs_to(&c.domain, &host));
-    let site = host.strip_prefix("www.").unwrap_or(&host).to_string();
-    if own.is_empty() {
-        return Err(format!("None of these cookies are for {site}. Open the site they are from, then import them there."));
-    }
-    let imported = own.iter().filter(|cookie| view.set_cookie(cookie.to_cookie()).is_ok()).count();
-    if imported == 0 {
-        return Err("The cookies could not be saved.".to_string());
-    }
-    view.reload().map_err(err)?;
-    log::info!("browser view: cookies imported count={imported} other_sites={} unreadable={unreadable}", others.len());
-    Ok(ImportReport { site, imported, other_sites: others.len(), unreadable })
-}
-
-/// Delete the cookies view `id`'s page is sent (which signs the user out
-/// of that site) and load the page again. Returns how many there were.
-#[tauri::command]
-pub async fn browser_view_clear_cookies(app: AppHandle, window: WebviewWindow, id: String) -> Result<usize, String> {
-    let (_, view) = existing(&app, &window, &id)?;
-    let url = address(&view).and_then(|at| at.url).ok_or_else(|| "Open a page of the site first.".to_string())?;
-    let cookies = view.cookies_for_url(url).map_err(err)?;
-    for cookie in &cookies {
-        let _ = view.delete_cookie(cookie.clone());
-        // One that covers subdomains is stored with a leading dot, which
-        // the cookie type drops (see `browser_cookies::to_cookie`).
-        if let Some(domain) = cookie.domain() {
-            let mut dotted = cookie.clone();
-            dotted.set_domain(format!("..{domain}"));
-            let _ = view.delete_cookie(dotted);
-        }
-    }
-    view.reload().map_err(err)?;
-    log::info!("browser view: site cookies cleared count={}", cookies.len());
-    Ok(cookies.len())
-}
-
-/// Delete everything the profile holds (cookies, storage, caches): every
-/// site in the Browser tab is signed out. Open pages load again.
-#[tauri::command]
-pub async fn browser_profile_clear(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
-    app_window(&window)?;
-    let open: Vec<WebviewWindow> = app.webview_windows().into_iter().filter(|(label, _)| is_browser_window(label)).map(|(_, view)| view).collect();
-    // The data is removed through a view of the profile; with none open, one is made for it.
-    let (view, temporary) = match open.first() {
-        Some(view) => (view.clone(), false),
-        None => {
-            let label = view_label(window.label(), "clear-data")?;
-            let blank = Url::parse("about:blank").map_err(err)?;
-            (build(&app, &window, &label, "clear-data", blank, None)?, true)
-        }
-    };
-    view.clear_all_browsing_data().map_err(err)?;
-    // The removal finishes a moment after the call returns.
-    tokio::time::sleep(Duration::from_millis(600)).await;
-    if temporary {
-        let _ = view.destroy();
-    }
-    for view in &open {
-        let _ = view.reload();
-    }
-    log::info!("browser view: profile cleared");
-    Ok(())
-}
-
 fn close_view(app: &AppHandle, label: &str) {
+    // Its pop-ups go with it.
+    let prefix = format!("{label}/");
+    for (popup, window) in app.webview_windows() {
+        if popup.starts_with(&prefix) {
+            let _ = window.destroy();
+        }
+    }
+    if let Some(views) = app.try_state::<BrowserViews>() {
+        views.records().remove(label);
+    }
     if let Some(view) = app.get_webview_window(label) {
         let _ = view.destroy();
     }
@@ -811,6 +819,11 @@ mod tests {
     #[test]
     fn a_view_label_names_its_owner_and_refuses_odd_ids() {
         assert_eq!(view_label("main", "tab_1-a").unwrap(), "browser/main/tab_1-a");
+        assert_eq!(owner_and_id("browser/main-2/tab_1"), Some(("main-2", "tab_1")));
+        assert_eq!(owner_and_id("browser/main/tab_1/popup-3"), Some(("main", "tab_1")));
+        assert_eq!(owner_and_id("main"), None);
+        assert!(is_popup_window("browser/main/tab_1/popup-3"));
+        assert!(!is_popup_window("browser/main/tab_1"));
         assert!(is_browser_window(&view_label("main-2", "t").unwrap()));
         assert!(!is_browser_window("main"));
         for id in ["", "a/b", "a b", "a:b", &"x".repeat(65)] {
@@ -938,6 +951,16 @@ mod tests {
 
     #[test]
     fn events_carry_their_kind() {
+        let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::Dialog { dialog: "confirm", message: "Sure?".into(), answer: Some("OK".into()), shown: true } }).unwrap();
+        assert_eq!(event, serde_json::json!({"id": "t1", "kind": "dialog", "dialog": "confirm", "message": "Sure?", "answer": "OK", "shown": true}));
+        let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::DownloadFinished { name: "a.p8".into(), path: "/d/a.p8".into(), ok: true, size: Some(3) } }).unwrap();
+        assert_eq!(event, serde_json::json!({"id": "t1", "kind": "download-finished", "name": "a.p8", "path": "/d/a.p8", "ok": true, "size": 3}));
+        let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::DownloadStarted { name: "a.p8".into(), path: "/d/a.p8".into() } }).unwrap();
+        assert_eq!(event["kind"], "download-started");
+        let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::AppLink { url: "mailto:a@b.c".into() } }).unwrap();
+        assert_eq!(event, serde_json::json!({"id": "t1", "kind": "app-link", "url": "mailto:a@b.c"}));
+        let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::DownloadRefused { url: "https://e.com/x".into() } }).unwrap();
+        assert_eq!(event["kind"], "download-refused");
         let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::Load { phase: "finished", url: "https://example.com/".into() } }).unwrap();
         assert_eq!(event, serde_json::json!({"id": "t1", "kind": "load", "phase": "finished", "url": "https://example.com/"}));
         let event = serde_json::to_value(Envelope { id: "t1", event: ViewEvent::Title { title: "Example".into() } }).unwrap();

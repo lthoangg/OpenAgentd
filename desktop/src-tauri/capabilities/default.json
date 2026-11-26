@@ -65,6 +65,8 @@
     "allow-browser-view-import-cookies",
     "allow-browser-view-clear-cookies",
     "allow-browser-profile-clear",
+    "allow-browser-view-reveal-download",
+    "allow-browser-view-open-app-link",
     "allow-set-tray-session",
     "allow-set-menu-text-size",
     "allow-show-app-menu",

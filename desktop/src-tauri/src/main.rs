@@ -20,6 +20,8 @@ mod network_access;
 mod preview_relay;
 mod browser_cookies;
 mod browser_view;
+#[cfg(target_os = "macos")]
+mod webkit_extras;
 mod agent_pages;
 mod servers;
 mod shell_prefs;
@@ -729,9 +731,11 @@ fn main() {
             browser_view::browser_view_reset,
             browser_view::browser_view_run,
             browser_view::browser_view_dock,
-            browser_view::browser_view_import_cookies,
-            browser_view::browser_view_clear_cookies,
-            browser_view::browser_profile_clear,
+            browser_view::profile::browser_view_import_cookies,
+            browser_view::profile::browser_view_clear_cookies,
+            browser_view::profile::browser_profile_clear,
+            browser_view::downloads::browser_view_reveal_download,
+            browser_view::app_links::browser_view_open_app_link,
             menu::set_tray_session,
             app_menu::set_menu_text_size,
             context_menu::show_app_menu,

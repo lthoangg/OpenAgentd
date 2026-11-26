@@ -200,7 +200,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// Raised by 95 for `browser`'s `close` action and when an unused page
 /// closes: without them a page the agent is done with keeps running out of
 /// sight until it lapses, and a model cannot tell a closed page will reopen.
-const LEAD_ALWAYS_ON_CHARS: usize = 47_296;
+/// Lowered to the measured size when `browser`'s `chain` action and `steps`
+/// schema were removed: `script` runs several browser calls in one step.
+const LEAD_ALWAYS_ON_CHARS: usize = 45_328;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

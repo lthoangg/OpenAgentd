@@ -12,8 +12,6 @@ pub(super) const PAGE_ACTIONS: [&str; 8] = ["snapshot", "click", "fill", "press"
 /// Page actions that can change what the page holds or submit it; Plan mode
 /// keeps `browser` look-only.
 const PLAN_MODE_BLOCKED: [&str; 3] = ["click", "fill", "press"];
-/// Most page actions one `chain` call runs.
-pub(super) const MAX_STEPS: usize = 20;
 
 pub(super) enum Target {
     Url(String),
@@ -34,11 +32,6 @@ pub(super) enum Args {
         command: Value,
         timeout: Duration,
     },
-    /// Page commands run in order; the chain stops at the first failure.
-    Chain {
-        target: Option<Target>,
-        steps: Vec<(Value, Duration)>,
-    },
     /// Let go of the page at `target` (every page this session holds without one).
     Close(Option<Target>),
 }
@@ -53,14 +46,13 @@ fn str_arg(args: &Value, key: &str) -> Result<Option<String>, String> {
 }
 
 /// Why Plan mode refuses this call, or `None` when it only looks: open,
-/// logs, and the page actions outside [`PLAN_MODE_BLOCKED`], in a chain too.
+/// logs, and the page actions outside [`PLAN_MODE_BLOCKED`].
 pub(super) fn plan_mode_refusal(parsed: &Args) -> Option<String> {
     let action = |c: &Value| c.get("action").and_then(Value::as_str).unwrap_or_default().to_string();
     let blocked = match parsed {
         // Closing only stops keeping a page loaded out of sight.
         Args::Open(_) | Args::Logs { .. } | Args::Close(_) => None,
         Args::Page { command, .. } => Some(action(command)).filter(|a| PLAN_MODE_BLOCKED.contains(&a.as_str())),
-        Args::Chain { steps, .. } => steps.iter().map(|(c, _)| action(c)).find(|a| PLAN_MODE_BLOCKED.contains(&a.as_str())),
     }?;
     Some(format!("In Plan mode, browser only looks: open, logs, snapshot, inspect, scroll, navigate, and wait. '{blocked}' is available after the plan is approved."))
 }
@@ -94,33 +86,9 @@ pub(super) fn parse_args(args: &Value) -> Result<Args, Vec<String>> {
         }
         None => Err(vec!["action: Field required".into()]),
         Some("close") => Ok(Args::Close(target)),
-        Some("chain") => chain_steps(args).map(|steps| Args::Chain { target, steps }),
         Some(action) if PAGE_ACTIONS.contains(&action) => page_command(action, args).map(|(command, timeout)| Args::Page { target, command, timeout }),
-        _ => Err(vec![format!("action: Input should be 'open', 'close', 'logs', 'chain', or one of {}", PAGE_ACTIONS.join(", "))]),
+        _ => Err(vec![format!("action: Input should be 'open', 'close', 'logs', or one of {}", PAGE_ACTIONS.join(", "))]),
     }
-}
-
-/// The commands of a `chain`, each checked like a single page action.
-fn chain_steps(args: &Value) -> Result<Vec<(Value, Duration)>, Vec<String>> {
-    let steps = match args.get("steps") {
-        Some(Value::Array(s)) if !s.is_empty() => s,
-        None | Some(Value::Null) | Some(Value::Array(_)) => return Err(vec![r#"chain needs steps: a list of page actions, e.g. [{"action": "click", "ref": "e3"}]"#.into()]),
-        Some(_) => return Err(vec!["steps: Input should be a list of page actions".into()]),
-    };
-    if steps.len() > MAX_STEPS {
-        return Err(vec![format!("steps: at most {MAX_STEPS} steps per chain")]);
-    }
-    steps
-        .iter()
-        .enumerate()
-        .map(|(i, step)| {
-            let prefix = |e: String| format!("steps[{i}]: {e}");
-            match step.get("action").and_then(Value::as_str) {
-                Some(action) if PAGE_ACTIONS.contains(&action) => page_command(action, step).map_err(|e| e.into_iter().map(prefix).collect()),
-                _ => Err(vec![prefix(format!("action: Input should be one of {}", PAGE_ACTIONS.join(", ")))]),
-            }
-        })
-        .collect()
 }
 
 /// The inspector command for a page action, and how long to wait for it.
@@ -218,27 +186,10 @@ mod tests {
             json!({"action": "scroll", "dy": "far"}),
             json!({"action": "wait", "timeout_ms": -1}),
             json!({"action": "inspect", "ref": 3}),
-            json!({"action": "chain"}),
-            json!({"action": "chain", "steps": []}),
-            json!({"action": "chain", "steps": "click e1"}),
-            json!({"action": "chain", "steps": [{"action": "open", "path": "a.html"}]}),
-            json!({"action": "chain", "steps": [{"action": "chain", "steps": []}]}),
-            json!({"action": "chain", "steps": ["click"]}),
-            json!({"action": "chain", "steps": vec![json!({"action": "snapshot"}); MAX_STEPS + 1]}),
+            json!({"action": "chain", "steps": [{"action": "snapshot"}]}),
         ] {
             assert!(parse_args(&bad).is_err(), "{bad}");
         }
-        let err = parse_args(&json!({"action": "chain", "steps": [{"action": "snapshot"}, {"action": "fill", "ref": "e1"}]})).err().unwrap();
-        assert_eq!(err, vec!["steps[1]: fill needs a value (string)".to_string()]);
-        let Args::Chain { steps, target: Some(Target::Path(_)) } =
-            parse_args(&json!({"action": "chain", "path": "a.html", "steps": [{"action": "fill", "ref": "e1", "value": "x"}, {"action": "click", "selector": "button"}]})).unwrap()
-        else {
-            panic!()
-        };
-        assert_eq!(
-            steps.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>(),
-            vec![json!({"action": "fill", "ref": "e1", "value": "x"}), json!({"action": "click", "selector": "button"})]
-        );
         assert!(matches!(parse_args(&json!({"action": "logs", "limit": "9999"})).unwrap(), Args::Logs { limit: MAX_LIMIT, .. }));
         let Args::Page { command, timeout, .. } = parse_args(&json!({"action": "wait", "text": "Saved", "timeout_ms": 60_000})).unwrap() else { panic!() };
         assert_eq!(command, json!({"action": "wait", "text": "Saved", "timeout_ms": MAX_WAIT_MS}));
@@ -260,7 +211,6 @@ mod tests {
             json!({"action": "scroll", "dy": 200}),
             json!({"action": "navigate", "to": "back"}),
             json!({"action": "wait", "text": "Ready"}),
-            json!({"action": "chain", "steps": [{"action": "scroll"}, {"action": "snapshot"}]}),
         ] {
             assert_eq!(refusal(ok.clone()), None, "{ok}");
         }
@@ -268,7 +218,6 @@ mod tests {
             (json!({"action": "click", "ref": "e1"}), "click"),
             (json!({"action": "fill", "ref": "e1", "value": "x"}), "fill"),
             (json!({"action": "press", "key": "Enter"}), "press"),
-            (json!({"action": "chain", "steps": [{"action": "snapshot"}, {"action": "click", "ref": "e2"}]}), "click"),
         ] {
             let text = refusal(bad.clone()).unwrap_or_else(|| panic!("{bad} was allowed"));
             assert!(text.starts_with("In Plan mode, browser only looks") && text.contains(&format!("'{action}'")), "{text}");

@@ -704,7 +704,7 @@
         "type": "function",
         "function": {
           "name": "browser",
-          "description": "Use a page in the user's Browser tab: open, read, and act on it, and read its console. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: action='open' with url (a local dev server you started with shell, e.g. http://localhost:5173/pricing, or a public page, e.g. https://example.com/docs) or path (a workspace HTML file). A public page opens in the desktop app's own browser profile, where the user may be signed in. The user is asked once per site, so open one only when the task needs it, and never type the user's passwords.\nRead: 'snapshot' returns a text outline of the page with refs (e1, e2, …) on links, buttons, and fields; 'inspect' returns an element's selector, source file, styles, and HTML; 'logs' returns console errors, warnings, and logs, newest first.\nAct: 'click', 'fill' (value), 'press' (key), and 'scroll' take a ref from the latest snapshot or a CSS selector; 'navigate' takes to (a path, or back, forward, reload); 'wait' waits for text or a selector (gone=true waits for it to disappear). Refs go stale when the page changes: snapshot again before using them.\nChain: 'chain' runs up to 20 of these (steps) in one call, stopping at the first failure, e.g. fill, fill, click, snapshot.\nOut of sight, the page runs in the desktop app or an app window. Call 'close' when done (no url or path: all your pages); unused pages close after 15 minutes, and an action reopens one. No screenshots. Ask before submitting a form that changes real data.",
+          "description": "Use a page in the user's Browser tab: open, read, and act on it, and read its console. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: action='open' with url (a local dev server you started with shell, e.g. http://localhost:5173/pricing, or a public page, e.g. https://example.com/docs) or path (a workspace HTML file). A public page opens in the desktop app's own browser profile, where the user may be signed in. The user is asked once per site, so open one only when the task needs it, and never type the user's passwords.\nRead: 'snapshot' returns a text outline of the page with refs (e1, e2, …) on links, buttons, and fields; 'inspect' returns an element's selector, source file, styles, and HTML; 'logs' returns console errors, warnings, and logs, newest first.\nAct: 'click', 'fill' (value), 'press' (key), and 'scroll' take a ref from the latest snapshot or a CSS selector; 'navigate' takes to (a path, or back, forward, reload); 'wait' waits for text or a selector (gone=true waits for it to disappear). Refs go stale when the page changes: snapshot again before using them. To run several actions in one step, call browser from script.\nOut of sight, the page runs in the desktop app or an app window. Call 'close' when done (no url or path: all your pages); unused pages close after 15 minutes, and an action reopens one. No screenshots. Ask before submitting a form that changes real data.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -714,7 +714,6 @@
                   "open",
                   "close",
                   "logs",
-                  "chain",
                   "snapshot",
                   "click",
                   "fill",
@@ -724,7 +723,7 @@
                   "wait",
                   "inspect"
                 ],
-                "description": "'open' loads a page in the Browser tab; 'close' stops running it out of sight; 'logs' reads its console; 'chain' runs several page actions; the rest act on the open page."
+                "description": "'open' loads a page in the Browser tab; 'close' stops running it out of sight; 'logs' reads its console; the rest act on the open page."
               },
               "url": {
                 "type": "string",
@@ -803,80 +802,6 @@
                 "minimum": 0,
                 "maximum": 10000,
                 "description": "[wait] How long to wait; with neither text nor selector, simply waits this long."
-              },
-              "steps": {
-                "type": "array",
-                "maxItems": 20,
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "ref": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."
-                    },
-                    "selector": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[click, fill, press, scroll, inspect, wait, snapshot] CSS selector instead of a ref. For snapshot, limits the outline to that element."
-                    },
-                    "value": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[fill] Text for a field, an option's value or label for a select, or true/false for a checkbox."
-                    },
-                    "key": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[press] Key name, e.g. Enter, Escape, Tab, ArrowDown, or a character. Goes to ref/selector, else the focused element."
-                    },
-                    "to": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."
-                    },
-                    "dy": {
-                      "type": "number",
-                      "default": null,
-                      "description": "[scroll] Pixels to scroll down (negative scrolls up); defaults to most of a screen."
-                    },
-                    "text": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[wait] Text to wait for on the page."
-                    },
-                    "gone": {
-                      "type": "boolean",
-                      "default": false,
-                      "description": "[wait] Wait for the text or selector to disappear instead."
-                    },
-                    "timeout_ms": {
-                      "type": "integer",
-                      "default": 5000,
-                      "minimum": 0,
-                      "maximum": 10000,
-                      "description": "[wait] How long to wait; with neither text nor selector, simply waits this long."
-                    },
-                    "action": {
-                      "type": "string",
-                      "enum": [
-                        "snapshot",
-                        "click",
-                        "fill",
-                        "press",
-                        "scroll",
-                        "navigate",
-                        "wait",
-                        "inspect"
-                      ],
-                      "description": "Page action for this step."
-                    }
-                  },
-                  "required": [
-                    "action"
-                  ]
-                },
-                "description": "[chain] Page actions to run in order, each with the same fields as a single call, e.g. [{\"action\": \"fill\", \"ref\": \"e1\", \"value\": \"a@b.co\"}, {\"action\": \"click\", \"ref\": \"e4\"}, {\"action\": \"snapshot\"}]. url/path go on the chain itself."
               }
             },
             "required": [
@@ -1933,7 +1858,7 @@
         "type": "function",
         "function": {
           "name": "browser",
-          "description": "Use a page in the user's Browser tab: open, read, and act on it, and read its console. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: action='open' with url (a local dev server you started with shell, e.g. http://localhost:5173/pricing, or a public page, e.g. https://example.com/docs) or path (a workspace HTML file). A public page opens in the desktop app's own browser profile, where the user may be signed in. The user is asked once per site, so open one only when the task needs it, and never type the user's passwords.\nRead: 'snapshot' returns a text outline of the page with refs (e1, e2, …) on links, buttons, and fields; 'inspect' returns an element's selector, source file, styles, and HTML; 'logs' returns console errors, warnings, and logs, newest first.\nAct: 'click', 'fill' (value), 'press' (key), and 'scroll' take a ref from the latest snapshot or a CSS selector; 'navigate' takes to (a path, or back, forward, reload); 'wait' waits for text or a selector (gone=true waits for it to disappear). Refs go stale when the page changes: snapshot again before using them.\nChain: 'chain' runs up to 20 of these (steps) in one call, stopping at the first failure, e.g. fill, fill, click, snapshot.\nOut of sight, the page runs in the desktop app or an app window. Call 'close' when done (no url or path: all your pages); unused pages close after 15 minutes, and an action reopens one. No screenshots. Ask before submitting a form that changes real data.",
+          "description": "Use a page in the user's Browser tab: open, read, and act on it, and read its console. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: action='open' with url (a local dev server you started with shell, e.g. http://localhost:5173/pricing, or a public page, e.g. https://example.com/docs) or path (a workspace HTML file). A public page opens in the desktop app's own browser profile, where the user may be signed in. The user is asked once per site, so open one only when the task needs it, and never type the user's passwords.\nRead: 'snapshot' returns a text outline of the page with refs (e1, e2, …) on links, buttons, and fields; 'inspect' returns an element's selector, source file, styles, and HTML; 'logs' returns console errors, warnings, and logs, newest first.\nAct: 'click', 'fill' (value), 'press' (key), and 'scroll' take a ref from the latest snapshot or a CSS selector; 'navigate' takes to (a path, or back, forward, reload); 'wait' waits for text or a selector (gone=true waits for it to disappear). Refs go stale when the page changes: snapshot again before using them. To run several actions in one step, call browser from script.\nOut of sight, the page runs in the desktop app or an app window. Call 'close' when done (no url or path: all your pages); unused pages close after 15 minutes, and an action reopens one. No screenshots. Ask before submitting a form that changes real data.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1943,7 +1868,6 @@
                   "open",
                   "close",
                   "logs",
-                  "chain",
                   "snapshot",
                   "click",
                   "fill",
@@ -1953,7 +1877,7 @@
                   "wait",
                   "inspect"
                 ],
-                "description": "'open' loads a page in the Browser tab; 'close' stops running it out of sight; 'logs' reads its console; 'chain' runs several page actions; the rest act on the open page."
+                "description": "'open' loads a page in the Browser tab; 'close' stops running it out of sight; 'logs' reads its console; the rest act on the open page."
               },
               "url": {
                 "type": "string",
@@ -2032,80 +1956,6 @@
                 "minimum": 0,
                 "maximum": 10000,
                 "description": "[wait] How long to wait; with neither text nor selector, simply waits this long."
-              },
-              "steps": {
-                "type": "array",
-                "maxItems": 20,
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "ref": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."
-                    },
-                    "selector": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[click, fill, press, scroll, inspect, wait, snapshot] CSS selector instead of a ref. For snapshot, limits the outline to that element."
-                    },
-                    "value": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[fill] Text for a field, an option's value or label for a select, or true/false for a checkbox."
-                    },
-                    "key": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[press] Key name, e.g. Enter, Escape, Tab, ArrowDown, or a character. Goes to ref/selector, else the focused element."
-                    },
-                    "to": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."
-                    },
-                    "dy": {
-                      "type": "number",
-                      "default": null,
-                      "description": "[scroll] Pixels to scroll down (negative scrolls up); defaults to most of a screen."
-                    },
-                    "text": {
-                      "type": "string",
-                      "default": null,
-                      "description": "[wait] Text to wait for on the page."
-                    },
-                    "gone": {
-                      "type": "boolean",
-                      "default": false,
-                      "description": "[wait] Wait for the text or selector to disappear instead."
-                    },
-                    "timeout_ms": {
-                      "type": "integer",
-                      "default": 5000,
-                      "minimum": 0,
-                      "maximum": 10000,
-                      "description": "[wait] How long to wait; with neither text nor selector, simply waits this long."
-                    },
-                    "action": {
-                      "type": "string",
-                      "enum": [
-                        "snapshot",
-                        "click",
-                        "fill",
-                        "press",
-                        "scroll",
-                        "navigate",
-                        "wait",
-                        "inspect"
-                      ],
-                      "description": "Page action for this step."
-                    }
-                  },
-                  "required": [
-                    "action"
-                  ]
-                },
-                "description": "[chain] Page actions to run in order, each with the same fields as a single call, e.g. [{\"action\": \"fill\", \"ref\": \"e1\", \"value\": \"a@b.co\"}, {\"action\": \"click\", \"ref\": \"e4\"}, {\"action\": \"snapshot\"}]. url/path go on the chain itself."
               }
             },
             "required": [

@@ -15,7 +15,7 @@
 //! agent uses it only once the user allowed the site (`browser_site`).
 //! What a call may say is checked in `browser_args`.
 
-use super::browser_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_STEPS, MAX_WAIT_MS, PAGE_ACTIONS};
+use super::browser_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
 use super::browser_site::{self, site_of};
 use super::invalid_args;
 use appv3_preview::Release;
@@ -225,32 +225,21 @@ impl Tool for BrowserTool {
 
     fn definition(&self) -> Value {
         let mut properties = json!({
-            "action": {"type": "string", "enum": ["open", "close", "logs", "chain", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect"], "description": "'open' loads a page in the Browser tab; 'close' stops running it out of sight; 'logs' reads its console; 'chain' runs several page actions; the rest act on the open page."},
+            "action": {"type": "string", "enum": ["open", "close", "logs", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect"], "description": "'open' loads a page in the Browser tab; 'close' stops running it out of sight; 'logs' reads its console; the rest act on the open page."},
             "url": {"type": "string", "default": null, "description": "Local dev server URL (localhost, 127.0.0.1, or ::1), or a public page's http(s) URL. For page actions, logs and close, picks which open page to use; defaults to the one you used last."},
             "path": {"type": "string", "default": null, "description": "Workspace-relative HTML file to open instead of a URL (or, for page actions, logs and close, to pick that file's page)."},
             "level": {"type": "string", "enum": ["error", "all"], "default": "all", "description": "[logs] 'error' returns only errors."},
             "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[logs] Most entries to return per page."},
             "clear": {"type": "boolean", "default": false, "description": "[logs] Clear the console buffer after reading, so the next call shows only new entries."}
         });
-        let mut step = page_action_props();
-        step.insert("action".into(), json!({"type": "string", "enum": PAGE_ACTIONS, "description": "Page action for this step."}));
         if let Some(p) = properties.as_object_mut() {
             p.extend(page_action_props());
-            p.insert(
-                "steps".into(),
-                json!({
-                    "type": "array",
-                    "maxItems": MAX_STEPS,
-                    "items": {"type": "object", "properties": step, "required": ["action"]},
-                    "description": "[chain] Page actions to run in order, each with the same fields as a single call, e.g. [{\"action\": \"fill\", \"ref\": \"e1\", \"value\": \"a@b.co\"}, {\"action\": \"click\", \"ref\": \"e4\"}, {\"action\": \"snapshot\"}]. url/path go on the chain itself."
-                }),
-            );
         }
         json!({
             "type": "function",
             "function": {
                 "name": BROWSER_TOOL,
-                "description": "Use a page in the user's Browser tab: open, read, and act on it, and read its console. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: action='open' with url (a local dev server you started with shell, e.g. http://localhost:5173/pricing, or a public page, e.g. https://example.com/docs) or path (a workspace HTML file). A public page opens in the desktop app's own browser profile, where the user may be signed in. The user is asked once per site, so open one only when the task needs it, and never type the user's passwords.\nRead: 'snapshot' returns a text outline of the page with refs (e1, e2, …) on links, buttons, and fields; 'inspect' returns an element's selector, source file, styles, and HTML; 'logs' returns console errors, warnings, and logs, newest first.\nAct: 'click', 'fill' (value), 'press' (key), and 'scroll' take a ref from the latest snapshot or a CSS selector; 'navigate' takes to (a path, or back, forward, reload); 'wait' waits for text or a selector (gone=true waits for it to disappear). Refs go stale when the page changes: snapshot again before using them.\nChain: 'chain' runs up to 20 of these (steps) in one call, stopping at the first failure, e.g. fill, fill, click, snapshot.\nOut of sight, the page runs in the desktop app or an app window. Call 'close' when done (no url or path: all your pages); unused pages close after 15 minutes, and an action reopens one. No screenshots. Ask before submitting a form that changes real data.",
+                "description": "Use a page in the user's Browser tab: open, read, and act on it, and read its console. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: action='open' with url (a local dev server you started with shell, e.g. http://localhost:5173/pricing, or a public page, e.g. https://example.com/docs) or path (a workspace HTML file). A public page opens in the desktop app's own browser profile, where the user may be signed in. The user is asked once per site, so open one only when the task needs it, and never type the user's passwords.\nRead: 'snapshot' returns a text outline of the page with refs (e1, e2, …) on links, buttons, and fields; 'inspect' returns an element's selector, source file, styles, and HTML; 'logs' returns console errors, warnings, and logs, newest first.\nAct: 'click', 'fill' (value), 'press' (key), and 'scroll' take a ref from the latest snapshot or a CSS selector; 'navigate' takes to (a path, or back, forward, reload); 'wait' waits for text or a selector (gone=true waits for it to disappear). Refs go stale when the page changes: snapshot again before using them. To run several actions in one step, call browser from script.\nOut of sight, the page runs in the desktop app or an app window. Call 'close' when done (no url or path: all your pages); unused pages close after 15 minutes, and an action reopens one. No screenshots. Ask before submitting a form that changes real data.",
                 "parameters": {
                     "type": "object",
                     "properties": properties,
@@ -281,7 +270,6 @@ async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Duration) -> Too
         }
         Args::Logs { target, errors_only, limit, clear } => logs(ctx, &ws, target, errors_only, limit, clear).await,
         Args::Page { target, command, timeout } => page(ctx, &ws, target, command, timeout, connect_wait).await,
-        Args::Chain { target, steps } => chain(ctx, &ws, target, steps, connect_wait).await,
         Args::Close(target) => close(ctx, &ws, target),
     }
 }
@@ -335,7 +323,7 @@ pub fn release_session(session_id: &str) {
     }
 }
 
-/// Fields of a page action, shared by single calls and `chain` steps.
+/// Fields of a page action.
 fn page_action_props() -> Map<String, Value> {
     let props = json!({
         "ref": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."},
@@ -520,43 +508,6 @@ async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Valu
     let text = step_text(&action, &result);
     let text = if returns_page_content(&action) { format!("{}\n{text}", untrusted_note(&entry)) } else { text };
     Ok(ToolOutput::text(cap(text, MAX_PAGE_OUTPUT_CHARS)))
-}
-
-/// Run `steps` in order on one preview, stopping at the first that fails.
-async fn chain(ctx: &ToolContext, ws: &str, target: Option<Target>, steps: Vec<(Value, Duration)>, connect_wait: Duration) -> ToolResult {
-    let entry = pick_page(ws, &holder(ctx), target.as_ref(), connect_wait).await?;
-    // Asked once for the chain: a step that leaves the site ends it, since
-    // the app runs a command only on the site it names.
-    let site = match browser_site::allowed_host(ctx, &entry).await {
-        Ok(site) => site,
-        Err(stop) => return stop,
-    };
-    let total = steps.len();
-    let mut lines = vec![];
-    if steps.iter().any(|(c, _)| returns_page_content(action_of(c))) {
-        lines.push(untrusted_note(&entry).to_string());
-    }
-    for (i, (command, timeout)) in steps.into_iter().enumerate() {
-        let n = i + 1;
-        let action = action_of(&command).to_string();
-        match entry.agent.run(browser_site::for_site(command, site.as_deref()), timeout).await {
-            Ok(result) => {
-                let text = step_text(&action, &result);
-                // Outlines and element details are multi-line; they start on their own line.
-                lines.push(if returns_page_content(&action) { format!("Step {n} ({action}):\n{text}") } else { format!("Step {n} ({action}): {text}") });
-            }
-            Err(e) => {
-                lines.push(format!("Step {n} ({action}) failed: {e}"));
-                match total - n {
-                    0 => {}
-                    1 => lines.push(format!("Step {total} did not run.")),
-                    _ => lines.push(format!("Steps {}–{total} did not run.", n + 1)),
-                }
-                return Err(ToolError::exec(cap(lines.join("\n"), MAX_PAGE_OUTPUT_CHARS)));
-            }
-        }
-    }
-    Ok(ToolOutput::text(cap(lines.join("\n"), MAX_PAGE_OUTPUT_CHARS)))
 }
 
 #[cfg(test)]
@@ -830,8 +781,6 @@ mod tests {
         let err = run_with(&c, json!({"action": "click", "ref": "e1"}), Duration::from_millis(100)).await.unwrap_err().to_string();
         assert!(err.starts_with("The page did not connect within 1 s.") && err.contains("workspace files answers") && err.contains("opening it again does not help"), "{err}");
         assert!(start.elapsed() >= Duration::from_millis(90));
-        let err = run_with(&c, json!({"action": "chain", "steps": [{"action": "snapshot"}]}), Duration::from_millis(10)).await.unwrap_err().to_string();
-        assert!(err.starts_with("The page did not connect"), "{err}");
         let ws = crate::manager::validate_workspace(&dir.path().to_string_lossy(), true).unwrap();
         global().close(&global().list(Some(&ws)).pop().unwrap().id);
     }
@@ -919,51 +868,6 @@ mod tests {
         second_page.abort();
         global().close(&first.id);
         global().close(&second.id);
-    }
-
-    #[tokio::test]
-    async fn chains_page_actions_and_stops_at_the_first_failure() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("form.html"), "<html></html>").unwrap();
-        let c = ctx(dir.path());
-        let t = BrowserTool;
-        text(t.run(&c, json!({"action": "open", "path": "form.html"})).await);
-        let ws = crate::manager::validate_workspace(&dir.path().to_string_lossy(), true).unwrap();
-        let entry = global().list(Some(&ws)).pop().unwrap();
-        // The fake page answers fill and snapshot, and fails clicks.
-        let page = {
-            let entry = entry.clone();
-            tokio::spawn(async move {
-                let (_stop, rx) = tokio::sync::watch::channel(false);
-                let mut seen = vec![];
-                while let Some(cmd) = entry.agent.next(Duration::from_millis(300), rx.clone()).await {
-                    let action = cmd.command["action"].as_str().unwrap_or("").to_string();
-                    let reply = match action.as_str() {
-                        "fill" => json!({"id": cmd.id, "ok": true, "result": {"text": "Filled <input>."}}),
-                        "snapshot" => json!({"id": cmd.id, "ok": true, "result": {"text": "Page: /form.html"}}),
-                        _ => json!({"id": cmd.id, "ok": false, "error": "No element e9 in the last snapshot; take a new snapshot."}),
-                    };
-                    seen.push(action);
-                    entry.agent.resolve(serde_json::from_value(reply).unwrap());
-                }
-                seen
-            })
-        };
-        while !entry.agent.connected() {
-            tokio::task::yield_now().await;
-        }
-        let out = text(t.run(&c, json!({"action": "chain", "steps": [{"action": "fill", "ref": "e1", "value": "a"}, {"action": "snapshot"}]})).await);
-        assert_eq!(out, format!("{UNTRUSTED_NOTE}\nStep 1 (fill): Filled <input>.\nStep 2 (snapshot):\nPage: /form.html"));
-        let err = t
-            .run(&c, json!({"action": "chain", "steps": [{"action": "fill", "ref": "e1", "value": "a"}, {"action": "click", "ref": "e9"}, {"action": "fill", "ref": "e2", "value": "b"}, {"action": "snapshot"}]}))
-            .await
-            .unwrap_err()
-            .to_string();
-        for want in ["Step 1 (fill): Filled <input>.", "Step 2 (click) failed: No element e9", "Steps 3–4 did not run."] {
-            assert!(err.contains(want), "{want} in {err}");
-        }
-        assert_eq!(page.await.unwrap(), ["fill", "snapshot", "fill", "click"]);
-        global().close(&entry.id);
     }
 
     #[tokio::test]

@@ -134,6 +134,10 @@ MCP.
   lists the available tools. A missing absolute path such as `/DESIGN.md` that
   exists inside the workspace names the workspace-relative path, so the agent
   corrects itself on the next call. Path resolution is unchanged.
+  Since `[v3.64.0]` such a call runs the tool it means when its arguments fit
+  that tool exactly (`bash {command}` runs `shell`, `Read {path}` runs `read`)
+  and the agent has that tool; Plan mode and every other check see the real
+  tool's name. Calls shaped for another tool still get the hint.
 - **`ask_user` — durable suspend and resume** `[v1.131.0, v2.1.0]` — in
   **coding mode** `[v2.1.0]`, the agent can stop mid-turn and ask you 1–4 questions rather
   than guessing on a decision that would cost real work to undo. Each question

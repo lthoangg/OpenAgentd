@@ -161,3 +161,61 @@ async fn stop_during_an_empty_answer_backoff_ends_the_turn() {
 
     assert_eq!(provider.calls.lock().unwrap().len(), 2);
 }
+
+/// A stand-in for a real tool: answers with its own name and arguments,
+/// under the real tool's schema (its name picks the contract definition).
+struct Echo(&'static str);
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for Echo {
+    fn name(&self) -> &str {
+        self.0
+    }
+    async fn run(&self, _: &appv3_tools::ToolContext, args: Value) -> appv3_tools::ToolResult {
+        Ok(appv3_tools::ToolOutput::text(format!("ran {} with {args}", self.0)))
+    }
+}
+
+/// The tool results and the call names the model saw on its last request.
+fn last_request(provider: &appv3_providers::mock::MockProvider) -> (Vec<String>, Vec<String>) {
+    let calls = provider.calls.lock().unwrap();
+    let messages = &calls.last().unwrap().0;
+    let results = messages.iter().filter_map(|m| if let ChatMessage::Tool { content, .. } = m { content.clone() } else { None }).collect();
+    let names = messages.iter().filter_map(|m| if let ChatMessage::Assistant(a) = m { a.tool_calls.clone() } else { None }).flatten().map(|tc| tc.function.name).collect();
+    (results, names)
+}
+
+/// `bash {command}` is a name from another harness for our `shell`: it runs
+/// `shell`, and the history names `shell`, so the next turn uses it.
+#[tokio::test]
+async fn an_aliased_call_runs_the_tool_it_means() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "bash", r#"{"command": "ls"}"#), MockProvider::text("done")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Echo("shell"))], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    agent.run(vec![ChatMessage::user("list")], run_opts(root.path(), None)).await.unwrap();
+
+    let (results, names) = last_request(&provider);
+    assert_eq!(names, ["shell"]);
+    assert_eq!(results.len(), 1);
+    assert!(results[0].starts_with("ran shell with"), "{results:?}");
+}
+
+/// Plan mode checks the tool an alias resolves to: `Todo` is `todo`, which
+/// Plan mode refuses, so the alias is no way around it.
+#[tokio::test]
+async fn plan_mode_refuses_an_aliased_call_to_a_refused_tool() {
+    use appv3_providers::mock::MockProvider;
+    let args = serde_json::json!({ "actions": [{ "action": "read" }] }).to_string();
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "Todo", &args), MockProvider::text("done")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Echo("todo"))], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+    let mut opts = run_opts(root.path(), None);
+    opts.metadata.insert("interaction_mode".into(), json!("plan"));
+
+    agent.run(vec![ChatMessage::user("plan")], opts).await.unwrap();
+
+    let (results, _) = last_request(&provider);
+    assert_eq!(results, ["Error: Tool 'todo' is unavailable in Plan mode."]);
+}

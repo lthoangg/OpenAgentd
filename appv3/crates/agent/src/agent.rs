@@ -434,6 +434,14 @@ impl Agent {
             };
 
             // ── _finish_model_iteration ──
+            // A name the model meant plainly (`bash` for `shell`) becomes that
+            // tool's before history, mode checks, hooks or plugins see it.
+            for tc in assistant.tool_calls.iter_mut().flatten() {
+                if let Some(to) = appv3_tools::resolve_tool_alias(&run_tools, &tc.function.name, &tc.function.arguments) {
+                    tracing::info!("tool_alias_resolved agent={} from={} to={} id={}", self.name, tc.function.name, to, tc.id);
+                    tc.function.name = to;
+                }
+            }
             let tc_list = assistant.tool_calls.clone().unwrap_or_default();
             let effective = state.meta_str("effective_model");
             tracing::info!(

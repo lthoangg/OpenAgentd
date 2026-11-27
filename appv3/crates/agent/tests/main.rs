@@ -50,6 +50,7 @@ mod session_turn;
 mod session_workspace_isolation;
 mod side_question;
 mod skill_session_freeze;
+mod snapshot_size_cap;
 mod steer_model_switch;
 mod stop_and_send;
 mod stop_dismisses_question;

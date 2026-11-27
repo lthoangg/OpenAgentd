@@ -338,21 +338,63 @@ pub async fn local_size_bytes(session_id: &str) -> u64 {
     local_size(&gd).await
 }
 
+/// Bytes only the `history` trees reach: what dropping all of them could
+/// free. Objects the `floor` trees (the newest snapshot, the redo anchor) or
+/// the staging index also reach stay either way, so they do not count.
+/// `None` when git cannot tell (`--disk-usage` needs git 2.38).
+async fn history_bytes(gitdir: &Path, history: &[String], floor: &[String]) -> Option<u64> {
+    if history.is_empty() {
+        return Some(0);
+    }
+    let gd = p(gitdir);
+    let mut args: Vec<&str> = vec!["rev-list", "--objects", "--disk-usage"];
+    args.extend(history.iter().map(String::as_str));
+    args.push("--not");
+    args.push("--indexed-objects");
+    args.extend(floor.iter().map(String::as_str));
+    let o = git(&gd_args(&gd, &args), None, &[], None).await;
+    if o.code != 0 {
+        tracing::debug!("snapshot_history_size_failed gitdir={} stderr={}", gd, o.err());
+        return None;
+    }
+    o.text().trim().parse().ok()
+}
+
+/// Report a session whose workspace alone outweighs the cap once per process,
+/// not on every sweep.
+fn warn_floor_once(gitdir: &str, size: u64, max_bytes: u64) {
+    static WARNED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+    if WARNED.lock().unwrap().insert(gitdir.to_string()) {
+        tracing::warn!("snapshot_size_cap_exceeded gitdir={} size={} cap={} reason=current_workspace_state", gitdir, size, max_bytes);
+    }
+}
+
+/// Keep the session's undo history (what only older snapshots reach) within
+/// `max_bytes`, dropping the oldest snapshots first. The newest snapshot and
+/// `protected` ones are the floor: the workspace's current state, which the
+/// cap does not bound, so a large workspace keeps its undo points.
 async fn enforce_size_cap(gitdir: &Path, ordered: &[String], max_bytes: u64, protected: &HashSet<String>) {
     let gd = p(gitdir);
+    let newest = ordered.last();
+    let floor: Vec<String> = ordered.iter().filter(|t| protected.contains(*t) || Some(*t) == newest).cloned().collect();
     let mut remaining: Vec<String> = ordered.to_vec();
     for _ in 0..SIZE_CAP_ROUNDS {
         let size = local_size(gitdir).await;
         if size <= max_bytes {
             return;
         }
-        let droppable: Vec<String> = remaining.iter().filter(|t| !protected.contains(*t)).cloned().collect();
-        if droppable.is_empty() {
-            tracing::warn!("snapshot_size_cap_exceeded gitdir={} size={} cap={}", gd, size, max_bytes);
+        let droppable: Vec<String> = remaining.iter().filter(|t| !floor.contains(*t)).cloned().collect();
+        let history = match history_bytes(gitdir, &droppable, &floor).await {
+            Some(h) => h,
+            // Without a measure, bound the whole repo as before.
+            None => size,
+        };
+        if droppable.is_empty() || history <= max_bytes {
+            warn_floor_once(&gd, size, max_bytes);
             return;
         }
-        let per = (size / (remaining.len().max(1) as u64)).max(1);
-        let n = (droppable.len() as u64).min(((size - max_bytes) / per + 1).max(1)) as usize;
+        let per = (history / (droppable.len() as u64)).max(1);
+        let n = (droppable.len() as u64).min(((history - max_bytes) / per + 1).max(1)) as usize;
         for tree in &droppable[..n] {
             let r = snapshot_ref(tree);
             git(&gd_args(&gd, &["update-ref", "-d", &r]), None, &[], None).await;

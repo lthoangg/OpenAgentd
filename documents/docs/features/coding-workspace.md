@@ -429,6 +429,9 @@ agent against it.
   repacking never drops a live undo point. A per-session size cap
   (`OPENAGENTD_SNAPSHOT_MAX_BYTES`, default 256 MiB) drops the oldest snapshots once a repo
   outgrows it; `OPENAGENTD_SNAPSHOT_SEED_OBJECTS=false` disables object reuse `[v2.18.0]`.
+  The cap counts only undo history, not the workspace's current state, so a
+  workspace larger than the cap keeps its undo points and is reported once
+  per run instead of on every sweep `[v3.64.0]`.
 - **`/init` AGENTS.md analysis & generation** `[v1.9.0, v2.0.0]` — analyzes codebase
   structure and generates standard `AGENTS.md` context files at repository root and
   subdirectories with a guided analysis protocol.

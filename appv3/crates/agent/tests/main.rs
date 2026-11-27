@@ -62,6 +62,7 @@ mod subagent_interrupt;
 mod subagent_restart_resume;
 mod subagent_shutdown;
 mod subagent_stall;
+mod subagent_summarization;
 mod subagent_unload;
 mod summarization_live_threshold;
 mod thinking_duration;

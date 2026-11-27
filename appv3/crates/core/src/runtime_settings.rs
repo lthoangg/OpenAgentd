@@ -35,8 +35,9 @@ impl Default for TitleGenerationSettings {
 pub struct SummarizationSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prompt_token_threshold: Option<i64>,
-    /// Compact an idle lead session before its prompt cache expires (v3 only,
-    /// opt-in). Written only when on, so existing files stay unchanged.
+    /// Compact an idle session (lead or member) before its prompt cache
+    /// expires (v3 only, opt-in). Written only when on, so existing files
+    /// stay unchanged.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub idle_compaction: bool,
     /// Share of the effective compaction trigger (1-100) a session must reach

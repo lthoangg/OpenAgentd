@@ -267,8 +267,8 @@ impl AgentSession {
                 self.transition(Transition::ReleaseTurn);
             }
         }
-        let lead = self.parent_session_id.is_none();
-        if completed && lead && !opts.force_compaction && !sid.is_empty() && !self.cancel.is_set() {
+        // Members too: a lead's follow-up then starts from a short context.
+        if completed && !opts.force_compaction && !sid.is_empty() && !self.cancel.is_set() {
             self.arm_idle_compaction();
         }
         self.detect_config_drift();
@@ -373,15 +373,21 @@ impl AgentSession {
             .stop_when_session_gone(self.hard_cancel.clone());
         checkpointer.mark_loaded(&history);
         hooks.push(Arc::new(ToolResultOffloadHook::default()));
-        if is_lead {
-            let plan_dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
-            if let Some(h) = build_summarization_hook(provider_for_hooks.clone(), agent_mode, effective_model.as_deref(), provider_for_hooks.support_interrupt()) {
-                let mut h = h.with_plan_dir(plan_dir);
+        // Members compact too: a long-running worker otherwise grows until the
+        // provider rejects its prompt. They keep their brief instead of a plan.
+        if let Some(h) = build_summarization_hook(provider_for_hooks.clone(), agent_mode, effective_model.as_deref(), provider_for_hooks.support_interrupt()) {
+            let h = if is_lead {
+                let mut h = h.with_plan_dir(appv3_tools::denied::session_artifacts_dir(Some(&sid)));
                 if let Some(retitle) = build_summary_retitle(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
                     h = h.with_on_summary(retitle);
                 }
-                hooks.push(Arc::new(h));
-            }
+                h
+            } else {
+                h.keeping_brief()
+            };
+            hooks.push(Arc::new(h));
+        }
+        if is_lead {
             hooks.push(Arc::new(crate::side_question::RequestFrameHook::new(self.request_frame.clone())));
         }
 
@@ -504,7 +510,8 @@ impl AgentSession {
                 }
             }
             Some(lead) => {
-                if !self.reported_to_lead.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                // An idle compaction is housekeeping, not an answer to report.
+                if !self.reported_to_lead.swap(false, std::sync::atomic::Ordering::SeqCst) && !idle_compaction {
                     let error = if status == "error" { self.last_error_info() } else { None };
                     crate::subagents::report::on_subagent_turn_completed(
                         lead,

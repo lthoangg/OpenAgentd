@@ -1,6 +1,6 @@
 //! Opt-in idle compaction (`summarization.idle_compaction`, v3 only).
 //!
-//! After a lead turn completes, the session waits [`IDLE_COMPACTION_DELAY`].
+//! After a lead's or member's turn completes, the session waits [`IDLE_COMPACTION_DELAY`].
 //! If it is still idle and its last prompt reached the configured share of
 //! the auto-compaction trigger, it runs the same forced compaction as
 //! `/compact`. The delay sits just under the 5-minute prompt-cache TTL some
@@ -44,21 +44,22 @@ fn ends_completed_turn(role: &str, kind: &str, tool_calls: Option<&str>, extra: 
     role == "assistant" && kind == db::kind::CHAT && !calls && json(extra).get("interrupted") != Some(&Value::Bool(true))
 }
 
-/// Lead sessions whose newest non-note row is newer than `since`, with that
-/// row: `(id, workspace, role, kind, tool_calls, extra, created_at)`.
+/// Lead and member sessions whose newest non-note row is newer than `since`,
+/// with that row: `(id, workspace, parent_session_id, agent_name, role, kind,
+/// tool_calls, extra, created_at)`.
 /// `last_message_at` only narrows the scan through its index; the row's own
 /// time decides (stored times are fixed-width, so text order is time order).
-const RECENT_LEAD_TURNS_SQL: &str = r#"
-    SELECT s.id, s.workspace, m.role, m.kind, m.tool_calls, m.extra, m.created_at
+const RECENT_TURNS_SQL: &str = r#"
+    SELECT s.id, s.workspace, s.parent_session_id, s.agent_name, m.role, m.kind, m.tool_calls, m.extra, m.created_at
     FROM chat_sessions s
     JOIN session_messages m ON m.id = (
         SELECT id FROM session_messages
         WHERE session_id = s.id AND kind != 'note'
         ORDER BY seq DESC, id DESC LIMIT 1)
-    WHERE s.parent_session_id IS NULL AND s.scheduled_task_name IS NULL
+    WHERE s.scheduled_task_name IS NULL
       AND s.last_message_at >= ?1 AND m.created_at >= ?1"#;
 
-type RecentTurn = (String, String, String, String, Option<String>, Option<String>, String);
+type RecentTurn = (String, String, Option<String>, Option<String>, String, String, Option<String>, Option<String>, String);
 
 /// Restore the countdowns a restart dropped: every lead session whose last
 /// turn completed within [`PROMPT_CACHE_TTL`] is loaded and resumes its
@@ -76,7 +77,7 @@ pub async fn resume_after_restart(pool: &DbPool) -> usize {
     }
     let ttl = chrono::Duration::from_std(PROMPT_CACHE_TTL).unwrap_or_default();
     let since = db::codec::dt_db(&(chrono::Utc::now() - ttl));
-    let rows: Vec<RecentTurn> = match sqlx::query_as(RECENT_LEAD_TURNS_SQL).bind(&since).fetch_all(pool).await {
+    let rows: Vec<RecentTurn> = match sqlx::query_as(RECENT_TURNS_SQL).bind(&since).fetch_all(pool).await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!("idle_compaction_resume_query_failed error={}", e);
@@ -84,19 +85,36 @@ pub async fn resume_after_restart(pool: &DbPool) -> usize {
         }
     };
     let mut resumed = 0;
-    for (id, workspace, role, kind, tool_calls, extra, created_at) in rows {
+    for (id, workspace, parent, handle, role, kind, tool_calls, extra, created_at) in rows {
         if !ends_completed_turn(&role, &kind, tool_calls.as_deref(), extra.as_deref()) {
             continue;
         }
         let Some(ended) = db::codec::parse_dt(&created_at) else { continue };
         let sid = db::codec::api_uuid(&id);
-        let session = match crate::manager::get_or_start_agent_session(&workspace, Some(&sid)).await {
-            Ok(Some(s)) => s,
-            Ok(None) => break, // no code agent configured: nothing can run
-            Err(e) => {
-                tracing::warn!("idle_compaction_resume_failed session_id={} error={}", sid, e);
-                continue;
+        let session = match parent.filter(|p| !p.is_empty()) {
+            // A member comes back under its lead, as a message to it would.
+            Some(lead) => {
+                let lead = db::codec::api_uuid(&lead);
+                let (Some(handle), Some(factory)) = (handle.filter(|h| !h.is_empty()), crate::manager::try_provider_factory()) else { continue };
+                match crate::subagents::rehydrate_member(&lead, &handle, pool, &factory, false).await {
+                    Ok(h) => match crate::subagents::with_instance(&lead, &h, |i| i.session.clone()) {
+                        Some(s) => s,
+                        None => continue,
+                    },
+                    Err(e) => {
+                        tracing::debug!("idle_compaction_resume_member_skipped session_id={} error={}", sid, e);
+                        continue;
+                    }
+                }
             }
+            None => match crate::manager::get_or_start_agent_session(&workspace, Some(&sid)).await {
+                Ok(Some(s)) => s,
+                Ok(None) => break, // no code agent configured: nothing can run
+                Err(e) => {
+                    tracing::warn!("idle_compaction_resume_failed session_id={} error={}", sid, e);
+                    continue;
+                }
+            },
         };
         let idle_for = (chrono::Utc::now() - ended).to_std().unwrap_or_default();
         if session.resume_idle_compaction(idle_for) {

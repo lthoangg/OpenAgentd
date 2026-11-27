@@ -1,4 +1,5 @@
 import { apiBaseUrl } from './base-url'
+import { canLoadAgentPages } from './preview'
 import { apiAuthHeaders } from './auth'
 import { readSSE } from './sse'
 import type { SSECallbacks } from './sse'
@@ -80,6 +81,9 @@ export function globalEventStream(callbacks: GlobalEventCallbacks, signal?: Abor
   // through `putStreamSubscriptions` (see `stream-hub.ts`).
   const params = new URLSearchParams()
   if (clientId) params.set('client_id', clientId)
+  // This window can keep the agent's pages loaded (not a phone, and it
+  // reaches preview listeners): the agent waits for a page it opens.
+  if (clientId && canLoadAgentPages()) params.set('pages', '1')
   const since = readGlobalStreamCursor()
   if (since) params.set('since', since)
   const query = params.toString()

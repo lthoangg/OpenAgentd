@@ -565,6 +565,7 @@ async fn http_api_end_to_end() {
     background_commands_flow(&c, &pool).await;
     confirm_change_flow(&c, &pool, &ws).await;
     site_access_flow(&c, &pool, &ws).await;
+    browser_handoff_flow(&c, &pool, &ws).await;
     workspace_isolation_flow(&c, &pool, &ws, &root.path().join("other-ws")).await;
     worktree_tree_flow(&c, root.path()).await;
     side_question_flow(&c, &pool, &sid).await;
@@ -1972,6 +1973,43 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     assert_eq!(st, StatusCode::CONFLICT);
     wait_idle(&csid).await;
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{csid}"), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+}
+
+/// A browser handoff: the card offers the page to open, and the agent reads
+/// only whether the user did the step and their note, never what they typed
+/// on the page.
+async fn browser_handoff_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::Path) {
+    use appv3_agent::browser_handoff;
+    let sid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() }).await.unwrap().id);
+    let open = |call: &'static str| {
+        let sid = sid.clone();
+        async move {
+            let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "browser", "arguments": r#"{"action":"handoff","text":"Sign in"}"#}}]);
+            appv3_db::save_message(pool, &sid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
+            let payload = browser_handoff::payload("Sign in", "the Browser tab", Some(json!({"kind": "file", "path": "login.html"})));
+            let q = appv3_db::create_pending_question_with(pool, &sid, call, "browser", &payload).await.unwrap();
+            appv3_db::codec::api_uuid(&q.id)
+        }
+    };
+    let qid = open("call-handoff-1").await;
+    let (_, v) = c.json("GET", &format!("/api/agent/{sid}/question"), None).await;
+    assert_eq!(v["question"]["kind"], json!("browser_handoff"), "{v}");
+    assert_eq!(v["question"]["page"], json!({"kind": "file", "path": "login.html"}), "{v}");
+    let uri = format!("/api/agent/{sid}/question/{qid}/answer");
+    let (st, v) = c.json("POST", &uri, Some(json!({"answers": [["Done"]]}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(tool_result(pool, &sid, "call-handoff-1").await, browser_handoff::result_text(&browser_handoff::Decision::Done));
+    let (st, _) = c.json("POST", &uri, Some(json!({"answers": [["Done"]]}))).await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    wait_idle(&sid).await;
+
+    let qid = open("call-handoff-2").await;
+    let (st, v) = c.json("POST", &format!("/api/agent/{sid}/question/{qid}/answer"), Some(json!({"answers": [["No account there"]]}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(tool_result(pool, &sid, "call-handoff-2").await, browser_handoff::result_text(&browser_handoff::Decision::Note("No account there".into())));
+    wait_idle(&sid).await;
+    let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 }
 

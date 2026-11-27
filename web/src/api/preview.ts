@@ -21,9 +21,13 @@ import { parseDetailOrThrow } from './client/_shared'
 import { getPlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
 import { isAccountBridgeUrl } from '@/lib/app-backend'
+import { MOBILE_QUERY } from '@/hooks/use-mobile'
 
-/** What a preview tab shows: a local dev server URL or a workspace file. */
-export type PreviewTarget = { kind: 'url'; url: string } | { kind: 'file'; path: string }
+/** A screen size the agent asks a page to be laid out at (`browser` open's `device`). */
+export type AgentDevice = 'phone' | 'tablet' | 'desktop'
+
+/** What a preview tab shows: a local dev server URL or a workspace file, at the agent's `device` size when it asked for one. */
+export type PreviewTarget = ({ kind: 'url'; url: string } | { kind: 'file'; path: string }) & { device?: AgentDevice }
 
 export interface PreviewInfo {
   id: string
@@ -77,6 +81,19 @@ export type PreviewMode = 'direct' | 'relay' | 'unavailable'
 export function previewMode(): PreviewMode {
   if (isLocalBackend()) return 'direct'
   return getPlatform().isTauri ? 'relay' : 'unavailable'
+}
+
+/**
+ * Whether this window can keep the agent's local pages loaded out of sight
+ * (`PreviewKeepAlive`): not phone-sized, and it reaches preview listeners.
+ */
+export function canLoadAgentPages(): boolean {
+  if (typeof window === 'undefined' || previewMode() === 'unavailable') return false
+  try {
+    return !window.matchMedia(MOBILE_QUERY).matches
+  } catch {
+    return true
+  }
 }
 
 export function previewsAvailable(): boolean {

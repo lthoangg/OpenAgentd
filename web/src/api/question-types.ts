@@ -2,6 +2,8 @@
 // the secrets behind a secret request: the shapes of `/agent/{sid}/question`
 // and `/api/secrets`. Values never appear here, only names and projects.
 
+import type { PreviewTarget } from './preview'
+
 // ── ask_user ────────────────────────────────────────────────────────
 
 export interface QuestionOption {
@@ -31,6 +33,8 @@ export interface PendingQuestionResponse {
   plan_revision?: number | null
   /** A secret request's card (``kind: 'secret_request'``): names and states, never values. */
   secret?: SecretRequestCard | null
+  /** A browser handoff's page (``kind: 'browser_handoff'``), for its Open Browser tab button. */
+  page?: unknown
 }
 
 export interface PendingQuestionEnvelope {
@@ -44,11 +48,13 @@ export interface PendingQuestion {
   toolCallId: string
   questions: QuestionItem[]
   /** ``plan_review`` when the lead waits on a plan review (``plan`` with ``submit: true``). */
-  kind?: 'plan_review' | 'secret_request'
+  kind?: 'plan_review' | 'secret_request' | 'browser_handoff'
   /** The plan revision the review was opened for. */
   planRevision?: number
   /** The secret card's data, when ``kind`` is ``secret_request``. */
   secret?: SecretRequestCard
+  /** The page the agent handed over, when ``kind`` is ``browser_handoff``. */
+  page?: PreviewTarget
 }
 
 // ── secrets ─────────────────────────────────────────────────────────

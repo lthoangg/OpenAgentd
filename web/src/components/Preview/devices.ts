@@ -19,6 +19,13 @@ export function devicePreset(id: string): DevicePreset {
   return DEVICE_PRESETS.find((p) => p.id === id) ?? DEVICE_PRESETS[0]
 }
 
+/** The preset for a size the agent asked for (`phone` is the Mobile preset). */
+export function agentDevicePreset(device: string | undefined): DevicePreset | null {
+  if (device === 'phone') return devicePreset('mobile')
+  if (device === 'tablet' || device === 'desktop') return devicePreset(device)
+  return null
+}
+
 /** The frame size for ``preset``, swapped when ``rotated``. */
 export function frameSize(preset: DevicePreset, rotated: boolean): { width: number; height: number } | null {
   if (preset.width === null || preset.height === null) return null

@@ -128,4 +128,13 @@ describe('tabs showing a preview', () => {
     get().adoptServerPages([], 600)
     expect(Object.keys(get().agent)).toEqual([URL_KEY])
   })
+
+  it('takes the screen size the agent last asked for from the server, keeping the framed target', () => {
+    get().registerAgent(WS, URL_TARGET, 100)
+    get().setAgentPreviewId(URL_KEY, 'p1')
+    get().adoptServerPages([{ previewId: 'p1', workspace: WS, target: { ...URL_TARGET, device: 'phone' } }], 500)
+    expect(get().agent[URL_KEY].target).toEqual({ ...URL_TARGET, device: 'phone' })
+    get().adoptServerPages([{ previewId: 'p1', workspace: WS, target: URL_TARGET }], 600)
+    expect(get().agent[URL_KEY].target).toEqual(URL_TARGET)
+  })
 })

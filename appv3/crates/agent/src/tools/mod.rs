@@ -4,6 +4,7 @@ pub mod ask_user;
 pub mod browser;
 mod browser_args;
 pub mod browser_site;
+mod browser_view;
 pub mod goal;
 pub mod plan;
 pub mod script;

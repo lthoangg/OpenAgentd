@@ -58,7 +58,7 @@ fn flag(ctx: &ToolContext, key: &str) -> bool {
 }
 
 /// Did the agent loop run this call as one that may pause on the card?
-fn may_ask(ctx: &ToolContext) -> bool {
+pub(super) fn may_ask(ctx: &ToolContext) -> bool {
     ctx.metadata.lock().unwrap().get(SITE_ASK_META).and_then(Value::as_array).is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(ctx.tool_call_id.as_str())))
 }
 

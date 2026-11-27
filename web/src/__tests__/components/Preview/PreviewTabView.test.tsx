@@ -624,6 +624,20 @@ describe('PreviewTabView', () => {
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
   })
 
+  it('shows a page the agent opened at a phone size at that size', async () => {
+    await renderView({ kind: 'url', url: 'http://localhost:5173/pricing', device: 'phone' })
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
+  })
+
+  it('follows a size the agent asks for while the tab is open, before its call ends', async () => {
+    usePreviewKeepAliveStore.getState().reset()
+    await renderView()
+    expect(document.querySelector('[data-frame-caption]')).toBeNull()
+    act(() => usePreviewKeepAliveStore.getState().registerAgent(WS, { kind: 'url', url: 'http://localhost:5173/pricing', device: 'tablet' }))
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toMatch(/^768 × 1024/))
+    usePreviewKeepAliveStore.getState().reset()
+  })
+
   it('on a phone, shows the size button as pressed while a fixed size is chosen', async () => {
     isMobile = true
     await renderView()

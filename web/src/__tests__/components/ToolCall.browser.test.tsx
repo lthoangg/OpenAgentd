@@ -71,6 +71,8 @@ describe('browser tool card', () => {
 describe('browser tool targets', () => {
   it('reads open calls only', () => {
     expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: './designs/a.html' }))).toEqual({ kind: 'file', path: 'designs/a.html' })
+    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', device: 'Phone' }))).toEqual({ kind: 'file', path: 'a.html', device: 'phone' })
+    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', url: 'http://localhost:5173', device: 'watch' }))).toEqual({ kind: 'url', url: 'http://localhost:5173' })
     expect(previewTargetFromArgs(JSON.stringify({ action: 'logs', url: 'http://localhost:1' }))).toBeNull()
     expect(previewTargetFromArgs('{not json')).toBeNull()
     expect(isPreviewTarget({ kind: 'url', url: 'x' })).toBe(true)

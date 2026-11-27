@@ -509,6 +509,10 @@
   var pinLayer = null;
   var cursor = null;
   var cursorLabel = null;
+  var handoffBar = null;
+  var handoffBox = null;
+  var handoffEl = null;
+  var handoffTimer = null;
 
   function ensureOverlay() {
     if (overlayHost && overlayHost.isConnected) return;
@@ -529,7 +533,12 @@
       '.cursor-label{position:absolute;left:15px;top:19px;font:600 11px/1.4 system-ui,sans-serif;color:#FFFDF7;background:#174A73;padding:1px 7px;border-radius:9px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
       '.ripple{position:fixed;width:28px;height:28px;margin:-14px 0 0 -14px;box-sizing:border-box;border:2px solid #5AA8E2;border-radius:50%;animation:oad-ripple .4s ease-out forwards}' +
       '@keyframes oad-ripple{from{transform:scale(.3);opacity:.9}to{transform:scale(1.5);opacity:0}}' +
-      '@media (prefers-reduced-motion: reduce){.cursor{transition:none!important}.ripple{display:none}}';
+      // A handoff: what the agent asks the user to do, and the field it means.
+      '.handoff{position:fixed;left:0;right:0;top:0;display:none;font:500 13px/1.4 system-ui,sans-serif;color:#15110D;background:#F5EBD8;padding:8px 12px;box-shadow:0 1px 4px rgba(0,0,0,.25)}' +
+      '.handoff b{font-weight:650}' +
+      '.handoff-box{position:fixed;display:none;border:2px solid #E0A458;border-radius:4px;box-shadow:0 0 0 6px rgba(224,164,88,.25);box-sizing:border-box;animation:oad-pulse 1.6s ease-in-out infinite}' +
+      '@keyframes oad-pulse{50%{box-shadow:0 0 0 10px rgba(224,164,88,.08)}}' +
+      '@media (prefers-reduced-motion: reduce){.cursor{transition:none!important}.ripple{display:none}.handoff-box{animation:none}}';
     box = doc.createElement('div');
     box.className = 'box';
     label = doc.createElement('div');
@@ -542,6 +551,10 @@
     cursorLabel = doc.createElement('div');
     cursorLabel.className = 'cursor-label';
     cursor.appendChild(cursorLabel);
+    handoffBar = doc.createElement('div');
+    handoffBar.className = 'handoff';
+    handoffBox = doc.createElement('div');
+    handoffBox.className = 'handoff-box';
     // A new overlay starts without a cursor on screen.
     cursorShown = false;
     root.appendChild(style);
@@ -549,6 +562,8 @@
     root.appendChild(label);
     root.appendChild(pinLayer);
     root.appendChild(cursor);
+    root.appendChild(handoffBox);
+    root.appendChild(handoffBar);
     (doc.documentElement || doc.body).appendChild(overlayHost);
   }
 
@@ -574,6 +589,80 @@
   function hideBox() {
     if (box) box.style.display = 'none';
     if (label) label.style.display = 'none';
+  }
+
+  // ── Handoff: the agent asks the user to do a step ─────────────────────
+
+  function placeHandoffBox() {
+    if (!handoffBox) return;
+    if (!handoffEl || !handoffEl.isConnected) {
+      handoffBox.style.display = 'none';
+      return;
+    }
+    var r = handoffEl.getBoundingClientRect();
+    handoffBox.style.display = 'block';
+    handoffBox.style.left = r.left - 3 + 'px';
+    handoffBox.style.top = r.top - 3 + 'px';
+    handoffBox.style.width = r.width + 6 + 'px';
+    handoffBox.style.height = r.height + 6 + 'px';
+  }
+
+  function startHandoff(text, el) {
+    ensureOverlay();
+    handoffBar.textContent = '';
+    var lead = doc.createElement('b');
+    lead.textContent = 'The agent needs you: ';
+    handoffBar.appendChild(lead);
+    handoffBar.appendChild(doc.createTextNode(text + ' Press Done in the chat when you have finished.'));
+    handoffBar.style.display = 'block';
+    handoffEl = el;
+    if (el) reveal(el);
+    placeHandoffBox();
+    if (handoffTimer === null) handoffTimer = setInterval(placeHandoffBox, 200);
+    if (el && el.focus) {
+      try {
+        el.focus();
+      } catch (_) {
+        /* ignore */
+      }
+    }
+    return 'Showing the user what to do' + (el ? ' at ' + named(el) : '') + '.';
+  }
+
+  function endHandoff() {
+    handoffEl = null;
+    if (handoffTimer !== null) {
+      clearInterval(handoffTimer);
+      handoffTimer = null;
+    }
+    if (handoffBar) handoffBar.style.display = 'none';
+    if (handoffBox) handoffBox.style.display = 'none';
+  }
+
+  /** Resolves once the page has loaded and stopped changing for a moment, or after `limitMs`. */
+  function settled(limitMs) {
+    return new Promise(function (resolve) {
+      var start = Date.now();
+      var last = start;
+      var observer = null;
+      try {
+        observer = new w.MutationObserver(function () {
+          last = Date.now();
+        });
+        observer.observe(doc.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+      } catch (_) {
+        observer = null;
+      }
+      (function check() {
+        var now = Date.now();
+        if ((doc.readyState === 'complete' && now - last >= 300) || now - start >= limitMs) {
+          if (observer) observer.disconnect();
+          resolve();
+          return;
+        }
+        setTimeout(check, 100);
+      })();
+    });
   }
 
   // ── Agent cursor ──────────────────────────────────────────────────────
@@ -968,9 +1057,11 @@
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
       var type = (el.getAttribute('type') || '').toLowerCase();
+      // Secrets the user types (a handoff): passwords, one-time codes, card details.
+      var secret = type === 'password' || /(^|\s)(one-time-code|cc-[a-z-]+)(\s|$)/i.test(el.getAttribute('autocomplete') || '');
       if (type === 'checkbox' || type === 'radio') parts.push(el.checked ? 'checked' : 'unchecked');
-      else if (type !== 'password' && el.value) parts.push('value=' + JSON.stringify(truncate(el.value, 100)));
-      else if (type === 'password' && el.value) parts.push('value=(hidden)');
+      else if (!secret && el.value) parts.push('value=' + JSON.stringify(truncate(el.value, 100)));
+      else if (secret && el.value) parts.push('value=(hidden)');
       var ph = el.getAttribute('placeholder');
       if (ph && name !== clean(ph, 100)) parts.push('placeholder=' + JSON.stringify(clean(ph, 60)));
     }
@@ -1295,11 +1386,35 @@
   function execute(cmd) {
     var action = cmd.action;
     post({ type: 'agent', action: action });
+    // The agent is back at the page: a handoff it asked for is over.
+    if (action !== 'handoff') endHandoff();
     switch (action) {
       case 'snapshot': {
+        // The page is on its way elsewhere (it navigated): ask again.
+        if (typeof cmd.path === 'string' && cmd.path && w.location.pathname !== cmd.path) {
+          throw new Error('The page is at ' + w.location.pathname + ', not ' + cmd.path + ' yet.');
+        }
+        // The app is still laying the page out at the size the agent asked for.
+        if (typeof cmd.width === 'number' && w.innerWidth !== cmd.width) {
+          throw new Error('The page is ' + w.innerWidth + 'px wide, not ' + cmd.width + 'px yet.');
+        }
         var root = cmd.selector ? targetOf({ selector: cmd.selector }) : doc.body || doc.documentElement;
+        if (cmd.settle) {
+          return settled(2000).then(function () {
+            var settledRoot = cmd.selector ? targetOf({ selector: cmd.selector }) : doc.body || doc.documentElement;
+            return { text: snapshot(settledRoot) };
+          });
+        }
         return { text: snapshot(root) };
       }
+      case 'handoff': {
+        if (typeof cmd.text !== 'string' || !cmd.text) throw new Error('handoff needs text.');
+        var field = cmd.ref || cmd.selector ? targetOf(cmd) : null;
+        return { text: startHandoff(cmd.text, field) };
+      }
+      case 'handoff_end':
+        // The user answered the card: the banner above already went.
+        return { text: 'Done.' };
       case 'click':
         return onElement(targetOf(cmd), 'Clicking', actClick);
       case 'fill':

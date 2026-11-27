@@ -117,6 +117,18 @@ MCP.
   when its session is deleted. Each session holds its own pages, so a page
   another session still uses stays loaded, and a Browser tab you have open
   keeps showing it. An action on a closed page loads it again.
+  **Fewer steps, phone sizes, and handing over** `[v3.64.0]`: `open` waits
+  for the page and answers with its snapshot, and click, fill, press and
+  navigate answer with the page as it is afterwards, so the agent checks a
+  page in one call instead of two. `open` takes `device` (`phone`,
+  `tablet`, `desktop`): the Browser tab switches to that size, and the
+  hidden copy the agent drives is laid out at it (local pages and workspace
+  files; a site keeps the tab's size). For a step only you can do, such as
+  typing your password, a 2FA code or a CAPTCHA, paying, or a choice that
+  is yours, the agent hands the page over: the page shows what is asked and
+  highlights the field, and a card in the chat (with **Open Browser tab**)
+  waits for **Done** or **Can't do it**. The agent never sees what you type
+  there: snapshots hide password, one-time-code and card fields.
 - **Hints on wrong tool names and paths** `[v3.28.0]` — calling a tool by a
   name from another harness (such as `bash`) answers "Did you mean …?" and
   lists the available tools. A missing absolute path such as `/DESIGN.md` that

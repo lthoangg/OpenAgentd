@@ -52,10 +52,14 @@ async fn stream(qs: Qs) -> ApiResult<Response> {
         Some(id) if mux::valid_id(id) => {
             // An app window's shared feed, which also carries session streams.
             let (client, guard) = mux::register(id);
+            // `pages=1`: the window can keep the agent's pages loaded (not a
+            // phone), so the agent waits for a page it opens while it is open.
+            let loader = (qs.get("pages").is_some_and(|v| v == "1")).then(|| appv3_preview::global().page_loader());
             let (mut global, resume) = broadcaster().attach_since(since);
             tracing::info!("events_stream_open kind=app client_id={} resumed={} replayed={} resync={}", id, since.is_some(), resume.replayed, resume.resync);
             async_stream::stream! {
                 let _guard = guard;
+                let _loader = loader;
                 for ev in resume.head {
                     yield ev;
                 }

@@ -4,6 +4,7 @@
 pub mod agent;
 pub mod background_commands;
 pub mod broadcaster;
+pub mod browser_handoff;
 pub mod checkpointer;
 pub mod confirm;
 pub mod errors;

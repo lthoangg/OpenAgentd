@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'bun:test'
-import { agentPageSrc } from '@/agent-page/frame-src'
+import { agentPageSize, agentPageSrc } from '@/agent-page/frame-src'
 
 const q = (src: string) => `?src=${encodeURIComponent(src)}`
+
+describe('agentPageSize', () => {
+  test('lays the page out at the size the agent asked for, else fills the window', () => {
+    expect(agentPageSize(`${q('http://127.0.0.1:5/')}&device=phone`)).toEqual({ width: 390, height: 844 })
+    expect(agentPageSize(`${q('http://127.0.0.1:5/')}&device=desktop`)).toEqual({ width: 1440, height: 900 })
+    expect(agentPageSize(q('http://127.0.0.1:5/'))).toBeNull()
+    expect(agentPageSize('?device=watch')).toBeNull()
+  })
+})
 
 describe('agentPageSrc', () => {
   test('frames a preview listener on this computer, path and query kept', () => {

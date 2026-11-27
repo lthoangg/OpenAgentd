@@ -189,6 +189,7 @@ export function previewPageActionLabel(action: string, parsed: Record<string, un
     case 'press': return target ? `Press ${key} on ${target}` : `Press ${key}`
     case 'scroll': return target || to ? `Scroll to ${target || to}` : 'Scroll'
     case 'navigate': return to ? `Go to ${to}` : 'Navigate'
+    case 'handoff': return 'Your turn in the page'
     case 'wait': {
       const what = text ? `"${text}"` : str(parsed, 'selector')
       if (!what) return 'Wait'

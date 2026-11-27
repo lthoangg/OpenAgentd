@@ -39,7 +39,7 @@ import { usePlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { WORKSPACE_TREE_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
 import { DOCK_ACTION_BUTTON_CLASS } from '../WorkspacePanel/dock-tab-styles'
-import { DEVICE_PRESETS, type DevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
+import { DEVICE_PRESETS, type DevicePreset, agentDevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { PreviewAddress } from './PreviewAddress'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { PreviewConsole } from './PreviewConsole'
@@ -144,6 +144,13 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const [mode, setMode] = useState<InspectMode>('browse')
   const [deviceId, setDeviceId] = useState<DevicePreset['id']>('responsive')
   const [rotated, setRotated] = useState(false)
+  // The agent asked for this page at a screen size: show it at that size.
+  useEffect(() => {
+    const asked = agentDevicePreset(target.device)
+    if (!asked) return
+    setDeviceId(asked.id)
+    setRotated(false)
+  }, [target.device, navKey])
   const [consoleEntries, setConsoleEntries] = useState<PreviewConsoleEntry[]>([])
   const [consoleOpen, setConsoleOpen] = useState(false)
   const [comments, setComments] = useState<PreviewComment[]>([])
@@ -229,6 +236,15 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     if (!available) return
     usePreviewKeepAliveStore.getState().showTab(shownToken, listenerKey, shownId)
   }, [available, shownToken, listenerKey, shownId])
+  // The agent opened this page at a screen size since the tab opened (the
+  // server's list says so, before its call ends): follow it.
+  const agentDevice = usePreviewKeepAliveStore((s) => Object.values(s.agent).find((e) => (shownId !== undefined && e.previewId === shownId) || e.key === listenerKey)?.target.device)
+  useEffect(() => {
+    const asked = agentDevicePreset(agentDevice)
+    if (!asked) return
+    setDeviceId(asked.id)
+    setRotated(false)
+  }, [agentDevice])
   useEffect(() => () => usePreviewKeepAliveStore.getState().hideTab(shownToken), [shownToken])
 
   const post = useCallback((command: DockCommand) => {

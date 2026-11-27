@@ -6,6 +6,7 @@ import { parseQuestionClosedReason } from './helpers'
 import { applyQuestion, applyQuestionResolution } from './question-state'
 import type { StoreSet } from './types'
 import type { PendingQuestion, QuestionItem, SecretRequestCard } from '@/api/question-types'
+import { isPreviewTarget } from '@/components/Preview/preview-events'
 
 /**
  * Coerce the ``question_asked`` payload into ``QuestionItem[]``.
@@ -52,6 +53,7 @@ export function toPendingQuestion(raw: {
   kind?: unknown
   plan_revision?: unknown
   secret?: unknown
+  page?: unknown
 }): PendingQuestion | null {
   const id = typeof raw.id === 'string' ? raw.id : ''
   const questions = normalizeQuestions(raw.questions)
@@ -73,6 +75,10 @@ export function toPendingQuestion(raw: {
     if (!secret) return null
     question.kind = 'secret_request'
     question.secret = secret
+  }
+  if (raw.kind === 'browser_handoff') {
+    question.kind = 'browser_handoff'
+    if (isPreviewTarget(raw.page)) question.page = raw.page
   }
   return question
 }

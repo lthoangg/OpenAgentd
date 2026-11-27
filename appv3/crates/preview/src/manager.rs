@@ -320,6 +320,17 @@ pub struct Manager {
     reaper_started: AtomicBool,
     /// Told about each page the sweep took the last hold of.
     on_dropped: OnceLock<DroppedHook>,
+    /// App windows open now that can keep the agent's pages loaded.
+    loaders: Arc<AtomicUsize>,
+}
+
+/// Counts an app window that can load the agent's pages while it is held.
+pub struct PageLoader(Arc<AtomicUsize>);
+
+impl Drop for PageLoader {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 type DroppedHook = Box<dyn Fn(&Entry) + Send + Sync>;
@@ -339,6 +350,18 @@ pub fn global() -> &'static Manager {
 impl Manager {
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Entry>>> {
         self.entries.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// An app window that can load the agent's pages (not a phone) is open
+    /// while the returned value lives: its event feed holds it.
+    pub fn page_loader(&self) -> PageLoader {
+        self.loaders.fetch_add(1, Ordering::SeqCst);
+        PageLoader(self.loaders.clone())
+    }
+
+    /// Is an app window open that can load the agent's pages?
+    pub fn page_loader_present(&self) -> bool {
+        self.loaders.load(Ordering::SeqCst) > 0
     }
 
     pub fn block_port(&self, port: u16) {
@@ -542,6 +565,19 @@ mod tests {
 
     fn leak() -> &'static Manager {
         Box::leak(Box::default())
+    }
+
+    #[test]
+    fn a_page_loader_counts_while_its_window_is_open() {
+        let m = leak();
+        assert!(!m.page_loader_present(), "no window, or only phones");
+        let a = m.page_loader();
+        let b = m.page_loader();
+        assert!(m.page_loader_present());
+        drop(a);
+        assert!(m.page_loader_present());
+        drop(b);
+        assert!(!m.page_loader_present());
     }
 
     fn upstream(raw: &str) -> Backend {

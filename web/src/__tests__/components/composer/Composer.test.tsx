@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
+mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUERY: '(max-width: 767px), (max-height: 580px)' }))
 /** The connectors (MCP servers) the session's agent lists. */
 let agentServers = ['github']
 mock.module('@/queries/useAgentsQuery', () => ({

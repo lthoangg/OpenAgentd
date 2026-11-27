@@ -296,6 +296,12 @@ Four orthogonal ways to add capability.
     match directory name". Its siblings can load it by that bare name
     (`code-review` for `review-kit/code-review`) when no other skill has the name and no
     other plugin has the folder.
+  - **Lenient skill frontmatter** `[v3.64.0]` — a skill file written by
+    hand or by another tool still loads when its frontmatter has a leading
+    BOM, a closing `---` on the last line, or an unquoted value that
+    contains `: ` (such as `description: Deploy: build and ship`).
+    Settings → Skills marks such a skill with a warning so you can fix it;
+    creating or saving a skill there still requires valid YAML.
 - **Slash commands** `[since v1.0]` — `.md` files with optional frontmatter,
   available globally or scoped to a coding workspace (`[v1.17.0]`). One nested
   namespace level is supported and displayed in the composer as colon syntax

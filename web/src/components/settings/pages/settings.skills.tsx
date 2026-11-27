@@ -44,6 +44,7 @@ export function SkillsListPage({ selectedName, onSelect, onNew }: SkillsListPage
         description: [
           s.description || 'No description',
           !s.editable && !s.built_in ? 'Read-only' : null,
+          s.valid && s.warning ? 'Not standard YAML' : null,
         ].filter(Boolean).join(' · '),
         descriptionLines: 2,
         metaChip: slash === -1 ? undefined : `Sub-skill of ${s.name.slice(0, slash)}`,

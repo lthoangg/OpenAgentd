@@ -119,6 +119,9 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
                 : 'It lives outside your config folder, so edit it where it lives.'}
             </Callout>
           )}
+          {data?.warning && (
+            <Callout className="mb-4" tone="warning">{data.warning}</Callout>
+          )}
           {data && (
             <PanelSection title="Skill file" description="SKILL.md, loaded by an agent when a task needs it.">
               <p className="mb-2.5 text-meta leading-relaxed text-(--color-text-muted)">

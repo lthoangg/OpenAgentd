@@ -174,6 +174,19 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::CREATED, "{v}");
     let (st, _) = c.json("GET", "/api/skills/my-skill", None).await;
     assert_eq!(st, StatusCode::OK);
+    // A hand-written file with an unquoted `: ` lists as valid, with its
+    // description and a lint note, since the agent reads it…
+    let unquoted = "---\nname: my-skill\ndescription: Ship it safely: checks, push\n---\nbody\n";
+    std::fs::write(v["path"].as_str().unwrap(), unquoted).unwrap();
+    let (_, list) = c.json("GET", "/api/skills", None).await;
+    let row = list["skills"].as_array().unwrap().iter().find(|s| s["name"] == "my-skill").cloned().unwrap();
+    assert_eq!((&row["valid"], &row["description"], &row["error"]), (&json!(true), &json!("Ship it safely: checks, push"), &Value::Null), "{row}");
+    assert!(row["warning"].as_str().is_some_and(|w| w.contains("quote")), "{row}");
+    let (_, detail) = c.json("GET", "/api/skills/my-skill", None).await;
+    assert!(detail["warning"].as_str().is_some(), "{detail}");
+    // …but saving one still requires standard YAML.
+    let (st, v) = c.json("PUT", "/api/skills/my-skill", Some(json!({"name": "my-skill", "content": unquoted}))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     let (st, _) = c.json("DELETE", "/api/skills/my-skill", None).await;
     assert_eq!(st, StatusCode::OK);
 

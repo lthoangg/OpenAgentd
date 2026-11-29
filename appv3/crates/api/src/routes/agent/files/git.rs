@@ -14,8 +14,15 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Duration;
 
+/// The whole workspace's diff (every changed file in one body).
 const MAX_GIT_DIFF_CHARS: usize = 512 * 1024;
+/// An untracked file larger than this is "not shown" in the whole diff, and
+/// its lines are not counted for the changed-files list.
 const MAX_UNTRACKED_DIFF_BYTES: u64 = 256 * 1024;
+/// One file's diff (`paths=` names it): the diff tab and the Changes peek,
+/// which draw only the rows in view, so a big file shows in full.
+const MAX_FILE_DIFF_CHARS: usize = 8 * 1024 * 1024;
+const MAX_UNTRACKED_FILE_DIFF_BYTES: u64 = 8 * 1024 * 1024;
 /// Bytes of untracked files read to count their lines for the changed-files
 /// list; past it the remaining untracked files are listed without counts.
 const UNTRACKED_COUNT_BUDGET_BYTES: u64 = 8 * 1024 * 1024;
@@ -125,17 +132,19 @@ fn format_range(start: usize, stop: usize) -> String {
     format!("{beginning},{length}")
 }
 
-fn untracked_diff(root: &Path, paths: &[String]) -> String {
+/// New files as added-file diffs, up to `max_chars` in all; a file larger
+/// than `max_file_bytes` is named, not shown.
+fn untracked_diff(root: &Path, paths: &[String], max_chars: usize, max_file_bytes: u64) -> String {
     let mut chunks: Vec<String> = vec![];
     let mut size = 0usize;
     for path in paths {
-        if size > MAX_GIT_DIFF_CHARS {
+        if size > max_chars {
             break;
         }
         let binary = |kind: &str| format!("\ndiff --git a/{path} b/{path}\nnew file mode 100644\nBinary or {kind} file not shown: {path}\n");
         let text = match safe_resolve(root, path) {
             Ok(fp) => {
-                if !fp.is_file() || std::fs::metadata(&fp).map(|m| m.len()).unwrap_or(0) > MAX_UNTRACKED_DIFF_BYTES {
+                if !fp.is_file() || std::fs::metadata(&fp).map(|m| m.len()).unwrap_or(0) > max_file_bytes {
                     let c = binary("large");
                     size += c.chars().count();
                     chunks.push(c);
@@ -168,7 +177,7 @@ fn untracked_diff(root: &Path, paths: &[String]) -> String {
         size += c.chars().count();
         chunks.push(c);
     }
-    chunks.concat().chars().take(MAX_GIT_DIFF_CHARS + 1).collect()
+    chunks.concat().chars().take(max_chars + 1).collect()
 }
 
 pub(super) async fn git_diff(q: Qs) -> ApiResult<Response> {
@@ -191,6 +200,7 @@ pub(super) async fn git_diff(q: Qs) -> ApiResult<Response> {
         scoped.push(n);
     }
     let diff_paths: Vec<String> = if scoped.is_empty() { vec![".".into()] } else { scoped.clone() };
+    let (max_chars, max_file_bytes) = if scoped.is_empty() { (MAX_GIT_DIFF_CHARS, MAX_UNTRACKED_DIFF_BYTES) } else { (MAX_FILE_DIFF_CHARS, MAX_UNTRACKED_FILE_DIFF_BYTES) };
     // Listing untracked files doesn't depend on the diff, so it runs with the
     // HEAD probe. `-z`: unquoted paths, as the scope and the files read them.
     let (head, listed) = tokio::join!(git(&resolved, &["rev-parse", "--verify", "HEAD"]), git(&resolved, &["ls-files", "-z", "--others", "--exclude-standard"]));
@@ -199,7 +209,7 @@ pub(super) async fn git_diff(q: Qs) -> ApiResult<Response> {
     let mut args: Vec<&str> = if has_head { vec!["--literal-pathspecs", "diff", "HEAD"] } else { vec!["--literal-pathspecs", "diff"] };
     args.push("--");
     args.extend(diff_paths.iter().map(String::as_str));
-    let (tracked, stderr, code, tracked_trunc) = bounded_git_diff(&resolved, &args, MAX_GIT_DIFF_CHARS).await?;
+    let (tracked, stderr, code, tracked_trunc) = bounded_git_diff(&resolved, &args, max_chars).await?;
     if code != 0 && !tracked_trunc {
         let e = stderr.trim();
         return Err(ApiError::new(500, if e.is_empty() { "git diff failed".to_string() } else { e.to_string() }));
@@ -213,11 +223,11 @@ pub(super) async fn git_diff(q: Qs) -> ApiResult<Response> {
     let mut full = tracked;
     if !tracked_trunc {
         let (r, u) = (root.clone(), untracked.clone());
-        full.push_str(&blocking(move || untracked_diff(&r, &u)).await);
+        full.push_str(&blocking(move || untracked_diff(&r, &u, max_chars, max_file_bytes)).await);
     }
     let nchars = full.chars().count();
-    let truncated = tracked_trunc || nchars > MAX_GIT_DIFF_CHARS;
-    let diff: String = if nchars > MAX_GIT_DIFF_CHARS { full.chars().take(MAX_GIT_DIFF_CHARS).collect() } else { full };
+    let truncated = tracked_trunc || nchars > max_chars;
+    let diff: String = if nchars > max_chars { full.chars().take(max_chars).collect() } else { full };
     Ok(json(json!({"workspace": resolved, "is_git_repo": true, "diff": diff, "untracked": untracked, "truncated": truncated})))
 }
 

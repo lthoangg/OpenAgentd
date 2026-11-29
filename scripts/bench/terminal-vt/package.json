@@ -1,0 +1,12 @@
+{
+  "name": "terminal-vt-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "bun run run.ts"
+  },
+  "dependencies": {
+    "@xterm/headless": "6.0.0",
+    "@xterm/addon-unicode11": "0.9.0"
+  }
+}

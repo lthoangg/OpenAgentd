@@ -54,6 +54,11 @@ generation, updater helpers, and code-health analysis.
   dependency, so only `release.py` and `run_log.py` are tested.
   Runs write to `.openagentd/bench/`, and a run needs its own
   `credentials.yaml`, never the installed app's.
+- `bench/terminal-vt/`: decides whether to mirror terminal sessions with
+  libghostty-vt instead of replaying the raw ring on reattach. A standalone
+  Bun package plus `vt-bench`, a crate with its own `[workspace]`, because
+  libghostty-vt needs Zig 0.17 and CI must never compile it. Its `README.md`
+  has the method, results, and commands.
 - `tests/`: pytest checks for these scripts and for installer, native-shell
   config, and release-workflow contracts; run them with `make verify-scripts`.
 

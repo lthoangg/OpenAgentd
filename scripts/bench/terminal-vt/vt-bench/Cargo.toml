@@ -1,0 +1,19 @@
+# Standalone on purpose: libghostty-vt needs Zig 0.17 to build, so this crate
+# stays outside the appv3 workspace and nothing in CI or a release build
+# compiles it. See ../README.md.
+[package]
+name = "vt-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# vt-1.0.2 bindings (git main; crates.io 0.2.2 predates libghostty 1.0).
+libghostty-vt = { git = "https://github.com/Uzaaft/libghostty-rs", rev = "4466c0f45f51f964f86d1974a50502dbec7cb0de" }
+serde_json = "1"
+
+# No `debug = …` in the release profile: libghostty-vt-sys reads Cargo's
+# DEBUG flag and would build the Zig library in Debug mode (~1000x slower).
+# `run.ts` also pins LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast.

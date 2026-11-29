@@ -459,6 +459,17 @@ pub enum PluginCmd {
     /// the code does not load.
     #[command(verbatim_doc_comment)]
     Check(PluginCheckArgs),
+    /// Turn a single-file plugin (`*.ts` / `*.js`) into a plugin folder
+    ///
+    /// Single-file plugins still load, but only folder plugins can add
+    /// commands, panels and settings to the app. This writes a folder of the
+    /// same name (`plugin.json` and `dev.openagentd/`), keeps the code as it
+    /// was in `dev.openagentd/legacy.ts`, and renames the old file to
+    /// `<file>.migrated` so it no longer loads. A folder plugin runs in a
+    /// sandbox: the permissions it needs are guessed from the code and should
+    /// be checked.
+    #[command(verbatim_doc_comment)]
+    Migrate(PluginMigrateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -492,6 +503,12 @@ pub struct PluginToggleArgs {
 pub struct PluginCheckArgs {
     /// The plugin folder
     pub folder: PathBuf,
+}
+
+#[derive(Debug, Args)]
+pub struct PluginMigrateArgs {
+    /// The plugin file: a path, or a file name or name in a plugins folder
+    pub file: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]

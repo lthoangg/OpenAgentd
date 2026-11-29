@@ -7,7 +7,7 @@ use crate::manifest::{self, Manifest, AGENT_PLUGINS_FILE};
 use crate::mcp::{self, Ctx};
 use crate::skills::Scan;
 use crate::util::{normalize, read_json, resolve_inside};
-use crate::{fingerprint, Bundle, NAMESPACE};
+use crate::{contributes, fingerprint, Bundle, NAMESPACE};
 
 /// Loads the Agent Plugins folder `root`, whose manifest is `root/plugin.json`.
 /// `data_root` is where plugin data folders live; the bundle's own folder is
@@ -51,7 +51,7 @@ pub(crate) fn load_with(root: &Path, data_root: &Path, home: Option<&Path>) -> R
         return Err(format!("{AGENT_PLUGINS_FILE}: not a regular file"));
     }
     let document = read_json(&manifest_path).map_err(|why| format!("{AGENT_PLUGINS_FILE}: {why}"))?;
-    let Manifest { name, version, description, permissions, mut warnings } = manifest::parse_agent_plugins(document, home)?;
+    let Manifest { name, version, description, permissions, api, contributes, mut warnings } = manifest::parse_agent_plugins(document, home)?;
 
     // The manifest is valid: from here on nothing fails the load.
     let data_root = std::path::absolute(data_root).unwrap_or_else(|_| data_root.to_path_buf());
@@ -74,8 +74,9 @@ pub(crate) fn load_with(root: &Path, data_root: &Path, home: Option<&Path>) -> R
     };
 
     let code = find_code(&root, &mut warnings);
+    let contributes = contributes::parse(contributes.as_ref(), &root, AGENT_PLUGINS_FILE, &mut warnings);
     let fingerprint = fingerprint::compute(&root, &files);
-    Ok(Bundle { root, name, version, description, data_dir, skills, mcp_servers, code, permissions, warnings, fingerprint })
+    Ok(Bundle { root, name, version, description, data_dir, skills, mcp_servers, code, permissions, api, contributes, warnings, fingerprint })
 }
 
 /// `dev.openagentd/plugin.ts`, else `dev.openagentd/plugin.js`: the first

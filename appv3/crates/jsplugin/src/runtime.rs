@@ -131,6 +131,7 @@ type Reply = Box<dyn FnOnce(Result<CallResult, JsError>) + Send>;
 enum Msg {
     Call { target: String, method: String, args: String, mode: Mode, reply: Reply },
     Tool { name: String, args: String, ctx: String, reply: Reply },
+    Command { name: String, ctx: String, reply: Reply },
     Drop(u64),
 }
 
@@ -155,6 +156,18 @@ pub struct ToolCtx {
     pub agent_name: String,
     pub workspace: Option<String>,
     pub call_id: String,
+}
+
+/// The `ctx` data of a palette command's handler, `commands[name](ctx)`. The
+/// handler also gets `toast`, `openPanel` and `composeMessage` on it.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandCtx {
+    /// The plugin's settings, with defaults.
+    pub settings: Value,
+    /// The workspace the app had open.
+    pub workspace: Option<String>,
+    pub session_id: Option<String>,
 }
 
 /// A loaded plugin file.
@@ -220,6 +233,7 @@ pub struct JsPlugin {
     /// and for a v2 module the `default` entry described above.
     pub describe: Value,
     tools: Vec<ToolSpec>,
+    commands: Vec<String>,
     warnings: Vec<String>,
     tx: mpsc::UnboundedSender<Msg>,
 }
@@ -263,14 +277,43 @@ impl JsPlugin {
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Err("plugin runtime thread exited during load".to_string()),
         };
         let tools = parse_tools(&describe);
+        let commands = describe.pointer("/default/commands").and_then(Value::as_array).map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect()).unwrap_or_default();
         let warnings = describe.pointer("/default/warnings").and_then(Value::as_array).map(|a| a.iter().filter_map(|w| w.as_str().map(String::from)).collect()).unwrap_or_default();
-        Ok(Arc::new(JsPlugin { path, file_name, stem, describe, tools, warnings, tx }))
+        Ok(Arc::new(JsPlugin { path, file_name, stem, describe, tools, commands, warnings, tx }))
     }
 
     /// The tools of `export default { tools: [...] }`, in declaration order
     /// (empty for a module without them).
     pub fn tools(&self) -> &[ToolSpec] {
         &self.tools
+    }
+
+    /// The handler names of `export default { commands: {...} }`, in
+    /// declaration order.
+    pub fn commands(&self) -> &[String] {
+        &self.commands
+    }
+
+    /// Run palette command `name`: `commands[name](ctx)`, awaiting a promise.
+    /// Returns `{"result": <its JSON return value>, "actions": [...]}`, where
+    /// each action is what the handler asked the app to do, in order:
+    /// `{"type": "toast", "message", "kind"}`, `{"type": "open_panel", "panel"}`
+    /// or `{"type": "compose_message", "text"}`. Like [`JsPlugin::run_tool`],
+    /// the wait is not bounded here.
+    #[allow(clippy::result_large_err)] // see `call`
+    pub async fn run_command(&self, name: &str, ctx: CommandCtx) -> Result<Value, JsError> {
+        if !self.commands.iter().any(|c| c == name) {
+            return Err(JsError::new(format!("{} has no command named '{name}'", self.file_name)));
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let reply: Reply = Box::new(move |r| {
+            let _ = tx.send(r);
+        });
+        let msg = Msg::Command { name: name.to_string(), ctx: serde_json::to_string(&ctx).unwrap_or_else(|_| "{}".into()), reply };
+        if let Err(mpsc::error::SendError(Msg::Command { reply, .. })) = self.tx.send(msg) {
+            reply(Err(JsError::new("plugin runtime has stopped")));
+        }
+        rx.await.unwrap_or_else(|_| Err(JsError::new("plugin runtime has stopped"))).map(|r| r.value)
     }
 
     /// Problems found at load that do not stop the plugin, such as
@@ -416,6 +459,9 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, rx: mpsc::U
                 Msg::Tool { name, args, ctx: call_ctx, reply } => {
                     tokio::task::spawn_local(async move { reply(invoke_tool(&ctx, name, args, call_ctx).await) });
                 }
+                Msg::Command { name, ctx: call_ctx, reply } => {
+                    tokio::task::spawn_local(async move { reply(invoke_command(&ctx, name, call_ctx).await) });
+                }
                 Msg::Drop(id) => {
                     tokio::task::spawn_local(async move {
                         ctx.with(|ctx| {
@@ -479,6 +525,23 @@ async fn invoke_tool(ctx: &AsyncContext, name: String, args: String, call_ctx: S
             let r: rquickjs::Result<String> = async {
                 let f: Function = ctx.globals().get("__oad_run_tool")?;
                 let p: Promise = f.call((name, args, call_ctx))?;
+                p.into_future::<String>().await
+            }
+            .await;
+            r.map_err(|e| js_error(&ctx, e))
+        })
+        .await;
+    call_result(&out?)
+}
+
+/// `__oad_run_command(name, ctx)`: the command's result and the actions it asked for.
+#[allow(clippy::result_large_err)] // see `JsPlugin::call`
+async fn invoke_command(ctx: &AsyncContext, name: String, call_ctx: String) -> Result<CallResult, JsError> {
+    let out: Result<String, JsError> = ctx
+        .async_with(async |ctx| {
+            let r: rquickjs::Result<String> = async {
+                let f: Function = ctx.globals().get("__oad_run_command")?;
+                let p: Promise = f.call((name, call_ctx))?;
                 p.into_future::<String>().await
             }
             .await;

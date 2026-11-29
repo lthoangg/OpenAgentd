@@ -128,8 +128,23 @@ fn review_kit_has_the_docs_http_server() {
 }
 
 #[test]
-fn both_fixtures_are_found_by_discover() {
+fn every_fixture_is_found_by_discover() {
     let found = discover(&[fixtures()]);
     let names: Vec<_> = found.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
-    assert_eq!(names, ["changelog-tools", "review-kit"]);
+    assert_eq!(names, ["changelog-tools", "release-notes", "review-kit"]);
+}
+
+/// The worked example of plugin API 1 (the plugin guide points at it).
+#[test]
+fn release_notes_adds_a_command_a_panel_and_settings() {
+    let data = tempfile::tempdir().unwrap();
+    let bundle = load_fixture("release-notes", data.path());
+    assert!(bundle.warnings.is_empty(), "unexpected warnings: {:?}", bundle.warnings);
+    assert_eq!(bundle.api, 1);
+    let c = &bundle.contributes;
+    assert_eq!(c.commands.iter().map(|c| (c.id.as_str(), c.run.as_str())).collect::<Vec<_>>(), [("draft", "draftNotes")]);
+    assert_eq!(c.panels.len(), 1);
+    assert!(c.panels[0].entry.ends_with(Path::new("dev.openagentd").join("panels").join("notes.html")));
+    assert_eq!(appv3_plugins::settings::secret_keys(c.settings.as_ref().unwrap()), ["token"]);
+    assert!(bundle.code.is_some());
 }

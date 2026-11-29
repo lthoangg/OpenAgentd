@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Release notes</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 16px; }
+    button { font: inherit; padding: 4px 10px; }
+  </style>
+</head>
+<body>
+  <h1 style="font-size:16px">Release notes</h1>
+  <p id="heading">Loading…</p>
+  <button id="refresh" type="button">Refresh</button>
+  <script>
+    // A minimal MCP Apps client: initialize, then call this plugin's own tool.
+    let next = 1;
+    const waiting = new Map();
+    function request(method, params) {
+      const id = next++;
+      parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+      return new Promise((resolve, reject) => waiting.set(id, { resolve, reject }));
+    }
+    window.addEventListener("message", (event) => {
+      const m = event.data;
+      if (!m || m.jsonrpc !== "2.0" || !waiting.has(m.id)) return;
+      const { resolve, reject } = waiting.get(m.id);
+      waiting.delete(m.id);
+      m.error ? reject(new Error(m.error.message)) : resolve(m.result);
+    });
+    async function refresh() {
+      const result = await request("tools/call", { name: "latest_notes", arguments: {} });
+      document.getElementById("heading").textContent = result.content.map((b) => b.text).join("\n");
+    }
+    document.getElementById("refresh").addEventListener("click", () => refresh());
+    (async () => {
+      await request("ui/initialize", { protocolVersion: "2026-01-26", appInfo: { name: "release-notes", version: "1.0.0" }, appCapabilities: {} });
+      parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, "*");
+      await refresh();
+    })().catch((e) => { document.getElementById("heading").textContent = String(e); });
+  </script>
+</body>
+</html>

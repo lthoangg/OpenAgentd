@@ -12,16 +12,29 @@
 //
 // Plugins run in QuickJS (ES2023). There is no Node.js / npm; use the APIs below.
 //
-// Plugin bundles (plugin API v2)
-// ------------------------------
-// A bundle is a folder with a `plugin.json` manifest; its code is a module whose default export is a `Plugin`:
+// Plugin bundles (folder plugins)
+// -------------------------------
+// A bundle is a folder with a `plugin.json` manifest; its code (`dev.openagentd/plugin.ts`) is a module whose
+// default export is a `Plugin`. The manifest names the plugin API it is written for:
+// `extensions["dev.openagentd"].api` (this file describes API_VERSION, 1). A plugin that asks for a newer API
+// than the running OpenAgentd supports is refused with a message saying so.
 //
 //   import { defineTool } from "openagentd";
 //   export default {
 //     tools: [defineTool({ name: "greet", description: "Say hello.", input: { type: "object", properties: {} }, run: () => "hello" })],
 //     hooks: { "tool.before"(input, output) { /* … */ } },   // optional: what `plugin()` returns in a single file
 //     provider: { /* … */ },                                  // optional: what `export const provider` is in a single file
+//     commands: { draftNotes(ctx) { ctx.composeMessage("…") } }, // optional: run by the palette commands plugin.json declares
 //   } satisfies Plugin;
+//
+// UI contributions are declared in plugin.json under `extensions["dev.openagentd"].contributes`:
+//   commands  [{ id, title, keywords?, run }]   a command palette entry; `run` names a function of `commands`
+//   panels    [{ id, title, icon?, entry, csp? }]  a tab in the workspace dock showing `dev.openagentd/<entry>` (an
+//             HTML page) in a sandboxed frame that speaks the MCP Apps protocol; its `tools/call` reaches this
+//             plugin's own tools only. `csp: { connectDomains, resourceDomains }` lists the https origins it may use.
+//   settings  a JSON Schema object of string / number / integer / boolean properties, drawn as a form under
+//             Settings → Plugins. `"format": "secret"` marks a write-only value. Read them with `settings()`.
+// Single-file plugins cannot contribute UI; `agentd plugin migrate <file>` turns one into a folder plugin.
 //
 // A bundle's code is sandboxed. Without permissions it can read its own folder (`bundle.root`), read and write its
 // data folder (`bundle.dataDir`), import modules from its own folder, and use the pure helpers (`log`, `sleep`,
@@ -109,7 +122,21 @@ declare module "openagentd" {
     run(args: A, ctx: ToolContext): string | ToolContentBlock[] | Promise<string | ToolContentBlock[]>;
   }
   /** The default export of a plugin bundle's module. */
-  export interface Plugin { tools?: ToolDef[]; hooks?: ToolHooks; provider?: ProviderPlugin }
+  export interface Plugin { tools?: ToolDef[]; hooks?: ToolHooks; provider?: ProviderPlugin; commands?: Record<string, (ctx: CommandContext) => unknown> }
+  /** What a palette command's handler receives. What it asks the app to do happens once it returns. */
+  export interface CommandContext {
+    /** The plugin's settings, with the defaults its schema declares (secrets included). */
+    settings: Record<string, Json>;
+    /** The workspace the app has open, if any. */
+    workspace: string | null;
+    sessionId: string | null;
+    /** Show a short notice. */
+    toast(message: string, kind?: "info" | "success" | "error"): void;
+    /** Open one of this plugin's panels (its `id` in plugin.json). */
+    openPanel(panel: string): void;
+    /** Put `text` in the open session's composer; the user reviews and sends it. */
+    composeMessage(text: string): void;
+  }
 
   export interface CredentialField {
     name: string;
@@ -532,6 +559,10 @@ declare module "openagentd" {
   export const version: string;
   /** Where a plugin bundle runs; `null` in a single-file plugin. `dataDir` is the folder it may write. */
   export const bundle: { name: string; root: string; dataDir: string } | null;
+  /** The plugin's saved settings, with the defaults its schema declares; `{}` in a single-file plugin. Read fresh on each call. */
+  export function settings(): Record<string, Json>;
+  /** The plugin API this OpenAgentd implements (`extensions["dev.openagentd"].api`). */
+  export const API_VERSION: 1;
 
   const api: {
     log: typeof log; sleep: typeof sleep; fetch: typeof fetch; crypto: typeof crypto; base64: typeof base64; utf8: typeof utf8; url: typeof url;

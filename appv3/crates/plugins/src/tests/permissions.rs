@@ -10,14 +10,14 @@ use crate::{Bundle, Net, Permissions};
 /// A bundle whose manifest carries `permissions` in the `dev.openagentd` namespace.
 fn bundle_with(permissions: Value) -> Bundle {
     let fixture = Fixture::agent_plugins("demo");
-    fixture.manifest("demo", json!({ "extensions": { "dev.openagentd": { "permissions": permissions } } }));
+    fixture.manifest("demo", json!({ "extensions": { "dev.openagentd": { "api": 1, "permissions": permissions } } }));
     fixture.bundle()
 }
 
 /// Same, loaded with `home` as the home folder.
 fn bundle_with_home(permissions: Value, home: Option<&std::path::Path>) -> Bundle {
     let fixture = Fixture::agent_plugins("demo");
-    fixture.manifest("demo", json!({ "extensions": { "dev.openagentd": { "permissions": permissions } } }));
+    fixture.manifest("demo", json!({ "extensions": { "dev.openagentd": { "api": 1, "permissions": permissions } } }));
     crate::loader::load_with(fixture.root(), fixture.data_root(), home).unwrap()
 }
 
@@ -42,7 +42,7 @@ fn permissions_default_to_nothing_without_the_dev_openagentd_namespace() {
 #[test]
 fn permissions_default_to_nothing_when_the_namespace_has_no_permissions() {
     let fixture = Fixture::agent_plugins("demo");
-    fixture.manifest("demo", json!({ "extensions": { "dev.openagentd": {} } }));
+    fixture.manifest("demo", json!({ "extensions": { "dev.openagentd": { "api": 1 } } }));
     let bundle = fixture.bundle();
 
     assert_eq!(bundle.permissions, Permissions::default());

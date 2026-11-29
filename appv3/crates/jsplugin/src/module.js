@@ -4,5 +4,6 @@ export const {
   definePlugin, defineProvider, defineTool, log, sleep, fetch, Headers, Response, crypto, base64, utf8, url, env, fs, subprocess, listen,
   pyJsonDumps, pyRepr, parseIsoTimestamp, httpStatusMessage, gemini, regex, native, credentialStore,
   ProviderError, AuthError, ValueError, UnconfiguredError, NetworkError, HttpError, PermissionError, platform, version, bundle,
+  settings, API_VERSION,
 } = api;
 export default api;

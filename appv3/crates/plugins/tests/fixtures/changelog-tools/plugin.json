@@ -5,6 +5,7 @@
   "description": "Drafts release notes from a changelog.",
   "extensions": {
     "dev.openagentd": {
+      "api": 1,
       "permissions": {
         "net": ["api.github.com"],
         "env": ["GITHUB_TOKEN"]

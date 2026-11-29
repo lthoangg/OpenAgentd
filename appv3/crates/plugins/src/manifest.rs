@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::permissions;
 use crate::util::shorten;
-use crate::{Permissions, NAMESPACE, PLUGIN_SCHEMA};
+use crate::{contributes, Permissions, NAMESPACE, PLUGIN_SCHEMA};
 
 /// The Agent Plugins manifest, relative to the bundle root.
 pub(crate) const AGENT_PLUGINS_FILE: &str = "plugin.json";
@@ -17,6 +17,11 @@ pub(crate) struct Manifest {
     pub version: Option<String>,
     pub description: Option<String>,
     pub permissions: Permissions,
+    /// `extensions["dev.openagentd"].api`, checked.
+    pub api: u32,
+    /// `extensions["dev.openagentd"].contributes`, unparsed: its panels are
+    /// files, resolved by the loader.
+    pub contributes: Option<Value>,
     pub warnings: Vec<String>,
 }
 
@@ -60,8 +65,16 @@ pub(crate) fn parse_agent_plugins(value: Value, home: Option<&Path>) -> Result<M
         }
     }
 
+    let namespace = object.get("extensions").and_then(Value::as_object).and_then(|e| e.get(NAMESPACE)).and_then(Value::as_object);
+    let api = contributes::api_version(namespace, FILE, &mut warnings)?;
+    let contributes = namespace.and_then(|n| n.get("contributes")).cloned();
+    if let Some(namespace) = namespace {
+        for key in namespace.keys().filter(|k| !matches!(k.as_str(), "api" | "permissions" | "contributes")) {
+            warnings.push(format!("{FILE}: unknown key extensions[\"{NAMESPACE}\"].{} ignored", shorten(key, 40)));
+        }
+    }
     let permissions = extension_permissions(&object, FILE, home, &mut warnings);
-    Ok(Manifest { name, version: string_field(&object, "version"), description: string_field(&object, "description"), permissions, warnings })
+    Ok(Manifest { name, version: string_field(&object, "version"), description: string_field(&object, "description"), permissions, api, contributes, warnings })
 }
 
 /// 1 to 64 characters of `a-z 0-9 - .`, alphanumeric at both ends, no `--`

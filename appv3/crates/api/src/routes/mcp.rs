@@ -400,9 +400,16 @@ const MAX_PENDING_FRAMES: usize = 64;
 /// The host's own scripts for the page (storage stand-ins, key forwarding).
 const MAX_FRAME_HEAD_BYTES: usize = 64 * 1024;
 
+/// What a frame ticket opens.
+enum FrameSource {
+    /// The page of a stored MCP app result.
+    App { session_id: String, tool_call_id: String },
+    /// A plugin panel's page, with the policy its manifest declares (`frame_csp`'s app shape).
+    Plugin { html: String, policy: Value },
+}
+
 struct FrameTicket {
-    session_id: String,
-    tool_call_id: String,
+    source: FrameSource,
     head: String,
     expiry: Instant,
 }
@@ -435,6 +442,14 @@ async fn issue_app_frame(State(st): State<AppState>, raw: Bytes) -> ApiResult<Re
         return Err(ApiError::new(413, "MCP app frame head is too large."));
     }
     bound_app(&st.pool, &session_id, &tool_call_id).await?;
+    let ticket = issue_ticket(FrameSource::App { session_id, tool_call_id }, head)?;
+    Ok(json(json!({"ticket": ticket})))
+}
+
+fn issue_ticket(source: FrameSource, head: String) -> ApiResult<String> {
+    if head.len() > MAX_FRAME_HEAD_BYTES {
+        return Err(ApiError::new(413, "MCP app frame head is too large."));
+    }
     let ticket = token_urlsafe();
     let mut map = frame_tickets().lock().unwrap();
     let now = Instant::now();
@@ -442,21 +457,35 @@ async fn issue_app_frame(State(st): State<AppState>, raw: Bytes) -> ApiResult<Re
     if map.len() >= MAX_PENDING_FRAMES {
         return Err(ApiError::new(429, "Too many MCP app frames are waiting to load."));
     }
-    map.insert(ticket.clone(), FrameTicket { session_id, tool_call_id, head, expiry: now + FRAME_TICKET_TTL });
-    Ok(json(json!({"ticket": ticket})))
+    map.insert(ticket.clone(), FrameTicket { source, head, expiry: now + FRAME_TICKET_TTL });
+    Ok(ticket)
+}
+
+/// A single-use address (`/api/mcp/app-frames/<ticket>`) for a plugin
+/// panel's page. The page is served exactly like an MCP app's: in an origin
+/// of its own, under a policy built from the domains the panel declares.
+pub(crate) fn issue_plugin_frame(html: String, connect_domains: &[String], resource_domains: &[String], head: String) -> ApiResult<String> {
+    let policy = json!({"resourceMeta": {"ui": {"csp": {"connectDomains": connect_domains, "resourceDomains": resource_domains}}}});
+    issue_ticket(FrameSource::Plugin { html, policy }, head)
 }
 
 /// `GET /app-frames/{ticket}`: the app's page, confined by its own policy.
 async fn app_frame(State(st): State<AppState>, AxPath(ticket): AxPath<String>) -> ApiResult<Response> {
     let Some(t) = redeem_frame(&ticket) else { return Err(ApiError::not_found("MCP app frame not found.")) };
-    let app = bound_app(&st.pool, &t.session_id, &t.tool_call_id).await?;
-    let Some(html) = appv3_agent::mcp_apps::load_html(&app).await else { return Err(ApiError::not_found("MCP app page not found.")) };
-    let csp = HeaderValue::from_str(&appv3_agent::mcp_apps::frame_csp(&app)).map_err(internal)?;
-    // What the server's apps kept goes first, for the host's storage stand-in.
-    let kept = match app.get("server").and_then(Value::as_str).filter(|s| !s.is_empty()) {
-        Some(server) => appv3_agent::mcp_apps::storage_script(&appv3_agent::mcp_apps::load_storage(server).await),
-        None => String::new(),
+    let (html, policy, kept) = match t.source {
+        FrameSource::App { session_id, tool_call_id } => {
+            let app = bound_app(&st.pool, &session_id, &tool_call_id).await?;
+            let Some(html) = appv3_agent::mcp_apps::load_html(&app).await else { return Err(ApiError::not_found("MCP app page not found.")) };
+            // What the server's apps kept goes first, for the host's storage stand-in.
+            let kept = match app.get("server").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                Some(server) => appv3_agent::mcp_apps::storage_script(&appv3_agent::mcp_apps::load_storage(server).await),
+                None => String::new(),
+            };
+            (html, app, kept)
+        }
+        FrameSource::Plugin { html, policy } => (html, policy, String::new()),
     };
+    let csp = HeaderValue::from_str(&appv3_agent::mcp_apps::frame_csp(&policy)).map_err(internal)?;
     let mut resp = (StatusCode::OK, appv3_agent::mcp_apps::with_head(&html, &format!("{kept}{}", t.head))).into_response();
     let h = resp.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));

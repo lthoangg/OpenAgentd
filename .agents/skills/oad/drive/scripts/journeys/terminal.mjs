@@ -35,6 +35,43 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     })
   }
 
+  // Last at each width: it changes the shell's last command and screen.
+  // Needs a backend built with DRIVE_FEATURES=vt-mirror (and the same for `run`).
+  async function reloadDuringFullScreenProgram() {
+    if (!process.env.DRIVE_FEATURES?.includes("vt-mirror")) return
+    await step("a reload during a full-screen program comes back to it, with the history behind it", async () => {
+      const input = panel.getByRole("textbox", { name: "Terminal input" })
+      await input.focus()
+      await page.keyboard.press("Control+u")
+      await page.keyboard.type(`echo before-$((1+1))-${run}`)
+      await page.keyboard.press("Enter")
+      await expect(panel.locator(".xterm-rows")).toContainText(`before-2-${run}`)
+      // A full-screen program that prints more than the 2 MiB the server
+      // keeps, so its switch to the alternate screen is no longer in it.
+      await page.keyboard.type(
+        `printf '\\033[?1049h'; head -c 2500000 /dev/zero | tr '\\0' y | fold -w 60; printf '\\033[H\\033[2JALT-%s' $((40+2)); read _; printf '\\033[?1049l'`,
+      )
+      await page.keyboard.press("Enter")
+      await expect(panel.locator(".xterm-rows")).toContainText("ALT-42", { timeout: 30_000 })
+      await page.reload()
+      // Let the app load and bring back the panel it had open, so opening
+      // the terminal does not race it.
+      await page.getByRole("textbox", { name: "Message input" }).waitFor()
+      await page.getByRole("complementary", { name: "Review panel" }).waitFor({ timeout: 3000 }).catch(() => {})
+      panel = await openInReviewPanel("Terminal", (p) => p.getByRole("textbox", { name: "Terminal input" }))
+      await expect(panel.locator(".xterm-rows")).toContainText("ALT-42")
+      // Leaving the program shows the shell as it was before it, not its output.
+      await panel.getByRole("textbox", { name: "Terminal input" }).focus()
+      await page.keyboard.press("Enter")
+      await expect(panel.locator(".xterm-rows")).toContainText(`before-2-${run}`)
+      await expect(panel.locator(".xterm-rows")).not.toContainText("yyyyyyyy")
+      // The prompt comes back right under the command (a few rows, however
+      // it wraps), not on the bottom row.
+      const rowsAfter = async () => (await panel.locator(".xterm-rows").innerText()).trimEnd().split(`before-2-${run}`).at(-1).split("\n").length
+      await expect.poll(rowsAfter).toBeLessThan(8)
+    })
+  }
+
   let panel
   await step("open the terminal", async () => {
     await open(`/${id}`)
@@ -81,7 +118,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     })
   }
 
-  if (!phone) return
+  if (!phone) return reloadDuringFullScreenProgram()
 
   const rows = panel.locator(".xterm-rows")
   const keys = panel.getByRole("toolbar", { name: "Terminal keys" })
@@ -197,4 +234,6 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await page.setViewportSize(size)
     await expect(keys.getByRole("button", { name: "Enter" })).toBeVisible()
   })
+
+  await reloadDuringFullScreenProgram()
 }

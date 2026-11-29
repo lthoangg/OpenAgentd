@@ -27,6 +27,10 @@ lines near view are drawn, and Find in file / Find in diff reach the rest.
 - Cross-check: `GET /agent/workspace/git-diff/view?workspace=…&paths=…`
   answers `truncated: false` for the one file.
 
+- `viewers-8mb` writes a 70,000-line file of about 7.9 MB and changes its
+  first 34,000 lines, so the file and its diff (about 7.7 MB) sit just under
+  the 8 MB limits; it asserts both sizes before driving the UI.
+
 ## Gotchas
 
 - Browser find-in-page does not reach undrawn lines; use the app's Find bar.

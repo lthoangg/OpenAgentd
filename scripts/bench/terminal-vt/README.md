@@ -34,8 +34,10 @@ widths, 5000 lines of scrollback, 120×36.
 | **libghostty** | a fresh xterm gets the stream `vt-bench restore` builds from a libghostty-vt terminal fed the whole prefix in 64 KiB chunks, then the suffix |
 
 The restore stream is the libghostty formatter's VT output with every extra
-turned on: modes, scroll region, tab stops, OSC 7 cwd, keyboard modes,
-cursor, pen style, hyperlink, charsets, palette. Logical lines are emitted
+but the palette turned on: modes, scroll region, tab stops, OSC 7 cwd,
+keyboard modes, cursor, pen style, hyperlink, charsets. The palette extra
+always sends all 256 colors (libghostty's defaults unless a program set
+them), which would repaint the app's theme. Logical lines are emitted
 unwrapped, so xterm wraps them with its own widths. The formatter leaves out
 three things, which `vt-bench` adds:
 
@@ -47,6 +49,13 @@ three things, which `vt-bench` adds:
   formats it.
 - **An unfinished escape sequence or UTF-8 character:** the bytes go last, so
   the live bytes that follow complete them.
+
+Blank rows at the end are kept on the primary screen (trimming them shifts
+its rows and history) but trimmed on the alternate screen: there they would
+scroll a full-screen app's screen away, with no history to keep it, on a
+client even briefly shorter than the mirror. The primary screen is formatted
+with its cursor, which entering the alternate screen saves, so the prompt
+comes back in place when the app exits.
 
 **Fidelity** is measured on the client after the suffix:
 
@@ -114,10 +123,10 @@ are written next to the results.
 
 | | Today | libghostty |
 |---|---|---|
-| Reattach payload | 2048 KiB (always the full ring) | 8–9 KiB for vim and less, 24 KiB for progress; 290–470 KiB when there are thousands of history lines |
-| Client apply time | 10–21 ms | 1.4–7 ms |
-| Server format time | — | 0.1–2.2 ms |
-| Server parse, always on | ~0 | 340–900 MiB/s, about 1.1–3 ms of CPU per MiB printed (xterm.js parses the same bytes at 120–220 MiB/s) |
+| Reattach payload | 2048 KiB (always the full ring) | 2–3 KiB for vim and less, 19 KiB for progress; 290–470 KiB when there are thousands of history lines |
+| Client apply time | 10–28 ms | 1.3–7 ms |
+| Server format time | — | 0.1–2.4 ms |
+| Server parse, always on | ~0 | 335–900 MiB/s, about 1.1–3 ms of CPU per MiB printed (xterm.js parses the same bytes at 77–220 MiB/s) |
 | Server memory per shell | 2 MiB ring | 0.4–5.6 MiB, up to 5.2 MiB with 5000 lines of history; 8 full sessions take 41 MiB, or 7.4 MiB after compressing scrollback (13 ms for all 8) |
 
 ### How to read this
@@ -171,3 +180,11 @@ are written next to the results.
   a restore frame instead of the gap and the ring. The client would reset its
   xterm before applying it. Reconnects with no gap stay exactly as they are
   today.
+
+## Integration
+
+The app has it behind the `vt-mirror` cargo feature, off by default
+(`appv3/crates/terminal/src/mirror.rs`; check it with `make verify-vt-mirror`).
+A reattach ticket asks for `restore`, and when its `since` fell out of the
+ring, `attached` carries `restore: {data, rows, cols}`. The web client resets
+xterm, applies the stream at that size, then fits back to its view.

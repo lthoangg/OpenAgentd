@@ -67,9 +67,12 @@ fn feed(t: &mut Terminal, data: &[u8]) {
     }
 }
 
-fn format_vt(t: &Terminal, extras: Extras, unwrap: bool) -> Vec<u8> {
+/// `trim` drops trailing blank rows: wanted on the alternate screen only,
+/// where they would scroll the app's screen away on a shorter client; the
+/// primary screen needs them to keep its rows and history in place.
+fn format_vt(t: &Terminal, extras: Extras, unwrap: bool, trim: bool) -> Vec<u8> {
     let mut f = Formatter::new(t).unwrap();
-    f.set_format(Format::Vt).unwrap().set_trim(false).unwrap().set_unwrap(unwrap).unwrap().set_extras(extras).unwrap();
+    f.set_format(Format::Vt).unwrap().set_trim(trim).unwrap().set_unwrap(unwrap).unwrap().set_extras(extras).unwrap();
     f.format_alloc(None).unwrap().to_vec()
 }
 
@@ -101,10 +104,14 @@ fn restore_stream(t: &mut Terminal, unwrap: bool) -> (Vec<u8>, bool) {
         t.encode_snapshot(&mut snap).unwrap();
         let mut copy = Decoder::new_buf(&snap).unwrap().decode().unwrap();
         copy.vt_write(b"\x1b[?1049l");
-        out.extend_from_slice(&format_vt(&copy, Extras::NONE, unwrap));
+        // With its cursor: entering the alternate screen saves it, and
+        // leaving the app puts the shell's prompt back there.
+        out.extend_from_slice(&format_vt(&copy, Extras::CURSOR, unwrap, false));
         out.extend_from_slice(b"\x1b[?1049h\x1b[H\x1b[2J");
     }
-    out.extend_from_slice(&format_vt(t, Extras::ALL, unwrap));
+    // Not the palette: it is always all 256 colors (libghostty's defaults
+    // unless a program set them), which would repaint the client's theme.
+    out.extend_from_slice(&format_vt(t, Extras::ALL.difference(Extras::PALETTE), unwrap, alt));
     if let Some(rest) = t.continuation_alloc(None).unwrap() {
         out.extend_from_slice(&rest);
     }

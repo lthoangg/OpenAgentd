@@ -181,10 +181,9 @@ const {
   TERMINAL_GAP_NOTICE,
   TERMINAL_FIRST_FIT_WAIT_MS,
   TERMINAL_REATTACH_DELAYS_MS,
-  TERMINAL_TITLES_KEY,
-  TERMINAL_LAYOUT_KEY,
   _resetTerminalStoreForTests,
 } = await import('@/stores/useTerminalStore')
+const { TERMINAL_TITLES_KEY, TERMINAL_LAYOUT_KEY } = await import('@/stores/terminal-persistence')
 
 const tick = () => new Promise<void>((r) => setImmediate(r))
 

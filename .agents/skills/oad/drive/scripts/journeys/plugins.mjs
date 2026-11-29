@@ -1,0 +1,74 @@
+// Plugin API 1: the example plugin (release-notes) adds a settings page, a
+// Review panel and (desktop) a palette command, and an edit shows on Reload
+// without a restart.
+// Feature notes: ../../features/plugins.md
+import { cpSync, readFileSync, writeFileSync } from "node:fs"
+
+export default async function plugins({ page, expect, step, phone, open, newSessionInDemo, openInReviewPanel, run, sandbox, api }) {
+  const folder = `${sandbox}/config/plugins/release-notes`
+  const manifest = `${folder}/plugin.json`
+  const dialog = page.getByRole("dialog", { name: "Settings" })
+  const panel = page.getByRole("complementary", { name: "Review panel" })
+  const repo = `acme/${run}`
+
+  await step("Reload in Settings → Plugins finds the new plugin and what it adds", async () => {
+    // Fresh from the fixture each run: an earlier run renamed its panel.
+    cpSync(`${process.env.ROOT}/appv3/crates/plugins/tests/fixtures/release-notes`, folder, { recursive: true, force: true })
+    await open("/")
+    await page.getByRole("button", { name: "Settings", exact: true }).click()
+    await dialog.getByRole("searchbox", { name: "Search settings" }).fill("plugins")
+    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Plugin folders/ }).first().click()
+    await dialog.getByRole("button", { name: "Reload" }).click()
+    const row = dialog.getByRole("listitem", { name: "release-notes" })
+    await expect(row.getByText("1 command · 1 panel · settings")).toBeVisible()
+    await expect(row.getByText("Running")).toBeVisible()
+  })
+
+  await step("its settings page saves a value, and a secret is never shown back", async () => {
+    const row = dialog.getByRole("listitem", { name: "release-notes" })
+    await row.getByRole("button").first().click()
+    const form = row.getByRole("form", { name: "Settings of release-notes" })
+    await form.getByLabel("Repository").fill(repo)
+    await form.getByLabel("GitHub token").fill(`secret-${run}`)
+    await form.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("Saved the settings of release-notes")).toBeVisible()
+    await expect(form.getByLabel("GitHub token")).toHaveAttribute("placeholder", "Saved · type to replace")
+    const saved = await api("GET", "/plugins/bundles/release-notes/settings")
+    expect(saved.values.repo).toBe(repo)
+    expect(JSON.stringify(saved)).not.toContain(`secret-${run}`)
+    await page.keyboard.press("Escape")
+  })
+
+  await step("its panel opens in the Review panel and calls the plugin's own tool", async () => {
+    await newSessionInDemo()
+    await openInReviewPanel("Release notes", (p) => p.locator('iframe[title="Release notes"]'))
+    const frame = panel.frameLocator('iframe[title="Release notes"]')
+    await expect(frame.getByText(`Release notes for ${repo} (short)`)).toBeVisible()
+    await expect(panel.locator('iframe[title="Release notes"]')).toHaveAttribute("sandbox", "allow-scripts allow-forms")
+  })
+
+  if (!phone) {
+    await step("its palette command toasts, shows the panel and fills the composer", async () => {
+      await page.getByRole("textbox", { name: "Message input" }).click()
+      await page.keyboard.press("ControlOrMeta+k")
+      const palette = page.getByRole("dialog", { name: "Command palette" })
+      await palette.getByRole("textbox").fill("draft release")
+      await palette.getByRole("button", { name: /^Draft release notes/ }).click()
+      await expect(page.getByText(`Drafting notes for ${repo}`)).toBeVisible()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toContainText(`Draft the release notes for ${repo}`)
+      await expect(panel.locator('iframe[title="Release notes"]')).toBeVisible()
+    })
+  }
+
+  await step("an edited plugin shows its new panel title after Reload, with no restart", async () => {
+    const title = `Notes ${run}`
+    const m = JSON.parse(readFileSync(manifest, "utf8"))
+    m.extensions["dev.openagentd"].contributes.panels[0].title = title
+    writeFileSync(manifest, JSON.stringify(m, null, 2))
+    await api("POST", "/plugins/reload")
+    const c = await api("GET", "/plugins/contributions")
+    expect(c.plugins.find((p) => p.plugin === "release-notes").panels[0].title).toBe(title)
+    await openInReviewPanel(title, (p) => p.locator(`iframe[title="${title}"]`))
+    await expect(panel.frameLocator(`iframe[title="${title}"]`).getByText(`Release notes for ${repo} (short)`)).toBeVisible()
+  })
+}

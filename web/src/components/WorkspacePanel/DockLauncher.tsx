@@ -39,6 +39,8 @@ export interface DockOpenActions {
   onOpenTerminal?: () => void
   onOpenPreview?: () => void
   onOpenFile?: () => void
+  /** Panels plugins add; listed after the app's own views. */
+  pluginPanels?: { id: string; label: string; icon: ReactNode; run: () => void }[]
 }
 
 /**
@@ -68,6 +70,7 @@ export function dockOpenItems(
   view('tasks', 'Tasks', <ListTodo size={14} aria-hidden="true" />, actions.onOpenTasks, shortcutLabel(APP_SHORTCUTS.tasks, os))
   view('btw', 'Side questions', <MessageCircleQuestion size={14} aria-hidden="true" />, actions.onOpenSideQuestions)
   view('schedule', 'Scheduled tasks', <CalendarClock size={14} aria-hidden="true" />, actions.onOpenSchedule)
+  for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.icon, panel.run)
   tool('terminal', 'Terminal', <TerminalSquare size={14} aria-hidden="true" />, actions.onOpenTerminal)
   tool('preview', 'Browser', <Globe size={14} aria-hidden="true" />, actions.onOpenPreview)
   tool('file', 'Find file…', <Search size={14} aria-hidden="true" />, actions.onOpenFile, shortcutLabel(APP_SHORTCUTS.quickOpen, os))

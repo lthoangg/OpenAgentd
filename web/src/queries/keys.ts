@@ -15,6 +15,9 @@ export const queryKeys = {
   backendStatus: () => ['app-backend-status'] as const,
   agents: () => ['agents'] as const,
   plugins: () => ['plugins'] as const,
+  /** Under ``plugins``, so whatever refreshes the plugin list refreshes this too. */
+  pluginContributions: () => ['plugins', 'contributions'] as const,
+  pluginSettings: (name: string) => ['plugins', 'settings', name] as const,
   serverUpdate: () => ['server-update'] as const,
   serverName: () => ['server-name'] as const,
   agentRegistry: (workspace?: string | null) => workspace ? ['agents', 'registry', workspace] as const : ['agents', 'registry'] as const,

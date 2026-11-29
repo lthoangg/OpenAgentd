@@ -682,6 +682,8 @@ export function useOverlayState({
   const handleSplitDock = useCallback(() => splitDock('split-right'), [splitDock])
   const handleSplitDockDown = useCallback(() => splitDock('split-down'), [splitDock])
 
+  // A plugin's panel was asked for (``usePluginPanelStore``): the dock opens and shows it.
+  const revealReviewPanel = useCallback(() => { if (!workspace) return; if (isMobile) setMobileSidebarOpen(false); closeOtherMobileOverlays('workspace-panel'); setWorkspacePanel((value) => value ?? 'changed') }, [closeOtherMobileOverlays, isMobile, workspace])
   // Native menu items for actions without a keyboard shortcut.
   useEffect(() => {
     const routes: [string, () => void][] = [
@@ -694,12 +696,13 @@ export function useOverlayState({
       [APP_EVENTS.splitReviewPanel, handleSplitDock],
       [APP_EVENTS.splitReviewPanelDown, handleSplitDockDown],
       [APP_EVENTS.resetLayout, () => useLayoutStore.getState().resetLayout()],
+      [APP_EVENTS.openReviewPanel, revealReviewPanel],
     ]
     for (const [event, handler] of routes) window.addEventListener(event, handler)
     return () => {
       for (const [event, handler] of routes) window.removeEventListener(event, handler)
     }
-  }, [handleOpenPlan, handleOpenScheduler, handleOpenTerminal, handleOpenWorkspaceDialog, handleSearchSessions, handleSplitDock, handleSplitDockDown, handleToggleScheduler])
+  }, [handleOpenPlan, handleOpenScheduler, handleOpenTerminal, handleOpenWorkspaceDialog, handleSearchSessions, handleSplitDock, handleSplitDockDown, handleToggleScheduler, revealReviewPanel])
 
   // ── Mobile edge-swipe drawers ──────────────────────────────────────────────
   //

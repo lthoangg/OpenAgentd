@@ -20,10 +20,12 @@ import { DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, dockTabSt
 import { getPlatform } from '@/hooks/use-platform'
 import { takeTerminalShowRequest, useTerminalStore } from '@/stores/useTerminalStore'
 import { isShellLive } from '@/stores/terminal-state'
+import { pluginPanelHandledKey, usePluginPanelStore } from '@/stores/usePluginPanelStore'
 
 import type { ChangedFileInfo } from './diff-helpers'
 import {
   type AttachmentTabRequest,
+  pluginPanelTab,
   type DiffTabRequest,
   type DockLayoutRequest,
   type DockTab,
@@ -390,6 +392,11 @@ export function useDockTabs({
   })
   useKeyedRequest(attachmentRequest, handledAttachmentRequestKeyRef, (request) => {
     openTab(attachmentTab(request.item), { preview: true })
+  })
+  // A plugin panel asked for from the palette or a plugin command (``usePluginPanelStore``).
+  const pluginPanelRequest = usePluginPanelStore((s) => s.request)
+  useKeyedRequest(pluginPanelRequest, pluginPanelHandledKey, (request) => {
+    openTab(pluginPanelTab(request))
   })
   useKeyedRequest(layoutRequest, handledLayoutRequestKeyRef, (request) => {
     if (mobile) return

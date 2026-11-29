@@ -18,9 +18,15 @@
 //!   reattach, an idle one after [`IDLE_TIMEOUT`], and an exited one at once.
 //!
 //! [`flow::Flow`] is the client-ack window the WebSocket layer applies on top.
+//!
+//! With the `vt-mirror` feature each session also runs a libghostty-vt
+//! terminal (`mirror.rs`), and [`TerminalSession::restore`] rebuilds the
+//! screen for a client whose replay would start after a gap.
 
 pub mod flow;
 mod life;
+#[cfg(feature = "vt-mirror")]
+mod mirror;
 
 use life::{Life, LifeEvent, LifeMachine};
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
@@ -66,6 +72,20 @@ pub fn set_detached_grace(grace: Option<Duration>) {
 
 /// Wakes the reaper when a shell's output ends, so exited sessions go at once.
 static REAP_NOW: Notify = Notify::const_new();
+
+/// A session's screen rebuilt as a VT stream (title, both screens, modes,
+/// cursor, history) for a client that resets its terminal and applies it,
+/// then reads live output from `seq` on.
+#[derive(Debug)]
+pub struct Restore {
+    /// The `seq` just past the last byte the stream reflects.
+    pub seq: u64,
+    /// The size it was drawn at. A client must apply it at this size: on a
+    /// smaller one, a full-screen program's screen scrolls away.
+    pub rows: u16,
+    pub cols: u16,
+    pub data: Vec<u8>,
+}
 
 // ── output ring ─────────────────────────────────────────────────────────────
 
@@ -320,6 +340,8 @@ pub struct TerminalSession {
     last_activity: Arc<Mutex<Instant>>,
     /// Whether it is alive (`life.rs`); [`Self::life`] brings it up to date.
     life: Mutex<Life>,
+    #[cfg(feature = "vt-mirror")]
+    mirror: Option<mirror::Mirror>,
 }
 
 fn sessions() -> &'static Mutex<HashMap<String, Arc<TerminalSession>>> {
@@ -374,6 +396,16 @@ impl TerminalSession {
         self.output.is_attached()
     }
 
+    /// The rebuilt screen, or `None` without a mirror (the `vt-mirror`
+    /// feature is off, or it could not start). Attach at the returned `seq`.
+    pub async fn restore(&self) -> Option<Restore> {
+        #[cfg(feature = "vt-mirror")]
+        if let Some(m) = &self.mirror {
+            return m.restore().await;
+        }
+        None
+    }
+
     pub async fn write(&self, data: Vec<u8>) -> std::io::Result<()> {
         if !self.alive() {
             return Ok(());
@@ -398,6 +430,10 @@ impl TerminalSession {
         }
         let rows = rows.clamp(1, 1000) as u16;
         let cols = cols.clamp(1, 4000) as u16;
+        #[cfg(feature = "vt-mirror")]
+        if let Some(m) = &self.mirror {
+            m.resize(rows, cols);
+        }
         if let Some(m) = self.master.lock().unwrap().as_ref() {
             let _ = m.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
         }
@@ -450,6 +486,10 @@ impl TerminalSession {
         // Unblock a reader held back by an attachment, and end attachments
         // once they have read what is already in the ring.
         self.output.close();
+        #[cfg(feature = "vt-mirror")]
+        if let Some(m) = &self.mirror {
+            m.stop();
+        }
         #[cfg(unix)]
         if let Some(pid) = self.pid {
             killpg(pid, nix::sys::signal::Signal::SIGHUP);
@@ -514,6 +554,10 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
     let last_activity = Arc::new(Mutex::new(Instant::now()));
     let output = Output::new();
+    #[cfg(feature = "vt-mirror")]
+    let mirror = mirror::Mirror::spawn(size.rows, size.cols);
+    #[cfg(feature = "vt-mirror")]
+    let mut feed = mirror.as_ref().and_then(mirror::Mirror::feeder);
     let (la, out) = (last_activity.clone(), output.clone());
     std::thread::Builder::new()
         .name("terminal-reader".into())
@@ -526,6 +570,11 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
                         *la.lock().unwrap() = Instant::now();
                         if !out.push(&buf[..n]) {
                             break;
+                        }
+                        // After the ring, so the mirror never runs ahead of it.
+                        #[cfg(feature = "vt-mirror")]
+                        if feed.as_ref().is_some_and(|f| f.send(mirror::Msg::Bytes(buf[..n].to_vec())).is_err()) {
+                            feed = None;
                         }
                     }
                 }
@@ -544,6 +593,8 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
         child: Mutex::new(child),
         last_activity,
         life: Mutex::new(Life::Running),
+        #[cfg(feature = "vt-mirror")]
+        mirror,
     });
     session.resize(rows, cols);
     sessions().lock().unwrap().insert(session.session_id.clone(), session.clone());

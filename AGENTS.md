@@ -167,6 +167,7 @@ them without running). The targets:
 make verify-changed # verify-quick, then the targets the changed paths select
 make verify-quick   # seconds: Tauri command ACL, secret scan, file sizes, portable tests, docs, versions, cargo fmt, web lint + types
 make verify-v3       # v3 Rust: cargo fmt check, clippy -D warnings, tests (cargo nextest)
+make verify-vt-mirror # opt-in libghostty-vt terminal mirror: clippy + tests with the feature (Zig 0.17; not in CI)
 make verify-scripts  # pytest for scripts, installers, and workflow contracts (local .venv)
 make verify-web      # oxlint, app/test TypeScript (tsc -b), Bun tests
 make verify-docs     # Markdown links/frontmatter/Make references

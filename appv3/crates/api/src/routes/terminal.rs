@@ -17,6 +17,7 @@
 //! - text `{"type":"attached","session_id","seq"}` first: `seq` is the offset
 //!   of the first output byte that follows (0 for a new session, else
 //!   `max(since, ring start)` with `since` clamped to the bytes produced);
+//!   with a `restore` ticket (below) it may also carry `restore`;
 //! - text `{"type":"busy","busy":bool}`: once right after `attached` (Unix
 //!   only, so the client learns it is supported), then on every change;
 //! - binary: 8 bytes big-endian `seq` of the payload's first byte, then at
@@ -36,6 +37,17 @@
 //! Without `proto=2` the original protocol applies unchanged (JSON `output`
 //! frames, the first non-JSON frame or the socket ending kills the shell),
 //! for older clients and remote servers on another version.
+//!
+//! # Restore
+//!
+//! A reattach ticket may ask for `"restore": true`: the client promises to
+//! reset its terminal when `attached` carries `restore`. A server built with
+//! `vt-mirror` then answers a `since` the ring no longer holds with
+//! `restore: {data, rows, cols}` (base64 of a VT stream that rebuilds the
+//! screen, history, modes and title, and the size it was drawn at, which the
+//! client applies it at) and `seq` where that stream ends, instead of a gap.
+//! Without the feature, or when `since` is still in the ring, nothing
+//! changes. Older clients never ask, so they never see it.
 
 use crate::error::{ApiError, ApiResult};
 use crate::schema::Body;
@@ -43,7 +55,7 @@ use crate::util::*;
 use crate::AppState;
 use appv3_agent::manager;
 use appv3_terminal::flow::Flow;
-use appv3_terminal::{Attachment, Next, TerminalSession, CHUNK_BYTES};
+use appv3_terminal::{Attachment, Next, Restore, TerminalSession, CHUNK_BYTES};
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::Path as AxPath;
 use axum::response::Response;
@@ -69,6 +81,8 @@ struct Ticket {
     /// Reattach to this session instead of spawning one.
     session_id: Option<String>,
     since: u64,
+    /// The client can apply a `restore` (see the module docs).
+    restore: bool,
 }
 
 fn tickets() -> &'static Mutex<HashMap<String, Ticket>> {
@@ -112,6 +126,7 @@ async fn issue_ticket(raw: Bytes) -> ApiResult<Response> {
     let cols = int_field(&mut b, "cols", 80, 1, 4000);
     let session_id = b.opt_str("session_id");
     let since = int_field(&mut b, "since", 0, 0, i64::MAX) as u64;
+    let restore = b.bool("restore", Some(false));
     // TicketRequest allows extras (plain BaseModel): ignore unknown keys.
     let allowed: Vec<&str> = b.obj.keys().map(String::as_str).collect();
     b.finish(&allowed)?;
@@ -132,7 +147,7 @@ async fn issue_ticket(raw: Bytes) -> ApiResult<Response> {
     if let Some(id) = &session_id {
         resp["session_id"] = json!(id);
     }
-    map.insert(t.clone(), Ticket { workspace: resolved, expiry: Instant::now() + TICKET_TTL, rows, cols, session_id, since });
+    map.insert(t.clone(), Ticket { workspace: resolved, expiry: Instant::now() + TICKET_TTL, rows, cols, session_id, since, restore });
     Ok(json(resp))
 }
 
@@ -286,10 +301,15 @@ async fn run_socket(socket: WebSocket, t: Ticket, v2: bool) {
         }
     };
     tracing::info!("terminal_ws_connected session_id={} workspace={} proto={}", session.session_id, t.workspace, if v2 { 2 } else { 1 });
+    // Only a gap is worth a restore: bytes still in the ring replay exactly.
+    let restore = if v2 && t.restore && since < session.output().ring_start() { session.restore().await } else { None };
     // Attaching supersedes (and so closes) whichever socket had the session.
-    let att = session.attach(since);
+    let att = session.attach(restore.as_ref().map_or(since, |r| r.seq));
+    // The mirror trails the ring by far less than the ring holds, so this
+    // only fails if that stops being true: then it is a plain gap.
+    let restore = restore.filter(|r| r.seq == att.start_seq());
     if v2 {
-        run_v2(tx, rx, session, att).await;
+        run_v2(tx, rx, session, att, restore).await;
     } else {
         run_v1(tx, rx, session, att).await;
     }
@@ -360,8 +380,13 @@ async fn to_pty(mut rx: futures::stream::SplitStream<WebSocket>, session: Arc<Te
     }
 }
 
-async fn run_v2(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, att: Attachment) {
-    let hello = json!({"type": "attached", "session_id": session.session_id, "seq": att.start_seq()});
+async fn run_v2(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, att: Attachment, restore: Option<Restore>) {
+    let mut hello = json!({"type": "attached", "session_id": session.session_id, "seq": att.start_seq()});
+    if let Some(r) = restore {
+        use base64::Engine;
+        tracing::info!("terminal_restore session_id={} seq={} bytes={}", session.session_id, r.seq, r.data.len());
+        hello["restore"] = json!({"data": base64::engine::general_purpose::STANDARD.encode(&r.data), "rows": r.rows, "cols": r.cols});
+    }
     if !send_json(&mut tx, hello).await {
         return;
     }

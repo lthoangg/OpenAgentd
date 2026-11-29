@@ -23,6 +23,11 @@ wire or on-disk change at the top of `report/changes.md`.
   the model providers, built-in tools, MCP client, memory pages, PTY
   terminal, the QuickJS plugin host, and the plugin folder reader
   (manifest, skills, MCP servers, permissions).
+- `vt-mirror` (`appv3-terminal`, forwarded by `api` and `cli`): off by
+  default and outside CI, because libghostty-vt needs Zig 0.17. It mirrors
+  each terminal so a reattach after a gap gets the rebuilt screen. Check it
+  with `make verify-vt-mirror`; `scripts/bench/terminal-vt/` has the
+  measurements behind it.
 - `cli`: the `agentd` binary (`server serve` is the sidecar entry point).
 - Layers, lowest first: `core`/`kernel`/`plugins` → `db`/`memory`/`jsplugin`
   → `providers` → `tools` → `terminal`/`preview` → `agent` → `mcp` → `api`

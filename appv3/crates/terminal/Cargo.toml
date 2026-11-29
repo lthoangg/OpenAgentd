@@ -7,6 +7,13 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A libghostty-vt mirror per session, so a client that reattaches after a gap
+# gets the rebuilt screen instead of the tail of the raw output. Off by
+# default: it needs Zig 0.17 to build, and LIBGHOSTTY_VT_SYS_OPTIMIZE=
+# ReleaseFast in builds with debug info (`make verify-vt-mirror`).
+vt-mirror = ["dep:libghostty-vt"]
+
 [dependencies]
 appv3-core.workspace = true
 appv3-tools.workspace = true
@@ -14,6 +21,9 @@ tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 portable-pty.workspace = true
+# vt-1.0.2 bindings (crates.io 0.2.2 predates libghostty 1.0); the rev the
+# benchmark in scripts/bench/terminal-vt/ measured.
+libghostty-vt = { git = "https://github.com/Uzaaft/libghostty-rs", rev = "4466c0f45f51f964f86d1974a50502dbec7cb0de", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.31", features = ["signal", "process"] }

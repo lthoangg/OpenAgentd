@@ -35,6 +35,7 @@ jobs:
       - name: Validate repository documentation
         run: make verify-docs
 
-      # The same script `make verify-quick` runs before a push.
-      - name: Check source file sizes
-        run: python3 scripts/check_file_size.py
+      # The same checks `make verify-quick` runs before a push: crate and web
+      # layers, unsafe policy, folder width, file sizes, Tauri command ACL.
+      - name: Structure guardrails
+        run: make guardrails

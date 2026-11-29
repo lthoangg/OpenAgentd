@@ -1,7 +1,7 @@
 # Makefile for openagentd
 
 .PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
-.PHONY: build-v3 verify-v3 verify-vt-mirror
+.PHONY: build-v3 verify-v3 verify-vt-mirror guardrails
 
 # Default target
 all: help
@@ -63,10 +63,8 @@ verify: verify-v3 verify-scripts verify-web verify-docs verify-version ## Run th
 # Static checks only, so the pre-push hook can afford to run it every time.
 # The command ACL is here because a missing entry compiles, passes every
 # cargo check, and fails at runtime.
-verify-quick: verify-docs verify-version ## Fast static checks (seconds): command ACL, secrets, file sizes, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
-	python3 scripts/check_tauri_commands.py
+verify-quick: guardrails verify-docs verify-version ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
 	python3 scripts/check_no_secrets.py
-	python3 scripts/check_file_size.py
 	python3 scripts/check_portable_tests.py
 	cargo fmt --all --check --manifest-path appv3/Cargo.toml
 	cd native/shell-core && cargo fmt --check
@@ -76,6 +74,14 @@ verify-quick: verify-docs verify-version ## Fast static checks (seconds): comman
 
 verify-changed: ## Run verify-quick plus the verify-* targets covering the paths changed since the upstream branch
 	python3 scripts/verify_changed.py
+
+# Structure checks that read files only (no compiler), so they run in about a
+# second anywhere, CI's Python-only docs job included.
+guardrails: ## Structure checks (a second): crate and web import layers, unsafe policy, folder width, file sizes, Tauri command ACL
+	python3 scripts/check_layers.py
+	python3 scripts/check_folder_width.py
+	python3 scripts/check_file_size.py
+	python3 scripts/check_tauri_commands.py
 
 # The repository has no Python project; the tooling tests install their few
 # deps into the local, git-ignored .venv.

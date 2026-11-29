@@ -1,0 +1,88 @@
+# Which way dependencies may point. `python3 scripts/check_layers.py`
+# (part of `make guardrails`) holds the code to this file; read its header
+# for the rules. Every entry starts as what main had when the check came in,
+# so the check only fails on something new.
+
+# Backend crates, lowest layer first. A crate may depend (in any section,
+# dev-dependencies included) only on crates in a lower layer; crates in the
+# same layer may not depend on each other. Changing the layering also
+# updates the crate map in appv3/AGENTS.md.
+[crates]
+layers = [
+  ["core", "kernel", "plugins"],
+  ["db", "memory", "jsplugin"],
+  ["providers"],
+  ["tools"],
+  ["terminal", "preview"],
+  ["agent"],
+  ["mcp"],
+  ["api"],
+  ["cli"],
+]
+
+# Crate-root unsafe policy. "forbid": no unsafe code at all. "deny": each
+# unsafe site carries `#[allow(unsafe_code)]` and a `// SAFETY:` reason.
+# `terminal` has none today but stays "deny" so the libghostty-vt work can add
+# a reviewed FFI call.
+[unsafe]
+jsplugin = "forbid"
+kernel = "forbid"
+mcp = "forbid"
+memory = "forbid"
+plugins = "forbid"
+preview = "forbid"
+terminal = "deny"
+agent = "deny"
+api = "deny"
+cli = "deny"
+core = "deny"
+db = "deny"
+providers = "deny"
+tools = "deny"
+
+# Web folders under web/src. A file may import from its own rank or below.
+[web.ranks]
+api = 0
+utils = 0
+assets = 0
+styles = 0
+queries = 1
+stores = 2
+hooks = 3
+lib = 3
+components = 4
+routes = 5
+pet = 5
+island = 5
+tray = 5
+agent-page = 5
+oauth-done = 5
+"(root)" = 5
+
+# Upward imports main already had: "from -> to" = number of files. Only lower.
+[web.allowed]
+"api -> hooks" = 2
+"api -> lib" = 3
+"components -> pet" = 1
+"components -> tray" = 1
+"hooks -> components" = 2
+"hooks -> oauth-done" = 1
+"lib -> components" = 2
+"lib -> island" = 1
+"lib -> pet" = 1
+"lib -> tray" = 1
+"queries -> components" = 1
+"queries -> lib" = 10
+"queries -> stores" = 4
+"stores -> components" = 4
+"stores -> hooks" = 1
+"stores -> lib" = 18
+"utils -> components" = 2
+"utils -> hooks" = 1
+"utils -> lib" = 3
+
+# Folders with more than 60 source files fail `check_folder_width.py`
+# (over 40 warns). These were already wider; the number may only go down.
+[folders]
+"web/src/lib" = 107
+"web/src/components" = 78

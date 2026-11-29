@@ -32,7 +32,11 @@ wire or on-disk change at the top of `report/changes.md`.
 - Layers, lowest first: `core`/`kernel`/`plugins` → `db`/`memory`/`jsplugin`
   → `providers` → `tools` → `terminal`/`preview` → `agent` → `mcp` → `api`
   → `cli`. A crate depends only on lower layers;
-  `cli/tests/crate_layers.rs` enforces it and lists where a new crate goes.
+  `scripts/check_layers.py` (`make guardrails`) enforces it from the table
+  in `scripts/layers.toml`, which is where a new crate goes. Each crate root
+  also declares `forbid` or `deny` for `unsafe_code` as that file says; an
+  unsafe site under `deny` carries `#[allow(unsafe_code)]` and a
+  `// SAFETY:` reason.
 - `crates/*/data/`: data each crate compiles in (tool definitions, prompts,
   the provider catalog, built-in skills and commands, MIME types).
   `crates/agent/data/sse_events.json` lists every SSE event type per stream

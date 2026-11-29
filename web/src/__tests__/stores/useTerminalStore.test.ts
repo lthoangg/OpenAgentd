@@ -26,6 +26,8 @@ import { TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE } from '@/lib/terminal-font'
 
 interface FakeTerm {
   write: ReturnType<typeof mock>
+  reset: ReturnType<typeof mock>
+  resize: ReturnType<typeof mock>
   dispose: ReturnType<typeof mock>
   focus: ReturnType<typeof mock>
   onData: ReturnType<typeof mock>
@@ -49,6 +51,8 @@ function makeFakeTerm(): FakeTerm {
   let typed: ((data: string) => void) | null = null
   return {
     write: fn(() => {}),
+    reset: fn(() => {}),
+    resize: fn(() => {}),
     dispose: fn(() => {}),
     focus: fn(() => {}),
     // Capture the handler so tests can drive real keystrokes through it.
@@ -96,6 +100,7 @@ type TerminalCallbacks = {
   onOutput: (d: string) => void
   onData?: (bytes: Uint8Array, done: () => void) => void
   onGap?: () => void
+  onRestore?: (bytes: Uint8Array, size: { rows: number; cols: number }) => void
   onSeq?: (seq: number) => void
   onAttached?: (info: { sessionId: string; seq: number }) => void
   onExit?: () => void
@@ -611,6 +616,33 @@ describe('terminal protocol v2', () => {
       lastCallbacks!.onGap!()
       expect(createdTerms[0].write).toHaveBeenLastCalledWith(TERMINAL_GAP_NOTICE)
       expect(TERMINAL_GAP_NOTICE).toBe('\x1b[2m[earlier output skipped]\x1b[0m\r\n')
+    })
+
+    it('a restore is applied at the size it was drawn at, then fitted back to the view', async () => {
+      const id = await openConnected()
+      useTerminalStore.getState().setAttached(id, true)
+      const term = createdTerms[0]
+      const order: string[] = []
+      term.reset.mockImplementation(() => order.push('reset'))
+      term.resize.mockImplementation((...args: unknown[]) => {
+        const [cols, rows] = args as [number, number]
+        order.push(`resize ${rows}x${cols}`)
+        term.rows = rows
+        term.cols = cols
+      })
+      term.write.mockImplementation((...args: unknown[]) => {
+        order.push('write')
+        ;(args[1] as (() => void) | undefined)?.()
+      })
+      lastSocket!.sendResize.mockClear()
+      const bytes = new Uint8Array([27, 91, 72])
+      // Drawn at 30x100; the view is 24x80 (fitSize).
+      lastCallbacks!.onRestore!(bytes, { rows: 30, cols: 100 })
+      expect(order).toEqual(['reset', 'resize 30x100', 'write'])
+      expect(term.write.mock.calls[0][0]).toBe(bytes)
+      // Back to the view's size, and the shell is told.
+      expect([term.rows, term.cols]).toEqual([24, 80])
+      expect(lastSocket!.sendResize).toHaveBeenCalledWith(24, 80)
     })
 
     it('the old protocol keeps no backend id', async () => {

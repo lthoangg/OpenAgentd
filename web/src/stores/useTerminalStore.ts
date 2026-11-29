@@ -1,4 +1,4 @@
-// size-ceiling: 872 — split connecting a shell (connect, reattach, restore) from the registry
+// size-ceiling: 891 — split connecting a shell (connect, reattach, restore) from the registry
 /**
  * useTerminalStore — app-wide terminal session registry.
  *
@@ -433,6 +433,25 @@ async function connect(id: string, resume?: Resume): Promise<void> {
       },
       onGap: () => {
         if (live()) term.write(TERMINAL_GAP_NOTICE)
+      },
+      // Passing it asks the server for a rebuilt screen instead of a gap
+      // (a reload during vim or less): start from a clean terminal at the
+      // size it was drawn at, then fit back to the view and tell the shell.
+      onRestore: (bytes, size) => {
+        if (!live()) return
+        term.reset()
+        term.resize(size.cols, size.rows)
+        term.write(bytes, () => {
+          if (!live() || !rt.attached || !rt.handle) return
+          try {
+            rt.handle.fit.fit()
+          } catch {
+            return // not laid out yet: the view fits it and sends the size
+          }
+          if (term.rows !== size.rows || term.cols !== size.cols) {
+            useTerminalStore.getState().sendResize(id, term.rows, term.cols)
+          }
+        })
       },
       onSeq: (seq) => {
         if (live()) rt.seq = seq

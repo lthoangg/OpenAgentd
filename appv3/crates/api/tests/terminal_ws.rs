@@ -8,7 +8,7 @@
 #![cfg(unix)]
 
 use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use appv3_terminal::{HIGH_WATER, LOW_WATER};
+use appv3_terminal::flow::{HIGH_WATER, LOW_WATER};
 use futures::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::net::SocketAddr;

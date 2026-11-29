@@ -17,8 +17,9 @@
 //! - A detached session is closed after [`DETACHED_GRACE`] without a
 //!   reattach, an idle one after [`IDLE_TIMEOUT`], and an exited one at once.
 //!
-//! [`Flow`] is the client-ack window the WebSocket layer applies on top.
+//! [`flow::Flow`] is the client-ack window the WebSocket layer applies on top.
 
+pub mod flow;
 mod life;
 
 use life::{Life, LifeEvent, LifeMachine};
@@ -43,10 +44,6 @@ pub const DETACHED_GRACE: Duration = Duration::from_secs(10 * 60);
 pub const RING_BYTES: usize = 2 * 1024 * 1024;
 /// The largest piece of output handed out at once (one WebSocket frame).
 pub const CHUNK_BYTES: usize = 64 * 1024;
-/// Flow control: stop sending while more than this is unacknowledged…
-pub const HIGH_WATER: u64 = 512 * 1024;
-/// …and resume once it is back down to this.
-pub const LOW_WATER: u64 = 128 * 1024;
 const READ_CHUNK: usize = 65536;
 /// Outer-terminal identity vars that must not leak into the spawned shell.
 const IDENTITY_LEAK_KEYS: [&str; 2] = ["TERM_SESSION_ID", "ITERM_SESSION_ID"];
@@ -306,43 +303,6 @@ impl Attachment {
 impl Drop for Attachment {
     fn drop(&mut self) {
         self.out.detach(self.generation);
-    }
-}
-
-/// The client-ack send window: sending stops once more than [`HIGH_WATER`]
-/// bytes are unacknowledged and resumes at [`LOW_WATER`].
-#[derive(Debug)]
-pub struct Flow {
-    acked: u64,
-    paused: bool,
-}
-
-impl Flow {
-    /// `initial_ack` is the `seq` the attachment starts at.
-    pub fn new(initial_ack: u64) -> Self {
-        Flow { acked: initial_ack, paused: false }
-    }
-
-    /// The client processed everything below `seq` (never moves back).
-    pub fn ack(&mut self, seq: u64) {
-        self.acked = self.acked.max(seq);
-    }
-
-    pub fn acked(&self) -> u64 {
-        self.acked
-    }
-
-    /// May more be sent, with `sent` bytes (a `seq`) already out?
-    pub fn may_send(&mut self, sent: u64) -> bool {
-        let in_flight = sent.saturating_sub(self.acked);
-        if self.paused {
-            if in_flight <= LOW_WATER {
-                self.paused = false;
-            }
-        } else if in_flight > HIGH_WATER {
-            self.paused = true;
-        }
-        !self.paused
     }
 }
 
@@ -850,21 +810,6 @@ mod tests {
         assert_eq!(out.detached_for(), Some(Duration::ZERO));
         tokio::time::advance(Duration::from_secs(7)).await;
         assert_eq!(out.detached_for(), Some(Duration::from_secs(7)));
-    }
-
-    #[test]
-    fn flow_control_pauses_above_the_high_water_and_resumes_at_the_low_water() {
-        let mut f = Flow::new(1_000);
-        assert!(f.may_send(1_000 + HIGH_WATER), "exactly the high water still sends");
-        assert!(!f.may_send(1_000 + HIGH_WATER + 1));
-        // Still paused anywhere above the low water, even below the high water.
-        f.ack(1_000 + HIGH_WATER + 1 - LOW_WATER - 1);
-        assert!(!f.may_send(1_000 + HIGH_WATER + 1));
-        f.ack(1_000 + HIGH_WATER + 1 - LOW_WATER);
-        assert!(f.may_send(1_000 + HIGH_WATER + 1));
-        // An ack never moves back.
-        f.ack(0);
-        assert_eq!(f.acked(), 1_000 + HIGH_WATER + 1 - LOW_WATER);
     }
 
     #[cfg(unix)]

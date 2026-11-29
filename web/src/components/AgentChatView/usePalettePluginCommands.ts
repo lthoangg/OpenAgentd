@@ -4,7 +4,7 @@
  */
 import { useMemo } from 'react'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
-import { requestPluginPanel } from '@/stores/usePluginPanelStore'
+import { openPluginPanel } from '../plugins/open-plugin-panel'
 import type { Command } from '../CommandPalette'
 import { runPluginCommand } from '../plugins/run-plugin-command'
 
@@ -26,7 +26,7 @@ export function usePalettePluginCommands({ workspace, sessionId }: { workspace: 
           label: `Open ${panel.title}`,
           description: `A panel from the plugin ${p.plugin}, in the Review panel`,
           keywords: `${p.plugin} panel dock`,
-          action: () => requestPluginPanel({ plugin: p.plugin, panel: panel.id, title: panel.title, icon: panel.icon }),
+          action: () => openPluginPanel({ plugin: p.plugin, panel: panel.id, title: panel.title, icon: panel.icon }),
         }))
       : []),
   ]), [data, workspace, sessionId])

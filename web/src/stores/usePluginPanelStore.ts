@@ -1,12 +1,11 @@
 /**
  * Requests to show a plugin's panel in the Review dock, from the palette or
- * a plugin command's ``openPanel``. The dock may not be mounted yet (it
+ * a plugin command's ``openPanel`` (through ``openPluginPanel``). The dock may not be mounted yet (it
  * opens on the request), so the request waits here and the dock takes it
  * when it mounts; ``pluginPanelHandledKey`` outlives the dock, so a request
  * opens its tab once.
  */
 import { create } from 'zustand'
-import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 
 /** Open a plugin's panel (from the palette or a plugin command). */
 export interface PluginPanelTabRequest {
@@ -27,8 +26,7 @@ export const usePluginPanelStore = create<PluginPanelStore>(() => ({ request: nu
 /** The last request key the dock acted on. */
 export const pluginPanelHandledKey: { current: number | null } = { current: 0 }
 
-/** Show ``panel`` of ``plugin`` in the Review dock, opening the dock first. */
+/** Record a request to show ``panel`` of ``plugin``; ``openPluginPanel`` also opens the dock. */
 export function requestPluginPanel(panel: Omit<PluginPanelTabRequest, 'key'>): void {
   usePluginPanelStore.setState((state) => ({ request: { ...panel, key: (state.request?.key ?? 0) + 1 } }))
-  dispatchAppEvent(APP_EVENTS.openReviewPanel)
 }

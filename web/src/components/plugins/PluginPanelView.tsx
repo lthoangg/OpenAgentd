@@ -1,6 +1,6 @@
 /**
  * A plugin's panel in the Review dock: the plugin's HTML page in a sandboxed
- * frame, hosted like an MCP app (``mcp-app-host``). The page comes from the
+ * frame, hosted like an MCP app (``mcp-app/host``). The page comes from the
  * backend by a single-use address, in an origin of its own under the policy
  * its manifest declares, so it can reach neither the app nor the API. Its
  * ``tools/call`` requests reach this plugin's own tools and nothing else; a
@@ -22,7 +22,7 @@ import {
   isJsonObject,
   isWebUrl,
   THEME_CHANGE_EVENT,
-} from '../mcp-app-host'
+} from '../mcp-app/host'
 
 export interface PluginPanelViewProps {
   plugin: string

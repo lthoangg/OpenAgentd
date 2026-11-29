@@ -9,7 +9,8 @@ import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { useDockTabs } from '@/components/WorkspacePanel/useDockTabs'
 import { dockTabLabel, dockTabTooltip, pluginTabId } from '@/components/WorkspacePanel/dock-tabs'
-import { pluginPanelHandledKey, requestPluginPanel, usePluginPanelStore } from '@/stores/usePluginPanelStore'
+import { pluginPanelHandledKey, usePluginPanelStore } from '@/stores/usePluginPanelStore'
+import { openPluginPanel as requestPluginPanel } from '@/components/plugins/open-plugin-panel'
 import { APP_EVENTS } from '@/lib/app-events'
 
 const NOTES = { plugin: 'release-notes', panel: 'notes', title: 'Release notes', icon: 'scroll-text' }

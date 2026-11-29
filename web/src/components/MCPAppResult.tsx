@@ -29,7 +29,7 @@ import {
   isJsonObject,
   isWebUrl,
   THEME_CHANGE_EVENT,
-} from './mcp-app-host'
+} from './mcp-app/host'
 
 interface MCPAppPayload {
   server?: string

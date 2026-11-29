@@ -6,7 +6,7 @@
 import { runPluginCommand as runOnServer, type PluginCommandAction, type PluginContribution } from '@/api/client'
 import { failureToast } from '@/lib/failure-toast'
 import { requestComposerInsert } from '@/lib/composer-insert'
-import { requestPluginPanel } from '@/stores/usePluginPanelStore'
+import { openPluginPanel } from './open-plugin-panel'
 import { useToastStore } from '@/stores/useToastStore'
 
 export interface PluginCommandContext {
@@ -35,7 +35,7 @@ export async function runPluginCommand(contribution: PluginContribution, command
         toast({ tone: 'info', title: `Open a workspace to see ${panel.title}` })
         continue
       }
-      requestPluginPanel({ plugin: contribution.plugin, panel: panel.id, title: panel.title, icon: panel.icon })
+      openPluginPanel({ plugin: contribution.plugin, panel: panel.id, title: panel.title, icon: panel.icon })
     } else if (action.type === 'compose_message') {
       requestComposerInsert(action.text)
     }

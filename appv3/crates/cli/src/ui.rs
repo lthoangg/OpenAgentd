@@ -72,10 +72,12 @@ pub fn pad(s: &str, w: usize) -> String {
 }
 
 /// Terminal columns: `COLUMNS`, the tty's size, else 100 (60–160).
+#[allow(unsafe_code)]
 pub fn term_width() -> usize {
     let from_env = std::env::var("COLUMNS").ok().and_then(|c| c.trim().parse::<usize>().ok());
     #[cfg(unix)]
     let from_tty = || {
+        // SAFETY: `winsize` is plain data, and TIOCGWINSZ only fills it in.
         let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
         (unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut ws) } == 0 && ws.ws_col > 0).then_some(ws.ws_col as usize)
     };
@@ -320,6 +322,7 @@ pub fn print_banner(host: &str, port: u16) {
 }
 
 /// Read a line from the terminal without echo (stdin if there is none).
+#[allow(unsafe_code)]
 pub fn read_secret(prompt: &str) -> anyhow::Result<String> {
     use std::io::{BufRead, Write};
     let eof = || anyhow::anyhow!("no input");
@@ -328,6 +331,8 @@ pub fn read_secret(prompt: &str) -> anyhow::Result<String> {
         use std::os::fd::AsRawFd;
         if let Ok(tty) = std::fs::OpenOptions::new().read(true).write(true).open("/dev/tty") {
             let fd = tty.as_raw_fd();
+            // SAFETY: `termios` is plain data; `fd` stays open (owned by `tty`)
+            // for every call below, and the saved mode is restored.
             let mut old: libc::termios = unsafe { std::mem::zeroed() };
             if unsafe { libc::tcgetattr(fd, &mut old) } == 0 {
                 let mut quiet = old;
@@ -354,6 +359,8 @@ pub fn read_secret(prompt: &str) -> anyhow::Result<String> {
         if let Ok(con) = std::fs::OpenOptions::new().read(true).write(true).open("CONIN$") {
             let h = con.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
             let mut old = 0u32;
+            // SAFETY: `h` is the console handle `con` owns for this whole block;
+            // the saved mode is restored.
             if unsafe { GetConsoleMode(h, &mut old) } != 0 {
                 unsafe { SetConsoleMode(h, old & !ENABLE_ECHO_INPUT) };
                 eprint!("{prompt}");

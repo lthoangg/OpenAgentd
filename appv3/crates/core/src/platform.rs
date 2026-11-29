@@ -3,6 +3,7 @@
 /// True when this Windows build runs under Wine, whose `powershell.exe` is
 /// a stub that prints nothing and ignores its script.
 #[cfg(windows)]
+#[allow(unsafe_code)]
 pub fn under_wine() -> bool {
     use std::sync::OnceLock;
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};

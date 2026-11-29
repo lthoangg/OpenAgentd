@@ -102,6 +102,7 @@ fn cloud_hint(cloud: bool, signed_in: bool, tty: bool) -> bool {
 
 /// Starts the server and waits for it to answer. `Ok(false)` when it died
 /// or timed out.
+#[allow(unsafe_code)]
 fn start_daemon(args: &StartArgs) -> Result<bool> {
     let running = find_pids();
     if !running.is_empty() {
@@ -157,6 +158,7 @@ fn start_daemon(args: &StartArgs) -> Result<bool> {
         cmd.current_dir(dir);
     }
     cmd.stdin(std::process::Stdio::null()).stdout(log.try_clone()?).stderr(log);
+    // SAFETY: the pre-exec hook only calls `setsid`, which is async-signal-safe.
     #[cfg(unix)]
     unsafe {
         use std::os::unix::process::CommandExt;

@@ -22,6 +22,7 @@
 //! With the `vt-mirror` feature each session also runs a libghostty-vt
 //! terminal (`mirror.rs`), and [`TerminalSession::restore`] rebuilds the
 //! screen for a client whose replay would start after a gap.
+#![deny(unsafe_code)]
 
 pub mod flow;
 mod life;

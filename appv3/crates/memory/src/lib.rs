@@ -1,4 +1,5 @@
 //! Persistent Markdown memory (store, context compilation, search, lint).
+#![forbid(unsafe_code)]
 
 use appv3_core::pyyaml::Py;
 use regex::Regex;

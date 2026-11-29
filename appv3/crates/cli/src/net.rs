@@ -48,8 +48,10 @@ pub fn resolve_addr(host: Option<&str>, port: Option<u16>, cfg: &ServerYaml) -> 
 }
 
 #[cfg(unix)]
+#[allow(unsafe_code)]
 fn hostname() -> Option<String> {
     let mut buf = [0u8; 256];
+    // SAFETY: `gethostname` writes at most `buf.len()` bytes into `buf`.
     let rc = unsafe { libc::gethostname(buf.as_mut_ptr() as *mut libc::c_char, buf.len()) };
     if rc != 0 {
         return None;
@@ -60,10 +62,12 @@ fn hostname() -> Option<String> {
 
 /// Windows `socket.gethostname()`: the DNS host name.
 #[cfg(windows)]
+#[allow(unsafe_code)]
 fn hostname() -> Option<String> {
     use windows_sys::Win32::System::SystemInformation::{ComputerNameDnsHostname, GetComputerNameExW};
     let mut buf = [0u16; 256];
     let mut len = buf.len() as u32;
+    // SAFETY: `len` holds the capacity of `buf`, which the call never exceeds.
     if unsafe { GetComputerNameExW(ComputerNameDnsHostname, buf.as_mut_ptr(), &mut len) } == 0 {
         return std::env::var("COMPUTERNAME").ok();
     }

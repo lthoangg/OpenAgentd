@@ -42,6 +42,7 @@ fn host_label(hostname: &str) -> Option<String> {
 }
 
 #[cfg(unix)]
+#[allow(unsafe_code)]
 fn hostname() -> Option<String> {
     let mut buf = [0u8; 256];
     // SAFETY: the buffer outlives the call and its length is passed with it.

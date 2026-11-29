@@ -13,6 +13,7 @@
 //! [`JsPlugin::run_tool`]) next to the hooks and provider v1 files have, and
 //! the host natives check every access against the bundle's permissions.
 //! See [`JsPlugin`] for how consumers reach each part.
+#![forbid(unsafe_code)]
 
 mod host;
 mod re;

@@ -7,6 +7,7 @@
 //! A project can ship servers in `<workspace>/.agents/mcp.json`
 //! (`project.rs`): they run for that workspace alone, once the user approves
 //! them.
+#![forbid(unsafe_code)]
 
 pub mod admin;
 pub mod client;

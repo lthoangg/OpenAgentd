@@ -37,12 +37,14 @@ pub fn pid_alive(pid: i32) -> bool {
 
 /// Windows: the process exists and has not exited (`STILL_ACTIVE`).
 #[cfg(windows)]
+#[allow(unsafe_code)]
 pub fn pid_alive(pid: i32) -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
     use windows_sys::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
     if pid <= 0 {
         return false;
     }
+    // SAFETY: the handle is checked for null before use and closed once.
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid as u32);
         if h.is_null() {
@@ -69,8 +71,11 @@ pub fn clear_pids() {
 /// kernel, no permission), so the caller falls back to `pid_alive` polling.
 /// Unlike `kill(pid, 0)`, this can't be fooled by a reused pid.
 #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd"))]
+#[allow(unsafe_code)]
 pub fn wait_pid_exit(pid: i32) -> Option<()> {
     use std::io::{Error, ErrorKind};
+    // SAFETY: plain kqueue calls on a descriptor this function owns and
+    // closes on every path; `kevent` structs are valid when zeroed.
     unsafe {
         let kq = libc::kqueue();
         if kq < 0 {
@@ -103,8 +108,10 @@ pub fn wait_pid_exit(pid: i32) -> Option<()> {
 }
 
 #[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
 pub fn wait_pid_exit(pid: i32) -> Option<()> {
     use std::io::{Error, ErrorKind};
+    // SAFETY: the pidfd is owned by this function and closed on every path.
     unsafe {
         // pidfd_open (Linux 5.3+): readable once the process exits.
         let fd = libc::syscall(libc::SYS_pidfd_open, pid, 0) as libc::c_int;
@@ -127,12 +134,14 @@ pub fn wait_pid_exit(pid: i32) -> Option<()> {
 }
 
 #[cfg(windows)]
+#[allow(unsafe_code)]
 pub fn wait_pid_exit(pid: i32) -> Option<()> {
     use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
     if pid <= 0 {
         return Some(());
     }
+    // SAFETY: the handle is checked for null before use and closed once.
     unsafe {
         let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid as u32);
         if h.is_null() {

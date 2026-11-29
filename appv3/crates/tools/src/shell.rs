@@ -723,14 +723,18 @@ fn timeout_hint(timeout_s: u64) -> String {
 }
 
 #[cfg(unix)]
+#[allow(unsafe_code)]
 fn unsafe_file_from_reader(r: os_pipe::PipeReader) -> std::fs::File {
     use std::os::fd::{FromRawFd, IntoRawFd};
+    // SAFETY: `into_raw_fd` hands over sole ownership of an open descriptor.
     unsafe { std::fs::File::from_raw_fd(r.into_raw_fd()) }
 }
 
 #[cfg(windows)]
+#[allow(unsafe_code)]
 pub(crate) fn unsafe_file_from_reader(r: os_pipe::PipeReader) -> std::fs::File {
     use std::os::windows::io::{FromRawHandle, IntoRawHandle};
+    // SAFETY: `into_raw_handle` hands over sole ownership of an open handle.
     unsafe { std::fs::File::from_raw_handle(r.into_raw_handle()) }
 }
 

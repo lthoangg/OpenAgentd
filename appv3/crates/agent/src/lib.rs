@@ -1,5 +1,6 @@
 //! Agent runtime — loop, hooks, session and the runtime-facing services
 //! (stream store, event broadcaster, session manager, agent service).
+#![deny(unsafe_code)]
 
 pub mod agent;
 pub mod background_commands;

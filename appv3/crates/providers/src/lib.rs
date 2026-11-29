@@ -1,4 +1,5 @@
 //! LLM providers and their internal streaming chunk protocol.
+#![deny(unsafe_code)]
 
 pub mod anthropic;
 pub mod bedrock;

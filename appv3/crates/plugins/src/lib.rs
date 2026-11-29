@@ -14,6 +14,7 @@
 //! working directories) must resolve inside the bundle's canonical root;
 //! a manifest that does not is rejected, anything else is skipped with a
 //! warning in [`Bundle::warnings`].
+#![forbid(unsafe_code)]
 
 mod find;
 mod fingerprint;

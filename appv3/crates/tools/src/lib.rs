@@ -3,6 +3,7 @@
 //! Model-facing definitions come from `data/tool_definitions.json`.
 //! Session-bound tools (ask_user, team, skill, schedule, …) live in
 //! the agent crate and implement the same [`Tool`] trait.
+#![deny(unsafe_code)]
 
 pub mod arg_check;
 pub mod args;

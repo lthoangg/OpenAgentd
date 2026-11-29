@@ -363,6 +363,15 @@ agent against it.
   highlight as markup `[v3.14.0]`.
   Files over 64 KB open as plain text at once and gain colours when
   highlighting, which now runs off the main thread, finishes `[v3.14.0]`.
+  Big files and diffs open in full `[v3.64.0]`: a text file up to 8 MB (was
+  512 KB) and one file's diff up to 8 MB (was cut at 512 K characters) draw
+  only the lines near view, so a 200,000-line file opens in about 45 ms
+  instead of 600 ms and scrolls without long pauses, on a phone too. The
+  line-number gutter widens past line 9,999. **Find in file** and **Find in
+  diff** (the search button in the tab header, or ⌘F / Ctrl+F in the view)
+  count every match, including lines not drawn, and step to each with
+  Enter / Shift+Enter. Rendered Markdown stays limited to 512 KB; a larger
+  file opens as source.
   Select lines and click **Add comment** to insert an `@path#Lx-Ly` composer
   reference; the backend auto-attaches only the selected file lines.
   Markdown files (`.md`, `.markdown`) open rendered like a chat answer, with

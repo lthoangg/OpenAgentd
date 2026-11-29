@@ -20,3 +20,11 @@
 ::highlight(oa-find-current) {
   background-color: color-mix(in srgb, var(--accent-orange) 42%, var(--accent-orange-soft));
 }
+
+/* Find in a file or diff (viewers/ViewerFind): the same two washes. */
+::highlight(oa-viewer-find) {
+  background-color: var(--accent-orange-soft);
+}
+::highlight(oa-viewer-find-current) {
+  background-color: color-mix(in srgb, var(--accent-orange) 42%, var(--accent-orange-soft));
+}

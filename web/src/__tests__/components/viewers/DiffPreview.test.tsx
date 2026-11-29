@@ -15,13 +15,14 @@ import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
 
 const Icon = () => null
+// Named, not a Proxy: DiffPreview is imported after this mock, and Bun reads
+// named imports off the mocked module's keys.
 mock.module('lucide-react', () => ({
-  MoreHorizontal: Icon, SlidersHorizontal: Icon, Check: Icon, ChevronDown: Icon, ChevronLeft: Icon, ChevronRight: Icon,
+  MoreHorizontal: Icon, SlidersHorizontal: Icon, Check: Icon, ChevronDown: Icon, ChevronLeft: Icon, ChevronRight: Icon, ChevronUp: Icon,
   Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, File: Icon, FileHeadphone: Icon, FileText: Icon,
   Folder: Icon, FolderOpen: Icon, GitCompare: Icon, Loader2: Icon, Plus: Icon,
   Pencil: Icon, RefreshCw: Icon, RotateCcw: Icon, Search: Icon,
   TerminalSquare: Icon, Eraser: Icon, Undo2: Icon, X: Icon,
-  // FileViewerPanel renders markdown files with the chat renderer.
   AlertCircle: Icon, FileVideo: Icon, ImageOff: Icon, Maximize2: Icon, Columns2: Icon, Rows2: Icon,
 }))
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
@@ -39,26 +40,35 @@ afterEach(cleanup)
 function contentRows(container: HTMLElement): Array<[string, string]> {
   return Array.from(container.querySelectorAll('pre')).map((pre) => {
     const row = pre.closest('div.flex') as HTMLElement
-    const lineNo = row.querySelector('span.w-9')?.textContent ?? ''
+    const lineNo = row.querySelector('[data-find-skip] span')?.textContent ?? ''
     return [lineNo, pre.textContent ?? '']
   })
 }
 
 async function renderDiff(diff: string) {
-  const { DiffPreview } = await import('@/components/FileViewerPanel')
+  const { DiffPreview } = await import('@/components/viewers/DiffPreview')
   return render(<DiffPreview diff={diff} />)
 }
 
 describe('DiffPreview content parsing', () => {
-  it('renders long diffs in skippable blocks without per-row sticky gutters', async () => {
+  it('draws a window of a long diff, numbered from its start, without per-row sticky gutters', async () => {
     // Rows wrap, so nothing scrolls sideways; a sticky gutter on every row
     // only made scrolling ~6x costlier in Chrome.
     const lines = Array.from({ length: 450 }, (_, i) => `+line ${i}`)
     const { container } = await renderDiff(['diff --git a/x b/x', '--- a/x', '+++ b/x', '@@ -0,0 +1,450 @@', ...lines].join('\n'))
-    const blocks = [...container.querySelectorAll('[data-line-block]')]
-    expect(blocks.map((b) => b.querySelectorAll('pre').length)).toEqual([200, 200, 50])
+    expect(container.querySelector('[data-line-window]')?.getAttribute('data-line-window')).toBe('windowed')
+    expect(container.querySelectorAll('pre').length).toBe(60)
     expect(container.querySelector('.sticky')).toBeNull()
-    expect(contentRows(container).at(-1)).toEqual(['450', 'line 449'])
+    expect(contentRows(container)[0]).toEqual(['1', 'line 0'])
+  })
+
+  it('reserves an unwrapped diff its longest line, so its width does not change while scrolling', async () => {
+    const lines = Array.from({ length: 450 }, (_, i) => `+${i === 400 ? 'x'.repeat(300) : `line ${i}`}`)
+    const { DiffPreview } = await import('@/components/viewers/DiffPreview')
+    const { container } = render(<DiffPreview diff={['@@ -0,0 +1,450 @@', ...lines].join('\n')} wrap={false} />)
+    expect(container.querySelector<HTMLElement>('[data-line-window]')!.style.minWidth).toBe('calc(300ch + 1.25rem + max(2.25rem, calc(3ch + 0.5rem)))')
+    // Its sideways scroller must not pass for the vertical one.
+    expect(container.querySelector('[data-diff-wrap="off"]')!.className).toContain('overflow-y-hidden')
   })
 
   it('renders removed/added lines whose content starts with -- or ++', async () => {

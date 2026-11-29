@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Copy, Download, Globe } from 'lucide-react'
+import { Copy, Download, Globe, Search } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/context-menu'
 import { LongPressButton } from '@/components/ui/long-press-button'
-import { FilePreviewContent, CopyFileButton, canCopyFileContents, isMarkdownFile, type MarkdownView } from '../FileViewerPanel'
+import { FilePreviewContent, CopyFileButton, canCopyFileContents } from '../FileViewerPanel'
+import { isMarkdownFile, type MarkdownView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { FileTypeIcon } from '../FileTypeIcon'
 import { copyText } from '@/lib/copy-text'
@@ -185,6 +186,9 @@ export function FilePreviewSubPanel({
     () => (onOpenFile ? documentFileOpener(workspace, file.path, onOpenFile, onOpenPreview, isListed, listingTruncated) : null),
     [workspace, file.path, onOpenFile, onOpenPreview, isListed, listingTruncated],
   )
+  // Find in file: the toolbar button (a phone has no ⌘F) opens the bar.
+  const [findRequest, setFindRequest] = useState(0)
+  const findable = canCopyFileContents(file) && !(markdown && markdownView === 'rendered')
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -239,12 +243,24 @@ export function FilePreviewSubPanel({
             <TooltipContent side="bottom">{downloadLabel}</TooltipContent>
           </Tooltip>
           {canCopyFileContents(file) && <CopyFileButton workspace={workspace} file={file} />}
+          {findable && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button type="button" onClick={() => setFindRequest((n) => n + 1)} aria-label="Find in file" aria-keyshortcuts="Meta+F" className={DOCK_ACTION_BUTTON_CLASS}>
+                    <Search size={14} aria-hidden="true" />
+                  </button>
+                }
+              />
+              <TooltipContent side="bottom">Find in file</TooltipContent>
+            </Tooltip>
+          )}
           {onRefresh && <DockRefreshButton label="Refresh file" onClick={onRefresh} />}
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         <FileRefContext.Provider value={fileOpener}>
-          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} markdownView={markdownView} />
+          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} markdownView={markdownView} findRequest={findRequest} />
         </FileRefContext.Provider>
       </div>
     </div>

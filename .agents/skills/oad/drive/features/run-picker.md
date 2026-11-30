@@ -6,7 +6,7 @@ its provider's accounts) on a page of its own.
 ## Sub-features
 
 - Page 1: the model search and list, grouped by provider. A › marks a model
-  with a page; a model without one (Ollama's stub) is picked in one step.
+  with a page; a model without one (Local's stub) is picked in one step.
 - Page 2: a "‹ model" back chip, the model's levels as rows (Default first
   while the model decides), then the provider's accounts when it has several.
 - `/think` opens on the running model's page.
@@ -14,7 +14,7 @@ its provider's accounts) on a page of its own.
 
 ## How to get to it (user POV)
 
-- The model chip in the composer ("Model ollama:stub. Change") opens "Model
+- The model chip in the composer ("Model local:stub. Change") opens "Model
   and thinking": a popover on desktop, a bottom sheet on a phone.
 - Desktop: type to search, Enter or → opens the model's page, ↑/↓ and Enter
   pick a level and close, ← or Backspace go back.
@@ -23,7 +23,7 @@ its provider's accounts) on a page of its own.
 ## Driving it with Playwright
 
 - `drive.sh up` gives `anthropic:stub` the levels low, medium and high
-  (`config/model_registry.yaml`), so its page has levels; `ollama:stub` has
+  (`config/model_registry.yaml`), so its page has levels; `local:stub` has
   none.
 - The level list is the listbox "Thinking for anthropic:stub"; the
   highlighted row carries `data-highlighted`.

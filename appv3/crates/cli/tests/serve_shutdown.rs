@@ -348,10 +348,10 @@ fn the_agents_shell_gets_the_running_agentd_when_path_has_none() {
         let root = tempfile::tempdir().unwrap();
         let (fake, chats) = shell_calling_provider(r#"printf '%s\n' "$PATH""#);
         let base = format!("http://127.0.0.1:{fake}/v1");
-        let env = [("OLLAMA_BASE_URL", base.as_str()), ("PATH", "/usr/bin:/bin:/usr/sbin:/sbin"), ("SHELL", shell)];
+        let env = [("LOCALAI_BASE_URL", base.as_str()), ("PATH", "/usr/bin:/bin:/usr/sbin:/sbin"), ("SHELL", shell)];
         let (mut child, _stdout, port) = spawn_server_with(root.path(), None, &env);
-        assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"ollama:mock-1"}"#)).0, 200);
-        let titles = r#"{"enabled":false,"model":"ollama:mock-1","wait_timeout_seconds":0}"#;
+        assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"local:mock-1"}"#)).0, 200);
+        let titles = r#"{"enabled":false,"model":"local:mock-1","wait_timeout_seconds":0}"#;
         assert_eq!(http(port, "PUT", "/api/settings/title-generation", None, Some(titles)).0, 200);
         let ws = root.path().join("proj");
         std::fs::create_dir_all(&ws).unwrap();
@@ -384,10 +384,10 @@ fn turn_continues_after(signal: nix::sys::signal::Signal) {
     let root = tempfile::tempdir().unwrap();
     let (fake, chats) = fake_provider("Back at it.");
     let base = format!("http://127.0.0.1:{fake}/v1");
-    let env = [("OLLAMA_BASE_URL", base.as_str())];
+    let env = [("LOCALAI_BASE_URL", base.as_str())];
     let (mut child, _stdout, port) = spawn_server_with(root.path(), None, &env);
-    assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"ollama:mock-1"}"#)).0, 200);
-    let titles = r#"{"enabled":false,"model":"ollama:mock-1","wait_timeout_seconds":0}"#;
+    assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"local:mock-1"}"#)).0, 200);
+    let titles = r#"{"enabled":false,"model":"local:mock-1","wait_timeout_seconds":0}"#;
     assert_eq!(http(port, "PUT", "/api/settings/title-generation", None, Some(titles)).0, 200);
     let ws = root.path().join("proj");
     std::fs::create_dir_all(&ws).unwrap();
@@ -443,7 +443,7 @@ fn the_approval_key_arrives_on_stdin_and_the_agents_commands_cannot_use_it() {
         cmd.env(k, root.path().join(d));
     }
     cmd.env("OPENAGENTD_ENV", "production").env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false").env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    cmd.env("OLLAMA_BASE_URL", &base).env("SHELL", "/bin/sh").env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+    cmd.env("LOCALAI_BASE_URL", &base).env("SHELL", "/bin/sh").env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
     for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_HANDSHAKE_FILE", "AGENTD_AGENT"] {
         cmd.env_remove(k);
     }
@@ -476,8 +476,8 @@ fn the_approval_key_arrives_on_stdin_and_the_agents_commands_cannot_use_it() {
     assert_eq!(confirm(&approval::proof(&[1; approval::KEY_LEN], Action::Approve { signer: false, server: false, client: true }, id)), 403);
 
     // A command the agent runs.
-    assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"ollama:mock-1"}"#)).0, 200);
-    let titles = r#"{"enabled":false,"model":"ollama:mock-1","wait_timeout_seconds":0}"#;
+    assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"local:mock-1"}"#)).0, 200);
+    let titles = r#"{"enabled":false,"model":"local:mock-1","wait_timeout_seconds":0}"#;
     assert_eq!(http(port, "PUT", "/api/settings/title-generation", None, Some(titles)).0, 200);
     let ws = root.path().join("proj");
     std::fs::create_dir_all(&ws).unwrap();

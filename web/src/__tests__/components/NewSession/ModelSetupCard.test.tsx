@@ -44,7 +44,7 @@ const FRESH = [
   provider('codex', { kind: 'oauth' }),
   provider('copilot', { kind: 'oauth' }),
   provider('deepseek'),
-  provider('ollama', { kind: 'local' }),
+  provider('local', { kind: 'local' }),
 ]
 
 type Call = { method: string; path: string; body: Record<string, unknown> | null }
@@ -111,7 +111,7 @@ describe('ModelSetupCard', () => {
     const card = screen.getByTestId('model-setup-card')
     expect(card.textContent).not.toMatch(/provider|OAuth|device code/i)
     expect(card.textContent).toContain('You can add more later.')
-    expect(card.textContent).toContain('A model running on this computer (Ollama) shows up here on its own.')
+    expect(card.textContent).toContain('A model on a local server shows up here once its base URL is set.')
   })
 
   it('connects a pasted key in one step: checks it, saves it, and refetches the agents', async () => {
@@ -150,14 +150,14 @@ describe('ModelSetupCard', () => {
   it('uses a detected provider with one click, letting the server pick the model', async () => {
     const calls = mockApi({ 'POST /settings/default-model': { agents_updated: ['code.md'], provider_model: 'openai:gpt-6-sol' } })
     const providers = [
-      ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'ollama'),
+      ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'local'),
       provider('openai', { is_configured: true, env_pinned: true }),
-      provider('ollama', { kind: 'local', is_configured: true }),
+      provider('local', { kind: 'local', is_configured: true }),
     ]
     renderCard({ providers })
     expect(screen.getByText('Found OPENAI_API_KEY')).toBeTruthy()
-    expect(screen.getByText('Ollama is running')).toBeTruthy()
-    expect(screen.queryByText(/Start Ollama/)).toBeNull()
+    expect(screen.getByText(/is reachable$/)).toBeTruthy()
+    expect(screen.queryByText(/Start Local/)).toBeNull()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Use OpenAI' }))
     await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
@@ -175,15 +175,15 @@ describe('ModelSetupCard', () => {
     expect(screen.getByLabelText('anthropic API key')).toBeTruthy()
   })
 
-  it('says what each Use button uses: "Use Ollama", "Use OpenAI"', () => {
+  it('says what each Use button uses: "Use Local", "Use OpenAI"', () => {
     const providers = [
-      ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'ollama'),
+      ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'local'),
       provider('openai', { is_configured: true, env_pinned: true }),
-      provider('ollama', { kind: 'local', is_configured: true }),
+      provider('local', { kind: 'local', is_configured: true }),
     ]
     renderCard({ providers })
     const ready = within(screen.getByRole('list', { name: 'Ready to use' }))
-    expect(ready.getByRole('button', { name: 'Use Ollama' }).textContent).toBe('Use Ollama')
+    expect(ready.getByRole('button', { name: 'Use Local' }).textContent).toBe('Use Local')
     expect(ready.getByRole('button', { name: 'Use OpenAI' }).textContent).toBe('Use OpenAI')
     expect(ready.queryByRole('button', { name: 'Use' })).toBeNull()
   })
@@ -200,26 +200,26 @@ describe('ModelSetupCard', () => {
   // The agent's model runs on this computer and its app is not answering:
   // the card must offer a way to look again, not only wait for a refetch.
   it('offers Check again while a model on this computer is not running, and says when it still is not', async () => {
-    const ollama = provider('ollama', { kind: 'local', label: 'Ollama' })
-    const { invalidated } = renderCard({ readiness: { status: 'needs-provider', model: 'ollama:qwen3', provider: ollama } })
-    expect(screen.getByText(/Start Ollama, then check again\./)).toBeTruthy()
+    const local = provider('local', { kind: 'local', label: 'Local' })
+    const { invalidated } = renderCard({ readiness: { status: 'needs-provider', model: 'local:qwen3', provider: local } })
+    expect(screen.getByText(/Start Local, then check again\./)).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
 
     await waitFor(() => expect(invalidated).toContainEqual(queryKeys.settings.providers()))
-    expect((await screen.findByRole('status')).textContent).toBe('Ollama is not answering yet.')
+    expect((await screen.findByRole('status')).textContent).toBe('Local is not answering yet.')
   })
 
   it('draws no border around anything inside the card, and keeps green text on the green wash', () => {
     const providers = [
-      ...FRESH.filter((p) => p.id !== 'ollama'),
-      provider('ollama', { kind: 'local', is_configured: true }),
+      ...FRESH.filter((p) => p.id !== 'local'),
+      provider('local', { kind: 'local', is_configured: true }),
     ]
     renderCard({ providers })
     const card = screen.getByTestId('model-setup-card')
     const bordered = [...card.querySelectorAll('button, li, form')].filter((el) => /(^|\s)border(-|\s|$)/.test(el.getAttribute('class') ?? ''))
     expect(bordered).toEqual([])
-    const title = screen.getByText('Ollama is running')
+    const title = screen.getByText(/is reachable$/)
     expect(title.className).toContain('text-(--accent-green-text)')
     expect(title.className).not.toContain('text-(--color-success)')
     expect(card.querySelector('li svg')?.getAttribute('class')).toContain('text-(--accent-green-text)')
@@ -227,10 +227,10 @@ describe('ModelSetupCard', () => {
 
   it('lets the reason under a ready model wrap on a narrow screen, where "no key needed" was cut off', () => {
     const providers = [
-      ...FRESH.filter((p) => p.id !== 'ollama'),
-      provider('ollama', { kind: 'local', is_configured: true }),
+      ...FRESH.filter((p) => p.id !== 'local'),
+      provider('local', { kind: 'local', is_configured: true }),
     ]
     renderCard({ providers })
-    expect(screen.getByText('Models on this computer, no key needed').className).not.toContain('truncate')
+    expect(screen.getByText('Models on a local server, no key needed').className).not.toContain('truncate')
   })
 })

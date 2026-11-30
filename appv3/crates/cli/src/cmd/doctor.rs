@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 /// Lead-agent providers that need neither an API key nor an OAuth login.
-const KEYLESS_PROVIDERS: &[&str] = &["vertexai", "cliproxy", "router9", "ollama"];
+const KEYLESS_PROVIDERS: &[&str] = &["vertexai", "cliproxy", "router9", "local"];
 
 /// Longest wait for the module list; a running server answers at once.
 const MODULES_TIMEOUT: Duration = Duration::from_secs(2);

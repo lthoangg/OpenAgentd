@@ -158,7 +158,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - The backend panel: selecting a server shows its details, **Use**
     switches to it, and the one in use is marked **In use**; a stopped
     built-in server offers **Start and use**.
-  - The first-run card names the action ("Use Ollama"), and the section is
+  - The first-run card names the action ("Use Local"), and the section is
     called **Retention** (with "Local history" inside it).
   - Below 900px wide the Settings navigation shows icons only.
   - Settings opens with the cursor in its search field (in the page when

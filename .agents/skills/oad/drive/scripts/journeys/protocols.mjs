@@ -9,7 +9,7 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
     await newSessionInDemo()
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
     const picker = page.getByRole("dialog", { name: "Model and thinking" })
-    await picker.getByRole("option", { name: "stub", exact: true }).click() // the Anthropic one; Ollama's reads "stub default"
+    await picker.getByRole("option", { name: "stub", exact: true }).click() // the Anthropic one; Local's reads "stub default"
     // On a phone the picker is a sheet that stays open after a choice.
     if (await picker.isVisible()) await page.keyboard.press("Escape")
     await expect(picker).toBeHidden()
@@ -31,7 +31,7 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
   // level is what selects the Responses API, so the first turn is seeded.
   let seeded
   await step("continue a session that uses Responses", async () => {
-    seeded = await seedSession(`Seed responses at ${run}`, { model: "ollama:stub", thinking_level: "medium" })
+    seeded = await seedSession(`Seed responses at ${run}`, { model: "local:stub", thinking_level: "medium" })
     await open(`/${seeded}`)
     await expect(page.getByText(`Stub reply (responses): Seed responses at ${run}`)).toBeVisible()
   })

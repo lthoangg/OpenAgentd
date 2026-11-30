@@ -34,19 +34,19 @@ export function modelReadiness(
   // A provider the list does not know (e.g. a plugin that failed to load) is
   // not ours to judge: the send reports its own error.
   if (!provider) return { status: 'ready', model }
-  // For local providers `is_configured` means "the daemon answered".
+  // For local providers `is_configured` means "its base URL answered".
   if (!provider.is_configured || provider.is_disconnected) return { status: 'needs-provider', model, provider }
   return { status: 'ready', model }
 }
 
 export type DetectedProvider = {
   provider: ProviderInfo
-  /** saved: a key or sign-in stored here; env: an exported variable; local: a daemon that answered. */
+  /** saved: a key or sign-in stored here; env: an exported variable; local: a local server that answered. */
   source: 'saved' | 'env' | 'local'
 }
 
 /**
- * Providers that already work and only need choosing: a running local
+ * Providers that already work and only need choosing: a reachable local
  * daemon, a key exported in the server's environment, or a credential saved
  * before agents had a model. Order: saved, env, local.
  */
@@ -82,5 +82,5 @@ export const QUICK_PICK_LABELS: Record<string, string> = {
   openrouter: 'OpenRouter',
   codex: 'ChatGPT',
   copilot: 'GitHub Copilot',
-  ollama: 'Ollama',
+  local: 'Local',
 }

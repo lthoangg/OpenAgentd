@@ -6,7 +6,7 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
   const picker = page.getByRole("dialog", { name: "Model and thinking" })
   const models = picker.getByRole("listbox", { name: "Models" })
   const levels = picker.getByRole("listbox", { name: "Thinking for anthropic:stub" })
-  const anthropicStub = models.getByRole("option", { name: "stub", exact: true }) // Ollama's reads "stub default"
+  const anthropicStub = models.getByRole("option", { name: "stub", exact: true }) // Local's reads "stub default"
 
   await step("open the picker on the models, with no Reset or Make default", async () => {
     await newSessionInDemo()

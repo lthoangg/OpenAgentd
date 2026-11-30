@@ -30,7 +30,7 @@ fn setup_env(root: &std::path::Path, mock: SocketAddr) {
     std::env::set_var("OPENAGENTD_ENV", "production");
     std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    std::env::set_var("OLLAMA_BASE_URL", format!("http://{mock}/v1"));
+    std::env::set_var("LOCALAI_BASE_URL", format!("http://{mock}/v1"));
     for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL"] {
         std::env::remove_var(k);
     }
@@ -191,28 +191,28 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::OK);
 
     // ── chat turn through the mock provider ──────────────────────────────
-    let (st, _) = c.json("POST", "/api/settings/default-model", Some(json!({"provider_model": "ollama:mock-1"}))).await;
+    let (st, _) = c.json("POST", "/api/settings/default-model", Some(json!({"provider_model": "local:mock-1"}))).await;
     assert_eq!(st, StatusCode::OK);
-    let (st, _) = c.json("PUT", "/api/settings/title-generation", Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0}))).await;
+    let (st, _) = c.json("PUT", "/api/settings/title-generation", Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0}))).await;
     assert_eq!(st, StatusCode::OK);
 
     // ── retitle after compaction (v3 only) ───────────────────────────────
     let titles = "/api/settings/title-generation";
     let (_, v) = c.json("GET", titles, None).await;
     assert_eq!(v["update_after_compaction"], json!(false));
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": true}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": true}))).await;
     assert_eq!((st, v["update_after_compaction"].clone()), (StatusCode::OK, json!(true)));
     // An older client omits the key and keeps the stored value.
-    let (_, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0}))).await;
+    let (_, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0}))).await;
     assert_eq!(v["update_after_compaction"], json!(true));
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": false}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": false}))).await;
     assert_eq!((st, v["update_after_compaction"].clone()), (StatusCode::OK, json!(false)));
     // Nothing waits for a title any more: an older client's wait is accepted
     // and ignored, and the settings no longer name it.
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 7}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 7}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(v.get("wait_timeout_seconds").is_none(), "{v}");
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1"}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1"}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     let (_, v) = c.json("GET", titles, None).await;
     assert!(v.get("wait_timeout_seconds").is_none(), "{v}");

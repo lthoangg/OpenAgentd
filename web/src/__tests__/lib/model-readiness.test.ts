@@ -51,9 +51,9 @@ describe('modelReadiness', () => {
 
   it('is ready when the model provider is connected, including a running local daemon', () => {
     expect(modelReadiness([provider('anthropic', { is_configured: true })], 'anthropic:x')).toEqual({ status: 'ready', model: 'anthropic:x' })
-    const ollama = provider('ollama', { kind: 'local', is_configured: true })
-    expect(modelReadiness([ollama], 'ollama:qwen3-coder').status).toBe('ready')
-    expect(modelReadiness([{ ...ollama, is_configured: false }], 'ollama:qwen3-coder').status).toBe('needs-provider')
+    const local = provider('local', { kind: 'local', is_configured: true })
+    expect(modelReadiness([local], 'local:qwen3-coder').status).toBe('ready')
+    expect(modelReadiness([{ ...local, is_configured: false }], 'local:qwen3-coder').status).toBe('needs-provider')
   })
 
   it('does not block a model whose provider the list does not know', () => {
@@ -64,7 +64,7 @@ describe('modelReadiness', () => {
 describe('detectedProviders', () => {
   it('lists providers that already work, saved first, then exported keys, then local daemons', () => {
     const list = [
-      provider('ollama', { kind: 'local', is_configured: true }),
+      provider('local', { kind: 'local', is_configured: true }),
       provider('openai', { is_configured: true, env_pinned: true }),
       provider('anthropic', { is_configured: true, stored_credentials: [storedKey] }),
       provider('gemini'),
@@ -73,12 +73,12 @@ describe('detectedProviders', () => {
     expect(detectedProviders(list).map(({ provider: p, source }) => `${p.id}:${source}`)).toEqual([
       'anthropic:saved',
       'openai:env',
-      'ollama:local',
+      'local:local',
     ])
   })
 
   it('finds nothing on a fresh install', () => {
-    expect(detectedProviders([provider('anthropic'), provider('ollama', { kind: 'local' })])).toEqual([])
+    expect(detectedProviders([provider('anthropic'), provider('local', { kind: 'local' })])).toEqual([])
     expect(detectedProviders(undefined)).toEqual([])
   })
 })

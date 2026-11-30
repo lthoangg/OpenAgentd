@@ -12,7 +12,7 @@
 | `name` | Agent name. `code.md` must say `name: code`. |
 | `role` | `lead` (default) or `member`. Only `code.md` is a lead; other files should be `member`. |
 | `description` | One line shown to the lead when delegating. |
-| `model` | `provider:model` — must contain `:`. Provider ids: `anthropic`, `openai`, `googlegenai`, `openrouter`, `vertexai`, `bedrock`, `copilot`, `codex`, `ollama`, `deepseek`, `xai`, `zai`, … plus provider plugins. The provider must already be configured. |
+| `model` | `provider:model` — must contain `:`. Provider ids: `anthropic`, `openai`, `googlegenai`, `openrouter`, `vertexai`, `bedrock`, `copilot`, `codex`, `local`, `deepseek`, `xai`, `zai`, … plus provider plugins. The provider must already be configured. |
 | `thinking_level` | `none`, `low`, `medium`, `high`; some models also accept `xhigh` / `max`. |
 | `tools` | Extra tool names (see below). |
 

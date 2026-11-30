@@ -83,7 +83,7 @@ struct Ran {
     stderr: String,
 }
 
-/// `agentd run <args>` in throw-away roots under `root`, with the `ollama`
+/// `agentd run <args>` in throw-away roots under `root`, with the `local`
 /// provider at `base`. `listed` is whether the install already lists
 /// `mock-1`, as it does once the app has shown the provider's models.
 fn agentd_run(root: &Path, base: &str, listed: bool, args: &[&str]) -> Ran {
@@ -92,7 +92,7 @@ fn agentd_run(root: &Path, base: &str, listed: bool, args: &[&str]) -> Ran {
 
 /// [`agentd_run`] with more of the environment set.
 fn agentd_run_with(root: &Path, base: &str, listed: bool, args: &[&str], env: &[(&str, &Path)]) -> Ran {
-    let models = if listed { "providers:\n  ollama:\n    cached_models:\n    - mock-1\n" } else { "" };
+    let models = if listed { "providers:\n  local:\n    cached_models:\n    - mock-1\n" } else { "" };
     std::fs::create_dir_all(root.join("config")).unwrap();
     std::fs::write(root.join("config/settings.yaml"), format!("title_generation:\n  enabled: false\n{models}")).unwrap();
     let workspace = root.join("proj");
@@ -102,7 +102,7 @@ fn agentd_run_with(root: &Path, base: &str, listed: bool, args: &[&str], env: &[
     cmd.arg("run").args(args).current_dir(&workspace).stdin(Stdio::null());
     cmd.stdout(std::fs::File::create(&out).unwrap()).stderr(std::fs::File::create(&err).unwrap());
     common::sandbox(&mut cmd, root);
-    cmd.env("OLLAMA_BASE_URL", base);
+    cmd.env("LOCALAI_BASE_URL", base);
     cmd.envs(env.iter().copied());
     let mut child = cmd.spawn().expect("spawn agentd");
     let started = Instant::now();
@@ -124,7 +124,7 @@ fn agentd_run_with(root: &Path, base: &str, listed: bool, args: &[&str], env: &[
 fn a_run_prints_the_models_reply() {
     let root = tempfile::tempdir().unwrap();
     let (base, bodies) = provider(|_| says("Hello from the model."));
-    let ran = agentd_run(root.path(), &base, true, &["--model", "ollama:mock-1", "hi"]);
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "hi"]);
     assert_eq!(ran.code, 0, "{}", ran.stderr);
     assert!(ran.stdout.contains("Hello from the model."), "{}", ran.stdout);
     assert_eq!(bodies.lock().unwrap().len(), 1);
@@ -137,7 +137,7 @@ fn a_run_ends_with_an_error_when_the_usage_limit_resets_hours_later() {
     let root = tempfile::tempdir().unwrap();
     let limited = || http("429 Too Many Requests", "Content-Type: application/json\r\nRetry-After: 7200\r\n", r#"{"error":{"message":"Too many requests."}}"#);
     let (base, bodies) = provider(move |_| limited());
-    let ran = agentd_run(root.path(), &base, true, &["--model", "ollama:mock-1", "--json", "hi"]);
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--json", "hi"]);
     assert_eq!(ran.code, 1, "{}", ran.stderr);
     assert!(ran.stderr.contains("usage limit") && ran.stderr.contains("2h 00m"), "{}", ran.stderr);
     assert!(ran.stdout.contains(r#""status":"waiting_quota""#), "the JSON log keeps the provider's status\n{}", ran.stdout);
@@ -153,7 +153,7 @@ fn a_question_is_refused_and_the_run_goes_on() {
         0 => calls("ask_user", json!({"questions": [{"question": "Which colour?"}]})),
         _ => says("Picked blue."),
     });
-    let ran = agentd_run(root.path(), &base, true, &["--model", "ollama:mock-1", "paint it"]);
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "paint it"]);
     assert_eq!(ran.code, 0, "{}", ran.stderr);
     assert!(ran.stdout.contains("Picked blue."), "{}", ran.stdout);
     let bodies = bodies.lock().unwrap();
@@ -167,11 +167,11 @@ fn a_question_is_refused_and_the_run_goes_on() {
 fn a_model_the_install_has_not_listed_yet_is_looked_up() {
     let root = tempfile::tempdir().unwrap();
     let (base, _) = provider(|_| says("Hello from the model."));
-    let ran = agentd_run(root.path(), &base, false, &["--model", "ollama:mock-1", "hi"]);
+    let ran = agentd_run(root.path(), &base, false, &["--model", "local:mock-1", "hi"]);
     assert_eq!(ran.code, 0, "{}", ran.stderr);
     assert!(ran.stdout.contains("Hello from the model."), "{}", ran.stdout);
 
-    let ran = agentd_run(root.path(), &base, false, &["--model", "ollama:no-such-model", "hi"]);
+    let ran = agentd_run(root.path(), &base, false, &["--model", "local:no-such-model", "hi"]);
     assert_eq!(ran.code, 1);
     assert!(ran.stderr.contains("unknown model"), "{}", ran.stderr);
 }
@@ -187,9 +187,9 @@ fn nobody_home() -> String {
 #[test]
 fn a_model_list_that_cannot_be_fetched_is_not_an_unknown_model() {
     let root = tempfile::tempdir().unwrap();
-    let ran = agentd_run(root.path(), &nobody_home(), false, &["--model", "ollama:mock-1", "hi"]);
+    let ran = agentd_run(root.path(), &nobody_home(), false, &["--model", "local:mock-1", "hi"]);
     assert_eq!(ran.code, 1);
-    assert!(ran.stderr.contains("could not get ollama's models"), "{}", ran.stderr);
+    assert!(ran.stderr.contains("could not get local's models"), "{}", ran.stderr);
     assert!(!ran.stderr.contains("unknown model"), "{}", ran.stderr);
     assert!(!ran.stderr.contains("ca-certificates"), "this system has certificates\n{}", ran.stderr);
 }
@@ -205,8 +205,8 @@ fn a_system_without_ca_certificates_is_told_to_install_them() {
     let no_certificate_dir = root.path().join("no-certs");
     std::fs::create_dir_all(&no_certificate_dir).unwrap();
     let env = [("SSL_CERT_FILE", no_certificates.as_path()), ("SSL_CERT_DIR", no_certificate_dir.as_path())];
-    let ran = agentd_run_with(root.path(), &nobody_home(), false, &["--model", "ollama:mock-1", "hi"], &env);
+    let ran = agentd_run_with(root.path(), &nobody_home(), false, &["--model", "local:mock-1", "hi"], &env);
     assert_eq!(ran.code, 1);
-    assert!(ran.stderr.contains("could not get ollama's models"), "{}", ran.stderr);
+    assert!(ran.stderr.contains("could not get local's models"), "{}", ran.stderr);
     assert!(ran.stderr.contains("ca-certificates") && ran.stderr.contains("SSL_CERT_FILE"), "{}", ran.stderr);
 }

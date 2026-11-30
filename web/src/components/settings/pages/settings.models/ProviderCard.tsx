@@ -57,7 +57,9 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [apiKey, setApiKey] = useState('')
   const [keyLabel, setKeyLabel] = useState('')
-  const [baseUrl, setBaseUrl] = useState('')
+  const daemonVar = DAEMON_BASE_URL[provider.id]?.var
+  const [baseUrl, setBaseUrl] = useState(() => (daemonVar ? provider.saved_credentials?.[daemonVar] : '') ?? '')
+
   const [cloudValues, setCloudValues] = useState<Record<string, string>>({})
   const [verifiedKey, setVerifiedKey] = useState('')
   const [verifiedCloudSignature, setVerifiedCloudSignature] = useState('')
@@ -79,6 +81,9 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
 
   const trimmedKey = apiKey.trim()
   const trimmedBaseUrl = baseUrl.trim()
+  const storedBaseUrl = (daemonVar ? provider.saved_credentials?.[daemonVar]?.trim() : '') ?? ''
+  // A stored base URL stays in force when the field is left untouched.
+  const effectiveBaseUrl = trimmedBaseUrl || storedBaseUrl
   const primaryCredential = provider.credentials[0]
   // Several keys / accounts are managed as a list only for providers the
   // backend marks as multi-credential (poolable built-ins and plugins that
@@ -121,9 +126,12 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   const hasVerifiedKey = verifiedKey === trimmedKey && hasCandidateKey
   const hasVerifiedCloud = verifiedCloudSignature === cloudSignature && hasCloudCandidate
   // Save checks the credentials itself, so it only needs something to save.
-  const canSave = provider.kind === 'cloud_creds' ? hasCloudCandidate : hasCandidateKey
+  const isLocal = provider.kind === 'local'
+  const canSave = provider.kind === 'cloud_creds' ? hasCloudCandidate : isLocal ? effectiveBaseUrl.length > 0 : hasCandidateKey
 
   const daemon = DAEMON_BASE_URL[provider.id]
+  // The typed value when there is one; the server falls back to the stored
+  // credential when nothing is sent.
   const extraForRequest = useMemo<Record<string, string> | undefined>(() => {
     if (!daemon || !trimmedBaseUrl) return undefined
     return { [daemon.var]: trimmedBaseUrl }
@@ -161,8 +169,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   }, [autoModelsQ.data?.model_costs, modelsMutation.data?.model_costs, provider.model_costs])
 
   /** Asks the provider for its models with the typed (or stored) credentials. */
-  const runCheck = async (): Promise<CheckResult> => {
-    const extra = provider.kind === 'cloud_creds' ? cloudExtra : extraForRequest
+  const runCheck = async (extraOverride?: Record<string, string>): Promise<CheckResult> => {
+    const extra = provider.kind === 'cloud_creds' ? cloudExtra : (extraOverride ?? extraForRequest)
     try {
       const listed = await modelsMutation.mutateAsync({
         providerId: provider.id,
@@ -239,10 +247,14 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
 
   const handleSave = async () => {
     try {
+      // An untouched field keeps the stored base URL on the server; sending
+      // it back would also be fine, but would echo the value through the client.
       const extraForSave =
         provider.kind === 'cloud_creds'
           ? cloudExtra
-          : daemon !== undefined ? { [daemon.var]: trimmedBaseUrl } : undefined
+          : daemon !== undefined && trimmedBaseUrl
+            ? { [daemon.var]: trimmedBaseUrl }
+            : undefined
       if (hasStoredKeys) {
         await addCredentialMutation.mutateAsync({
           providerId: provider.id,
@@ -311,7 +323,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
 
   // Test checks what is already stored (and lists its models again), so it
   // shows once there is something to check. A new key has one button.
-  const canTestStored = hasSavedCredentials || Boolean(provider.public_access) || provider.kind === 'local'
+  const canTestStored = hasSavedCredentials || Boolean(provider.public_access) || (isLocal && effectiveBaseUrl.length > 0)
   const saving = saveMutation.isPending || addCredentialMutation.isPending
   const savingLabel = saveCheck.phase === 'checking' ? 'Checking…' : saveCheck.phase === 'verified' ? 'Verified' : hasSavedCredentials ? 'Save' : 'Connect'
   const saveBusy = saving || saveCheck.phase === 'checking' || saveCheck.phase === 'verified'
@@ -457,7 +469,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
           )}
           {daemon && (
             <label className="block">
-              <span className="text-xs font-medium text-(--color-text)">Base URL (optional)</span>
+              <span className="text-xs font-medium text-(--color-text)">Base URL</span>
               <Input
                 type="url"
                 value={baseUrl}
@@ -567,29 +579,45 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         </div>
       )}
 
-      {/* ── Local daemon (Ollama) — optional base URL only ─────────── */}
-      {provider.kind === 'local' && daemon && (
+      {/* ── Local server (Ollama, LM Studio, Unsloth Studio, …) — base URL required, key optional ── */}
+      {isLocal && daemon && (
         <div className="space-y-2 pt-1">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(220px,1fr)_auto] sm:items-center">
-            <label className="col-span-2 min-w-0 sm:col-span-1">
-              <span className="sr-only">{daemon.var}</span>
-              <Input
-                type="url"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder={daemon.placeholder}
-                autoComplete="off"
-                className="font-mono text-xs"
-                spellCheck={false}
-              />
-            </label>
+          <label className="block">
+            <span className="text-xs font-medium text-(--color-text)">Base URL</span>
+            <Input
+              type="url"
+              value={baseUrl}
+              onChange={(e) => { setBaseUrl(e.target.value); setSaveCheck({ phase: 'idle' }) }}
+              placeholder={daemon.placeholder}
+              autoComplete="off"
+              className="mt-1 h-9 font-mono text-xs"
+              spellCheck={false}
+              required
+              aria-invalid={saveCheck.phase === 'failed' && !effectiveBaseUrl ? true : undefined}
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-(--color-text)">API key <span className="font-normal text-(--color-text-muted)">(optional)</span></span>
+            <Input
+              type="password"
+              value={apiKey}
+              onChange={(event) => {
+                setApiKey(event.target.value)
+                setVerifiedKey('')
+                setSaveCheck({ phase: 'idle' })
+              }}
+              placeholder="Leave blank if the server needs no key"
+              autoComplete="off"
+              className="mt-1 h-9 font-mono text-xs"
+            />
+          </label>
+          <div className="flex justify-end">
             <Button
               type="button"
               size="sm"
               variant="primary"
-              className="col-span-2 w-full sm:col-span-1 sm:w-auto"
               onClick={() => { void handleSaveChecked() }}
-              disabled={saveBusy}
+              disabled={saveBusy || !canSave}
             >
               {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
@@ -604,7 +632,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
             />
           )}
           <p className="text-meta leading-relaxed text-(--color-text-muted)">
-            Leave blank to use the default daemon at <span className="font-mono text-(--color-text)">{daemon.placeholder}</span>.
+            The address of the server: <span className="font-mono text-(--color-text)">http://localhost:11434/v1</span> (Ollama), <span className="font-mono text-(--color-text)">http://localhost:1234/v1</span> (LM Studio) or <span className="font-mono text-(--color-text)">http://localhost:8888/v1</span> (Unsloth Studio).
           </p>
         </div>
       )}

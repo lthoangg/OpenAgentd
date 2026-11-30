@@ -13,7 +13,7 @@ For a guided tour of these features, see [openagentd.dev/features](https://opena
 
 > **Headline.** OpenAgentd is a coding-first desktop workspace for a local coding agent — a
 > double-clickable app that runs an agent on your machine, with a
-> real UI to watch every step. Open source (Apache 2.0). 18 built-in providers. Your keys.
+> real UI to watch every step. Open source (Apache 2.0). 19 built-in providers. Your keys.
 
 **Latest release:** v3.63.1 · November 26, 2026 · [release notes](https://github.com/lthoangg/openagentd/releases/tag/v3.63.1)
 

@@ -28,7 +28,7 @@ cooldown ends. The limited row then turns ready again by itself.
 ## Driving it with Playwright
 
 - The journey points 9Router (`router9`) at the stub with two stored keys
-  (`ctx.modelUrl` as `ROUTER9_BASE_URL`); Ollama and Anthropic are pinned
+  (`ctx.modelUrl` as `ROUTER9_BASE_URL`); Local and Anthropic are pinned
   by the environment, so their stored keys are not tried.
 - `drive:limit <seconds>` makes the stub answer HTTP 429 with that
   `Retry-After` for the key `drive-limited`, and the usual reply for any

@@ -432,6 +432,22 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - A tool whose live output you were watching stays open when it finishes,
     until the next step starts. *(Replaced in v3.47.0: tool rows open only
     when clicked.)*
+- **Long chats stay fast** `[v3.64.0]` — a session of thousands of turns
+  scrolls, reads and streams like a short one, in both Simple and Full
+  detail. Only the turns within about three screens of what you see are in
+  the page; the rest are replaced by empty space as tall as they were, so
+  the scrollbar and the timeline stay true and coming back lands where you
+  left. Reading back to the first turn of a 2,000-turn chat keeps the page
+  about the size it was at the end (it grew with every turn before).
+  - A single turn with hundreds of steps, and a long fold you opened, are
+    drawn the same way inside.
+  - A fold you opened is still open when its turn comes back into view.
+  - Jump to latest and the previous/next prompt keys reach turns out of the
+    page.
+  - The browser's own find (⌘F) reaches only the turns near the screen.
+  - A wheel scroll up at the very top now loads earlier messages; before, a
+    chat that reached the top while a page was landing could stop loading
+    them.
 - **A live caret while an answer streams** `[v3.25.0]` — a thin blue bar
   blinks after the last line an agent is writing, so a pause reads as
   thinking rather than finished. It goes when the answer ends, skips code

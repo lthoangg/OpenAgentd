@@ -100,6 +100,19 @@ describe('AssistantTurn — reader mode', () => {
     for (const id of ['think', 'read', 'narrate', 'edit']) expect(rendered(id)).not.toBeNull()
   })
 
+  // A turn far from the screen leaves the page and comes back as a new
+  // component (``useTranscriptWindow``): the fold the reader opened stays open.
+  it('keeps a fold the reader opened open when the turn comes back into the page', () => {
+    const first = renderTurn(finished)
+    fireEvent.click(workRow())
+    first.unmount()
+
+    renderTurn(finished)
+
+    expect(workRow().getAttribute('aria-expanded')).toBe('true')
+    expect(rendered('read')).not.toBeNull()
+  })
+
   it('lists the files the turn edited behind a closed row, and opens its diff from the list', () => {
     const open = mock((..._args: unknown[]) => {})
     const openDiff = mock((..._args: unknown[]) => {})

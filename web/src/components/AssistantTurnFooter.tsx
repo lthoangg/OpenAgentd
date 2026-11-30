@@ -28,6 +28,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import type { ChangedFileInfo } from '@/components/WorkspacePanel/diff-helpers'
 import { TurnFileList } from '@/components/AgentView/TurnFileList'
 import { TurnActionButton } from '@/components/AgentView/TurnActionButton'
+import { WindowedList } from '@/components/AgentView/WindowedList'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
 
@@ -394,40 +395,41 @@ export const AssistantTurn = memo(function AssistantTurn({
     // state is indicated by `block.extra?.state === 'compacting'`.
     const isCompactionStreaming = isWorking && block.type === 'compaction' && block.extra?.state === 'compacting'
     const isStreaming = isCompactionStreaming || (isWorking && absoluteIdx >= finalizedCount && isLast)
+    return renderBlock({ block, isStreaming, isLast })
+  }
+  // One row per piece: a block, or a fold of them. A long turn draws only the
+  // rows near the screen (``WindowedList``), and so does a long fold.
+  const pieceKeys = useMemo(
+    () => (segments
+      ? segments.map((segment) => (segment.kind === 'block' ? blocks[segment.index].id : `work-${blocks[segment.indices[0]].id}`))
+      : blocks.map((block) => block.id)),
+    [segments, blocks],
+  )
+  const renderPiece = (p: number) => {
+    const segment = segments?.[p]
+    if (!segment) return renderAt(p)
+    if (segment.kind === 'block') return renderAt(segment.index)
+    const work = segment.indices.map((j) => blocks[j])
+    const lastIndex = segment.indices[segment.indices.length - 1]
+    // A phone's tool-run fold holds finished calls only: never live.
+    const live = reader && turnIsWorking && segment.indices[0] > lastCompaction
     return (
-      <div key={block.id}>
-        {renderBlock({
-          block,
-          isStreaming,
-          isLast,
-        })}
-      </div>
+      <WorkSummaryRow
+        foldKey={pieceKeys[p]}
+        blocks={work}
+        live={live}
+        startedAt={startedAt}
+        currentStep={live && lastIndex === blocks.length - 1 ? blocks[lastIndex] : null}
+      >
+        <WindowedList keys={work.map((block) => block.id)} cacheKey={pieceKeys[p]} renderRow={(k) => renderAt(segment.indices[k])} />
+      </WorkSummaryRow>
     )
   }
 
   return (
     <div className="space-y-2">
-      {segments
-        ? segments.map((segment) => {
-            if (segment.kind === 'block') return renderAt(segment.index)
-            const work = segment.indices.map((j) => blocks[j])
-            const lastIndex = segment.indices[segment.indices.length - 1]
-            // A phone's tool-run fold holds finished calls only: never live.
-            const live = reader && turnIsWorking && segment.indices[0] > lastCompaction
-            return (
-              <WorkSummaryRow
-                // Keyed by its first block so the toggle survives new steps.
-                key={`work-${work[0].id}`}
-                blocks={work}
-                live={live}
-                startedAt={startedAt}
-                currentStep={live && lastIndex === blocks.length - 1 ? blocks[lastIndex] : null}
-              >
-                {segment.indices.map(renderAt)}
-              </WorkSummaryRow>
-            )
-          })
-        : blocks.map((_, j) => renderAt(j))}
+      {/* Keyed by each piece's first block, so a fold's toggle survives new steps. */}
+      <WindowedList keys={pieceKeys} cacheKey={`turn-${blocks[0]?.id ?? startIndex}`} className="space-y-2" renderRow={renderPiece} />
       {!turnIsOpen && (
         <AssistantTurnFooter
           turnBlocks={blocks}

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { menuBlink } from "@/components/ui/_menu-blink";
 import { setStrictMachines } from "@/lib/machine";
+import { useTranscriptFoldStore } from "@/stores/useTranscriptFoldStore";
 
 // A test may take 10 s (Bun's default is 5 s): the parallel run shares the
 // machine with builds, and a component test that takes 1 s alone can take 6 s
@@ -141,6 +142,8 @@ afterEach(() => {
   // that renders it for the same session id would otherwise start with the
   // previous test's tabs.
   if (typeof localStorage !== "undefined") localStorage.removeItem("oa.dockTabs.v1");
+  // Folds the reader opened are remembered by key, and tests reuse block ids.
+  useTranscriptFoldStore.setState({ open: new Set() });
 });
 
 // A move a machine's table does not list throws in tests (`lib/machine.ts`).

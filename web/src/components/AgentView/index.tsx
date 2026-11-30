@@ -22,11 +22,11 @@ import { Seal } from '@/components/brand/Logo'
 
 import { Loader2 } from 'lucide-react'
 import { TimelineScrubber } from './TimelineScrubber'
-import { AssistantTurn, type AssistantTurnProps } from '../AssistantTurnFooter'
+import type { AssistantTurnProps } from '../AssistantTurnFooter'
 import { PendingMessageQueue } from '../PendingMessageQueue'
 import { WaitingForLine } from './WaitingForLine'
 import { JumpToLatest } from '../JumpToLatestChip'
-import { appendCurrentTurns, getVisibleTurnWindow, partitionTurns, promptModels, type TurnItem } from '@/utils/turns'
+import { appendCurrentTurns, getVisibleTurnWindow, partitionTurns, promptModels } from '@/utils/turns'
 import { liveBlockTail } from '@/utils/blocks'
 import { useUIStore } from '@/stores/useUIStore'
 import { latestMCPAppResourceBlockIdsFromParts, latestMCPAppResources, mcpAppResourceUri } from '@/utils/mcp-app-artifacts'
@@ -43,7 +43,11 @@ import { endingProviderError, isBlankContentBlock, isProviderErrorBlock, latestA
 import { TranscriptSkeleton } from './TranscriptSkeleton'
 import { PendingDots } from './PendingDots'
 import { QuotaWaitNotice, useQuotaWait } from './QuotaWaitNotice'
-import { PROMPT_JUMP_MARGIN, previousPromptTurn, promptElements, promptJumpTarget, turnIndexOfBlock } from './prompt-nav'
+import { PROMPT_JUMP_MARGIN, nextPromptTurn, previousPromptTurn, promptElements, promptJumpTarget, turnIndexOfBlock } from './prompt-nav'
+import { blockElement, contentTop, turnKey } from './transcript-dom'
+import { useTranscriptWindow } from './useTranscriptWindow'
+import { TranscriptRows } from './TranscriptRows'
+import { TranscriptWindowContext } from './WindowedList'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -99,23 +103,6 @@ interface PendingPromptJump {
   targetId: string | null
   /** Jump once the prompt renders; scrolling by hand or ↓ clears it. */
   jump: boolean
-}
-
-/** ``el``'s top in the scroller's content, which scrolling does not change. */
-function contentTop(root: HTMLElement, el: HTMLElement): number {
-  return el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop
-}
-
-function blockElement(root: HTMLElement, id: string): HTMLElement | undefined {
-  // Block ids are uuids/hex, safe inside a quoted attribute selector; anything
-  // else takes the scan instead of needing CSS.escape.
-  if (/^[\w-]+$/.test(id)) return root.querySelector<HTMLElement>(`[data-block-id="${id}"]`) ?? undefined
-  return Array.from(root.querySelectorAll<HTMLElement>('[data-block-id]')).find((el) => el.dataset.blockId === id)
-}
-
-/** A turn's identity across renders: its first block. */
-function turnKey(item: TurnItem): string {
-  return item.kind === 'assistant' ? item.blocks[0]?.id ?? `@${item.startIndex}` : item.block.id
 }
 
 /** A pinned prompt stays up until an undo takes it back with the rest of its run. */
@@ -424,6 +411,17 @@ export function AgentView({
   // Phone: drag or tap the transcript to put the keyboard away.
   useDismissKeyboardOnTouch(scrollRef)
 
+  // Of the rendered turns, only those near the screen are in the page (see the hook).
+  const rowKeys = useMemo(() => visibleTurnItems.map(turnKey), [visibleTurnItems])
+  const rowsRef = useRef<HTMLDivElement>(null)
+  const isHeld = useCallback(() => viewHoldRef.current !== null || promptJumpRef.current !== null, [])
+  const layoutKey = readerTranscript ? 'reader' : 'detailed'
+  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld })
+  // Long lists inside turns window themselves the same way (``WindowedList``).
+  const windowContext = useMemo(() => ({ scrollRef, isFollowing, isHeld, layoutKey }), [isFollowing, isHeld, layoutKey, scrollRef])
+  const { drawAround, drawEnd } = win
+  const drawnFrom = hiddenTurnCount + win.first
+
   // An attribute on the shell, not state: a scroll never re-renders the chat.
   useEffect(() => {
     const el = scrollRef.current
@@ -637,20 +635,26 @@ export function AgentView({
       pending.jump = true
       return
     }
-    const target = previousPromptTurn(turnItems, hiddenTurnCount)
+    // Above the first turn in the page: dropped turns first, then hidden ones.
+    const target = previousPromptTurn(turnItems, drawnFrom)
     if (target < 0 && !useAgentStore.getState().hasMore) {
       // No earlier prompt at all: show whatever earlier turns remain.
       onLoadOlderTopRef.current()
       return
     }
     const settle = beginPromptJump(null)
+    if (target >= hiddenTurnCount) {
+      drawAround(target - hiddenTurnCount)
+      settle()
+      return
+    }
     if (target >= 0) {
       setRenderedTurnCount((count) => Math.max(count, turnItems.length - target))
       settle()
       return
     }
     void useAgentStore.getState().loadOlderUntilPrompt().catch(() => false).then(settle)
-  }, [beginPromptJump, hiddenTurnCount, turnItems])
+  }, [beginPromptJump, drawAround, drawnFrom, hiddenTurnCount, turnItems])
 
   // Earlier turns landed: hold the view where it was, then make a pending
   // prompt jump. Before paint, so neither the shift nor the reveal flashes.
@@ -692,10 +696,14 @@ export function AgentView({
     const item = turnItems[target]
     const id = jump.targetId ?? (item.kind === 'user' ? item.block.id : undefined)
     const prompt = id === undefined ? undefined : blockElement(root, id)
-    if (!prompt) return
+    if (!prompt) {
+      // Out of the page: draw its rows; this runs again once they are in.
+      drawAround(target - hiddenTurnCount)
+      return
+    }
     promptJumpRef.current = null
     scrollPromptIntoView(prompt)
-  }, [hiddenTurnCount, runwayPx, scrollPromptIntoView, scrollRef, sessionId, setRunwayPx, turnItems])
+  }, [drawAround, hiddenTurnCount, runwayPx, scrollPromptIntoView, scrollRef, sessionId, setRunwayPx, turnItems, win.first, win.last])
 
   // Scrolling by hand while earlier turns load means the reader went elsewhere.
   const cancelPromptJump = useCallback(() => {
@@ -706,8 +714,9 @@ export function AgentView({
   const jumpToLatest = useCallback(() => {
     cancelPromptJump()
     pendingJumpRef.current = null
+    drawEnd()
     jumpToEnd()
-  }, [cancelPromptJump, jumpToEnd])
+  }, [cancelPromptJump, drawEnd, jumpToEnd])
   useEffect(() => {
     if (!jumpToLatestInComposer) return
     useTranscriptFollowStore.setState({ jumpToLatest })
@@ -725,11 +734,18 @@ export function AgentView({
       return
     }
     const index = turnIndexOfBlock(turnItems, id)
-    if (index < 0 || index >= hiddenTurnCount) return
+    if (index < 0) return
+    if (index >= hiddenTurnCount) {
+      // Rendered, out of the page: draw its rows, then it is in the page.
+      drawAround(index - hiddenTurnCount)
+      const drawn = blockElement(root, id)
+      if (drawn) scrollPromptIntoView(drawn)
+      return
+    }
     const settle = beginPromptJump(id)
     setRenderedTurnCount((count) => Math.max(count, turnItems.length - index))
     settle()
-  }, [beginPromptJump, cancelPromptJump, hiddenTurnCount, scrollPromptIntoView, scrollRef, turnItems])
+  }, [beginPromptJump, cancelPromptJump, drawAround, hiddenTurnCount, scrollPromptIntoView, scrollRef, turnItems])
 
   // The composer's ↑/↓ recall shows the prompt it recalled.
   const showPromptRef = useRef(showPrompt)
@@ -759,10 +775,22 @@ export function AgentView({
       return
     }
     pendingJumpRef.current = null
-    // Past the newest prompt is the live end; before the oldest, earlier turns.
-    if (direction > 0) jumpToEnd()
-    else requestOlderPrompt()
-  }, [cancelPromptJump, jumpToEnd, requestOlderPrompt, scrollPromptIntoView, scrollRef])
+    // Past the newest prompt in the page is the next one out of it, or the
+    // live end; before the oldest, earlier turns.
+    if (direction < 0) {
+      requestOlderPrompt()
+      return
+    }
+    const below = nextPromptTurn(turnItems, hiddenTurnCount + win.last)
+    const next = turnItems[below]
+    if (next?.kind !== 'user') {
+      jumpToLatest()
+      return
+    }
+    drawAround(below - hiddenTurnCount)
+    const drawn = blockElement(root, next.block.id)
+    if (drawn) scrollPromptIntoView(drawn)
+  }, [cancelPromptJump, drawAround, hiddenTurnCount, jumpToLatest, requestOlderPrompt, scrollPromptIntoView, scrollRef, turnItems, win.last])
 
   // The mobile chat actions step prompts without a keyboard.
   const jumpToPromptRef = useRef(jumpToPrompt)
@@ -832,7 +860,8 @@ export function AgentView({
              </div>
            </div>
          )}
-         <div className="space-y-3">
+         <TranscriptWindowContext.Provider value={windowContext}>
+         <div ref={rowsRef} className="space-y-3">
               {/* Turns past the render window, and older pages, come in as the
                   reader scrolls to the top (``handleLoadOlderTop``). */}
               {showPinnedPrompt && (
@@ -854,70 +883,27 @@ export function AgentView({
                   <div aria-hidden="true" data-history-gap="" className="border-t border-dashed border-(--color-border-strong)" />
                 </>
               )}
-              {visibleTurnItems.map((item, k) => {
-                 const globalTurnIndex = hiddenTurnCount + k
-                 if (item.kind === 'user') {
-                   return (
-                     <div
-                       key={item.block.id}
-                       data-block-id={item.block.id}
-                      data-prompt-id={isTypedPromptBlock(item.block) ? item.block.id : undefined}
-                     >
-                       <BlockRenderer
-                         block={item.block}
-                         isStreaming={false}
-                         sessionId={sessionId}
-                         leadSessionId={leadSessionId}
-                         onEdit={handleEdit}
-                         editLocked={editLocked}
-                         promptModel={promptModelById.get(item.block.id)?.model}
-                         promptThinkingLevel={promptModelById.get(item.block.id)?.thinkingLevel}
-                         latestMCPAppBlockIds={mcpAppResourceUri(item.block) ? latestMCPAppBlockIds : undefined}
-                         onMentionFileOpen={onMentionFileOpen}
-                         onOpenSession={onOpenSession}
-                       />
-                     </div>
-                   )
-                 }
-                 if (item.kind === 'compaction') {
-                   // A ``/compact`` or idle compaction after a reply, on its
-                   // own so the reply keeps its footer (see ``utils/turns.ts``).
-                   return (
-                     <div key={item.block.id} data-block-id={item.block.id}>
-                       <BlockRenderer
-                         block={item.block}
-                         isStreaming={isWorking && item.block.extra?.state === 'compacting'}
-                         sessionId={sessionId}
-                       />
-                     </div>
-                   )
-                 }
-                 // Me only the trailing turn (no user block after) can be "live"
-                  const isTrailingTurn = globalTurnIndex === turnItems.length - 1
-                  // The running turn is timed from its prompt: unlike the stream's
-                  // own start mark, the prompt's time survives a reload.
-                  const prompt = isTrailingTurn ? turnItems[globalTurnIndex - 1] : undefined
-                  const turnStartedAt = prompt?.kind === 'user' ? prompt.block.timestamp?.getTime() : isTrailingTurn ? pinnedStartedAt : undefined
-                 return (
-                   <AssistantTurn
-                     key={`turn-${item.blocks[0]?.id ?? item.startIndex}`}
-                     blocks={item.blocks}
-                     startIndex={item.startIndex}
-                     // Only the trailing turn can hold the last or a streaming
-                     // block; a finished turn gets constants so its memo holds
-                     // as the transcript grows.
-                     finalizedCount={isTrailingTurn ? blocks.length : 0}
-                     isWorking={isWorking}
-                     isTurnOpen={isTurnOpen}
-                     isTrailingTurn={isTrailingTurn}
-                      totalBlocks={isTrailingTurn ? totalLen : 0}
-                      size="roomy"
-                     reader={readerTranscript}
-                     startedAt={turnStartedAt}
-                      renderBlock={renderTurnBlock}
-                   />
-                 )
-                })}
+              <TranscriptRows
+                turnItems={turnItems}
+                rendered={visibleTurnItems}
+                rowKeys={rowKeys}
+                win={win}
+                finalizedCount={blocks.length}
+                totalLen={totalLen}
+                isWorking={isWorking}
+                isTurnOpen={isTurnOpen}
+                reader={readerTranscript}
+                pinnedStartedAt={pinnedStartedAt}
+                sessionId={sessionId}
+                leadSessionId={leadSessionId}
+                onEdit={handleEdit}
+                editLocked={editLocked}
+                promptModelById={promptModelById}
+                latestMCPAppBlockIds={latestMCPAppBlockIds}
+                onMentionFileOpen={onMentionFileOpen}
+                onOpenSession={onOpenSession}
+                renderTurnBlock={renderTurnBlock}
+              />
 
             {/* ``-mt-1`` keeps the footer's own gap (``space-y-2``) above it. */}
             {waitingLine && <div className="-mt-1 empty:hidden">{waitingLine}</div>}
@@ -954,6 +940,7 @@ export function AgentView({
 
            <div ref={anchorRef} data-chat-scroll-anchor aria-hidden="true" />
          </div>
+         </TranscriptWindowContext.Provider>
       </div>
     </div>
     <TimelineScrubber

@@ -174,6 +174,12 @@ App Store only (not needed for TestFlight):
   existing review submission (`POST /v1/reviewSubmissionItems`), then send it
   (`PATCH /v1/reviewSubmissions/<id>` with `submitted: true`). A refused item
   lists every blocker under `meta.associatedErrors`.
+- Release type: use `AFTER_APPROVAL`, so the version goes live as soon as Apple
+  approves it (the default since 3.64.0; earlier versions used `MANUAL`). Set it
+  with `releaseType` when creating the version, or change it before approval with
+  `PATCH /v1/appStoreVersions/<id>`. Use `MANUAL` or `SCHEDULED` only for a big
+  change or to avoid the December 20–27 freeze, and say so in the report. Phased
+  release is a separate setting.
 - The store description has no "beta" wording and no other platforms' stores.
 - Avoid submitting December 20–27 (holiday freeze) and right after a major iOS
   release; plan for one rejection round.

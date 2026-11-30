@@ -123,38 +123,16 @@ fn pattern_subject(resolved: &Path) -> String {
 }
 
 /// Lexical + symlink-resolving `Path.resolve()` (non-strict: missing tails ok).
+///
+/// Walks the path one component at a time and canonicalizes the prefix after
+/// each step, so a symlink is followed wherever it sits, even before a
+/// missing component and a `..` (`link/missing/../secret` is `secret` inside
+/// the link's target, which is what the OS opens). A purely lexical fallback
+/// would leave the symlink in place and miss a denied root behind it.
 pub fn resolve(p: &Path) -> PathBuf {
     if let Ok(c) = dunce::canonicalize(p) {
         return c;
     }
-    // Resolve the longest existing ancestor, then append the rest lexically.
-    let mut existing = p.to_path_buf();
-    let mut tail: Vec<std::ffi::OsString> = vec![];
-    loop {
-        if let Ok(c) = dunce::canonicalize(&existing) {
-            let mut out = c;
-            for t in tail.iter().rev() {
-                match Path::new(t).components().next() {
-                    Some(Component::ParentDir) => {
-                        out.pop();
-                    }
-                    Some(Component::CurDir) => {}
-                    _ => out.push(t),
-                }
-            }
-            return out;
-        }
-        match (existing.file_name().map(|s| s.to_os_string()), existing.parent()) {
-            (Some(name), Some(parent)) => {
-                tail.push(name);
-                existing = parent.to_path_buf();
-            }
-            _ => return normalize(p),
-        }
-    }
-}
-
-fn normalize(p: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in p.components() {
         match c {
@@ -162,7 +140,12 @@ fn normalize(p: &Path) -> PathBuf {
                 out.pop();
             }
             Component::CurDir => {}
-            other => out.push(other.as_os_str()),
+            other => {
+                out.push(other.as_os_str());
+                if let Ok(c) = dunce::canonicalize(&out) {
+                    out = c;
+                }
+            }
         }
     }
     out

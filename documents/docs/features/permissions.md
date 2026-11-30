@@ -14,7 +14,8 @@ Single-user trust model. The host is trusted. The operator is the user.
   `OPENAGENTD_STATE_DIR`, `OPENAGENTD_CACHE_DIR`) or match a user-defined glob
   in `denied_paths.yaml`. User-defined deny globs are enforced inside the active
   workspace too, not only outside it `[v1.74.0]`. Symlinks are rejected only
-  when targeting a denied root. Tilde paths are always rejected.
+  when targeting a denied root, wherever they sit in the path, including
+  before a missing folder and `..` `[v3.65.0]`. Tilde paths are always rejected.
 - **Self-diagnostic carve-outs** `[v1.120.4]` — agents can read their own
   runtime diagnostics inside the denied state root: `{STATE_DIR}/logs`,
   `{STATE_DIR}/otel` (span/metric rollups), and `{STATE_DIR}/telemetry`

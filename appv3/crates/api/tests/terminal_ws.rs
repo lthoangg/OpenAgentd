@@ -8,7 +8,7 @@
 #![cfg(unix)]
 
 use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use appv3_terminal::{HIGH_WATER, LOW_WATER};
+use appv3_terminal::flow::{HIGH_WATER, LOW_WATER};
 use futures::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use std::net::SocketAddr;
@@ -75,7 +75,12 @@ impl Fixture {
 
     /// Reattach with `since`.
     async fn reattach(&self, sid: &str, since: u64) -> Conn {
-        let (st, t) = self.ticket(json!({"session_id": sid, "since": since})).await;
+        self.reattach_with(sid, since, false).await
+    }
+
+    /// Reattach with `since`, asking for a restore when `restore` is set.
+    async fn reattach_with(&self, sid: &str, since: u64, restore: bool) -> Conn {
+        let (st, t) = self.ticket(json!({"session_id": sid, "since": since, "restore": restore})).await;
         assert_eq!(st, 200, "{t}");
         assert_eq!((t["protocol"].clone(), t["session_id"].clone()), (json!(2), json!(sid)), "{t}");
         Conn::open(self, t["ticket"].as_str().unwrap()).await
@@ -94,6 +99,8 @@ enum Ev {
 struct Conn {
     ws: Ws,
     session_id: String,
+    /// The `attached` frame.
+    attached: Value,
     /// `seq` of the next output byte expected: frames must be contiguous.
     seq: u64,
     /// Output received so far.
@@ -108,11 +115,12 @@ impl Conn {
 
     /// Connect (protocol 2) and read the `attached` frame and the initial `busy`.
     async fn open(f: &Fixture, ticket: &str) -> Conn {
-        let mut c = Conn { ws: Self::connect(f, ticket, true).await, session_id: String::new(), seq: 0, seen: vec![] };
+        let mut c = Conn { ws: Self::connect(f, ticket, true).await, session_id: String::new(), attached: Value::Null, seq: 0, seen: vec![] };
         let Ev::Text(a) = c.ev(Duration::from_secs(10)).await else { panic!("no attached frame") };
         assert_eq!(a["type"], json!("attached"), "{a}");
         c.session_id = a["session_id"].as_str().unwrap().to_string();
         c.seq = a["seq"].as_u64().unwrap();
+        c.attached = a;
         let Ev::Text(b) = c.ev(Duration::from_secs(10)).await else { panic!("no initial busy frame") };
         assert_eq!(b["type"], json!("busy"), "busy support is announced right after attached: {b}");
         c
@@ -173,6 +181,28 @@ impl Conn {
             }
         }
     }
+
+    /// Read output until `marker` appears, acking as it arrives.
+    async fn until_acking(&mut self, marker: &str) {
+        let started = Instant::now();
+        let mut tail = Vec::<u8>::new();
+        while !contains(&tail, marker) {
+            assert!(started.elapsed() < Duration::from_secs(60), "timed out waiting for {marker:?} after {} bytes", self.seq);
+            match self.ev(Duration::from_secs(5)).await {
+                Ev::Bin(seq, p) => {
+                    self.take(seq, &p);
+                    tail.extend_from_slice(&p);
+                    if tail.len() > 4096 {
+                        tail.drain(..tail.len() - 4096);
+                    }
+                    let ack = self.seq;
+                    self.send(json!({"type": "ack", "seq": ack})).await;
+                }
+                Ev::Text(_) | Ev::Idle => {}
+                Ev::Close(code) => panic!("closed ({code:?}) waiting for {marker:?}"),
+            }
+        }
+    }
 }
 
 fn contains(hay: &[u8], needle: &str) -> bool {
@@ -222,6 +252,7 @@ async fn terminal_sessions_survive_the_socket_and_the_old_protocol_does_not() {
     session_survives_a_disconnect_and_replays_what_was_missed(&f).await;
     shell_exit_ends_the_socket_and_the_session(&f).await;
     acks_window_the_output(&f).await;
+    a_gap_is_restored_with_the_mirror_and_replayed_without(&f).await;
     the_original_protocol_kills_the_shell_with_the_socket(&f).await;
 }
 
@@ -382,6 +413,54 @@ async fn acks_window_the_output(f: &Fixture) {
     assert!(c.seq >= 3_000_000, "{}", c.seq);
     assert!(c.seen.iter().filter(|b| **b == b'x').count() >= 3_000_000);
     assert_eq!(f.req("DELETE", &format!("/api/terminal/sessions/{}", c.session_id), None).await.0, 204);
+}
+
+/// A reattach whose `since` fell out of the ring, with a client that asked
+/// for a restore. With `vt-mirror` it gets the rebuilt screen (here a
+/// full-screen app on the alternate screen) and live output continues right
+/// after it; without, it gets the ring from its start, as before.
+async fn a_gap_is_restored_with_the_mirror_and_replayed_without(f: &Fixture) {
+    use base64::Engine;
+    let mut c = f.open_new().await;
+    let sid = c.session_id.clone();
+    // More than the ring holds, then enter the alternate screen with
+    // application cursor keys, as vim or less would.
+    c.input("head -c 2500000 /dev/zero | tr '\\0' x; printf '\\033[?1049h\\033[?1hALT_%s\\n' $((40+2))\n").await;
+    c.until_acking("ALT_42").await;
+    let produced = c.seq;
+    assert!(produced > appv3_terminal::RING_BYTES as u64, "{produced}");
+    drop(c);
+    f.wait_for_sessions("the session to detach", |s| s.len() == 1 && s[0]["attached"] == json!(false)).await;
+
+    let mut c = f.reattach_with(&sid, 0, true).await;
+    let restore = c.attached.get("restore").map(|r| {
+        // Drawn at the ticket's size, which the client applies it at.
+        assert_eq!((r["rows"].clone(), r["cols"].clone()), (json!(24), json!(80)), "{r}");
+        base64::engine::general_purpose::STANDARD.decode(r["data"].as_str().unwrap()).unwrap()
+    });
+    if cfg!(feature = "vt-mirror") {
+        let r = restore.expect("a gap with the mirror on is restored (is libghostty a Debug build? set LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast)");
+        let enter = r.windows(8).position(|w| w == b"\x1b[?1049h").expect("enters the alternate screen");
+        let alt = r.windows(6).position(|w| w == b"ALT_42").expect("the alternate screen's text");
+        assert!(enter < alt && contains(&r, "\x1b[?1h"), "{:?}", String::from_utf8_lossy(&r));
+        assert!(contains(&r, "xxxxxxxx"), "the shell history behind it is kept");
+        assert!(c.seq >= produced, "the restore covers what was produced ({} < {produced})", c.seq);
+    } else {
+        assert!(restore.is_none(), "no mirror, no restore: {}", c.attached);
+        assert!(c.seq >= produced - appv3_terminal::RING_BYTES as u64, "the ring from its start, a gap: {}", c.seq);
+    }
+    // Live output follows the attached seq with no gap or repeat.
+    c.input("echo oad_$((40+2))_after\n").await;
+    c.until_acking("oad_42_after").await;
+
+    // `since` still in the ring: replayed exactly, never restored.
+    let since = c.seq;
+    drop(c);
+    f.wait_for_sessions("the session to detach", |s| s.len() == 1 && s[0]["attached"] == json!(false)).await;
+    let c = f.reattach_with(&sid, since, true).await;
+    assert_eq!(c.seq, since);
+    assert!(c.attached.get("restore").is_none(), "{}", c.attached);
+    assert_eq!(f.req("DELETE", &format!("/api/terminal/sessions/{sid}"), None).await.0, 204);
 }
 
 async fn the_original_protocol_kills_the_shell_with_the_socket(f: &Fixture) {

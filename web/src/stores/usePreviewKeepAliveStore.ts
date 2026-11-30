@@ -47,6 +47,12 @@ export function previewListenerKey(workspace: string, target: PreviewTarget): st
   return `${workspace}|${target.kind === 'file' ? 'files' : previewTargetKey(target)}`
 }
 
+/** `target` at the screen size `device` (none: the default size). */
+function withDevice(target: PreviewTarget, device: PreviewTarget['device']): PreviewTarget {
+  const { device: _old, ...rest } = target
+  return device ? { ...rest, device } : rest
+}
+
 interface PreviewKeepAliveState {
   agent: Record<string, AgentPreview>
   /** Mounted `PreviewTabView`s, by a per-instance token. */
@@ -136,8 +142,9 @@ export const usePreviewKeepAliveStore = create<PreviewKeepAliveState>((set) => (
       }
       for (const [key, page] of listed) {
         const prev = agent[key]
-        // A target the window already frames keeps its frame (same key).
-        agent[key] = { ...prev, key, workspace: prev?.workspace ?? page.workspace, target: prev?.target ?? page.target, previewId: page.previewId, lastAgentUseAt: now, fromServer: true }
+        // A target the window already frames keeps its frame (same key), at the size the agent last asked for.
+        const target = prev ? withDevice(prev.target, page.target.device) : page.target
+        agent[key] = { ...prev, key, workspace: prev?.workspace ?? page.workspace, target, previewId: page.previewId, lastAgentUseAt: now, fromServer: true }
       }
       return { agent }
     }),

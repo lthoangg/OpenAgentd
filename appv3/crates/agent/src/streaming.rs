@@ -67,6 +67,7 @@ impl StreamTiming {
 /// `&mut`, so sharing `&RetryStream` across awaits is sound.
 struct SyncStream(ChunkStream);
 // SAFETY: the inner stream is only accessed via `&mut SyncStream`.
+#[allow(unsafe_code)]
 unsafe impl Sync for SyncStream {}
 
 /// Where a [`RetryStream`] is between pulls.

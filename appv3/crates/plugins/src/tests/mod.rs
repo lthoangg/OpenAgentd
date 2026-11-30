@@ -2,6 +2,7 @@
 //! throw-away plugin folder with [`Fixture`].
 
 mod code;
+mod contributes;
 mod discover;
 mod fingerprint;
 mod manifest;

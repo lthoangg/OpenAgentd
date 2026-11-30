@@ -23,11 +23,21 @@ wire or on-disk change at the top of `report/changes.md`.
   the model providers, built-in tools, MCP client, memory pages, PTY
   terminal, the QuickJS plugin host, and the plugin folder reader
   (manifest, skills, MCP servers, permissions).
+- `vt-mirror` (`appv3-terminal`, forwarded by `api`, a default of `cli`):
+  mirrors each terminal in libghostty-vt so a reattach after a gap gets the
+  rebuilt screen. Building it needs Zig 0.17; `--no-default-features` on
+  `appv3-cli` builds without it. Workspace runs (`make verify-v3`) test it;
+  `-p appv3-terminal` alone does not unless given `--features vt-mirror`.
+  `scripts/bench/terminal-vt/` has the measurements behind it.
 - `cli`: the `agentd` binary (`server serve` is the sidecar entry point).
 - Layers, lowest first: `core`/`kernel`/`plugins` → `db`/`memory`/`jsplugin`
   → `providers` → `tools` → `terminal`/`preview` → `agent` → `mcp` → `api`
   → `cli`. A crate depends only on lower layers;
-  `cli/tests/crate_layers.rs` enforces it and lists where a new crate goes.
+  `scripts/check_layers.py` (`make guardrails`) enforces it from the table
+  in `scripts/layers.toml`, which is where a new crate goes. Each crate root
+  also declares `forbid` or `deny` for `unsafe_code` as that file says; an
+  unsafe site under `deny` carries `#[allow(unsafe_code)]` and a
+  `// SAFETY:` reason.
 - `crates/*/data/`: data each crate compiles in (tool definitions, prompts,
   the provider catalog, built-in skills and commands, MIME types).
   `crates/agent/data/sse_events.json` lists every SSE event type per stream

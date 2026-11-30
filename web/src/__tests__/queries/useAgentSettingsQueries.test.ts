@@ -169,9 +169,9 @@ describe('useRegistryQuery', () => {
       has_any_configured: true,
       providers: [
         {
-          id: 'ollama',
-          label: 'Ollama',
-          description: 'Ollama local',
+          id: 'local',
+          label: 'Local',
+          description: 'OpenAI-compatible local server',
           kind: 'local',
           credentials: [],
           saved_credentials: {},
@@ -196,7 +196,7 @@ describe('useRegistryQuery', () => {
       wrapper: createWrapper(queryClient),
     })
 
-    const model = result.current.data?.models.find((m) => m.id === 'ollama:llama3')
+    const model = result.current.data?.models.find((m) => m.id === 'local:llama3')
     expect(model?.fast_mode).toBe(false)
   })
 

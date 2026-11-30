@@ -88,3 +88,72 @@ within spread. On phone-4x, the streaming long tasks go from 524 ms to 0,
 the slowest typing frame from 158 to 62 ms, and the transcript draws 2,511
 nodes instead of 7,007. A first open with no saved event position sends one
 or two more requests (backlog), but every landmark is faster.
+
+## Big files and diffs (`run-viewers.sh`)
+
+```bash
+scripts/perf/run-viewers.sh <baseline-tree>=before .=after    # RUNS=3, MATCH="phone file"
+```
+
+`viewers_measure.mjs` opens the real file viewer and diff view (the page in
+`web/scripts/perf-viewers/`, built with the app's Vite config) with
+generated TypeScript in Chromium, desktop 1440×900 and `phone-4x`, then
+scrolls a screen a frame for 90 frames and to the end and back. No backend:
+the page answers its own file request. Views the app loads lazily are loaded
+before the clock starts, as the app does while idle after it starts.
+
+29 Nov 2026, `ddf69fac3` (every line drawn) → the windowed viewers, Apple
+M6, Chromium 156 headless, 3 runs each, medians:
+
+| Case | First lines (ms) | Settled (ms) | Longest task (ms) | Elements | JS heap (MB) |
+|---|---|---|---|---|---|
+| desktop file 10k | 42.5 → 17.4 | 42.5 → 17.4 | 0 → 0 | 87,574 → 494 | 35.2 → 8.4 |
+| desktop file 50k | 155.9 → 20.4 | 390.4 → 20.4 | 139 → 0 | 437,774 → 494 | 163.6 → 27.4 |
+| desktop file 200k | 611.4 → 43.4 | 1,551.6 → 43.4 | 571 → 0 | 1,751,024 → 494 | 644.6 → 98.8 |
+| desktop diff 20k | 46.1 → 14.6 | 46.1 → 14.6 | 0 → 0 | 82,790 → 245 | 27.9 → 6.0 |
+| phone-4x file 10k | 162.3 → 57.9 | 310.7 → 57.9 | 118 → 0 | 87,574 → 354 | 35.1 → 8.4 |
+| phone-4x file 50k | 604.2 → 81.1 | 1,129.3 → 81.1 | 536 → 55 | 437,774 → 354 | 163.6 → 27.4 |
+| phone-4x file 200k | 2,306.9 → 169.4 | 4,361.2 → 169.4 | 2,142 → 116 | 1,751,024 → 354 | 644.3 → 98.7 |
+| phone-4x diff 20k | 169.8 → 53.0 | 169.8 → 53.0 | 134 → 0 | 82,790 → 269 | 26.3 → 6.0 |
+
+The element count no longer grows with the file. Scrolling has no long task
+in any case, before or after; its slowest frame stays under 45 ms. The heap
+that remains grows with the file: it is the text and its highlighted lines.
+The browser's own find-in-page stops reaching undrawn lines, which is why the
+viewers have Find in file / Find in diff.
+
+## Long chats (`run-transcript.sh`)
+
+```bash
+scripts/perf/run-transcript.sh <baseline-tree>=before .=after   # MATCH=phone, BACK_LIMIT_S=90
+```
+
+Seeds three sessions straight into an isolated release backend's database
+(2,000 turns read in Detailed, the same in Simple with every tenth fold
+opened, and one prompt answered by 1,000 tool calls) and measures the
+production bundle in Chromium, desktop 1440×900 and `phone-4x`. Each case
+opens the session, scrolls up 30 real gestures (wheel bursts, or swipes on the
+phone) timing long tasks, goes back to the first turn by jumping to the top of
+what is loaded and rolling the wheel there, then streams a reply at the end.
+About ten minutes for both trees; `SCROLL=read` reads back with gestures all
+the way instead, which takes minutes per phone case.
+
+30 Nov 2026, `29bf0f0e6` (grow-only) → the draw window, Apple M6,
+Chromium 156 headless, one run each. Elements are open → at the first turn;
+the old build never reaches the first turn of 2,000 (it stalls at the top),
+so its count is where it was after 90 s.
+
+| Case | Elements before | Elements after | Longest task scrolling (ms) | Slowest stream frame (ms) |
+|---|---|---|---|---|
+| desktop chat detailed | 3,127 → 5,940 | 703 → 882 | 0 → 0 | 16.8 → 16.8 |
+| desktop chat simple, folds | 2,974 → 5,665 | 687 → 858 | 0 → 0 | 33.3 → 16.8 |
+| desktop huge turn | 4,172 → 15,445 | 1,490 → 1,594 | 104 → 95 | — |
+| phone-4x chat detailed | 996 → 129,089 | 852 → 869 | 0 → 0 | 3,100 → 33.3 |
+| phone-4x chat simple, folds | — | 827 → 845 | — → 0 | — → 33.4 |
+| phone-4x huge turn | — | 429 → 432 | — → 0 | — |
+
+After scrolling back, the page holds about as many elements as when it
+opened, at any length. The old build's phone page had grown to 129 MB of JS
+heap after 90 s (18 MB after) and a streamed reply froze a frame for 3.1 s.
+The huge turn still has a long task while scrolling on desktop, about the
+same before and after; the phone case has none.

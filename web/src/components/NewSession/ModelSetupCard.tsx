@@ -3,7 +3,7 @@
  *
  * Shown while no message could run (see `lib/model-readiness.ts`). Three
  * ways in: **Use <provider>** for one that already works (a saved key, a key
- * exported in the environment, a running Ollama), sign in with a
+ * exported in the environment, a reachable local server), sign in with a
  * subscription, or paste a key for one of the quick picks and **Connect**
  * (check → save; the server then gives agents with no model the provider's
  * suggested one). The sign-ins lead: someone with a ChatGPT or Copilot
@@ -48,7 +48,7 @@ function shortLabel(provider: ProviderInfo): string {
 
 function detectedText({ provider, source }: DetectedProvider): { title: string; detail: string } {
   const name = shortLabel(provider)
-  if (source === 'local') return { title: `${name} is running`, detail: 'Models on this computer, no key needed' }
+  if (source === 'local') return { title: `${name} is reachable`, detail: 'Models on a local server, no key needed' }
   if (source === 'env') {
     return provider.env_var
       ? { title: `Found ${provider.env_var}`, detail: `${name} key exported in your environment` }
@@ -316,7 +316,7 @@ export function ModelSetupCard({
             ? 'Or use a different model in Settings → Models.'
             : localRunning
               ? 'The rest are in Settings → Models.'
-              : 'A model running on this computer (Ollama) shows up here on its own.'}
+              : 'A model on a local server shows up here once its base URL is set.'}
         </span>
         <Button type="button" variant="link" size="xs" onClick={onOpenProviders}>
           More models

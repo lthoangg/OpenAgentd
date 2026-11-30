@@ -117,11 +117,36 @@ MCP.
   when its session is deleted. Each session holds its own pages, so a page
   another session still uses stays loaded, and a Browser tab you have open
   keeps showing it. An action on a closed page loads it again.
+  **Fewer steps, phone sizes, and handing over** `[v3.64.0]`: `open` waits
+  for the page and answers with its snapshot, and click, fill, press and
+  navigate answer with the page as it is afterwards, so the agent checks a
+  page in one call instead of two. `open` takes `device` (`phone`,
+  `tablet`, `desktop`): the Browser tab switches to that size, and the
+  hidden copy the agent drives is laid out at it (local pages and workspace
+  files; a site keeps the tab's size). For a step only you can do, such as
+  typing your password, a 2FA code or a CAPTCHA, paying, or a choice that
+  is yours, the agent hands the page over: the page shows what is asked and
+  highlights the field, and a card in the chat (with **Open Browser tab**)
+  waits for **Done** or **Can't do it**. The agent never sees what you type
+  there: snapshots hide password, one-time-code and card fields.
+  **One page per site, whatever is open** `[v3.64.0]`: with several app
+  windows open, each used to load its own copy of a site, and the agent
+  could read one copy and click in another. Now exactly one copy takes the
+  agent's commands: the Browser tab that shows the page, or else one
+  hidden copy. A second Browser tab on the same page says the agent is
+  using the page in another window, and takes over when you bring it into
+  sight. A ref from a snapshot works only on the document it was taken
+  from: after the page moves on, the agent is told to take a new snapshot
+  instead of acting on a different element.
 - **Hints on wrong tool names and paths** `[v3.28.0]` — calling a tool by a
   name from another harness (such as `bash`) answers "Did you mean …?" and
   lists the available tools. A missing absolute path such as `/DESIGN.md` that
   exists inside the workspace names the workspace-relative path, so the agent
   corrects itself on the next call. Path resolution is unchanged.
+  Since `[v3.64.0]` such a call runs the tool it means when its arguments fit
+  that tool exactly (`bash {command}` runs `shell`, `Read {path}` runs `read`)
+  and the agent has that tool; Plan mode and every other check see the real
+  tool's name. Calls shaped for another tool still get the hint.
 - **`ask_user` — durable suspend and resume** `[v1.131.0, v2.1.0]` — in
   **coding mode** `[v2.1.0]`, the agent can stop mid-turn and ask you 1–4 questions rather
   than guessing on a decision that would cost real work to undo. Each question

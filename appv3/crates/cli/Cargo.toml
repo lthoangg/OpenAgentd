@@ -6,6 +6,12 @@ license.workspace = true
 # Two binaries (`agentd` and the `openagentd` alias), so `cargo run` needs a default.
 default-run = "agentd"
 
+[features]
+# Terminal restore on reattach; see appv3-terminal's `vt-mirror`. Build
+# without it (`--no-default-features`) where Zig 0.17 is not available.
+default = ["vt-mirror"]
+vt-mirror = ["appv3-api/vt-mirror"]
+
 [[bin]]
 name = "agentd"
 path = "src/main.rs"

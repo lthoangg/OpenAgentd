@@ -647,7 +647,8 @@ fn entry_values(entry: &Value, token: &str, extra: &[(String, String)]) -> Vec<(
     let fields = entry.get("credentials").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     if !fields.is_empty() {
         if !token.is_empty() {
-            set(&mut creds, s(&fields[0], "name").to_string(), token.to_string());
+            let target = fields.iter().find(|f| f.get("secret").and_then(|v| v.as_bool()).unwrap_or(false)).unwrap_or(&fields[0]);
+            set(&mut creds, s(target, "name").to_string(), token.to_string());
         }
         for f in &fields {
             let name = s(f, "name");

@@ -128,6 +128,16 @@ pub(super) fn summary(b: &Bundle, installed_at: Option<&Path>) -> Vec<Line> {
     }
     out.extend(asked.into_iter().map(|p| item(Tone::Plain, p)));
 
+    let ui = &b.contributes;
+    if !ui.is_empty() {
+        out.push(vec![ind(2), sp(Tone::Bold, "In the app"), ind(2), sp(Tone::Dim, format!("(plugin API {})", b.api))]);
+        out.extend(ui.commands.iter().map(|c| item(Tone::Plain, format!("command: {}", inline(&c.title, 80)))));
+        out.extend(ui.panels.iter().map(|p| item(Tone::Plain, format!("panel: {}", inline(&p.title, 80)))));
+        if ui.settings.is_some() {
+            out.push(item(Tone::Plain, "a settings page"));
+        }
+    }
+
     if !b.warnings.is_empty() {
         out.push(heading("Warnings"));
         out.extend(b.warnings.iter().map(|w| note(4, Tone::Warn, "⚠", w)));

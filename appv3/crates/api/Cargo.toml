@@ -7,6 +7,10 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Terminal restore on reattach; see appv3-terminal's `vt-mirror`.
+vt-mirror = ["appv3-terminal/vt-mirror"]
+
 # `md-5` is imported under its lib name `md5`.
 [package.metadata.cargo-machete]
 ignored = ["md-5"]

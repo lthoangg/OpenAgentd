@@ -21,9 +21,13 @@ import { parseDetailOrThrow } from './client/_shared'
 import { getPlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
 import { isAccountBridgeUrl } from '@/lib/app-backend'
+import { MOBILE_QUERY } from '@/hooks/use-mobile'
 
-/** What a preview tab shows: a local dev server URL or a workspace file. */
-export type PreviewTarget = { kind: 'url'; url: string } | { kind: 'file'; path: string }
+/** A screen size the agent asks a page to be laid out at (`browser` open's `device`). */
+export type AgentDevice = 'phone' | 'tablet' | 'desktop'
+
+/** What a preview tab shows: a local dev server URL or a workspace file, at the agent's `device` size when it asked for one. */
+export type PreviewTarget = ({ kind: 'url'; url: string } | { kind: 'file'; path: string }) & { device?: AgentDevice }
 
 export interface PreviewInfo {
   id: string
@@ -77,6 +81,19 @@ export type PreviewMode = 'direct' | 'relay' | 'unavailable'
 export function previewMode(): PreviewMode {
   if (isLocalBackend()) return 'direct'
   return getPlatform().isTauri ? 'relay' : 'unavailable'
+}
+
+/**
+ * Whether this window can keep the agent's local pages loaded out of sight
+ * (`PreviewKeepAlive`): not phone-sized, and it reaches preview listeners.
+ */
+export function canLoadAgentPages(): boolean {
+  if (typeof window === 'undefined' || previewMode() === 'unavailable') return false
+  try {
+    return !window.matchMedia(MOBILE_QUERY).matches
+  } catch {
+    return true
+  }
 }
 
 export function previewsAvailable(): boolean {
@@ -258,15 +275,59 @@ export interface SiteCommand {
 /** The server no longer has this preview (closed for being idle, or restarted). */
 export class PreviewGoneError extends Error {}
 
+/** Another page (in another window) drives this preview: it gets the agent's commands, this one gets none. */
+export class PreviewTakenError extends Error {
+  /** Where that page is, when the server knows. */
+  readonly url: string | null
+  constructor(url: string | null) {
+    super('Another window drives this page.')
+    this.url = url
+  }
+}
+
+async function takenUrl(res: Response): Promise<string | null> {
+  const body = (await res.json().catch(() => ({}))) as { url?: unknown }
+  return typeof body.url === 'string' ? body.url : null
+}
+
 /**
- * Wait for the agent's next command for site preview `id`. Resolves null
- * when none came in time (ask again), and rejects with `PreviewGoneError`
- * when the server no longer has the preview.
+ * Ask to drive site preview `id` as the page `driver`: several windows may
+ * each load the page, and the agent's commands go to one of them. `shown`
+ * (the user sees this page) takes over from a copy out of sight; `take`
+ * (the user just brought it up) from another shown page. Resolves null when
+ * this page drives now, and where the driving page is (`url`) when another
+ * one keeps the preview.
  */
-export async function nextSiteCommand(id: string, signal: AbortSignal): Promise<SiteCommand | null> {
-  const res = await fetch(`${apiBaseUrl()}/preview/${encodeURIComponent(id)}/agent`, { signal, cache: 'no-store' })
+export async function claimSiteDriver(id: string, driver: string, shown: boolean, take: boolean): Promise<{ url: string | null } | null> {
+  const res = await fetch(`${apiBaseUrl()}/preview/${encodeURIComponent(id)}/driver`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ driver, shown, take }),
+  })
+  if (res.status === 409) return { url: await takenUrl(res) }
+  // A server from before drivers has no such route: every page drives, as then.
+  // (A preview that is gone is found by the request for commands.)
+  if (res.status === 404 || res.status === 405) return null
+  if (!res.ok) await parseDetailOrThrow(res, 'claimSiteDriver')
+  return null
+}
+
+/** The page `driver` closed: another may drive the preview. Best effort. */
+export async function releaseSiteDriver(id: string, driver: string): Promise<void> {
+  await fetch(`${apiBaseUrl()}/preview/${encodeURIComponent(id)}/driver?driver=${encodeURIComponent(driver)}`, { method: 'DELETE' }).catch(() => {})
+}
+
+/**
+ * Wait for the agent's next command for site preview `id`, as the page
+ * `driver`. Resolves null when none came in time (ask again), and rejects
+ * with `PreviewGoneError` when the server no longer has the preview, or
+ * `PreviewTakenError` when another page drives it.
+ */
+export async function nextSiteCommand(id: string, signal: AbortSignal, driver: string): Promise<SiteCommand | null> {
+  const res = await fetch(`${apiBaseUrl()}/preview/${encodeURIComponent(id)}/agent?driver=${encodeURIComponent(driver)}`, { signal, cache: 'no-store' })
   if (res.status === 204) return null
   if (res.status === 404) throw new PreviewGoneError('Preview not found.')
+  if (res.status === 409) throw new PreviewTakenError(await takenUrl(res))
   if (!res.ok) await parseDetailOrThrow(res, 'nextSiteCommand')
   const body = (await res.json()) as Partial<SiteCommand>
   if (typeof body.id !== 'string' || typeof body.command !== 'object' || body.command === null) return null
@@ -299,6 +360,6 @@ export function sendSiteConsole(id: string, entries: unknown[]): Promise<void> {
 }
 
 /** Tell the server where the site's page is now; it allows the agent's commands by that host. */
-export function reportSiteAddress(id: string, url: string): Promise<void> {
-  return postSite(id, 'page', { url })
+export function reportSiteAddress(id: string, url: string, driver: string): Promise<void> {
+  return postSite(id, 'page', { url, driver })
 }

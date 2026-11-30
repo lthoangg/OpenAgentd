@@ -3,6 +3,7 @@
 //! Model-facing definitions come from `data/tool_definitions.json`.
 //! Session-bound tools (ask_user, team, skill, schedule, …) live in
 //! the agent crate and implement the same [`Tool`] trait.
+#![deny(unsafe_code)]
 
 pub mod arg_check;
 pub mod args;
@@ -328,9 +329,10 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("preview", "browser"),
 ];
 
-/// `Tool 'x' not found.`, plus the tool the model most likely meant and the
-/// ones it can call, so the next turn recovers instead of guessing again.
-pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
+/// The tool of `tools` the model most likely meant by `name`: the same name
+/// in another case or with a harness prefix (`functions.read`), or one of
+/// [`TOOL_ALIASES`]. `None` when `name` is already one of them.
+fn intended_tool(tools: &ToolSet, name: &str) -> Option<String> {
     let names = tools.names();
     let norm = |s: &str| s.to_ascii_lowercase().replace('-', "_");
     let mut wanted = norm(name);
@@ -340,7 +342,35 @@ pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
         }
     }
     let alias = TOOL_ALIASES.iter().find(|(a, _)| *a == wanted).map(|(_, t)| *t);
-    let guess = names.iter().find(|n| norm(n) == wanted).or_else(|| alias.and_then(|a| names.iter().find(|n| *n == a))).filter(|n| n.as_str() != name);
+    names.iter().find(|n| norm(n) == wanted).or_else(|| alias.and_then(|a| names.iter().find(|n| *n == a))).filter(|n| n.as_str() != name).cloned()
+}
+
+/// The tool to run for a call to `name`, which `tools` lacks, when the model
+/// plainly meant one it has ([`intended_tool`]) and `raw_args` fit that
+/// tool's schema exactly: every required parameter present, none it does not
+/// declare. `bash {command}` runs `shell`; `str_replace {old_string, …}` does
+/// not run `patch`, whose arguments differ. Callers rename the call before
+/// any mode check or hook sees it, so an alias never bypasses either.
+pub fn resolve_tool_alias(tools: &ToolSet, name: &str, raw_args: &str) -> Option<String> {
+    if tools.get(name).is_some() {
+        return None;
+    }
+    let target = intended_tool(tools, name)?;
+    let args: Value = if raw_args.trim().is_empty() { Value::Object(Default::default()) } else { serde_json::from_str(raw_args).ok()? };
+    let args = args.as_object()?;
+    let def = tools.get(&target)?.definition();
+    let params = def.pointer("/function/parameters")?;
+    let declared = params.get("properties").and_then(Value::as_object);
+    let mut required = params.get("required").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
+    let fits = required.all(|r| args.contains_key(r)) && args.keys().all(|k| declared.is_some_and(|d| d.contains_key(k)));
+    fits.then_some(target)
+}
+
+/// `Tool 'x' not found.`, plus the tool the model most likely meant and the
+/// ones it can call, so the next turn recovers instead of guessing again.
+pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
+    let names = tools.names();
+    let guess = intended_tool(tools, name);
     let mut msg = format!("Tool '{name}' not found.");
     if let Some(g) = guess {
         msg.push_str(&format!(" Did you mean '{g}'?"));
@@ -473,6 +503,48 @@ mod tests {
         assert!(run("Read").await.contains("Did you mean 'read'?"));
         assert!(run("load_skill").await.contains("Did you mean 'skill'?"));
         assert_eq!(run("teleport").await, "Error: Tool 'teleport' not found. Available tools: read, shell, patch, todo, skill.");
+    }
+
+    fn real_tools() -> ToolSet {
+        let mut set = ToolSet::new();
+        set.add(Arc::new(read::ReadTool));
+        set.add(Arc::new(shell::ShellTool));
+        set.add(Arc::new(patch::PatchTool));
+        set.add(Arc::new(todo::TodoTool));
+        set
+    }
+
+    /// A name another harness uses, or our own in another case, runs the
+    /// tool it means when its arguments fit that tool exactly.
+    #[test]
+    fn alias_resolves_when_the_arguments_fit() {
+        let set = real_tools();
+        assert_eq!(resolve_tool_alias(&set, "bash", r#"{"command": "ls"}"#).as_deref(), Some("shell"));
+        assert_eq!(resolve_tool_alias(&set, "Read", r#"{"path": "a.txt"}"#).as_deref(), Some("read"));
+        assert_eq!(resolve_tool_alias(&set, "functions.read", r#"{"path": "a.txt", "offset": 3}"#).as_deref(), Some("read"));
+        assert_eq!(resolve_tool_alias(&set, "apply_patch", r#"{"patch_text": "*** Begin Patch\n*** End Patch"}"#).as_deref(), Some("patch"));
+    }
+
+    /// Arguments shaped for another harness's tool would run ours wrong, so
+    /// those calls still get the "Did you mean" error.
+    #[test]
+    fn alias_with_foreign_arguments_does_not_resolve() {
+        let set = real_tools();
+        assert_eq!(resolve_tool_alias(&set, "str_replace", r#"{"path": "a", "old_string": "x", "new_string": "y"}"#), None);
+        assert_eq!(resolve_tool_alias(&set, "edit", r#"{"file_path": "a"}"#), None);
+        assert_eq!(resolve_tool_alias(&set, "todo_write", r#"{"todos": []}"#), None);
+        assert_eq!(resolve_tool_alias(&set, "bash", "{}"), None, "shell requires command");
+        assert_eq!(resolve_tool_alias(&set, "bash", "not json"), None);
+        assert_eq!(resolve_tool_alias(&set, "teleport", "{}"), None);
+        assert_eq!(resolve_tool_alias(&set, "shell", r#"{"command": "ls"}"#), None, "a real name needs no alias");
+    }
+
+    /// An agent without `shell` (an explorer) never gets it through `bash`.
+    #[test]
+    fn alias_never_grants_a_tool_the_agent_lacks() {
+        let mut set = ToolSet::new();
+        set.add(Arc::new(read::ReadTool));
+        assert_eq!(resolve_tool_alias(&set, "bash", r#"{"command": "ls"}"#), None);
     }
 
     /// A session from before the renames calls the old names from its

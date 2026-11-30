@@ -65,6 +65,28 @@ pub fn is_plain_provider_id(id: &str) -> bool {
     id.len() <= 64 && !id.starts_with('.') && !id.ends_with('.') && plain_component(id)
 }
 
+/// Gives a plugin bundle's saved settings, by plugin name: what its code's
+/// `settings()` returns.
+pub type SettingsSource = Arc<dyn Fn(&str) -> Value + Send + Sync>;
+
+fn settings_source() -> &'static RwLock<Option<SettingsSource>> {
+    static S: OnceLock<RwLock<Option<SettingsSource>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Sets (or replaces) where bundles' `settings()` come from. It is asked at
+/// every call, so a saved change reaches the code without a reload. Without
+/// a source, and for a single-file plugin, `settings()` is `{}`.
+pub fn set_settings_source(source: SettingsSource) {
+    *settings_source().write().unwrap_or_else(|p| p.into_inner()) = Some(source);
+}
+
+/// The settings of bundle `plugin`; `Null` when no source is set.
+pub(crate) fn settings_of(plugin: &str) -> Value {
+    let Some(source) = settings_source().read().unwrap_or_else(|p| p.into_inner()).as_ref().cloned() else { return Value::Null };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source(plugin))).unwrap_or(Value::Null)
+}
+
 /// The key a registered native finds in an object argument when a plugin
 /// bundle called it: the host writes it (replacing whatever the code put
 /// there), and its value is `{"env": [names]}`, the variables

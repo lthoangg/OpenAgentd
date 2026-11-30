@@ -41,6 +41,7 @@ import {
   isShownInTab,
   usePreviewKeepAliveStore,
 } from '@/stores/usePreviewKeepAliveStore'
+import { agentDevicePreset } from './devices'
 import { sitePage } from './site-pages'
 
 /** How often unused previews are dropped. */
@@ -62,6 +63,13 @@ const HIDDEN_FRAME_STYLE = {
   opacity: 0,
   pointerEvents: 'none',
 } as const
+
+/** The hidden frame's style: the size the agent asked the page to be laid out at, else a real desktop size. */
+export function hiddenFrameStyle(device: string | undefined) {
+  const preset = agentDevicePreset(device)
+  if (!preset?.width || !preset.height) return HIDDEN_FRAME_STYLE
+  return { ...HIDDEN_FRAME_STYLE, left: 1 - preset.width, width: preset.width, height: preset.height }
+}
 
 const HIDDEN_FRAME_SELECTOR = 'iframe[data-preview-keep-alive]'
 
@@ -189,7 +197,7 @@ function HiddenPreviewFrame({ entry }: { entry: AgentPreview }) {
       // Same sandbox as the Browser tab: the page's own origin, no top navigation.
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
       data-preview-keep-alive={key}
-      style={HIDDEN_FRAME_STYLE}
+      style={hiddenFrameStyle(target.device)}
     />
   )
 }
@@ -199,7 +207,7 @@ function HiddenSitePage({ entry }: { entry: AgentPreview }) {
   const { key, workspace, target } = entry
   const url = target.kind === 'url' ? target.url : ''
   const page = sitePage(workspace, url)
-  useEffect(() => page?.retain(), [page])
+  useEffect(() => page?.retain('copy'), [page])
   // The first time, a page that is already loaded (a tab just closed) stays
   // as it is; a new agent open goes to its address.
   const loadedRef = useRef(false)

@@ -31,7 +31,7 @@ mock.module('lucide-react', () => ({
   Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
   ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
   Check: Icon,
-  ChevronDown: Icon,
+  ChevronDown: Icon, ChevronUp: Icon,
   ChevronLeft: Icon,
   ChevronRight: Icon,
   ChevronsDownUp: Icon,
@@ -234,7 +234,8 @@ describe('Coding workspace two-layer file preview', () => {
     expect(screen.getByRole('button', { name: 'Expand diff for README.md' }).textContent).toContain('M')
     await user.click(screen.getByRole('button', { name: 'Expand diff for README.md' }))
 
-    expect(screen.getByText('old')).toBeTruthy()
+    // The diff view loads with the first diff opened.
+    expect(await screen.findByText('old')).toBeTruthy()
     expect(screen.getByText('new')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /diff for README.md/i })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /^diff$/i })).toBeNull()
@@ -457,6 +458,15 @@ describe('Coding workspace two-layer file preview', () => {
     await user.click(screen.getByRole('button', { name: /copy file contents/i }))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('const value = 1\n// comment\nreturn value'))
+  })
+
+  it('opens Find in file from the toolbar of a source file', async () => {
+    const user = userEvent.setup()
+    await renderViewer(readme)
+    await screen.findByRole('button', { name: 'Select line 1' })
+    await user.click(screen.getByRole('button', { name: 'Find in file' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Find in file' }), 'value')
+    expect(within(screen.getByRole('search', { name: 'Find in file' })).getByRole('status').textContent).toBe('1 of 2')
   })
 
   it('lets users select preview lines and add a line comment reference', async () => {

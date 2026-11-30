@@ -17,6 +17,7 @@
 //! Clients on another device reach a listener through [`tunnel`]: their
 //! native relay listens on the device's own loopback and carries raw TCP
 //! over an authenticated WebSocket.
+#![forbid(unsafe_code)]
 
 pub mod agent;
 pub mod console;

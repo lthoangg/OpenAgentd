@@ -407,6 +407,7 @@ pub(super) fn span_windows() -> &'static SpanWindowCache {
 
 /// Hand freed heap pages back to the OS now, so the process's footprint
 /// drops with the cache instead of whenever the allocator gets to it.
+#[allow(unsafe_code)]
 fn release_freed_memory() {
     #[cfg(target_os = "macos")]
     {

@@ -1,4 +1,5 @@
 //! LLM providers and their internal streaming chunk protocol.
+#![deny(unsafe_code)]
 
 pub mod anthropic;
 pub mod bedrock;
@@ -8,7 +9,6 @@ pub mod codex;
 pub mod copilot;
 pub mod credentials_migration;
 pub mod creds;
-pub mod discovery;
 pub mod factory;
 pub mod google;
 pub mod grok;

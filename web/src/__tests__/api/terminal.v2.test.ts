@@ -114,13 +114,13 @@ function callbacks() {
 async function attach(
   cb: TerminalSocketCallbacks,
   options?: { sessionId?: string; since?: number },
-  attached: { session_id?: string; seq?: number } = {},
+  attached: { session_id?: string; seq?: number; restore?: unknown } = {},
 ) {
   const pending = connectTerminal({ workspace: '/ws' }, cb, { rows: 30, cols: 100 }, options)
   await tick()
   const ws = FakeWebSocket.instances[0]
   ws.serverOpen()
-  ws.serverText({ type: 'attached', session_id: attached.session_id ?? 'sess-1', seq: attached.seq ?? 0 })
+  ws.serverText({ type: 'attached', session_id: attached.session_id ?? 'sess-1', seq: attached.seq ?? 0, restore: attached.restore })
   const socket = await pending
   return { ws, socket }
 }
@@ -156,6 +156,13 @@ describe('requestTerminalTicket', () => {
   it('omits session_id and since for a new shell', async () => {
     await requestTerminalTicket({ workspace: '/ws' }, 24, 80)
     expect(ticketRequests[0]).toEqual({ workspace: '/ws', rows: 24, cols: 80 })
+  })
+
+  it('asks for a restore only on a reattach that requests one', async () => {
+    await requestTerminalTicket({ workspace: '/ws' }, 24, 80, { sessionId: 's', since: 5, restore: true })
+    await requestTerminalTicket({ workspace: '/ws' }, 24, 80, { restore: true })
+    expect(ticketRequests[0]).toEqual({ workspace: '/ws', rows: 24, cols: 80, session_id: 's', since: 5, restore: true })
+    expect(ticketRequests[1]).toEqual({ workspace: '/ws', rows: 24, cols: 80 })
   })
 
   it('treats a missing protocol as the old protocol', async () => {
@@ -253,6 +260,37 @@ describe('connectTerminal protocol v2', () => {
     await attach(cb, { sessionId: 'sess-1', since: 100 }, { seq: 900 })
     expect(cb.onGap).toHaveBeenCalledTimes(1)
     expect(cb.onSeq).toHaveBeenLastCalledWith(900)
+  })
+
+  it('a reattach asks for a restore only when the caller can apply one', async () => {
+    const { cb } = callbacks()
+    await attach(cb, { sessionId: 'sess-1', since: 100 }, { seq: 100 })
+    expect(ticketRequests[0].restore).toBeUndefined()
+    FakeWebSocket.instances = []
+    await attach({ ...cb, onRestore: () => {} }, { sessionId: 'sess-1', since: 100 }, { seq: 100 })
+    expect(ticketRequests[1].restore).toBe(true)
+  })
+
+  it('a restore replaces the gap: applied first, then live bytes from its seq', async () => {
+    const { cb, chunks } = callbacks()
+    const order: string[] = []
+    const restored: Array<{ bytes: Uint8Array; size: { rows: number; cols: number } }> = []
+    const onRestore = (bytes: Uint8Array, size: { rows: number; cols: number }) => {
+      order.push('restore')
+      restored.push({ bytes, size })
+    }
+    cb.onSeq.mockImplementation(() => order.push('seq'))
+    const { ws } = await attach({ ...cb, onRestore }, { sessionId: 'sess-1', since: 100 }, {
+      seq: 900,
+      restore: { data: btoa('\x1b[?1049hscreen'), rows: 24, cols: 80 },
+    })
+    expect(new TextDecoder().decode(restored[0].bytes)).toBe('\x1b[?1049hscreen')
+    expect(restored[0].size).toEqual({ rows: 24, cols: 80 })
+    expect(order).toEqual(['restore', 'seq'])
+    expect(cb.onSeq).toHaveBeenLastCalledWith(900)
+    ws.serverBinary(900, 'live')
+    expect(new TextDecoder().decode(chunks[0].bytes)).toBe('live')
+    expect(cb.onGap).not.toHaveBeenCalled()
   })
 
   it('skips duplicated bytes when a frame overlaps what was already seen', async () => {

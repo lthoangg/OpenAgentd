@@ -56,6 +56,8 @@ pub struct Found {
 #[derive(Clone, Default)]
 pub struct CodeInfo {
     pub tools: Vec<ToolSpec>,
+    /// The handler names of the code's `commands` export.
+    pub commands: Vec<String>,
     pub warnings: Vec<String>,
     /// Why the code, or a part of it (its hooks, its provider), did not load;
     /// the rest of the bundle runs.
@@ -67,6 +69,8 @@ struct Loaded {
     root: PathBuf,
     fingerprint: u64,
     code: CodeInfo,
+    /// The running code, for the app's commands and panels to call.
+    js: Option<Arc<JsPlugin>>,
 }
 
 #[derive(Default)]
@@ -83,6 +87,11 @@ fn registry() -> &'static Mutex<Registry> {
 /// The plugins the last reload found, in folder order.
 pub fn found() -> Vec<Found> {
     registry().lock().unwrap().found.clone()
+}
+
+/// The running code of enabled plugin `name`, if it has code that loaded.
+pub fn code_of(name: &str) -> Option<Arc<JsPlugin>> {
+    registry().lock().unwrap().loaded.get(name).and_then(|l| l.js.clone())
 }
 
 struct PluginModule {
@@ -216,7 +225,11 @@ fn load_code(b: &Bundle) -> Code {
             return Code::failed(vec![format!("{CODE_LABEL}: {e}")]);
         }
     };
-    let mut info = CodeInfo { tools: js.tools().to_vec(), warnings: js.warnings().iter().map(|w| format!("{CODE_LABEL}: {w}")).collect(), errors: vec![] };
+    let mut info =
+        CodeInfo { tools: js.tools().to_vec(), commands: js.commands().to_vec(), warnings: js.warnings().iter().map(|w| format!("{CODE_LABEL}: {w}")).collect(), errors: vec![] };
+    for c in b.contributes.commands.iter().filter(|c| !info.commands.contains(&c.run)) {
+        info.warnings.push(format!("plugin.json: command '{}' runs '{}', which the code's `commands` export does not have; it is left out of the palette", c.id, c.run));
+    }
     let hooks = match JsToolPlugin::from_bundle(&js, &b.name) {
         Ok(h) => h.map(|h| Arc::new(h) as ToolPluginRef),
         Err(e) => {
@@ -243,6 +256,7 @@ fn install_credentials_gate() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         appv3_jsplugin::set_credentials_gate(Arc::new(|plugin: &str, id: &str| bundle_provider_owner(id).is_some_and(|module| *module == *module_id(plugin))));
+        crate::plugin_ui::install_settings_source();
     });
 }
 
@@ -296,6 +310,7 @@ async fn reload_to_completion() {
         };
         let tools = code.js.as_ref().map(|js| bundle_tools(&b.name, js)).unwrap_or_default();
         k.stop(&id).await;
+        let js = code.js.clone();
         let module = PluginModule { id: id.clone(), bundle: b.clone(), tools, hooks: code.hooks, provider: code.provider, _code: code.js };
         match k.add(module) {
             Ok(()) => match k.start(&id).await {
@@ -305,7 +320,7 @@ async fn reload_to_completion() {
             Err(e) => tracing::warn!("plugin_add_failed name={} error={}", b.name, e),
         }
         f.code = code.info.clone();
-        keep.insert(b.name.clone(), Loaded { root: b.root.clone(), fingerprint: b.fingerprint, code: code.info });
+        keep.insert(b.name.clone(), Loaded { root: b.root.clone(), fingerprint: b.fingerprint, code: code.info, js });
     }
     // What is left ran before and is now gone, disabled or broken.
     for name in loaded.keys() {
@@ -378,7 +393,8 @@ pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
     json!({
         "name": b.name, "version": b.version, "description": b.description, "path": b.root.display().to_string(),
         "enabled": f.enabled, "state": state, "errors": errors, "warnings": warnings, "skills": skills, "mcp_servers": servers, "tools": tools,
-        "permissions": permissions, "has_code": b.code.is_some(),
+        "permissions": permissions, "has_code": b.code.is_some(), "api": b.api,
+        "contributes": {"commands": b.contributes.commands.len(), "panels": b.contributes.panels.len(), "settings": b.contributes.settings.is_some()},
     })
 }
 

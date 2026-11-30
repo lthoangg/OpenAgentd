@@ -2,6 +2,20 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## The `ollama` provider is gone; `local` is a generic OpenAI-compatible server (v3.64.0)
+
+- **Provider id.** `local` replaces `ollama` in `provider_catalog.json`. It
+  speaks OpenAI chat completions, so it serves Ollama, LM Studio, Unsloth
+  Studio, llama.cpp, vLLM and any other server with the same shape. The
+  `OLLAMA_BASE_URL` / `OLLAMA_API_KEY` variables are gone; the provider reads
+  `LOCALAI_BASE_URL` and `LOCALAI_API_KEY` (both stored in
+  `credentials.yaml`, or the environment). There is no `/api/tags` discovery:
+  models come from `GET {LOCALAI_BASE_URL}/models`.
+- **Required setting.** `LOCALAI_BASE_URL` is mandatory; with it unset the
+  provider is not configured, is not probed, and sends fail with "LocalAI
+  needs the base URL of your local server…". Model strings `ollama:<model>`
+  do not resolve any more.
+
 ## `grep` shows lines around a match and says when it was cut (v3.63.0)
 
 - **Tool.** `grep` takes `context` (integer, 0 to 50, default 0). With it,

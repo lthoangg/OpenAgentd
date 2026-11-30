@@ -129,7 +129,8 @@ fn render_single_files(files: &[SingleFile]) -> Vec<Line> {
     }
     let width = files.iter().map(|f| exact(&f.file).chars().count()).max().unwrap_or(0);
     let status = files.iter().map(|f| f.status.chars().count()).max().unwrap_or(0);
-    let mut out = vec![blank(), heading("Single-file plugins")];
+    let mut out = vec![blank(), heading("Single-file plugins (legacy)")];
+    out.push(vec![ind(4), sp(Tone::Dim, "Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>")]);
     for f in files {
         let tone = match f.status.as_str() {
             "loaded" => Tone::Good,
@@ -305,7 +306,8 @@ mod tests {
                 "  broken           0.1.0  enabled   failed    0 skills, 0 MCP servers, 0 tools",
                 "    ✗ start mcp: boom [2J",
                 "",
-                "  Single-file plugins",
+                "  Single-file plugins (legacy)",
+                "    Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>",
                 "    scrub.ts  loaded  hooks tool.after",
                 "    bad.ts    error",
                 "      ✗ bad.ts:1:5: Unexpected token",
@@ -337,7 +339,8 @@ mod tests {
                 "",
                 "  No plugin folders yet. Add one with: agentd plugin add <folder or git URL>",
                 "",
-                "  Single-file plugins",
+                "  Single-file plugins (legacy)",
+                "    Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>",
                 "    agy_auth.ts  loaded  provider agy",
                 "",
                 "  Not loaded",

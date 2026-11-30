@@ -43,8 +43,6 @@ describe('browser tool card', () => {
       [{ action: 'navigate', to: '/pricing' }, 'Go to /pricing'],
       [{ action: 'wait', text: 'Saved', gone: true }, 'Wait for "Saved" to go'],
       [{ action: 'scroll', to: 'bottom' }, 'Scroll to bottom'],
-      [{ action: 'chain' }, 'Chain'],
-      [{ action: 'chain', steps: [{ action: 'fill', ref: 'e1', value: 'x' }, { action: 'click', ref: 'e4' }] }, 'Fill e1 → Click e4'],
     ]
     for (const [args, label] of cases) {
       render(<ToolCall name="browser" args={JSON.stringify(args)} done result="Clicked <button>. Page is now /." />)
@@ -52,13 +50,6 @@ describe('browser tool card', () => {
       expect(screen.queryByRole('button', { name: 'Open in Browser' })).toBeNull()
       cleanup()
     }
-  })
-
-  it('shortens long chains in the header and keeps every step in its title', () => {
-    const steps = [{ action: 'fill', ref: 'e1' }, { action: 'fill', ref: 'e2' }, { action: 'click', ref: 'e4' }, { action: 'wait', text: 'Saved' }, { action: 'snapshot' }]
-    render(<ToolCall name="browser" args={JSON.stringify({ action: 'chain', steps })} />)
-    const node = header('browser: Fill e1 → Fill e2 → Click e4 → Wait for "Saved" → Page snapshot')
-    expect(node?.textContent).toContain('Fill e1 → Fill e2 → Click e4 +2 more')
   })
 
   it('offers Open in Browser once the page opened, and asks the shell for it', () => {
@@ -80,6 +71,8 @@ describe('browser tool card', () => {
 describe('browser tool targets', () => {
   it('reads open calls only', () => {
     expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: './designs/a.html' }))).toEqual({ kind: 'file', path: 'designs/a.html' })
+    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', device: 'Phone' }))).toEqual({ kind: 'file', path: 'a.html', device: 'phone' })
+    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', url: 'http://localhost:5173', device: 'watch' }))).toEqual({ kind: 'url', url: 'http://localhost:5173' })
     expect(previewTargetFromArgs(JSON.stringify({ action: 'logs', url: 'http://localhost:1' }))).toBeNull()
     expect(previewTargetFromArgs('{not json')).toBeNull()
     expect(isPreviewTarget({ kind: 'url', url: 'x' })).toBe(true)

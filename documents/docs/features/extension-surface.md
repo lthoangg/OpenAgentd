@@ -296,6 +296,33 @@ Four orthogonal ways to add capability.
     match directory name". Its siblings can load it by that bare name
     (`code-review` for `review-kit/code-review`) when no other skill has the name and no
     other plugin has the folder.
+  - **Lenient skill frontmatter** `[v3.64.0]` — a skill file written by
+    hand or by another tool still loads when its frontmatter has a leading
+    BOM, a closing `---` on the last line, or an unquoted value that
+    contains `: ` (such as `description: Deploy: build and ship`).
+    Settings → Skills marks such a skill with a warning so you can fix it;
+    creating or saving a skill there still requires valid YAML.
+  - **Plugins that add to the app** `[v3.64.0]` — a plugin folder can now
+    add a command to the command palette, a panel to the Review panel and a
+    settings page, declared in `plugin.json` under
+    `extensions["dev.openagentd"].contributes`. A command runs a function of
+    the plugin's code, which can show a notice, open the plugin's panel or
+    put text in the composer for you to send. A panel is the plugin's own
+    HTML page, sandboxed like an MCP app result: it cannot reach the app or
+    its API, and it can call only its own plugin's tools. Settings are
+    drawn as a form under Settings → Plugins; a secret is write-only and
+    only the plugin's code reads it. All of it follows Reload, with no
+    restart, on a phone too (the panel from the Review panel's +).
+  - **Plugin API version** `[v3.64.0]` — `plugin.json` names the plugin API
+    it is written for (`"api": 1`). A plugin that needs a newer API than the
+    running OpenAgentd is refused with a message saying so; a plugin that
+    names none loads as API 1 with a note to add it.
+  - **Single-file plugins are legacy** `[v3.64.0]` *(deprecated)* — they
+    still load, but only plugin folders can add commands, panels and
+    settings. `agentd plugin migrate <file>` turns one into a folder of the
+    same name, keeps its code unchanged, guesses the permissions it needs
+    from the code for you to check, and renames the old file so it no
+    longer loads.
 - **Slash commands** `[since v1.0]` — `.md` files with optional frontmatter,
   available globally or scoped to a coding workspace (`[v1.17.0]`). One nested
   namespace level is supported and displayed in the composer as colon syntax

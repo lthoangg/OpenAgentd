@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 
-import { frameCaption } from '@/components/Preview/devices'
+import { agentDevicePreset, frameCaption } from '@/components/Preview/devices'
+import { hiddenFrameStyle } from '@/components/Preview/PreviewKeepAlive'
+
+describe('agentDevicePreset', () => {
+  it('maps the size the agent asked for to the Browser tab preset', () => {
+    expect(agentDevicePreset('phone')?.id).toBe('mobile')
+    expect(agentDevicePreset('tablet')?.width).toBe(768)
+    expect(agentDevicePreset('desktop')?.width).toBe(1440)
+    expect(agentDevicePreset(undefined)).toBeNull()
+    expect(agentDevicePreset('watch')).toBeNull()
+  })
+
+  it('sizes the hidden frame the agent drives the same way', () => {
+    expect(hiddenFrameStyle('phone')).toMatchObject({ width: 390, height: 844, left: -389 })
+    expect(hiddenFrameStyle(undefined)).toMatchObject({ width: 1280, height: 800 })
+  })
+})
 
 describe('frameCaption', () => {
   it('says the page size and the scale it is drawn at', () => {

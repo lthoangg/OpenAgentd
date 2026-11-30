@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "release-notes",
+  "version": "1.0.0",
+  "description": "Drafts release notes: a palette command, a Review panel and a settings page.",
+  "extensions": {
+    "dev.openagentd": {
+      "api": 1,
+      "contributes": {
+        "commands": [
+          { "id": "draft", "title": "Draft release notes", "keywords": ["changelog", "release"], "run": "draftNotes" }
+        ],
+        "panels": [
+          { "id": "notes", "title": "Release notes", "icon": "scroll-text", "entry": "panels/notes.html" }
+        ],
+        "settings": {
+          "type": "object",
+          "properties": {
+            "repo": { "type": "string", "title": "Repository", "description": "owner/name on GitHub", "default": "acme/app" },
+            "style": { "type": "string", "title": "Style", "enum": ["short", "detailed"], "default": "short" },
+            "token": { "type": "string", "title": "GitHub token", "format": "secret" }
+          }
+        }
+      }
+    }
+  }
+}

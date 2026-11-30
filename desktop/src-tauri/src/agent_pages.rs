@@ -126,13 +126,19 @@ pub fn navigation_allowed(url: &tauri::Url) -> bool {
     matches!(url.scheme(), "http" | "https" | "about" | "data" | "blob")
 }
 
-/// The host page's address for a copy that frames `src`.
-fn host_path(src: &str) -> String {
-    let query: String = url::form_urlencoded::Serializer::new(String::new()).append_pair("src", src).finish();
+/// The host page's address for a copy that frames `src`, at the screen size
+/// the agent asked for (`device`: phone, tablet or desktop), if any.
+fn host_path(src: &str, device: Option<&str>) -> String {
+    let mut query = url::form_urlencoded::Serializer::new(String::new());
+    query.append_pair("src", src);
+    if let Some(d) = device.filter(|d| matches!(*d, "phone" | "tablet" | "desktop")) {
+        query.append_pair("device", d);
+    }
+    let query: String = query.finish();
     format!("{HOST_PAGE}?{query}")
 }
 
-/// What each open copy frames, by preview id.
+/// What each open copy loads (its host page's address, see [`host_path`]), by preview id.
 fn copies() -> &'static Mutex<HashMap<String, String>> {
     static COPIES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
     COPIES.get_or_init(Default::default)
@@ -207,7 +213,7 @@ async fn sync(app: &AppHandle, client: &reqwest::Client) {
         let Some(target) = row.agent_page.as_ref() else { continue };
         match open(client, base, token.as_deref(), &row.workspace, target).await {
             Ok(src) => {
-                next.insert(row.id.clone(), src);
+                next.insert(row.id.clone(), host_path(&src, target["device"].as_str()));
             }
             Err(e) => log::warn!("agent pages: could not open {}: {e:#}", row.id),
         }
@@ -265,7 +271,7 @@ fn apply(app: &AppHandle, next: &HashMap<String, String>) {
     }
     for (id, src) in &todo.navigate {
         if let Some(window) = app.get_webview_window(&label_of(id)) {
-            if let Ok(url) = window.url().and_then(|now| now.join(&format!("/{}", host_path(src))).map_err(|e| tauri::Error::Anyhow(e.into()))) {
+            if let Ok(url) = window.url().and_then(|now| now.join(&format!("/{src}")).map_err(|e| tauri::Error::Anyhow(e.into()))) {
                 let _ = window.navigate(url);
             }
         }
@@ -283,7 +289,7 @@ fn apply(app: &AppHandle, next: &HashMap<String, String>) {
 }
 
 fn build(app: &AppHandle, id: &str, src: &str) -> tauri::Result<()> {
-    let builder = WebviewWindowBuilder::new(app, label_of(id), WebviewUrl::App(host_path(src).into()))
+    let builder = WebviewWindowBuilder::new(app, label_of(id), WebviewUrl::App(src.into()))
         .title("OpenAgentd page")
         .inner_size(PAGE_SIZE.0, PAGE_SIZE.1)
         .position(0.0, 0.0)
@@ -406,7 +412,9 @@ mod tests {
 
     #[test]
     fn the_host_page_gets_the_address_encoded() {
-        assert_eq!(host_path("http://127.0.0.1:5/a?b=c&d"), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2Fa%3Fb%3Dc%26d");
+        assert_eq!(host_path("http://127.0.0.1:5/a?b=c&d", None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2Fa%3Fb%3Dc%26d");
+        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone");
+        assert_eq!(host_path("http://127.0.0.1:5/", Some("watch")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F");
     }
 
     #[test]

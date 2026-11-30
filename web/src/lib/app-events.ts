@@ -20,6 +20,8 @@ export const APP_EVENTS = {
   splitReviewPanel: 'oa:split-review-panel',
   splitReviewPanelDown: 'oa:split-review-panel-down',
   resetLayout: 'oa:reset-layout',
+  // Show the Review panel (a plugin's panel was asked for; the dock opens its tab).
+  openReviewPanel: 'oa:open-review-panel',
 } as const
 
 export type AppEvent = (typeof APP_EVENTS)[keyof typeof APP_EVENTS]

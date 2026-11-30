@@ -102,10 +102,8 @@ import {
   fileTabId,
   resolveFileTabInfo,
 } from './WorkspacePanel/dock-tabs'
-import {
-  type Axis,
-  type PaneId,
-} from './WorkspacePanel/dock-panes'
+import type { Axis, PaneId } from './WorkspacePanel/dock-panes'
+import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
 
 // Kept out of the startup bundle; prefetched while the app is idle.
 const SchedulerDockView = lazySurface(() => import('./SchedulerPanel/SchedulerDockView'), 'SchedulerDockView')
@@ -423,6 +421,7 @@ export function WorkspacePanel({
   // the goal open here everywhere. Each pane's menu opens in that pane. The
   // pane's splits are in its ⋯ menu (desktop), not here.
   const openIds = new Set(visibleTabs.map((tab) => tab.id))
+  const pluginDock = usePluginDockPanels(Boolean(workspace), openTab)
   const openItemsFor = (pane: PaneId) => dockOpenItems(os, {
     onOpenGit: noGit ? undefined : () => openGitTab(pane),
     onOpenGoal: openGoal && hasGoal ? () => openGoal(pane) : undefined,
@@ -433,6 +432,7 @@ export function WorkspacePanel({
     onOpenTerminal: () => openTerminal(pane),
     onOpenPreview: canPreview ? () => openNewPreview(pane) : undefined,
     onOpenFile: openQuickOpen,
+    pluginPanels: pluginDock.items(pane),
   }, openIds, { review: changedFiles.length }, { toolsFirst: noGit })
 
   // A phone's "+" is in the page's navigation bar, for the pane in focus.
@@ -553,6 +553,8 @@ export function WorkspacePanel({
         return <CommitTabView key={tab.id} workspace={workspace} commit={tab.commit} />
       case 'attachment':
         return <AttachmentTabView key={tab.id} item={tab.item} />
+      case 'plugin':
+        return pluginDock.view(tab)
       case 'terminal':
         // Mounted only while on show in an open dock: the session lives in
         // the terminal store, and a detached terminal can be closed by the

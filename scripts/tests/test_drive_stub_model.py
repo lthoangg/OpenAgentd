@@ -213,8 +213,6 @@ def test_a_title_request_is_answered_with_the_prompt_it_quotes(server: str, prot
     assert text == "Fix the login bug"
 
 
-def test_model_lists_name_the_stub_for_both_providers(server: str) -> None:
-    with urllib.request.urlopen(server + "/api/tags", timeout=10) as response:  # Ollama's list
-        assert json.loads(response.read())["models"][0]["name"] == "stub"
+def test_model_lists_name_the_stub(server: str) -> None:
     with urllib.request.urlopen(server + "/v1/models", timeout=10) as response:  # OpenAI's and Anthropic's
         assert json.loads(response.read())["data"][0]["id"] == "stub"

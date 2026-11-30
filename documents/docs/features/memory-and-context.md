@@ -54,7 +54,9 @@ OpenAgentd carries context across sessions via rolling-window summarization.
   after a turn and its context has reached a set share of the trigger
   (default 70%). This uses the provider's prompt cache while it is still
   warm, so the next message starts from a short context. It sends no
-  notification and skips subagent sessions `[v3.12.0]`. Sessions a scheduled
+  notification `[v3.12.0]`. Subagents compact too, both at the trigger and
+  when idle, and keep their task from the lead word for word; an idle
+  compaction sends the lead no extra report `[v3.64.0]`. Sessions a scheduled
   task owns compact too, after its runs and after yours `[v3.24.0]`.
   It also runs after a turn that took longer than 30 minutes, which used to
   unload the session and drop the countdown as soon as it ended `[v3.24.0]`.

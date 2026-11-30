@@ -15,6 +15,7 @@
 mod add;
 mod check;
 mod list;
+mod migrate;
 mod prompt;
 mod reload;
 mod remove;
@@ -38,6 +39,7 @@ pub fn plugin(cmd: &PluginCmd) -> Result<ExitCode> {
         PluginCmd::Disable(a) => toggle::toggle(a, false),
         PluginCmd::List => list::list(),
         PluginCmd::Check(a) => check::check(a),
+        PluginCmd::Migrate(a) => migrate::migrate(a),
     }
 }
 
@@ -112,7 +114,7 @@ mod testing {
             "version": "1.2.3",
             "description": "Demo\u{1b}[31m plugin\nwith two lines",
             "mystery": true,
-            "extensions": {"dev.openagentd": {"permissions": {
+            "extensions": {"dev.openagentd": {"api": 1, "permissions": {
                 "net": ["api.example.com", "*.example.org"], "listen": true, "fs": [SHARED], "subprocess": ["git"], "env": ["HOME", "TOKEN"]
             }}}
         });

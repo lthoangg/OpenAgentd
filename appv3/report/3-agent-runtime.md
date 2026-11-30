@@ -294,7 +294,7 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
     below `<workspace>/.agents/plans/`, with every Add, Update, Delete and
     Move path resolved through symlinks first, so plan files themselves stay
     with the `plan` tool (`tools/src/patch.rs` `plan_mode_refusal`);
-    `browser` refuses `click`, `fill` and `press`, in a `chain` too
+    `browser` refuses `click`, `fill` and `press`
     (`tools/browser_args.rs`). A `plan` save in Plan mode names the plan's
     attachments folder (its path without `.md`).
   - **Compaction.** Compaction inserts a pinned, hidden `note` row

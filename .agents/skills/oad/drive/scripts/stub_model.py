@@ -6,8 +6,8 @@ backend uses, so a journey costs nothing and gets the same answer every run.
 
 | Path                     | Protocol                 | Reached through                         |
 |--------------------------|--------------------------|-----------------------------------------|
-| `/v1/chat/completions`   | OpenAI Chat Completions  | `ollama:stub` (`OLLAMA_BASE_URL`)       |
-| `/v1/responses`          | OpenAI Responses         | `ollama:stub` with `responses_api: true`|
+| `/v1/chat/completions`   | OpenAI Chat Completions  | `local:stub` (`LOCALAI_BASE_URL`)       |
+| `/v1/responses`          | OpenAI Responses         | `local:stub` with `responses_api: true`|
 | `/v1/messages`           | Anthropic Messages       | `anthropic:stub` (`ANTHROPIC_BASE_URL`) |
 
 What it answers is the same in every protocol, decided by the request's last

@@ -46,11 +46,15 @@ directories).
   "description": "Draft release notes from merged PRs",
   "extensions": {
     "dev.openagentd": {
+      "api": 1,
       "permissions": { "net": ["api.github.com"], "env": ["GITHUB_TOKEN"] }
     }
   }
 }
 ```
+
+`api` is the plugin API the plugin is written for; always write `1`. A plugin
+asking for a newer API than this OpenAgentd has is refused with a message.
 
 The code in `dev.openagentd/` is sandboxed: without permissions it reads its
 own folder, reads and writes its data folder, and nothing else. Grant only what
@@ -93,6 +97,38 @@ permission rules.
 The code runs in QuickJS (ES2023), not Node.js: no npm packages and no `Intl`.
 `toLocaleString` ignores its locale and options, so format numbers and dates by
 hand.
+
+### Adding to the app: commands, a panel, settings
+
+Declare them in `plugin.json`, next to `permissions`:
+
+```json
+"contributes": {
+  "commands": [{ "id": "draft", "title": "Draft release notes", "keywords": ["changelog"], "run": "draftNotes" }],
+  "panels": [{ "id": "notes", "title": "Release notes", "icon": "scroll-text", "entry": "panels/notes.html",
+               "csp": { "connectDomains": ["https://api.github.com"] } }],
+  "settings": { "type": "object", "properties": {
+    "repo": { "type": "string", "title": "Repository", "default": "acme/app" },
+    "token": { "type": "string", "title": "GitHub token", "format": "secret" } } }
+}
+```
+
+- A **command** shows in the command palette; `run` names a function of the
+  code's `commands` export: `commands: { draftNotes(ctx) { … } }`. `ctx` has
+  `settings`, `workspace`, `toast(text)`, `openPanel(id)` and
+  `composeMessage(text)` (it fills the composer; the user sends it).
+- A **panel** is a tab in the Review panel showing `dev.openagentd/<entry>`
+  in a sandboxed frame. It speaks the MCP Apps protocol (`ui/initialize`, then
+  `tools/call`) and reaches only this plugin's tools. `csp` lists the https
+  origins it may fetch from (`connectDomains`) or load files from
+  (`resourceDomains`).
+- **Settings** are a form under Settings → Plugins: string (with `enum` or
+  `"format": "secret"`), number, integer or boolean properties. The code reads
+  them with `settings()` from `"openagentd"`. Secrets are never shown back.
+
+A complete example is the `release-notes` plugin in the OpenAgentd repository
+(`appv3/crates/plugins/tests/fixtures/release-notes`). Only plugin folders can
+add these; `agentd plugin migrate <file>` turns a single-file plugin into one.
 
 ### Installing, checking, removing
 

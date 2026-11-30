@@ -112,14 +112,14 @@ export function formatModelPriceTooltip(cost?: ModelCostInfo): string | null {
   return lines.join(' · ')
 }
 
-/** Daemon-style providers expose an optional base URL so users can point
- *  at a proxy running on another host. Each entry names the env var the
- *  backend reads (and persists via the Save endpoint) plus a placeholder
- *  showing the default the daemon would normally listen on. */
+/** Daemon-style providers expose a base URL the backend reads (and persists
+ *  via the Save endpoint). Each entry names the env var and a placeholder
+ *  with the address this class of server usually listens on. `local` has no
+ *  default: its base URL is required. */
 export const DAEMON_BASE_URL: Record<string, { var: string; placeholder: string }> = {
   router9: { var: 'ROUTER9_BASE_URL', placeholder: 'http://localhost:20128/v1' },
   cliproxy: { var: 'CLIPROXY_BASE_URL', placeholder: 'http://localhost:8317/v1' },
-  ollama: { var: 'OLLAMA_BASE_URL', placeholder: 'http://localhost:11434/v1' },
+  local: { var: 'LOCALAI_BASE_URL', placeholder: 'http://localhost:11434/v1' },
 }
 
 export function eventLabel(event: OAuthLoginEvent): string {

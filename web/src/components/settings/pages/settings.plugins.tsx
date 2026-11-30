@@ -35,6 +35,7 @@ import { Switch } from '@/components/ui/switch'
 import { TERMS } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
 import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
 import { commandLine } from '@/utils/command-line'
 import { errorMessage } from '@/utils/errors'
@@ -47,6 +48,7 @@ const CODE_IN_CARD = 'rounded-xs bg-(--bg-key) px-1 py-0.5 font-mono text-meta t
 const MONO = 'font-mono text-meta text-(--color-text) [overflow-wrap:anywhere]'
 
 const ADD_BUNDLE_COMMAND = 'agentd plugin add <git-url or folder>'
+const MIGRATE_COMMAND = 'agentd plugin migrate <file>'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -77,6 +79,7 @@ function PluginRow({ plugin }: { plugin: PluginStatus }) {
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="min-w-0 truncate font-mono text-xs font-semibold text-(--color-text)">{plugin.file}</span>
         <Chip tone={failed ? 'error' : 'success'}>{failed ? "Couldn't load" : 'Loaded'}</Chip>
+        <Chip tone="neutral" title={`A single-file plugin cannot add commands, panels or settings. Move it to a folder with: ${MIGRATE_COMMAND}`}>Legacy</Chip>
       </div>
       {(plugin.provider || plugin.hooks.length > 0) && (
         <p className={cn('flex flex-wrap gap-x-3 gap-y-0.5', TEXT.hint)}>
@@ -119,10 +122,14 @@ const BUNDLE_STATE: Record<PluginBundleState, { label: string; tone: ChipTone }>
 
 /** What a bundle adds, in words ("2 skills · 1 connector · 1 tool"). */
 function bundleContents(bundle: PluginBundle): string {
+  const ui = bundle.contributes
   return [
     bundle.skills.length > 0 ? plural(bundle.skills.length, 'skill') : null,
     bundle.mcp_servers.length > 0 ? plural(bundle.mcp_servers.length, 'connector') : null,
     bundle.tools.length > 0 ? plural(bundle.tools.length, 'tool') : null,
+    ui && ui.commands > 0 ? plural(ui.commands, 'command') : null,
+    ui && ui.panels > 0 ? plural(ui.panels, 'panel') : null,
+    ui?.settings ? 'settings' : null,
   ].filter(Boolean).join(' · ')
 }
 
@@ -245,6 +252,11 @@ function BundleDetails({ bundle, id }: { bundle: PluginBundle; id: string }) {
           )}
         </Detail>
         <Detail label="Permissions"><Permissions bundle={bundle} /></Detail>
+        {bundle.contributes?.settings && (
+          <Detail label="Settings">
+            {bundle.enabled ? <PluginSettingsForm plugin={bundle.name} /> : <None>Turn the plugin on to change its settings.</None>}
+          </Detail>
+        )}
         {bundle.warnings.length > 0 && (
           <Detail label={counted('Warnings', bundle.warnings.length)}>
             <ul className="space-y-1">
@@ -477,7 +489,8 @@ export function PluginsSettingsPage() {
                 <>
                   TypeScript and JavaScript plugins from{' '}
                   {dir ? <code className={CODE}><PathText path={dir} /></code> : 'the plugin folder'}. Restart OpenAgentd to load new or
-                  changed plugins.
+                  changed plugins. Only plugin folders can add commands, panels and settings: move one with{' '}
+                  <code className={CODE}>{MIGRATE_COMMAND}</code>.
                 </>
               }
               actions={<span className={cn('tabular-nums', TEXT.hint)}>{countLine(plugins.length, 'plugin', failedPlugins)}</span>}

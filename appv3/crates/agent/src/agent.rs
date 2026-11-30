@@ -434,6 +434,14 @@ impl Agent {
             };
 
             // ── _finish_model_iteration ──
+            // A name the model meant plainly (`bash` for `shell`) becomes that
+            // tool's before history, mode checks, hooks or plugins see it.
+            for tc in assistant.tool_calls.iter_mut().flatten() {
+                if let Some(to) = appv3_tools::resolve_tool_alias(&run_tools, &tc.function.name, &tc.function.arguments) {
+                    tracing::info!("tool_alias_resolved agent={} from={} to={} id={}", self.name, tc.function.name, to, tc.id);
+                    tc.function.name = to;
+                }
+            }
             let tc_list = assistant.tool_calls.clone().unwrap_or_default();
             let effective = state.meta_str("effective_model");
             tracing::info!(
@@ -584,8 +592,8 @@ impl Agent {
             // In a turn nobody is watching, `ask_user` refuses and a
             // submitting `plan` only saves, so they run with the others.
             let unattended = state.metadata.lock().unwrap().get(UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false);
-            // `browser` calls on a site the user has not allowed yet open a
-            // card, so they pause like a change to confirm. Decided here,
+            // `browser` calls on a site the user has not allowed yet, and
+            // handoffs, open a card, so they pause like a change to confirm. Decided here,
             // before anything runs, and told to the tool, which refuses
             // rather than pause in a call this loop did not plan for.
             let site_asks: std::collections::HashSet<String> = if unattended {
@@ -594,7 +602,10 @@ impl Agent {
                 tc_list
                     .iter()
                     .filter(|tc| tc.function.name == crate::tools::browser::BROWSER_TOOL)
-                    .filter(|tc| crate::tools::browser_site::asks_for_site(&tc.function.arguments, base_ctx.session_id.as_deref(), base_ctx.workspace.as_deref()))
+                    .filter(|tc| {
+                        crate::browser_handoff::is_handoff(&tc.function.arguments)
+                            || crate::tools::browser_site::asks_for_site(&tc.function.arguments, base_ctx.session_id.as_deref(), base_ctx.workspace.as_deref())
+                    })
                     .map(|tc| tc.id.clone())
                     .collect()
             };

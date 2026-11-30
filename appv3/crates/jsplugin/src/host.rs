@@ -338,6 +338,8 @@ fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
             std::fs::create_dir_all(path).map(|_| Value::Null).map_err(|e| NativeError::error(e.to_string()))
         }
         "bundle" => Ok(st.policy.as_ref().map(Policy::bundle_info).unwrap_or(Value::Null)),
+        // Only a bundle has settings; its own, by the name the host loaded it under.
+        "settings" => Ok(if st.policy.is_some() { sandbox::settings_of(&st.plugin) } else { Value::Null }),
         "pyJsonDumps" => Ok(json!(appv3_core::pyjson::dumps(arg.get("value").unwrap_or(&Value::Null)))),
         "reCompile" => st.regexes.borrow_mut().compile(s(&arg, "pattern"), s(&arg, "flags")).map_err(|e| NativeError::new("SyntaxError", e)),
         "parseIso" => Ok(parse_iso_ts(arg.get("text").and_then(|x| x.as_str())).map(|t| json!(t)).unwrap_or(Value::Null)),

@@ -32,7 +32,7 @@ agnostic by design.
 | OpenAI Codex (OAuth) | `codex:gpt-5.5` | `agentd auth codex` |
 | Router9 (local) | `router9:cc/claude-sonnet-4-5` | `ROUTER9_API_KEY` (optional) |
 | CLIProxyAPI (local) | `cliproxy:gemini-2.5-pro` | `CLIPROXY_API_KEY` (optional) |
-| Ollama (local + cloud) | `ollama:llama3.2` · `ollama:kimi-k2.6-cloud` | none (cloud: `ollama signin`) |
+| Local (OpenAI-compatible) | `local:llama3.2` · `local:qwen2.5-coder-32b` | `LOCALAI_BASE_URL` (required), `LOCALAI_API_KEY` (optional) `[v3.64.0]` |
 
 - **Connect a model from the first screen** `[v3.31.0]` — until a message
   could run (the lead agent has no model yet, or its provider is not
@@ -41,14 +41,23 @@ agnostic by design.
   OpenAI, Gemini, OpenRouter, ChatGPT and GitHub Copilot. Pasting a key and
   choosing **Connect** checks the key and saves it in one step, and
   subscriptions sign in through the usual dialog. A provider that already
-  works (a saved key, a key exported in the server's environment, or a running
-  Ollama) is offered with a one-click **Use**. **More providers…** opens
+  works (a saved key, a key exported in the server's environment, or a
+  local server answering at its set base URL) is offered with a one-click
+  **Use**. **More providers…** opens
   Settings → Models. Open sessions keep the banner, which now follows the
   same rule, so it no longer hides while sends would fail and no longer shows
-  for a working Ollama setup. Since `[v3.62.0]`, when the agent's model
-  runs on this computer and its app is not running, the card says to start
-  it and has **Check again**; before, it only went away after leaving the
+  for a working local server. Since `[v3.62.0]`, when the agent's model
+  runs on this computer and its server is not answering, the card says so
+  and has **Check again**; before, it only went away after leaving the
   window and coming back.
+- **Local servers are one OpenAI-compatible provider** `[v3.64.0]` — the
+  `ollama` provider is gone. `local` speaks the OpenAI chat completions API and
+  serves Ollama, LM Studio, Unsloth Studio, llama.cpp, vLLM and similar: set
+  `LOCALAI_BASE_URL` (Settings → Models, or the environment) and, when the
+  server asks for one, `LOCALAI_API_KEY`. The base URL is required — nothing
+  is assumed and the server is not probed until it is set. Models come from
+  `GET {LOCALAI_BASE_URL}/models`. `OLLAMA_BASE_URL` and `ollama:<model>` no
+  longer exist.
 - **A saved key is enough to chat** `[v3.31.0]` — when the first provider
   gets a credential (Settings → Models, the setup card, or `POST
   /api/settings/providers/{id}/credentials`), agents that have no model yet
@@ -68,7 +77,7 @@ agnostic by design.
   Cloudflare Unified Billing, so the account needs credits for them. The
   model list has the account's Workers AI text models plus the third-party
   models models.dev lists for AI Gateway, keeping only models that can call
-  tools `[v3.63.1]`: Cloudflare's function-calling mark decides for Workers
+  tools : Cloudflare's function-calling mark decides for Workers
   AI, so typed extractors (Clairic, Clef), Llama Guard and chat-only models
   are left out. The Settings card asks for two
   values, the Account ID and an API token, and under each says where to get

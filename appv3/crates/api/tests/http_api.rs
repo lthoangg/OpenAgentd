@@ -30,7 +30,7 @@ fn setup_env(root: &std::path::Path, mock: SocketAddr) {
     std::env::set_var("OPENAGENTD_ENV", "production");
     std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    std::env::set_var("OLLAMA_BASE_URL", format!("http://{mock}/v1"));
+    std::env::set_var("LOCALAI_BASE_URL", format!("http://{mock}/v1"));
     for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL"] {
         std::env::remove_var(k);
     }
@@ -174,32 +174,45 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::CREATED, "{v}");
     let (st, _) = c.json("GET", "/api/skills/my-skill", None).await;
     assert_eq!(st, StatusCode::OK);
+    // A hand-written file with an unquoted `: ` lists as valid, with its
+    // description and a lint note, since the agent reads it…
+    let unquoted = "---\nname: my-skill\ndescription: Ship it safely: checks, push\n---\nbody\n";
+    std::fs::write(v["path"].as_str().unwrap(), unquoted).unwrap();
+    let (_, list) = c.json("GET", "/api/skills", None).await;
+    let row = list["skills"].as_array().unwrap().iter().find(|s| s["name"] == "my-skill").cloned().unwrap();
+    assert_eq!((&row["valid"], &row["description"], &row["error"]), (&json!(true), &json!("Ship it safely: checks, push"), &Value::Null), "{row}");
+    assert!(row["warning"].as_str().is_some_and(|w| w.contains("quote")), "{row}");
+    let (_, detail) = c.json("GET", "/api/skills/my-skill", None).await;
+    assert!(detail["warning"].as_str().is_some(), "{detail}");
+    // …but saving one still requires standard YAML.
+    let (st, v) = c.json("PUT", "/api/skills/my-skill", Some(json!({"name": "my-skill", "content": unquoted}))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     let (st, _) = c.json("DELETE", "/api/skills/my-skill", None).await;
     assert_eq!(st, StatusCode::OK);
 
     // ── chat turn through the mock provider ──────────────────────────────
-    let (st, _) = c.json("POST", "/api/settings/default-model", Some(json!({"provider_model": "ollama:mock-1"}))).await;
+    let (st, _) = c.json("POST", "/api/settings/default-model", Some(json!({"provider_model": "local:mock-1"}))).await;
     assert_eq!(st, StatusCode::OK);
-    let (st, _) = c.json("PUT", "/api/settings/title-generation", Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0}))).await;
+    let (st, _) = c.json("PUT", "/api/settings/title-generation", Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0}))).await;
     assert_eq!(st, StatusCode::OK);
 
     // ── retitle after compaction (v3 only) ───────────────────────────────
     let titles = "/api/settings/title-generation";
     let (_, v) = c.json("GET", titles, None).await;
     assert_eq!(v["update_after_compaction"], json!(false));
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": true}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": true}))).await;
     assert_eq!((st, v["update_after_compaction"].clone()), (StatusCode::OK, json!(true)));
     // An older client omits the key and keeps the stored value.
-    let (_, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0}))).await;
+    let (_, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0}))).await;
     assert_eq!(v["update_after_compaction"], json!(true));
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": false}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0, "update_after_compaction": false}))).await;
     assert_eq!((st, v["update_after_compaction"].clone()), (StatusCode::OK, json!(false)));
     // Nothing waits for a title any more: an older client's wait is accepted
     // and ignored, and the settings no longer name it.
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1", "wait_timeout_seconds": 7}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 7}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(v.get("wait_timeout_seconds").is_none(), "{v}");
-    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "ollama:mock-1"}))).await;
+    let (st, v) = c.json("PUT", titles, Some(json!({"enabled": false, "model": "local:mock-1"}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     let (_, v) = c.json("GET", titles, None).await;
     assert!(v.get("wait_timeout_seconds").is_none(), "{v}");
@@ -565,6 +578,7 @@ async fn http_api_end_to_end() {
     background_commands_flow(&c, &pool).await;
     confirm_change_flow(&c, &pool, &ws).await;
     site_access_flow(&c, &pool, &ws).await;
+    browser_handoff_flow(&c, &pool, &ws).await;
     workspace_isolation_flow(&c, &pool, &ws, &root.path().join("other-ws")).await;
     worktree_tree_flow(&c, root.path()).await;
     side_question_flow(&c, &pool, &sid).await;
@@ -1102,6 +1116,43 @@ async fn site_preview_routes(c: &Client, root: &std::path::Path) {
     let (st, _) = c.json("POST", &format!("/api/preview/{id}/console"), Some(json!({"entries": [{"level": "error", "message": "boom", "url": "/cart", "ts": 1}]}))).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
     assert_eq!(entry.console_error_count(), 1);
+
+    // Two app windows load the page: one drives it, and only that one gets commands.
+    let driver = format!("/api/preview/{id}/driver");
+    let (st, _) = c.json("POST", &driver, Some(json!({"driver": "hidden-1"}))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "the app that named no driver polled a moment ago");
+    entry.agent.release("unnamed");
+    let (st, _) = c.json("POST", &driver, Some(json!({"driver": "hidden-1"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let (st, v) = c.json("POST", &driver, Some(json!({"driver": "hidden-2"}))).await;
+    assert_eq!((st, v["url"].as_str()), (StatusCode::CONFLICT, Some("https://other.example/landing")), "{v}");
+    let (st, _) = c.json("GET", &format!("{agent}?driver=hidden-2"), None).await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    let (st, _) = c.json("GET", &agent, None).await;
+    assert_eq!(st, StatusCode::CONFLICT, "an app that names no driver is one more page out of sight");
+    // A page that does not drive does not say where the agent's page is.
+    let (st, _) = c.json("POST", &page, Some(json!({"url": "https://shop.example/elsewhere", "driver": "hidden-2"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert_eq!(entry.page_url().as_deref(), Some("https://other.example/landing"));
+    // The tab the user sees takes over; the copy's waiting poll ends.
+    let poll = format!("{agent}?driver=hidden-1");
+    let (waiting, shown) = tokio::join!(c.json("GET", &poll, None), async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        c.json("POST", &driver, Some(json!({"driver": "tab-1", "shown": true}))).await
+    });
+    assert_eq!((waiting.0, shown.0), (StatusCode::CONFLICT, StatusCode::NO_CONTENT));
+    let (st, _) = c.json("POST", &page, Some(json!({"url": "https://shop.example/tab", "driver": "tab-1"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert_eq!(entry.page_url().as_deref(), Some("https://shop.example/tab"));
+    // It closes: the copy drives again.
+    let (st, _) = c.json("DELETE", &format!("{driver}?driver=tab-1"), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let (st, _) = c.json("POST", &driver, Some(json!({"driver": "hidden-1"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    for bad in [json!({"driver": ""}), json!({"driver": "a b"}), json!({"shown": true}), json!({"driver": "x", "extra": 1})] {
+        let (st, v) = c.json("POST", &driver, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
 
     // Only a site's page is driven through the API: a local preview's page polls its own listener.
     let (_, local) = c.json("POST", "/api/preview", Some(json!({"workspace": ws, "path": "designs/landing.html"}))).await;
@@ -1972,6 +2023,43 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     assert_eq!(st, StatusCode::CONFLICT);
     wait_idle(&csid).await;
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{csid}"), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+}
+
+/// A browser handoff: the card offers the page to open, and the agent reads
+/// only whether the user did the step and their note, never what they typed
+/// on the page.
+async fn browser_handoff_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::Path) {
+    use appv3_agent::browser_handoff;
+    let sid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() }).await.unwrap().id);
+    let open = |call: &'static str| {
+        let sid = sid.clone();
+        async move {
+            let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "browser", "arguments": r#"{"action":"handoff","text":"Sign in"}"#}}]);
+            appv3_db::save_message(pool, &sid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
+            let payload = browser_handoff::payload("Sign in", "the Browser tab", Some(json!({"kind": "file", "path": "login.html"})));
+            let q = appv3_db::create_pending_question_with(pool, &sid, call, "browser", &payload).await.unwrap();
+            appv3_db::codec::api_uuid(&q.id)
+        }
+    };
+    let qid = open("call-handoff-1").await;
+    let (_, v) = c.json("GET", &format!("/api/agent/{sid}/question"), None).await;
+    assert_eq!(v["question"]["kind"], json!("browser_handoff"), "{v}");
+    assert_eq!(v["question"]["page"], json!({"kind": "file", "path": "login.html"}), "{v}");
+    let uri = format!("/api/agent/{sid}/question/{qid}/answer");
+    let (st, v) = c.json("POST", &uri, Some(json!({"answers": [["Done"]]}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(tool_result(pool, &sid, "call-handoff-1").await, browser_handoff::result_text(&browser_handoff::Decision::Done));
+    let (st, _) = c.json("POST", &uri, Some(json!({"answers": [["Done"]]}))).await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    wait_idle(&sid).await;
+
+    let qid = open("call-handoff-2").await;
+    let (st, v) = c.json("POST", &format!("/api/agent/{sid}/question/{qid}/answer"), Some(json!({"answers": [["No account there"]]}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(tool_result(pool, &sid, "call-handoff-2").await, browser_handoff::result_text(&browser_handoff::Decision::Note("No account there".into())));
+    wait_idle(&sid).await;
+    let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 }
 

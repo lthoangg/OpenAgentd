@@ -2,7 +2,7 @@
  * Asking the chat shell to open a preview tab from anywhere (the `browser`
  * tool card), and reading the tool call's target.
  */
-import type { PreviewTarget } from '@/api/preview'
+import type { AgentDevice, PreviewTarget } from '@/api/preview'
 import { canonicalToolName } from '@/utils/tool-names'
 
 export const BROWSER_TOOL = 'browser'
@@ -35,8 +35,10 @@ export function previewTargetFromArgs(args: string | undefined): PreviewTarget |
   if (typeof parsed !== 'object' || parsed === null) return null
   const a = parsed as Record<string, unknown>
   if (a.action !== 'open') return null
-  if (typeof a.url === 'string' && a.url.trim()) return { kind: 'url', url: a.url.trim() }
-  if (typeof a.path === 'string' && a.path.trim()) return { kind: 'file', path: a.path.trim().replace(/^\.\//, '') }
+  const device = typeof a.device === 'string' ? a.device.trim().toLowerCase() : ''
+  const sized: { device?: AgentDevice } = device === 'phone' || device === 'tablet' || device === 'desktop' ? { device } : {}
+  if (typeof a.url === 'string' && a.url.trim()) return { kind: 'url', url: a.url.trim(), ...sized }
+  if (typeof a.path === 'string' && a.path.trim()) return { kind: 'file', path: a.path.trim().replace(/^\.\//, ''), ...sized }
   return null
 }
 

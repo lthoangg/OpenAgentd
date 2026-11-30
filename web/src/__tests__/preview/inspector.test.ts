@@ -356,6 +356,20 @@ describe('preview inspector — agent commands', () => {
     expect(await run({ action: 'dance' })).toMatchObject({ ok: false, error: 'Unknown action dance.' })
   })
 
+  it('says which document a snapshot came from, and refuses a ref from another one', async () => {
+    const shot = (await run({ action: 'snapshot' })) as unknown as { ok: boolean; result: { doc: string; at: string } }
+    expect(shot.ok).toBe(true)
+    expect(shot.result.doc).toMatch(/\S+/)
+    // The same document: the ref is this snapshot's.
+    expect(await run({ action: 'inspect', ref: 'e1', doc: shot.result.doc, from: shot.result.at })).toMatchObject({ ok: true })
+    // A snapshot of another document (the page navigated, or another copy answered).
+    const other = await run({ action: 'click', ref: 'e1', doc: 'another-document', from: '/apps' })
+    expect(other.ok).toBe(false)
+    expect(String(other.error)).toContain('Ref e1 is from the snapshot of /apps, but the page is now ')
+    // (The server adds the page as it is now to an error that says this.)
+    expect(String(other.error)).toContain('another document; take a new snapshot.')
+  })
+
   it('shows a labeled cursor on the acted-on element and fades it when idle', async () => {
     await run({ action: 'snapshot' })
     // Reading the page alone does not bring the cursor up.
@@ -380,6 +394,49 @@ describe('preview inspector — agent commands', () => {
     const inspected = await run({ action: 'inspect', selector: 'button.cta' })
     expect(inspected.result?.element?.selector).toBe('#f > button')
     expect(String(inspected.result?.element?.outerHTML)).toContain('Start free')
+  })
+
+  it('answers a snapshot for another path with an error, and waits for the page to settle when asked', async () => {
+    const path = frame.location.pathname
+    expect(await run({ action: 'snapshot', path: '/elsewhere' })).toMatchObject({ ok: false, error: `The page is at ${path}, not /elsewhere yet.` })
+    expect(await run({ action: 'snapshot', width: 390 })).toMatchObject({ ok: false, error: 'The page is 1024px wide, not 390px yet.' })
+    setTimeout(() => { frame.document.body.insertAdjacentHTML('beforeend', '<button>Late</button>') }, 100)
+    const settled = await run({ action: 'snapshot', settle: true, path })
+    expect(settled.result?.text).toContain('button "Late"')
+  })
+
+  it('shows a handoff on the page and the field it means until the agent acts again', async () => {
+    await run({ action: 'snapshot' })
+    const shown = await run({ action: 'handoff', text: 'Type your email.', ref: 'e1' })
+    expect(shown.result?.text).toMatch(/^Showing the user what to do at <input> "Email"\./)
+    const root = (frame.document.querySelector('openagentd-overlay') as HTMLElement).shadowRoot as ShadowRoot
+    const bar = root.querySelector('.handoff') as HTMLElement
+    expect(bar.style.display).toBe('block')
+    expect(bar.textContent).toBe('The agent needs you: Type your email. Press Done in the chat when you have finished.')
+    expect((root.querySelector('.handoff-box') as HTMLElement).style.display).toBe('block')
+    expect(frame.document.activeElement?.id).toBe('email')
+    // The overlay is not part of the page the agent reads.
+    expect((await run({ action: 'snapshot' })).result?.text).not.toContain('The agent needs you')
+    expect(bar.style.display).toBe('none')
+    expect((root.querySelector('.handoff-box') as HTMLElement).style.display).toBe('none')
+    // Answering the card takes it down too.
+    await run({ action: 'handoff', text: 'Again.' })
+    expect(bar.style.display).toBe('block')
+    expect((await run({ action: 'handoff_end' })).ok).toBe(true)
+    expect(bar.style.display).toBe('none')
+  })
+
+  it('never shows what the user typed in a password, one-time code or card field', async () => {
+    frame.document.body.innerHTML = [
+      '<input type="password" aria-label="Password" value="hunter2">',
+      '<input autocomplete="one-time-code" aria-label="Code" value="123456">',
+      '<input autocomplete="billing cc-number" aria-label="Card" value="4242424242424242">',
+      '<input aria-label="Name" value="Ada">',
+    ].join('')
+    const text = (await run({ action: 'snapshot' })).result?.text ?? ''
+    for (const secret of ['hunter2', '123456', '4242']) expect(text).not.toContain(secret)
+    expect(text).toContain('"Code" value=(hidden)')
+    expect(text).toContain('"Name" value="Ada"')
   })
 
   it('picks commands up from the long poll and posts the result', async () => {

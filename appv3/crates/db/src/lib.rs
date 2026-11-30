@@ -2,6 +2,7 @@
 //!
 //! The SQLite file is shared with v2: see [`codec`] for the on-disk encoding
 //! and [`migrations`] for schema/version handling.
+#![deny(unsafe_code)]
 
 pub mod api;
 pub mod codec;

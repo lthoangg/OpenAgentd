@@ -115,6 +115,7 @@ pub fn read_key_from_stdin() -> Option<Zeroizing<[u8; KEY_LEN]>> {
 }
 
 #[cfg(unix)]
+#[allow(unsafe_code)]
 fn stdin_file() -> File {
     use std::os::fd::FromRawFd;
     // SAFETY: fd 0 is open for the life of the process; the caller wraps
@@ -123,6 +124,7 @@ fn stdin_file() -> File {
 }
 
 #[cfg(windows)]
+#[allow(unsafe_code)]
 fn stdin_file() -> File {
     use std::os::windows::io::{AsRawHandle, FromRawHandle};
     // SAFETY: as above, borrowed and never closed through the File.
@@ -131,6 +133,7 @@ fn stdin_file() -> File {
 
 /// Points fd 0 at `/dev/null`, closing the pipe the key came through.
 #[cfg(unix)]
+#[allow(unsafe_code)]
 fn detach_stdin() {
     use std::os::fd::AsRawFd;
     if let Ok(null) = File::open("/dev/null") {

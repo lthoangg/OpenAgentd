@@ -63,6 +63,7 @@
         "src/api/**",
         "src/components/settings/pages/settings.models/credentialApi.ts",
         "src/components/FileViewerPanel.tsx",
+        "src/components/viewers/TextPreview.tsx",
         "src/hooks/useDeepLinkRouter.ts",
         "src/lib/server-probe.ts",
         "src/components/FileLightbox.tsx",

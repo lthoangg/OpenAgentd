@@ -189,6 +189,7 @@ export function previewPageActionLabel(action: string, parsed: Record<string, un
     case 'press': return target ? `Press ${key} on ${target}` : `Press ${key}`
     case 'scroll': return target || to ? `Scroll to ${target || to}` : 'Scroll'
     case 'navigate': return to ? `Go to ${to}` : 'Navigate'
+    case 'handoff': return 'Your turn in the page'
     case 'wait': {
       const what = text ? `"${text}"` : str(parsed, 'selector')
       if (!what) return 'Wait'
@@ -196,19 +197,4 @@ export function previewPageActionLabel(action: string, parsed: Record<string, un
     }
     default: return null
   }
-}
-
-/** ``Fill e1 → Click e4 +2 more`` for a chain of page actions (steps may still be streaming). */
-export function previewChainLabel(parsed: Record<string, unknown>): { short: string; full: string } {
-  const steps = Array.isArray(parsed.steps) ? parsed.steps : []
-  const labels = steps.flatMap((step) => {
-    if (!step || typeof step !== 'object') return []
-    const s = step as Record<string, unknown>
-    const action = str(s, 'action')
-    const label = action ? previewPageActionLabel(action, s) : null
-    return label ? [label] : []
-  })
-  if (!labels.length) return { short: 'Chain', full: 'Chain' }
-  const shown = labels.slice(0, 3).join(' → ')
-  return { short: labels.length > 3 ? `${shown} +${labels.length - 3} more` : shown, full: labels.join(' → ') }
 }

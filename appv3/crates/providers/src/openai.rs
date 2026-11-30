@@ -1,6 +1,6 @@
 // size-ceiling: 1417 — split the Chat Completions handler from the Responses handler
 //! OpenAI Chat Completions + Responses, plus the thin compatible variants
-//! (deepseek, zai, xai, ollama, router9,
+//! (deepseek, zai, xai, local, router9,
 //! chat-completions-only gateways).
 
 use crate::sse;

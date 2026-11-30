@@ -14,7 +14,9 @@
 //! working directories) must resolve inside the bundle's canonical root;
 //! a manifest that does not is rejected, anything else is skipped with a
 //! warning in [`Bundle::warnings`].
+#![forbid(unsafe_code)]
 
+mod contributes;
 mod find;
 mod fingerprint;
 mod loader;
@@ -22,6 +24,7 @@ mod manifest;
 mod mcp;
 mod permissions;
 mod remote;
+pub mod settings;
 mod skills;
 mod state;
 mod util;
@@ -32,12 +35,18 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+pub use contributes::{check_settings_schema, Command, Contributes, Panel};
 pub use find::discover;
 pub use loader::{data_dir_name, load};
 pub use state::{disabled, set_enabled, STATE_FILE};
 
 /// The extension namespace: the manifest `extensions` key and the folder.
 pub const NAMESPACE: &str = "dev.openagentd";
+
+/// The plugin API this server implements: `extensions["dev.openagentd"].api`.
+/// A plugin that asks for a newer one is refused with a message saying so;
+/// `openagentd.d.ts` exports the same number as `API_VERSION`.
+pub const PLUGIN_API: u32 = 1;
 
 /// What a bundle's code may do, from
 /// `extensions["dev.openagentd"].permissions`. The default allows nothing
@@ -93,6 +102,11 @@ pub struct Bundle {
     /// From `extensions["dev.openagentd"].permissions`; the default (nothing
     /// allowed) when absent or invalid.
     pub permissions: Permissions,
+    /// The plugin API version the manifest declares (1 when absent).
+    pub api: u32,
+    /// What the plugin adds to the app's UI, from
+    /// `extensions["dev.openagentd"].contributes`.
+    pub contributes: Contributes,
     /// Non-fatal problems, each starting with the file they concern, e.g.
     /// `plugin.json: unknown field 'commands' ignored`.
     pub warnings: Vec<String>,

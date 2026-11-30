@@ -180,6 +180,10 @@ impl PendingQuestion {
     pub fn secret_request(&self) -> Option<Value> {
         json_col(Some(&self.payload)).and_then(|p| p.get("secret").cloned()).filter(Value::is_object)
     }
+    /// A browser handoff's page (`payload.page`), or null.
+    pub fn handoff_page(&self) -> Value {
+        json_col(Some(&self.payload)).and_then(|p| p.get("page").cloned()).unwrap_or(Value::Null)
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, sqlx::FromRow)]

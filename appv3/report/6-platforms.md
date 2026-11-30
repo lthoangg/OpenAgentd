@@ -178,8 +178,24 @@ The app CSP gains `frame-src 'self' http://127.0.0.1:*`. The lead's
 page: the inspector long-polls `/__openagentd/agent` on the preview origin
 for commands (snapshot, click, fill, press, scroll, navigate, wait, inspect)
 and posts results back there, so commands fail fast when no Browser tab has
-the page open. `action: "chain"` runs up to 20 such commands from `steps`
-in order in one call, stopping at the first failure. A virtual cursor in
+the page open. To run several commands in one step, the agent calls
+`browser` from `script`. `open` waits for the page (when an app window or
+the desktop app can load it) and answers with its snapshot; `open` with a
+loaded page sends it to the new address first, and the snapshot asks the
+page to settle and to be at the opened path (`settle`, `path`). click,
+fill, press and navigate answer with the page's snapshot afterwards
+(capped at 4,000 characters), and a stale ref's error carries the current
+one. `open` takes `device` (phone, tablet, desktop): the Browser tab
+picks that preset, and the hidden frames that keep the page loaded (the
+web's `PreviewKeepAlive`, the desktop app's `agent-page.html?device=`)
+lay it out at that size; sites keep the tab's size. `handoff` (only for
+steps the agent cannot do: the user's secrets, 2FA, CAPTCHA, payment,
+their own choices) shows a banner and highlights the field in the page,
+and pauses the turn on a `browser_handoff` card (Done, Can't do it, or a
+note; the card's Open Browser tab button shows the page). It runs as a
+call of its own, like a site access card, and is refused in unattended
+turns; snapshots hide the values of password, one-time-code and card
+fields. A virtual cursor in
 the inspector's overlay glides to each acted-on element and labels the
 action. Its definition lives in `crates/agent/src/tools/preview.rs`, not in
 the v2 tool contract; `GET /agents` lists it for coding workspaces. Design

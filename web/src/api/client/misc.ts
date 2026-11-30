@@ -129,6 +129,10 @@ export interface PluginBundle {
   /** Null when the bundle has no code. */
   permissions: PluginBundlePermissions | null
   has_code: boolean
+  /** The plugin API its manifest declares (absent on older servers). */
+  api?: number
+  /** What it adds to the app's UI (absent on older servers). */
+  contributes?: { commands: number; panels: number; settings: boolean }
 }
 
 export async function listPlugins(): Promise<PluginsResponse> {

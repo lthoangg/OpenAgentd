@@ -255,7 +255,13 @@ async fn idle_compaction_runs_while_a_subagent_works_and_its_report_follows() {
         MockProvider::text("the summary"),
         MockProvider::text("thanks"),
     ]));
-    let worker_mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("call_w", "shell", &build_args), MockProvider::text("build finished")]));
+    // Members compact too: the build call reports 15 prompt tokens, past the
+    // 12-token trigger, so the member summarises before it answers.
+    let worker_mock = Arc::new(MockProvider::new(vec![
+        MockProvider::tool_call("call_w", "shell", &build_args),
+        MockProvider::text("the worker's summary"),
+        MockProvider::text("build finished"),
+    ]));
     let gate = Arc::new(Gated { inner: lead_mock.clone(), hold_call: 2, streams: AtomicUsize::new(0), entered: AtomicBool::new(false), release: tokio::sync::Semaphore::new(0) });
     let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (gate.clone(), worker_mock.clone());
     let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:worker") { worker_p.clone() } else { lead_p.clone() }));

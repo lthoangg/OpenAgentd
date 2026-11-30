@@ -88,10 +88,11 @@ cmd_up() {
   log "building backend ($DRIVE_PROFILE)"
   local release_flag=""
   [[ "$DRIVE_PROFILE" == release ]] && release_flag=--release
-  cargo build -q --manifest-path "$ROOT/appv3/Cargo.toml" -p appv3-cli $release_flag
+  # DRIVE_FEATURES: extra appv3-cli features to build with.
+  cargo build -q --manifest-path "$ROOT/appv3/Cargo.toml" -p appv3-cli $release_flag ${DRIVE_FEATURES:+--features "$DRIVE_FEATURES"}
 
   # The Anthropic stub thinks, so the run picker has levels to offer it;
-  # Ollama's stays without, a model the picker picks in one step.
+  # Local's stays without, a model the picker picks in one step.
   printf 'anthropic:stub:\n  thinking:\n    levels: [low, medium, high]\n' >"$DRIVE_DIR/config/model_registry.yaml"
 
   log "starting model stub on :$MODEL_PORT"
@@ -112,7 +113,7 @@ cmd_up() {
       OPENAGENTD_STATE_DIR="$DRIVE_DIR/state" OPENAGENTD_CACHE_DIR="$DRIVE_DIR/cache" \
       OPENAGENTD_WORKSPACE_DIR="$DRIVE_DIR/workspace" AGENT_MEMORY_DIR="$DRIVE_DIR/memory" \
       ${DRIVE_SERVER_ENV:-} \
-      OLLAMA_BASE_URL="http://127.0.0.1:$MODEL_PORT/v1" \
+      LOCALAI_BASE_URL="http://127.0.0.1:$MODEL_PORT/v1" \
       ANTHROPIC_BASE_URL="http://127.0.0.1:$MODEL_PORT" ANTHROPIC_API_KEY="drive-stub-not-a-key" \
       "$AGENTD" server serve --port "$API_PORT"
   ) >"$DRIVE_DIR/api.log" 2>&1 &
@@ -125,13 +126,13 @@ cmd_up() {
 import re, sys
 path = sys.argv[1]
 text = open(path).read()
-open(path, "w").write(re.sub(r"^model: .*$", "model: ollama:stub", text, count=1, flags=re.M))
+open(path, "w").write(re.sub(r"^model: .*$", "model: local:stub", text, count=1, flags=re.M))
 PY
   done
 
   # Have the backend read each provider's model list from the stub, as the
   # Settings page does when a provider is connected.
-  for provider in ollama anthropic; do
+  for provider in local anthropic; do
     curl -sf -X POST "$API/settings/providers/$provider/models" -H 'Content-Type: application/json' -d '{}' >/dev/null \
       || fail "the backend could not list $provider models from the stub"
   done

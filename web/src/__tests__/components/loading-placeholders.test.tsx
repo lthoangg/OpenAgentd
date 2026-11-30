@@ -47,10 +47,11 @@ describe('loading placeholders wait a beat', () => {
     expect(screen.queryByText('Loading scheduled tasks…')).toBeNull()
   })
 
-  it('file viewer spinner', () => {
+  it('file viewer spinner', async () => {
     globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
     const file: WorkspaceFileInfo = { path: 'src/a.ts', name: 'a.ts', size: 10, mtime: 1, mime: 'text/plain' }
     render(<FilePreviewContent workspace="/w" file={file} />)
-    expect(waitsABeat(screen.getByRole('status', { name: 'Loading file' }))).toBe(true)
+    // The text view loads with the first text file opened.
+    expect(waitsABeat(await screen.findByRole('status', { name: 'Loading file' }))).toBe(true)
   })
 })

@@ -27,6 +27,7 @@ import type { ContentBlock } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
+import { foldWasOpen, useTranscriptFoldStore } from '@/stores/useTranscriptFoldStore'
 import { subscribeLiveClock } from '../ToolCall'
 import { getToolDisplay } from '../ToolCall/display'
 import { isAgentReport } from '@/utils/turns'
@@ -73,7 +74,9 @@ const ROW_CLASS = 'group inline-flex max-w-full items-center gap-1.5 py-1 text-l
 /** The row's height (``ROW_CLASS``: one ``text-xs`` line plus ``py-1``, or ``min-h-9`` on touch), so an opened step pins below it. */
 const BELOW_ROW = '[--fold-top:1.5rem] pointer-coarse:[--fold-top:2.25rem]'
 
-export function WorkSummaryRow({ blocks, live, startedAt, currentStep, children }: {
+export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, children }: {
+  /** Names the fold, so it is still open when it comes back into the page. */
+  foldKey?: string
   /** The folded blocks. */
   blocks: readonly ContentBlock[]
   /** The agent is working on this turn right now. */
@@ -84,7 +87,10 @@ export function WorkSummaryRow({ blocks, live, startedAt, currentStep, children 
   currentStep?: ContentBlock | null
   children: ReactNode
 }) {
-  const { open, setOpen, close, anchorRef: rowRef } = useStickyFold()
+  const { open, setOpen, close, anchorRef: rowRef } = useStickyFold(foldWasOpen(foldKey))
+  useEffect(() => {
+    if (foldKey !== undefined) useTranscriptFoldStore.getState().setOpen(foldKey, open)
+  }, [foldKey, open])
   const bodyId = useId()
   const summary = useMemo(() => summarizeWork(blocks), [blocks])
   const detail = workSummaryDetail(summary)

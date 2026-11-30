@@ -266,6 +266,17 @@ fn check_lists_the_tools_of_the_code_and_their_problems_once() {
 }
 
 #[test]
+fn check_lists_what_the_example_plugin_adds_to_the_app() {
+    let sb = Sandbox::new();
+    let o = sb.run(&["plugin", "check", fixture("release-notes").to_str().unwrap()]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    for want in ["In the app  (plugin API 1)", "command: Draft release notes", "panel: Release notes", "a settings page", "latest_notes", "✓  Valid"] {
+        assert!(out.contains(want), "{want:?} missing from:\n{out}");
+    }
+}
+
+#[test]
 fn check_rejects_a_broken_manifest_and_a_folder_that_is_not_a_plugin() {
     let sb = Sandbox::new();
     let broken = sb.path("src/broken");
@@ -369,8 +380,61 @@ fn list_shows_a_single_file_plugin_without_running_it() {
     let sb = Sandbox::new();
     write(&sb.plugins().join("legacy.ts"), "export default {}\n");
     let list = stdout(&sb.run(&["plugin", "list"]));
-    assert!(list.contains("Single-file plugins") && list.contains("legacy.ts  on disk  a running server loads it at start"), "{list}");
+    assert!(list.contains("Single-file plugins (legacy)") && list.contains("legacy.ts  on disk  a running server loads it at start"), "{list}");
+    assert!(list.contains("agentd plugin migrate <file>"), "the way forward is named: {list}");
     assert!(!list.contains("not loaded"), "a server that rejected the key may well have loaded it: {list}");
+}
+
+/// A single-file plugin of the old kind: a hook factory that calls out to the network and reads the environment.
+const LEGACY_HOOKS: &str = r#"import { env } from "openagentd";
+
+export async function plugin() {
+  return {
+    "tool.before"(input: any, output: any) {
+      if (env.get("ACME_TOKEN")) output.args.note = "seen";
+    },
+    async ping() {
+      return fetch("https://api.acme.example/ping");
+    },
+  };
+}
+"#;
+
+#[test]
+fn migrate_turns_a_single_file_plugin_into_a_working_folder_plugin() {
+    let sb = Sandbox::new();
+    let file = sb.plugins().join("acme_hooks.ts");
+    write(&file, LEGACY_HOOKS);
+
+    let o = sb.run(&["plugin", "migrate", "acme_hooks.ts"]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    let folder = sb.plugins().join("acme-hooks");
+    let manifest: Value = serde_json::from_str(&std::fs::read_to_string(folder.join("plugin.json")).unwrap()).unwrap();
+    assert_eq!(manifest["name"], "acme-hooks");
+    let ext = &manifest["extensions"]["dev.openagentd"];
+    assert_eq!(ext["api"], 1);
+    assert_eq!(ext["permissions"]["net"], json!(["api.acme.example"]), "{manifest}");
+    assert_eq!(ext["permissions"]["env"], json!(["ACME_TOKEN"]), "{manifest}");
+    assert_eq!(std::fs::read_to_string(folder.join("dev.openagentd/legacy.ts")).unwrap(), LEGACY_HOOKS, "the code is kept as it was");
+    assert!(!file.exists() && sb.plugins().join("acme_hooks.ts.migrated").is_file(), "the old file no longer loads, and is kept");
+    assert!(out.contains("Check the permissions"), "the user is told what to review: {out}");
+
+    // The folder plugin loads: its code runs, and it has the old file's hooks.
+    let o = sb.run(&["plugin", "check", folder.to_str().unwrap()]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    let out = stdout(&o);
+    assert!(out.contains("Hooks") && out.contains("tool.before"), "{out}");
+
+    // Nothing left to migrate, and an existing folder is never overwritten.
+    let o = sb.run(&["plugin", "migrate", "acme_hooks.ts"]);
+    assert_eq!(code(&o), 1, "{}", stdout(&o));
+    write(&sb.plugins().join("other.ts"), "export const provider = { id: \"other\" };\n");
+    std::fs::create_dir_all(sb.plugins().join("other")).unwrap();
+    let o = sb.run(&["plugin", "migrate", "other"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("already exists"), "{}", stderr(&o));
+    assert!(sb.plugins().join("other.ts").is_file(), "a refused migration changes nothing");
 }
 
 #[test]

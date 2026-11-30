@@ -381,27 +381,44 @@ fn frontmatter_name(info: &skills::SkillInfo) -> &str {
 }
 
 /// Parse a skill file whose frontmatter may name it `name` → (description, error).
+/// Saving checks strictly: a new or edited skill is standard YAML.
 fn parse_skill(name: &str, content: &str) -> (String, Option<String>) {
     match skills::parse_frontmatter_strict(content) {
         StrictFrontmatter::YamlError(e) => (String::new(), Some(format!("Invalid frontmatter: {e}"))),
         StrictFrontmatter::NotMapping(..) => (String::new(), Some("Frontmatter must be a YAML mapping.".into())),
-        StrictFrontmatter::Mapping(meta, _) => {
-            let desc = match meta.get("description") {
-                None => String::new(),
-                Some(Value::String(s)) => s.clone(),
-                Some(_) => return (String::new(), Some("'description' must be a string.".into())),
-            };
-            let fm_name = meta.get("name").cloned().unwrap_or(Value::String(name.into()));
-            if fm_name != Value::String(name.into()) {
-                let shown = match &fm_name {
-                    Value::String(s) => s.clone(),
-                    other => appv3_agent::pystr::py_str(other),
-                };
-                return (desc, Some(format!("Frontmatter name '{shown}' does not match directory name '{name}'.")));
-            }
-            (py_strip(&desc), None)
+        StrictFrontmatter::Mapping(meta, _) => skill_meta(name, &meta),
+    }
+}
+
+/// [`parse_skill`] for showing a skill already on disk: one the agent reads
+/// after a safe repair (`skills::check_frontmatter`) is valid, with a lint
+/// `warning`, rather than an error → (description, error, warning).
+fn read_skill(name: &str, content: &str) -> (String, Option<String>, Option<String>) {
+    match skills::check_frontmatter(content) {
+        Err(e) => (String::new(), Some(e), None),
+        Ok((meta, _, warning)) => {
+            let (desc, err) = skill_meta(name, &meta);
+            (desc, err, warning)
         }
     }
+}
+
+/// A parsed frontmatter's description, or why it is not a valid skill's.
+fn skill_meta(name: &str, meta: &serde_json::Map<String, Value>) -> (String, Option<String>) {
+    let desc = match meta.get("description") {
+        None => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(_) => return (String::new(), Some("'description' must be a string.".into())),
+    };
+    let fm_name = meta.get("name").cloned().unwrap_or(Value::String(name.into()));
+    if fm_name != Value::String(name.into()) {
+        let shown = match &fm_name {
+            Value::String(s) => s.clone(),
+            other => appv3_agent::pystr::py_str(other),
+        };
+        return (desc, Some(format!("Frontmatter name '{shown}' does not match directory name '{name}'.")));
+    }
+    (py_strip(&desc), None)
 }
 
 const NAME_RE: &str = r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$";
@@ -439,9 +456,9 @@ pub fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
     appv3_core::secret_files::write_atomic(path, content)
 }
 
-fn skill_detail(name: &str, path: &Path, content: &str, desc: &str, error: Option<String>) -> Value {
+fn skill_detail(name: &str, path: &Path, content: &str, desc: &str, error: Option<String>, warning: Option<String>) -> Value {
     let source = skill_source(path);
-    json!({"name": name, "path": path.display().to_string(), "content": content, "description": desc, "error": error, "built_in": source == "builtin", "editable": editable(path), "source": source})
+    json!({"name": name, "path": path.display().to_string(), "content": content, "description": desc, "error": error, "warning": warning, "built_in": source == "builtin", "editable": editable(path), "source": source})
 }
 
 async fn list_skills() -> Response {
@@ -454,8 +471,8 @@ async fn list_skills() -> Response {
             match std::fs::read_to_string(&path) {
                 Err(e) => rows.push((info.name.clone(), json!({"name": info.name, "description": "", "valid": false, "error": e.to_string(), "built_in": source == "builtin", "editable": false, "source": source}))),
                 Ok(text) => {
-                    let (desc, err) = parse_skill(frontmatter_name(&info), &text);
-                    rows.push((info.name.clone(), json!({"name": info.name, "description": desc, "valid": err.is_none(), "error": err, "built_in": source == "builtin", "editable": can_edit, "source": source})));
+                    let (desc, err, warning) = read_skill(frontmatter_name(&info), &text);
+                    rows.push((info.name.clone(), json!({"name": info.name, "description": desc, "valid": err.is_none(), "error": err, "warning": warning, "built_in": source == "builtin", "editable": can_edit, "source": source})));
                 }
             }
         }
@@ -480,8 +497,8 @@ async fn get_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
     let Some(info) = blocking(move || find_skill(&n)).await else { return Err(ApiError::not_found(format!("Skill '{name}' not found."))) };
     let path = info.dir.join("SKILL.md");
     let content = std::fs::read_to_string(&path).map_err(|e| ApiError::not_found(e.to_string()))?;
-    let (desc, err) = parse_skill(frontmatter_name(&info), &content);
-    Ok(json(skill_detail(&name, &path, &content, &desc, err)))
+    let (desc, err, warning) = read_skill(frontmatter_name(&info), &content);
+    Ok(json(skill_detail(&name, &path, &content, &desc, err, warning)))
 }
 
 pub fn write_body(raw: &[u8]) -> ApiResult<(String, String)> {

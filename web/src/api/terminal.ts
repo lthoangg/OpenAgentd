@@ -19,6 +19,13 @@
  *   send text:   {type:'input', data} | {type:'resize', rows, cols} | {type:'ack', seq}
  *   close codes: 4409 attached elsewhere, 4429 spawn failed
  *
+ * Restore: a reattach whose caller passes `onRestore` asks for
+ * `restore: true`. When the output since `since` is no longer kept, a server
+ * that mirrors the screen puts `restore: {data, rows, cols}` on `attached`
+ * (base64 VT bytes and the size they were drawn at): the caller resets its
+ * terminal and applies them at that size, and output resumes at `seq` with
+ * no gap. Other servers ignore the request.
+ *
  * Old protocol (no `protocol` in the ticket response): JSON frames only —
  *   send: {type:'input', data} | {type:'resize', rows, cols}
  *   recv: {type:'output', data} | {type:'exit'} | {type:'busy', busy}
@@ -48,6 +55,14 @@ export interface TerminalAttachedInfo {
   sessionId: string
   /** Offset of the first byte that follows. */
   seq: number
+  /** VT bytes that rebuild the screen as of `seq`, instead of a gap. */
+  restore?: TerminalRestore
+}
+
+export interface TerminalRestore {
+  bytes: Uint8Array
+  /** The size the bytes were drawn at. */
+  size: { rows: number; cols: number }
 }
 
 export interface TerminalSocketCallbacks {
@@ -60,6 +75,13 @@ export interface TerminalSocketCallbacks {
   onData?: (bytes: Uint8Array, done: () => void) => void
   /** Protocol v2: older output was dropped before this point (not on a fresh replay). */
   onGap?: () => void
+  /**
+   * Protocol v2: the server rebuilt the screen instead of a gap. Reset the
+   * terminal, apply `bytes` at `size` (on a smaller terminal a full-screen
+   * program's screen would scroll away), then fit it back to its view.
+   * Passing it is what asks for a restore.
+   */
+  onRestore?: (bytes: Uint8Array, size: { rows: number; cols: number }) => void
   /** Protocol v2: the offset of the next expected byte moved. */
   onSeq?: (seq: number) => void
   /** Protocol v2: the shell is attached (always the first event). */
@@ -87,6 +109,8 @@ export interface TerminalConnectOptions {
   sessionId?: string
   /** Replay output from this byte offset. */
   since?: number
+  /** Ask for a rebuilt screen instead of a gap (reattach only). */
+  restore?: boolean
 }
 
 /** Why a connect failed, when it matters to the caller. */
@@ -130,6 +154,7 @@ export async function requestTerminalTicket(
   if (options.sessionId) {
     payload.session_id = options.sessionId
     if (options.since !== undefined) payload.since = options.since
+    if (options.restore) payload.restore = true
   }
   const res = await fetch(apiUrl('/terminal/ticket'), {
     method: 'POST',
@@ -177,7 +202,7 @@ export function terminalWsUrl(ticket: string, protocol: 1 | 2 = 1): string {
 
 /** Route one text frame to its callback; unknown frame types are ignored. */
 export function handleTerminalFrame(raw: string, callbacks: TerminalSocketCallbacks): void {
-  let msg: { type?: unknown; data?: unknown; busy?: unknown; session_id?: unknown; seq?: unknown }
+  let msg: { type?: unknown; data?: unknown; busy?: unknown; session_id?: unknown; seq?: unknown; restore?: unknown }
   try {
     msg = JSON.parse(raw) as typeof msg
   } catch {
@@ -191,8 +216,17 @@ export function handleTerminalFrame(raw: string, callbacks: TerminalSocketCallba
   } else if (msg.type === 'busy' && typeof msg.busy === 'boolean') {
     callbacks.onBusy?.(msg.busy)
   } else if (msg.type === 'attached' && typeof msg.session_id === 'string') {
-    callbacks.onAttached?.({ sessionId: msg.session_id, seq: typeof msg.seq === 'number' ? msg.seq : 0 })
+    const info: TerminalAttachedInfo = { sessionId: msg.session_id, seq: typeof msg.seq === 'number' ? msg.seq : 0 }
+    const restore = msg.restore as { data?: unknown; rows?: unknown; cols?: unknown } | null | undefined
+    if (typeof restore?.data === 'string' && typeof restore.rows === 'number' && typeof restore.cols === 'number') {
+      info.restore = { bytes: decodeBase64(restore.data), size: { rows: restore.rows, cols: restore.cols } }
+    }
+    callbacks.onAttached?.(info)
   }
+}
+
+function decodeBase64(b64: string): Uint8Array {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
 /** Split a v2 binary frame into its byte offset and payload; null when malformed. */
@@ -224,7 +258,10 @@ export async function connectTerminal(
   size?: { rows: number; cols: number },
   options: TerminalConnectOptions = {},
 ): Promise<TerminalSocket> {
-  const ticket = await requestTerminalTicket(target, size?.rows ?? 24, size?.cols ?? 80, options)
+  const ticket = await requestTerminalTicket(target, size?.rows ?? 24, size?.cols ?? 80, {
+    ...options,
+    restore: options.restore ?? Boolean(callbacks.onRestore),
+  })
   const v2 = ticket.protocol === 2
   const ws = new WebSocket(terminalWsUrl(ticket.ticket, ticket.protocol))
   ws.binaryType = 'arraybuffer'
@@ -295,7 +332,10 @@ export async function connectTerminal(
     ...callbacks,
     onAttached: (info) => {
       sessionId = info.sessionId
-      if (info.seq > expected) {
+      if (info.restore && callbacks.onRestore) {
+        callbacks.onRestore(info.restore.bytes, info.restore.size)
+        expected = info.seq
+      } else if (info.seq > expected) {
         if (!quietGap) callbacks.onGap?.()
         expected = info.seq
       }

@@ -96,8 +96,11 @@ fn pool_options(in_memory: bool) -> SqlitePoolOptions {
 /// (session history) serialise on that mutex. Behaviour is otherwise unchanged
 /// (`sqlite3_memory_used` just reports 0). Must run before the first
 /// connection; later calls are no-ops (`SQLITE_MISUSE`, ignored).
+#[allow(unsafe_code)]
 fn disable_sqlite_memstatus() {
     static ONCE: std::sync::Once = std::sync::Once::new();
+    // SAFETY: `sqlite3_config` before any connection opens is the documented
+    // use; called after, it returns SQLITE_MISUSE and changes nothing.
     ONCE.call_once(|| unsafe {
         let rc = libsqlite3_sys::sqlite3_config(libsqlite3_sys::SQLITE_CONFIG_MEMSTATUS, 0 as std::os::raw::c_int);
         if rc != libsqlite3_sys::SQLITE_OK {

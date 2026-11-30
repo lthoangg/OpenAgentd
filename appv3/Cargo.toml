@@ -21,7 +21,7 @@ members = [
 exclude = ["vendor/anydoc"]
 
 [workspace.package]
-version = "3.63.1"
+version = "3.64.0"
 edition = "2021"
 license = "Apache-2.0"
 homepage = "https://openagentd.dev"
@@ -98,6 +98,13 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# libghostty-vt-sys builds Ghostty's Zig library in Debug mode whenever its
+# profile has debug info, and Debug parses thousands of times slower: the
+# terminal mirror refuses to run on it. No debug info here keeps `make dev`
+# and `cargo test` on ReleaseFast without an environment variable.
+[profile.dev.package.libghostty-vt-sys]
+debug = false
 
 # Shipped binaries (`cargo build --profile dist`): whole-program optimisation
 # for the desktop sidecar, at the cost of a much slower build. `strip` stays

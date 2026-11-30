@@ -17,9 +17,17 @@
 //! - A detached session is closed after [`DETACHED_GRACE`] without a
 //!   reattach, an idle one after [`IDLE_TIMEOUT`], and an exited one at once.
 //!
-//! [`Flow`] is the client-ack window the WebSocket layer applies on top.
+//! [`flow::Flow`] is the client-ack window the WebSocket layer applies on top.
+//!
+//! With the `vt-mirror` feature each session also runs a libghostty-vt
+//! terminal (`mirror.rs`), and [`TerminalSession::restore`] rebuilds the
+//! screen for a client whose replay would start after a gap.
+#![deny(unsafe_code)]
 
+pub mod flow;
 mod life;
+#[cfg(feature = "vt-mirror")]
+mod mirror;
 
 use life::{Life, LifeEvent, LifeMachine};
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
@@ -43,10 +51,6 @@ pub const DETACHED_GRACE: Duration = Duration::from_secs(10 * 60);
 pub const RING_BYTES: usize = 2 * 1024 * 1024;
 /// The largest piece of output handed out at once (one WebSocket frame).
 pub const CHUNK_BYTES: usize = 64 * 1024;
-/// Flow control: stop sending while more than this is unacknowledged…
-pub const HIGH_WATER: u64 = 512 * 1024;
-/// …and resume once it is back down to this.
-pub const LOW_WATER: u64 = 128 * 1024;
 const READ_CHUNK: usize = 65536;
 /// Outer-terminal identity vars that must not leak into the spawned shell.
 const IDENTITY_LEAK_KEYS: [&str; 2] = ["TERM_SESSION_ID", "ITERM_SESSION_ID"];
@@ -69,6 +73,20 @@ pub fn set_detached_grace(grace: Option<Duration>) {
 
 /// Wakes the reaper when a shell's output ends, so exited sessions go at once.
 static REAP_NOW: Notify = Notify::const_new();
+
+/// A session's screen rebuilt as a VT stream (title, both screens, modes,
+/// cursor, history) for a client that resets its terminal and applies it,
+/// then reads live output from `seq` on.
+#[derive(Debug)]
+pub struct Restore {
+    /// The `seq` just past the last byte the stream reflects.
+    pub seq: u64,
+    /// The size it was drawn at. A client must apply it at this size: on a
+    /// smaller one, a full-screen program's screen scrolls away.
+    pub rows: u16,
+    pub cols: u16,
+    pub data: Vec<u8>,
+}
 
 // ── output ring ─────────────────────────────────────────────────────────────
 
@@ -309,43 +327,6 @@ impl Drop for Attachment {
     }
 }
 
-/// The client-ack send window: sending stops once more than [`HIGH_WATER`]
-/// bytes are unacknowledged and resumes at [`LOW_WATER`].
-#[derive(Debug)]
-pub struct Flow {
-    acked: u64,
-    paused: bool,
-}
-
-impl Flow {
-    /// `initial_ack` is the `seq` the attachment starts at.
-    pub fn new(initial_ack: u64) -> Self {
-        Flow { acked: initial_ack, paused: false }
-    }
-
-    /// The client processed everything below `seq` (never moves back).
-    pub fn ack(&mut self, seq: u64) {
-        self.acked = self.acked.max(seq);
-    }
-
-    pub fn acked(&self) -> u64 {
-        self.acked
-    }
-
-    /// May more be sent, with `sent` bytes (a `seq`) already out?
-    pub fn may_send(&mut self, sent: u64) -> bool {
-        let in_flight = sent.saturating_sub(self.acked);
-        if self.paused {
-            if in_flight <= LOW_WATER {
-                self.paused = false;
-            }
-        } else if in_flight > HIGH_WATER {
-            self.paused = true;
-        }
-        !self.paused
-    }
-}
-
 // ── sessions ────────────────────────────────────────────────────────────────
 
 pub struct TerminalSession {
@@ -360,6 +341,8 @@ pub struct TerminalSession {
     last_activity: Arc<Mutex<Instant>>,
     /// Whether it is alive (`life.rs`); [`Self::life`] brings it up to date.
     life: Mutex<Life>,
+    #[cfg(feature = "vt-mirror")]
+    mirror: Option<mirror::Mirror>,
 }
 
 fn sessions() -> &'static Mutex<HashMap<String, Arc<TerminalSession>>> {
@@ -414,6 +397,16 @@ impl TerminalSession {
         self.output.is_attached()
     }
 
+    /// The rebuilt screen, or `None` without a mirror (the `vt-mirror`
+    /// feature is off, or it could not start). Attach at the returned `seq`.
+    pub async fn restore(&self) -> Option<Restore> {
+        #[cfg(feature = "vt-mirror")]
+        if let Some(m) = &self.mirror {
+            return m.restore().await;
+        }
+        None
+    }
+
     pub async fn write(&self, data: Vec<u8>) -> std::io::Result<()> {
         if !self.alive() {
             return Ok(());
@@ -438,6 +431,10 @@ impl TerminalSession {
         }
         let rows = rows.clamp(1, 1000) as u16;
         let cols = cols.clamp(1, 4000) as u16;
+        #[cfg(feature = "vt-mirror")]
+        if let Some(m) = &self.mirror {
+            m.resize(rows, cols);
+        }
         if let Some(m) = self.master.lock().unwrap().as_ref() {
             let _ = m.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
         }
@@ -490,6 +487,10 @@ impl TerminalSession {
         // Unblock a reader held back by an attachment, and end attachments
         // once they have read what is already in the ring.
         self.output.close();
+        #[cfg(feature = "vt-mirror")]
+        if let Some(m) = &self.mirror {
+            m.stop();
+        }
         #[cfg(unix)]
         if let Some(pid) = self.pid {
             killpg(pid, nix::sys::signal::Signal::SIGHUP);
@@ -554,6 +555,10 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
     let last_activity = Arc::new(Mutex::new(Instant::now()));
     let output = Output::new();
+    #[cfg(feature = "vt-mirror")]
+    let mirror = mirror::Mirror::spawn(size.rows, size.cols);
+    #[cfg(feature = "vt-mirror")]
+    let mut feed = mirror.as_ref().and_then(mirror::Mirror::feeder);
     let (la, out) = (last_activity.clone(), output.clone());
     std::thread::Builder::new()
         .name("terminal-reader".into())
@@ -566,6 +571,11 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
                         *la.lock().unwrap() = Instant::now();
                         if !out.push(&buf[..n]) {
                             break;
+                        }
+                        // After the ring, so the mirror never runs ahead of it.
+                        #[cfg(feature = "vt-mirror")]
+                        if feed.as_ref().is_some_and(|f| f.send(mirror::Msg::Bytes(buf[..n].to_vec())).is_err()) {
+                            feed = None;
                         }
                     }
                 }
@@ -584,6 +594,8 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
         child: Mutex::new(child),
         last_activity,
         life: Mutex::new(Life::Running),
+        #[cfg(feature = "vt-mirror")]
+        mirror,
     });
     session.resize(rows, cols);
     sessions().lock().unwrap().insert(session.session_id.clone(), session.clone());
@@ -850,21 +862,6 @@ mod tests {
         assert_eq!(out.detached_for(), Some(Duration::ZERO));
         tokio::time::advance(Duration::from_secs(7)).await;
         assert_eq!(out.detached_for(), Some(Duration::from_secs(7)));
-    }
-
-    #[test]
-    fn flow_control_pauses_above_the_high_water_and_resumes_at_the_low_water() {
-        let mut f = Flow::new(1_000);
-        assert!(f.may_send(1_000 + HIGH_WATER), "exactly the high water still sends");
-        assert!(!f.may_send(1_000 + HIGH_WATER + 1));
-        // Still paused anywhere above the low water, even below the high water.
-        f.ack(1_000 + HIGH_WATER + 1 - LOW_WATER - 1);
-        assert!(!f.may_send(1_000 + HIGH_WATER + 1));
-        f.ack(1_000 + HIGH_WATER + 1 - LOW_WATER);
-        assert!(f.may_send(1_000 + HIGH_WATER + 1));
-        // An ack never moves back.
-        f.ack(0);
-        assert_eq!(f.acked(), 1_000 + HIGH_WATER + 1 - LOW_WATER);
     }
 
     #[cfg(unix)]

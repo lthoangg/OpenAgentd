@@ -484,11 +484,13 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    #[allow(unsafe_code)]
     fn a_fifo_is_refused_not_opened() {
         let d = tempfile::tempdir().unwrap();
         let src = d.path().join("src");
         put(&src, "plugin.json", "{}");
         let fifo = std::ffi::CString::new(src.join("pipe").to_str().unwrap()).unwrap();
+        // SAFETY: `fifo` is a NUL-terminated path that outlives the call.
         assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o644) }, 0);
         let e = copy_tree(&src, &d.path().join("dst"), &d.path().join("none")).unwrap_err().to_string();
         assert!(e.contains("is not a regular file, folder or link"), "{e}");

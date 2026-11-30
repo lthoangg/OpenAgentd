@@ -27,6 +27,7 @@ import type { Command } from '../CommandPalette'
 import { useAgentCommands } from './useAgentCommands'
 import { usePaletteSwitchCommands } from './usePaletteSwitchCommands'
 import { usePaletteServerCommands } from './usePaletteServerCommands'
+import { usePalettePluginCommands } from './usePalettePluginCommands'
 import { switchPagePath } from './paletteSwitchCommands'
 import { useConnectPhoneOffer } from '@/lib/connect-phone'
 
@@ -158,9 +159,10 @@ export function useCommandPalette({
   })
   const switchCommands = usePaletteSwitchCommands({ workspace, sessionId: sessionIdState })
   const serverCommands = usePaletteServerCommands()
+  const pluginCommands = usePalettePluginCommands({ workspace, sessionId: sessionIdState })
   const paletteCommands = useMemo(
-    () => [...agentCommands, ...switchCommands, ...serverCommands],
-    [agentCommands, switchCommands, serverCommands],
+    () => [...agentCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
+    [agentCommands, pluginCommands, switchCommands, serverCommands],
   )
 
   // ── Workspace file search (the palette's Files group, ⌘P's Find file) ──────

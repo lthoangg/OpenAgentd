@@ -231,16 +231,16 @@ describe('RunPicker', () => {
   })
 
   it('marks the models that open a page with a chevron', () => {
-    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet'), model('ollama:qwen', [])] })} focus="model" onDone={() => {}} />)
+    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet'), model('local:qwen', [])] })} focus="model" onDone={() => {}} />)
     expect(screen.getByRole('option', { name: /sonnet/ }).querySelector('[data-opens-page]')).not.toBeNull()
     expect(screen.getByRole('option', { name: /qwen/ }).querySelector('[data-opens-page]')).toBeNull()
   })
 
   it('picks a model with no levels and one account and closes', () => {
     const onDone = mock(() => {})
-    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet'), model('ollama:qwen', [])] })} focus="model" onDone={onDone} />)
+    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet'), model('local:qwen', [])] })} focus="model" onDone={onDone} />)
     fireEvent.click(screen.getByRole('option', { name: /qwen/ }))
-    expect(lastPatch().model).toBe('ollama:qwen')
+    expect(lastPatch().model).toBe('local:qwen')
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('listbox', { name: /^Thinking for / })).toBeNull()
   })

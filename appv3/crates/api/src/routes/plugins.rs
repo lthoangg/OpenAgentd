@@ -9,6 +9,14 @@
 //! `bundles` lists the plugin folders (`crate::plugins`), which reload
 //! without a restart: `POST /api/plugins/reload` rescans them, and
 //! `PUT /api/plugins/bundles/{name}` turns one on or off.
+//!
+//! What plugin folders add to the app (`crate::plugin_ui`):
+//! `GET /contributions` lists it; `POST /bundles/{name}/commands/{id}` runs a
+//! palette command; `POST /bundles/{name}/panels/{id}/frame` gives a panel's
+//! page a single-use frame address; `POST /bundles/{name}/tools/{tool}` is a
+//! panel calling its own plugin's tool; `GET`/`PUT /bundles/{name}/settings`
+//! read and save the settings page. A reload or a toggle publishes
+//! `config_changed` with `plugins`, so every open app refetches them.
 
 use crate::error::{ApiError, ApiResult};
 use crate::schema::Body;
@@ -22,18 +30,42 @@ use axum::Router;
 use serde_json::{json as j, Value};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Longest a palette command may run.
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
+/// Longest a panel's call of its plugin's tool may run.
+const PANEL_TOOL_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/", get(list_plugins)).route("/reload", post(reload_plugins)).route("/bundles/{name}", put(set_bundle_enabled))
+    Router::new()
+        .route("/", get(list_plugins))
+        .route("/reload", post(reload_plugins))
+        .route("/contributions", get(contributions))
+        .route("/bundles/{name}", put(set_bundle_enabled))
+        .route("/bundles/{name}/commands/{id}", post(run_command))
+        .route("/bundles/{name}/panels/{id}/frame", post(panel_frame))
+        .route("/bundles/{name}/tools/{tool}", post(call_panel_tool))
+        .route("/bundles/{name}/settings", get(get_settings).put(put_settings))
 }
 
 async fn list_plugins() -> Response {
     json(plugins_body().await)
 }
 
+/// Tells every open app that what plugins contribute may have changed.
+fn announce_plugins_changed() {
+    appv3_agent::broadcaster::publish(crate::config_watch::EVENT, j!({"resources": ["plugins"]}));
+}
+
 async fn reload_plugins() -> Response {
     crate::plugins::reload().await;
+    announce_plugins_changed();
     json(plugins_body().await)
+}
+
+async fn contributions() -> Response {
+    json(crate::plugin_ui::contributions_json())
 }
 
 /// `{"enabled": bool}`: records the choice in `plugins.json`, reloads, and
@@ -50,10 +82,112 @@ async fn set_bundle_enabled(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResu
     let n = name.clone();
     blocking(move || appv3_plugins::set_enabled(&config_dir, &n, enabled)).await.map_err(ApiError::internal)?;
     crate::plugins::reload().await;
+    announce_plugins_changed();
     let modules = appv3_kernel::global().status();
     let found = crate::plugins::found();
     let f = found.iter().find(|f| f.name == name).ok_or_else(|| ApiError::not_found(format!("Plugin '{name}' not found.")))?;
     Ok(json(crate::plugins::bundle_json(f, &modules)))
+}
+
+fn plugin_not_found(name: &str) -> ApiError {
+    ApiError::not_found(format!("Plugin '{name}' not found or turned off."))
+}
+
+/// What the plugin's code threw, for the app to show.
+fn plugin_failed(e: appv3_jsplugin::JsError) -> ApiError {
+    ApiError::new(502, e.message)
+}
+
+/// `{"workspace"?, "session_id"?}`: runs the command and answers
+/// `{"result", "actions"}` (see `JsPlugin::run_command`).
+async fn run_command(AxPath((name, id)): AxPath<(String, String)>, raw: Bytes) -> ApiResult<Response> {
+    let v = if raw.is_empty() { j!({}) } else { body_value(&raw)? };
+    let mut b = Body::new(&v)?;
+    let workspace = b.opt_str("workspace");
+    let session_id = b.opt_str("session_id");
+    b.finish(&["workspace", "session_id"])?;
+    let bundle = crate::plugin_ui::enabled_bundle(&name).ok_or_else(|| plugin_not_found(&name))?;
+    let command = bundle.contributes.commands.iter().find(|c| c.id == id).ok_or_else(|| ApiError::not_found(format!("Plugin '{name}' has no command '{id}'.")))?;
+    let code = crate::plugins::code_of(&name).ok_or_else(|| ApiError::conflict(format!("Plugin '{name}' has no code running.")))?;
+    let ctx = appv3_jsplugin::CommandCtx { settings: crate::plugin_ui::effective(&name), workspace, session_id };
+    match tokio::time::timeout(COMMAND_TIMEOUT, code.run_command(&command.run, ctx)).await {
+        Ok(Ok(out)) => Ok(json(out)),
+        Ok(Err(e)) => Err(plugin_failed(e)),
+        Err(_) => Err(ApiError::new(504, format!("The command took longer than {} s.", COMMAND_TIMEOUT.as_secs()))),
+    }
+}
+
+/// `{"head"?}`: a single-use address for the panel's page, loaded in a
+/// sandboxed frame without the access key (as an MCP app's page is).
+async fn panel_frame(AxPath((name, id)): AxPath<(String, String)>, raw: Bytes) -> ApiResult<Response> {
+    let v = if raw.is_empty() { j!({}) } else { body_value(&raw)? };
+    let mut b = Body::new(&v)?;
+    let head = b.opt_str("head").unwrap_or_default();
+    b.finish(&["head"])?;
+    let bundle = crate::plugin_ui::enabled_bundle(&name).ok_or_else(|| plugin_not_found(&name))?;
+    let panel = bundle.contributes.panels.into_iter().find(|p| p.id == id).ok_or_else(|| ApiError::not_found(format!("Plugin '{name}' has no panel '{id}'.")))?;
+    let entry = panel.entry.clone();
+    let html = tokio::fs::read_to_string(&entry).await.map_err(|e| ApiError::not_found(format!("The panel's page cannot be read: {e}")))?;
+    let ticket = super::mcp::issue_plugin_frame(html, &panel.connect_domains, &panel.resource_domains, head)?;
+    Ok(json(j!({"ticket": ticket, "url": format!("/api/mcp/app-frames/{ticket}")})))
+}
+
+/// `{"arguments"}`: a panel calling one of its own plugin's tools, answered
+/// as an MCP `CallToolResult` (`{"result": {"content", "isError"?}}`).
+async fn call_panel_tool(AxPath((name, tool)): AxPath<(String, String)>, raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let arguments = b.dict_any("arguments");
+    b.finish(&["arguments"])?;
+    crate::plugin_ui::enabled_bundle(&name).ok_or_else(|| plugin_not_found(&name))?;
+    let code = crate::plugins::code_of(&name).ok_or_else(|| ApiError::conflict(format!("Plugin '{name}' has no code running.")))?;
+    if !code.tools().iter().any(|t| t.name == tool) {
+        return Err(ApiError::not_found(format!("Plugin '{name}' has no tool '{tool}'.")));
+    }
+    let ctx = appv3_jsplugin::ToolCtx { session_id: None, agent_name: "panel".into(), workspace: None, call_id: format!("panel-{}", crate::util::token_urlsafe()) };
+    let result = match tokio::time::timeout(PANEL_TOOL_TIMEOUT, code.run_tool(&tool, Value::Object(arguments), ctx)).await {
+        Ok(Ok(Value::String(text))) => j!({"content": [{"type": "text", "text": text}]}),
+        Ok(Ok(blocks)) => j!({"content": blocks}),
+        // A tool that throws is a result the panel shows, as in MCP.
+        Ok(Err(e)) => j!({"content": [{"type": "text", "text": e.message}], "isError": true}),
+        Err(_) => return Err(ApiError::new(504, format!("The tool took longer than {} s.", PANEL_TOOL_TIMEOUT.as_secs()))),
+    };
+    Ok(json(j!({"result": result})))
+}
+
+/// The settings page: `{"schema", "values", "secrets"}`, where `values`
+/// leaves the secrets out and `secrets` says which are set.
+fn settings_body(schema: &Value, values: &serde_json::Map<String, Value>) -> Value {
+    let (shown, secrets) = appv3_plugins::settings::public(schema, values);
+    j!({"schema": schema, "values": shown, "secrets": secrets})
+}
+
+fn settings_schema(name: &str) -> ApiResult<Value> {
+    let bundle = crate::plugin_ui::enabled_bundle(name).ok_or_else(|| plugin_not_found(name))?;
+    bundle.contributes.settings.ok_or_else(|| ApiError::not_found(format!("Plugin '{name}' has no settings.")))
+}
+
+async fn get_settings(AxPath(name): AxPath<String>) -> ApiResult<Response> {
+    let schema = settings_schema(&name)?;
+    let n = name.clone();
+    let values = blocking(move || crate::plugin_ui::saved(&n)).await;
+    Ok(json(settings_body(&schema, &values)))
+}
+
+/// `{"values": {key: value | null}}`: a key left out keeps its value (so a
+/// secret need not be sent again) and `null` clears it. Never logged.
+async fn put_settings(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let changes = b.dict_any("values");
+    b.finish(&["values"])?;
+    let schema = settings_schema(&name)?;
+    let (n, s) = (name.clone(), schema.clone());
+    let saved = blocking(move || crate::plugin_ui::save(&n, &s, &changes)).await.map_err(|e| match e {
+        crate::plugin_ui::SaveError::Invalid(why) => ApiError::new(422, why),
+        crate::plugin_ui::SaveError::Io(why) => ApiError::internal(why),
+    })?;
+    Ok(json(settings_body(&schema, &saved)))
 }
 
 async fn plugins_body() -> Value {

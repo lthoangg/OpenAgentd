@@ -14,14 +14,14 @@
  */
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Columns2, ExternalLink, FileDiff, WrapText } from 'lucide-react'
+import { Columns2, ExternalLink, FileDiff, Search, WrapText } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useElementWidthSelect } from '@/hooks/use-element-width'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
-import { DiffPreview } from '../FileViewerPanel'
+import { DiffPreview } from '../viewers/DiffPreview'
 import { FileTypeIcon } from '../FileTypeIcon'
 import { WORKSPACE_DIFF_STALE_MS, workspaceChangesQueryOptions, workspaceFileDiffQueryOptions } from '@/queries/workspace-git'
 import { changedFilesFromResponse, fileDiffBody } from './diff-helpers'
@@ -65,6 +65,8 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
   const splitChosen = !isPhone && diffLayout === 'split'
   const split = splitChosen && wide
   const splitNote = splitChosen && !wide ? 'Shown unified until the panel is wider' : undefined
+  // Find in diff: the toolbar button (a phone has no ⌘F) opens the bar.
+  const [findRequest, setFindRequest] = useState(0)
   const refresh = () => {
     void diff.refetch()
     void changes.refetch()
@@ -136,9 +138,22 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
             <TooltipContent side="bottom">Open file</TooltipContent>
           </Tooltip>
         )}
+        {fileDiff && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button type="button" onClick={() => setFindRequest((n) => n + 1)} aria-label="Find in diff" aria-keyshortcuts="Meta+F" className={DOCK_ACTION_BUTTON_CLASS}>
+                  <Search size={14} aria-hidden="true" />
+                </button>
+              }
+            />
+            <TooltipContent side="bottom">Find in diff</TooltipContent>
+          </Tooltip>
+        )}
         {mobile && <DockRefreshButton label="Refresh diff" onClick={refresh} />}
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y">
+      {/* Focusable, so ⌘F reaches the diff's Find bar after a click in it. */}
+      <div ref={scrollRef} tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y outline-none">
         {diff.isLoading ? (
           <DiffSkeleton />
         ) : diff.isError ? (
@@ -150,7 +165,7 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
                 This diff is too large to show in full.
               </p>
             )}
-            <DiffPreview diff={fileDiff} wrap={wrap} layout={split ? 'split' : 'unified'} />
+            <DiffPreview diff={fileDiff} wrap={wrap} layout={split ? 'split' : 'unified'} findable findRequest={findRequest} />
           </>
         ) : (
           <EmptyState

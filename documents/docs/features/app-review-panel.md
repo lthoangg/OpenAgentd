@@ -149,7 +149,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   and the sign-in is kept after a restart. Each site gets a tab of its own,
   with Back, Forward, Refresh, the console, device sizes, **Comment** and
   **Open in your browser**; a link that asks for a new window opens in the same
-  tab, and downloads are not started (a notice says so). The page is hidden
+  tab (since v3.64.0, a sign-in pop-up opens as its own window), and since
+  v3.64.0 downloads save to `~/Downloads`. The page is hidden
   while a menu or dialog of the app is over it. A page that cannot be loaded
   (a mistyped address, no connection) says so under the address bar.
   - **The agent uses a site only after you allow it.** The first time the
@@ -172,6 +173,28 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - Phones, a plain browser, and the Windows and Linux apps say that public
     sites open in the desktop app on a Mac, and offer **Open in your browser**.
     Local dev servers and workspace files preview as before on every client.
+- **The Browser tab acts more like a browser** `[v3.64.0]` (desktop app on a
+  Mac, public sites):
+  - **Downloads** save straight to `~/Downloads` with the site's sign-in, as
+    in Safari: a file the page offers as an attachment (an Apple Developer
+    `.p8` key, say), a download link, or a file the page makes itself. A bar
+    under the address bar shows the name, size and progress, with **Show in
+    Finder**. A name already taken gets a number. A page that starts more
+    than 10 downloads a minute is stopped and told so. The agent sees each
+    saved path in the page's console (`browser` `logs`). The file is saved
+    on the computer running the app, so an agent on a remote server cannot
+    read it there.
+  - **Page dialogs** (`alert`, `confirm`, `prompt`) appear as sheets on the
+    tab's window. When nobody can see the page (the agent uses it out of
+    sight), the page gets the default answer (Cancel) and the console says
+    which dialog was answered.
+  - **Sign-in pop-ups** (a `window.open` with a size, as "Sign in with…"
+    buttons use) open in a small window of their own that keeps its link to
+    the page, so the sign-in can finish and close itself. They close with
+    their tab.
+  - **Links to other apps** (`mailto:`, `vscode://`, …) are not followed
+    silently: a bar asks first, and **Open** hands the link to its app.
+    Links to files, network shares and scripts are refused.
 - **The agent can use a preview without the Browser tab open** `[v3.42.0]`:
   while the app is open on desktop, a page the agent opened stays loaded out
   of sight when no Browser tab shows it (the tab was closed, or **Previews**

@@ -34,7 +34,6 @@ import {
   formatSchedule,
   planDisplay,
   previewPageActionLabel,
-  previewChainLabel,
 } from './displayArgs'
 
 /**
@@ -104,10 +103,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     if (action === 'logs') {
       const label = str(parsed, 'level') === 'error' ? 'Console errors' : 'Console'
       return { header: <Arg>{label}</Arg>, headerTitle: label, formattedArgs: null }
-    }
-    if (action === 'chain') {
-      const { short, full } = previewChainLabel(parsed)
-      return { header: <Arg>{short}</Arg>, headerTitle: full, fullTarget: short === full ? null : full, formattedArgs: null }
     }
     const page = action ? previewPageActionLabel(action, parsed) : null
     if (page) return { header: <Arg>{page}</Arg>, headerTitle: page, formattedArgs: null }

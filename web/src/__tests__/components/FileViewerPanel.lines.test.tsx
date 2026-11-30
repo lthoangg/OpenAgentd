@@ -1,6 +1,10 @@
 /**
- * Long files: lines sit in blocks the browser can skip while offscreen, and
- * dragging a selection renders only the lines whose selection changed.
+ * Long files: a short file draws every line, a long one only a window of
+ * them (``LineWindow``), and dragging a selection renders only the lines
+ * whose selection changed.
+ *
+ * The test DOM has no layout, so a long file shows the window ``LineWindow``
+ * draws before it knows its scroll container: the first 60 lines.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { Profiler } from 'react'
@@ -26,32 +30,47 @@ async function renderFile(lines: number, onRender?: (actual: number, base: numbe
       <FilePreviewContent workspace="/w" file={file} />
     </Profiler>,
   )
-  await waitFor(() => expect(view.container.querySelector(`[data-line="${lines}"]`)).not.toBeNull())
+  await waitFor(() => expect(view.container.querySelector('[data-line="1"]')).not.toBeNull())
   return view
 }
 
 const gutter = (container: HTMLElement, line: number) => container.querySelector(`[data-line="${line}"] button[aria-label="Select line ${line}"]`)!
 
 describe('FilePreviewContent — long files', () => {
-  it('groups lines into blocks the browser can skip while offscreen', async () => {
-    const { container } = await renderFile(450)
-    const blocks = [...container.querySelectorAll('[data-line-block]')]
-    expect(blocks.map((b) => b.querySelectorAll('[data-line]').length)).toEqual([200, 200, 50])
-    for (const block of blocks) expect(block.classList.contains('oa-line-block')).toBe(true)
+  it('draws every line of a file up to 400 lines', async () => {
+    const { container } = await renderFile(400)
+    expect(container.querySelector('[data-line-window]')?.getAttribute('data-line-window')).toBe('all')
+    expect(container.querySelectorAll('[data-line]').length).toBe(400)
+  })
+
+  it('draws only a window of a longer file and keeps room for the rest', async () => {
+    const { container } = await renderFile(5000)
+    const list = container.querySelector<HTMLElement>('[data-line-window]')!
+    expect(list.getAttribute('data-line-window')).toBe('windowed')
+    expect(container.querySelectorAll('[data-line]').length).toBe(60)
+    // The undrawn lines still take their estimated height, so the scrollbar is right.
+    expect(list.style.paddingBottom).toBe(`${(5000 - 60) * 19.5}px`)
+  })
+
+  it('widens the line-number gutter for a file past line 9,999', async () => {
+    const { container } = await renderFile(12_000)
+    const gutter = container.querySelector<HTMLElement>('[data-line="1"] [data-find-skip]')!
+    expect(gutter.style.width).toBe('5ch')
   })
 
   it('renders only a small part of a long file while a selection is dragged', async () => {
     const commits: Array<[number, number]> = []
     const { container } = await renderFile(2000, (actual, base) => commits.push([actual, base]))
-    fireEvent.mouseDown(gutter(container, 100))
+    fireEvent.mouseDown(gutter(container, 10))
     commits.length = 0
-    for (let line = 101; line <= 110; line++) act(() => { fireEvent.mouseOver(gutter(container, line)) })
+    for (let line = 11; line <= 20; line++) act(() => { fireEvent.mouseOver(gutter(container, line)) })
     expect(container.querySelectorAll('[data-line].bg-\\(--bg-key\\)').length).toBe(11)
     // Median over the steps: one GC pause under a loaded parallel run can
-    // inflate a single small commit. Typically 0.02-0.04; 0.86 when every
-    // line re-rendered.
+    // inflate a single small commit. About 0.3 alone and up to ~0.55 under
+    // a loaded parallel run (the view itself re-renders around its 60 drawn
+    // lines); about 0.9 when every drawn line re-renders.
     const ratios = commits.map(([actual, base]) => actual / base).sort((a, b) => a - b)
-    expect(ratios[Math.floor(ratios.length / 2)]).toBeLessThan(0.25)
+    expect(ratios[Math.floor(ratios.length / 2)]).toBeLessThan(0.7)
   })
 
   it('shows a large file as plain lines first, then highlighted', async () => {
@@ -63,8 +82,8 @@ describe('FilePreviewContent — long files', () => {
     globalThis.fetch = mock(async () => new Response(text)) as unknown as typeof fetch
     const file: WorkspaceFileInfo = { path: 'src/huge.ts', name: 'huge.ts', size: text.length, mtime: 1, mime: 'text/plain' }
     const { container } = render(<FilePreviewContent workspace="/w" file={file} />)
-    await waitFor(() => expect(container.querySelector(`[data-line="${lines}"]`)).not.toBeNull())
+    await waitFor(() => expect(container.querySelector('[data-line="1"]')).not.toBeNull())
     await waitFor(() => expect(container.querySelector('[data-line="1"] span[class]')).not.toBeNull())
-    expect(container.querySelectorAll('[data-line]').length).toBe(lines)
+    expect(container.querySelectorAll('[data-line]').length).toBe(60)
   })
 })

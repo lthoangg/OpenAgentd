@@ -56,6 +56,10 @@ import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import type { TabDropTarget } from './useDockTabs'
 import { copyText } from '@/lib/copy-text'
+import { lazySurface } from '@/lib/lazy-surface'
+
+// Its icons stay out of the startup bundle until a plugin tab shows.
+const PluginIcon = lazySurface(() => import('../plugins/plugin-icon'), 'PluginIcon')
 
 /** The one glyph size of the strip's action buttons (and, in the tabs, of the ×). */
 const STRIP_ICON = 14
@@ -150,6 +154,8 @@ function TabIcon({ tab }: { tab: DockTab }) {
       return <GitCommitHorizontal size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
     case 'preview':
       return <Globe size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
+    case 'plugin':
+      return <PluginIcon name={tab.icon} className="shrink-0 text-(--color-text-subtle)" />
     default:
       return null
   }

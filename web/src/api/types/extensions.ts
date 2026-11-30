@@ -6,6 +6,8 @@ export interface SkillSummary {
   description: string
   valid: boolean
   error: string | null
+  /** Lint note for a file the agent reads only after a safe repair. */
+  warning?: string | null
   built_in: boolean
   editable: boolean
   source: string
@@ -17,6 +19,8 @@ export interface SkillDetail {
   content: string
   description: string
   error: string | null
+  /** Lint note for a file the agent reads only after a safe repair. */
+  warning?: string | null
   built_in: boolean
   editable: boolean
   source: string

@@ -206,9 +206,11 @@ fn write_status(v: &serde_json::Value) {
 
 /// Start stage two in a session of its own (no parent the server's stop
 /// reaches), keeping this process's stdout/stderr (upgrade.log).
+#[allow(unsafe_code)]
 fn spawn_detached_stage() -> Result<()> {
     let mut cmd = Command::new(release::current_exe());
     cmd.args(["upgrade", "--from-server"]).env(release::UPGRADE_STAGE_ENV, "2").stdin(Stdio::null());
+    // SAFETY: the pre-exec hook only calls `setsid`, which is async-signal-safe.
     #[cfg(unix)]
     unsafe {
         use std::os::unix::process::CommandExt;

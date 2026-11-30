@@ -363,6 +363,15 @@ agent against it.
   highlight as markup `[v3.14.0]`.
   Files over 64 KB open as plain text at once and gain colours when
   highlighting, which now runs off the main thread, finishes `[v3.14.0]`.
+  Big files and diffs open in full `[v3.64.0]`: a text file up to 8 MB (was
+  512 KB) and one file's diff up to 8 MB (was cut at 512 K characters) draw
+  only the lines near view, so a 200,000-line file opens in about 45 ms
+  instead of 600 ms and scrolls without long pauses, on a phone too. The
+  line-number gutter widens past line 9,999. **Find in file** and **Find in
+  diff** (the search button in the tab header, or ⌘F / Ctrl+F in the view)
+  count every match, including lines not drawn, and step to each with
+  Enter / Shift+Enter. Rendered Markdown stays limited to 512 KB; a larger
+  file opens as source.
   Select lines and click **Add comment** to insert an `@path#Lx-Ly` composer
   reference; the backend auto-attaches only the selected file lines.
   Markdown files (`.md`, `.markdown`) open rendered like a chat answer, with
@@ -429,6 +438,9 @@ agent against it.
   repacking never drops a live undo point. A per-session size cap
   (`OPENAGENTD_SNAPSHOT_MAX_BYTES`, default 256 MiB) drops the oldest snapshots once a repo
   outgrows it; `OPENAGENTD_SNAPSHOT_SEED_OBJECTS=false` disables object reuse `[v2.18.0]`.
+  The cap counts only undo history, not the workspace's current state, so a
+  workspace larger than the cap keeps its undo points and is reported once
+  per run instead of on every sweep `[v3.64.0]`.
 - **`/init` AGENTS.md analysis & generation** `[v1.9.0, v2.0.0]` — analyzes codebase
   structure and generates standard `AGENTS.md` context files at repository root and
   subdirectories with a guided analysis protocol.
@@ -509,6 +521,12 @@ agent against it.
     app: the backend waits for the page to catch up. On Windows, where the
     app cannot tell whether a command is running, terminals are no longer
     idle-closed.
+    Since `[v3.64.0]` a terminal that printed more than those 2 MB while
+    you were away comes back as its screen looked, not as the tail of its
+    output: a full-screen program (vim, less, htop) reopens as it was, with
+    its colors and modes, and leaving it shows the shell history from
+    before it. The backend keeps a Ghostty terminal (libghostty-vt) beside
+    each shell to rebuild the screen.
   - **Find in terminal** `[v3.42.0]`: `⌘F` (macOS) or `Ctrl+Shift+F`
     (Windows/Linux; plain `Ctrl+F` still reaches the shell) opens a find bar
     with a match count and **Match case**; on phones it is in the long-press

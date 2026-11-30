@@ -146,6 +146,8 @@ const RULES: Rule[] = [
       'components/ConnectionBanner.tsx': 1,
       'components/WorkSummary.tsx': 1,
       'components/WorkspacePanel/GoalTabView.tsx': 1,
+      // The download icon while a file downloads.
+      'components/Preview/BrowserTabView.tsx': 1,
     },
   },
   {

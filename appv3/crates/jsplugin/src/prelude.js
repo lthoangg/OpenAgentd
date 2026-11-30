@@ -403,8 +403,9 @@
   }
 
   const TOOLS = new Map(); // name → definition, filled by describeBundle()
+  let COMMANDS = {}; // the default export's `commands`, set by describeBundle()
   const HOOK_NAMES = ["tool.before", "tool.after", "applies_to"];
-  const BUNDLE_KEYS = ["tools", "hooks", "provider"];
+  const BUNDLE_KEYS = ["tools", "hooks", "provider", "commands"];
 
   // The `default` entry of the describe output: a v2 module's default export.
   function describeBundle(d) {
@@ -430,6 +431,17 @@
       for (const m of out.hooks) {
         if (!HOOK_NAMES.includes(m)) warnings.push(`hooks.${m} is not a known hook (${HOOK_NAMES.join(", ")}); it is ignored`);
       }
+    }
+    // Palette commands: `commands: { name(ctx) {…} }`, run by name.
+    COMMANDS = {};
+    if (d.commands !== undefined) {
+      if (!isObject(d.commands)) throw new Error(`default export: commands must be an object, not ${kindOf(d.commands)}`);
+      for (const name of Object.keys(d.commands)) {
+        const f = d.commands[name];
+        if (typeof f !== "function") throw new Error(`commands.${name} must be a function, not ${kindOf(f)}`);
+      }
+      COMMANDS = d.commands;
+      out.commands = Object.keys(d.commands);
     }
     // The provider is described exactly like v1's `provider` export.
     const p = d.provider;
@@ -466,6 +478,10 @@
     platform: sync("platform", null),
     version: sync("version", null),
     bundle,
+    // The plugin's saved settings, with declared defaults (`{}` for a single file).
+    settings: () => sync("settings", null) ?? {},
+    // The plugin API this server implements (`extensions["dev.openagentd"].api`).
+    API_VERSION: 1,
   };
   Object.freeze(api);
   globalThis.__oad_api = api;
@@ -567,6 +583,29 @@
     if (t === undefined) throw new Error(`no tool named ${name}`);
     const r = await t.run(JSON.parse(argsJson), JSON.parse(ctxJson));
     return toJson({ value: toolResult(name, r) });
+  };
+  // Runs a palette command. What it asks the app to do (`toast`, `openPanel`,
+  // `composeMessage`) is collected and returned with its result, for the app to act on.
+  globalThis.__oad_run_command = async (name, ctxJson) => {
+    if (!Object.prototype.hasOwnProperty.call(COMMANDS, name)) throw new Error(`no command named '${name}'`);
+    const actions = [];
+    const data = JSON.parse(ctxJson);
+    const ctx = Object.freeze({
+      settings: data.settings ?? {},
+      workspace: data.workspace ?? null,
+      sessionId: data.sessionId ?? null,
+      toast: (message, kind = "info") => {
+        actions.push({ type: "toast", message: String(message), kind: ["info", "success", "error"].includes(kind) ? kind : "info" });
+      },
+      openPanel: (panel) => {
+        actions.push({ type: "open_panel", panel: String(panel) });
+      },
+      composeMessage: (text) => {
+        actions.push({ type: "compose_message", text: String(text) });
+      },
+    });
+    const r = await COMMANDS[name].call(COMMANDS, ctx);
+    return toJson({ value: { result: r === undefined ? null : r, actions } });
   };
   globalThis.__oad_error = (e) => {
     if (e instanceof Error) {

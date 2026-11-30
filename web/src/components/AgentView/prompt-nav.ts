@@ -31,6 +31,15 @@ export function previousPromptTurn(items: readonly TurnItem[], before: number): 
   return -1
 }
 
+/** The nearest turn from ``from`` on that is a prompt the user wrote; -1 when none is loaded. */
+export function nextPromptTurn(items: readonly TurnItem[], from: number): number {
+  for (let i = Math.max(0, from); i < items.length; i++) {
+    const item = items[i]
+    if (item.kind === 'user' && isTypedPromptBlock(item.block)) return i
+  }
+  return -1
+}
+
 /** Rendered prompts the user wrote, in transcript order. */
 export function promptElements(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('[data-prompt-id]'))

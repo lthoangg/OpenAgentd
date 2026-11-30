@@ -1,0 +1,263 @@
+//! `extensions["dev.openagentd"].contributes`: the UI a plugin adds to the
+//! app (palette commands, dock panels, a settings page), and
+//! `extensions["dev.openagentd"].api`, the plugin API version it is written
+//! for.
+//!
+//! A plugin that declares an API this server does not know is rejected with
+//! a message that says so. Everything else here is forgiving: a contribution
+//! that is wrong is left out with a warning and the rest of the plugin loads.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+
+use crate::util::{resolve_inside, shorten};
+use crate::{NAMESPACE, PLUGIN_API};
+
+/// What a plugin adds to the app's UI. Empty when it declares nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Contributes {
+    pub commands: Vec<Command>,
+    pub panels: Vec<Panel>,
+    /// The settings page: a JSON Schema `{"type": "object", "properties"}`
+    /// whose properties are all simple (see [`check_settings_schema`]).
+    pub settings: Option<Value>,
+}
+
+impl Contributes {
+    pub fn is_empty(&self) -> bool {
+        self.commands.is_empty() && self.panels.is_empty() && self.settings.is_none()
+    }
+}
+
+/// A command palette entry. Running it calls `commands[run](ctx)` in the
+/// plugin's code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Command {
+    /// Unique within the plugin; `^[a-z][a-z0-9-]{0,63}$`.
+    pub id: String,
+    pub title: String,
+    /// More words the palette matches.
+    pub keywords: Vec<String>,
+    /// The name of the handler in the code's `commands` export.
+    pub run: String,
+}
+
+/// A tab in the workspace dock showing one of the plugin's HTML pages in a
+/// sandboxed frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Panel {
+    pub id: String,
+    pub title: String,
+    /// A Lucide icon name; the app falls back to a generic icon.
+    pub icon: Option<String>,
+    /// The canonical page, inside the bundle's `dev.openagentd/` folder.
+    pub entry: PathBuf,
+    /// Origins the page may connect to (`fetch`, WebSocket).
+    pub connect_domains: Vec<String>,
+    /// Origins the page may load scripts, styles, images and fonts from.
+    pub resource_domains: Vec<String>,
+}
+
+/// `api` of the extension object: the plugin API version. A missing value
+/// means 1; anything this server does not know rejects the plugin.
+pub(crate) fn api_version(namespace: Option<&Map<String, Value>>, file: &str, warnings: &mut Vec<String>) -> Result<u32, String> {
+    let Some(namespace) = namespace else { return Ok(PLUGIN_API) };
+    match namespace.get("api") {
+        None => {
+            warnings.push(format!("{file}: extensions[\"{NAMESPACE}\"] has no 'api'; assuming {PLUGIN_API}. Add \"api\": {PLUGIN_API} to keep this plugin loading the same way."));
+            Ok(PLUGIN_API)
+        }
+        Some(Value::Number(n)) => match n.as_u64() {
+            Some(v) if v == u64::from(PLUGIN_API) => Ok(PLUGIN_API),
+            Some(v) if v > u64::from(PLUGIN_API) => {
+                Err(format!("{file}: this plugin needs plugin API {v}, but this OpenAgentd supports plugin API {PLUGIN_API}. Update OpenAgentd to use it."))
+            }
+            _ => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be {PLUGIN_API}, not {n}")),
+        },
+        Some(other) => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be a number, not {}", shorten(&other.to_string(), 40))),
+    }
+}
+
+/// Parses `contributes`. `root` is the canonical bundle root; panel pages
+/// resolve inside `root/dev.openagentd/`. Problems become warnings.
+pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &mut Vec<String>) -> Contributes {
+    let mut out = Contributes::default();
+    let Some(value) = value else { return out };
+    let Some(object) = value.as_object() else {
+        warnings.push(format!("{file}: 'contributes' is not an object; ignored"));
+        return out;
+    };
+    for (key, value) in object {
+        match key.as_str() {
+            "commands" => out.commands = commands(value, file, warnings),
+            "panels" => out.panels = panels(value, root, file, warnings),
+            "settings" => match check_settings_schema(value) {
+                Ok(()) => out.settings = Some(value.clone()),
+                Err(why) => warnings.push(format!("{file}: contributes.settings ignored ({why})")),
+            },
+            other => warnings.push(format!("{file}: unknown contribution '{}' ignored", shorten(other, 40))),
+        }
+    }
+    out
+}
+
+/// `^[a-z][a-z0-9-]{0,63}$`
+fn valid_id(id: &str) -> bool {
+    id.len() <= 64 && id.starts_with(|c: char| c.is_ascii_lowercase()) && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// A JavaScript identifier made of ASCII letters, digits, `_` and `$`.
+fn valid_handler(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 64 && !name.starts_with(|c: char| c.is_ascii_digit()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+}
+
+fn text(item: &Map<String, Value>, key: &str, max: usize) -> Result<String, String> {
+    match item.get(key) {
+        Some(Value::String(s)) if !s.trim().is_empty() && s.chars().count() <= max => Ok(s.trim().to_string()),
+        Some(Value::String(_)) => Err(format!("'{key}' must be 1 to {max} characters")),
+        Some(_) => Err(format!("'{key}' must be a string")),
+        None => Err(format!("missing '{key}'")),
+    }
+}
+
+/// The items of a contribution list, each with its label (`commands[2]` or
+/// `commands "draft"`) and a check that its id is valid and unique.
+fn items<'a>(value: &'a Value, kind: &str, file: &str, warnings: &mut Vec<String>) -> Vec<(String, String, &'a Map<String, Value>)> {
+    let Some(list) = value.as_array() else {
+        warnings.push(format!("{file}: contributes.{kind} is not an array; ignored"));
+        return vec![];
+    };
+    let mut seen = HashSet::new();
+    let mut out = vec![];
+    for (i, item) in list.iter().enumerate() {
+        let label = format!("contributes.{kind}[{i}]");
+        let Some(item) = item.as_object() else {
+            warnings.push(format!("{file}: {label} is not an object; ignored"));
+            continue;
+        };
+        let id = match item.get("id").and_then(Value::as_str) {
+            Some(id) if valid_id(id) => id.to_string(),
+            _ => {
+                warnings.push(format!("{file}: {label} needs an 'id' of a-z, 0-9 and '-' that starts with a letter; ignored"));
+                continue;
+            }
+        };
+        if !seen.insert(id.clone()) {
+            warnings.push(format!("{file}: {label}: id '{id}' is used twice; ignored"));
+            continue;
+        }
+        out.push((format!("{label} '{id}'"), id, item));
+    }
+    out
+}
+
+fn commands(value: &Value, file: &str, warnings: &mut Vec<String>) -> Vec<Command> {
+    let mut out = vec![];
+    for (label, id, item) in items(value, "commands", file, warnings) {
+        let parsed = (|| {
+            let title = text(item, "title", 80)?;
+            let run = match item.get("run").and_then(Value::as_str) {
+                Some(run) if valid_handler(run) => run.to_string(),
+                _ => return Err("'run' must name a function of the code's `commands` export".to_string()),
+            };
+            let keywords = match item.get("keywords") {
+                None => vec![],
+                Some(Value::Array(words)) if words.iter().all(Value::is_string) => words.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+                Some(_) => return Err("'keywords' must be an array of strings".to_string()),
+            };
+            Ok(Command { id, title, keywords, run })
+        })();
+        match parsed {
+            Ok(c) => out.push(c),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
+        }
+    }
+    out
+}
+
+/// One CSP source list: absolute `https://` origins (plain `http://` only
+/// for loopback), with no characters that could add directives.
+fn domains(item: &Map<String, Value>, key: &str) -> Result<Vec<String>, String> {
+    let Some(list) = item.get("csp").and_then(|c| c.get(key)) else { return Ok(vec![]) };
+    let Some(list) = list.as_array() else { return Err(format!("csp.{key} must be an array")) };
+    let mut out = vec![];
+    for v in list {
+        let s = v.as_str().ok_or_else(|| format!("csp.{key} must hold strings"))?;
+        let loopback = ["http://localhost", "http://127.0.0.1", "http://[::1]"].iter().any(|p| s == *p || s.starts_with(&format!("{p}:")));
+        let safe = s.bytes().all(|b| b.is_ascii_graphic() && !b";,'\"<>".contains(&b));
+        if !(safe && (s.starts_with("https://") && s.len() > "https://".len() || loopback)) {
+            return Err(format!("csp.{key}: '{}' is not an https:// origin", shorten(s, 60)));
+        }
+        out.push(s.to_string());
+    }
+    Ok(out)
+}
+
+fn panels(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) -> Vec<Panel> {
+    let mut out = vec![];
+    let base = root.join(NAMESPACE);
+    for (label, id, item) in items(value, "panels", file, warnings) {
+        let parsed = (|| {
+            let title = text(item, "title", 40)?;
+            let icon = match item.get("icon") {
+                None => None,
+                Some(Value::String(s)) if valid_id(s) => Some(s.clone()),
+                Some(_) => return Err("'icon' must be a Lucide icon name such as \"scroll-text\"".to_string()),
+            };
+            let entry = match item.get("entry").and_then(Value::as_str) {
+                Some(e) if !e.is_empty() && !Path::new(e).is_absolute() && e.ends_with(".html") => e,
+                _ => return Err(format!("'entry' must be an .html file relative to {NAMESPACE}/")),
+            };
+            let real = resolve_inside(root, &base.join(entry)).map_err(|why| format!("{NAMESPACE}/{entry} {why}"))?;
+            if !real.starts_with(&base) || !real.is_file() {
+                return Err(format!("{NAMESPACE}/{entry} must be a file inside {NAMESPACE}/"));
+            }
+            if let Some(csp) = item.get("csp") {
+                if !csp.is_object() {
+                    return Err("'csp' must be an object".to_string());
+                }
+            }
+            Ok(Panel { id, title, icon, entry: real, connect_domains: domains(item, "connectDomains")?, resource_domains: domains(item, "resourceDomains")? })
+        })();
+        match parsed {
+            Ok(p) => out.push(p),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
+        }
+    }
+    out
+}
+
+/// What a settings page may declare: an object schema whose properties are
+/// `string` (optionally `"format": "secret"` or an `enum`), `number`,
+/// `integer` or `boolean`, each with an optional `title`, `description` and
+/// `default`. The app draws it as a native form, so nothing nests.
+pub fn check_settings_schema(schema: &Value) -> Result<(), String> {
+    let Some(object) = schema.as_object() else { return Err("must be an object".to_string()) };
+    if object.get("type").and_then(Value::as_str) != Some("object") {
+        return Err("'type' must be \"object\"".to_string());
+    }
+    let Some(properties) = object.get("properties").and_then(Value::as_object) else { return Err("'properties' must be an object".to_string()) };
+    if properties.is_empty() || properties.len() > 50 {
+        return Err("must have 1 to 50 properties".to_string());
+    }
+    for (key, prop) in properties {
+        if !valid_handler(key) {
+            return Err(format!("property '{}' must be a plain name (letters, digits, '_')", shorten(key, 40)));
+        }
+        let kind = prop.get("type").and_then(Value::as_str).unwrap_or("");
+        if !matches!(kind, "string" | "number" | "integer" | "boolean") {
+            return Err(format!("property '{key}': type must be string, number, integer or boolean"));
+        }
+        if prop.get("format").is_some_and(|f| f != "secret" || kind != "string") {
+            return Err(format!("property '{key}': the only format is \"secret\", on a string"));
+        }
+        if let Some(options) = prop.get("enum") {
+            if kind != "string" || !options.as_array().is_some_and(|a| !a.is_empty() && a.iter().all(Value::is_string)) {
+                return Err(format!("property '{key}': enum must be a list of strings on a string"));
+            }
+        }
+    }
+    Ok(())
+}

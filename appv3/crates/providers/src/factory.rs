@@ -63,12 +63,13 @@ pub const COMPAT_SPECS: &[CompatSpec] = &[
         default_api_key: "",
     },
     CompatSpec {
-        provider_id: "ollama",
-        label: "Ollama",
-        env_var: "OLLAMA_API_KEY",
-        base_url: "http://localhost:11434/v1",
-        base_url_env_var: Some("OLLAMA_BASE_URL"),
-        default_api_key: "ollama",
+        provider_id: "local",
+        label: "Local",
+        env_var: "LOCALAI_API_KEY",
+        base_url: "",
+        base_url_env_var: Some("LOCALAI_BASE_URL"),
+        // Local servers may run without a key; the env var, when set, overrides it.
+        default_api_key: "local",
     },
     CompatSpec { provider_id: "xai", label: "xAI", env_var: "XAI_API_KEY", base_url: "https://api.x.ai/v1", base_url_env_var: None, default_api_key: "" },
     CompatSpec { provider_id: "deepseek", label: "DeepSeek", env_var: "DEEPSEEK_API_KEY", base_url: "https://api.deepseek.com/v1", base_url_env_var: None, default_api_key: "" },
@@ -116,6 +117,11 @@ mod unconfigured_message_tests {
         assert!(message.ends_with("Connect a model on the new-session screen or in Settings → Models."));
         assert!(!message.to_lowercase().contains("provider"));
     }
+}
+
+/// The `<VAR>_BASE_URL` value in effect for a compat provider, empty when none is set.
+fn spec_base_url(name: &str, creds: &CredentialStore) -> String {
+    compat_spec(name).and_then(|s| s.base_url_env_var).map(|var| creds.get(var)).filter(|s| !s.is_empty()).unwrap_or_default()
 }
 
 fn named<P: LlmProvider + 'static>(p: P) -> Arc<dyn LlmProvider> {
@@ -197,6 +203,11 @@ pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &Crede
             p.provider_name = pname;
             Ok(named(p))
         }
+        // A local server with no base URL is not configured, whatever the
+        // credential store holds.
+        _ if compat_spec(name).is_some() && name == "local" && spec_base_url(name, creds).is_empty() => {
+            Err(ProviderError::Unconfigured("Local provider needs a base URL. Set it in Settings → Models (e.g. http://localhost:11434/v1) or export LOCALAI_BASE_URL.".into()))
+        }
         _ if compat_spec(name).is_some() => {
             let spec = compat_spec(name).unwrap();
             let mut key = spec.default_api_key.to_string();
@@ -220,8 +231,8 @@ pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &Crede
                     p.provider_name = pname;
                     Ok(named(p))
                 }
-                "ollama" => {
-                    let key = if key.is_empty() { "ollama".to_string() } else { key };
+                "local" => {
+                    let key = if key.is_empty() { "local".to_string() } else { key };
                     let mut p = OpenAiProvider::new(&key, model, &base_url, kw, CompletionsDialect::Legacy, true)?;
                     p.provider_name = pname;
                     Ok(named(p))
@@ -466,7 +477,7 @@ mod tests {
     #[test]
     fn every_provider_in_the_catalogue_has_a_builder() {
         let ids = supported_providers();
-        assert!(ids.len() >= 18 && ids.contains(&"zai") && ids.contains(&"ollama"), "{ids:?}");
+        assert!(ids.len() >= 18 && ids.contains(&"zai") && ids.contains(&"local"), "{ids:?}");
         for id in ids {
             let creds = CredentialStore::for_credential(id, Default::default());
             if let Err(e) = build_member(id, "some-model", Kwargs::new(), &creds, None) {

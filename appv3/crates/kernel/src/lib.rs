@@ -13,6 +13,7 @@
 //! replaces everything it registered. The kernel knows nothing about tools,
 //! hooks or routes: consumers define the contribution types and read them
 //! with [`Kernel::contributions`].
+#![forbid(unsafe_code)]
 
 use std::any::{Any, TypeId};
 use std::collections::HashMap;

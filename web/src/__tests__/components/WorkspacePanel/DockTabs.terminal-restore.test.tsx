@@ -38,8 +38,9 @@ mock.module('@/api/terminal-sessions', () => ({
   deleteTerminalSession: fn(async () => {}),
 }))
 
-const { useTerminalStore, _resetTerminalStoreForTests, requestTerminalShow, TERMINAL_LAYOUT_KEY, TERMINAL_RESTORE_WAIT_MS } =
+const { useTerminalStore, _resetTerminalStoreForTests, requestTerminalShow, TERMINAL_RESTORE_WAIT_MS } =
   await import('@/stores/useTerminalStore')
+const { TERMINAL_LAYOUT_KEY } = await import('@/stores/terminal-persistence')
 const { _resetKeyboardForTests } = await import('@/lib/keyboard/dispatcher')
 const { useDockTabs } = await import('@/components/WorkspacePanel/useDockTabs')
 const { terminalTabId } = await import('@/components/WorkspacePanel/dock-tabs')

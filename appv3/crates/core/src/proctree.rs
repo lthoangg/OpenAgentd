@@ -99,6 +99,7 @@ impl ProcessTree {
 }
 
 #[cfg(windows)]
+#[allow(unsafe_code)] // Win32 job objects; each call site says why it is sound.
 mod win {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
@@ -109,11 +110,15 @@ mod win {
     pub struct Job(HANDLE);
 
     // A job handle is a kernel object reference, usable from any thread.
+    // SAFETY: as above; the handle is only closed in `Drop`.
     unsafe impl Send for Job {}
+    // SAFETY: TerminateJobObject on a shared handle is thread-safe.
     unsafe impl Sync for Job {}
 
     impl Job {
         pub fn with_process(process: HANDLE) -> Option<Job> {
+            // SAFETY: the job handle is checked for null and owned by `Job`
+            // (closed in `Drop`); the limit struct is valid when zeroed.
             unsafe {
                 let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
                 if job.is_null() {
@@ -134,12 +139,14 @@ mod win {
         }
 
         pub fn terminate(&self) {
+            // SAFETY: `self.0` is a live job handle until `Drop`.
             unsafe { TerminateJobObject(self.0, 1) };
         }
     }
 
     impl Drop for Job {
         fn drop(&mut self) {
+            // SAFETY: the handle is closed exactly once, here.
             unsafe { CloseHandle(self.0) };
         }
     }

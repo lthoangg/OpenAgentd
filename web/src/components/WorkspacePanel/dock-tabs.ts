@@ -52,6 +52,8 @@ export type DockTab =
   | { id: string; type: 'terminal'; title: string; termId: string }
   /** A file attached to a sent message, shown from its upload URL. */
   | { id: string; type: 'attachment'; title: string; item: FileLightboxItem }
+  /** A plugin's panel (``plugin.json`` ``contributes.panels``); one tab per panel. */
+  | { id: string; type: 'plugin'; title: string; plugin: string; panel: string; icon: string | null }
 
 export type DockTabOf<T extends DockTab['type']> = Extract<DockTab, { type: T }>
 
@@ -145,10 +147,16 @@ export const commitTabId = (sha: string) => `commit:${sha}`
 export const terminalTabId = (termId: string) => `terminal:${termId}`
 export const previewTabId = (target: PreviewTarget) => `preview:${previewTargetKey(target)}`
 export const attachmentTabId = (src: string) => `attachment:${src}`
+export const pluginTabId = (plugin: string, panel: string) => `plugin:${plugin}/${panel}`
 
 /** The tab that shows a message attachment; one per upload URL. */
 export function attachmentTab(item: FileLightboxItem): DockTabOf<'attachment'> {
   return { id: attachmentTabId(item.src), type: 'attachment', title: item.name, item }
+}
+
+/** The tab that shows a plugin's panel. */
+export function pluginPanelTab(p: { plugin: string; panel: string; title: string; icon: string | null }): DockTabOf<'plugin'> {
+  return { id: pluginTabId(p.plugin, p.panel), type: 'plugin', title: p.title, plugin: p.plugin, panel: p.panel, icon: p.icon }
 }
 
 /** Tab title: the dev server's host:port, or the file's name. */
@@ -194,6 +202,8 @@ export function dockTabLabel(tab: DockTab): string {
       return `Browser ${tab.title}`
     case 'attachment':
       return `Attachment ${tab.title}`
+    case 'plugin':
+      return `${tab.title} (plugin ${tab.plugin})`
     default:
       return tab.title
   }
@@ -212,6 +222,8 @@ export function dockTabTooltip(tab: DockTab): string | null {
       return tab.target.kind === 'file' ? `${tab.target.path} (browser)` : `${tab.target.url} (browser)`
     case 'attachment':
       return `${tab.item.name} (attachment)`
+    case 'plugin':
+      return `${tab.title}, from the plugin ${tab.plugin}`
     default:
       return null
   }

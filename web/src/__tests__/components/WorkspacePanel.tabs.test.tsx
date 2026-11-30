@@ -53,7 +53,7 @@ mock.module('lucide-react', () => ({
   AlertCircle: Icon, ArrowLeft: Icon, CalendarIcon: Icon, Circle: Icon, Clock: Icon, Minus: Icon,
   Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
   ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
-  Check: Icon, ChevronDown: Icon, ChevronLeft: Icon, ChevronRight: Icon,
+  Check: Icon, ChevronDown: Icon, ChevronUp: Icon, ChevronLeft: Icon, ChevronRight: Icon,
   ChevronsDownUp: Icon, ChevronsUpDown: Icon,
   Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, File: Icon, FileDiff: Icon, FileHeadphone: Icon, FileText: Icon,
   Folder: Icon, FolderOpen: Icon, GitCommitHorizontal: Icon, GitCompare: Icon, Loader2: Icon,
@@ -128,7 +128,7 @@ describe('Review dock diff tabs', () => {
     expect(diffTab.getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('button', { name: 'Git' }).getAttribute('aria-current')).toBeNull()
     expect(await screen.findByText('const before = 2')).toBeTruthy()
-    expect(screen.getByText('const after = 3')).toBeTruthy()
+    expect(await screen.findByText('const after = 3')).toBeTruthy()
     // The list never loads a body; the tab fetches only its own file.
     expect(requestedUrls.filter((url) => url.includes('/workspace/git-diff/files'))).toHaveLength(1)
     const bodies = requestedUrls.filter((url) => url.includes('/workspace/git-diff/view'))
@@ -206,7 +206,7 @@ describe('Review dock diff tabs', () => {
     await screen.findByRole('button', { name: 'app.ts diff' })
     const open = (await screen.findAllByRole('button', { name: 'Open src/app.ts' }))[0]!
     const toolbar = open.closest('[class*="spacing-toolbar"]') as HTMLElement
-    expect(within(toolbar).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Side by side', 'Wrap lines', 'Open src/app.ts'])
+    expect(within(toolbar).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Side by side', 'Wrap lines', 'Open src/app.ts', 'Find in diff'])
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
 
     const diffRequests = () => requestedUrls.filter((url) => url.includes('/workspace/git-diff')).length
@@ -275,6 +275,8 @@ describe('Review dock diff tabs', () => {
   it('shows the diff in place from a click on the row, and opens it as a preview tab from the menu', async () => {
     const user = userEvent.setup()
     await renderPanel()
+    // The diff view loads on first use (the app prefetches it when idle).
+    await (await import('@/components/viewers/LazyDiffPreview')).LazyDiffPreview.preload()
 
     await user.click(screen.getByRole('button', { name: 'Expand diff for src/app.ts' }))
     expect(screen.getByText('const after = 3')).toBeTruthy()

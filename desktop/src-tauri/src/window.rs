@@ -910,6 +910,32 @@ mod tests {
         assert!(capability.get("remote").is_none(), "remote origins granted IPC: {}", capability["remote"]);
     }
 
+    // A page of the public web (a browser view or its pop-up) gets Tauri's
+    // bridge like every webview, so what keeps it from the app's commands is
+    // this: no capability names its window, and none grants another origin.
+    #[test]
+    fn no_capability_reaches_a_page_of_the_public_web() {
+        for (name, file) in [
+            ("default", include_str!("../capabilities/default.json")),
+            ("island", include_str!("../capabilities/island.json")),
+            ("pet", include_str!("../capabilities/pet.json")),
+            ("tray", include_str!("../capabilities/tray.json")),
+        ] {
+            let capability: serde_json::Value = serde_json::from_str(file).unwrap();
+            assert!(capability.get("remote").is_none(), "{name} grants IPC to remote origins: {}", capability["remote"]);
+            assert!(capability.get("webviews").is_none(), "{name} names webviews, which this test does not check");
+            for pattern in capability["windows"].as_array().expect("windows").iter().filter_map(|w| w.as_str()) {
+                for label in ["browser/main/shop-example_1a2b", "browser/main-2/shop-example_1a2b/popup-1"] {
+                    let matches = match pattern.strip_suffix('*') {
+                        Some(prefix) => label.starts_with(prefix),
+                        None => pattern == label,
+                    };
+                    assert!(!matches, "{name}: {pattern} matches the browser view {label}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn dev_window_url_stays_under_dev_url() {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();

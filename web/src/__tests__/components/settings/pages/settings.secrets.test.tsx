@@ -8,7 +8,7 @@ import type { SecretEntry } from '@/api/question-types'
 mock.module('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
 }))
-mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
+mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUERY: '(max-width: 767px), (max-height: 580px)' }))
 
 let secrets: SecretEntry[] = []
 const listSecrets = mock(async () => ({ secrets }))

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 pub const OPENCODE_PROVIDER_IDS: [&str; 2] = ["opencode", "opencode-go"];
-pub const DAEMON_PROVIDER_IDS: [&str; 3] = ["ollama", "router9", "cliproxy"];
+pub const DAEMON_PROVIDER_IDS: [&str; 3] = ["local", "router9", "cliproxy"];
 const TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The catalog now. Owned: plugin bundles add and remove providers while
@@ -105,7 +105,8 @@ pub fn provider_is_configured(entry: &Value) -> bool {
     let env = |n: &str| appv3_core::env::os_environ(n).filter(|v| !v.is_empty()).is_some();
     let st = CredentialStore::for_provider(id, HashMap::new());
     match kind {
-        "local" => true,
+        // A local server counts as configured only once its base URL is set.
+        "local" => !st.get("LOCALAI_BASE_URL").is_empty(),
         "oauth" => {
             if id == "copilot" && appv3_providers::copilot::env_github_token().is_some() {
                 return true;
@@ -141,7 +142,7 @@ pub fn saved_overrides(entry: &Value) -> HashMap<String, String> {
             names.push(n.into());
         }
     }
-    names.extend(["OLLAMA_BASE_URL", "ROUTER9_BASE_URL", "CLIPROXY_BASE_URL"].map(String::from));
+    names.extend(["ROUTER9_BASE_URL", "CLIPROXY_BASE_URL"].map(String::from));
     names
         .into_iter()
         .filter_map(|n| {
@@ -152,6 +153,8 @@ pub fn saved_overrides(entry: &Value) -> HashMap<String, String> {
 }
 
 /// `_provider_saved_display_credentials(entry)`.
+/// Only non-secret fields are shown, which is where the local provider's
+/// base URL lives.
 pub fn saved_display_credentials(entry: &Value) -> serde_json::Map<String, Value> {
     let saved = saved_overrides(entry);
     let visible: Vec<&str> = entry
@@ -301,6 +304,9 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
                 Some(var) => resolve(overrides, var, spec.base_url, pinned),
                 None => spec.base_url.to_string(),
             };
+            if base.is_empty() {
+                anyhow::bail!("{} needs its base URL set first", spec.label);
+            }
             let mut key = resolve(overrides, spec.env_var, "", pinned);
             if key.is_empty() {
                 key = spec.default_api_key.to_string();
@@ -369,13 +375,13 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
 }
 
 pub fn daemon_base_url(id: &str) -> String {
-    let (var, default) = match id {
-        "ollama" => ("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
-        "router9" => ("ROUTER9_BASE_URL", "http://localhost:20128/v1"),
-        "cliproxy" => ("CLIPROXY_BASE_URL", "http://localhost:8317/v1"),
+    let (var, default): (&str, Option<&str>) = match id {
+        "local" => ("LOCALAI_BASE_URL", None),
+        "cliproxy" => ("CLIPROXY_BASE_URL", Some("http://localhost:8317/v1")),
+        "router9" => ("ROUTER9_BASE_URL", Some("http://localhost:20128/v1")),
         _ => return String::new(),
     };
-    Some(appv3_core::credentials::lookup(Some(id), var)).filter(|v| !v.is_empty()).unwrap_or_else(|| default.into())
+    Some(appv3_core::credentials::lookup(Some(id), var)).filter(|v| !v.is_empty()).or_else(|| default.map(str::to_string)).unwrap_or_default()
 }
 
 fn reach_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instant, bool)>> {
@@ -383,7 +389,8 @@ fn reach_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instan
     C.get_or_init(Default::default)
 }
 
-/// Whether a local provider answers (10 s cache, 1 s timeout).
+/// Whether a daemon-backed provider answers (10 s cache, 1 s timeout).
+/// `local` sends its key when one is set; the keyless local servers ignore it.
 pub async fn local_provider_reachable(id: &str) -> bool {
     let now = std::time::Instant::now();
     if let Some((t, ok)) = reach_cache().lock().unwrap().get(id).copied() {
@@ -394,7 +401,12 @@ pub async fn local_provider_reachable(id: &str) -> bool {
     let base = daemon_base_url(id);
     let mut ok = false;
     if !base.is_empty() {
-        ok = match reqwest_client().get(format!("{}/models", base.trim_end_matches('/'))).timeout(Duration::from_secs(1)).send().await {
+        let key = appv3_core::credentials::lookup(Some(id), "LOCALAI_API_KEY");
+        let mut req = reqwest_client().get(format!("{}/models", base.trim_end_matches('/'))).timeout(Duration::from_secs(1));
+        if id == "local" && !key.is_empty() {
+            req = req.bearer_auth(key);
+        }
+        ok = match req.send().await {
             Ok(r) => r.status().as_u16() < 500,
             Err(_) => false,
         };
@@ -407,7 +419,7 @@ pub async fn local_provider_reachable(id: &str) -> bool {
 pub async fn provider_is_reachable(entry: &Value) -> bool {
     let id = s(entry, "id");
     if DAEMON_PROVIDER_IDS.contains(&id) {
-        if s(entry, "kind") == "api_key" && !provider_is_configured(entry) {
+        if !provider_is_configured(entry) {
             return false;
         }
         return local_provider_reachable(id).await;

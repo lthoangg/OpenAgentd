@@ -453,7 +453,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     couldn't start on this computer." with **Copy details** (the message,
     the error, the version and the log's path). The model card leads with
     **Sign in with a subscription you have**, then **Or paste an API key**,
-    and says a model running on this computer (Ollama) shows up on its own;
+    and says a model on a local server shows up on its own once its base URL is set;
     once connected it says which model replies use and where to change it.
     A first Chat says, under the message box, that it works in your home
     folder and that Undo needs a folder, with **open a folder** as a link

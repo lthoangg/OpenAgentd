@@ -79,6 +79,8 @@ fn main() {
                 "browser_view_import_cookies",
                 "browser_view_clear_cookies",
                 "browser_profile_clear",
+                "browser_view_reveal_download",
+                "browser_view_open_app_link",
             ]),
         ),
     )

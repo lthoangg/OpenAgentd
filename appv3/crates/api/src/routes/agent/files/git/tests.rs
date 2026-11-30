@@ -185,6 +185,40 @@ async fn diff_keeps_the_untracked_list_when_the_tracked_diff_is_cut() {
     assert_eq!(v["untracked"], json!(["new.txt"]));
 }
 
+/// One file's diff (the diff tab, the Changes peek) is shown in full up to
+/// `MAX_FILE_DIFF_CHARS`, far past the whole-workspace cap.
+#[tokio::test]
+async fn a_scoped_diff_shows_a_big_file_in_full() {
+    let d = repo_on_main();
+    big_tracked_change(d.path(), MAX_GIT_DIFF_CHARS * 2);
+    let v = body_of(git_diff(ws_query(d.path(), "&paths=big.txt")).await.unwrap()).await;
+    assert_eq!(v["truncated"], false);
+    assert_eq!(v["diff"].as_str().unwrap().matches("\n+y").count(), MAX_GIT_DIFF_CHARS);
+    // The whole workspace's diff keeps its smaller cap.
+    assert_eq!(body_of(git_diff(ws_query(d.path(), "")).await.unwrap()).await["truncated"], true);
+}
+
+#[tokio::test]
+async fn a_scoped_diff_shows_a_big_new_file_in_full() {
+    let d = repo_on_main();
+    let lines = MAX_UNTRACKED_DIFF_BYTES as usize; // twice the old limit in bytes
+    std::fs::write(d.path().join("new.txt"), "n\n".repeat(lines)).unwrap();
+    let v = body_of(git_diff(ws_query(d.path(), "&paths=new.txt")).await.unwrap()).await;
+    let diff = v["diff"].as_str().unwrap();
+    assert!(!diff.contains("Binary or large file not shown"), "{}", &diff[..200]);
+    assert_eq!(diff.matches("\n+n").count(), lines);
+    assert_eq!(v["truncated"], false);
+}
+
+#[tokio::test]
+async fn a_scoped_diff_past_its_cap_is_cut_and_says_so() {
+    let d = repo_on_main();
+    big_tracked_change(d.path(), MAX_FILE_DIFF_CHARS + 4096);
+    let v = body_of(git_diff(ws_query(d.path(), "&paths=big.txt")).await.unwrap()).await;
+    assert_eq!(v["truncated"], true);
+    assert_eq!(v["diff"].as_str().unwrap().chars().count(), MAX_FILE_DIFF_CHARS);
+}
+
 /// A scoped diff names one file; glob characters in it (Next.js
 /// `[id].tsx` routes) must not be read as a pathspec pattern.
 #[tokio::test]

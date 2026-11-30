@@ -169,12 +169,29 @@
     "docs_url": "https://github.com/luispater/CLIProxyAPI"
   },
   {
-    "id": "ollama",
-    "label": "Ollama (local)",
-    "description": "Run models locally with the Ollama daemon.",
+    "id": "local",
+    "label": "Local (OpenAI-compatible)",
+    "description": "A server on this machine or network that speaks the OpenAI API: Ollama, LM Studio, Unsloth Studio, llama.cpp, vLLM.",
     "kind": "local",
-    "env_var": "OLLAMA_API_KEY",
-    "docs_url": "https://ollama.com/library"
+    "env_var": "LOCALAI_API_KEY",
+    "credentials": [
+      {
+        "name": "LOCALAI_BASE_URL",
+        "label": "Base URL",
+        "secret": false,
+        "required": true,
+        "placeholder": "http://localhost:11434/v1",
+        "help": "Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1 · Unsloth Studio: http://localhost:8888/v1"
+      },
+      {
+        "name": "LOCALAI_API_KEY",
+        "label": "API key (optional)",
+        "secret": true,
+        "required": false,
+        "placeholder": "Leave blank if the server needs no key"
+      }
+    ],
+    "docs_url": "https://github.com/ggml-org/llama.cpp/tree/master/tools/server"
   },
   {
     "id": "copilot",

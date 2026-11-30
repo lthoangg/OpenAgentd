@@ -177,6 +177,7 @@ pub enum ViewEvent {
     /// The page showed `alert`, `confirm` or `prompt` and got `answer`
     /// ("OK"/"Cancel" for confirm, the text or nothing for prompt). `shown`
     /// is false when the view was out of sight and the default was given.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Dialog { dialog: &'static str, message: String, answer: Option<String>, shown: bool },
     /// Where the view is now: its address changed (a navigation, or the
     /// page's own history calls) or it started or stopped loading. `url` is
@@ -224,6 +225,7 @@ fn view_label(owner: &str, id: &str) -> Result<String, String> {
 
 /// The app window and view id of a browser window label: a view's
 /// (`browser/<owner>/<id>`) or one of its pop-ups' (`…/<id>/popup-<n>`).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn owner_and_id(label: &str) -> Option<(&str, &str)> {
     let rest = label.strip_prefix(BROWSER_WINDOW_PREFIX)?;
     let (owner, rest) = rest.split_once('/')?;
@@ -232,11 +234,13 @@ fn owner_and_id(label: &str) -> Option<(&str, &str)> {
 }
 
 /// Is `label` a pop-up's window ([`build_popup`])?
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn is_popup_window(label: &str) -> bool {
     owner_and_id(label).is_some() && label.matches('/').count() > 2
 }
 
 /// Tell the app window of browser window `label` that its page showed a dialog.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn report_dialog(app: &AppHandle, label: &str, dialog: &'static str, message: String, answer: Option<String>, shown: bool) {
     if let Some((owner, id)) = owner_and_id(label) {
         Reporter { app: app.clone(), owner: owner.to_string(), id: id.to_string() }.send(ViewEvent::Dialog { dialog, message, answer, shown });

@@ -24,7 +24,10 @@ import { CAN_ADD_DEVICES } from '@/components/settings/pages/remote-copy'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
+import { ROW_PAD } from '@/components/ui/panel-tokens'
+import { Skeleton } from '@/components/ui/skeleton'
 import { deviceLabel, deviceTitles, type ComputerNames } from '@/lib/app-backend'
+import { cn } from '@/lib/utils'
 
 export interface ListedDevice {
   device_id: string
@@ -107,6 +110,20 @@ function useUploadRememberedNames(devices: ListedDevice[] | undefined, names: Co
     void Promise.allSettled(todo.map((device) => upload(device.device_id, names[device.device_id].trim())))
       .then(() => markUploaded(key))
   }, [devices, names, meSigner, upload])
+}
+
+/** The account's devices on their way: two rows of a row's size (a name, its line), not a "Loading…" row. */
+export function DeviceRowsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading devices" className="oa-fade-in-late divide-y divide-(--color-border-subtle)">
+      {[['w-1/3', 'w-1/2'], ['w-2/5', 'w-1/3']].map(([name, line]) => (
+        <div key={name} aria-hidden="true" className={cn('flex min-h-(--phone-control) flex-col justify-center gap-1.5 md:min-h-14', ROW_PAD)}>
+          <Skeleton className={cn('h-3', name)} />
+          <Skeleton className={cn('h-2.5', line)} />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function DeviceRows({
@@ -232,7 +249,7 @@ export function DeviceRows({
         flush
         actions={onAdd && canChange && <Button size="sm" variant="primary" onClick={onAdd}>Add a device</Button>}
       >
-        {loading && <PanelRow label="Loading devices…" />}
+        {loading && <DeviceRowsSkeleton />}
         {list.map((device) => (
           <PanelRow
             key={device.device_id}

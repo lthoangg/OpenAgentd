@@ -13,6 +13,7 @@ import { usePanelWidthSink } from '@/components/ResizableAside'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Skeleton } from '@/components/ui/skeleton'
 import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/native-menu'
@@ -40,6 +41,8 @@ interface AgentChatHeaderProps {
   /** The worktree or subfolder name, shown as "repo (name)". */
   checkoutName?: string | null
   sessionTitle: string | null
+  /** The session is on its way and its title not known yet: a placeholder holds its place. */
+  titlePending?: boolean
   /**
    * Opens the main agent's session. Set only for a subagent's session: the
    * header then carries a way back, whatever the composer area shows.
@@ -166,6 +169,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   workspaceTitle = null,
   checkoutName = null,
   sessionTitle,
+  titlePending = false,
   onOpenLead,
   onSidebarToggle,
   onBack,
@@ -357,6 +361,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         workspaceName={workspaceName}
         sessionId={sessionId}
         sessionTitle={sessionTitle}
+        titlePending={titlePending}
         onOpenLead={onOpenLead}
         actions={<>{tasksAction}{reviewAction}</>}
       />
@@ -383,7 +388,12 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         {/* Center: the session first, its workspace under it. */}
         <div className="flex min-w-0 justify-start overflow-hidden px-1">
             <div className="flex min-w-0 flex-col justify-center leading-tight">
-              {!workspace ? (
+              {titlePending ? (
+                <>
+                  <TitlePlaceholder />
+                  {workspace ? <span className="truncate text-meta text-(--color-text-muted)">{workspaceName}</span> : null}
+                </>
+              ) : !workspace ? (
                 <span className="truncate text-sm font-semibold text-(--color-text)">Choose a workspace</span>
               ) : (
                 <>
@@ -418,12 +428,21 @@ function TitleSeparator({ sessionId, title }: { sessionId: string | null | undef
  * opens the session's info, with its branch), then Tasks and Workspace as
  * direct buttons.
  */
-function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, onOpenLead, actions }: {
+/**
+ * The title's place while the session is on its way (Rulebook 10): a bar of
+ * the title's height, not "Choose a workspace" or "Untitled session".
+ */
+function TitlePlaceholder() {
+  return <Skeleton role="status" aria-label="Loading the session's title" data-title-placeholder="" className="my-0.5 h-3.5 w-32 max-w-full" />
+}
+
+function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, onOpenLead, actions }: {
   onBack: () => void
   workspace: string | null
   workspaceName: string
   sessionId: string | null | undefined
   sessionTitle: string | null
+  titlePending?: boolean
   onOpenLead?: () => void
   actions: ReactNode
 }) {
@@ -434,7 +453,9 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
     enabled: !!workspace && infoOpen,
   })
   const branch = status?.is_git_repo ? status.branch : null
-  const titleText = !workspace
+  const titleText = titlePending
+    ? <TitlePlaceholder />
+    : !workspace
     ? 'Choose a workspace'
     : sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'
   return (

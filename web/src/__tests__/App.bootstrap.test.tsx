@@ -362,7 +362,10 @@ describe('App backend bootstrap', () => {
     statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false, backend_starting: true }
     render(<App />)
     await waitFor(() => expect(invokeMock).toHaveBeenCalled())
-    expect(screen.getByRole('status', { name: 'Loading OpenAgentd' }).textContent).toContain('Switching to Mac…')
+    const loading = screen.getByRole('status', { name: 'Loading OpenAgentd' })
+    expect(loading.textContent).toContain('Switching to Mac…')
+    // The app's shape, the same screen the switch showed before its reload.
+    expect(loading.hasAttribute('data-phone-shell-skeleton')).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
@@ -458,14 +461,18 @@ describe('App backend bootstrap', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('keeps a phone on the logo while its saved server connects, Servers only after a long wait', async () => {
+  it('keeps a phone on the app-shaped screen while its saved server connects, Servers only after a long wait', async () => {
     isPhone = true
     const timers = useFakeTimers()
     try {
       statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false, backend_starting: true }
       render(<App />)
       await act(async () => { await Promise.resolve() })
-      expect(screen.getByRole('status', { name: 'Loading OpenAgentd' })).toBeTruthy()
+      const loading = screen.getByRole('status', { name: 'Loading OpenAgentd' })
+      // Rulebook 10: the chat's outline, not the logo.
+      expect(loading.hasAttribute('data-phone-shell-skeleton')).toBe(true)
+      expect(loading.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+      expect(loading.querySelector('svg[aria-label="OpenAgentd"], [title="OpenAgentd"]')).toBeNull()
       await act(async () => { timers.tick(5_000) })
       expect(screen.queryByTestId('servers-screen')).toBeNull()
       await act(async () => { timers.tick(5_000) })

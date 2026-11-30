@@ -23,6 +23,16 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
   reopen).
 - A Read row opened while its lines load: a skeleton in the header and in
   the body, not the word or an empty line 1.
+- Opening a session with nothing of it on screen yet: the conversation's
+  outline (and a composer bar while the real one cannot show), named
+  "Opening session…" for screen readers, not a spinner and a sentence.
+- The session list's first load: a workspace row with session rows under
+  its guide, not loose bars or "No workspaces yet".
+- A text file on its way: its lines, not a spinner.
+- Phone only, not driven here (see Gotchas): the launch and "Switching to …"
+  screens are the app's shape (bar, outline, composer) with one status line;
+  the Computers list and Account → Devices hold their place with row-shaped
+  placeholders.
 - Deleting a workspace group: the shared confirm, with Cancel.
 - The QR scanner: focus lands on Cancel, Escape cancels it, and focus goes
   back to the button that opened it.
@@ -63,6 +73,9 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
 - The Read row comes from the stub's `drive:read {"path": "README.md"}`;
   its result is fetched once the row opens, and that `tool-results` request
   is held for 6 s.
+- The opening session holds every `/agent/sessions/<id>…` request for 6 s;
+  the tree holds `/agent/workspace/tree`; the file holds
+  `/agent/workspace/files/read` after a `README.md:1` reference is sent.
 - The QR scanner is mounted beside an "Open the scanner" button by the
   journey, from the dev server's own `QrScanOverlay.tsx` and React.
 
@@ -78,6 +91,11 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
   task, so Retry ends with no section: an empty list takes no room.
 - The lightbox skeleton is not driven: a text attachment comes with its
   text, so the gallery never waits. `FileLightbox.test.tsx` covers it.
+- The phone launch screen, "Switching to …", the Computers list and the
+  Devices list wait on the native shell (`invoke`), not on HTTP, so a
+  browser has nothing to hold: `App.bootstrap.test.tsx`,
+  `BackendSwitchScreen.phone.test.tsx`, `AppBackendPanel.touch.test.tsx`,
+  `AccountComputers.touch.test.tsx` and `DeviceRows.test.tsx` cover them.
 - A whole-file read has no range, so its header shows no line count once
   loaded; the step checks the file's text instead.
 - The server's own TypeScript announcement cannot fire in the drive: the

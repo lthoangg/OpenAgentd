@@ -29,7 +29,8 @@
 import { useState, useRef, useEffect, useCallback, useId, useMemo } from 'react'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import fuzzysort from 'fuzzysort'
-import { Search, CornerDownLeft, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react'
+import { Search, CornerDownLeft, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { PaletteLoadingRow } from '@/components/PaletteLoadingRow'
 import { AppOverlay } from '@/components/ui/app-overlay'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -713,7 +714,7 @@ export function CommandPalette({
                       />
                     ),
                   )}
-                  {section.loading && <LoadingRow />}
+                  {section.loading && <PaletteLoadingRow />}
                 </div>
               ))
             )}
@@ -762,20 +763,6 @@ export function CommandPalette({
           </div>
       </div>
     </AppOverlay>
-  )
-}
-
-/** Stands in for rows still on their way, where "Nothing here yet" would be wrong. */
-function LoadingRow() {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-(--color-text-muted)"
-    >
-      <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" />
-      <span>Loading…</span>
-    </div>
   )
 }
 

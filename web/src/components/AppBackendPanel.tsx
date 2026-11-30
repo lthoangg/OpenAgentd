@@ -1,4 +1,4 @@
-// size-ceiling: 931 — move ComputersList and ServerRow into files of their own
+// size-ceiling: 931 — move ServerRow into a file of its own
 /**
  * AppBackendPanel — choose which computer's OpenAgentd this app talks to.
  *
@@ -48,9 +48,8 @@ import { ComputerDetailsDialog } from '@/components/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { PanelSection } from '@/components/ui/panel-section'
-import { SectionCard } from '@/components/ui/section-card'
 import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/settings/tokens'
+import { ComputersList, ServerRowsSkeleton } from '@/components/ComputersList'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { useLongPress } from '@/hooks/use-long-press'
 import { useTouchFirst } from '@/hooks/use-touch-first'
@@ -560,6 +559,9 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
 
       {/* One list: this computer, the account's, then the ones added by address. */}
       <ComputersList untitled={untitled} touch={touch}>
+        {/* Until the shell answers: rows shaped like the list (Rulebook 10),
+            which then lands in one go instead of a group at a time. */}
+        {!loaded ? <ServerRowsSkeleton /> : null}
         {loaded && status?.supports_bundled !== false ? (
           <ServerRow
             health={status?.sidecar_running ? 'online' : undefined}
@@ -610,7 +612,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
           </ServerRow>
         ) : null}
         {unlistedUrl ? <ServerUpdateOnRow /> : null}
-        {accountRows}
+        {loaded ? accountRows : null}
         {servers.map((server) => {
           const normalizedServerUrl = normalizeServerBaseUrl(server.base_url)
           const active = onExternal && normalizeServerBaseUrl(currentUrl) === normalizedServerUrl
@@ -776,26 +778,6 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
 
       {showNetworkAccess && isDesktopShell() && status?.supports_bundled !== false ? <NetworkAccessCard /> : null}
     </div>
-  )
-}
-
-/** The list's card, under its "Computers" heading unless the host already shows one. */
-function ComputersList({ untitled, touch, children }: { untitled: boolean; touch: boolean; children: ReactNode }) {
-  if (untitled) {
-    return (
-      <SectionCard>
-        <div className="divide-y divide-(--color-border-subtle)">{children}</div>
-      </SectionCard>
-    )
-  }
-  return (
-    <PanelSection
-      title="Computers"
-      description={touch ? 'Tap a computer to use it.' : 'Where your agents run. Use switches this app to another one.'}
-      flush
-    >
-      {children}
-    </PanelSection>
   )
 }
 

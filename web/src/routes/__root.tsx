@@ -5,6 +5,8 @@ import { queryClient } from '@/lib/query-client'
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
 import { RunStatusAnnouncer } from '@/components/RunStatusAnnouncer'
 import { Seal } from '@/components/brand/Logo'
+import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { Home } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { lazySurface, prefetchSurfacesWhenIdle, useSurfaceMounted } from '@/lib/lazy-surface'
@@ -195,6 +197,8 @@ export function Root() {
 }
 
 function RouteLoadingFallback() {
+  const isPhone = useIsPhone()
+  if (isPhone) return <PhoneShellSkeleton label="Loading OpenAgentd" />
   return (
     <div className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)" role="status" aria-label="Loading OpenAgentd" aria-live="polite">
       <div className="flex flex-col items-center gap-4 text-center">

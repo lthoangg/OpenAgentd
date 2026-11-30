@@ -10,7 +10,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { File, Loader2 } from 'lucide-react'
+import { File } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { RenderTask } from 'pdfjs-dist'
 import { loadPdfjs } from '@/lib/pdfjs-loader'
 
@@ -83,9 +84,8 @@ export function PdfThumbnail({ src, className, canvasClassName }: PdfThumbnailPr
   return (
     <div ref={wrapperRef} className={className}>
       {status === 'loading' && (
-        <div className="flex h-full w-full items-center justify-center">
-          <Loader2 size={16} className="animate-spin text-(--color-text-subtle)" />
-        </div>
+        // The tile itself breathes until the first page is drawn.
+        <Skeleton role="status" aria-label="Loading preview" className="h-full w-full rounded-none" />
       )}
       {status === 'error' && (
         <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-(--color-text-subtle)">

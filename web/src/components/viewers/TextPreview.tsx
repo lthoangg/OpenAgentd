@@ -4,7 +4,8 @@
  * only the lines near view (``LineWindow``).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
-import { FileText, Loader2, Plus } from 'lucide-react'
+import { FileText, Plus } from 'lucide-react'
+import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { codingWorkspaceFileUrl } from '@/api/client'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -358,7 +359,8 @@ export function TextPreview({
       />
     )
   }
-  if (loading) return <div role="status" aria-label="Loading file" className="oa-fade-in-late flex h-full items-center justify-center"><Loader2 size={16} aria-hidden="true" className="animate-spin text-(--color-text-subtle)" /></div>
+  // The file's lines on their way, where they will be (Rulebook 10).
+  if (loading) return <DockLinesSkeleton label="Loading file" lines={8} className="oa-fade-in-late px-4 py-3" />
   if (error) {
     if (error.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
     return (

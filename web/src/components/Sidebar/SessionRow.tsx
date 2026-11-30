@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
-import { ArrowUpRight, Bot, CornerLeftUp, GitBranch, Loader2, MoreHorizontal, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Bot, CornerLeftUp, GitBranch, MoreHorizontal, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react'
 import { useSessionSubagentsQuery } from '@/queries/useSessionsQuery'
 import type { SessionResponse } from '@/api/types'
 import { useUnreadStore } from '@/stores/useUnreadStore'
@@ -621,10 +621,15 @@ export function useStableSessionHandlers(latest: SessionHandlers): SessionHandle
  * Paging is an explicit row rather than an IntersectionObserver inside a
  * nested scroll box: the sidebar keeps a single scroller and every session
  * page is one deliberate click (or Enter) away. `count` is how many rows the
- * click adds, when the server says.
+ * click adds, when the server says. While the page loads, placeholder rows
+ * stand where its sessions will land (Rulebook 10), above the row, which
+ * keeps its words (and focus) and waits.
  */
 export function ShowMoreRow({ loading, count = null, onLoadMore }: { loading: boolean; count?: number | null; onLoadMore: () => void }) {
+  const label = count ? `Show ${count} more` : 'Show more'
   return (
+    <>
+    {loading && <SessionRowsSkeleton rows={Math.min(count ?? 3, 3)} />}
     <button
       type="button"
       onClick={() => { if (!loading) onLoadMore() }}
@@ -633,11 +638,10 @@ export function ShowMoreRow({ loading, count = null, onLoadMore }: { loading: bo
       aria-busy={loading || undefined}
     >
       {/* The status-mark slot, so the label lines up with the titles. */}
-      <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden="true">
-        {loading && <Loader2 size={12} className="animate-spin" />}
-      </span>
-      {loading ? 'Loading…' : count ? `Show ${count} more` : 'Show more'}
+      <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden="true" />
+      {label}
     </button>
+    </>
   )
 }
 

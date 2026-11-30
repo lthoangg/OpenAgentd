@@ -42,6 +42,7 @@ import { Info } from 'lucide-react'
 
 import { isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
 import { ServerRow } from '@/components/AppBackendPanel'
+import { ServerRowsSkeleton } from '@/components/ComputersList'
 import { ComputerDetailsDialog, deviceFacts } from '@/components/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { ActionSheet } from '@/components/ui/action-sheet'
@@ -163,7 +164,9 @@ export function AccountComputerRows({
     )
   }
   if (computers.length === 0) {
-    if (!loaded) return null
+    // The account's computers on their way: their rows' shape, not a gap
+    // that fills in later.
+    if (!loaded) return <ServerRowsSkeleton label="Loading your account's computers" />
     // Signed in with no computer yet: one row says how the first one gets here.
     return (
       <div data-account-note="" className={cn(ROW_PAD, 'space-y-1 text-xs leading-relaxed text-(--color-text-2)')}>

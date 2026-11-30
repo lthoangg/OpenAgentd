@@ -64,7 +64,7 @@ import { AgentChatHeader } from './AgentChatHeader'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
 import { SubagentBanner } from './SubagentBanner'
-import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound } from './ChatPlaceholders'
+import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound, useTitlePending } from './ChatPlaceholders'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { MissingFolderBanner, useFolderMissing } from './MissingFolderBanner'
@@ -277,6 +277,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const hasWorkspace = Boolean(workspace)
   const folderMissing = useFolderMissing(sessionId ? workspace : null)
   const isSessionLoading = sessionLoading
+  const titlePending = useTitlePending(sessionId, sessionTitle, sessionNotFound, isSessionLoading)
   const {
     providersData,
     agentRegistryLoading,
@@ -568,6 +569,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           workspaceTitle={headerLabel?.workspace}
           checkoutName={headerLabel?.checkout}
           sessionTitle={sessionTitle}
+          titlePending={titlePending}
           onOpenLead={parentSessionId ? handleOpenLead : undefined}
           onSidebarToggle={handleSidebarToggle}
           onBack={phoneStack?.onBack}
@@ -644,14 +646,12 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         ) : isSessionLoading && !chatOnScreen ? (
           <OpeningScreen
             title={isChatWorkspace ? 'Opening chat…' : 'Opening session…'}
-            body={isChatWorkspace
-              ? 'Loading this conversation.'
-              : 'Loading the saved workspace for this session.'}
+            withComposer={!composerElement && !composerInline}
           />
         ) : workspace && agentRegistryLoading && !chatOnScreen ? (
           <OpeningScreen
             title={isChatWorkspace ? 'Opening chat…' : 'Opening workspace…'}
-            body={isChatWorkspace ? 'Preparing Chat' : `Preparing agents for ${workspace}`}
+            withComposer={!composerElement && !composerInline}
           />
         ) : !effectiveWorkspace && !isSessionLoading && serverDown ? (
           <ServerUnreachable />

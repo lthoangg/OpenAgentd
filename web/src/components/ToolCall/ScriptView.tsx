@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react'
 import { tokenizeCode } from '@/utils/code-highlight'
 import { cn } from '@/lib/utils'
+import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { CopyButton } from './CopyButton'
 import { SectionHeader } from './SectionHeader'
 import { parsePartialJSON } from './displayText'
@@ -120,9 +121,12 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
               Stopped at the time limit, so the next model call still uses the warm prompt cache. The output so far is below.
             </p>
           )}
-          {result === undefined ? (
+          {result === undefined && loading && !loadError ? (
+            // The result on its way: its lines, not the words (Rulebook 10).
+            <DockLinesSkeleton label="Loading result" lines={3} className="oa-fade-in-late bg-(--bg-input) px-3 py-2.5" />
+          ) : result === undefined ? (
             <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">
-              {loadError ? `Couldn't load the result: ${loadError}` : loading ? 'Loading result…' : 'No result.'}
+              {loadError ? `Couldn't load the result: ${loadError}` : 'No result.'}
             </p>
           ) : run ? (
             <pre className={PRE}>

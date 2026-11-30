@@ -38,4 +38,15 @@ describe('a computer row on touch', () => {
     expect(details.textContent).toContain('Device ID3F9A 21C4')
     expect(details.textContent).toContain('SystemmacOS')
   })
+
+  it('holds the computers\' place with row-shaped placeholders until they load', () => {
+    const { rerender } = render(<AccountComputerRows computers={[]} loaded={false} app={APP} route="none" />)
+    const status = screen.getByRole('status', { name: "Loading your account's computers" })
+    expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+    expect(screen.queryByText('No computers in your account yet')).toBeNull()
+
+    rerender(<AccountComputerRows computers={[{ device: MAC, label: 'Work' }]} loaded app={APP} route="none" />)
+    expect(screen.queryByRole('status', { name: "Loading your account's computers" })).toBeNull()
+    expect(screen.getByText('Work')).toBeTruthy()
+  })
 })

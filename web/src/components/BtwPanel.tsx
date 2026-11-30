@@ -28,6 +28,7 @@ import { CloseButton } from '@/components/ui/close-button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyText } from '@/lib/copy-text'
+import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { useSideQuestions, type BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -196,7 +197,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
         {current ? (
           <ExchangeView exchange={current} sessionId={sessionId} />
         ) : btw.isLoading ? (
-          <p className="text-(--color-text-muted)">Loading side questions…</p>
+          <DockLinesSkeleton label="Loading side questions" lines={3} className="oa-fade-in-late py-1" />
         ) : (
           <p className="text-(--color-text-muted)">
             No side questions yet. Type <code className="font-mono">/btw</code> and a question to ask one without adding it to the chat.

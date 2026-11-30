@@ -177,28 +177,29 @@ describe('AgentChatView — switching sessions', () => {
 
     expect(screen.getByTestId('transcript')).toBeTruthy()
     expect(screen.getByTestId('composer').hasAttribute('data-disabled')).toBe(true)
+    expect(screen.queryByRole('status', { name: 'Opening session…' })).toBeNull()
+  })
+
+  it('shows the conversation outline when there is no chat to keep on screen', () => {
+    const { container } = render(<AgentChatView sessionId="session-b" workspace={null} sessionLoading />)
+
+    const status = screen.getByRole('status', { name: 'Opening session…' })
+    // Rulebook 10: the transcript's shape, not a spinner and a sentence.
+    expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+    expect(container.querySelector('.animate-spin')).toBeNull()
     expect(screen.queryByText('Opening session…')).toBeNull()
-  })
-
-  it('shows the opening screen when there is no chat to keep on screen', () => {
-    render(<AgentChatView sessionId="session-b" workspace={null} sessionLoading />)
-
-    expect(screen.getByText('Opening session…')).toBeTruthy()
     expect(screen.queryByTestId('transcript')).toBeNull()
+    // No workspace yet, so no real composer: its place is drawn instead.
+    expect(screen.queryByTestId('composer')).toBeNull()
+    expect(container.querySelector('[data-opening-composer]')).toBeTruthy()
   })
 
-  it('sets the opening screens\' titles as page titles: text-base font-semibold', () => {
-    const expectPageTitle = (title: HTMLElement) => {
-      expect(title.className.split(' ')).toEqual(expect.arrayContaining(['text-base', 'font-semibold']))
-      expect(title.className).not.toMatch(/font-medium|text-sm/)
-    }
-    const { unmount } = render(<AgentChatView sessionId="session-b" workspace={null} sessionLoading />)
-    expectPageTitle(screen.getByText('Opening session…'))
-    unmount()
-
+  it('draws no composer placeholder where the composer will sit centred (a desktop draft)', () => {
     agentsLoading = true
-    render(<AgentChatView workspace="/repo/b" />)
-    expectPageTitle(screen.getByText('Opening workspace…'))
+    const { container } = render(<AgentChatView workspace="/repo/b" />)
+
+    expect(screen.getByRole('status', { name: 'Opening workspace…' })).toBeTruthy()
+    expect(container.querySelector('[data-opening-composer]')).toBeNull()
   })
 
   it('keeps the chat while another workspace\'s agents load', () => {
@@ -208,14 +209,14 @@ describe('AgentChatView — switching sessions', () => {
 
     expect(screen.getByTestId('transcript')).toBeTruthy()
     expect(screen.getByTestId('composer')).toBeTruthy()
-    expect(screen.queryByText('Opening workspace…')).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Opening workspace…' })).toBeNull()
   })
 
   it('still shows the opening screen for the first workspace on launch', () => {
     agentsLoading = true
     render(<AgentChatView workspace="/repo/b" />)
 
-    expect(screen.getByText('Opening workspace…')).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'Opening workspace…' })).toBeTruthy()
   })
 
   it('says the session is not found instead of asking for a workspace', () => {

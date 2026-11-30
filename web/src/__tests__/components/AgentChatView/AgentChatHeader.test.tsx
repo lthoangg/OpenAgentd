@@ -508,6 +508,13 @@ describe('AgentChatHeader', () => {
   })
 
   describe('on a phone stack', () => {
+    it('holds the title\'s place while the session is on its way, not "Choose a workspace"', () => {
+      renderHeader({ onBack: () => undefined, workspace: null, sessionTitle: null, titlePending: true })
+      expect(screen.getByRole('status', { name: "Loading the session's title" })).toBeTruthy()
+      expect(screen.queryByText('Choose a workspace')).toBeNull()
+      expect(screen.queryByText('Untitled session')).toBeNull()
+    })
+
     it('trades the sidebar toggle for ‹ Sessions, which goes back', async () => {
       const onBack = mock(() => {})
       const onSidebarToggle = mock(() => {})

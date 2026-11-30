@@ -40,6 +40,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { AppBackendPanel, type AppBackendPanelControl, type AppBackendPrefill } from '@/components/AppBackendPanel'
+import { ServerRowsSkeleton } from '@/components/ComputersList'
 import { AccountComputerRows, useAccountComputers } from '@/components/phone/AccountComputers'
 import { AccountSection } from '@/components/phone/AccountSection'
 import { AccountSheet } from '@/components/phone/AccountSheet'
@@ -214,7 +215,10 @@ export function ServersScreen({ active, onOpenSessions }: {
             active={active}
             prefill={prefill}
             untitled
-            accountRows={connected ? <AccountComputerRows computers={computers} loaded={devices !== undefined} app={app} route={route} onOpenSessions={onOpenSessions} onRenamed={refreshComputers} /> : null}
+            accountRows={connected
+              ? <AccountComputerRows computers={computers} loaded={devices !== undefined} app={app} route={route} onOpenSessions={onOpenSessions} onRenamed={refreshComputers} />
+              // The account's state not known yet: its computers' place is held.
+              : accountState === undefined && isPhoneCloudShell() ? <ServerRowsSkeleton label="Loading your account's computers" /> : null}
             onOpenInUse={onOpenSessions}
             controlRef={panel}
             onScanQr={scan}

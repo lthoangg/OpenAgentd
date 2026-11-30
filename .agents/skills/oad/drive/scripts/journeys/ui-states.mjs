@@ -5,7 +5,7 @@
 // TypeScript tools line, a title loading in Usage and in a Read row, deleting a workspace
 // group, the QR scanner's focus, and ✎'s sheet on a phone.
 // Feature notes: ../../features/ui-states.md
-export default async function uiStates({ page, expect, step, open, phone, run, demo, seedSession, newSessionInDemo, hold }) {
+export default async function uiStates({ page, expect, step, open, phone, run, demo, seedSession, newSessionInDemo, send, hold }) {
   /** Sessions on a phone, which reopens the last session at `/`. */
   const home = async () => {
     await open("/")
@@ -185,6 +185,70 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await expect(page.getByText("A repository the drive journeys change.")).toBeVisible({ timeout: 10_000 })
     await expect(page.getByRole("status", { name: "Loading lines" })).toHaveCount(0)
     await page.unroute("**/tool-results/**")
+  })
+
+  /** Answer a held request after `ms`, so its loading state stays on screen long enough to see. */
+  const late = (ms) => async (route) => {
+    await new Promise((r) => setTimeout(r, ms))
+    await route.continue().catch(() => {})
+  }
+
+  await step("opening a session shows the conversation's outline, not a spinner", async () => {
+    const prompt = `Outline for ${run}`
+    const id = await seedSession(prompt)
+    // Hold everything about this session (its row and its history): the screen has nothing of it yet.
+    const about = new RegExp(`/agent/(sessions/)?${id}`)
+    await page.route(about, late(6000))
+    await open(`/${id}`)
+    await expect(page.getByRole("status", { name: /^(Opening session…|Loading conversation)$/ }).first()).toBeVisible()
+    // Placeholders wait a beat before they fade in: let them, so the photo shows them.
+    await settled()
+    // Named for screen readers only: no sentence, no spinner word.
+    await expect(page.getByText("Opening session…", { exact: true })).toHaveCount(0)
+    await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0)
+    // Nor a wrong title: the title's place is held too.
+    await expect(page.getByText("Choose a workspace", { exact: true })).toHaveCount(0)
+    await expect(page.getByText("Untitled session", { exact: true })).toHaveCount(0)
+  })
+
+  await step("then the conversation lands where the outline was", async () => {
+    await expect(page.getByText(`Outline for ${run}`).first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole("status", { name: /^(Opening session…|Loading conversation)$/ })).toHaveCount(0)
+    // Released only now: unroute waits for the held requests, and the photo
+    // of the step before must show the screen while they are held.
+    await page.unrouteAll({ behavior: "ignoreErrors" })
+  })
+
+  await step("the session list's first load shows workspace-shaped rows", async () => {
+    await page.route("**/agent/workspace/tree", late(6000))
+    await home()
+    const tree = page.getByRole("status", { name: "Loading workspaces" })
+    await expect(tree).toBeVisible()
+    await settled()
+    await expect(page.getByText("No workspaces yet")).toHaveCount(0)
+  })
+
+  await step("then the workspaces", async () => {
+    await expect(page.getByRole("button", { name: "Open workspace demo", exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole("status", { name: "Loading workspaces" })).toHaveCount(0)
+    await page.unroute("**/agent/workspace/tree")
+  })
+
+  await step("a file on its way shows its lines, not a spinner", async () => {
+    // A session whose prompt cites the file; the reference opens it.
+    const id = await seedSession(`Look at \`README.md:1\` ${run}`)
+    await open(`/${id}`)
+    await page.route("**/agent/workspace/files/read*", late(6000))
+    await page.getByRole("button", { name: "README.md:1", exact: true }).first().click()
+    await expect(page.getByRole("status", { name: "Loading file" })).toBeVisible()
+    await settled()
+    await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0)
+  })
+
+  await step("then the file", async () => {
+    await expect(page.getByText("A repository the drive journeys change.").first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole("status", { name: "Loading file" })).toHaveCount(0)
+    await page.unroute("**/agent/workspace/files/read*")
   })
 
   const group = `Group ${run}`

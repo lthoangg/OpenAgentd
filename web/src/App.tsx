@@ -6,6 +6,7 @@ import { AppBackendDialog } from '@/components/LazyAppBackendDialog'
 import { BackendSwitchBack, BackendSwitchMessage, BackendSwitchScreen } from '@/components/BackendSwitchScreen'
 import { PreviewKeepAlive } from '@/components/Preview/PreviewKeepAlive'
 import { ServersScreen } from '@/components/phone/LazyServersScreen'
+import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
 import { Button } from '@/components/ui/button'
 import { useConnectLink } from '@/hooks/useConnectLink'
 import { useDynamicType } from '@/hooks/use-dynamic-type'
@@ -149,7 +150,9 @@ function App() {
   if (ready) {
     screen = (
       <>
-        <Suspense fallback={<AppLoadingScreen switchingTo={switchingTo} unavailable={false} failed={false} retrying={false} onRetry={() => {}} onChooseServer={() => {}} backendDialogOpen={false} onBackendDialogOpenChange={() => {}} />}>
+        <Suspense fallback={isPhone
+          ? <PhoneShellSkeleton label="Loading OpenAgentd" message={switchingTo ? <BackendSwitchMessage target={switchingTo} /> : undefined} />
+          : <AppLoadingScreen switchingTo={switchingTo} unavailable={false} failed={false} retrying={false} onRetry={() => {}} onChooseServer={() => {}} backendDialogOpen={false} onBackendDialogOpenChange={() => {}} />}>
           <RouterProvider router={router} />
         </Suspense>
         {!isPhone && <AppBackendDialog open={connectRequest !== null} onOpenChange={onBackendDialogOpenChange} prefill={connectRequest} />}
@@ -166,14 +169,14 @@ function App() {
       </div>
     )
   } else {
+    // The app's own shape from the first frame, so the native splash hands
+    // over to something that already looks like the app.
     screen = (
-      <div className="mobile-safe-shell mobile-viewport relative flex h-dvh items-center justify-center bg-(--bg-page)">
-        {switchingTo && <BackendSwitchBack placement="bar" onBack={backFromSwitch} />}
-        <div className="flex max-w-sm flex-col items-center gap-5 px-6 text-center" role="status" aria-label="Loading OpenAgentd">
-          <Seal size={88} pulse title="OpenAgentd" className="text-(--color-text)" />
-          {switchingTo && <BackendSwitchMessage target={switchingTo} />}
-        </div>
-      </div>
+      <PhoneShellSkeleton
+        label="Loading OpenAgentd"
+        message={switchingTo ? <BackendSwitchMessage target={switchingTo} /> : undefined}
+        back={switchingTo ? <BackendSwitchBack placement="bar" onBack={backFromSwitch} /> : undefined}
+      />
     )
   }
 

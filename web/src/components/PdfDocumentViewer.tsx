@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { File, Loader2 } from 'lucide-react'
+import { File } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { loadPdfjs } from '@/lib/pdfjs-loader'
 
@@ -155,7 +156,12 @@ export function PdfDocumentViewer({ src, className }: PdfDocumentViewerProps) {
           )
         })}
       </div>
-      {status === 'loading' && <div role="status" aria-busy="true" className="oa-fade-in-late pointer-events-none absolute inset-0 flex items-center justify-center"><Loader2 size={20} className="animate-spin text-(--color-text-subtle)" /><span className="sr-only">Loading PDF</span></div>}
+      {/* The first page on its way: a page-shaped card where it will be drawn (Rulebook 10). */}
+      {status === 'loading' && (
+        <div role="status" aria-label="Loading PDF" aria-busy="true" className="oa-fade-in-late pointer-events-none absolute inset-0 flex justify-center overflow-hidden p-4">
+          <Skeleton className="w-full" style={{ maxWidth: `${MAX_PAGE_RENDER_WIDTH}px`, aspectRatio: '8.5 / 11', height: 'fit-content' }} />
+        </div>
+      )}
       {status === 'error' && <div role="alert" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-(--color-text-muted)"><File size={28} /><p className="text-sm">Couldn't render this PDF</p></div>}
     </div>
   )

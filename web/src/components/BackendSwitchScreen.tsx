@@ -13,6 +13,7 @@
 import { ChevronLeft } from 'lucide-react'
 
 import { Seal } from '@/components/brand/Logo'
+import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
 import { Button } from '@/components/ui/button'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
@@ -67,18 +68,30 @@ export function BackendSwitchScreen() {
   useKeyLayer(Boolean(target), { kind: 'dialog', onClose: () => { cancelBackendSwitch() } })
   if (!target) return null
   const back = canGoBack && <BackendSwitchBack placement={isPhone ? 'bar' : 'inline'} onBack={() => { cancelBackendSwitch() }} />
+  if (isPhone) {
+    // The phone's one waiting screen, the same one the launch and the
+    // reload after this switch show, so the whole switch reads as one.
+    return (
+      <div className="oa-fade-in-late fixed inset-0 z-70" data-backend-switch>
+        <PhoneShellSkeleton
+          label={`Switching to ${target.name}`}
+          message={<BackendSwitchMessage target={target} />}
+          back={back || undefined}
+        />
+      </div>
+    )
+  }
   return (
     <div
       className="oa-fade-in-late mobile-safe-shell fixed inset-0 z-70 flex items-center justify-center bg-(--bg-page)"
       data-backend-switch
     >
-      {isPhone && back}
       <div className="flex max-w-sm flex-col items-center gap-5 px-6 text-center">
         <div role="status" aria-live="polite" aria-label={`Switching to ${target.name}`} className="flex flex-col items-center gap-5">
           <Seal size={88} pulse title="OpenAgentd" className="text-(--color-text)" />
           <BackendSwitchMessage target={target} />
         </div>
-        {!isPhone && back}
+        {back}
       </div>
     </div>
   )

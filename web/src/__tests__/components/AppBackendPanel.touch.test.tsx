@@ -51,11 +51,13 @@ afterEach(() => {
 })
 
 describe('Servers rows on touch', () => {
-  it('lists nothing until the shell answers, so no placeholder row flashes', async () => {
+  it('holds the list with row-shaped placeholders until the shell answers, then lands it in one go', async () => {
     render(<AppBackendPanel active />)
     expect(document.querySelector('[data-server-row]')).toBeNull()
     expect(screen.queryByText('Built-in server')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading computers' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'More actions for Local CLI' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading computers' })).toBeNull()
   })
 
   it('keeps no buttons on the row: a tap opens it, Edit and Remove are in the sheet', async () => {

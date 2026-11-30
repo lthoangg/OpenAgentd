@@ -463,16 +463,27 @@ export function MemorySettingsPage() {
               </Button>
             )}
           />
-          <textarea
-            ref={editorRef}
-            aria-label={`Edit ${selectedPath}`}
-            value={draftContent}
-            onChange={(e) => setDraftContent(e.target.value)}
-            disabled={!fileData}
-            placeholder={fileLoading ? 'Loading…' : 'Markdown content…'}
-            spellCheck={false}
-            className="min-h-0 flex-1 resize-none border-0 bg-transparent px-4 py-3 font-mono text-code leading-relaxed text-(--color-text) outline-none"
-          />
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <textarea
+              ref={editorRef}
+              aria-label={`Edit ${selectedPath}`}
+              value={draftContent}
+              onChange={(e) => setDraftContent(e.target.value)}
+              disabled={!fileData}
+              placeholder={fileLoading ? undefined : 'Markdown content…'}
+              spellCheck={false}
+              className="min-h-0 flex-1 resize-none border-0 bg-transparent px-4 py-3 font-mono text-code leading-relaxed text-(--color-text) outline-none"
+            />
+            {/* The page on its way: its lines, where the text will be (Rulebook 10). */}
+            {fileLoading && (
+              <div role="status" aria-label="Loading page" className="oa-fade-in-late pointer-events-none absolute inset-x-0 top-0 space-y-2 px-4 py-4">
+                <Skeleton className="h-3 w-1/2" />
+                <Skeleton className="h-3 w-5/6" />
+                <Skeleton className="h-3 w-2/3" />
+                <Skeleton className="h-3 w-3/4" />
+              </div>
+            )}
+          </div>
           {/* The formatting bar, just above the keyboard. */}
           <div role="toolbar" aria-label="Formatting" className="flex shrink-0 items-center gap-1 border-t border-(--color-border) px-2 py-1">
             {MARKDOWN_TOOLS.map((tool) => (

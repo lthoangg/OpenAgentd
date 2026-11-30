@@ -38,7 +38,9 @@ tell the user to switch it in the model picker.
   Automation), not through `tools:`. `tools:` adds extras — today `generate_image` and
   `generate_video`.
 - **Members:** `tools:` is the allowlist, limited to `read`, `glob`, `grep`,
-  `patch`, `shell`, `web_search`, `web_fetch`.
+  `patch`, `shell`, `web_search`, `web_fetch` and `todo` (a task list for
+  long multi-step jobs, kept in the member's own session). Every member also
+  gets `skill`, `script` and `ask_lead` without listing them.
 - MCP tools are not listed here — see `mcp.md`.
 - Unknown tool names are removed from the file automatically on the next load —
   don't guess names.

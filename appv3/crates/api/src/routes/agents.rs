@@ -378,19 +378,21 @@ fn member_entries() -> Vec<Value> {
 }
 
 /// Built-in and MCP tools agents can enable, sorted, minus the ones the
-/// runtime injects on its own.
+/// runtime injects on its own. `lead` and `member` say which kind of agent
+/// file can list each one.
 fn tool_catalog() -> Vec<Value> {
+    use appv3_agent::tool_registry::{given_without_listing, member_can_list};
     let mut catalog: Vec<(String, String)> = loader::default_tool_registry()
         .into_values()
         .map(|tool| {
             let desc = tool.definition()["function"]["description"].as_str().unwrap_or("").to_string();
             (tool.name().to_string(), desc)
         })
-        // The tools the runtime gives every agent are not offered as choices.
-        .filter(|(n, _)| !appv3_agent::tool_registry::given_without_listing(n))
+        // The tools the runtime gives an agent on its own are not offered.
+        .filter(|(n, _)| !given_without_listing(n) || member_can_list(n))
         .collect();
     catalog.sort_by(|a, b| a.0.cmp(&b.0));
-    catalog.into_iter().map(|(n, d)| json!({"name": n, "description": d})).collect()
+    catalog.into_iter().map(|(n, d)| json!({"name": n, "description": d, "lead": !given_without_listing(&n), "member": member_can_list(&n)})).collect()
 }
 
 async fn get_registry() -> ApiResult<Response> {
@@ -634,7 +636,11 @@ mod tests {
             let t = tools.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("{n} missing: {names:?}"));
             assert!(!t["description"].as_str().unwrap().is_empty(), "{n}");
         }
-        assert!(names.iter().all(|n| !["skill", "todo", "schedule"].contains(n)), "{names:?}");
+        assert!(names.iter().all(|n| !["skill", "schedule", "script"].contains(n)), "{names:?}");
+        let flags = |n: &str| tools.iter().find(|t| t["name"] == n).map(|t| (t["lead"].as_bool().unwrap(), t["member"].as_bool().unwrap()));
+        assert_eq!(flags("todo"), Some((false, true)), "a lead always has todo; a member lists it");
+        assert_eq!(flags("shell"), Some((true, true)));
+        assert_eq!(flags("generate_image"), Some((true, false)));
     }
 
     #[test]

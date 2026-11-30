@@ -1197,6 +1197,86 @@
       {
         "type": "function",
         "function": {
+          "name": "todo",
+          "description": "Manage the todo task list for tracking multi-step progress.\nUse proactively for complex tasks (3+ steps). Maintain real-time state: keep at most\nONE task 'in_progress' at any time, and mark tasks 'completed' immediately upon\nverification. Actions can be batched.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "actions": {
+                "description": "Ordered list of actions to execute atomically in sequence (batching create, update, delete, clear, or read).",
+                "items": {
+                  "description": "A single task action for the task list.",
+                  "properties": {
+                    "action": {
+                      "description": "Action to perform: 'create', 'update', 'delete', 'read', or 'clear'.",
+                      "enum": [
+                        "create",
+                        "update",
+                        "delete",
+                        "read",
+                        "clear"
+                      ],
+                      "type": "string"
+                    },
+                    "task_id": {
+                      "type": "string",
+                      "default": null,
+                      "description": "Unique ID of the task to update or delete (e.g. 'task_1'). Required for update and delete."
+                    },
+                    "content": {
+                      "type": "string",
+                      "default": null,
+                      "description": "Task title or description (required for 'create'; omit on 'update' to leave unchanged)."
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "in_progress",
+                        "completed",
+                        "cancelled",
+                        "finished"
+                      ],
+                      "type": "string",
+                      "default": null,
+                      "description": "Task state: 'pending' (queued), 'in_progress' (currently active, max 1), 'completed' (verified), or 'cancelled'. For action='clear', omit status to remove every task, or set it to remove only tasks in that state ('finished' removes completed and cancelled)."
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "actions"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "skill",
+          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, member (delegate) agents, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "skill_name": {
+                "description": "Skill name from the available-skills list.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "skill_name"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
           "name": "script",
           "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
           "parameters": {

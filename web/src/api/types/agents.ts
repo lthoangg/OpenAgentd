@@ -163,6 +163,10 @@ export interface AgentDetail {
 export interface ToolCatalogEntry {
   name: string
   description: string
+  /** A lead agent's file can list it (false: every lead has it already). */
+  lead?: boolean
+  /** A member agent's file can list it. */
+  member?: boolean
 }
 
 export interface SkillCatalogEntry {

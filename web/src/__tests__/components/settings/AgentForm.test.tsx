@@ -26,14 +26,16 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 // test file. Tests can mutate the inner arrays freely; the mocked hooks
 // always return live references.
 const registryFixture: {
-  tools: { name: string; description: string }[]
+  tools: { name: string; description: string; lead?: boolean; member?: boolean }[]
   skills: { name: string; description: string }[]
   providers: string[]
   models: { id: string; provider: string; model: string; vision: boolean; thinking_levels?: string[] }[]
 } = {
   tools: [
-    { name: 'shell', description: 'Run a shell command' },
-    { name: 'read', description: 'Read a file' },
+    { name: 'shell', description: 'Run a shell command', lead: true, member: true },
+    { name: 'read', description: 'Read a file', lead: true, member: true },
+    { name: 'todo', description: 'Track tasks', lead: false, member: true },
+    { name: 'generate_image', description: 'Make an image', lead: true, member: false },
     { name: 'skill', description: 'Load skill instructions' },
     { name: 'todo_manage', description: 'Manage tasks' },
     { name: 'schedule_task', description: 'Schedule reminders' },
@@ -239,7 +241,8 @@ describe('AgentForm — Capabilities card', () => {
     // non-MCP, non-implicit tools.
     expect(screen.queryByText('context7_resolve_library_id')).toBeNull()
     expect(screen.queryByText('context7_get_library_docs')).toBeNull()
-    expect(screen.getByText('0/2')).toBeTruthy()
+    // shell, read and generate_image; todo is every lead's already.
+    expect(screen.getByText('0/3')).toBeTruthy()
   })
 
   it('groups the model and thinking fields in one "Model and thinking" section', () => {
@@ -446,7 +449,8 @@ You are explorer. Inspect the codebase thoroughly.
 
     expect(screen.queryByText('Built-in OpenAgentd profile')).toBeNull()
     expect(screen.queryByText('Built-in tools')).toBeNull()
-    expect(screen.getByText(/1 selected of 2 available/i)).toBeTruthy()
+    // shell, read and todo: the registry marks which tools a member can list.
+    expect(screen.getByText(/1 selected of 3 available/i)).toBeTruthy()
 
     const promptArea = screen.getByLabelText('System prompt') as HTMLTextAreaElement
     expect(promptArea.value.trim()).toBe('You are explorer. Inspect the codebase thoroughly.')

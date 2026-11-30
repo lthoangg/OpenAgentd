@@ -177,10 +177,10 @@ async fn a_plugin_adds_a_command_a_panel_and_settings_that_follow_reload() {
     assert!(!s.to_string().contains("s3cret"), "the app never gets a secret back: {s}");
     let (st, bad) = e.call("PUT", "/api/plugins/bundles/release-notes/settings", Some(json!({"values": {"repo": 5}}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
-    let file = e.root.path().join("config/plugin-settings/release-notes.json");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        let file = e.root.path().join("config/plugin-settings/release-notes.json");
         assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
     }
 

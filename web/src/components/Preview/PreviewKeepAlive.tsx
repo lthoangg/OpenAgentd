@@ -207,7 +207,7 @@ function HiddenSitePage({ entry }: { entry: AgentPreview }) {
   const { key, workspace, target } = entry
   const url = target.kind === 'url' ? target.url : ''
   const page = sitePage(workspace, url)
-  useEffect(() => page?.retain(), [page])
+  useEffect(() => page?.retain('copy'), [page])
   // The first time, a page that is already loaded (a tab just closed) stays
   // as it is; a new agent open goes to its address.
   const loadedRef = useRef(false)

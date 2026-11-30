@@ -14,6 +14,12 @@
  * - it tells the server where the page is, which is how the server knows
  *   which site a command needs the user's say for.
  *
+ * Another window may load the same page (its tab, or its hidden copy). The
+ * agent's commands must all reach one of them, so each asks the server to
+ * drive the page (`claimSiteDriver`) and only the one that does gets them.
+ * A copy out of sight that does not drive has no view at all; a tab that
+ * does not keeps showing its page to the user and says so.
+ *
  * None of that runs on a timer, so it keeps working while the window is
  * hidden and the engine slows timers down. Everything read from a page is
  * data a site chose.
@@ -21,10 +27,13 @@
 import { useSyncExternalStore } from 'react'
 import {
   PreviewGoneError,
+  PreviewTakenError,
   type SiteCommand,
+  claimSiteDriver,
   closePreview,
   nextSiteCommand,
   openSitePage,
+  releaseSiteDriver,
   reportSiteAddress,
   sendSiteConsole,
   sendSiteResult,
@@ -51,6 +60,17 @@ const MAX_CONSOLE_ENTRIES = 300
 const AGENT_ACTIVITY_MS = 4000
 /** After a failed request for commands, how long before the next. */
 const RETRY_MS = 2000
+/** How often a page that does not drive asks again (the page that does may have closed). */
+export const RECLAIM_MS = 3000
+/**
+ * How long a copy out of sight waits before it first asks to drive. The
+ * agent's open reaches every window at once; the window that shows the
+ * session opens a tab, which should get the page without another window
+ * loading a copy first. (An object, so a test can set it to nothing.)
+ */
+export const siteTiming = { hiddenClaimDelayMs: 1500 }
+/** What a tab says while another window's page gets the agent's commands. */
+export const TAKEN_NOTICE = 'The agent uses this page in another window. What you do here stays in this window.'
 /**
  * How long a page nobody holds stays loaded (out of sight) before its view
  * closes: a tab that closes hands a page the agent still uses to the hidden
@@ -118,6 +138,12 @@ function reason(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+/** A name for one page of this window, as the server's driver ids go: letters, digits and '-'. */
+function newDriverId(): string {
+  const random = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  return random.replace(/[^A-Za-z0-9-]/g, '').slice(0, 64)
+}
+
 function sameFrame(a: ViewFrame | null, b: ViewFrame | null): boolean {
   if (a === null || b === null) return a === b
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height && (a.zoom ?? 1) === (b.zoom ?? 1)
@@ -139,6 +165,8 @@ export class SitePage {
   private readonly listeners = new Set<() => void>()
   private readonly messageListeners = new Set<(message: PageMessage) => void>()
   private holders = 0
+  /** How many of the holders are Browser tabs (the rest keep a copy out of sight for the agent). */
+  private tabs = 0
   private running: AbortController | null = null
   private stopEvents: (() => void) | null = null
   private releaseTimer: number | null = null
@@ -154,6 +182,16 @@ export class SitePage {
   private opening: string | null = null
   /** How many such answers there have been. */
   private answers = 0
+  /** This page's name to the server, among the pages that load the same site. */
+  private readonly driver = newDriverId()
+  /** The server gives this page the agent's commands. */
+  private drives = false
+  /** The user just brought this page up: it may take over from another window's tab. */
+  private take = false
+  /** The view was closed (or never opened) because another window's page drives. */
+  private yielded = false
+  /** Ends the wait before asking to drive again. */
+  private wake: (() => void) | null = null
 
   constructor(workspace: string, origin: string, startUrl: string) {
     this.workspace = workspace
@@ -183,10 +221,12 @@ export class SitePage {
   /**
    * Keep the page alive until the returned function is called. The first
    * holder starts the link to the server; some time after the last one
-   * lets go, the view closes.
+   * lets go, the view closes. `kind` says who holds it: a Browser tab, or
+   * the copy kept out of sight for the agent.
    */
-  retain(): () => void {
+  retain(kind: 'tab' | 'copy' = 'tab'): () => void {
     this.holders += 1
+    if (kind === 'tab') this.tabs += 1
     if (this.releaseTimer !== null) {
       window.clearTimeout(this.releaseTimer)
       this.releaseTimer = null
@@ -197,6 +237,7 @@ export class SitePage {
       if (released) return
       released = true
       this.holders -= 1
+      if (kind === 'tab') this.tabs -= 1
       if (this.holders > 0) return
       // Out of sight at once; closed if nobody takes it over.
       this.place(null)
@@ -223,7 +264,13 @@ export class SitePage {
     this.pending.clear()
     // The server keeps a page the agent still uses; the hidden copy loads it again.
     const previewId = this.state.previewId
-    if (previewId) void closePreview(previewId, { keepAgentPage: true }).catch(() => {})
+    if (previewId) {
+      // Before the close: another window's page drives from here on.
+      void releaseSiteDriver(previewId, this.driver).then(() => closePreview(previewId, { keepAgentPage: true })).catch(() => {})
+    }
+    this.drives = false
+    this.take = false
+    this.yielded = false
     this.doc = null
     this.set({ previewId: null, loading: false, ready: false, agentAction: null })
   }
@@ -235,19 +282,29 @@ export class SitePage {
       this.place(frame)
       return
     }
-    this.lastOpen = { url, at: Date.now() }
+    const wasShown = this.frame !== null
     this.frame = frame
+    // A copy out of sight loads only once the server says it drives: until
+    // then another window may already show this page to the agent.
+    if (!frame && !this.drives && !this.opened) {
+      this.yielded = true
+      this.set({ url, error: null })
+      return
+    }
+    this.lastOpen = { url, at: Date.now() }
     this.opening = null
     const answers = this.answers
     this.set({ url, loading: true, error: null, notice: null })
     try {
       await openBrowserView(this.viewId, url, frame)
       this.opened = true
+      this.yielded = false
       // Only now: what the view said before it was sent was about the page before.
       if (this.answers === answers) this.opening = url
     } catch (err) {
       this.set({ loading: false, error: reason(err) })
     }
+    this.shownChanged(wasShown)
   }
 
   /** Like `open`, but a page that is already loaded stays as it is and is only placed. */
@@ -259,8 +316,30 @@ export class SitePage {
   /** Move the view, or hide it with no `frame`. */
   place(frame: ViewFrame | null): void {
     if (sameFrame(frame, this.frame)) return
+    const wasShown = this.frame !== null
+    // A view given up to another window's page comes back when the user looks at this one.
+    if (frame && this.yielded && !this.opened && this.running) {
+      void this.open(this.state.url, frame)
+      return
+    }
     this.frame = frame
     if (this.opened) void setBrowserViewFrame(this.viewId, frame).catch(() => {})
+    this.shownChanged(wasShown)
+  }
+
+  /** The page came into the user's sight or left it: the server's rules for who drives depend on it. */
+  private shownChanged(wasShown: boolean): void {
+    const shown = this.frame !== null
+    if (shown === wasShown) return
+    const previewId = this.state.previewId
+    if (this.drives) {
+      if (previewId) void claimSiteDriver(previewId, this.driver, shown, false).catch(() => {})
+      return
+    }
+    if (shown) {
+      this.take = true
+      this.wake?.()
+    }
   }
 
   go(to: 'back' | 'forward' | 'reload'): void {
@@ -318,10 +397,54 @@ export class SitePage {
     const entry: PreviewConsoleEntry = { level, message: `[OpenAgentd] ${message}`, url: parsed ? `${parsed.pathname}${parsed.search}` : '/', ts: Date.now() }
     this.set({ console: [...this.state.console, entry].slice(-MAX_CONSOLE_ENTRIES) })
     const previewId = this.state.previewId
-    if (previewId) void sendSiteConsole(previewId, [entry]).catch(() => {})
+    if (previewId && this.drives) void sendSiteConsole(previewId, [entry]).catch(() => {})
   }
 
   // ── The link to the server ───────────────────────────────────────────────
+
+  /** Wait `ms`, less when stopped or woken (`wake`). */
+  private pause(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const done = () => {
+        window.clearTimeout(timer)
+        signal.removeEventListener('abort', done)
+        if (this.wake === done) this.wake = null
+        resolve()
+      }
+      const timer = window.setTimeout(done, ms)
+      signal.addEventListener('abort', done, { once: true })
+      this.wake = done
+    })
+  }
+
+  /** Another window's page drives: a copy out of sight gives up its view, a tab says so. */
+  private yieldTo(url: string | null): void {
+    this.drives = false
+    if (this.frame !== null) {
+      if (this.state.notice !== TAKEN_NOTICE) this.set({ notice: TAKEN_NOTICE })
+      return
+    }
+    // Where the agent's page is now: where this copy loads when it takes over.
+    const at = url ? publicUrl(url) : null
+    if (at && at.origin === this.origin && at.href !== this.state.url) this.set({ url: at.href })
+    this.yielded = true
+    if (!this.opened) return
+    this.opened = false
+    void closeBrowserView(this.viewId).catch(() => {})
+    this.pending.clear()
+    this.doc = null
+    this.lastOpen = null
+    this.set({ loading: false, ready: false, agentAction: null })
+  }
+
+  /** The server gives this page the agent's commands from now on. */
+  private drive(): void {
+    this.drives = true
+    if (this.state.notice === TAKEN_NOTICE) this.set({ notice: null })
+    this.reportedUrl = ''
+    if (!this.opened && this.yielded) void this.open(this.state.url, this.frame)
+    this.report(this.state.url)
+  }
 
   /** Take the agent's commands for this page, one request after another, until stopped. */
   private async serve(signal: AbortSignal): Promise<void> {
@@ -332,22 +455,41 @@ export class SitePage {
           previewId = (await openSitePage(this.workspace, this.state.url || this.origin)).id
           if (signal.aborted) return
           this.set({ previewId })
-          this.reportedUrl = ''
-          this.report(this.state.url)
+          this.drives = false
         }
-        const command = await nextSiteCommand(previewId, signal)
+        if (!this.drives) {
+          // A tab in another window may be about to take this page: let it.
+          if (this.tabs === 0 && this.frame === null && !this.opened && siteTiming.hiddenClaimDelayMs > 0) {
+            await this.pause(siteTiming.hiddenClaimDelayMs, signal)
+            if (signal.aborted) return
+          }
+          const take = this.take
+          this.take = false
+          const other = await claimSiteDriver(previewId, this.driver, this.frame !== null, take)
+          if (signal.aborted) return
+          if (other) {
+            this.yieldTo(other.url)
+            await this.pause(RECLAIM_MS, signal)
+            continue
+          }
+          this.drive()
+        }
+        const command = await nextSiteCommand(previewId, signal, this.driver)
         if (signal.aborted) return
         if (command) this.run(previewId, command)
       } catch (err) {
         if (signal.aborted) return
         if (err instanceof PreviewGoneError) {
+          this.drives = false
           this.set({ previewId: null })
           continue
         }
-        await new Promise<void>((resolve) => {
-          const timer = window.setTimeout(resolve, RETRY_MS)
-          signal.addEventListener('abort', () => { window.clearTimeout(timer); resolve() }, { once: true })
-        })
+        if (err instanceof PreviewTakenError) {
+          // Asked again at once: this page may still be the one to drive.
+          this.drives = false
+          continue
+        }
+        await this.pause(RETRY_MS, signal)
       }
     }
   }
@@ -385,8 +527,9 @@ export class SitePage {
   private report(url: string): void {
     const previewId = this.state.previewId
     if (!previewId || !url || url === this.reportedUrl || !publicUrl(url)) return
+    if (!this.drives) return
     this.reportedUrl = url
-    void reportSiteAddress(previewId, url)
+    void reportSiteAddress(previewId, url, this.driver)
   }
 
   private noteUrl(url: string): void {
@@ -514,7 +657,7 @@ export class SitePage {
       case 'console': {
         this.set({ console: [...this.state.console, ...message.entries].slice(-MAX_CONSOLE_ENTRIES) })
         const previewId = this.state.previewId
-        if (previewId && message.entries.length) void sendSiteConsole(previewId, message.entries)
+        if (previewId && this.drives && message.entries.length) void sendSiteConsole(previewId, message.entries)
         break
       }
       case 'agent':

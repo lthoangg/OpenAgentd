@@ -130,7 +130,9 @@
 
   // The desktop shell's own bridge writes to a native view's console when
   // it refuses the page a call to the app. That is not the site's output.
-  var SHELL_NOISE = /^(Unhandled promise rejection: )?\S+ not allowed on window "browser\/|^IPC custom protocol failed, Tauri will now use the postMessage interface/;
+  // (Two wordings of the refusal: a window in no capability, and a command in none.)
+  var SHELL_NOISE =
+    /^(Unhandled promise rejection: )?\S+ not allowed on window "browser\/|^(Unhandled promise rejection: )?Command \S+ not allowed by ACL$|^IPC custom protocol failed, Tauri will now use the postMessage interface/;
 
   function record(level, message) {
     if (native && SHELL_NOISE.test(message)) return;
@@ -1148,6 +1150,15 @@
 
   function targetOf(cmd) {
     if (typeof cmd.ref === 'string' && cmd.ref) {
+      // Refs name elements of the document the snapshot was taken in. In
+      // another document (the page navigated, or another copy of the page
+      // answered) the same number is another element, or none.
+      if (typeof cmd.doc === 'string' && cmd.doc && cmd.doc !== DOC_ID) {
+        var from = typeof cmd.from === 'string' && cmd.from ? cmd.from : 'another page';
+        throw new Error(
+          'Ref ' + cmd.ref + ' is from the snapshot of ' + from + ', but the page is now ' + pagePath() + ' (' + w.innerWidth + '×' + w.innerHeight + '), another document; take a new snapshot.',
+        );
+      }
       var n = parseInt(cmd.ref.replace(/^e/, ''), 10);
       var el = n >= 1 ? refs[n - 1] : null;
       if (!el) throw new Error('No element ' + cmd.ref + ' in the last snapshot; take a new snapshot.');
@@ -1402,10 +1413,10 @@
         if (cmd.settle) {
           return settled(2000).then(function () {
             var settledRoot = cmd.selector ? targetOf({ selector: cmd.selector }) : doc.body || doc.documentElement;
-            return { text: snapshot(settledRoot) };
+            return { text: snapshot(settledRoot), doc: DOC_ID, at: pagePath() };
           });
         }
-        return { text: snapshot(root) };
+        return { text: snapshot(root), doc: DOC_ID, at: pagePath() };
       }
       case 'handoff': {
         if (typeof cmd.text !== 'string' || !cmd.text) throw new Error('handoff needs text.');

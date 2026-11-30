@@ -27,7 +27,7 @@ mock.module('@tauri-apps/api/event', () => ({
 }))
 
 import { browserViewId } from '@/lib/browser-view'
-import { sitePage } from '@/components/Preview/site-pages'
+import { TAKEN_NOTICE, sitePage, siteTiming } from '@/components/Preview/site-pages'
 
 const ORIGIN = 'https://shop.example'
 const originalFetch = globalThis.fetch
@@ -38,6 +38,13 @@ let reported: string[] = []
 let consoles: unknown[] = []
 let opened: unknown[] = []
 let workspaceCount = 0
+/** Another window's page drives the preview (and is at this address): the server refuses this one. */
+let otherDrives: string | null = null
+let claims: Record<string, unknown>[] = []
+let released: string[] = []
+/** Ends the waits for a command with the server's "another page drives". */
+let endWaits: (() => void)[] = []
+const taken = () => new Response(JSON.stringify({ detail: 'Another window drives this page.', url: otherDrives }), { status: 409 })
 
 const settle = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms))
 const emit = (id: string, event: Record<string, unknown>) => {
@@ -54,6 +61,10 @@ beforeEach(() => {
   reported = []
   consoles = []
   opened = []
+  otherDrives = null
+  claims = []
+  released = []
+  endWaits = []
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
@@ -62,10 +73,24 @@ beforeEach(() => {
       opened.push(body)
       return new Response(JSON.stringify({ id: 'p1', workspace: body.workspace, kind: 'site', target: ORIGIN, port: 0, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0 }))
     }
-    if (url.endsWith('/preview/p1/agent') && method === 'GET') {
+    if (url.includes('/preview/p1/driver')) {
+      if (method === 'DELETE') released.push(url)
+      else {
+        claims.push(body)
+        // A tab the user just brought up takes over, as the server lets it.
+        if (otherDrives && !(body.shown && body.take)) return new Response(JSON.stringify({ detail: 'Another window drives this page.', url: otherDrives }), { status: 409 })
+        otherDrives = null
+      }
+      return new Response(null, { status: 204 })
+    }
+    if (url.includes('/preview/p1/agent?driver=') && method === 'GET') {
+      if (otherDrives) return new Response(JSON.stringify({ detail: 'Another window drives this page.', url: otherDrives }), { status: 409 })
       const next = commands.shift()
       if (next) return new Response(JSON.stringify(next))
-      return new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+      return new Promise<Response>((resolve, reject) => {
+        endWaits.push(() => resolve(taken()))
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
     }
     if (url.endsWith('/preview/p1/agent')) replies.push(body)
     else if (url.endsWith('/preview/p1/page')) reported.push(String(body.url))
@@ -234,6 +259,8 @@ describe('SitePage', () => {
     const { p, viewId } = page('/typo')
     const release = p.retain()
     await p.open(`${ORIGIN}/typo`, null)
+    // (A copy out of sight loads once the server says this page drives.)
+    await settle()
     emit(viewId, { kind: 'url', url: `${ORIGIN}/typo`, loading: true })
     expect(p.getState()).toMatchObject({ loading: true, error: null })
     // A view with no address at rest: its first page never arrived.
@@ -249,6 +276,7 @@ describe('SitePage', () => {
     const { p, viewId } = page()
     const release = p.retain()
     await p.open(`${ORIGIN}/cart`, null)
+    await settle()
     emit(viewId, { kind: 'load', phase: 'started', url: `${ORIGIN}/cart` })
     emit(viewId, { kind: 'load', phase: 'finished', url: `${ORIGIN}/cart` })
     emit(viewId, { kind: 'url', url: `${ORIGIN}/cart`, loading: false })
@@ -320,4 +348,98 @@ describe('SitePage', () => {
     expect(calls('browser_view_frame')).toEqual([{ id: viewId, frame: { ...frame, zoom: 0.5 } }, { id: viewId, frame: null }])
     release()
   })
+
+  it('loads no copy out of sight while another window drives the page, and takes over where that page was', async () => {
+    const { p, viewId } = page()
+    otherDrives = `${ORIGIN}/orders/7`
+    commands = [{ id: 'c9', command: { action: 'snapshot', site: 'shop.example' } }]
+    const release = p.retain()
+    await p.open(`${ORIGIN}/cart`, null)
+    await settle()
+    expect(claims[0]).toMatchObject({ shown: false, take: false })
+    expect(calls('browser_view_open')).toEqual([])
+    expect(calls('browser_view_run')).toEqual([])
+    expect(reported).toEqual([])
+    // The other window's page closed: this copy loads where it was, and gets the commands.
+    otherDrives = null
+    p.place(null)
+    await new Promise((resolve) => setTimeout(resolve, 3100))
+    expect(calls('browser_view_open')).toEqual([{ id: viewId, url: `${ORIGIN}/orders/7`, frame: null }])
+    expect(calls('browser_view_run')).toHaveLength(1)
+    release()
+  }, 10_000)
+
+  it('gives up its hidden view when a tab in another window takes the page', async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    await p.open(`${ORIGIN}/cart`, null)
+    await settle()
+    expect(calls('browser_view_open')).toHaveLength(1)
+    // The server ends this page's wait for commands: another page drives.
+    otherDrives = `${ORIGIN}/orders/7`
+    for (const end of endWaits) end()
+    await settle()
+    expect(calls('browser_view_close')).toEqual([{ id: viewId }])
+    expect(p.getState()).toMatchObject({ url: `${ORIGIN}/orders/7`, ready: false })
+    release()
+  })
+
+  it('keeps a tab on screen when another window takes the page, says so, and drives again once the user brings it up', async () => {
+    const { p, viewId } = page()
+    const frame = { x: 0.5, y: 0.1, width: 0.5, height: 0.9 }
+    const release = p.retain()
+    await p.open(`${ORIGIN}/cart`, frame)
+    await settle()
+    expect(calls('browser_view_open')).toEqual([{ id: viewId, url: `${ORIGIN}/cart`, frame }])
+    expect(reported).toEqual([`${ORIGIN}/cart`])
+    // The user brought the site up in another window: that tab drives now.
+    otherDrives = `${ORIGIN}/orders/7`
+    for (const end of endWaits) end()
+    await settle()
+    // This tab shows its own page, where the user left it.
+    expect(p.getState().notice).toBe(TAKEN_NOTICE)
+    expect(p.getState().url).toBe(`${ORIGIN}/cart`)
+    expect(calls('browser_view_close')).toEqual([])
+    emit(viewId, { kind: 'page', url: `${ORIGIN}/cart`, messages: [{ ns: 'openagentd-preview', v: 1, type: 'console', entries: [{ level: 'error', message: 'boom', url: '/cart', ts: 1 }] }] })
+    await settle()
+    expect(consoles).toEqual([])
+    // Out of sight and back (the user switched to this tab): it asks to take over.
+    p.place(null)
+    p.place(frame)
+    await settle()
+    expect(claims.at(-1)).toMatchObject({ shown: true, take: true })
+    expect(p.getState().notice).toBeNull()
+    expect(reported).toEqual([`${ORIGIN}/cart`, `${ORIGIN}/cart`])
+    expect(calls('browser_view_close')).toEqual([])
+    release()
+  })
+
+  it('lets a tab in another window take the page before a copy out of sight asks for it', async () => {
+    siteTiming.hiddenClaimDelayMs = 60
+    const { p } = page()
+    const release = p.retain('copy')
+    await p.open(`${ORIGIN}/cart`, null)
+    await settle(30)
+    expect(claims).toEqual([])
+    expect(calls('browser_view_open')).toEqual([])
+    // Meanwhile the other window's tab took it.
+    otherDrives = `${ORIGIN}/cart`
+    await settle(60)
+    expect(claims).toHaveLength(1)
+    expect(calls('browser_view_open')).toEqual([])
+    release()
+    siteTiming.hiddenClaimDelayMs = 1500
+  })
+
+  it('lets go of the page for other windows when it closes', async () => {
+    const { p } = page()
+    const release = p.retain()
+    await p.open(`${ORIGIN}/cart`, null)
+    await settle()
+    const driver = String(claims[0]?.driver)
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 3100))
+    // (Pages of the tests before this one close in the same seconds.)
+    expect(released.filter((url) => url.endsWith(`/preview/p1/driver?driver=${driver}`))).toHaveLength(1)
+  }, 10_000)
 })

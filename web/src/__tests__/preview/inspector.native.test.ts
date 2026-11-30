@@ -67,6 +67,7 @@ describe('preview inspector in a native view', () => {
   it("leaves the app shell's own refusals out of the page's console", async () => {
     page.console.warn('IPC custom protocol failed, Tauri will now use the postMessage interface instead TypeError: Load failed')
     page.console.error('Unhandled promise rejection: notification.is_permission_granted not allowed on window "browser/main/shop", webview "browser/main/shop"')
+    page.console.error('Unhandled promise rejection: Command plugin:notification|is_permission_granted not allowed by ACL')
     page.console.error('checkout failed: card not allowed on window display')
     page.__openagentdPreviewInternals?.flush()
     await settle()

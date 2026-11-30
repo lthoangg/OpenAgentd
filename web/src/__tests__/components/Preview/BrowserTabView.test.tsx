@@ -58,7 +58,7 @@ beforeEach(() => {
     if (url.endsWith('/preview') && method === 'POST') {
       return new Response(JSON.stringify({ id: 'p1', workspace: '/w', kind: 'site', target: ORIGIN, port: 0, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0 }))
     }
-    if (url.endsWith('/agent') && method === 'GET') {
+    if (url.includes('/agent?driver=') && method === 'GET') {
       return new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
     }
     return new Response(null, { status: 204 })

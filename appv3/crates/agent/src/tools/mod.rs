@@ -3,6 +3,7 @@
 pub mod ask_user;
 pub mod browser;
 mod browser_args;
+mod browser_close;
 pub mod browser_site;
 mod browser_view;
 pub mod goal;

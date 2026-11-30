@@ -12,13 +12,15 @@
 //! `/{id}/console` and `/{id}/page` are how that app takes the agent's
 //! commands for the page and hands back results, console output and the
 //! page's address, which the page of a local preview does itself.
+//! Several app windows may each load the page; `/{id}/driver` makes one of
+//! them the page's driver, and only it gets the commands.
 
 use crate::error::{ApiError, ApiResult};
 use crate::middleware::{ws_reject, AuthenticatedBy};
 use crate::routes::agent::helpers::validate_workspace_or_422;
 use crate::util::{json, no_content, Qs};
 use crate::AppState;
-use appv3_preview::agent::{AgentReply, MAX_RESULT_BYTES, POLL_WAIT};
+use appv3_preview::agent::{AgentReply, Taken, MAX_RESULT_BYTES, POLL_WAIT};
 use appv3_preview::console::{parse_batch, MAX_BATCH_BYTES};
 use appv3_preview::{parse_site_url, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry, PreviewError, PreviewInfo};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
@@ -40,6 +42,7 @@ pub fn router() -> Router<AppState> {
         .route("/{id}", delete(close_preview))
         .route("/{id}/tunnel", get(tunnel))
         .route("/{id}/agent", get(next_command).post(command_result))
+        .route("/{id}/driver", post(claim_driver).delete(release_driver))
         .route("/{id}/console", post(console))
         .route("/{id}/page", post(page_address))
 }
@@ -163,16 +166,83 @@ fn site_entry(id: &str) -> ApiResult<Arc<Entry>> {
 /// `GET /{id}/agent`: the app's long poll for the agent's next command for
 /// a site's page (`{ id, command }`), or 204 when none arrives in time.
 /// Polls count as activity, so the preview is not closed as idle.
-async fn next_command(AxPath(id): AxPath<String>) -> ApiResult<Response> {
+/// `?driver=<id>` names the asking page, which must drive the preview
+/// (`POST /{id}/driver`): 409 when another page does, at once or as soon as
+/// one takes over. An app from before drivers names none and drives as a
+/// page out of sight.
+async fn next_command(AxPath(id): AxPath<String>, q: Qs) -> ApiResult<Response> {
     let entry = site_entry(&id)?;
     let _guard = entry.begin();
-    match entry.agent.next(POLL_WAIT, entry.stop_rx()).await {
-        Some(command) => Ok(json(json!(command))),
-        None => Ok(no_content()),
+    let driver = match q.get("driver").filter(|d| !d.is_empty()) {
+        Some(driver) => driver,
+        None => {
+            if entry.agent.claim(LEGACY_DRIVER, false, false).is_err() {
+                return Ok(taken(&entry));
+            }
+            LEGACY_DRIVER
+        }
+    };
+    match entry.agent.next_for(driver, POLL_WAIT, entry.stop_rx()).await {
+        Ok(Some(command)) => Ok(json(json!(command))),
+        Ok(None) => Ok(no_content()),
+        Err(Taken) => Ok(taken(&entry)),
     }
 }
 
+/// The driver id of an app that names none.
+const LEGACY_DRIVER: &str = "unnamed";
+
+/// 409: another page drives the preview. `url` is where that page is, for
+/// a copy that takes over later.
+fn taken(entry: &Entry) -> Response {
+    let mut response = json(json!({"detail": "Another window drives this page.", "url": entry.page_url()}));
+    *response.status_mut() = axum::http::StatusCode::CONFLICT;
+    response
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DriverClaim {
+    driver: String,
+    /// The user sees the page (a Browser tab), not a copy out of sight.
+    #[serde(default)]
+    shown: bool,
+    /// The user just brought the page up: take over from another shown page.
+    #[serde(default)]
+    take: bool,
+}
+
+fn driver_id(raw: &str) -> ApiResult<&str> {
+    let ok = !raw.is_empty() && raw.len() <= 64 && raw.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    ok.then_some(raw).ok_or_else(|| ApiError::unprocessable("driver: use up to 64 letters, digits, '-' or '_'."))
+}
+
+/// `POST /{id}/driver`: the asking page wants to drive the site's page
+/// (take the agent's commands). 204 when it does now, 409 when another
+/// page keeps it (`AgentChannel::claim` has the rules).
+async fn claim_driver(AxPath(id): AxPath<String>, body: Bytes) -> ApiResult<Response> {
+    let entry = site_entry(&id)?;
+    let req: DriverClaim = serde_json::from_slice(&body).map_err(|e| ApiError::unprocessable(format!("Invalid driver request: {e}")))?;
+    let driver = driver_id(&req.driver)?;
+    let _guard = entry.begin();
+    match entry.agent.claim(driver, req.shown, req.take) {
+        Ok(()) => Ok(no_content()),
+        Err(Taken) => Ok(taken(&entry)),
+    }
+}
+
+/// `DELETE /{id}/driver?driver=<id>`: that page closed, so another may drive.
+async fn release_driver(AxPath(id): AxPath<String>, q: Qs) -> ApiResult<Response> {
+    let entry = site_entry(&id)?;
+    if let Some(driver) = q.get("driver") {
+        entry.agent.release(driver);
+    }
+    Ok(no_content())
+}
+
 /// `POST /{id}/agent`: a command's result, as the page reported it.
+/// Only the page that was handed a command knows its id, so the driver
+/// need not be named here.
 async fn command_result(AxPath(id): AxPath<String>, body: Bytes) -> ApiResult<Response> {
     let entry = site_entry(&id)?;
     if body.len() > MAX_RESULT_BYTES {
@@ -197,6 +267,10 @@ async fn console(AxPath(id): AxPath<String>, body: Bytes) -> ApiResult<Response>
 #[serde(deny_unknown_fields)]
 struct PageAddress {
     url: String,
+    /// The reporting page; one that does not drive the preview is not
+    /// where the agent's commands go, so its address is not recorded.
+    #[serde(default)]
+    driver: Option<String>,
 }
 
 /// `POST /{id}/page`: where a site's page is now. The agent's next command
@@ -205,6 +279,8 @@ async fn page_address(AxPath(id): AxPath<String>, body: Bytes) -> ApiResult<Resp
     let entry = site_entry(&id)?;
     let req: PageAddress = serde_json::from_slice(&body).map_err(|e| ApiError::unprocessable(format!("Invalid page address: {e}")))?;
     let (_, url) = parse_site_url(&req.url).map_err(|e| ApiError::unprocessable(e.to_string()))?;
-    entry.set_page_url(url);
+    if req.driver.as_deref().is_none_or(|driver| entry.agent.drives(driver)) {
+        entry.set_page_url(url);
+    }
     Ok(no_content())
 }

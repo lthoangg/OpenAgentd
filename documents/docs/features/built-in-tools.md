@@ -129,6 +129,15 @@ MCP.
   highlights the field, and a card in the chat (with **Open Browser tab**)
   waits for **Done** or **Can't do it**. The agent never sees what you type
   there: snapshots hide password, one-time-code and card fields.
+  **One page per site, whatever is open** `[v3.64.0]`: with several app
+  windows open, each used to load its own copy of a site, and the agent
+  could read one copy and click in another. Now exactly one copy takes the
+  agent's commands: the Browser tab that shows the page, or else one
+  hidden copy. A second Browser tab on the same page says the agent is
+  using the page in another window, and takes over when you bring it into
+  sight. A ref from a snapshot works only on the document it was taken
+  from: after the page moves on, the agent is told to take a new snapshot
+  instead of acting on a different element.
 - **Hints on wrong tool names and paths** `[v3.28.0]` — calling a tool by a
   name from another harness (such as `bash`) answers "Did you mean …?" and
   lists the available tools. A missing absolute path such as `/DESIGN.md` that

@@ -356,6 +356,20 @@ describe('preview inspector — agent commands', () => {
     expect(await run({ action: 'dance' })).toMatchObject({ ok: false, error: 'Unknown action dance.' })
   })
 
+  it('says which document a snapshot came from, and refuses a ref from another one', async () => {
+    const shot = (await run({ action: 'snapshot' })) as unknown as { ok: boolean; result: { doc: string; at: string } }
+    expect(shot.ok).toBe(true)
+    expect(shot.result.doc).toMatch(/\S+/)
+    // The same document: the ref is this snapshot's.
+    expect(await run({ action: 'inspect', ref: 'e1', doc: shot.result.doc, from: shot.result.at })).toMatchObject({ ok: true })
+    // A snapshot of another document (the page navigated, or another copy answered).
+    const other = await run({ action: 'click', ref: 'e1', doc: 'another-document', from: '/apps' })
+    expect(other.ok).toBe(false)
+    expect(String(other.error)).toContain('Ref e1 is from the snapshot of /apps, but the page is now ')
+    // (The server adds the page as it is now to an error that says this.)
+    expect(String(other.error)).toContain('another document; take a new snapshot.')
+  })
+
   it('shows a labeled cursor on the acted-on element and fades it when idle', async () => {
     await run({ action: 'snapshot' })
     // Reading the page alone does not bring the cursor up.

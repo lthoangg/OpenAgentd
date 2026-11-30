@@ -760,6 +760,7 @@ fn close_view(app: &AppHandle, label: &str) {
     }
     if let Some(view) = app.get_webview_window(label) {
         let _ = view.destroy();
+        log::info!("browser view closed label={label}");
     }
 }
 

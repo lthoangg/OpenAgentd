@@ -20,7 +20,6 @@ use super::browser_site::{self, site_of};
 use super::browser_view::{bare_path, device_size, navigated_path, page_view, returns_page_content, step_text, untrusted_note, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER};
 use super::invalid_args;
 use appv3_preview::agent::AgentError;
-use appv3_preview::Release;
 use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry};
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
@@ -113,7 +112,7 @@ fn matches(entry: &Entry, target: &Target, ws: &str) -> Result<bool, ToolError> 
     })
 }
 
-fn describe(entry: &Entry) -> String {
+pub(super) fn describe(entry: &Entry) -> String {
     match &entry.backend {
         Backend::Upstream(t) => t.origin(),
         Backend::Static(_) => "workspace files".to_string(),
@@ -297,7 +296,7 @@ pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Durat
         }
         Args::Logs { target, errors_only, limit, clear } => logs(ctx, &ws, target, errors_only, limit, clear).await,
         Args::Page { target, command, timeout } => page(ctx, &ws, target, command, timeout, connect_wait).await,
-        Args::Close(target) => close(ctx, &ws, target),
+        Args::Close(target) => super::browser_close::close(ctx, &ws, target),
         Args::Handoff { target, command, message } => handoff(ctx, &ws, target, command, message, connect_wait).await,
     }
 }
@@ -319,47 +318,6 @@ async fn handoff(ctx: &ToolContext, ws: &str, target: Option<Target>, command: V
     };
     entry.agent.run(browser_site::for_site(command, site.as_deref()), Duration::from_secs(10)).await.map_err(|e| ToolError::exec(e.to_string()))?;
     crate::browser_handoff::ask(ctx, BROWSER_TOOL, &entry, site.as_deref(), &message).await
-}
-
-/// Let go of the page at `target`, or of every page this session holds.
-fn close(ctx: &ToolContext, ws: &str, target: Option<Target>) -> ToolResult {
-    let me = holder(ctx);
-    let held: Vec<Arc<Entry>> = matching(ws, target.as_ref())?.into_iter().filter(|e| e.held_by(&me)).collect();
-    if held.is_empty() {
-        return Ok(ToolOutput::text(match &target {
-            Some(Target::Url(t) | Target::Path(t)) => format!("This session has no page open at {t}."),
-            None => "This session has no page open.".to_string(),
-        }));
-    }
-    let (mut closed, mut kept) = (vec![], vec![]);
-    for e in held {
-        let name = e.agent_page().as_ref().map(target_name).unwrap_or_else(|| describe(&e));
-        match e.agent_release(&me) {
-            Release::Dropped => {
-                announce(&e);
-                closed.push(name);
-            }
-            Release::Kept => kept.push(name),
-            Release::NotHeld => {}
-        }
-    }
-    let mut out = vec![];
-    match closed.as_slice() {
-        [] => {}
-        [one] => out.push(format!("Closed {one}: it no longer runs out of sight. If the user has it open in the Browser tab, it stays there.")),
-        many => out.push(format!("Closed {} pages: {}. They no longer run out of sight; one the user has open in the Browser tab stays there.", many.len(), many.join(", "))),
-    }
-    match kept.as_slice() {
-        [] => {}
-        [one] => out.push(format!("Closed {one} for this session. Another session still uses it, so it stays loaded.")),
-        many => out.push(format!("Closed {} for this session. Another session still uses them, so they stay loaded.", many.join(", "))),
-    }
-    Ok(ToolOutput::text(out.join(" ")))
-}
-
-/// How a page the agent opened is named back to it: the address or file it gave.
-fn target_name(target: &Value) -> String {
-    target.get("url").or_else(|| target.get("path")).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
 /// A deleted session lets go of its pages; app windows close the copies
@@ -440,7 +398,7 @@ async fn pick_page(ws: &str, holder: &str, target: Option<&Target>, connect_wait
 }
 
 /// The workspace's previews, narrowed to `target` when given.
-fn matching(ws: &str, target: Option<&Target>) -> Result<Vec<Arc<Entry>>, ToolError> {
+pub(super) fn matching(ws: &str, target: Option<&Target>) -> Result<Vec<Arc<Entry>>, ToolError> {
     let mut kept = vec![];
     for e in global().list(Some(ws)) {
         if target.map(|t| matches(&e, t, ws)).transpose()?.unwrap_or(true) {
@@ -547,7 +505,7 @@ pub(super) mod tests {
         }
     }
 
-    fn ctx_as(ws: &Path, session: &str) -> ToolContext {
+    pub(in crate::tools) fn ctx_as(ws: &Path, session: &str) -> ToolContext {
         ToolContext { session_id: Some(session.into()), ..ctx(ws) }
     }
 
@@ -586,62 +544,8 @@ pub(super) mod tests {
 
     /// Whether the feed told app windows about `id` (other tests' pages are
     /// announced on the same feed).
-    fn announced(feed: &mut tokio::sync::mpsc::UnboundedReceiver<Value>, id: &str) -> bool {
+    pub(in crate::tools) fn announced(feed: &mut tokio::sync::mpsc::UnboundedReceiver<Value>, id: &str) -> bool {
         std::iter::from_fn(|| feed.try_recv().ok()).any(|e| e["preview_id"] == json!(id))
-    }
-
-    #[tokio::test]
-    async fn close_lets_go_of_the_page_and_tells_the_windows() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
-        let c = ctx_as(dir.path(), "close-one");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
-        let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
-        let mut feed = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
-
-        let out = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
-        assert_eq!(out, "Closed a.html: it no longer runs out of sight. If the user has it open in the Browser tab, it stays there.");
-        assert_eq!(entry.agent_page(), None);
-        assert!(announced(&mut feed, &entry.id), "app windows drop their copy");
-
-        let again = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
-        assert_eq!(again, "This session has no page open at a.html.");
-        global().close(&entry.id);
-    }
-
-    #[tokio::test]
-    async fn close_without_a_page_lets_go_of_every_page_of_the_session() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
-        let c = ctx_as(dir.path(), "close-all");
-        assert_eq!(text(BrowserTool.run(&c, json!({"action": "close"})).await), "This session has no page open.");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
-        text(BrowserTool.run(&c, json!({"action": "open", "url": "http://localhost:59174/app"})).await);
-        let entries = global().list(Some(&workspace_of(dir.path())));
-        assert_eq!(entries.len(), 2);
-
-        let out = text(BrowserTool.run(&c, json!({"action": "close"})).await);
-        assert!(out.starts_with("Closed 2 pages: ") && out.contains("a.html") && out.contains("http://localhost:59174/app"), "{out}");
-        assert!(entries.iter().all(|e| e.agent_page().is_none()));
-        for e in entries {
-            global().close(&e.id);
-        }
-    }
-
-    #[tokio::test]
-    async fn close_keeps_a_page_another_session_uses() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
-        let (mine, theirs) = (ctx_as(dir.path(), "close-mine"), ctx_as(dir.path(), "close-theirs"));
-        text(BrowserTool.run(&mine, json!({"action": "open", "path": "a.html"})).await);
-        text(BrowserTool.run(&theirs, json!({"action": "open", "path": "a.html"})).await);
-        let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
-
-        let out = text(BrowserTool.run(&mine, json!({"action": "close", "path": "a.html"})).await);
-        assert_eq!(out, "Closed a.html for this session. Another session still uses it, so it stays loaded.");
-        assert!(entry.agent_page().is_some());
-        assert!(entry.held_by("close-theirs") && !entry.held_by("close-mine"));
-        global().close(&entry.id);
     }
 
     #[tokio::test]

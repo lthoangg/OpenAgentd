@@ -1117,6 +1117,43 @@ async fn site_preview_routes(c: &Client, root: &std::path::Path) {
     assert_eq!(st, StatusCode::NO_CONTENT);
     assert_eq!(entry.console_error_count(), 1);
 
+    // Two app windows load the page: one drives it, and only that one gets commands.
+    let driver = format!("/api/preview/{id}/driver");
+    let (st, _) = c.json("POST", &driver, Some(json!({"driver": "hidden-1"}))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "the app that named no driver polled a moment ago");
+    entry.agent.release("unnamed");
+    let (st, _) = c.json("POST", &driver, Some(json!({"driver": "hidden-1"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let (st, v) = c.json("POST", &driver, Some(json!({"driver": "hidden-2"}))).await;
+    assert_eq!((st, v["url"].as_str()), (StatusCode::CONFLICT, Some("https://other.example/landing")), "{v}");
+    let (st, _) = c.json("GET", &format!("{agent}?driver=hidden-2"), None).await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    let (st, _) = c.json("GET", &agent, None).await;
+    assert_eq!(st, StatusCode::CONFLICT, "an app that names no driver is one more page out of sight");
+    // A page that does not drive does not say where the agent's page is.
+    let (st, _) = c.json("POST", &page, Some(json!({"url": "https://shop.example/elsewhere", "driver": "hidden-2"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert_eq!(entry.page_url().as_deref(), Some("https://other.example/landing"));
+    // The tab the user sees takes over; the copy's waiting poll ends.
+    let poll = format!("{agent}?driver=hidden-1");
+    let (waiting, shown) = tokio::join!(c.json("GET", &poll, None), async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        c.json("POST", &driver, Some(json!({"driver": "tab-1", "shown": true}))).await
+    });
+    assert_eq!((waiting.0, shown.0), (StatusCode::CONFLICT, StatusCode::NO_CONTENT));
+    let (st, _) = c.json("POST", &page, Some(json!({"url": "https://shop.example/tab", "driver": "tab-1"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert_eq!(entry.page_url().as_deref(), Some("https://shop.example/tab"));
+    // It closes: the copy drives again.
+    let (st, _) = c.json("DELETE", &format!("{driver}?driver=tab-1"), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let (st, _) = c.json("POST", &driver, Some(json!({"driver": "hidden-1"}))).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    for bad in [json!({"driver": ""}), json!({"driver": "a b"}), json!({"shown": true}), json!({"driver": "x", "extra": 1})] {
+        let (st, v) = c.json("POST", &driver, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
+
     // Only a site's page is driven through the API: a local preview's page polls its own listener.
     let (_, local) = c.json("POST", "/api/preview", Some(json!({"workspace": ws, "path": "designs/landing.html"}))).await;
     let local_id = local["id"].as_str().unwrap().to_string();

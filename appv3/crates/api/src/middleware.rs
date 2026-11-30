@@ -6,7 +6,8 @@
 
 use crate::util::json_status;
 use appv3_core::auth::{
-    authority_host, configured_access_token, constant_time_eq, is_first_party_origin, is_local_host_name, is_loopback_host, path_is_api, path_is_exempt, QS_TOKEN_PARAM,
+    authority_host, configured_access_token, constant_time_eq, is_app_webview_origin, is_first_party_origin, is_local_host_name, is_loopback_host, origin_matches_host,
+    path_is_api, path_is_exempt, QS_TOKEN_PARAM,
 };
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request};
@@ -378,11 +379,17 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
 /// app's `tauri://localhost`) can revalidate with `If-None-Match`. Requests
 /// without `Origin` pass through untouched.
 ///
-/// Allowed origins: first-party clients (Tauri webviews, loopback pages),
-/// every entry of `OPENAGENTD_CORS_ORIGINS`, and — when it is unset — any
-/// origin if an access key protects the server. Without a key the server
-/// trusts its loopback callers, so a disallowed origin is refused outright:
-/// a "simple" cross-site POST skips the preflight and would otherwise run.
+/// Allowed origins: every entry of `OPENAGENTD_CORS_ORIGINS`, and — when it
+/// is unset — any origin if an access key protects the server. With a key,
+/// first-party clients (Tauri webviews, loopback pages) are allowed too.
+///
+/// Without a key the server trusts its loopback callers, so only the Tauri
+/// webviews and the server's own pages (`Origin` equal to `Host`) are
+/// allowed, and anything else is refused outright: a "simple" cross-site
+/// POST skips the preflight and would otherwise run. Other loopback ports
+/// are not trusted: a workspace preview or any local dev server runs pages
+/// the user did not write. The Vite dev proxy presents the API's own origin
+/// (`web/vite.config.ts`).
 #[derive(Clone)]
 pub struct Cors {
     origins: Arc<Vec<String>>,
@@ -399,9 +406,27 @@ impl Cors {
         };
         Self { allow_all, origins: Arc::new(configured.unwrap_or_default().to_vec()), reject_disallowed: loopback_only }
     }
-    fn allowed(&self, origin: &str) -> bool {
-        self.allow_all || is_first_party_origin(origin) || self.origins.iter().any(|o| o == origin)
+    fn allowed(&self, origin: &str, host: Option<&str>) -> bool {
+        if self.allow_all || self.origins.iter().any(|o| o == origin) {
+            return true;
+        }
+        if self.reject_disallowed {
+            return is_app_webview_origin(origin) || host.is_some_and(|h| origin_matches_host(origin, h));
+        }
+        is_first_party_origin(origin)
     }
+}
+
+/// `Host` as the client sent it (or the request target's authority).
+fn request_host(req: &Request) -> Option<String> {
+    req.headers().get(header::HOST).map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned()).or_else(|| req.uri().authority().map(|a| a.to_string()))
+}
+
+/// A browser request from another site, or from another port of this
+/// machine, that carries no `Origin` (a GET by `<img>`, `<script>` or a
+/// link). Non-browser clients send no `Sec-Fetch-Site` and pass.
+fn cross_site_without_origin(req: &Request) -> bool {
+    req.headers().get("sec-fetch-site").and_then(|v| v.to_str().ok()).is_some_and(|v| v.eq_ignore_ascii_case("cross-site") || v.eq_ignore_ascii_case("same-site"))
 }
 
 const CORS_METHODS: [&str; 7] = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"];
@@ -420,8 +445,17 @@ fn add_vary_origin(h: &mut axum::http::HeaderMap) {
 
 pub async fn cors(axum::extract::State(c): axum::extract::State<Cors>, req: Request, next: Next) -> Response {
     let Some(origin) = req.headers().get(header::ORIGIN).map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned()) else {
+        if c.reject_disallowed && path_is_api(req.uri().path()) && cross_site_without_origin(&req) {
+            tracing::warn!("cross_site_request_rejected path={}", req.uri().path());
+            if is_ws_upgrade(&req) {
+                return ws_reject();
+            }
+            return detail(StatusCode::FORBIDDEN, "Cross-origin request refused. Protect the server with an access key or add this origin to OPENAGENTD_CORS_ORIGINS.");
+        }
         return next.run(req).await;
     };
+    let host = request_host(&req);
+    let allowed = c.allowed(&origin, host.as_deref());
     let rh = req.headers();
     if req.method() == axum::http::Method::OPTIONS && rh.contains_key(header::ACCESS_CONTROL_REQUEST_METHOD) {
         // preflight_response(); preflight_explicit_allow_origin is always true
@@ -436,7 +470,7 @@ pub async fn cors(axum::extract::State(c): axum::extract::State<Cors>, req: Requ
             (header::ACCESS_CONTROL_MAX_AGE, hv("600")),
             (header::ACCESS_CONTROL_ALLOW_CREDENTIALS, hv("true")),
         ];
-        if c.allowed(&origin) {
+        if allowed {
             resp_headers.push((header::ACCESS_CONTROL_ALLOW_ORIGIN, hv(&origin)));
         } else {
             failures.push("origin");
@@ -464,7 +498,7 @@ pub async fn cors(axum::extract::State(c): axum::extract::State<Cors>, req: Requ
         h.insert(header::CONTENT_TYPE, hv("text/plain; charset=utf-8"));
         return resp;
     }
-    if c.reject_disallowed && !c.allowed(&origin) {
+    if c.reject_disallowed && !allowed {
         tracing::warn!("cross_origin_request_rejected origin={:?} path={}", origin, req.uri().path());
         if is_ws_upgrade(&req) {
             return ws_reject();
@@ -475,7 +509,7 @@ pub async fn cors(axum::extract::State(c): axum::extract::State<Cors>, req: Requ
     let h = resp.headers_mut();
     h.insert(header::ACCESS_CONTROL_ALLOW_CREDENTIALS, hv("true"));
     h.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, hv("Accept-Ranges, Content-Range, Content-Length, ETag"));
-    if c.allowed(&origin) {
+    if allowed {
         h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, hv(&origin));
         add_vary_origin(h);
     }
@@ -851,15 +885,19 @@ mod tests {
     fn cors_defaults_follow_the_access_key() {
         let open = Cors::new(None, &policy("", false));
         assert!(open.reject_disallowed);
-        assert!(!open.allowed("https://evil.example"));
-        assert!(open.allowed("tauri://localhost") && open.allowed("http://localhost:5173"));
+        assert!(!open.allowed("https://evil.example", Some("localhost:8000")));
+        assert!(open.allowed("tauri://localhost", None) && open.allowed("http://localhost:8000", Some("localhost:8000")));
+        // Another loopback port is a different page: a preview or a dev server.
+        for o in ["http://localhost:5173", "http://127.0.0.1:5999", "http://[::1]:7777", "https://app.localhost"] {
+            assert!(!open.allowed(o, Some("localhost:8000")), "{o}");
+        }
 
         let keyed = Cors::new(None, &policy("k", false));
         assert!(!keyed.reject_disallowed);
-        assert!(keyed.allowed("https://evil.example"), "the key is the boundary");
+        assert!(keyed.allowed("https://evil.example", None), "the key is the boundary");
 
         let lan = Cors::new(None, &policy("", true));
-        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173"), "API_ALLOW_INSECURE_LAN keeps v2 behaviour");
+        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173", None), "API_ALLOW_INSECURE_LAN keeps v2 behaviour");
     }
 
     #[test]
@@ -867,10 +905,13 @@ mod tests {
         let list = vec!["https://ui.example".to_string()];
         for p in [policy("", false), policy("k", false)] {
             let c = Cors::new(Some(&list), &p);
-            assert!(c.allowed("https://ui.example") && c.allowed("tauri://localhost"));
-            assert!(!c.allowed("https://evil.example"));
+            assert!(c.allowed("https://ui.example", None) && c.allowed("tauri://localhost", None));
+            assert!(!c.allowed("https://evil.example", None));
         }
         let star = vec!["*".to_string()];
-        assert!(Cors::new(Some(&star), &policy("", false)).allowed("https://evil.example"), "explicit opt-out");
+        assert!(Cors::new(Some(&star), &policy("", false)).allowed("https://evil.example", None), "explicit opt-out");
+        // A dev server on another port can be allowed explicitly.
+        let dev = vec!["http://localhost:5173".to_string()];
+        assert!(Cors::new(Some(&dev), &policy("", false)).allowed("http://localhost:5173", Some("localhost:8000")));
     }
 }

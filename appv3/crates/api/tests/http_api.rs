@@ -614,32 +614,64 @@ async fn http_api_end_to_end() {
     // ── cross-origin guard without an access key ─────────────────────────
     // Without a key the loopback API trusts its callers, so a web page on
     // another origin must not be able to drive it (terminal tickets, chat).
-    let preflight = |origin: &str| {
+    let preflight_at = |origin: &str, host: &str| {
         Request::builder()
             .method("OPTIONS")
             .uri("/api/terminal/ticket")
+            .header("host", host)
             .header("origin", origin)
             .header("access-control-request-method", "POST")
             .header("access-control-request-headers", "content-type")
             .body(Body::empty())
             .unwrap()
     };
+    let preflight = |origin: &str| preflight_at(origin, "localhost:8000");
     let (st, h, _) = c.send(preflight("https://evil.example")).await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
     assert!(h.get("access-control-allow-origin").is_none());
-    for origin in ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost", "http://localhost:5173", "http://127.0.0.1:5173"] {
+    for origin in ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost", "http://localhost:8000"] {
         let (st, h, _) = c.send(preflight(origin)).await;
         assert_eq!(st, StatusCode::OK, "{origin}");
         assert_eq!(h.get("access-control-allow-origin").unwrap(), origin);
     }
+    let (st, _, _) = c.send(preflight_at("http://127.0.0.1:8000", "127.0.0.1:8000")).await;
+    assert_eq!(st, StatusCode::OK);
+    // A page on another loopback port (a workspace preview, any local dev
+    // server) is not the server's own page.
+    for origin in ["http://localhost:5173", "http://127.0.0.1:5999", "http://localhost:41234", "http://[::1]:7777"] {
+        let (st, h, _) = c.send(preflight(origin)).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{origin}");
+        assert!(h.get("access-control-allow-origin").is_none(), "{origin}");
+    }
     // A "simple" request skips the preflight, so the guard must refuse it outright.
     let ticket = |origin: &str| {
-        Request::post("/api/terminal/ticket").header("origin", origin).header("content-type", "text/plain").body(Body::from(json!({"workspace": wss}).to_string())).unwrap()
+        Request::post("/api/terminal/ticket")
+            .header("host", "localhost:8000")
+            .header("origin", origin)
+            .header("content-type", "text/plain")
+            .body(Body::from(json!({"workspace": wss}).to_string()))
+            .unwrap()
     };
     let (st, _, body) = c.send(ticket("https://evil.example")).await;
     assert_eq!(st, StatusCode::FORBIDDEN, "{}", String::from_utf8_lossy(&body));
-    let (st, _, body) = c.send(ticket("http://localhost:5173")).await;
+    for origin in ["http://127.0.0.1:5999", "http://localhost:41234", "http://[::1]:7777"] {
+        let (st, h, body) = c.send(ticket(origin)).await;
+        assert_eq!(st, StatusCode::FORBIDDEN, "{origin}: {}", String::from_utf8_lossy(&body));
+        assert!(h.get("access-control-allow-origin").is_none(), "{origin}");
+    }
+    let (st, _, body) = c.send(ticket("http://localhost:8000")).await;
     assert_eq!(st, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    // Without an Origin, a browser still names the request's site: a GET by
+    // `<img>` or a link from another port or site is refused; a client that
+    // is not a browser sends neither header and passes.
+    for site in ["cross-site", "same-site"] {
+        let (st, _, _) = c.send(Request::get("/api/agents").header("host", "localhost:8000").header("sec-fetch-site", site).body(Body::empty()).unwrap()).await;
+        assert_eq!(st, StatusCode::FORBIDDEN, "{site}");
+    }
+    for site in ["same-origin", "none"] {
+        let (st, _, _) = c.send(Request::get("/api/agents").header("host", "localhost:8000").header("sec-fetch-site", site).body(Body::empty()).unwrap()).await;
+        assert_eq!(st, StatusCode::OK, "{site}");
+    }
     let upgrade = Request::get("/api/terminal/ws?ticket=x")
         .header("origin", "https://evil.example")
         .header("connection", "upgrade")

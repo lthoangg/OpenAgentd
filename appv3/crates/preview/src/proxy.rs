@@ -58,6 +58,16 @@ pub(crate) fn is_ws_upgrade(headers: &HeaderMap) -> bool {
     headers.get(header::UPGRADE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
 }
 
+/// Whether a request to an inspector endpoint comes from the preview's own
+/// page: a foreign `Origin` or a browser-reported cross-site or same-site
+/// fetch (another port on this machine) is refused. Without this any web
+/// page could post console lines or command results that the agent reads.
+pub(crate) fn from_own_page(headers: &HeaderMap, host: &str) -> bool {
+    let site_ok = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()).is_none_or(|v| v.eq_ignore_ascii_case("same-origin"));
+    let origin_ok = headers.get(header::ORIGIN).map(|v| v.to_str().ok().is_some_and(|o| o.eq_ignore_ascii_case(&format!("http://{}", host.trim())))).unwrap_or(true);
+    site_ok && origin_ok
+}
+
 async fn handle(State(entry): State<Arc<Entry>>, req: Request) -> Response {
     let host = req.headers().get(header::HOST).and_then(|v| v.to_str().ok()).map(str::to_string);
     if !host_allowed(host.as_deref(), |p| entry.accepts_port(p)) {
@@ -68,6 +78,10 @@ async fn handle(State(entry): State<Arc<Entry>>, req: Request) -> Response {
     let path = req.uri().path().to_string();
     if path == INSPECTOR_PATH {
         return (StatusCode::OK, [(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], INSPECTOR_JS).into_response();
+    }
+    if (path == CONSOLE_PATH || path == AGENT_PATH) && !from_own_page(req.headers(), &host) {
+        tracing::warn!("preview_cross_origin_rejected id={} path={}", entry.id, path);
+        return plain(StatusCode::FORBIDDEN, "Cross-origin request refused.");
     }
     if path == CONSOLE_PATH {
         if req.method() != Method::POST {

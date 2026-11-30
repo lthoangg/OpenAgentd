@@ -121,3 +121,39 @@ in any case, before or after; its slowest frame stays under 45 ms. The heap
 that remains grows with the file: it is the text and its highlighted lines.
 The browser's own find-in-page stops reaching undrawn lines, which is why the
 viewers have Find in file / Find in diff.
+
+## Long chats (`run-transcript.sh`)
+
+```bash
+scripts/perf/run-transcript.sh <baseline-tree>=before .=after   # MATCH=phone, BACK_LIMIT_S=90
+```
+
+Seeds three sessions straight into an isolated release backend's database
+(2,000 turns read in Detailed, the same in Simple with every tenth fold
+opened, and one prompt answered by 1,000 tool calls) and measures the
+production bundle in Chromium, desktop 1440×900 and `phone-4x`. Each case
+opens the session, scrolls up 30 real gestures (wheel bursts, or swipes on the
+phone) timing long tasks, goes back to the first turn by jumping to the top of
+what is loaded and rolling the wheel there, then streams a reply at the end.
+About ten minutes for both trees; `SCROLL=read` reads back with gestures all
+the way instead, which takes minutes per phone case.
+
+30 Nov 2026, `29bf0f0e6` (grow-only) → the draw window, Apple M6,
+Chromium 156 headless, one run each. Elements are open → at the first turn;
+the old build never reaches the first turn of 2,000 (it stalls at the top),
+so its count is where it was after 90 s.
+
+| Case | Elements before | Elements after | Longest task scrolling (ms) | Slowest stream frame (ms) |
+|---|---|---|---|---|
+| desktop chat detailed | 3,127 → 5,940 | 703 → 882 | 0 → 0 | 16.8 → 16.8 |
+| desktop chat simple, folds | 2,974 → 5,665 | 687 → 858 | 0 → 0 | 33.3 → 16.8 |
+| desktop huge turn | 4,172 → 15,445 | 1,490 → 1,594 | 104 → 95 | — |
+| phone-4x chat detailed | 996 → 129,089 | 852 → 869 | 0 → 0 | 3,100 → 33.3 |
+| phone-4x chat simple, folds | — | 827 → 845 | — → 0 | — → 33.4 |
+| phone-4x huge turn | — | 429 → 432 | — → 0 | — |
+
+After scrolling back, the page holds about as many elements as when it
+opened, at any length. The old build's phone page had grown to 129 MB of JS
+heap after 90 s (18 MB after) and a streamed reply froze a frame for 3.1 s.
+The huge turn still has a long task while scrolling on desktop, about the
+same before and after; the phone case has none.

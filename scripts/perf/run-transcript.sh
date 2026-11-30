@@ -7,12 +7,14 @@
 # 2,000 turns read in the detailed transcript, the same read in the simple
 # one with folds opened on the way, and one prompt answered by 1,000 tool
 # calls. Then builds and serves each checkout's web/dist and measures.
-# TURNS and STEPS change the sizes; RUNS, MATCH and BACK_LIMIT_S pass through.
+# TURNS and STEPS change the sizes; RUNS, MATCH, BACK_LIMIT_S, SCROLL
+# (jump, the default, or read: gestures all the way back, minutes per case)
+# and GESTURES pass through to transcript_measure.mjs.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 here="$repo/scripts/perf"
 drive="$repo/.agents/skills/oad/drive/scripts/drive.sh"
-if [ $# -lt 1 ] || [ $# -gt 2 ]; then sed -n '2,10p' "$0" >&2; exit 1; fi
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then sed -n '2,12p' "$0" >&2; exit 1; fi
 export DRIVE_DIR="${OAD_PERF_SANDBOX:-/tmp/oad-perf-transcript}" API_PORT=8797 MODEL_PORT=8798 WEB_PORT=5206
 export DRIVE_PROFILE=release DRIVE_STUB_ARGS="--reply-chars 20000"
 port=5207

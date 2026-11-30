@@ -7,17 +7,22 @@
 //   bun scripts/perf/transcript_measure.mjs
 //
 // RUNS (default 1) runs per case and target; MATCH picks the cases whose name
-// holds it; BACK_LIMIT_S (default 240) caps the scroll back; OUT is where the
+// holds it; BACK_LIMIT_S (default 240) caps the way back; OUT is where the
 // raw samples go as JSON.
 //
 // Each case opens a fresh browser profile with its transcript style set,
-// waits for the newest turn (`Final turn <mark>`), then scrolls the transcript
-// up the way a reader does — the mouse wheel on a desktop, swipes on a phone —
-// letting the app load and draw earlier turns, until the first prompt
-// (`First turn <mark>`) is on screen at the top. With
-// `openFolds`, every tenth closed fold that scrolls into view is opened on the
-// way. With `stream`, it then goes back to the end and sends a prompt the stub
-// echoes a word every 20 ms, timing the frames while it streams.
+// waits for the newest turn (`Final turn <mark>`), then:
+// 1. scrolls up from the end the way a reader does — the mouse wheel on a
+//    desktop, swipes on a phone — for GESTURES (default 30) gestures, loading
+//    earlier turns on the way, timing long tasks and frames (`scroll_*`);
+// 2. goes back to the first prompt (`First turn <mark>`). SCROLL=jump (the
+//    default) drags to the top of what is loaded and waits for the app to draw
+//    more, again and again, as with the scroll bar: quick at any length.
+//    SCROLL=read keeps reading with gestures all the way, which is the real
+//    thing and takes minutes on a slowed phone (`back_*` long tasks then too);
+// 3. with `stream`, goes back to the end and sends a prompt the stub echoes a
+//    word every 20 ms, timing the frames while it streams.
+// With `openFolds`, every tenth closed fold that comes into view is opened.
 import { createRequire } from "node:module"
 import { writeFileSync } from "node:fs"
 import os from "node:os"
@@ -31,6 +36,9 @@ const MARK = process.env.MARK ?? "zebra-quartz-marker"
 const RUNS = Number(process.env.RUNS ?? 1)
 const MATCH = process.env.MATCH ?? ""
 const BACK_LIMIT_S = Number(process.env.BACK_LIMIT_S ?? 240)
+const SCROLL = process.env.SCROLL ?? "jump"
+const GESTURES = Number(process.env.GESTURES ?? 30)
+if (SCROLL !== "jump" && SCROLL !== "read") throw new Error("transcript_measure: SCROLL is jump or read")
 
 const PROFILES = {
   desktop: { context: { viewport: { width: 1440, height: 900 } }, cpu: 1 },
@@ -82,17 +90,53 @@ function init({ style, off }) {
   }
 }
 
+/** One reader's gesture up: a burst of wheel steps on a desktop, a swipe with a pause after it on a phone. */
+async function gestureUp(page, cdp, profile) {
+  const { width, height } = profile.context.viewport
+  if (profile.context.hasTouch) {
+    // A swipe of most of the screen, let go to fling as a thumb does.
+    await cdp.send("Input.synthesizeScrollGesture", { x: width / 2, y: height * 0.15, yDistance: Math.round(height * 0.7), speed: 8000, gestureSourceType: "touch", preventFling: false })
+    // A thumb lifts between swipes; at rest the app tops up what is above.
+    await page.waitForTimeout(250)
+  } else {
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.wheel(0, -Math.round(height / 2))
+      await page.waitForTimeout(16)
+    }
+  }
+}
+
+const transcriptTop = (page) => page.evaluate(() => {
+  const root = document.querySelector('[aria-label="Transcript"]')
+  return { top: root.scrollTop, height: root.scrollHeight }
+})
+
 /**
- * Up as a reader scrolls until `first` is on screen at the top, or the limit
- * passes: wheel steps on a desktop, swipes with a pause between them on a phone.
+ * To the top of what is loaded, as when the scroll bar is dragged there, then
+ * a roll of the wheel up (at the top a scroll moves nothing and fires no scroll
+ * event; the wheel is how a reader asks for more there). Waits until the app
+ * draws more above (the view moves off the top) or two quiet seconds pass.
  */
+async function jumpUp(page) {
+  await page.evaluate(() => { document.querySelector('[aria-label="Transcript"]').scrollTop = 0 })
+  await page.mouse.wheel(0, -120)
+  const before = await transcriptTop(page)
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(100)
+    const now = await transcriptTop(page)
+    if (now.top > 2 || now.height !== before.height) return
+  }
+}
+
+/** Up until `first` is on screen at the top, or the limit passes. */
 async function scrollBack(page, cdp, profile, first, openFolds) {
   const { width, height } = profile.context.viewport
   await page.mouse.move(width / 2, height / 2)
   const started = Date.now()
   let shown = started
+  let steps = 0
   while (Date.now() - started < BACK_LIMIT_S * 1000) {
-    if (await page.evaluate(([f, o]) => window.__perf.look(f, o), [first, openFolds])) return { ms: Date.now() - started, reached: true }
+    if (await page.evaluate(([f, o]) => window.__perf.look(f, o), [first, openFolds])) return { ms: Date.now() - started, reached: true, steps }
     if (process.env.PROGRESS && Date.now() - shown > 10_000) {
       shown = Date.now()
       console.error(`  … ${await page.evaluate(() => {
@@ -100,20 +144,15 @@ async function scrollBack(page, cdp, profile, first, openFolds) {
         return `top ${Math.round(root.scrollTop)} of ${root.scrollHeight}, first prompt "${root.querySelector("[data-prompt-id]")?.textContent?.slice(0, 24)}", ${document.getElementsByTagName("*").length} nodes`
       })}`)
     }
-    if (profile.context.hasTouch) {
-      // A swipe of most of the screen, let go to fling as a thumb does.
-      await cdp.send("Input.synthesizeScrollGesture", { x: width / 2, y: height * 0.15, yDistance: Math.round(height * 0.7), speed: 8000, gestureSourceType: "touch", preventFling: false })
-      // A thumb lifts between swipes; at rest the app tops up what is above.
-      await page.waitForTimeout(250)
-    } else {
-      for (let i = 0; i < 4; i++) {
-        await page.mouse.wheel(0, -Math.round(height / 2))
-        await page.waitForTimeout(16)
-      }
-    }
+    if (SCROLL === "jump") await jumpUp(page)
+    else await gestureUp(page, cdp, profile)
+    steps++
   }
-  return { ms: Date.now() - started, reached: false }
+  return { ms: Date.now() - started, reached: false, steps }
 }
+
+const startTiming = (page) => page.evaluate(() => { window.__perf.long = []; window.__perf.countFrames(true) })
+const stopTiming = (page) => page.evaluate(() => { window.__perf.countFrames(false); return { long: window.__perf.long, frames: window.__perf.frames } })
 
 async function heapMb(cdp) {
   await cdp.send("HeapProfiler.collectGarbage")
@@ -146,16 +185,33 @@ async function measure(browser, profile, target, kase, run) {
     out.open_rows = await rows(page)
     out.open_heap_mb = await heapMb(cdp)
 
-    await page.evaluate(() => { window.__perf.long = []; window.__perf.countFrames(true) })
+    // A reader's scroll up from the end, the same length at any session size.
+    const { width, height } = profile.context.viewport
+    await page.mouse.move(width / 2, height / 2)
+    await startTiming(page)
+    for (let i = 0; i < GESTURES; i++) {
+      await gestureUp(page, cdp, profile)
+      await page.evaluate((o) => window.__perf.look("", o), Boolean(kase.openFolds))
+    }
+    const scrolled = await stopTiming(page)
+    out.scroll_long_task_max_ms = Math.max(0, ...scrolled.long)
+    out.scroll_long_tasks = scrolled.long.length
+    out.scroll_frames_over_50 = scrolled.frames.filter((f) => f > 50).length
+    out.scroll_nodes = await nodes(page)
+
+    await startTiming(page)
     const back = await scrollBack(page, cdp, profile, `First turn ${MARK}`, Boolean(kase.openFolds))
-    back.opened = await page.evaluate(() => window.__perf.opened)
-    const seen = await page.evaluate(() => { window.__perf.countFrames(false); return { long: window.__perf.long, frames: window.__perf.frames } })
+    const seen = await stopTiming(page)
     out.back_reached = back.reached ? 1 : 0
     out.back_ms = back.ms
-    out.back_folds_opened = back.opened
-    out.back_long_task_max_ms = Math.max(0, ...seen.long)
-    out.back_long_tasks = seen.long.length
-    out.back_frames_over_50 = seen.frames.filter((f) => f > 50).length
+    out.back_steps = back.steps
+    out.back_folds_opened = await page.evaluate(() => window.__perf.opened)
+    if (SCROLL === "read") {
+      // Jumps draw a whole page at once by design; only gestures are timed.
+      out.back_long_task_max_ms = Math.max(0, ...seen.long)
+      out.back_long_tasks = seen.long.length
+      out.back_frames_over_50 = seen.frames.filter((f) => f > 50).length
+    }
     await page.waitForTimeout(1500)
     out.back_nodes = await nodes(page)
     out.back_rows = await rows(page)
@@ -171,7 +227,7 @@ async function measure(browser, profile, target, kase, run) {
       const reply = Array.from({ length: 30 }, (_, i) => `Part ${i}: rounding happens once at the invoice level, and tax lines keep four decimals until the total.`).join("\n\n")
       const box = page.getByRole("textbox", { name: "Message input" })
       await box.fill(`Stream ${word}\n\n${reply}`)
-      await page.evaluate(() => { window.__perf.long = []; window.__perf.countFrames(true) })
+      await startTiming(page)
       await page.getByRole("button", { name: "Send message" }).click()
       let ran = false
       for (let i = 0; i < 2400; i++) {
@@ -180,7 +236,7 @@ async function measure(browser, profile, target, kase, run) {
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
       if (!ran) throw new Error("the reply never showed as running")
-      const streamed = await page.evaluate(() => { window.__perf.countFrames(false); return { long: window.__perf.long, frames: window.__perf.frames } })
+      const streamed = await stopTiming(page)
       out.stream_frame_max_ms = Math.max(...streamed.frames)
       out.stream_frames_over_50 = streamed.frames.filter((f) => f > 50).length
       out.stream_long_task_max_ms = Math.max(0, ...streamed.long)
@@ -203,8 +259,13 @@ try {
       for (let run = 0; run < RUNS; run++) {
         // Alternating, so a machine that warms up moves every target the same way.
         for (const target of TARGETS) {
-          const sample = await measure(browser, profile, target, kase, run)
-          console.error(`[transcript] ${name} ${target.label} run ${run + 1}: open ${sample.open_nodes} nodes, back ${sample.back_nodes} nodes in ${round(sample.back_ms)} ms (reached ${sample.back_reached}), longest task ${round(sample.back_long_task_max_ms)} ms`)
+          // One case failing (a build that freezes past a timeout) leaves the rest to run.
+          const sample = await measure(browser, profile, target, kase, run).catch((error) => {
+            console.error(`[transcript] ${name} ${target.label} run ${run + 1} FAILED: ${error.message.split("\n")[0]}`)
+            return null
+          })
+          if (!sample) continue
+          console.error(`[transcript] ${name} ${target.label} run ${run + 1}: open ${sample.open_nodes} nodes, back ${sample.back_nodes} nodes in ${round(sample.back_ms)} ms (reached ${sample.back_reached}), longest task scrolling ${round(sample.scroll_long_task_max_ms)} ms`)
           const byLabel = ((results.cases[name] ??= {})[target.label] ??= {})
           for (const [key, value] of Object.entries(sample)) (byLabel[key] ??= []).push(value)
         }

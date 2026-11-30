@@ -233,12 +233,13 @@ describe("AgentView — scroll-to-top pagination", () => {
     )
     const el = getScrollEl(container)
 
-    // Simulate user scrolled to top (detached from bottom via wheel)
+    // Simulate starting at the bottom first so that scrolling to 0 is detected as scroll-up
+    setScrollProps(el, { scrollTop: 1500, scrollHeight: 2000, clientHeight: 500 })
+    // The reader detaches from the bottom with the wheel, away from the top
+    // (a wheel up at the top asks for earlier turns by itself).
     await act(async () => {
       el.dispatchEvent(new WheelEvent("wheel", { deltaY: -10, bubbles: true }))
     })
-    // Simulate starting at the bottom first so that scrolling to 0 is detected as scroll-up
-    setScrollProps(el, { scrollTop: 1500, scrollHeight: 2000, clientHeight: 500 })
     await scrollTo(el, 1500)
 
     setScrollProps(el, { scrollTop: 0, scrollHeight: 2000, clientHeight: 500 })

@@ -418,8 +418,14 @@ export function useAutoFollowScroll(options: UseAutoFollowScrollOptions = {}) {
 
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY === 0 || isInsideScrollableChild(el, e.target, e.deltaY)) return
-      if (e.deltaY < 0) detachForUserScrollUp()
-      else resumeAtEnd()
+      if (e.deltaY > 0) {
+        resumeAtEnd()
+        return
+      }
+      detachForUserScrollUp()
+      // A scroll up at the top moves nothing and fires no scroll event: a
+      // reader who got there while a page was landing would wait for ever.
+      if (el.scrollTop - (topInsetRef.current?.() ?? 0) <= 1) onLoadOlderTopRef.current?.(false)
     }
     let lastTouchY: number | null = null
     let lastTouchTarget: EventTarget | null = null

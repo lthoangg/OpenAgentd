@@ -6,7 +6,8 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
   const picker = page.getByRole("dialog", { name: "Model and thinking" })
   const models = picker.getByRole("listbox", { name: "Models" })
   const levels = picker.getByRole("listbox", { name: "Thinking for anthropic:stub" })
-  const anthropicStub = models.getByRole("option", { name: "stub", exact: true }) // Local's reads "stub default"
+  // Each provider's models are a group named after it: another journey's provider may list a "stub" too.
+  const anthropicStub = models.getByRole("group", { name: "Anthropic Claude" }).getByRole("option", { name: "stub", exact: true })
 
   await step("open the picker on the models, with no Reset or Make default", async () => {
     await newSessionInDemo()
@@ -72,6 +73,8 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
     await expect(page.getByText(`Stub reply (messages): Think at ${run}`)).toBeVisible()
     const turn = modelRequests().filter((r) => r.stream && r.protocol === "messages" && JSON.stringify(r.request.messages).includes(`Think at ${run}`))
     expect(turn.length).toBeGreaterThan(0)
-    expect(turn[0].request.thinking?.type).toBe("enabled")
+    // A model newer than budget thinking (the stub is one) thinks adaptively, at the picked effort.
+    expect(turn[0].request.thinking?.type).toBe("adaptive")
+    expect(turn[0].request.output_config?.effort).toBe("high")
   })
 }

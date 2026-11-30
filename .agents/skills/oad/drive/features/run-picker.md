@@ -29,8 +29,9 @@ its provider's accounts) on a page of its own.
   highlighted row carries `data-highlighted`.
 - The chip's accessible name says the level: "Model anthropic:stub, thinking
   High. Change…".
-- The model request the stub logs carries `thinking: {type: "enabled"}` once
-  a level is picked.
+- The model request the stub logs carries `thinking: {type: "adaptive"}` and
+  `output_config: {effort: "high"}` once High is picked: the stub is newer
+  than budget thinking, so `anthropic.rs` sends it adaptive thinking.
 
 ## Gotchas
 

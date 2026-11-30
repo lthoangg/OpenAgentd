@@ -194,3 +194,70 @@ def test_the_path_hint_names_the_file_the_shell_reads(shell: str, system: str, r
 
 def test_the_next_step_does_not_pass_a_flag_start_no_longer_needs():
     assert "server start --wait" not in SCRIPT.read_text()
+
+
+# A curl that "downloads" every file: a `.sha256` names a hash that matches
+# nothing, anything else is a few bytes.
+_FAKE_CURL = """
+out=""; prev=""; url=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; url="$a"; done
+case "$url" in
+  *.sha256) echo "0000000000000000000000000000000000000000000000000000000000000000  x" > "$out" ;;
+  *) echo payload > "$out" ;;
+esac
+"""
+
+
+def _run_download(
+    tmp_path: Path, system: str, machine: str, codesign_ok: bool
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """The installer with downloads that succeed; returns the run and the
+    marker file the downloaded helper or package manager would create."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    marker = tmp_path / "ran"
+    _fake(bin_dir, "uname", f'case "$1" in -m) echo {machine} ;; *) echo {system} ;; esac')
+    _fake(bin_dir, "sysctl", "echo 0")
+    _fake(bin_dir, "curl", _FAKE_CURL)
+    # The "archive" holds an app whose bundled helper records that it ran.
+    _fake(
+        bin_dir,
+        "tar",
+        'r="$4/OpenAgentd.app/Contents/Resources"; mkdir -p "$r"\n'
+        f'printf "#!/bin/sh\\ntouch {marker}\\n" > "$r/install.sh"',
+    )
+    _fake(bin_dir, "codesign", "exit 0" if codesign_ok else "exit 3")
+    _fake(bin_dir, "spctl", "exit 0")
+    _fake(bin_dir, "apt-get", f"touch {marker}")
+    _fake(bin_dir, "id", "echo 0")
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "OPENAGENTD_RELEASES_URL": "http://127.0.0.1:9/releases",
+    }
+    proc = subprocess.run(
+        ["/bin/sh", str(SCRIPT), "--version", "9.9.9"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+    )
+    return proc, marker
+
+
+def test_a_mac_app_not_signed_by_openagentd_is_refused_before_its_helper_runs(
+    tmp_path: Path,
+):
+    """The helper ships inside the download, so it cannot vouch for it."""
+    proc, marker = _run_download(tmp_path, "Darwin", "arm64", codesign_ok=False)
+    assert proc.returncode != 0
+    assert "not signed by OpenAgentd" in proc.stderr, proc.stderr
+    assert not marker.exists(), "the downloaded helper ran"
+
+
+def test_the_mac_check_pins_the_team_and_bundle_id():
+    text = SCRIPT.read_text()
+    assert 'APPLE_TEAM_ID="XLRF257KSP"' in text
+    assert 'certificate leaf[subject.OU] = \\"$APPLE_TEAM_ID\\"' in text
+    assert 'identifier \\"$MACOS_BUNDLE_ID\\"' in text
+    assert text.index("codesign --verify") < text.index('bash "$helper"')

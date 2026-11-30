@@ -104,6 +104,12 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      # libghostty-vt (the terminal mirror, `vt-mirror`) builds with Zig.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+          use-cache: false
+
       # No rust-cache: this dist build runs only on release days, and its
       # ~0.5 GB per-target entries pushed the repository past the 10 GB
       # Actions cache limit, evicting the CI and desktop caches.

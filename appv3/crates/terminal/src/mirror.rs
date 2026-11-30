@@ -54,13 +54,15 @@ impl Mirror {
     /// Start a session's mirror, or `None` when libghostty is a Debug build.
     /// Debug parses thousands of times slower and would stall the shell
     /// through the bounded channel; libghostty-vt-sys picks Debug whenever
-    /// Cargo's `DEBUG` is set, so build with
-    /// `LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast`.
+    /// its profile has debug info, which the workspace's profile override for
+    /// it prevents.
     pub(crate) fn spawn(rows: u16, cols: u16) -> Option<Mirror> {
         let mode = optimize_mode().ok()?;
-        if mode == OptimizeMode::Debug && !cfg!(test) {
+        if mode == OptimizeMode::Debug {
             static WARNED: std::sync::Once = std::sync::Once::new();
-            WARNED.call_once(|| tracing::warn!("terminal_mirror_disabled reason=debug_build hint=LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast"));
+            WARNED.call_once(|| {
+                tracing::warn!("terminal_mirror_disabled reason=debug_build hint=\"set debug = false for libghostty-vt-sys, or LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast\"")
+            });
             return None;
         }
         let (tx, rx) = sync_channel(QUEUE);
@@ -197,6 +199,13 @@ mod tests {
 
     fn contains(hay: &[u8], needle: &[u8]) -> bool {
         hay.windows(needle.len()).any(|w| w == needle)
+    }
+
+    #[test]
+    fn libghostty_is_optimised_in_dev_and_test_builds() {
+        // The workspace's profile override, not an environment variable,
+        // keeps `make dev` and `cargo test` off libghostty's Debug build.
+        assert_ne!(optimize_mode().unwrap(), OptimizeMode::Debug);
     }
 
     #[test]

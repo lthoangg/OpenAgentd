@@ -521,6 +521,12 @@ agent against it.
     app: the backend waits for the page to catch up. On Windows, where the
     app cannot tell whether a command is running, terminals are no longer
     idle-closed.
+    Since `[v3.64.0]` a terminal that printed more than those 2 MB while
+    you were away comes back as its screen looked, not as the tail of its
+    output: a full-screen program (vim, less, htop) reopens as it was, with
+    its colors and modes, and leaving it shows the shell history from
+    before it. The backend keeps a Ghostty terminal (libghostty-vt) beside
+    each shell to rebuild the screen.
   - **Find in terminal** `[v3.42.0]`: `⌘F` (macOS) or `Ctrl+Shift+F`
     (Windows/Linux; plain `Ctrl+F` still reaches the shell) opens a find bar
     with a match count and **Match case**; on phones it is in the long-press

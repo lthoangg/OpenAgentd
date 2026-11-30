@@ -88,10 +88,8 @@ cmd_up() {
   log "building backend ($DRIVE_PROFILE)"
   local release_flag=""
   [[ "$DRIVE_PROFILE" == release ]] && release_flag=--release
-  # DRIVE_FEATURES: appv3-cli features, e.g. "vt-mirror" (pass it to `run`
-  # too, so the journeys that depend on it run). libghostty-vt must not be a
-  # Debug build, which a dev profile otherwise makes it.
-  LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast cargo build -q --manifest-path "$ROOT/appv3/Cargo.toml" -p appv3-cli $release_flag ${DRIVE_FEATURES:+--features "$DRIVE_FEATURES"}
+  # DRIVE_FEATURES: extra appv3-cli features to build with.
+  cargo build -q --manifest-path "$ROOT/appv3/Cargo.toml" -p appv3-cli $release_flag ${DRIVE_FEATURES:+--features "$DRIVE_FEATURES"}
 
   # The Anthropic stub thinks, so the run picker has levels to offer it;
   # Ollama's stays without, a model the picker picks in one step.

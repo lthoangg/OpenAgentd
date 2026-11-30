@@ -1,7 +1,7 @@
 # Makefile for openagentd
 
 .PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
-.PHONY: build-v3 verify-v3 verify-vt-mirror guardrails
+.PHONY: build-v3 verify-v3 guardrails
 
 # Default target
 all: help
@@ -32,11 +32,6 @@ verify-v3: ## Check and test all appv3 Rust crates
 	cargo clippy --manifest-path appv3/Cargo.toml --all-targets --locked -- -D warnings
 	@cargo nextest --version >/dev/null 2>&1 || { echo "error: cargo-nextest not found; install it with 'cargo install cargo-nextest --locked' or 'brew install cargo-nextest'"; exit 1; }
 	cargo nextest run --manifest-path appv3/Cargo.toml --all-targets --locked
-
-verify-vt-mirror: ## Lint and test the libghostty-vt terminal mirror (opt-in `vt-mirror`; needs Zig 0.17, not in CI)
-	LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast cargo clippy --manifest-path appv3/Cargo.toml -p appv3-terminal -p appv3-api --features appv3-api/vt-mirror --all-targets --locked -- -D warnings
-	LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast cargo test --manifest-path appv3/Cargo.toml -p appv3-terminal --features vt-mirror --locked
-	LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast cargo test --manifest-path appv3/Cargo.toml -p appv3-api --features vt-mirror --locked --test terminal_ws
 
 kill-dev-ports: ## Stop processes listening on this checkout's dev ports (PORT, WEB_PORT)
 	@command -v lsof >/dev/null 2>&1 || { echo "error: 'lsof' not found"; exit 1; }

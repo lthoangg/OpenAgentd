@@ -36,9 +36,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   }
 
   // Last at each width: it changes the shell's last command and screen.
-  // Needs a backend built with DRIVE_FEATURES=vt-mirror (and the same for `run`).
   async function reloadDuringFullScreenProgram() {
-    if (!process.env.DRIVE_FEATURES?.includes("vt-mirror")) return
     await step("a reload during a full-screen program comes back to it, with the history behind it", async () => {
       const input = panel.getByRole("textbox", { name: "Terminal input" })
       await input.focus()

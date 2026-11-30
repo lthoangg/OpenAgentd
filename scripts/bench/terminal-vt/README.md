@@ -5,8 +5,8 @@ next to every shell and send a client that comes back a rebuilt screen,
 instead of replaying the last 2 MiB of raw output as it does today?
 
 Nothing here touches the app. The Rust part is a standalone crate (its own
-`[workspace]`) because libghostty-vt needs Zig 0.17 to build. Neither CI nor
-a release build compiles it.
+`[workspace]`), so the benchmark can move to another libghostty revision
+without the app. Neither CI nor a release build compiles it.
 
 ```bash
 brew install zig            # 0.17.x; the build stops on any other minor version
@@ -163,13 +163,14 @@ are written next to the results.
 - **Equal colors:** `ESC[32m` and `ESC[38;5;2m` draw the same color unless
   the text is bold, so the comparison counts them as equal in that case.
 
-## What adopting it would cost
+## What adopting it costs
 
 - **Build:**
   - Zig 0.17 on every backend build machine: macOS arm64, Linux x64 and arm64,
     Windows MSVC.
-  - The static library does not link with MSVC's `link.exe`, so Windows would
-    ship `ghostty-vt.dll` next to the sidecar.
+  - Windows links the static library too: at the pinned libghostty-rs
+    revision, `ghostty-vt-static.lib` links with MSVC (upstream's Windows MSVC
+    CI passes there), so no DLL ships next to the sidecar.
   - The first build takes about 1.5 minutes, which a cache brings down.
 - **Threads:** the Rust types are `!Send`, so each session's terminal lives on
   one thread. The PTY reader thread already is one, so the change would be to
@@ -183,8 +184,8 @@ are written next to the results.
 
 ## Integration
 
-The app has it behind the `vt-mirror` cargo feature, off by default
-(`appv3/crates/terminal/src/mirror.rs`; check it with `make verify-vt-mirror`).
+The app ships it as the `vt-mirror` cargo feature, a default of `appv3-cli`
+(`appv3/crates/terminal/src/mirror.rs`; `make verify-v3` tests it).
 A reattach ticket asks for `restore`, and when its `since` fell out of the
 ring, `attached` carries `restore: {data, rows, cols}`. The web client resets
 xterm, applies the stream at that size, then fits back to its view.

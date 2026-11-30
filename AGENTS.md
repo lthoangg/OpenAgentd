@@ -78,8 +78,9 @@ worktrees are not part of the tracked instruction hierarchy.
 
 ## Setup and development
 
-Prerequisites: Bun (CI uses 1.4.0), stable Rust/cargo, `cargo-nextest` (for
-`make verify-v3`), `python3` (maintainer scripts only), and `lsof` + `nc` for
+Prerequisites: Bun (CI uses 1.4.0), stable Rust/cargo, Zig 0.17 (the backend
+links libghostty-vt; its first build fetches Ghostty's source), `cargo-nextest`
+(for `make verify-v3`), `python3` (maintainer scripts only), and `lsof` + `nc` for
 `make dev`. Native shells also need
 `cargo tauri` (tauri-cli 2) and the platform's Tauri system dependencies.
 
@@ -168,7 +169,6 @@ make verify-changed # verify-quick, then the targets the changed paths select
 make verify-quick   # seconds: guardrails, secret scan, portable tests, docs, versions, cargo fmt, web lint + types
 make guardrails     # about a second: crate and web layers, unsafe policy, folder width, file sizes, Tauri command ACL
 make verify-v3       # v3 Rust: cargo fmt check, clippy -D warnings, tests (cargo nextest)
-make verify-vt-mirror # opt-in libghostty-vt terminal mirror: clippy + tests with the feature (Zig 0.17; not in CI)
 make verify-scripts  # pytest for scripts, installers, and workflow contracts (local .venv)
 make verify-web      # oxlint, app/test TypeScript (tsc -b), Bun tests
 make verify-docs     # Markdown links/frontmatter/Make references

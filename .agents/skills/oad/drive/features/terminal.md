@@ -6,10 +6,9 @@ A shell in the session's workspace, inside the Review panel.
 
 - Opening a terminal tab.
 - Typing a command and reading its output.
-- With a backend built with `vt-mirror` (`DRIVE_FEATURES=vt-mirror` for both
-  `up` and `run`): a page reload while a full-screen program runs, after it
-  printed more than the server keeps, comes back to that program, and leaving
-  it shows the shell history from before it.
+- A page reload while a full-screen program runs, after it printed more than
+  the server keeps, comes back to that program, and leaving it shows the
+  shell history from before it (the server's libghostty-vt mirror).
 - On desktop: focus. A new terminal opened from the palette while the chat
   has focus takes the keys at once (no click into it). Typing in the chat
   while the shell exits and reconnects keeps the keys in the chat.

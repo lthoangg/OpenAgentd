@@ -7,7 +7,9 @@ license.workspace = true
 default-run = "agentd"
 
 [features]
-# Terminal restore on reattach; see appv3-terminal's `vt-mirror`.
+# Terminal restore on reattach; see appv3-terminal's `vt-mirror`. Build
+# without it (`--no-default-features`) where Zig 0.17 is not available.
+default = ["vt-mirror"]
 vt-mirror = ["appv3-api/vt-mirror"]
 
 [[bin]]

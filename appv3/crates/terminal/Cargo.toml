@@ -9,9 +9,9 @@ workspace = true
 
 [features]
 # A libghostty-vt mirror per session, so a client that reattaches after a gap
-# gets the rebuilt screen instead of the tail of the raw output. Off by
-# default: it needs Zig 0.17 to build, and LIBGHOSTTY_VT_SYS_OPTIMIZE=
-# ReleaseFast in builds with debug info (`make verify-vt-mirror`).
+# gets the rebuilt screen instead of the tail of the raw output. On by default
+# through `appv3-cli`; building it needs Zig 0.17 and, the first time, network
+# access (libghostty-vt-sys fetches Ghostty's source).
 vt-mirror = ["dep:libghostty-vt"]
 
 [dependencies]

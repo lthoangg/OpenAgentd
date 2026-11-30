@@ -33,7 +33,7 @@ oxc_diagnostics = "0.158"
 oxc_parser = "0.158"
 oxc_semantic = "0.158"
 oxc_span = "0.158"
-oxc_transformer = "0.158"
+oxc_transformer = "0.160"
 
 [dev-dependencies]
 tempfile = "3"

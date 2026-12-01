@@ -27,7 +27,6 @@ import { useUIStore } from "@/stores/useUIStore"
 import { useDisplayPrefsStore } from "@/stores/useDisplayPrefsStore"
 import { THEME_STORAGE_KEY } from "@/lib/theme"
 import type { Command } from "@/components/CommandPalette"
-import { useConnectPhoneStore } from "@/lib/connect-phone"
 
 afterEach(cleanup)
 
@@ -279,26 +278,18 @@ describe("useAgentCommands — navigation", () => {
     expect(openSettings).toHaveBeenCalledWith("agents")
   })
 
-  it("offers Connect Your Phone only when the footer would, and starts the sign-in for a guest", () => {
+  it("offers Open Devices, Remote control's one home, and starts no sign-in", () => {
     const openSettings = mock(() => {})
     useSettingsStore.setState({ openSettings })
-    useConnectPhoneStore.setState({ requested: 0, handled: 0 })
-
-    const none = renderHook(() => useAgentCommands(makeArgs()))
-    expect(none.result.current.some((c) => c.id === "connect-phone")).toBe(false)
-
-    const guest = renderHook(() => useAgentCommands(makeArgs({ connectPhone: { signIn: true } })))
-    const cmd = byId(guest.result.current, "connect-phone")
-    expect(cmd.label).toBe("Connect Your Phone")
+    const { result } = renderHook(() => useAgentCommands(makeArgs()))
+    expect(result.current.some((c) => c.id === "connect-phone")).toBe(false)
+    const cmd = byId(result.current, "go-devices")
+    expect(cmd.label).toBe("Open Devices")
     expect(cmd.group).toBe("Navigation")
+    expect(cmd.keywords).toContain("connect your phone")
     expect(cmd.keywords).toContain("qr")
     cmd.action()
-    expect(openSettings).toHaveBeenCalledWith("remote")
-    expect(useConnectPhoneStore.getState().requested).toBe(1)
-
-    const signingIn = renderHook(() => useAgentCommands(makeArgs({ connectPhone: { signIn: false } })))
-    byId(signingIn.result.current, "connect-phone").action()
-    expect(useConnectPhoneStore.getState().requested).toBe(1)
+    expect(openSettings).toHaveBeenCalledWith("switch_computer")
   })
 
   it("go-telemetry opens the Usage overlay", () => {

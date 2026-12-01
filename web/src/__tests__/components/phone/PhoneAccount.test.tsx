@@ -135,7 +135,7 @@ describe('Account page', () => {
     render(<PhoneAccountContent />)
 
     expect(await screen.findByText('It was signed out and keeps working on its own. Your local sessions and settings are unchanged.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'No iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -159,7 +159,7 @@ describe('Account page', () => {
     shell({ state: 'guest', notice: null, supported: true }, { cloud_sign_in: () => status })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByRole('button', { name: 'No iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.getByRole('button', { name: 'Lost your phone? Use your recovery code' })).toBeTruthy()
   })
@@ -236,12 +236,12 @@ describe('Account page', () => {
     expect(await screen.findByText('account.openagentd.dev/device')).toBeTruthy()
     expect(screen.getByText('WXYZ-1234')).toBeTruthy()
     expect(screen.getByText('AA11 BB22')).toBeTruthy()
-    expect(screen.getByText(/the same device ID/)).toBeTruthy()
+    expect(screen.getByText(/the same Device ID/)).toBeTruthy()
     expect(screen.queryByText(/waitlist/i)).toBeNull()
     expect(screen.getByRole('button', { name: 'Open page' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(await screen.findByRole('button', { name: 'No iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
   })
 
   it('has no Open page for a url that is not https', async () => {
@@ -255,7 +255,7 @@ describe('Account page', () => {
     shell({ state: 'joining', fingerprint: 'AA11 BB22', code: '418207' })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByText(/open OpenAgentd and tap Review/)).toBeTruthy()
+    expect(await screen.findByText(/open Remote control and choose Review/)).toBeTruthy()
     expect(screen.getByText('418 207')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
@@ -333,7 +333,7 @@ describe('recovery code', () => {
     })
     render(<PhoneAccountContent />)
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-    expect(await screen.findByRole('button', { name: 'No iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
   })
 })
 
@@ -439,8 +439,24 @@ describe('connected account', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByText('Sign out of your account?')).toBeTruthy()
     expect(screen.getByText(/This phone is the only device that can add devices/)).toBeTruthy()
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }))
+    // Signing out needs the recovery code kept: no device could add one after.
+    const dialog = screen.getByRole('dialog')
+    const anyway = within(dialog).getByRole('button', { name: 'Sign out anyway' }) as HTMLButtonElement
+    expect(anyway.disabled).toBe(true)
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'I have my recovery code' }))
+    fireEvent.click(anyway)
     expect(await screen.findByText('Signed out. Local sessions and settings are unchanged.')).toBeTruthy()
+  })
+
+  it('offers to let another device add devices before the only approver signs out', async () => {
+    shell(CONNECTED, { cloud_devices: () => [ME, { ...LINUX, client: true }], cloud_make_approver: () => null })
+    render(<PhoneAccountContent />)
+    await screen.findByText('Linux · 9C02 E1B7')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Let Linux · 9C02 E1B7 add devices' }))
+    await waitFor(() => expect(ran('cloud_make_approver')).toHaveLength(1))
   })
 
   it('does not warn when another device can approve', async () => {
@@ -587,12 +603,12 @@ describe('approval sheet', () => {
 
     expect(within(sheet).getByText('Add this device?')).toBeTruthy()
     expect(within(sheet).getByText('Waiting for the other device…')).toBeTruthy()
-    expect((within(sheet).getByRole('button', { name: 'Codes match' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet).getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
     expect(ran('cloud_approve_begin')[0].args).toEqual({ enrollmentId: 'enr-1' })
 
     release('418207')
     expect(await within(sheet).findByText('418 207')).toBeTruthy()
-    const match = within(sheet).getByRole('button', { name: 'Codes match' }) as HTMLButtonElement
+    const match = within(sheet).getByRole('button', { name: 'Add' }) as HTMLButtonElement
     expect(match.disabled).toBe(false)
 
     // Asked for server only: client cannot be turned on, and a server-only device does not approve by default.
@@ -608,7 +624,7 @@ describe('approval sheet', () => {
       cloud_approve_begin: () => ({ code: '418207', server: true, client: false }),
       cloud_approve_confirm: () => CONNECTED,
     })
-    fireEvent.click(await within(sheet).findByRole('button', { name: 'Codes match' }))
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Add' }))
     await waitFor(() => expect(ran('cloud_approve_confirm')).toHaveLength(1))
     expect(ran('cloud_approve_confirm')[0].args).toEqual({ enrollmentId: 'enr-1', approver: false, server: true, client: false })
     // Confirmed: the sheet closes without rejecting anything.
@@ -626,11 +642,11 @@ describe('approval sheet', () => {
         return CONNECTED
       },
     })
-    fireEvent.click(await within(sheet).findByRole('button', { name: 'Codes match' }))
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Add' }))
     expect(await within(sheet).findByText('Cancelled.')).toBeTruthy()
     expect(ran('cloud_approve_reject')).toHaveLength(0)
 
-    const match = within(sheet).getByRole('button', { name: 'Codes match' }) as HTMLButtonElement
+    const match = within(sheet).getByRole('button', { name: 'Add' }) as HTMLButtonElement
     await waitFor(() => expect(match.disabled).toBe(false))
     fireEvent.click(match)
     await waitFor(() => expect(ran('cloud_approve_confirm')).toHaveLength(2))
@@ -676,7 +692,7 @@ describe('approval sheet', () => {
     const approver = within(sheet).getByRole('checkbox', { name: 'Can add devices' })
     expect((approver as HTMLInputElement).checked).toBe(true)
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /My other devices can open/ }))
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Codes match' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(ran('cloud_approve_confirm')).toHaveLength(1))
     expect(ran('cloud_approve_confirm')[0].args).toEqual({ enrollmentId: 'enr-1', approver: true, server: false, client: true })
   })
@@ -688,7 +704,7 @@ describe('approval sheet', () => {
     await within(sheet).findByText('418 207')
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /can open my other computers/ }))
     expect(within(sheet).getByText('Choose at least one.')).toBeTruthy()
-    expect((within(sheet).getByRole('button', { name: 'Codes match' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet).getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows why an approval could not start', async () => {
@@ -696,7 +712,7 @@ describe('approval sheet', () => {
       cloud_approve_begin: () => { throw new Error('The other device stopped waiting.') },
     })
     expect((await within(sheet).findByRole('alert')).textContent).toContain('The other device stopped waiting.')
-    expect((within(sheet).getByRole('button', { name: 'Codes match' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet).getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
 

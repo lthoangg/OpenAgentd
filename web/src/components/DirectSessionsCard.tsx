@@ -1,5 +1,5 @@
 /**
- * DirectSessionsRow — the Settings → Switch computer switch for direct sessions:
+ * DirectSessionsRow — the Settings → Devices switch for direct sessions:
  * the account's devices reach this computer on the home network with their
  * account keys instead of through the relay. Shown only while this
  * computer is in an account as a server, as a row of "Let other devices
@@ -88,7 +88,7 @@ export function DirectSessionsRow() {
 /** The row in a section of its own, for a host without network access. */
 export function DirectSessionsCard() {
   return (
-    <PanelSection title="Let other devices connect" flush>
+    <PanelSection title="Local network" flush>
       <DirectSessionsRow />
     </PanelSection>
   )

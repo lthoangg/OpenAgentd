@@ -42,16 +42,15 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'desktop', label: 'Movement', keywords: ['pet', 'calm', 'playful', 'chaotic', 'still'] },
   { section: 'desktop', label: 'Show notifications in its bubble', keywords: ['pet', 'bubble', 'questions', 'finished'] },
   { section: 'desktop', label: 'Climb on windows', keywords: ['pet', 'jump', 'fall'] },
-  // Switch computer
+  // Devices: the computers, Remote control, the local network
   { section: 'switch_computer', label: 'This computer', keywords: ['built-in server', 'builtin', 'local', 'sidecar', 'backend', 'runs inside this app'], anchor: 'Computers' },
   { section: 'switch_computer', label: 'Add a computer by address', keywords: ['saved server', 'server url', 'add a server', 'remote', 'host', 'backend', 'switch', 'use', 'connect'] },
   { section: 'switch_computer', label: 'Access key of a computer you add', keywords: ['token', 'password', 'auth', 'server'], anchor: 'Add a computer by address' },
-  { section: 'switch_computer', label: 'Let other devices connect', keywords: ['network', 'lan', 'phone', 'qr', 'scan', 'share', 'remote access', 'access from other devices', 'network access', 'port'] },
-  { section: 'switch_computer', label: "This computer's access key", keywords: ['network key', 'regenerate', 'token', 'password', 'lan'], anchor: 'Let other devices connect' },
-  { section: 'switch_computer', label: "Let your account's devices connect directly", keywords: ['direct', 'home network', 'account devices', 'relay'], anchor: 'Let other devices connect' },
-  // Remote control
-  { section: 'remote', label: 'Sign in', keywords: ['account', 'cloud', 'login', 'phone', 'remote', 'anywhere', 'optional', 'guest', 'connect your phone', 'pair', 'qr', 'scan'] },
-  { section: 'remote', label: 'Devices', keywords: ['account', 'cloud', 'sign out', 'logout', 'add a device', 'remove this device', 'can add devices'] },
+  { section: 'switch_computer', label: 'Local network', keywords: ['network', 'lan', 'phone', 'qr', 'scan', 'share', 'remote access', 'access from other devices', 'network access', 'let other devices connect', 'port'] },
+  { section: 'switch_computer', label: "This computer's access key", keywords: ['network key', 'regenerate', 'token', 'password', 'lan'], anchor: 'Local network' },
+  { section: 'switch_computer', label: "Let your account's devices connect directly", keywords: ['direct', 'home network', 'account devices', 'relay'], anchor: 'Local network' },
+  { section: 'switch_computer', label: 'Sign in to Remote control', keywords: ['account', 'cloud', 'login', 'phone', 'remote', 'anywhere', 'optional', 'guest', 'connect your phone', 'pair', 'qr', 'scan', 'sign-in code'], anchor: 'Sign in' },
+  { section: 'switch_computer', label: 'Add a device', keywords: ['account', 'cloud', 'sign out', 'logout', 'remove this device', 'can add devices', 'devices', 'remote control'] },
   // Agents, skills, connectors, plugins, memory
   { section: 'agents', label: 'Agent model', keywords: ['model', 'thinking', 'reasoning', 'effort', 'subagent', 'main agent', 'system prompt', 'tools'], anchor: 'Agents' },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },

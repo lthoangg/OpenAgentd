@@ -11,17 +11,17 @@ describe('settings sections', () => {
       ['Basics', ['General', 'Models', 'Image and video', 'Desktop']],
       ['Agent', ['Agents', 'Skills', 'Connectors', 'Plugins', 'Memory']],
       ['Work', ['Sessions', 'Workspaces', 'Blocked files', 'Browser', 'Secrets']],
-      ['Devices', ['Switch computer', 'Remote control']],
+      ['Devices', ['Devices']],
       [null, ['About']],
     ])
-    expect(SETTINGS_SECTIONS).toHaveLength(17)
+    expect(SETTINGS_SECTIONS).toHaveLength(16)
   })
 
   it('names every section id after its label', () => {
     for (const s of SETTINGS_SECTIONS) {
       const id = s.id.replace(/_/g, ' ')
-      // Two labels say more than one word: "Image and video" (media) and "Remote control" (remote).
-      const expected = { media: 'image and video', remote: 'remote control' }[s.id as string] ?? id
+      // "Image and video" (media) says more than one word; Devices kept its old id, switch_computer.
+      const expected = { media: 'image and video', switch_computer: 'devices' }[s.id as string] ?? id
       expect(s.label.toLowerCase()).toBe(expected)
     }
   })

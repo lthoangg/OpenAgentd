@@ -1,7 +1,7 @@
 /**
- * The desktop's account computers as rows of the Server panel's one list.
- * Settings → Switch computer and the Server dialog (the status bar's server
- * button) both draw them, so both lists hold the same computers.
+ * The account's computers as rows of the Server panel's one list.
+ * Settings → Devices (desktop and phone) and the Server dialog (the status
+ * bar's server button) draw them, so every list holds the same computers.
  */
 import { AccountComputerRows, useAccountComputers } from '@/components/phone/AccountComputers'
 import { startBundledAppBackend } from '@/lib/app-backend'
@@ -14,7 +14,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
  * account is asked nothing while it is not. `onOpened`: a computer was
  * opened in this window (close what showed the list).
  */
-export function useDesktopAccountRows(active: boolean, onOpened: () => void) {
+export function useAccountRows(active: boolean, onOpened: () => void) {
   const { computers, devices, connected, canOpen, builtinStopped, app, route, reloadApp } = useAccountComputers(active)
   const start = async () => {
     await startBundledAppBackend()
@@ -36,6 +36,9 @@ export function useDesktopAccountRows(active: boolean, onOpened: () => void) {
     />
   )
 }
+
+/** The desktop's name for it (the Server dialog). */
+export const useDesktopAccountRows = useAccountRows
 
 /** Settings closes once a computer is opened from its page. */
 export const closeSettings = () => useSettingsStore.getState().closeSettings()

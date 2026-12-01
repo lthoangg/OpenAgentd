@@ -375,10 +375,11 @@ describe('SettingsModal — icon rail below 900px with a mouse', () => {
 })
 
 describe('SettingsModal — one name for the switch computer section', () => {
-  it('calls it Switch computer in the sidebar, as the palette does', () => {
+  it('calls it Devices in the sidebar, with no separate Remote control page', () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
-    expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).getByRole('button', { name: 'Switch computer' })).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).getByRole('button', { name: 'Devices' })).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).queryByRole('button', { name: 'Remote control' })).toBeNull()
     expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).queryByRole('button', { name: 'Server' })).toBeNull()
   })
 
@@ -395,8 +396,10 @@ describe('SettingsModal — one name for the switch computer section', () => {
     expect(first('mcp')).toContain('Connectors')
     expect(first('denied')).toContain('Blocked files')
     expect(first('retention')).toContain('Sessions')
-    expect(first('server')).toContain('Switch computer')
-    expect(first('computers')).toContain('Switch computer')
+    expect(first('server')).toContain('Devices')
+    expect(first('computers')).toContain('Devices')
+    expect(first('switch computer')).toContain('Devices')
+    expect(first('connect your phone')).toContain('Devices')
   })
 })
 

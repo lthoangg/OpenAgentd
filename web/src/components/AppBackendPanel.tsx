@@ -2,7 +2,7 @@
 /**
  * AppBackendPanel — choose which computer's OpenAgentd this app talks to.
  *
- * One panel, three hosts: Settings → Switch computer renders it as a page,
+ * One panel, three hosts: Settings → Devices renders it as a page,
  * `AppBackendDialog` wraps it for the places that need it before or outside
  * Settings (the loading screen, the footer health dot, a scanned connect
  * link), and the phone's Computers screen shows it as its list. All
@@ -56,7 +56,7 @@ import { useTouchFirst } from '@/hooks/use-touch-first'
 import { mediumHapticFeedback } from '@/lib/haptics'
 import { checkServerAuth, pingServer } from '@/lib/server-probe'
 import { cn } from '@/lib/utils'
-import { NAME_NEEDS_UPDATE, renameComputerInUse, serverInUseKeepsName } from '@/lib/computer-rename'
+import { NAME_NEEDS_UPDATE, RENAME_ON_ITSELF, renameComputerInUse, serverInUseKeepsName } from '@/lib/computer-rename'
 
 import { apiBaseUrl, setApiBaseUrl } from '@/api/base-url'
 import { getStoredAccessKey, setStoredAccessKey } from '@/api/auth'
@@ -86,9 +86,6 @@ import {
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { ServerForm } from '@/components/ServerForm'
 import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/server-form-state'
-
-/** Where Rename would be, for a computer the app is not on. */
-const RENAME_ON_ITSELF = 'Switch to this computer to rename it.'
 
 const DEFAULT_SERVERS: SavedAppServer[] = [{ base_url: 'http://127.0.0.1:4082', name: 'Local server' }]
 
@@ -143,7 +140,7 @@ interface AppBackendPanelProps {
   /** Fill the form and test it; the user still confirms with Connect. */
   prefill?: AppBackendPrefill | null
   /**
-   * Include desktop network access. The dialog does; Settings → Switch computer shows
+   * Include desktop network access. The dialog does; Settings → Devices shows
    * its own "Access from other devices" card.
    */
   showNetworkAccess?: boolean
@@ -323,7 +320,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
     } else if (outcome.kind === 'scanned') {
       const link = parseConnectLink(outcome.text)
       if (!link) {
-        setListError('That QR code is not an OpenAgentd connect code. Scan the one under Network access on your computer.')
+        setListError('That QR code is not an OpenAgentd connect code. Scan the one under Local network on your computer (Settings → Devices).')
         return
       }
       const url = await pickReachableUrl(link.urls)

@@ -1,45 +1,48 @@
 /**
- * Settings → Remote control — this computer's optional account for Remote control.
+ * Remote control on Settings → Devices — this computer's optional account.
  * Guest is the default and is never blocked or nagged.
  *
- * Signed out: one sentence and **Sign in**. On an empty account this
- * computer creates it (after the recovery code); otherwise a phone scans the
- * QR code the sign-in step shows and the person picks the phone's number
- * here, or a device already in the account approves it after comparing a
- * 6-digit code (the browser way, under "Can't use your phone?"). The rest
- * sits under **Other ways to sign in**: an invitation link, and the recovery
- * code for an account whose only approving phone is lost. A computer signs
- * in with both sharing choices on (the CLI still offers roles). **Connect
- * your phone** (footer, palette) opens this page and signs in at once
- * (`lib/connect-phone`).
+ * Signed out: one sentence, **Sign in**, and the roles folded under it
+ * ("Use as", both on). The sign-in step leads with the browser way (the
+ * sign-in code and Device ID), which is all a first device needs: on an
+ * empty account this computer creates it (after the recovery code). Beside
+ * it, for an account that already has a phone, the QR code a phone scans;
+ * the person then picks the matching number here. Otherwise a device that
+ * can add devices approves it after comparing the matching code. The rest
+ * sits under **Other ways to sign in**: an invitation link, and the
+ * recovery code for an account whose only approving device is lost.
  *
  * Signed in: one list of the account's devices (`DeviceRows`), this
  * computer first with Sign out; its status, key, role and remote sessions
  * are under its Details. A computer that approves devices adds and removes
  * them, approves pending requests with the code and Touch ID, and lets
- * another device approve too; a note says when it is the only one that can.
+ * another device approve too; a note says when it is the only one that can,
+ * and signing it out asks for another first (`SignOutDialog`).
  * Only this computer may change its account; anyone else (a phone viewing a
- * remote server) sees the status and a hint.
+ * remote server, a window on another computer) sees the status and where
+ * to change it.
  */
-import { useEffect, useReducer, useState, type ReactNode } from 'react'
+import { useReducer, useState, type ReactNode } from 'react'
 
 import { APPROVE_ELSEWHERE, REMOVE_ELSEWHERE, cloudRenameDevice, type CloudPending, type CloudStatus, type RelayState } from '@/api/cloud'
 import { deviceLabel, pendingLabel } from '@/api/phone-cloud'
 import { DesktopAddDeviceSheet } from '@/components/account/DesktopAddDeviceSheet'
 import { DesktopApprovalSheet } from '@/components/account/DesktopApprovalSheet'
-import { DeviceRows, onlyApproverIsMe, type ListedDevice } from '@/components/account/DeviceRows'
+import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { RecoveredNote, RecoverWithCode } from '@/components/account/RecoverWithCode'
 import { RecoveryStep } from '@/components/account/RecoveryStep'
-import { COMPUTER_ROLES, rolesAsked } from '@/components/account/RolesChoice'
+import { COMPUTER_ROLES, RolesChoice, rolesAsked, type Roles } from '@/components/account/RolesChoice'
+import { SignOutDialog } from '@/components/account/SignOutDialog'
 import { ApiValidationError } from '@/api/client/_shared'
 import { ConnectQrCode } from '@/components/ConnectQrCode'
-import { SettingsPage } from '@/components/settings/SettingsPage'
 import {
   Body,
   ClosingCopy,
+  DEVICES_PAGE,
   FEATURE_NAME,
   GUEST_DESCRIPTION,
   groupCode,
+  JOINING_COPY,
   noticeCopy,
   PICK_NUMBER,
   SCANNED_COPY,
@@ -50,7 +53,6 @@ import {
 import { InvitedCopy, JoinWithLink } from '@/components/settings/pages/join-with-link'
 import {
   PAIRING_NONE,
-  browserWayOpen,
   codeOpen,
   linkOpen,
   otherWaysOpen,
@@ -61,14 +63,12 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Collapsible } from '@/components/ui/collapsible'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { BUILT_IN_NAME_KEY, computerNameKey } from '@/lib/app-backend'
 import { canApproveHere } from '@/lib/approval-proof'
-import { consumeConnectPhone, useConnectPhoneStore } from '@/lib/connect-phone'
-import { NAME_NEEDS_UPDATE, renameAccountComputer, renameAccountDevice, renameComputerInUse, serverInUseKeepsName } from '@/lib/computer-rename'
+import { renameAccountComputer, renameAccountDevice, renameComputerInUse, renameHintFor, serverInUseKeepsName } from '@/lib/computer-rename'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import {
   useCloudCancelMutation,
@@ -109,7 +109,27 @@ function relayText(relay: RelayState): string {
 
 const isForbidden = (error: unknown) => error instanceof ApiValidationError && error.status === 403
 
-const RENAME_NEEDS_APPROVER = 'Only a device that can add devices can rename it.'
+/** A window that is not this computer's own: where its account is changed instead. */
+export const CHANGE_ON_THAT_COMPUTER = `Change this computer's ${FEATURE_NAME} in Settings → ${DEVICES_PAGE} on that computer. Without the app there, run`
+
+/** "Use as" while signed out: both roles on, folded (tunnel.md §4). */
+function RolesFold({ roles, onChange, disabled }: { roles: Roles; onChange: (roles: Roles) => void; disabled: boolean }) {
+  const [open, setOpen] = useState(false)
+  const words = roles.server && roles.client ? 'server and client' : roles.server ? 'server only' : 'client only'
+  return (
+    <div className="space-y-2">
+      <p>
+        Use as: {words} ·{' '}
+        <Button variant="link" size="sm" className="h-auto px-0!" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? 'Done' : 'Change'}
+        </Button>
+      </p>
+      <Collapsible open={open}>
+        <RolesChoice value={roles} disabled={disabled} onChange={(next) => { if (next.server || next.client) onChange(next) }} />
+      </Collapsible>
+    </div>
+  )
+}
 
 /** The account's devices, this computer first; an approver adds, removes, and lets another approve. */
 function DevicesSection({ status, onAdd, onSignOut, busy }: {
@@ -127,7 +147,7 @@ function DevicesSection({ status, onAdd, onSignOut, busy }: {
   // A remote viewer: these routes answer only this computer.
   if (isForbidden(devicesQ.error)) {
     return (
-      <PanelSection title="Status" flush>
+      <PanelSection title={FEATURE_NAME} flush>
         <PanelRow label="Signed in" description={relayText(status.relay)} />
       </PanelSection>
     )
@@ -150,9 +170,7 @@ function DevicesSection({ status, onAdd, onSignOut, busy }: {
   }
   const renameHint = (device: ListedDevice) => {
     if (rename(device)) return undefined
-    if (device.name !== undefined) return RENAME_NEEDS_APPROVER
-    if (device.me) return onOwnServer ? NAME_NEEDS_UPDATE : 'Switch to this computer to rename it.'
-    return device.server ? 'Open this computer to rename it.' : undefined
+    return renameHintFor(device, onOwnServer)
   }
   return (
     <>
@@ -161,6 +179,7 @@ function DevicesSection({ status, onAdd, onSignOut, busy }: {
         loading={devicesQ.isLoading}
         noApproverNote={status.recovered === true}
         names={names}
+        title={FEATURE_NAME}
         selfLabel="This computer"
         selfLine={relayText(status.relay)}
         selfFacts={[
@@ -206,21 +225,25 @@ function PendingSection({ onReview }: { onReview: (row: CloudPending) => void })
   )
 }
 
-/** The browser page and its code, with Open page. */
-function BrowserWay({ status, readOnly }: { status: Extract<CloudStatus, { state: 'signing_in' }>; readOnly: boolean }) {
+/** The browser page and its sign-in code, with Open page (and Cancel, when given). */
+function BrowserWay({ status, readOnly, cancel = null }: { status: Extract<CloudStatus, { state: 'signing_in' }>; readOnly: boolean; cancel?: ReactNode }) {
   return (
     <>
       <SigningInCopy url={status.url} userCode={status.user_code} fingerprint={status.fingerprint} />
-      {!readOnly && status.url.startsWith('https://') && (
-        <a href={status.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
-          Open page
-        </a>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {!readOnly && status.url.startsWith('https://') && (
+          <a href={status.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
+            Open page
+          </a>
+        )}
+        {cancel}
+      </div>
     </>
   )
 }
 
-export function RemoteSettingsPage() {
+/** Remote control: the account's part of Settings → Devices. */
+export function RemoteControlSection() {
   const statusQ = useCloudStatusQuery()
   const login = useCloudLoginMutation()
   const join = useCloudJoinMutation()
@@ -230,6 +253,8 @@ export function RemoteSettingsPage() {
   const confirmRecovery = useCloudConfirmRecovery()
   const recover = useCloudRecover()
   const recoveredAck = useCloudRecoveredAck()
+  const promote = useCloudMakeApprover()
+  const app = useAppStatusWithNames()
 
   const status: CloudStatus | undefined = statusQ.data
   // What the page has open, kept per screen (``pairing-ui-state.ts``). It
@@ -244,7 +269,6 @@ export function RemoteSettingsPage() {
   const otherWays = otherWaysOpen(pairingUi)
   const withLink = linkOpen(pairingUi)
   const withCode = codeOpen(pairingUi)
-  const browserWay = browserWayOpen(pairingUi)
   const sheet = sheetOf(pairingUi)
   const askSignOut = () => sendPairing({ type: 'signOut', open: true })
   const connected = status?.state === 'connected'
@@ -255,16 +279,8 @@ export function RemoteSettingsPage() {
   const readOnly = mutations.some((m) => isForbidden(m.error))
   const failure = mutations.map((m) => m.error).find((e) => e && !isForbidden(e))
   const busy = mutations.some((m) => m.isPending)
-
-  // Connect your phone: sign in once the status says this computer is a
-  // guest; a sign-in already under way just shows. Each request once.
-  const connectRequested = useConnectPhoneStore((s) => s.requested)
-  const state = status?.state
-  const { mutate: signIn } = login
-  useEffect(() => {
-    if (!state || !consumeConnectPhone()) return
-    if (state === 'guest') signIn(COMPUTER_ROLES)
-  }, [connectRequested, state, signIn])
+  // Both roles on by default; the person may turn one off before signing in.
+  const [roles, setRoles] = useState<Roles>(COMPUTER_ROLES)
 
   /** From a waiting step: stop it, and open the recovery code under Other ways. */
   const useRecoveryCode = () => {
@@ -296,16 +312,17 @@ export function RemoteSettingsPage() {
               {notice.body}
             </Callout>
           )}
-          <PanelSection title="Sign in">
+          <PanelSection title={FEATURE_NAME} description={GUEST_DESCRIPTION}>
             <Body>
-                <p className="text-(--color-text)">Sign in to reach this computer from your phone, anywhere.</p>
+                <p className="text-(--color-text)">Sign in to reach this computer from your other devices, anywhere.</p>
                 {!readOnly && (
                   <>
                     <div>
-                      <Button variant="primary" size="sm" disabled={busy} onClick={() => login.mutate(COMPUTER_ROLES)}>
+                      <Button variant="primary" size="sm" disabled={busy} onClick={() => login.mutate(roles)}>
                         {status.notice === 'expired' ? 'Sign in again' : 'Sign in'}
                       </Button>
                     </div>
+                    <RolesFold roles={roles} onChange={setRoles} disabled={busy} />
                     <Button variant="link" size="sm" className="h-auto px-0!" aria-expanded={otherWays} onClick={() => sendPairing({ type: 'otherWays' })}>
                       Other ways to sign in
                     </Button>
@@ -313,8 +330,8 @@ export function RemoteSettingsPage() {
                       {withLink ? (
                         <JoinWithLink
                           busy={busy}
-                          onJoin={(link) => join.mutate({ link, roles: COMPUTER_ROLES })}
-                          hint="On another computer in your account, open Settings → Remote control → Add a device, choose Can't scan? Use a link, and paste the link here."
+                          onJoin={(link) => join.mutate({ link, roles })}
+                          hint={`On another computer in your account, open Settings → ${DEVICES_PAGE} → Add a device, choose Can't scan? Use a link, and paste the link here.`}
                         />
                       ) : (
                         <p>
@@ -328,7 +345,7 @@ export function RemoteSettingsPage() {
                         <RecoverWithCode
                           device="computer"
                           busy={busy}
-                          onRecover={(code) => recover.mutate({ code, roles: COMPUTER_ROLES })}
+                          onRecover={(code) => recover.mutate({ code, roles })}
                           onCancel={() => sendPairing({ type: 'withCode', open: false })}
                         />
                       ) : (
@@ -357,31 +374,23 @@ export function RemoteSettingsPage() {
           </Body>
         </PanelSection>
       ) : (
-        <PanelSection title="Signing in">
+        <PanelSection title={FEATURE_NAME} description="Signing in">
           <Body>
-            {status.add_link ? (
-              <>
-                <div className="flex flex-wrap items-start gap-4">
-                  <ConnectQrCode value={status.add_link} size={168} label="Sign-in QR code" />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <ScanCodeCopy minutes={Math.max(1, Math.round(status.expires_in / 60))} />
-                    {!readOnly && cancelButton}
-                  </div>
+            {/* The browser way first: it is all a first device needs. The QR
+                code is beside it, for an account that already has a phone. */}
+            <div className="flex flex-wrap items-start gap-6">
+              <div data-browser-way="" className="min-w-0 flex-1 basis-64 space-y-3">
+                <p className="font-medium text-(--color-text)">Sign in in your browser</p>
+                <BrowserWay status={status} readOnly={readOnly} cancel={readOnly ? null : cancelButton} />
+              </div>
+              {status.add_link && (
+                <div data-scan-way="" className="min-w-0 flex-1 basis-56 space-y-2 border-(--color-border-subtle) sm:border-l sm:pl-6">
+                  <ConnectQrCode value={status.add_link} size={120} label="Sign-in QR code" />
+                  <ScanCodeCopy minutes={Math.max(1, Math.round(status.expires_in / 60))} />
                 </div>
-                <Button variant="link" size="sm" className="h-auto px-0!" aria-expanded={browserWay} onClick={() => sendPairing({ type: 'browserWay' })}>
-                  Can&apos;t use your phone? Sign in in the browser
-                </Button>
-                <Collapsible open={browserWay} innerClassName="space-y-3">
-                  <BrowserWay status={status} readOnly={readOnly} />
-                  {lostPhone}
-                </Collapsible>
-              </>
-            ) : (
-              <>
-                <BrowserWay status={status} readOnly={readOnly} />
-                {!readOnly && <div>{cancelButton}</div>}
-              </>
-            )}
+              )}
+            </div>
+            {lostPhone}
           </Body>
         </PanelSection>
       )
@@ -407,10 +416,10 @@ export function RemoteSettingsPage() {
       content = (
         <PanelSection title="Joining">
           <Body>
-            <p>On a phone that can add devices, open OpenAgentd and tap Review. Add this computer there.</p>
+            <p>{JOINING_COPY('this computer')}</p>
             {status.code && (
               <p>
-                Code to compare:{' '}
+                Matching code:{' '}
                 <strong className="font-mono text-(--color-text)">{groupCode(status.code)}</strong>
               </p>
             )}
@@ -436,7 +445,7 @@ export function RemoteSettingsPage() {
           <Body>
             <p>{SCANNED_COPY}</p>
             <p>
-              This device: <strong className="font-mono text-(--color-text)">{status.fingerprint}</strong>
+              Device ID: <strong className="font-mono text-(--color-text)">{status.fingerprint}</strong>
             </p>
             {!readOnly && cancelButton}
           </Body>
@@ -458,7 +467,7 @@ export function RemoteSettingsPage() {
                   ))}
                 </div>
                 <p>
-                  No number on your phone?{' '}
+                  No matching number on your phone?{' '}
                   <Button variant="link" size="sm" className="h-auto px-0!" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button>
                   : this computer joins nothing.
                 </p>
@@ -472,7 +481,7 @@ export function RemoteSettingsPage() {
       break
     case 'connected':
       content = readOnly ? (
-        <PanelSection title="Status" flush>
+        <PanelSection title={FEATURE_NAME} flush>
           <PanelRow label="Signed in" description={relayText(status.relay)} />
         </PanelSection>
       ) : (
@@ -485,7 +494,7 @@ export function RemoteSettingsPage() {
       break
     case 'closing':
       content = (
-        <PanelSection title="Status">
+        <PanelSection title={FEATURE_NAME}>
           <Body>
             <ClosingCopy deletesAt={status.deletes_at} />
             {!readOnly && signOutButton}
@@ -495,7 +504,7 @@ export function RemoteSettingsPage() {
       break
     case 'unavailable':
       content = (
-        <PanelSection title="Status">
+        <PanelSection title={FEATURE_NAME}>
           <Body>
             <UnavailableCopy />
           </Body>
@@ -506,17 +515,15 @@ export function RemoteSettingsPage() {
       break
   }
 
-  const onlyApprover = connected && status.signer && onlyApproverIsMe(devicesQ.data)
+  if (statusQ.isLoading) return null
   return (
-    <SettingsPage
-      title={FEATURE_NAME}
-      description={status && status.state !== 'guest' ? 'Optional: use this computer from your phone anywhere.' : GUEST_DESCRIPTION}
-      loading={statusQ.isLoading}
-      error={statusQ.error}
-    >
+    <div data-remote-control="" className="space-y-6 md:space-y-8">
+      {statusQ.error && (
+        <Callout tone="error" role="alert" title={`${FEATURE_NAME} is unavailable`}>{statusQ.error.message}</Callout>
+      )}
       {readOnly && (
         <Callout tone="info" role="status">
-          Manage this computer&apos;s account with <code className="font-mono">agentd remote login</code> on that computer.
+          {CHANGE_ON_THAT_COMPUTER} <code className="font-mono">agentd remote login</code> there.
         </Callout>
       )}
       {failure instanceof Error && (
@@ -525,23 +532,15 @@ export function RemoteSettingsPage() {
       {content}
       {sheet.kind === 'review' && <DesktopApprovalSheet row={sheet.row} onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}
       {sheet.kind === 'add' && <DesktopAddDeviceSheet onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}
-      <ConfirmDialog
+      <SignOutDialog
         open={signOutAsked(pairingUi)}
         onOpenChange={(open) => sendPairing({ type: 'signOut', open })}
-        title="Sign out of your account?"
-        description={
-          <>
-            This device stops being reachable through your account. Local sessions and settings stay.
-            {onlyApprover && (
-              <span className="mt-2 block">
-                This computer is the only device that can add devices. Let another one add devices first, or keep your recovery code.
-              </span>
-            )}
-          </>
-        }
-        confirmLabel="Sign out"
-        onConfirm={() => logout.mutateAsync().catch(() => undefined)}
+        devices={connected ? devicesQ.data : undefined}
+        names={app?.computer_names}
+        self="computer"
+        onMakeApprover={canApproveHere() ? (deviceId) => promote.mutateAsync(deviceId) : undefined}
+        onSignOut={() => logout.mutateAsync()}
       />
-    </SettingsPage>
+    </div>
   )
 }

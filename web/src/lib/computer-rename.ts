@@ -20,6 +20,20 @@ import { SERVER_NAME_CAPABILITY, type ServerNameOf } from '@/queries/useServerNa
 
 /** Shown in Details where Rename would be, on a server that predates names. */
 export const NAME_NEEDS_UPDATE = 'Update OpenAgentd on this computer to name it.'
+/** Shown where Rename would be: a computer renames itself, from a window on it. */
+export const RENAME_ON_ITSELF = 'Open this computer to rename it.'
+/** Shown where Rename would be: the account's name is changed by a device that can add devices. */
+export const RENAME_NEEDS_APPROVER = 'Only a device that can add devices can rename it.'
+
+/**
+ * The one hint for every list (desktop and phone Remote control, the list of
+ * computers) where Rename is not offered: why, and where it is.
+ */
+export function renameHintFor(device: { name?: string | null; me: boolean; server: boolean }, ownServerPredatesNames = false): string | undefined {
+  if (device.name !== undefined) return RENAME_NEEDS_APPROVER
+  if (device.me) return ownServerPredatesNames ? NAME_NEEDS_UPDATE : RENAME_ON_ITSELF
+  return device.server ? RENAME_ON_ITSELF : undefined
+}
 
 /** Whether the server in use keeps a name, from what the app already knows of it (nothing is asked). */
 export function serverInUseKeepsName(): boolean {

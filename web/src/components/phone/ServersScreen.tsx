@@ -1,7 +1,7 @@
 /**
  * ServersScreen — the phone's bottom level: Computers → Sessions → a chat.
  *
- * One list of computers, as Settings → Switch computer lists them
+ * One list of computers, as Settings → Devices lists them
  * (``AppBackendPanel``, so connecting, keys and editing live in one place):
  * the ones of the phone's account and the ones added by address, under a
  * large "Computers" title that hands over to the bar's small one as it
@@ -50,6 +50,7 @@ import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { useScanAnyCode } from '@/components/phone/useScanAnyCode'
 import { AddScannedSheet } from '@/components/phone/AddScannedSheet'
 import { CANT_ADD_DEVICES } from '@/components/settings/pages/remote-copy'
+import { useCantAddMessage } from '@/components/phone/useCantAddMessage'
 import { PhoneAccountContent } from '@/components/settings/pages/settings.remote.phone'
 import { Button } from '@/components/ui/button'
 import { useAppStatusWithNames } from '@/lib/account-computers'
@@ -92,6 +93,8 @@ export function ServersScreen({ active, onOpenSessions }: {
   const [addComputer, setAddComputer] = useState<string | null>(null)
   const [pendingAdd, setPendingAdd] = useState<PendingAdd | null>(null)
   const [addError, setAddError] = useState<string | null>(null)
+  // "Can't add devices", with who can (named once the list is in).
+  const cantAdd = useCantAddMessage()
   const { computers, devices, connected, app, route, refresh: refreshComputers } = useAccountComputers(active)
   // A connect link's address and key, kept while the screen is up.
   const pending = useServersScreenStore((state) => state.prefill)
@@ -210,7 +213,7 @@ export function ServersScreen({ active, onOpenSessions }: {
         <div className="space-y-8 px-4 pb-6">
           {allSet && connected && <Callout tone="success" role="status">{ALL_SET}</Callout>}
           {scanner.error && <Callout tone="error" role="alert">{scanner.error}</Callout>}
-          {addError && !scanner.error && <Callout tone="error" role="alert">{addError}</Callout>}
+          {addError && !scanner.error && <Callout tone="error" role="alert">{addError === JOINED_WITHOUT_APPROVING ? cantAdd : addError}</Callout>}
           <AppBackendPanel
             active={active}
             prefill={prefill}

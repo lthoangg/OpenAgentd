@@ -1,5 +1,6 @@
 /**
- * Settings → Switch computer in the desktop app: "Your computers" above the servers.
+ * Settings → Devices in the desktop app: "Your computers" above the servers,
+ * then Remote control and the local network.
  * The account is the built-in server's, so its calls go through the shell
  * (`desktop_cloud_call`) even while the window shows another computer; the
  * list holds the account's servers but not this computer, with their dots
@@ -99,6 +100,8 @@ beforeEach(() => {
   window.__OAD_API_BASE_URL__ = BRIDGE
   globalThis.fetch = mock(async (input: unknown) => {
     fetched.push(String(input))
+    // The page asks which features the server has (Remote control is one).
+    if (String(input).includes('/health')) return Response.json({ status: 'ok', version: '3.64.0', capabilities: [] })
     return new Response(null, { status: 204 })
   }) as unknown as typeof fetch
   const { href, origin, protocol, host, hostname, port, pathname, search, hash } = originalLocation
@@ -207,19 +210,32 @@ describe('the account’s computers on the desktop', () => {
     expect(await within(linux.closest('[data-server-row]') as HTMLElement).findByText('On your network')).toBeTruthy()
   })
 
-  it('puts the direct sessions switch with network access, under one Let other devices connect heading', async () => {
+  it('puts the direct sessions switch with network access, under one Local network heading', async () => {
     shell()
     page()
     const toggle = await screen.findByRole('switch', { name: /connect directly on this network/i })
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
     expect(ran('desktop_cloud_call').some((call) => call.args?.path === '/direct/setting')).toBe(true)
-    const section = screen.getByRole('heading', { level: 2, name: 'Let other devices connect' }).closest('section')!
+    const section = screen.getByRole('heading', { level: 2, name: 'Local network' }).closest('section')!
     expect(section.contains(toggle)).toBe(true)
     expect(within(section).getByRole('switch', { name: 'Allow devices on your network to connect' })).toBeTruthy()
     // One heading for every way in; the old names are gone.
     for (const old of ["Your account's devices", 'Access from other devices', 'Network access']) {
       expect(screen.queryByRole('heading', { name: old })).toBeNull()
     }
+  })
+
+  it('is the one home: the computers, Remote control and the local network, on one Devices page', async () => {
+    shell()
+    queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
+    page()
+    expect(screen.getByRole('heading', { level: 1, name: 'Devices' })).toBeTruthy()
+    const remote = await screen.findByRole('heading', { level: 2, name: 'Remote control' })
+    const local = screen.getByRole('heading', { level: 2, name: 'Local network' })
+    expect(remote.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The account's devices are listed here, once: the phone that can add devices among them.
+    expect((await screen.findAllByText(/CC33 DD44/)).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('heading', { name: 'Remote control' })).toHaveLength(1)
   })
 
   it('opens a computer through the shell and moves the window to it', async () => {

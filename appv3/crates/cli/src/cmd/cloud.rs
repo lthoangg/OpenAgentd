@@ -166,7 +166,7 @@ fn join(roles: CloudRoles) -> Result<ExitCode> {
         engine::join_invite(Endpoints::current(), http(), &link, roles.roles(), |event| {
             if let engine::Event::Invited { fingerprint, kind } = event {
                 println!();
-                field("Device", &format!("{}   {}", bold(&fingerprint), dim(kind.unwrap_or("computer"))));
+                field("Device ID", &format!("{}   {}", bold(&fingerprint), dim(kind.unwrap_or("computer"))));
                 println!();
                 println!("  On the device that invited it, check it shows this device, then tap Add.");
                 println!("  {}", dim("Waiting… (Ctrl-C to cancel)"));
@@ -247,12 +247,12 @@ fn login_with(roles: CloudRoles) -> Result<ExitCode> {
                 if let Some(link) = add_link {
                     match crate::qr::render(link, crate::ui::color()) {
                         Ok(qr) => {
-                            println!("  Scan with OpenAgentd on your phone {}", dim("(Servers → Scan QR code)"));
+                            println!("  Scan with OpenAgentd on your phone {}", dim("(Computers → Scan QR code)"));
                             println!();
                             for line in qr.lines() {
                                 println!("  {line}");
                             }
-                            println!("  No phone in your account yet? Sign in in the browser:");
+                            println!("  First device, or no phone at hand? Sign in in the browser:");
                             println!();
                         }
                         // The browser way below still works.
@@ -264,12 +264,12 @@ fn login_with(roles: CloudRoles) -> Result<ExitCode> {
             engine::Event::Joining { code: None, .. } => {
                 println!("  {} Signed in.", green("✓"));
                 println!();
-                println!("  Add this computer from a phone that can add devices: open OpenAgentd,");
-                println!("  tap Review, and check the number.");
+                println!("  Add this computer from a device that can add devices: open OpenAgentd,");
+                println!("  choose Review, and check the matching code.");
                 println!("  {}", dim("Waiting for approval…"));
             }
             engine::Event::Joining { code: Some(c), .. } => {
-                field("Code to compare", &bold(&code::display(&c)));
+                field("Matching code", &bold(&code::display(&c)));
             }
             engine::Event::Invited { .. } => {}
             engine::Event::Scanned { .. } => {
@@ -282,9 +282,9 @@ fn login_with(roles: CloudRoles) -> Result<ExitCode> {
                 // times out) while the person types.
                 if let Some(pick) = pick.take() {
                     println!();
-                    println!("  {} A phone of your account added this computer.", green("✓"));
+                    println!("  {} A phone in your account added this computer.", green("✓"));
                     std::thread::spawn(move || {
-                        let typed = prompt("  Number on your phone (Ctrl-C if it shows none): ").unwrap_or_default();
+                        let typed = prompt("  Matching number on your phone (Ctrl-C if it shows none): ").unwrap_or_default();
                         let _ = pick.send(typed);
                     });
                 }
@@ -347,8 +347,8 @@ fn login_with(roles: CloudRoles) -> Result<ExitCode> {
 /// The page, code and fingerprint a person signs in with in the browser.
 fn show_code(c: &openagentd_cloud::api::DeviceCode) {
     field("Open", &cyan(&c.url));
-    field("Code", &bold(&c.user_code));
-    field("Device", &format!("{}   {}", bold(&c.fingerprint), dim("check the page shows the same")));
+    field("Sign-in code", &bold(&c.user_code));
+    field("Device ID", &format!("{}   {}", bold(&c.fingerprint), dim("check the page shows the same")));
     println!();
     println!("  Waiting for approval… {}", dim(&format!("(Ctrl-C to cancel, expires in {} min)", c.expires_in / 60)));
 }
@@ -478,7 +478,7 @@ fn status() -> Result<ExitCode> {
     if let Some(d) = &me {
         field("Use as", roles_line(d.roles()));
     }
-    field("Device", &format!("{}  {}", bold(&keys.fingerprint()), dim(&format!("({})", openagentd_cloud::api::this_kind().unwrap_or("device")))));
+    field("Device ID", &format!("{}  {}", bold(&keys.fingerprint()), dim(&format!("({})", openagentd_cloud::api::this_kind().unwrap_or("device")))));
     field("Keys", &format!("{} {}", store.kind(), dim(&crate::ui::tilde(store.path()))));
     match call_server(false, "/api/cloud/status") {
         Some((200, v)) => field("Relay", &relay_line(&v)),
@@ -559,13 +559,13 @@ fn approve() -> Result<ExitCode> {
         println!("  Cancelled.\n");
         return Ok(ExitCode::FAILURE);
     };
-    println!("  {}", dim("Waiting for the new device to show its code…"));
+    println!("  {}", dim("Waiting for the new device to show its matching code…"));
     let view = match rt.block_on(signer::approve_begin(&row.enrollment_id)) {
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    field("Code", &bold(&code::display(&view.code)));
-    let answer = prompt("  Does the new device show the same code? [y/N] ")?;
+    field("Matching code", &bold(&code::display(&view.code)));
+    let answer = prompt("  Same matching code on the new device? Add it? [y/N] ")?;
     if !matches!(answer.as_str(), "y" | "Y" | "yes") {
         let _ = rt.block_on(signer::approve_reject(&row.enrollment_id));
         println!("  Request cancelled. If you didn't start it, someone may be trying to join your account.\n");

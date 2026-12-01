@@ -112,7 +112,7 @@ describe('a new iPad, first open', () => {
     expect(qr).toBeTruthy()
     expect(ran('cloud_sign_in')).toHaveLength(1)
     // The QR code comes before both links.
-    const google = screen.getByRole('button', { name: 'No iPhone nearby? Sign in with Google' })
+    const google = screen.getByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })
     const lost = screen.getByRole('button', { name: 'Lost your phone? Use your recovery code' })
     expect(qr.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(google.compareDocumentPosition(lost) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -154,9 +154,9 @@ describe('a new iPad, first open', () => {
   it('shows the sign-in code and the device ID under Sign in with Google', async () => {
     shell(GUEST)
     render(<ServersScreen active />)
-    fireEvent.click(await screen.findByRole('button', { name: 'No iPhone nearby? Sign in with Google' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' }))
     expect(await screen.findByText('WXYZ-1234')).toBeTruthy()
-    expect(screen.getByText(/Check that the page shows the same device ID/)).toBeTruthy()
+    expect(screen.getByText(/Check that the page shows the same Device ID/)).toBeTruthy()
     expect(screen.getByText('AA11 BB22')).toBeTruthy()
     expect(ran('cloud_sign_in')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
@@ -184,7 +184,7 @@ describe('after the iPhone scanned', () => {
     expect(document.body.textContent).not.toMatch(JARGON)
 
     await becomes(CHOOSING)
-    expect(await screen.findByRole('heading', { name: 'Which number is on your iPhone?' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Which matching number is on your iPhone?' })).toBeTruthy()
     expect(screen.getByText('No number on your iPhone? Tap Cancel.')).toBeTruthy()
     const pick = screen.getByRole('button', { name: '42' })
     expect(screen.getByRole('button', { name: '17' })).toBeTruthy()
@@ -207,7 +207,7 @@ describe('after the iPhone scanned', () => {
     })
     render(<ServersScreen active />)
     fireEvent.click(await screen.findByRole('button', { name: '17' }))
-    expect(await screen.findByText("Not added. That wasn't the number on your iPhone. Scan the new code to try again.")).toBeTruthy()
+    expect(await screen.findByText("Not added: that wasn't the matching number. Try again.")).toBeTruthy()
     await waitFor(() => expect(ran('cloud_sign_in')).toHaveLength(1))
     expect(await screen.findByLabelText('QR code to add this iPad')).toBeTruthy()
     expect(ran('cloud_pick_number')).toHaveLength(1)

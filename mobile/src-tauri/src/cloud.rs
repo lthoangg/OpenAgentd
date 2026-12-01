@@ -728,12 +728,12 @@ pub(crate) async fn on_problem(problem: AccountProblem) -> String {
                 fingerprint,
                 deletes_at,
             });
-            "Account scheduled for deletion. Remote access is paused; servers on your network still work.".into()
+            "Account scheduled for deletion. Remote control is paused; servers on your network still work.".into()
         }
         AccountProblem::Unavailable => {
             close_links().await;
             set_status(Status::Unavailable { fingerprint });
-            "Account unavailable. Remote access is paused; servers on your network still work."
+            "Account unavailable. Remote control is paused; servers on your network still work."
                 .into()
         }
         AccountProblem::RemovalSignal => {
@@ -831,9 +831,9 @@ async fn flow_error(e: FlowError) -> String {
 pub const CODE_TIMED_OUT: &str = "This code timed out. Show a new one.";
 /// A phone without the key that adds devices.
 #[cfg(not(target_os = "android"))]
-pub const CANT_ADD: &str = "This iPhone can't add devices. Use the phone you set up first.";
+pub const CANT_ADD: &str = "This iPhone can't add devices. Add it from a device that can, or use your recovery code.";
 #[cfg(target_os = "android")]
-pub const CANT_ADD: &str = "This phone can't add devices. Use the phone you set up first.";
+pub const CANT_ADD: &str = "This phone can't add devices. Add it from a device that can, or use your recovery code.";
 /// The codes did not match: nothing was added. Calm on purpose; the person
 /// most likely mistyped or started over.
 pub const NOT_ADDED: &str = "Not added. Try again on the device you're adding.";
@@ -2016,10 +2016,10 @@ fn down_message(reason: &DownReason) -> String {
         }
         DownReason::Refused(r) if r == SIGNED_OUT => "Not signed in.".into(),
         DownReason::Account(AccountProblem::Closing { .. }) => {
-            "Account scheduled for deletion. Remote access is paused; servers on your network still work.".into()
+            "Account scheduled for deletion. Remote control is paused; servers on your network still work.".into()
         }
         DownReason::Account(AccountProblem::Unavailable) => {
-            "Account unavailable. Remote access is paused; servers on your network still work."
+            "Account unavailable. Remote control is paused; servers on your network still work."
                 .into()
         }
         _ => UNREACHABLE.into(),

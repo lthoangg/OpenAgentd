@@ -1,7 +1,7 @@
 /** Settings → Remote control: the optional cloud account, guest by default. */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
 import type { ReactNode } from 'react'
@@ -14,14 +14,13 @@ mock.module('@/hooks/use-mobile', () => ({
   useIsMobile: () => false,
 }))
 
-import { RemoteSettingsPage } from '@/components/settings/pages/settings.remote'
+import { RemoteControlSection as RemoteSettingsPage } from '@/components/settings/pages/settings.remote'
 import { NOTICES } from '@/components/settings/pages/remote-copy'
 import type { CloudStatus } from '@/api/cloud'
 import type { AppBackendStatus } from '@/lib/app-backend'
 import { queryClient as appQueryClient } from '@/lib/query-client'
 import { cloudPollInterval } from '@/queries/cloud'
 import { queryKeys } from '@/queries/keys'
-import { consumeConnectPhone, useConnectPhoneStore } from '@/lib/connect-phone'
 
 const server = setupServer()
 let originalFetch: typeof fetch | undefined
@@ -51,6 +50,10 @@ const APPROVER_URL = 'http://localhost/api/cloud/devices/approver'
 const RECOVERY_CODE = Array.from({ length: 13 }, () => 'ABCD').join('-')
 /** This computer, unnamed, the only approver. */
 const SELF = { device_id: 'me', fingerprint: 'k7f2 91ab', signer: true, server: true, client: true, me: true, kind: 'macos', name: null }
+/** A phone that can add devices too: signing out leaves someone who can. */
+const PHONE_SIGNER = { device_id: 'phone', fingerprint: '9C02 E1B7', signer: true, server: false, client: true, me: false, kind: 'ios', name: 'Pocket' }
+/** A phone that cannot add devices. */
+const PHONE_MEMBER = { ...PHONE_SIGNER, signer: false }
 
 beforeEach(() => {
   server.listen()
@@ -90,17 +93,12 @@ function serveStatus(status: CloudStatus) {
 const FORBIDDEN = { detail: 'Only this computer can change its account.' }
 
 describe('RemoteSettingsPage', () => {
-  beforeEach(() => {
-    useConnectPhoneStore.setState({ requested: 0, handled: 0 })
-  })
-
-  it('titles the signed-out page once, with the Sign in card under a Sign in heading', async () => {
+  it('heads the signed-out section Remote control, once, on the Devices page', async () => {
     serveStatus({ state: 'guest', notice: null })
     renderPage()
 
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
-    expect(screen.getAllByRole('heading', { name: 'Remote control' })).toHaveLength(1)
-    expect(screen.getByRole('heading', { level: 2, name: 'Sign in' })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 2, name: 'Remote control' })).toHaveLength(1)
   })
 
   it('never heads a section "Account": the page is Remote control', async () => {
@@ -117,11 +115,11 @@ describe('RemoteSettingsPage', () => {
     }
   })
 
-  it('keeps the Devices heading once signed in', async () => {
+  it("heads the account's devices Remote control once signed in", async () => {
     serveStatus({ state: 'connected', fingerprint: 'k7f2 91ab', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 })
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: 'Devices' })).toBeTruthy()
+    await screen.findByRole('button', { name: /^Details of / })
     expect(screen.getAllByRole('heading', { name: 'Remote control' })).toHaveLength(1)
   })
 
@@ -129,11 +127,12 @@ describe('RemoteSettingsPage', () => {
     serveStatus({ state: 'guest', notice: null })
     renderPage()
 
-    expect(await screen.findByText('Sign in to reach this computer from your phone, anywhere.')).toBeTruthy()
+    expect(await screen.findByText('Sign in to reach this computer from your other devices, anywhere.')).toBeTruthy()
     expect(screen.getByText('Optional. Everything works without an account.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
-    // No roles to choose up front, no jargon.
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    // The roles are one folded line (both on), no jargon.
+    expect(screen.getByText(/Use as: server and client/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Change' }).getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('button', { name: 'Options' })).toBeNull()
     expect(document.body.textContent).not.toMatch(/relay|fingerprint|user code/i)
     const other = screen.getByRole('button', { name: 'Other ways to sign in' })
@@ -313,58 +312,48 @@ describe('RemoteSettingsPage', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
 
-  it('signs in once, with both roles, when opened from Connect your phone', async () => {
+  it('signs in with both roles on, and with one turned off under Use as → Change', async () => {
     const sent: unknown[] = []
     serveStatus({ state: 'guest', notice: null })
     server.use(http.post(LOGIN_URL, async ({ request }) => {
       sent.push(await request.json())
-      return HttpResponse.json({
-        state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device', fingerprint: '3F9A 21C4', expires_in: 600, add_link: ADD_LINK,
-      })
-    }))
-    useConnectPhoneStore.setState({ requested: 1, handled: 0 })
-    renderPage()
-
-    expect(await screen.findByRole('img', { name: 'Sign-in QR code' })).toBeTruthy()
-    expect(sent).toEqual([{ server: true, client: true }])
-    expect(consumeConnectPhone()).toBe(false)
-  })
-
-  it('shows a sign-in already under way, and starts no other, when opened from Connect your phone', async () => {
-    let posts = 0
-    serveStatus({
-      state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device', fingerprint: '3F9A 21C4', expires_in: 600, add_link: ADD_LINK,
-    })
-    server.use(http.post(LOGIN_URL, () => {
-      posts += 1
       return HttpResponse.json({ state: 'guest', notice: null })
     }))
-    useConnectPhoneStore.setState({ requested: 1, handled: 0 })
     renderPage()
 
-    expect(await screen.findByRole('img', { name: 'Sign-in QR code' })).toBeTruthy()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(posts).toBe(0)
-    expect(consumeConnectPhone()).toBe(false)
+    expect(await screen.findByText(/Use as: server and client/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(sent).toEqual([{ server: true, client: true }]))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /can open my other computers/ }))
+    expect(screen.getByText(/Use as: server only/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(sent).toEqual([{ server: true, client: true }, { server: true, client: false }]))
   })
 
-  it('shows the scan code alone, with the browser way folded under it', async () => {
+  it('leads with the browser way, with no fold to open, and the scan code beside it', async () => {
     serveStatus({
       state: 'signing_in', user_code: 'BCDF-GHJK', url: 'https://account.openagentd.dev/device?code=BCDF-GHJK', fingerprint: '3F9A 21C4', expires_in: 600, add_link: ADD_LINK,
     })
-    renderPage()
+    const { container } = renderPage()
 
-    expect(await screen.findByText('Scan with your phone')).toBeTruthy()
-    expect(await screen.findByRole('img', { name: 'Sign-in QR code' })).toBeTruthy()
-    expect(screen.getByText(/Open OpenAgentd on your phone\. On Computers, tap/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
-    expect(screen.queryByText('BCDF-GHJK')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Open page' })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: "Can't use your phone? Sign in in the browser" }))
+    // A first device needs nothing else: the sign-in code, the Device ID and Open page, unfolded.
+    expect(await screen.findByText('Sign in in your browser')).toBeTruthy()
     expect(screen.getByText('BCDF-GHJK')).toBeTruthy()
+    expect(screen.getByText('3F9A 21C4')).toBeTruthy()
+    expect(screen.getByText(/enter the sign-in code/)).toBeTruthy()
+    expect(screen.getByText(/same Device ID/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open page' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: "Can't use your phone? Sign in in the browser" })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1)
+    // The scan code comes second, for an account that already has a phone.
+    expect(await screen.findByRole('img', { name: 'Sign-in QR code' })).toBeTruthy()
+    expect(screen.getByText('Already use OpenAgentd on a phone?')).toBeTruthy()
+    expect(screen.queryByText('Scan with your phone')).toBeNull()
+    const browser = container.querySelector('[data-browser-way]')!
+    const scan = container.querySelector('[data-scan-way]')!
+    expect(browser.compareDocumentPosition(scan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows no scan code to a server that did not make one', async () => {
@@ -372,7 +361,7 @@ describe('RemoteSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('BCDF-GHJK')).toBeTruthy()
-    expect(screen.queryByText('Scan with your phone')).toBeNull()
+    expect(screen.queryByText('Already use OpenAgentd on a phone?')).toBeNull()
     expect(screen.queryByRole('button', { name: "Can't use your phone? Sign in in the browser" })).toBeNull()
     expect(screen.getByRole('link', { name: 'Open page' })).toBeTruthy()
   })
@@ -395,8 +384,8 @@ describe('RemoteSettingsPage', () => {
     }))
     renderPage()
 
-    expect(await screen.findByText('Which number is on your phone?')).toBeTruthy()
-    expect(screen.getByText(/No number on your phone\?/)).toBeTruthy()
+    expect(await screen.findByText('Which matching number is on your phone?')).toBeTruthy()
+    expect(screen.getByText(/No matching number on your phone\?/)).toBeTruthy()
     expect(screen.getAllByRole('button').filter((b) => /^\d\d$/.test(b.textContent ?? '')).map((b) => b.textContent)).toEqual(['12', '47', '83'])
     fireEvent.click(screen.getByRole('button', { name: '47' }))
     await waitFor(() => expect(sent).toEqual({ number: '47' }))
@@ -408,7 +397,7 @@ describe('RemoteSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText(/Finish on its own screen/)).toBeTruthy()
-    expect(screen.queryByText('Which number is on your phone?')).toBeNull()
+    expect(screen.queryByText('Which matching number is on your phone?')).toBeNull()
   })
 
   it('hides Open page for a url that is not https', async () => {
@@ -423,7 +412,10 @@ describe('RemoteSettingsPage', () => {
     serveStatus({ state: 'joining', fingerprint: 'k7f2 91ab', code: '418207' })
     renderPage()
 
-    expect(await screen.findByText('On a phone that can add devices, open OpenAgentd and tap Review. Add this computer there.')).toBeTruthy()
+    // Any device that can add devices approves it: a phone or a computer.
+    expect(await screen.findByText('On a device in your account that can add devices, open Remote control and choose Review. Add this computer there.')).toBeTruthy()
+    expect(screen.queryByText(/On a phone that can add devices/)).toBeNull()
+    expect(screen.getByText(/Matching code/)).toBeTruthy()
     expect(screen.getByText('418 207')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })
@@ -432,8 +424,8 @@ describe('RemoteSettingsPage', () => {
     serveStatus({ state: 'joining', fingerprint: 'k7f2 91ab', code: null })
     renderPage()
 
-    expect(await screen.findByText(/open OpenAgentd and tap Review. Add this computer there/)).toBeTruthy()
-    expect(screen.queryByText(/Code to compare/)).toBeNull()
+    expect(await screen.findByText(/open Remote control and choose Review. Add this computer there/)).toBeTruthy()
+    expect(screen.queryByText(/Matching code/)).toBeNull()
   })
 
   it.each([
@@ -544,6 +536,7 @@ describe('RemoteSettingsPage', () => {
   it('asks before signing out, then returns to guest', async () => {
     let posts = 0
     serveStatus({ state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'online' }, sessions: 0 })
+    server.use(http.get(DEVICES_URL, () => HttpResponse.json([SELF, PHONE_SIGNER])))
     server.use(http.post(LOGOUT_URL, () => {
       posts += 1
       return HttpResponse.json({ state: 'guest', notice: 'signed_out' })
@@ -560,6 +553,39 @@ describe('RemoteSettingsPage', () => {
     fireEvent.click(confirm)
     expect(await screen.findByText(/Signed out\. Local sessions and settings are unchanged\./)).toBeTruthy()
     expect(posts).toBe(1)
+  })
+
+  it('will not sign out the only device that can add devices until another can, or the recovery code is kept', async () => {
+    let posts = 0
+    let promoted: unknown = null
+    serveStatus({ state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'online' }, sessions: 0 })
+    server.use(
+      http.get(DEVICES_URL, () => HttpResponse.json([SELF, PHONE_MEMBER])),
+      http.post(APPROVER_URL, async ({ request }) => {
+        promoted = await request.json()
+        return HttpResponse.json({ ok: true })
+      }),
+      http.post(LOGOUT_URL, () => {
+        posts += 1
+        return HttpResponse.json({ state: 'guest', notice: 'signed_out' })
+      }),
+    )
+    renderPage()
+
+    await screen.findAllByText('Pocket')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('This computer is the only device that can add devices.')
+    // The next step leads; signing out needs the recovery code ticked.
+    expect(within(dialog).getByRole('button', { name: 'Let Pocket add devices' })).toBeTruthy()
+    const anyway = within(dialog).getByRole('button', { name: 'Sign out anyway' }) as HTMLButtonElement
+    expect(anyway.disabled).toBe(true)
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'I have my recovery code' }))
+    expect(anyway.disabled).toBe(false)
+    expect(posts).toBe(0)
+    expect(promoted).toBeNull()
+    fireEvent.click(anyway)
+    await waitFor(() => expect(posts).toBe(1))
   })
 
   it('shows the deletion date, and keeps Sign out', async () => {
@@ -582,18 +608,18 @@ describe('RemoteSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('Account unavailable.')).toBeTruthy()
-    expect(screen.getByText(/Remote access is paused\. Contact OpenAgentd if this continues/)).toBeTruthy()
+    expect(screen.getByText(/Remote control is paused\. Contact OpenAgentd if this continues/)).toBeTruthy()
     expect(document.body.textContent?.toLowerCase()).not.toContain('deactivated')
   })
 
   it.each([
-    ['expired', 'This code timed out. Show a new one.', 'Sign in again'],
+    ['expired', 'This sign-in code timed out. Show a new one.', 'Sign in again'],
     ['empty_account', /This account has no devices yet/, 'Sign in'],
     ['revoked', 'This device was removed from your account.', 'Sign in'],
     ['deleted', 'Account deleted.', 'Sign in'],
     ['denied', 'Sign-in was denied on the account page.', 'Sign in'],
     ['commit_mismatch', 'Not added. Try again.', 'Sign in'],
-    ['join_ended', 'Not added. It was cancelled, timed out, or the code was used. Try again.', 'Sign in'],
+    ['join_ended', 'Not added: it was cancelled or already used. Try again.', 'Sign in'],
     ['confirm_mismatch', /the answer didn't match/, 'Sign in'],
     ['invite_invalid', 'That is not an invitation link. Copy it again from the inviting device.', 'Sign in'],
     ['signed_out', 'Signed out. Local sessions and settings are unchanged.', 'Sign in'],
@@ -606,7 +632,7 @@ describe('RemoteSettingsPage', () => {
     ['unreachable', "Couldn't reach OpenAgentd. Check your network and try again.", 'Sign in'],
     ['failed', /Something went wrong while signing in on this device/, 'Sign in'],
     ['wrong_recovery_code', "That recovery code doesn't match this account.", 'Sign in'],
-    ['wrong_number', /wasn't the number on your phone/, 'Sign in'],
+    ['wrong_number', "Not added: that wasn't the matching number. Try again.", 'Sign in'],
   ] as const)('shows the %s notice to a guest', async (notice, text, button) => {
     serveStatus({ state: 'guest', notice })
     renderPage()
@@ -635,10 +661,11 @@ describe('RemoteSettingsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByText(/Manage this computer's account with/)).toBeTruthy()
+    // Where to change it instead: the Devices page on that computer, the CLI only without the app.
+    expect(await screen.findByText(/Change this computer's Remote control in Settings → Devices on that computer/)).toBeTruthy()
     expect(screen.getByText('agentd remote login')).toBeTruthy()
     // The status stays; only the actions go.
-    expect(screen.getByText('Sign in to reach this computer from your phone, anywhere.')).toBeTruthy()
+    expect(screen.getByText('Sign in to reach this computer from your other devices, anywhere.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
     expect(screen.queryByLabelText('Invitation link')).toBeNull()
     expect(screen.queryByText(FORBIDDEN.detail)).toBeNull()
@@ -646,6 +673,7 @@ describe('RemoteSettingsPage', () => {
 
   it('keeps a connected status read-only when sign out is forbidden', async () => {
     serveStatus({ state: 'connected', fingerprint: 'f', signer: true, relay: { state: 'online' }, sessions: 1 })
+    server.use(http.get(DEVICES_URL, () => HttpResponse.json([SELF, PHONE_SIGNER])))
     server.use(http.post(LOGOUT_URL, () => HttpResponse.json(FORBIDDEN, { status: 403 })))
     renderPage()
 
@@ -654,7 +682,7 @@ describe('RemoteSettingsPage', () => {
     if (!confirm) throw new Error('no confirm button')
     fireEvent.click(confirm)
 
-    expect(await screen.findByText(/Manage this computer's account with/)).toBeTruthy()
+    expect(await screen.findByText(/Change this computer's Remote control in Settings → Devices on that computer/)).toBeTruthy()
     expect(screen.getByText('Signed in')).toBeTruthy()
     expect(screen.getByText('Reachable from your devices')).toBeTruthy()
   })
@@ -847,7 +875,7 @@ describe('a computer that creates the account or approves devices', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Details of studio-mini' }))
     const details = await screen.findByRole('dialog', { name: 'studio-mini' })
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull()
-    expect(details.textContent).toContain('Switch to this computer to rename it.')
+    expect(details.textContent).toContain('Open this computer to rename it.')
   })
 
   it('approves a request with the code, never adding a role it did not ask for', async () => {
@@ -876,7 +904,7 @@ describe('a computer that creates the account or approves devices', () => {
     expect(serverBox.disabled).toBe(true)
     // A device that opens sessions has someone at it: it approves too by default.
     expect((screen.getByRole('checkbox', { name: 'Can add devices' }) as HTMLInputElement).checked).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Codes match' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(confirmed).toEqual({ enrollment_id: 'enr-1', signer: true, server: false, client: true }))
     // The app confirmed with the person, then proved exactly this request.
     expect(proofCalls).toEqual([{ action: 'approve', id: 'enr-1', signer: true, server: false, client: true, reason: 'add a device to your account' }])
@@ -902,7 +930,7 @@ describe('a computer that creates the account or approves devices', () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Codes match' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
     expect(await screen.findByText('Not confirmed. Nothing was added.')).toBeTruthy()
     expect(confirmed).toBe(false)
   })
@@ -1021,7 +1049,7 @@ describe('a computer that creates the account or approves devices', () => {
       const sheet = await screen.findByRole('dialog')
       expect(screen.getByText('This computer checks every device before it joins.')).toBeTruthy()
       expect(await screen.findByText('iOS · 5D1E 0A77')).toBeTruthy()
-      expect(screen.getByText('Add it only if the new device shows the same device ID.')).toBeTruthy()
+      expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
       expect(to('/invite/start')[0].proof).toBe('app-proof')
       expect(to('/invite/poll')[0]).toEqual({ url: POLL_URL, body: { slot_id: SLOT }, proof: 'app-proof' })
       expect(proofCalls.slice(0, 2)).toEqual([
@@ -1057,7 +1085,7 @@ describe('a computer that creates the account or approves devices', () => {
       await waitFor(() => expect(to('/invite/cancel')).toHaveLength(1))
     })
 
-    it('keeps the link behind the password warning, and the 6-digit code as the fallback', async () => {
+    it('keeps the link behind the password warning, and the matching code as the fallback', async () => {
       inDesktopApp()
       serveStatus(CONNECTED)
       serveInvite()
@@ -1073,8 +1101,8 @@ describe('a computer that creates the account or approves devices', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show link' }))
       expect(screen.getByText(INVITE)).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Use a 6-digit code instead' }))
-      expect(screen.getByText(/check the number on both screens/)).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Use a matching code instead' }))
+      expect(screen.getByText(/check the matching code is the same on both screens/)).toBeTruthy()
     })
 
     it('says someone else has the invitation when two devices prove it', async () => {

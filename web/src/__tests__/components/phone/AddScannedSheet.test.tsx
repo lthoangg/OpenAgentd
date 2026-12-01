@@ -148,6 +148,6 @@ describe('AddScannedSheet', () => {
   it('says the code timed out when it ended before anyone was added', async () => {
     poll = { state: 'ended' }
     render(<AddComputerSheet link={LINK} onClose={() => {}} />)
-    expect((await screen.findByRole('alert')).textContent).toBe('This code timed out. Show a new one.')
+    expect((await screen.findByRole('alert')).textContent).toBe('This sign-in code timed out. Show a new one.')
   })
 })

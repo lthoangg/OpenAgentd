@@ -60,9 +60,13 @@ primitives in `components/ui/`:
 - **Plain words for Remote control.** Adding a device and using your
   computers from anywhere are first-run screens, so every word on that path
   is an everyday one. Shared strings live in
-  `components/settings/pages/account-copy.tsx` (`FEATURE_NAME`,
-  `CODE_TIMED_OUT`, `CAN_ADD_DEVICES`, `CANT_ADD_DEVICES`); the phone shell's
-  own messages in `mobile/src-tauri/src/cloud.rs` match them.
+  `components/settings/pages/remote-copy.tsx` (`FEATURE_NAME`,
+  `DEVICES_PAGE`, `CODE_TIMED_OUT`, `WRONG_NUMBER`, `JOIN_ENDED`,
+  `CAN_ADD_DEVICES`, `CANT_ADD_DEVICES`, `JOINING_COPY`); the phone shell's
+  own messages in `mobile/src-tauri/src/cloud.rs` match them. The account
+  site (account.openagentd.dev) uses the same glossary. Remote control has
+  one home per platform: a section of Settings → Devices on the desktop,
+  the account sheet on the phone's Computers screen.
 
   | Instead of | Say |
   |---|---|
@@ -70,11 +74,19 @@ primitives in `components/ui/`:
   | signer, approves devices, Can approve other devices, Let it approve new devices | Can add devices (one wording everywhere) |
   | enrollment, pending, roster, joining | wants to join / adding / added |
   | fingerprint, key | Device ID, and only under a Details row or on the Sign in with Google step, where the account page shows it too |
-  | relay, 6-digit code | nothing on the main path (a Details row, or the Google fallback) |
+  | relay | nothing on the main path (a Details row) |
+  | user code, the code (8 letters) | sign-in code |
+  | 6-digit code, code to compare | matching code (only on the fallback that compares one) |
+  | the number, 2-digit number | matching number |
+  | network key, LAN key | access key (only for the local network) |
+  | host, Server dialog (to a person) | computer |
   | device | the actual thing: iPhone, iPad, computer. The account reports an iPhone and an iPad both as `ios`, so a device seen only through the account is an "iPhone or iPad" |
   | Request cancelled. If you didn't start it, someone may be trying to join your account. | Not added. Try again on the device you're adding. |
-  | The sign-in code expired, The invitation ended | This code timed out. Show a new one. |
-  | This phone cannot approve devices | This iPhone can't add devices. Use the phone you set up first. |
+  | The sign-in code expired | This sign-in code timed out. Show a new one. |
+  | That wasn't the number on your phone | Not added: that wasn't the matching number. Try again. |
+  | It was cancelled, timed out, or the code was used | Not added: it was cancelled or already used. Try again. |
+  | Codes match, Approve, Confirm | Add |
+  | This phone cannot approve devices | This iPhone can't add devices. Then the devices that can, by name, or the recovery code |
 
   "Your OpenAgentd account" stays the name of what a person signs in to. Code
   identifiers, hostnames, API paths and storage keys keep "cloud".

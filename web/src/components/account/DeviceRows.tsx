@@ -1,5 +1,5 @@
 /**
- * The signed-in Account screen's one list (Settings → Remote control, on a
+ * The signed-in Account screen's one list (Remote control on Settings → Devices, and the phone's account sheet, on a
  * computer and on a phone): every device of the account by its name, this
  * one first with Sign out, the others with one status line and Remove where
  * this device may remove. What used to be a separate Account panel (status,
@@ -55,7 +55,7 @@ export function onlyApproverIsMe(devices: Array<Pick<ListedDevice, 'signer' | 'm
 }
 
 /** The device a lone approver would most likely let approve too: one with a screen (it opens others) first. */
-function nextApprover(devices: ListedDevice[]): ListedDevice | null {
+export function nextApprover(devices: ListedDevice[]): ListedDevice | null {
   const others = devices.filter((device) => !device.me && !device.signer)
   return others.find((device) => device.client) ?? others[0] ?? null
 }
@@ -127,6 +127,7 @@ export function DeviceRowsSkeleton() {
 }
 
 export function DeviceRows({
+  title = 'Devices',
   devices,
   loading = false,
   names,
@@ -147,6 +148,8 @@ export function DeviceRows({
   signOutDisabled = false,
   noApproverNote = false,
 }: {
+  /** The list's heading ("Remote control" on the desktop's Devices page). */
+  title?: string
   devices: ListedDevice[] | undefined
   loading?: boolean
   /** Names this app remembered before the account kept them, by device id (older shells and servers, and the one upload). */
@@ -244,7 +247,7 @@ export function DeviceRows({
       {note}
       {promoteError && <Callout tone="error" role="alert">{promoteError}</Callout>}
       <PanelSection
-        title="Devices"
+        title={title}
         description={meSigner && !canChange ? changeElsewhere : undefined}
         flush
         actions={onAdd && canChange && <Button size="sm" variant="primary" onClick={onAdd}>Add a device</Button>}

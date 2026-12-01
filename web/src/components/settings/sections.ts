@@ -14,13 +14,12 @@ import {
   KeyRound,
   MessagesSquare,
   Monitor,
+  MonitorSmartphone,
   Plug,
   Puzzle,
-  Server,
   Shield,
   SlidersHorizontal,
   Sparkles,
-  UserRound,
   Waypoints,
   Wrench,
   type LucideIcon,
@@ -102,8 +101,8 @@ const SECTION_DEFS = {
   browser: { label: 'Browser', description: 'Sites the agent may use in the Browser tab', keywords: ['sites', 'websites', 'web', 'cookies', 'preview'], icon: Globe, group: 'work' },
   secrets: { label: 'Secrets', description: 'Keys the agent uses without seeing them', keywords: ['api keys', 'tokens', 'env', 'credentials', 'environment variables'], icon: KeyRound, group: 'work' },
   // Devices
-  switch_computer: { label: 'Switch computer', description: 'Which computer this app uses, and which devices can connect', keywords: ['computers', 'server', 'connection', 'backend'], icon: Server, group: 'devices' },
-  remote: { label: 'Remote control', description: 'Optional: use this computer from your phone anywhere', keywords: ['account', 'cloud', 'sign in'], icon: UserRound, group: 'devices', capability: 'api.cloud' },
+  // One home: the computers, Remote control (the account) and the local network.
+  switch_computer: { label: 'Devices', description: 'Which computer this app uses, and which devices can reach it', keywords: ['computers', 'server', 'connection', 'backend', 'switch computer', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone'], icon: MonitorSmartphone, group: 'devices' },
   // Footer
   about: { label: 'About', description: 'Version, updates and community', keywords: ['about openagentd'], icon: Info, group: 'footer' },
 } satisfies Record<TopLevelSection, Omit<SettingsSectionDef, 'id'>>

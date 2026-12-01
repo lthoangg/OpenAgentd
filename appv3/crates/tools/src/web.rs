@@ -1,4 +1,4 @@
-// size-ceiling: 1192 — split web_fetch from web_search
+// size-ceiling: 1203 — split web_fetch from web_search
 //! The `web_fetch` / `web_search` tools.
 //!
 //! HTML → Markdown follows v2's conversion: main-content extraction
@@ -1055,6 +1055,17 @@ verify the installation by printing its version number as shown.</p>
         assert!(md.contains("Run `ls` now."), "{md}");
         assert!(md.contains("```\na = 1\nb = 2\n```"), "{md}");
         assert!(md.contains("````\nx ``` y\nz\n````"), "{md}");
+    }
+
+    #[test]
+    fn ampersands_and_link_text_are_left_as_written() {
+        // htmd 0.6.0 wrote `\&` (inside link URLs too) and padded link text;
+        // the model copied both into its answers.
+        let md = markdown_converter().convert(r#"<p>Tom &amp; Jerry: <a href="https://x.test/?a=1&amp;b=2"> the docs </a></p>"#).unwrap();
+        assert!(!md.contains("\\&"), "{md}");
+        assert!(md.contains("Tom & Jerry"), "{md}");
+        assert!(md.contains("https://x.test/?a=1&b=2"), "{md}");
+        assert!(md.contains("[the docs]"), "{md}");
     }
 
     #[test]

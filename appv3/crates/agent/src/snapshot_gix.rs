@@ -219,7 +219,8 @@ fn write_index(index: &mut gix::index::File) -> Result<()> {
     // gix writes the cache-tree as-is; a stale one would make `git write-tree`
     // (v2) produce wrong trees, so drop it after any change.
     index.remove_tree();
-    index.write(gix::index::write::Options::default())?;
+    // Default permissions follow the umask, as gix did before 0.91.
+    index.write(gix::index::write::Options::default(), Default::default())?;
     Ok(())
 }
 

@@ -40,7 +40,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { AppBackendPanel, type AppBackendPanelControl, type AppBackendPrefill } from '@/components/AppBackendPanel'
-import { ServerRowsSkeleton } from '@/components/ComputersList'
+import { ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import { AccountComputerRows, useAccountComputers } from '@/components/phone/AccountComputers'
 import { AccountSection } from '@/components/phone/AccountSection'
 import { AccountSheet } from '@/components/phone/AccountSheet'

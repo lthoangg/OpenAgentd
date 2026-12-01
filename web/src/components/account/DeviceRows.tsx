@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { ComputerDetailsDialog, deviceFacts, type ComputerFact } from '@/components/ComputerDetails'
+import { ComputerDetailsDialog, deviceFacts, type ComputerFact } from '@/components/computers/ComputerDetails'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { CAN_ADD_DEVICES } from '@/components/settings/pages/remote-copy'

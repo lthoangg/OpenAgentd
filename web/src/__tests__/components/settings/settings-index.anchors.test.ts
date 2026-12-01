@@ -32,7 +32,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   blocked_files: [`${P}/settings.blocked_files.tsx`],
   browser: [`${P}/settings.browser.tsx`],
   secrets: [`${P}/settings.secrets.tsx`],
-  switch_computer: [`${P}/settings.switch_computer.tsx`, 'components/AppBackendPanel.tsx', 'components/ComputersList.tsx', 'components/NetworkAccessCard.tsx', 'components/DirectSessionsCard.tsx', `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],
+  switch_computer: [`${P}/settings.switch_computer.tsx`, 'components/AppBackendPanel.tsx', 'components/computers/ComputersList.tsx', 'components/NetworkAccessCard.tsx', 'components/DirectSessionsCard.tsx', `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],
   about: [`${P}/settings.about.tsx`],
 }
 

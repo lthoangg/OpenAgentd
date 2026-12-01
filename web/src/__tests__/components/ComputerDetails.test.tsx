@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { ComputerDetailsDialog, deviceFacts } from '@/components/ComputerDetails'
+import { ComputerDetailsDialog, deviceFacts } from '@/components/computers/ComputerDetails'
 
 afterEach(cleanup)
 

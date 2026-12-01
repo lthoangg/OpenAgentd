@@ -47,7 +47,7 @@ const DesktopApprovalWatcher = lazy(() =>
 // The name of the computer in use is read once the app is up; nothing on the
 // first screen waits for it.
 const ComputerNameSync = lazy(() =>
-  import('@/components/ComputerNameSync').then((module) => ({ default: module.ComputerNameSync })),
+  import('@/components/computers/ComputerNameSync').then((module) => ({ default: module.ComputerNameSync })),
 )
 
 // Settings and Telemetry stay out of the startup bundle; they load while the

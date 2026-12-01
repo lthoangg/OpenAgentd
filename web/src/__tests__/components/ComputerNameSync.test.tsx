@@ -23,7 +23,7 @@ mock.module('@tauri-apps/api/core', () => ({
   },
 }))
 
-const { ComputerNameSync } = await import('@/components/ComputerNameSync')
+const { ComputerNameSync } = await import('@/components/computers/ComputerNameSync')
 const { queryKeys } = await import('@/queries/keys')
 
 const BRIDGE = 'http://127.0.0.1:5999'

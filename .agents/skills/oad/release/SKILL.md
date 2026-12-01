@@ -130,7 +130,8 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
 ```
 
 - `release-desktop.yml` stops at the `sign` job until you approve the
-  `release-macos` environment (Actions → the run → Review deployments). It signs with
+  `release-macos` environment (Actions → the run → Review deployments, or
+  `scripts/release_approve.sh <run-id>` once the maintainer has approved). It signs with
   the Developer ID, notarizes and staples the app and DMG, and writes the updater
   `.sig` files. A notarization failure prints `notarytool log` in that job.
 - `release-desktop.yml` also takes `platform` (`all`, `windows`, `macos`, `linux`) and

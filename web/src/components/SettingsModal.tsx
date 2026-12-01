@@ -126,7 +126,7 @@ function SidebarRow({
 
 function GroupLabel({ children }: { children: string }) {
   return (
-    <p className="px-2.5 pt-4 pb-1 text-xs font-medium text-(--color-text-muted) select-none settings-rail:hidden">
+    <p className="px-2.5 pt-4 pb-1 text-xs font-semibold text-(--color-text) select-none settings-rail:hidden">
       {children}
     </p>
   )

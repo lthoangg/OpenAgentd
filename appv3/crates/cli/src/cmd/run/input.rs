@@ -39,7 +39,16 @@ fn stdin_is_piped(prompt_given: bool) -> bool {
         let Ok(fd) = stdin.as_fd().try_clone_to_owned() else { return false };
         std::fs::File::from(fd).metadata().is_ok_and(|m| m.file_type().is_fifo() || m.file_type().is_file())
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{GetFileType, FILE_TYPE_DISK, FILE_TYPE_PIPE};
+        // SAFETY: GetFileType only reads the handle's type; stdin's handle
+        // stays open for the life of the process.
+        let kind = unsafe { GetFileType(stdin.as_raw_handle()) };
+        kind == FILE_TYPE_PIPE || kind == FILE_TYPE_DISK
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         false
     }

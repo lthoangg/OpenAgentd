@@ -846,7 +846,7 @@ pub struct ScheduleTaskTool;
 
 /// The IANA timezone this machine runs in, or UTC. A task the agent creates
 /// without a timezone runs on it, so "at 8" means the user's 8.
-fn local_timezone() -> String {
+pub fn local_timezone() -> String {
     timezone_or_utc(iana_time_zone::get_timezone().ok())
 }
 

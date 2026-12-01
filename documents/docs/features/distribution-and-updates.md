@@ -124,6 +124,23 @@ Desktop is primary. CLI / server is the developer path.
   bare container image) it adds a hint to install `ca-certificates` or set
   `SSL_CERT_FILE`. A `--prompt` value may start with a dash (a Markdown
   list).
+  Since `[v3.65.0]` a run fits scripts and CI:
+  - Text piped on stdin goes under the prompt in a fenced block, up to 1 MB. `-` as the prompt reads the whole prompt from stdin. With a prompt on the command line, only a pipe or a file is read, so an inherited terminal or socket never blocks the run.
+  - `-f/--file PATH` (repeatable) attaches files and images.
+  - `--timeout 90s|10m|1h` stops the turn.
+  - `--output text|events|result`: `events` is the old `--json`, which still works. `result` prints one JSON object at the end: `session_id`, `status` (`ok`, `error`, `needs_input` or `limit`), `reply`, `error`, the summed `usage`, and `files_changed` (the files the agent's `patch` calls touched).
+  - `-o FILE` also writes the reply to a file. `--ephemeral` deletes the session after a run that ends cleanly.
+  - Exit codes: 0 done, 1 error, 2 usage error (including no prompt), 3 the agent asked for input or no model is set up, 4 `--timeout` or a usage limit, 130 Ctrl-C (which also stops the turn).
+
+  While this install's background server runs (`agentd server start`, found through its pid file), the run goes through it (`POST /api/agent/chat` with `one_shot_run`). The server's turn is unattended like an in-process run, a session open in the app is never driven by two processes, and the app shows the run live. A session already busy with another turn is refused rather than queued. Without that server, the agent runs in the CLI process as before. The desktop app's built-in server is private to the app and is not used.
+- **CLI sessions, models, MCP, schedules, config and completions** `[v3.65.0]`:
+  - `agentd sessions list` shows ID, last activity, state (running, needs you, working, idle), title and workspace; `-w DIR` filters by workspace and `-n` sets the count. `sessions show ID` prints the conversation, `sessions export ID --format md|json [-o FILE]` writes it, and `sessions rm ID… [--yes]` deletes sessions as the app does.
+  - `agentd models [PROVIDER] [--refresh]` lists the `provider:model` IDs `run --model` takes for each connected provider. It works without a server, and asks a provider whose list was never fetched.
+  - `agentd mcp list | add NAME (--url URL [--header K=V] [--sse] | -- COMMAND ARGS…) [--env K=V] | remove NAME | restart NAME` manages the servers in Settings → MCP. An agent's shell cannot run `mcp add`: a new MCP server still goes through the card the user applies.
+  - `agentd schedule list | pause | resume | run | rm SLUG` manages scheduled tasks.
+  - `agentd config path` names the config, data, state, cache, agents and skills folders and the settings, server and MCP files. `agentd config edit [settings|server|mcp]` opens one in `$VISUAL`/`$EDITOR`.
+  - `agentd completions bash|zsh|fish|powershell` prints a completion script.
+  - The commands that manage the server's state (`sessions`, `mcp`, `schedule`) need the background server and say `start it with agentd server start` when it is down. Every list command takes `--json`, and a deletion asks first, or needs `--yes` when nobody is at a terminal (exit 2).
 - **CLI start --wait** `[v1.73.0, v2.4.0]` — `agentd server start --wait`
   starts the background server and polls `/api/health/ready` until the database
   connection and the agent session are fully ready; since v3.1.0 it exits 1 when

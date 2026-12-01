@@ -84,6 +84,16 @@ agentd run --continue "Now add tests for it"
 
 The server serves the API only: connect to the printed `Server:` address from the desktop or mobile app. There is no built-in TLS, so put an HTTPS reverse proxy in front of it before exposing it outside a trusted network. `agentd --help` lists every command.
 
+`agentd run` fits scripts and CI. It reads piped text, attaches files with `-f`, stops after `--timeout`, and prints one JSON result with `--output result`. Exit codes: 0 done, 1 error, 2 usage error, 3 the agent needed input (or no model is set up), 4 timeout or usage limit. While `agentd server start` runs, a run goes through that server, so the apps show it live:
+
+```bash
+git diff | agentd run "Review this change" --output result --timeout 10m
+agentd sessions list                      # also: show, export --format md|json, rm
+agentd models                             # the IDs `agentd run --model` takes
+agentd mcp add docs -- npx -y docs-mcp    # also: list, remove, restart; `agentd schedule` for scheduled tasks
+agentd completions zsh > ~/.zfunc/_agentd
+```
+
 ## A quick tour
 
 <table>

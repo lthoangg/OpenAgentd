@@ -3,9 +3,12 @@
 
 mod common;
 
+#[cfg(unix)]
 use common::mock::*;
+#[cfg(unix)]
 use serde_json::{json, Value};
 
+#[cfg(unix)]
 fn out(o: &std::process::Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
@@ -64,6 +67,7 @@ fn an_agent_cannot_add_an_mcp_server() {
 }
 
 /// A POST to this install's server, as the app makes one; the status.
+#[cfg(unix)]
 fn post(root: &std::path::Path, path: &str, body: Value) -> u16 {
     let yaml = std::fs::read_to_string(root.join("config/server.yaml")).unwrap();
     let port = yaml.lines().find_map(|l| l.strip_prefix("port: ")).unwrap().trim().to_string();
@@ -73,6 +77,7 @@ fn post(root: &std::path::Path, path: &str, body: Value) -> u16 {
 
 /// A task made through the API, as the app or the agent makes one, on the
 /// stand-in model.
+#[cfg(unix)]
 fn create_task(root: &std::path::Path) {
     assert_eq!(post(root, "/api/settings/default-model", json!({"provider_model": "local:mock-1"})), 200);
     let workspace = root.join("proj");

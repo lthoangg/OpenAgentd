@@ -45,6 +45,7 @@ fn stdin_is_piped(prompt_given: bool) -> bool {
         use windows_sys::Win32::Storage::FileSystem::{GetFileType, FILE_TYPE_DISK, FILE_TYPE_PIPE};
         // SAFETY: GetFileType only reads the handle's type; stdin's handle
         // stays open for the life of the process.
+        #[allow(unsafe_code)]
         let kind = unsafe { GetFileType(stdin.as_raw_handle()) };
         kind == FILE_TYPE_PIPE || kind == FILE_TYPE_DISK
     }

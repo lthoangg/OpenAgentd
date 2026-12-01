@@ -361,7 +361,7 @@ pub(super) async fn save_run_settings(
 }
 
 /// `chat_service.delete_session`.
-async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult<bool> {
+pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult<bool> {
     if db::get_session(pool, session_id).await?.is_none() {
         return Ok(false);
     }

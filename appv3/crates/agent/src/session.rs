@@ -86,6 +86,8 @@ pub struct TurnOptions {
     /// A scheduled task started this turn, so nobody is there to answer a
     /// question or review a plan (see [`crate::agent::UNATTENDED_META`]).
     pub unattended: bool,
+    /// `agentd run` sent this turn through a server (see [`crate::agent::ONE_SHOT_RUN_EXTRA`]).
+    pub one_shot_run: bool,
     pub runtime_model: Option<String>,
     pub runtime_thinking_level: Option<String>,
     pub queued_activation_event: Option<Value>,
@@ -815,7 +817,8 @@ impl AgentSession {
         }
         store().init_turn(&sid, true);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
-        self.spawn_turn(TurnOptions { starts_run: true, unattended: m.origin == "scheduler", ..Default::default() });
+        let one_shot_run = m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
+        self.spawn_turn(TurnOptions { starts_run: true, unattended: m.origin == "scheduler", one_shot_run, ..Default::default() });
         Ok((sid, db::codec::api_uuid(&persisted.id)))
     }
 

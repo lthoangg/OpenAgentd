@@ -183,6 +183,7 @@ dependencies = [
  "futures",
  "gix",
  "httpdate",
+ "iana-time-zone",
  "rand 0.10.4",
  "regex",
  "serde",

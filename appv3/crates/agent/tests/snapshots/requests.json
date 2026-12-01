@@ -96,7 +96,7 @@
         "type": "function",
         "function": {
           "name": "schedule",
-          "description": "Schedule your own future or recurring prompt. For a bounded loop use schedule_type='every', every_seconds=30, session_id='current', and max_runs. Use trigger for an immediate first run, then pause or delete early when done. Use update to change a task in place.",
+          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead; schedule waits only past 2 hours. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -116,7 +116,7 @@
               "name": {
                 "type": "string",
                 "default": null,
-                "description": "[create] Unique human-readable task name."
+                "description": "[create] Unique human-readable task name; fixed after create."
               },
               "schedule_type": {
                 "enum": [
@@ -145,23 +145,23 @@
                 "description": "[create, update; schedule_type='cron'] Standard 5-field cron expression (e.g. '0 9 * * 1-5')."
               },
               "timezone": {
-                "description": "[create, update] IANA timezone for cron and naive at datetimes (create defaults to UTC).",
+                "description": "[create, update] IANA timezone for cron and naive at datetimes (create defaults to this machine's timezone).",
                 "type": "string"
               },
               "prompt": {
                 "type": "string",
                 "default": null,
-                "description": "[create, update] Prompt delivered when the task fires; for loops, describe one iteration and include stopping/exit conditions."
+                "description": "[create, update] Prompt for each run: what to do, where results and state go (files), when to stop. Nobody can answer questions then."
               },
               "session_id": {
                 "type": "string",
                 "default": null,
-                "description": "[create, update] Where prompts land: 'current' re-enters this conversation; 'auto' uses a persistent task session; omit for a fresh session; a UUID continues that session."
+                "description": "[create, update] Where runs land: omit for a fresh session each run; 'auto' for one session per task when runs need earlier ones' chat; 'current' for this chat; a UUID for that session."
               },
               "max_runs": {
                 "type": "integer",
                 "default": null,
-                "description": "[create, update] Maximum successful firings; the task then disables. Use to bound loops.",
+                "description": "[create, update] Maximum runs, failed ones included, skipped ones not; the task then completes.",
                 "minimum": 1
               },
               "enabled": {
@@ -171,7 +171,7 @@
               "slug": {
                 "type": "string",
                 "default": null,
-                "description": "[pause, resume, delete, update, trigger] Task slug returned from create or list (e.g. 'check-build-status-a1b2')."
+                "description": "[pause, resume, delete, update, trigger] Task slug from create or list (e.g. 'check-build-status-a1b2'); optional on create."
               }
             },
             "required": [
@@ -184,7 +184,7 @@
         "type": "function",
         "function": {
           "name": "script",
-          "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
+          "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true and wait=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -356,7 +356,7 @@
         "type": "function",
         "function": {
           "name": "shell",
-          "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. For files, use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits: their output is exact and costs less context. Environment: <ENV>",
+          "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. Only wait=true wakes you after your turn ends: use it to wait for anything to finish, even what you did not start (`while kill -0 PID; do sleep 5; done`, `until test -f out.json; do sleep 30; done`); never schedule a check instead. For files, use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits: their output is exact and costs less context. Environment: <ENV>",
           "parameters": {
             "type": "object",
             "properties": {
@@ -388,7 +388,7 @@
               },
               "wait": {
                 "default": false,
-                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
+                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
                 "type": "boolean"
               },
               "secrets": {
@@ -1107,7 +1107,7 @@
         "type": "function",
         "function": {
           "name": "shell",
-          "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. For files, use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits: their output is exact and costs less context. Environment: <ENV>",
+          "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. Only wait=true wakes you after your turn ends: use it to wait for anything to finish, even what you did not start (`while kill -0 PID; do sleep 5; done`, `until test -f out.json; do sleep 30; done`); never schedule a check instead. For files, use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits: their output is exact and costs less context. Environment: <ENV>",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1139,7 +1139,7 @@
               },
               "wait": {
                 "default": false,
-                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
+                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
                 "type": "boolean"
               },
               "secrets": {
@@ -1278,7 +1278,7 @@
         "type": "function",
         "function": {
           "name": "script",
-          "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
+          "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true and wait=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1443,7 +1443,7 @@
         "type": "function",
         "function": {
           "name": "schedule",
-          "description": "Schedule your own future or recurring prompt. For a bounded loop use schedule_type='every', every_seconds=30, session_id='current', and max_runs. Use trigger for an immediate first run, then pause or delete early when done. Use update to change a task in place.",
+          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead; schedule waits only past 2 hours. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1463,7 +1463,7 @@
               "name": {
                 "type": "string",
                 "default": null,
-                "description": "[create] Unique human-readable task name."
+                "description": "[create] Unique human-readable task name; fixed after create."
               },
               "schedule_type": {
                 "enum": [
@@ -1492,23 +1492,23 @@
                 "description": "[create, update; schedule_type='cron'] Standard 5-field cron expression (e.g. '0 9 * * 1-5')."
               },
               "timezone": {
-                "description": "[create, update] IANA timezone for cron and naive at datetimes (create defaults to UTC).",
+                "description": "[create, update] IANA timezone for cron and naive at datetimes (create defaults to this machine's timezone).",
                 "type": "string"
               },
               "prompt": {
                 "type": "string",
                 "default": null,
-                "description": "[create, update] Prompt delivered when the task fires; for loops, describe one iteration and include stopping/exit conditions."
+                "description": "[create, update] Prompt for each run: what to do, where results and state go (files), when to stop. Nobody can answer questions then."
               },
               "session_id": {
                 "type": "string",
                 "default": null,
-                "description": "[create, update] Where prompts land: 'current' re-enters this conversation; 'auto' uses a persistent task session; omit for a fresh session; a UUID continues that session."
+                "description": "[create, update] Where runs land: omit for a fresh session each run; 'auto' for one session per task when runs need earlier ones' chat; 'current' for this chat; a UUID for that session."
               },
               "max_runs": {
                 "type": "integer",
                 "default": null,
-                "description": "[create, update] Maximum successful firings; the task then disables. Use to bound loops.",
+                "description": "[create, update] Maximum runs, failed ones included, skipped ones not; the task then completes.",
                 "minimum": 1
               },
               "enabled": {
@@ -1518,7 +1518,7 @@
               "slug": {
                 "type": "string",
                 "default": null,
-                "description": "[pause, resume, delete, update, trigger] Task slug returned from create or list (e.g. 'check-build-status-a1b2')."
+                "description": "[pause, resume, delete, update, trigger] Task slug from create or list (e.g. 'check-build-status-a1b2'); optional on create."
               }
             },
             "required": [
@@ -1531,7 +1531,7 @@
         "type": "function",
         "function": {
           "name": "script",
-          "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
+          "description": "Run JavaScript or TypeScript that calls your other tools: many calls take one step, and only what the script logs or returns enters your context. Use it by default whenever you would make 3 or more calls only to combine their results (count, filter, compare, check a list, build a table) or to feed one call's result into the next; use the tools directly for one or two calls or when you need to read the full results yourself. In the script, `await tools.<name>(args)` takes the same arguments as that tool and resolves to its text result, a string (split it into lines yourself; JSON.parse an MCP result); a failure throws a ToolError with `.tool` and `.message`, which try/catch can handle. Promise.all runs calls in parallel. Top-level await and return work; console.log and the returned value are the output, so log only what you need. Example: `const dirs = (await tools.glob({ pattern: \"crates/*/Cargo.toml\" })).split(\"\\n\").filter(Boolean).map(p => p.replace(\"/Cargo.toml\", \"\")); const hits = await Promise.all(dirs.map(directory => tools.grep({ pattern: \"TODO\", directory }))); return dirs.map((d, i) => [d, hits[i].split(\"\\n\").filter(l => l.includes(\"TODO\")).length]);` Use grep to search many files in one call rather than reading each file. Globals are tools, console, sleep(ms) and args: no fetch, file system or process access outside tools. A script cannot call script, ask_user, plan, update_goal or team. It may make at most 200 tool calls, and it stops after 270 s, which keeps the prompt cache warm: leave long waits and builds to shell with background=true and wait=true. Reuse: save_as stores a script that ran without error in .agents/scripts/ (or your personal scripts folder outside a project); list shows saved scripts; run one again with name or path plus args. A saved script may start with `// @description ...` and `// @arg name ...` lines.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1603,7 +1603,7 @@
         "type": "function",
         "function": {
           "name": "shell",
-          "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. For files, use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits: their output is exact and costs less context. Environment: <ENV>",
+          "description": "Run a command through the user's POSIX shell; supports &&, ||, pipes, variables, and subshells. Returns stdout and stderr combined. stdin is /dev/null, so use non-interactive flags (--no-pager, -y, -q) and never start pagers or prompts. Foreground calls wait at most 270s; use background=true for long-lived processes and anything slower: its output goes to a log and a message tells you when it exits, so do not poll with sleep. Only wait=true wakes you after your turn ends: use it to wait for anything to finish, even what you did not start (`while kill -0 PID; do sleep 5; done`, `until test -f out.json; do sleep 30; done`); never schedule a check instead. For files, use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits: their output is exact and costs less context. Environment: <ENV>",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1635,7 +1635,7 @@
               },
               "wait": {
                 "default": false,
-                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
+                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
                 "type": "boolean"
               },
               "secrets": {

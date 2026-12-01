@@ -688,11 +688,7 @@ impl TaskScheduler {
         // AgentSession: sharing the workspace's sessionless one let a second
         // run rebind it while the first was still running.
         let fresh = task.session_id.is_none();
-        let resolved_sid: Option<String> = match task.session_id.as_deref() {
-            None => Some(uuid::Uuid::now_v7().to_string()),
-            Some("auto") => Some(uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, format!("scheduler:{}", task.name).as_bytes()).to_string()),
-            Some(s) => Some(s.to_string()),
-        };
+        let resolved_sid: Option<String> = Some(task_session(task).unwrap_or_else(|| uuid::Uuid::now_v7().to_string()));
         let mut dispatch_attempted = false;
         let res: Result<FireOutcome, String> = async {
             if task.workspace.is_empty() {
@@ -848,13 +844,34 @@ fn py_fromisoformat(s: &str) -> Result<(chrono::NaiveDateTime, Option<i32>), Str
 
 pub struct ScheduleTaskTool;
 
+/// The IANA timezone this machine runs in, or UTC. A task the agent creates
+/// without a timezone runs on it, so "at 8" means the user's 8.
+fn local_timezone() -> String {
+    timezone_or_utc(iana_time_zone::get_timezone().ok())
+}
+
+/// `detected` when the scheduler can read it, else UTC.
+fn timezone_or_utc(detected: Option<String>) -> String {
+    detected.filter(|tz| cron::parse_tz(tz).is_some()).unwrap_or_else(|| "UTC".to_string())
+}
+
+/// The session a task's runs land in: `None` for a fresh one each run.
+fn task_session(task: &ScheduledTask) -> Option<String> {
+    let auto = || uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, format!("scheduler:{}", task.name).as_bytes()).to_string();
+    task.session_id.as_deref().map(|s| if s == "auto" { auto() } else { s.to_string() })
+}
+
+/// The chat session that made this tool call, if any.
+fn caller_session(ctx: &ToolContext) -> Option<String> {
+    ctx.metadata.lock().unwrap().get("session_id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from)
+}
+
 /// `session_id='current'` → the calling chat session.
 fn resolve_current_session(ctx: &ToolContext, session_id: Option<String>) -> Result<Option<String>, String> {
     if session_id.as_deref() != Some("current") {
         return Ok(session_id);
     }
-    let cur = ctx.metadata.lock().unwrap().get("session_id").and_then(|v| v.as_str()).map(String::from).filter(|s| !s.is_empty());
-    cur.map(Some).ok_or_else(|| "Error: session_id='current' is unavailable outside an active chat session.".to_string())
+    caller_session(ctx).map(Some).ok_or_else(|| "Error: session_id='current' is unavailable outside an active chat session.".to_string())
 }
 
 /// Parse an ISO-8601 `at_datetime`; naive values are read in `timezone`.
@@ -1115,14 +1132,27 @@ impl Tool for ScheduleTaskTool {
                     format!("Task '{}' deleted.", existing.name)
                 }
                 _ => {
-                    s.trigger(&slug).await.map_err(exec)?;
-                    format!("Task '{}' triggered immediately.", existing.name)
+                    let session = task_session(&existing);
+                    if session.is_some() && session == caller_session(ctx) {
+                        // The run would land in this session while this turn
+                        // holds it, and be skipped: start nothing, say so.
+                        let next = py_str_dt(&existing.next_fire_at).unwrap_or_else(|| "none".into());
+                        let name = &existing.name;
+                        format!("Task '{name}' not run now: it runs in this session, which is busy with your turn, so its next run is at {next}. Do this iteration yourself now.")
+                    } else {
+                        s.trigger(&slug).await.map_err(exec)?;
+                        if session.is_none() {
+                            format!("Task '{}' triggered immediately.", existing.name)
+                        } else {
+                            format!("Task '{}' triggered: it runs now unless its session is busy, which moves it to its next run.", existing.name)
+                        }
+                    }
                 }
             };
             return Ok(ToolOutput::text(text));
         }
         // ── create ──
-        let timezone = timezone_arg.unwrap_or_else(|| "UTC".to_string());
+        let timezone = timezone_arg.unwrap_or_else(local_timezone);
         let session_id = match resolve_current_session(ctx, session_id) {
             Ok(s) => s,
             Err(msg) => return Ok(ToolOutput::text(msg)),
@@ -1162,6 +1192,7 @@ impl Tool for ScheduleTaskTool {
             created.schedule_type,
             py_str_dt(&created.next_fire_at).unwrap_or_else(|| "None".into())
         );
+        out.push_str(&format!("  timezone    : {}\n", created.timezone));
         if let Some(m) = created.max_runs.filter(|m| *m != 0) {
             out.push_str(&format!("  max runs    : {m}\n"));
         }

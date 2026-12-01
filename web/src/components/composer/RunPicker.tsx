@@ -51,6 +51,17 @@ interface ModelRow {
   group: string | null
 }
 
+/** Consecutive rows under one heading, with the index of the first: a provider's models, or a run of ranked results (``group`` null). */
+function groupRuns(rows: ModelRow[]): { group: string | null; start: number; items: ModelRow[] }[] {
+  const runs: { group: string | null; start: number; items: ModelRow[] }[] = []
+  rows.forEach((row, index) => {
+    const last = runs.at(-1)
+    if (last && last.group === row.group) last.items.push(row)
+    else runs.push({ group: row.group, start: index, items: [row] })
+  })
+  return runs
+}
+
 function rowsFor(settings: RunSettings, query: string): ModelRow[] {
   const ids = settings.models.map((m) => m.id)
   // A saved model the registry no longer lists still shows, so the list
@@ -359,17 +370,17 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
           <p className="px-2 py-3 text-xs text-(--color-text-muted)" role="status">Loading models…</p>
         ) : rows.length === 0 ? (
           <p className="px-2 py-3 text-xs text-(--color-text-muted)">No model matches "{query}".</p>
-        ) : rows.map((row, index) => {
-          const header = row.group !== null && (index === 0 || rows[index - 1].group !== row.group)
-          const { provider, model } = splitModelId(row.id)
-          const selected = row.id === settings.model
-          // Under a provider's heading the row is just the model; elsewhere
-          // (ranked search results) the provider's name trails it.
-          const nameProvider = provider !== '' && row.group === null
-          return (
-            <div key={`${row.group}:${row.id}`}>
-              {header && <div className="px-2 pb-0.5 pt-2 text-meta font-medium text-(--color-text-muted) select-none first:pt-1">{providerLabel(row.group!)}</div>}
+        ) : groupRuns(rows).map(({ group, start, items }) => {
+          const options = items.map((row, offset) => {
+            const index = start + offset
+            const { provider, model } = splitModelId(row.id)
+            const selected = row.id === settings.model
+            // Under a provider's heading the row is just the model; elsewhere
+            // (ranked search results) the provider's name trails it.
+            const nameProvider = provider !== '' && row.group === null
+            return (
               <button
+                key={`${row.group}:${row.id}`}
                 type="button"
                 role="option"
                 id={`run-picker-model-${index}`}
@@ -394,6 +405,16 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
                 {/* A model with levels or accounts opens a page of its own. */}
                 <ChevronRight size={13} aria-hidden="true" data-opens-page={hasPage(row.id) ? '' : undefined} className={cn('shrink-0 text-(--color-text-muted)', !hasPage(row.id) && 'opacity-0')} />
               </button>
+            )
+          })
+          // A provider's models form a group named after it, so a screen
+          // reader tells two same-named models apart; ranked search results
+          // name the provider in each row instead.
+          if (group === null) return options
+          return (
+            <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)}>
+              <div aria-hidden="true" className="px-2 pb-0.5 pt-2 text-meta font-medium text-(--color-text-muted) select-none first:pt-1">{providerLabel(group)}</div>
+              {options}
             </div>
           )
         })}

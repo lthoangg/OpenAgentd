@@ -3,7 +3,7 @@
 use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
-use appv3_agent::scheduler::{scheduler, SchedulerError, TaskCreate, TaskUpdate};
+use appv3_agent::scheduler::{local_timezone, scheduler, SchedulerError, TaskCreate, TaskUpdate};
 use appv3_db::api::scheduled_task_response;
 use axum::extract::Path as AxPath;
 use axum::response::Response;
@@ -85,31 +85,38 @@ fn sched_err(e: SchedulerError, name: Option<&str>) -> ApiError {
 
 async fn create(raw: Bytes) -> ApiResult<Response> {
     let b = body_value(&raw)?;
+    let body = create_body(&b)?;
+    let name = body.name.clone();
+    let saved = scheduler().create(body).await.map_err(|e| sched_err(e, Some(&name)))?;
+    Ok(json_code(201, scheduled_task_response(&saved)))
+}
+
+/// A validated `TaskCreate` from a create request's JSON body.
+fn create_body(b: &Value) -> ApiResult<TaskCreate> {
     let mut errs = vec![];
-    let name = req_string(&b, "name", &mut errs);
-    let workspace = req_string(&b, "workspace", &mut errs);
-    let schedule_type = req_string(&b, "schedule_type", &mut errs);
-    let prompt = req_string(&b, "prompt", &mut errs);
+    let name = req_string(b, "name", &mut errs);
+    let workspace = req_string(b, "workspace", &mut errs);
+    let schedule_type = req_string(b, "schedule_type", &mut errs);
+    let prompt = req_string(b, "prompt", &mut errs);
     if !errs.is_empty() {
         return Err(ApiError::validation(errs));
     }
     let mut body = TaskCreate {
-        name: name.clone(),
-        slug: opt_str_field(&b, "slug")?,
+        name,
+        slug: opt_str_field(b, "slug")?,
         workspace,
         schedule_type,
-        at_datetime: opt_dt(&b, "at_datetime")?,
-        every_seconds: opt_int_field(&b, "every_seconds")?,
-        cron_expression: opt_str_field(&b, "cron_expression")?,
-        timezone: opt_str_field(&b, "timezone")?.unwrap_or_else(|| "UTC".into()),
+        at_datetime: opt_dt(b, "at_datetime")?,
+        every_seconds: opt_int_field(b, "every_seconds")?,
+        cron_expression: opt_str_field(b, "cron_expression")?,
+        timezone: opt_str_field(b, "timezone")?.unwrap_or_else(local_timezone),
         prompt,
-        session_id: opt_str_field(&b, "session_id")?,
-        max_runs: opt_int_field(&b, "max_runs")?,
-        enabled: opt_bool_field(&b, "enabled")?.unwrap_or(true),
+        session_id: opt_str_field(b, "session_id")?,
+        max_runs: opt_int_field(b, "max_runs")?,
+        enabled: opt_bool_field(b, "enabled")?.unwrap_or(true),
     };
-    body.validate().map_err(|e| errs_to_api(e, &b))?;
-    let saved = scheduler().create(body).await.map_err(|e| sched_err(e, Some(&name)))?;
-    Ok(json_code(201, scheduled_task_response(&saved)))
+    body.validate().map_err(|e| errs_to_api(e, b))?;
+    Ok(body)
 }
 
 async fn list() -> ApiResult<Response> {
@@ -166,4 +173,27 @@ async fn trigger(AxPath(slug): AxPath<String>) -> ApiResult<Response> {
     scheduler().get_task(&slug).await?.ok_or_else(nf)?;
     scheduler().trigger(&slug).await?;
     Ok(json_code(202, json!({"status": "dispatched"})))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(extra: Value) -> Value {
+        let mut b = json!({"name": "Blog digest", "workspace": "/repo", "schedule_type": "cron", "cron_expression": "0 8,18 * * *", "prompt": "Research news, write a post"});
+        b.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        b
+    }
+
+    #[test]
+    fn a_task_created_without_a_timezone_uses_the_machines() {
+        let Ok(task) = create_body(&body(json!({}))) else { panic!("valid body rejected") };
+        assert_eq!(task.timezone, appv3_agent::scheduler::local_timezone());
+    }
+
+    #[test]
+    fn a_task_created_with_a_timezone_keeps_it() {
+        let Ok(task) = create_body(&body(json!({"timezone": "America/New_York"}))) else { panic!("valid body rejected") };
+        assert_eq!(task.timezone, "America/New_York");
+    }
 }

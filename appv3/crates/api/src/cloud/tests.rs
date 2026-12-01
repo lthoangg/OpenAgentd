@@ -1,5 +1,16 @@
 use super::*;
 
+/// The presence client reports `appv3_core::VERSION` to the cloud, which
+/// drops anything but `MAJOR.MINOR.PATCH[-pre]` of at most 32 characters.
+#[test]
+fn the_product_version_is_one_the_cloud_stores() {
+    let v = appv3_core::VERSION;
+    let core = v.split_once('-').map_or(v, |(c, _)| c);
+    let parts: Vec<&str> = core.split('.').collect();
+    assert!(v.len() <= 32 && !v.contains('+'), "{v}");
+    assert!(parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())), "{v}");
+}
+
 #[test]
 fn the_backoff_starts_over_only_after_presence_stayed_up_a_minute() {
     assert_eq!(attempt_after(4, None), 4, "never opened");

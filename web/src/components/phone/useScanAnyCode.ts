@@ -13,6 +13,7 @@
 import { useState } from 'react'
 
 import type { AppBackendPrefill } from '@/components/AppBackendPanel'
+import { useCantAddMessage } from '@/components/phone/useCantAddMessage'
 import { CANT_ADD_DEVICES } from '@/components/settings/pages/remote-copy'
 import { INVITE_PREFIX } from '@/components/settings/pages/join-with-link'
 import { pickReachableUrl } from '@/hooks/useConnectLink'
@@ -45,6 +46,7 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
   const [error, setError] = useState<string | null>(null)
   const status = usePhoneCloudStatus().data
   const join = usePhoneJoinInvite()
+  const cantAdd = useCantAddMessage()
 
   const scan = async () => {
     setError(null)
@@ -86,5 +88,6 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
     onConnect({ baseUrl: await pickReachableUrl(link.urls), accessKey: link.key })
   }
 
-  return { scan, scanning, error, clearError: () => setError(null) }
+  // "Can't add devices" names who can once the account's list is in.
+  return { scan, scanning, error: error === CANT_ADD_DEVICES ? cantAdd : error, clearError: () => setError(null) }
 }

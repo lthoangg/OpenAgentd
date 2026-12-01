@@ -194,7 +194,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
         <p className="font-mono text-sm text-(--color-text)" data-testid="invite-candidate">
           {deviceLabel({ kind: candidate.kind, fingerprint: candidate.fingerprint })}
         </p>
-        <p>Add it only if the new device shows the same device ID.</p>
+        <p>Add it only if the new device shows the same Device ID.</p>
       </div>
     )
     footer = (
@@ -207,7 +207,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     body = (
       <p>
         On the new device, choose <strong className="text-(--color-text)">Sign in</strong> and use the browser way.
-        It shows up here as wanting to join; tap Review and check the number on both screens.
+        It shows up here as wanting to join; choose Review and check the matching code is the same on both screens.
       </p>
     )
     footer = <Button variant="primary" onClick={close}>Done</Button>
@@ -241,6 +241,13 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
   } else {
     body = invite ? (
       <div className="space-y-3">
+        {!allowLink && (
+          // The usual way is the other direction: the new device shows a code and this phone scans it.
+          <p data-scan-first="">
+            <strong className="text-(--color-text)">Does the new device show a QR code?</strong> Close this and tap
+            Scan QR code on Computers to scan it. That is the usual way.
+          </p>
+        )}
         <div className="flex justify-center">
           <ConnectQrCode value={invite.link} size={200} label="Invitation QR code" />
         </div>
@@ -251,13 +258,13 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
           </p>
         ) : (
           <p>
-            Easier: close this, tap Scan on Computers, and scan the code the new iPhone, iPad or computer shows.
-            {' '}This code works for 10 minutes, and only while this screen is open.
+            Otherwise, scan this code from the new phone: Computers → Scan QR code.
+            {' '}It works for 10 minutes, and only while this screen is open.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
           {allowLink && <Button size="sm" onClick={() => setStep('link-warning')}>Can&apos;t scan? Use a link</Button>}
-          <Button size="sm" onClick={() => setStep('code')}>Use a 6-digit code instead</Button>
+          <Button size="sm" onClick={() => setStep('code')}>Use a matching code instead</Button>
         </div>
       </div>
     ) : (

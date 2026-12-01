@@ -1439,16 +1439,19 @@ describe("CommandPalette — loading rows", () => {
   const loadingPage = (over: Partial<NonNullable<Command["page"]>> = {}): Command[] => [
     { id: "switch", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions…", commands: [], loading: true, ...over } },
   ]
-  const loading = () => screen.queryByText("Loading…")
+  // Rows of a row's shape, named "Loading…" for screen readers (Rulebook 10).
+  const loading = () => screen.queryByRole("status", { name: "Loading…" })
 
-  it("shows a polite Loading… row, not 'Nothing here yet', on a page still loading", async () => {
+  it("shows polite placeholder rows, not 'Nothing here yet', on a page still loading", async () => {
     const user = userEvent.setup()
     const { rerender } = render(<CommandPalette commands={loadingPage()} onClose={() => {}} />)
     await user.click(screen.getByText("Switch Session…"))
 
-    const row = loading()!.closest("[role='status']")!
+    const row = loading()!
     expect(row.getAttribute("aria-live")).toBe("polite")
-    expect(row.querySelector("svg.animate-spin")).toBeTruthy()
+    expect(row.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(0)
+    expect(row.querySelector(".animate-spin")).toBeNull()
+    expect(screen.queryByText("Loading…")).toBeNull()
     expect(screen.queryByText("Nothing here yet")).toBeNull()
 
     // Once loaded and still empty, it says so.
@@ -1457,14 +1460,14 @@ describe("CommandPalette — loading rows", () => {
     expect(screen.getByText("Nothing here yet")).toBeTruthy()
   })
 
-  it("ends a page that already has rows with Loading…", async () => {
+  it("ends a page that already has rows with placeholder rows", async () => {
     const user = userEvent.setup()
     const commands = loadingPage({ commands: [{ id: "s1", label: "Fix login bug", action: () => {} }] })
     render(<CommandPalette commands={commands} onClose={() => {}} />)
     await user.click(screen.getByText("Switch Session…"))
 
     const list = screen.getByText("Fix login bug").closest("button")!.parentElement!
-    expect(list.lastElementChild?.textContent).toBe("Loading…")
+    expect(list.lastElementChild).toBe(loading())
     expect(screen.queryByText("Nothing here yet")).toBeNull()
   })
 
@@ -1511,7 +1514,7 @@ describe("CommandPalette — loading rows", () => {
         initialQuery="app"
       />,
     )
-    for (const name of ["Sessions", "Files"]) expect(within(screen.getByRole("group", { name })).getByText("Loading…")).toBeTruthy()
+    for (const name of ["Sessions", "Files"]) expect(within(screen.getByRole("group", { name })).getByRole("status", { name: "Loading…" })).toBeTruthy()
     expect(screen.queryByRole("group", { name: "Commands" })).toBeNull()
     expect(screen.queryByText(/No results match/)).toBeNull()
   })

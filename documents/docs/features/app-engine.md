@@ -20,7 +20,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   desktop, mobile and local dev UIs are unaffected; `OPENAGENTD_CORS_ORIGINS` adds
   origins and `["*"]` restores the open default. The desktop token and access
   key are removed from the environment of every process the agent starts
-  (shell, terminal, git, MCP, plugins). The desktop app restarts a crashed
+  (shell, terminal, git, MCP, plugins). Pages on other ports of this machine
+  (workspace previews, any local dev server) count as other websites too, and
+  only the page itself can write a preview's console `[v3.65.0]`. The desktop
+  app restarts a crashed
   bundled backend (up to 3 times in 10 minutes) and reconnects open windows.
   Stopping the server with open streams exits at once instead of after 5 s.
   An internal crash in one turn ends that turn with an error instead of leaving

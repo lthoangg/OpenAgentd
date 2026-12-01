@@ -1,31 +1,32 @@
 /**
- * Settings → Remote control on the phone. The account belongs to the phone
+ * Remote control on the phone. The account belongs to the phone
  * itself and is driven by the app shell's commands (`api/phone-cloud.ts`),
  * not by a server's `/api/cloud`. A guest sees the QR code their other
  * phone scans (`NewDeviceSignIn`), with Sign in with Google and the
- * recovery code as links under it; nothing here blocks or nags. The same
- * content serves Settings, the sheet the Computers screen opens
- * (`AccountSheet`), which has no router around it, and a new device's
- * first screen.
+ * recovery code as links under it; nothing here blocks or nags. It is
+ * shown in one place, the sheet the Computers screen opens (`AccountSheet`),
+ * which Settings → Devices opens too, and on a new device's first screen.
  *
  * Signed in: one list of the account's devices (`DeviceRows`), this phone
- * first with Sign out; key and role are under each device's Details.
+ * first with Sign out; key and role are under each device's Details. The
+ * only device that can add devices is asked to let another one first
+ * (`SignOutDialog`).
  */
 import { useState, type ReactNode } from 'react'
 
 import { deviceLabel, isServer, pendingLabel, phoneCloudRenameDevice, type PendingRow } from '@/api/phone-cloud'
-import { DeviceRows, onlyApproverIsMe, type ListedDevice } from '@/components/account/DeviceRows'
+import { DeviceRows, type ListedDevice } from '@/components/account/DeviceRows'
 import { RecoveredNote } from '@/components/account/RecoverWithCode'
 import { RecoveryStep } from '@/components/account/RecoveryStep'
+import { SignOutDialog } from '@/components/account/SignOutDialog'
 import { AddDeviceSheet } from '@/components/phone/AddDeviceSheet'
 import { ApprovalSheet } from '@/components/phone/ApprovalSheet'
-import { SettingsPage } from '@/components/settings/SettingsPage'
 import {
   Body,
   ClosingCopy,
   FEATURE_NAME,
-  GUEST_DESCRIPTION,
   groupCode,
+  JOINING_COPY,
   SigningInCopy,
   UnavailableCopy,
 } from '@/components/settings/pages/remote-copy'
@@ -34,11 +35,10 @@ import { isNewDeviceStep, NewDeviceSignIn } from '@/components/phone/NewDeviceSi
 import { thisDeviceName } from '@/lib/device-words'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { useAppStatusWithNames } from '@/lib/account-computers'
-import { renameAccountComputer, renameAccountDevice } from '@/lib/computer-rename'
+import { renameAccountComputer, renameAccountDevice, renameHintFor } from '@/lib/computer-rename'
 import { openExternalUrl } from '@/lib/open-external'
 import {
   usePhoneCancel,
@@ -84,7 +84,7 @@ function DevicesSection({ signer, recovered = false, onAdd, onSignOut, busy }: {
         removeEffect="It stops reaching your computers through your account."
         onMakeApprover={signer ? (deviceId) => promote.mutateAsync(deviceId) : undefined}
         rename={rename}
-        renameHint={(device) => (rename(device) ? undefined : device.name !== undefined ? 'Only a device that can add devices can rename it.' : device.server ? 'Open this computer to rename it.' : undefined)}
+        renameHint={(device) => (rename(device) ? undefined : renameHintFor(device))}
         uploadName={(deviceId, name) => phoneCloudRenameDevice(deviceId, name)}
         onSignOut={onSignOut}
         signOutDisabled={busy}
@@ -121,6 +121,8 @@ export function PhoneAccountContent() {
   const recover = usePhoneRecover()
   const recoveredAck = usePhoneRecoveredAck()
   const devicesQ = usePhoneCloudDevices(status?.state === 'connected')
+  const promote = usePhoneMakeApprover()
+  const app = useAppStatusWithNames()
   const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   const [reviewing, setReviewing] = useState<PendingRow | null>(null)
   const [adding, setAdding] = useState(false)
@@ -128,9 +130,6 @@ export function PhoneAccountContent() {
 
   const busy = cancel.isPending || signOut.isPending || recover.isPending
   const failure = cancel.error ?? signOut.error ?? recover.error ?? statusQ.error
-  // The only approver: signing out would leave nobody who can add devices.
-  // Devices that left are not listed, so they do not count.
-  const onlySigner = status?.state === 'connected' && status.signer && onlyApproverIsMe(devicesQ.data)
 
   const signOutButton = <Button size="sm" disabled={busy} onClick={() => setConfirmingSignOut(true)}>Sign out</Button>
   const cancelButton = <Button size="sm" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button>
@@ -200,10 +199,10 @@ export function PhoneAccountContent() {
       content = (
         <PanelSection title="Joining">
           <Body>
-            <p>On a phone that can add devices, open OpenAgentd and tap Review. Add {thisOne} there.</p>
+            <p>{JOINING_COPY(thisOne)}</p>
             {status.code && (
               <p>
-                It shows the same number:{' '}
+                It shows the same matching code:{' '}
                 <strong className="font-mono text-(--color-text)">{groupCode(status.code)}</strong>
               </p>
             )}
@@ -256,35 +255,15 @@ export function PhoneAccountContent() {
       {content}
       {reviewing && <ApprovalSheet row={reviewing} onClose={() => setReviewing(null)} />}
       {adding && <AddDeviceSheet onClose={() => setAdding(false)} />}
-      <ConfirmDialog
+      <SignOutDialog
         open={confirmingSignOut}
         onOpenChange={setConfirmingSignOut}
-        title="Sign out of your account?"
-        description={
-          <>
-            This device stops being reachable through your account. Local sessions and settings stay.
-            {onlySigner && (
-              <span className="mt-2 block">
-                This phone is the only device that can add devices. Let another one add devices first, or keep your recovery code.
-              </span>
-            )}
-          </>
-        }
-        confirmLabel="Sign out"
-        onConfirm={() => signOut.mutateAsync().catch(() => undefined)}
+        devices={status?.state === 'connected' ? devicesQ.data?.map((device) => ({ ...device, server: isServer(device), client: device.client ?? !isServer(device) })) : undefined}
+        names={app?.computer_names}
+        self={self === 'phone' ? 'phone' : self}
+        onMakeApprover={(deviceId) => promote.mutateAsync(deviceId)}
+        onSignOut={() => signOut.mutateAsync()}
       />
     </div>
-  )
-}
-
-export function PhoneRemoteSettingsPage() {
-  const status = usePhoneCloudStatus().data
-  return (
-    <SettingsPage
-      title={FEATURE_NAME}
-      description={status && status.state !== 'guest' ? 'Optional: use your computers from your phone anywhere.' : GUEST_DESCRIPTION}
-    >
-      <PhoneAccountContent />
-    </SettingsPage>
   )
 }

@@ -66,7 +66,9 @@ describe('searchSettings', () => {
     expect(firstSection('providers')).toMatchObject({ section: 'models', label: 'Models' })
     expect(firstSection('denied')).toMatchObject({ section: 'blocked_files', label: 'Blocked files' })
     expect(firstSection('denied paths')).toMatchObject({ section: 'blocked_files', label: 'Blocked files' })
-    expect(firstSection('server')).toMatchObject({ section: 'switch_computer', label: 'Switch computer' })
+    expect(firstSection('server')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
+    expect(firstSection('switch computer')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
+    expect(firstSection('remote control')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
     expect(firstSection('about openagentd')).toMatchObject({ section: 'about', label: 'About' })
   })
 
@@ -97,7 +99,7 @@ describe('searchSettings', () => {
 
   it('lists matching sections first, then settings whose name starts with the query', () => {
     const hits = searchSettings('server', SETTINGS_SECTIONS)
-    expect(hits[0]).toMatchObject({ kind: 'section', section: 'switch_computer', label: 'Switch computer' })
+    expect(hits[0]).toMatchObject({ kind: 'section', section: 'switch_computer', label: 'Devices' })
     const settings = searchSettings('add', SETTINGS_SECTIONS).filter((hit) => hit.kind === 'setting').map((hit) => hit.label)
     expect(settings[0]).toBe('Add a computer by address')
     expect(settings.length).toBeGreaterThan(1)

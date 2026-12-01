@@ -34,6 +34,12 @@ import type { WorkspaceMenuTarget } from './WorkspaceActionsMenu'
 import { WorkspaceGroupDots, workspaceGroupsLabel } from './WorkspaceGroupDots'
 import { WorkspaceSessionList } from './WorkspaceSessionList'
 
+/** The first load's placeholder tree: name widths of two workspaces and their sessions. */
+const SKELETON_WORKSPACES: ReadonlyArray<{ name: string; sessions: readonly string[] }> = [
+  { name: 'w-2/5', sessions: ['w-3/4', 'w-1/2', 'w-2/3'] },
+  { name: 'w-1/3', sessions: ['w-3/5', 'w-1/2'] },
+]
+
 export function WorkspaceTree({
   tree,
   onOpenWorkspace,
@@ -410,11 +416,25 @@ export function WorkspaceTree({
       })}
 
       {workspaceTreePending && (
-        // First load: placeholder rows, not "No workspaces yet".
-        <div role="status" aria-label="Loading workspaces" className="space-y-2 px-3 py-2" data-sidebar-tree-loading="">
-          <Skeleton className="h-3 w-3/5" />
-          <Skeleton className="h-3 w-2/5" />
-          <Skeleton className="h-3 w-1/2" />
+        // First load: what the tree will be (a workspace's row, its sessions
+        // under the guide), not "No workspaces yet" or loose bars.
+        <div role="status" aria-label="Loading workspaces" className="oa-fade-in-late" data-sidebar-tree-loading="">
+          {SKELETON_WORKSPACES.map(({ name, sessions }) => (
+            <div key={name} aria-hidden="true">
+              <div className="mx-1.5 flex h-(--spacing-list-row) items-center gap-1.5 pl-1.5">
+                <Skeleton className="size-3 shrink-0" />
+                <Skeleton className={`h-3 ${name}`} />
+              </div>
+              <div className="mr-1.5 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
+                {sessions.map((width) => (
+                  <div key={width} className="flex h-(--spacing-list-row) items-center gap-1.5 px-1.5">
+                    <span className="flex size-3 shrink-0 items-center justify-center"><Skeleton className="size-1.5 rounded-full" /></span>
+                    <Skeleton className={`h-2.5 ${width}`} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

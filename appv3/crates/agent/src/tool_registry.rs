@@ -14,8 +14,9 @@ use std::sync::{Arc, Weak};
 
 /// Who gets a tool.
 pub enum Offer {
-    /// Every lead agent, ahead of the tools its file lists.
-    Base(fn() -> ToolRef),
+    /// Every lead agent, ahead of the tools its file lists; a member agent
+    /// only when `member` is set and its file lists it.
+    Base { make: fn() -> ToolRef, member: bool },
     /// Every agent, lead and member: like `Base` for a lead, and added to
     /// a member's listed tools. An agent file cannot remove it.
     Always(fn() -> ToolRef),
@@ -68,9 +69,13 @@ fn some(t: impl Tool + 'static) -> Option<ToolRef> {
 }
 
 pub static TOOLS: &[ToolEntry] = &[
-    ToolEntry { name: "skill", plan_mode: true, offer: Offer::Base(|| Arc::new(crate::skills::SkillTool)) },
-    ToolEntry { name: "todo", plan_mode: false, offer: Offer::Base(|| Arc::new(appv3_tools::todo::TodoTool)) },
-    ToolEntry { name: "schedule", plan_mode: false, offer: Offer::Base(|| Arc::new(crate::scheduler::ScheduleTaskTool)) },
+    // Every member loads skills too: a delegated task follows the same
+    // procedures (testing, review, release) the lead would.
+    ToolEntry { name: "skill", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
+    // A member that runs long multi-step jobs can list it; its todos are
+    // kept in its own session.
+    ToolEntry { name: "todo", plan_mode: false, offer: Offer::Base { make: || Arc::new(appv3_tools::todo::TodoTool), member: true } },
+    ToolEntry { name: "schedule", plan_mode: false, offer: Offer::Base { make: || Arc::new(crate::scheduler::ScheduleTaskTool), member: false } },
     // Plan mode checks each nested call the script makes, like a direct one.
     ToolEntry { name: "script", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
     ToolEntry { name: "read", plan_mode: true, offer: Offer::Listed { make: || Arc::new(appv3_tools::read::ReadTool), member: true } },
@@ -150,7 +155,7 @@ fn entry(name: &str) -> Option<&'static ToolEntry> {
 
 /// The tools every lead agent gets ahead of its listed ones, in order.
 pub fn base_tools() -> impl Iterator<Item = &'static str> {
-    TOOLS.iter().filter(|e| matches!(e.offer, Offer::Base(_) | Offer::Always(_))).map(|e| e.name)
+    TOOLS.iter().filter(|e| matches!(e.offer, Offer::Base { .. } | Offer::Always(_))).map(|e| e.name)
 }
 
 /// The tools every member agent gets besides the ones its file lists.
@@ -164,7 +169,7 @@ pub fn member_always_tools() -> impl Iterator<Item = ToolRef> {
 /// Base and listed tools by name (what an agent file's `tools:` can name).
 pub fn agent_tools() -> impl Iterator<Item = (&'static str, ToolRef)> {
     TOOLS.iter().filter_map(|e| match e.offer {
-        Offer::Base(make) | Offer::Always(make) | Offer::Listed { make, .. } => Some((e.name, make())),
+        Offer::Base { make, .. } | Offer::Always(make) | Offer::Listed { make, .. } => Some((e.name, make())),
         _ => None,
     })
 }
@@ -172,9 +177,14 @@ pub fn agent_tools() -> impl Iterator<Item = (&'static str, ToolRef)> {
 /// A tool a member agent gets when its file lists `name`.
 pub fn member_tool(name: &str) -> Option<ToolRef> {
     match entry(name)?.offer {
-        Offer::Listed { make, member: true } => Some(make()),
+        Offer::Listed { make, member: true } | Offer::Base { make, member: true } => Some(make()),
         _ => None,
     }
+}
+
+/// Whether a member agent's file can list `name` to get it.
+pub fn member_can_list(name: &str) -> bool {
+    entry(name).is_some_and(|e| matches!(e.offer, Offer::Listed { member: true, .. } | Offer::Base { member: true, .. }))
 }
 
 /// A tool the runtime gives agents itself: an agent file listing it is
@@ -252,9 +262,9 @@ mod tests {
     #[test]
     fn a_member_agent_can_list_only_the_file_and_web_tools() {
         let members: Vec<&str> = TOOLS.iter().map(|e| e.name).filter(|n| member_tool(n).is_some()).collect();
-        assert_eq!(members, ["read", "grep", "glob", "patch", "shell", "web_search", "web_fetch"]);
+        assert_eq!(members, ["todo", "read", "grep", "glob", "patch", "shell", "web_search", "web_fetch"]);
         let always: Vec<String> = member_always_tools().map(|t| t.name().to_string()).collect();
-        assert_eq!(always, ["script"]);
+        assert_eq!(always, ["skill", "script"]);
     }
 
     #[test]

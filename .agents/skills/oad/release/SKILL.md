@@ -156,8 +156,8 @@ gh workflow run release-ios.yml --ref v<version> -f channel=public -f confirm=re
 - App Store Connect processes the build (10-30 min) before it is added. The first
   build of a version waits for Beta App Review before the public link offers it.
 - To ship to the App Store, submit that same tested build for review in App Store
-  Connect. After Apple approves a version its train closes: the next upload needs a
-  version bump.
+  Connect with release type `AFTER_APPROVAL` (see `oad/ios-store`). After Apple
+  approves a version its train closes: the next upload needs a version bump.
 - If the build broke only after tagging, fix it on `main` and dispatch the public run
   from that commit's tag after a patch bump. Leave the tag alone: the CLI, desktop and
   Homebrew assets are already published from it, so moving it breaks them.

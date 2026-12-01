@@ -1,0 +1,239 @@
+//! Reading a turn's stream events: the reply, what ended the run, the
+//! usage, and the files the agent edited.
+
+use crate::cli::RunOutput;
+use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
+use std::io::Write;
+
+/// Why a run ended without finishing its turn.
+#[derive(Debug, Clone, PartialEq)]
+pub enum End {
+    /// The run failed.
+    Error(String),
+    /// No model is set up.
+    NotConfigured(String),
+    /// The agent asked for something a run cannot give (a secret).
+    NeedsInput(String),
+    /// A usage limit or `--timeout`.
+    Limit(String),
+}
+
+impl End {
+    pub fn status(&self) -> &'static str {
+        match self {
+            End::Error(_) => "error",
+            End::NotConfigured(_) | End::NeedsInput(_) => "needs_input",
+            End::Limit(_) => "limit",
+        }
+    }
+
+    pub fn message(&self) -> &str {
+        match self {
+            End::Error(m) | End::NotConfigured(m) | End::NeedsInput(m) | End::Limit(m) => m,
+        }
+    }
+
+    /// The exit status: 1 error, 3 needs input, 4 limit.
+    pub fn code(&self) -> u8 {
+        match self {
+            End::Error(_) => 1,
+            End::NotConfigured(_) | End::NeedsInput(_) => 3,
+            End::Limit(_) => 4,
+        }
+    }
+}
+
+/// What to do after an event.
+#[derive(Debug, PartialEq)]
+pub enum Step {
+    Go,
+    /// Stop the turn: the run cannot go on.
+    Stop,
+    /// The turn is over.
+    Done,
+}
+
+#[derive(Default, Debug, PartialEq)]
+pub struct Usage {
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
+    pub total_tokens: i64,
+    pub cost: Option<f64>,
+}
+
+pub struct Follow {
+    pub output: RunOutput,
+    /// Names the lead agent's events carry.
+    pub lead: Vec<String>,
+    pub reply: String,
+    pub usage: Usage,
+    pub files: BTreeSet<String>,
+    pub end: Option<End>,
+    /// Any event arrived.
+    pub saw_events: bool,
+    pub saw_done: bool,
+}
+
+/// One NDJSON line; `data` is embedded as JSON (a string if it is not).
+pub fn json_line(event: &str, data: &str) -> String {
+    let data = serde_json::from_str::<Value>(data).unwrap_or_else(|_| Value::String(data.into()));
+    json!({"event": event, "data": data}).to_string()
+}
+
+/// The files a `patch` call's arguments add, change, delete or move to.
+pub fn patched_paths(arguments: &str) -> Vec<String> {
+    let Ok(Value::Object(args)) = serde_json::from_str::<Value>(arguments) else { return vec![] };
+    let Some(text) = args.get("patch_text").and_then(Value::as_str) else { return vec![] };
+    const HEADS: [&str; 4] = ["*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "];
+    text.lines().filter_map(|l| HEADS.iter().find_map(|h| l.strip_prefix(h))).map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
+}
+
+impl Follow {
+    pub fn new(output: RunOutput, lead: Vec<String>) -> Follow {
+        Follow { output, lead, reply: String::new(), usage: Usage::default(), files: BTreeSet::new(), end: None, saw_events: false, saw_done: false }
+    }
+
+    fn is_lead(&self, agent: Option<&str>) -> bool {
+        agent.is_some_and(|a| self.lead.iter().any(|l| l == a) || a == "openagentd" || a == "lead")
+    }
+
+    /// Reads one event, printing what this output prints.
+    pub fn on(&mut self, out: &mut impl Write, event: &str, data: &str) -> std::io::Result<Step> {
+        self.saw_events = true;
+        if self.output == RunOutput::Events {
+            writeln!(out, "{}", json_line(event, data))?;
+            out.flush()?;
+        }
+        let data: Map<String, Value> = match serde_json::from_str::<Value>(data) {
+            Ok(Value::Object(m)) => m,
+            _ => Default::default(),
+        };
+        let s = |k: &str| data.get(k).and_then(Value::as_str).filter(|v| !v.is_empty()).map(String::from);
+        match event {
+            "message" if self.is_lead(data.get("agent").and_then(Value::as_str)) => {
+                if let Some(t) = s("text") {
+                    if self.output == RunOutput::Text {
+                        write!(out, "{t}")?;
+                        out.flush()?;
+                    }
+                    self.reply += &t;
+                }
+            }
+            "usage" => {
+                let n = |k: &str| data.get(k).and_then(Value::as_i64).unwrap_or(0);
+                self.usage.prompt_tokens += n("prompt_tokens");
+                self.usage.completion_tokens += n("completion_tokens");
+                self.usage.total_tokens += n("total_tokens");
+                if let Some(c) = data.get("estimated_cost_usd").and_then(Value::as_f64) {
+                    self.usage.cost = Some(self.usage.cost.unwrap_or(0.0) + c);
+                }
+            }
+            "tool_start" if s("name").as_deref() == Some("patch") => {
+                self.files.extend(s("arguments").map(|a| patched_paths(&a)).unwrap_or_default());
+            }
+            "error" => {
+                let message = s("title").or_else(|| s("code")).unwrap_or_else(|| "the agent run failed".into());
+                let not_configured = s("code").is_some_and(|c| c.contains("not_configured"));
+                self.end = Some(if not_configured { End::NotConfigured(message) } else { End::Error(message) });
+            }
+            "agent_not_configured" => {
+                self.end = Some(End::NotConfigured(s("message").unwrap_or_else(|| "the agent is not configured".into())));
+            }
+            "provider_status" => {
+                if let Some(e) = super::quota_wait_error(&data) {
+                    self.end = Some(End::Limit(e));
+                    return Ok(Step::Stop);
+                }
+            }
+            // Unattended turns refuse questions; this is what is left (a
+            // request for a secret or a browser handoff, for one).
+            "question_asked" => {
+                self.end = Some(End::NeedsInput("the agent asked for input, which a non-interactive run cannot give".into()));
+                return Ok(Step::Stop);
+            }
+            "done" => {
+                self.saw_done = true;
+                return Ok(Step::Done);
+            }
+            _ => {}
+        }
+        Ok(Step::Go)
+    }
+
+    /// The `--output result` object.
+    pub fn result(&self, session_id: &str) -> Value {
+        let (status, error) = match &self.end {
+            None => ("ok", Value::Null),
+            Some(e) => (e.status(), json!(e.message())),
+        };
+        json!({
+            "session_id": session_id,
+            "status": status,
+            "reply": self.reply,
+            "error": error,
+            "usage": {
+                "prompt_tokens": self.usage.prompt_tokens,
+                "completion_tokens": self.usage.completion_tokens,
+                "total_tokens": self.usage.total_tokens,
+                "estimated_cost_usd": self.usage.cost,
+            },
+            "files_changed": self.files,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn follow(output: RunOutput) -> Follow {
+        Follow::new(output, vec!["code".into()])
+    }
+
+    #[test]
+    fn text_output_prints_only_the_lead_agents_reply() {
+        let mut f = follow(RunOutput::Text);
+        let mut out = Vec::new();
+        f.on(&mut out, "message", r#"{"agent":"code","text":"Hel"}"#).unwrap();
+        f.on(&mut out, "message", r#"{"agent":"helper","text":"side"}"#).unwrap();
+        f.on(&mut out, "message", r#"{"agent":"code","text":"lo"}"#).unwrap();
+        assert_eq!(String::from_utf8(out).unwrap(), "Hello");
+        assert_eq!(f.reply, "Hello");
+    }
+
+    #[test]
+    fn the_result_sums_usage_and_names_the_patched_files() {
+        let mut f = follow(RunOutput::Result);
+        let mut out = Vec::new();
+        let patch = json!({"patch_text": "*** Begin Patch\n*** Update File: src/a.rs\n@@\n-x\n+y\n*** Add File: b.md\n+hi\n*** End Patch"}).to_string();
+        f.on(&mut out, "tool_start", &json!({"name": "patch", "arguments": patch}).to_string()).unwrap();
+        f.on(&mut out, "usage", r#"{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15,"estimated_cost_usd":0.5}"#).unwrap();
+        f.on(&mut out, "usage", r#"{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2,"estimated_cost_usd":null}"#).unwrap();
+        f.on(&mut out, "message", r#"{"agent":"code","text":"Done."}"#).unwrap();
+        assert_eq!(f.on(&mut out, "done", "{}").unwrap(), Step::Done);
+        assert!(out.is_empty(), "result output prints nothing until the end");
+        let r = f.result("s1");
+        assert_eq!(r["status"], "ok");
+        assert_eq!(r["reply"], "Done.");
+        assert_eq!(r["usage"]["total_tokens"], 17);
+        assert_eq!(r["usage"]["estimated_cost_usd"], 0.5);
+        assert_eq!(r["files_changed"], json!(["b.md", "src/a.rs"]));
+    }
+
+    #[test]
+    fn a_request_for_input_stops_the_run_with_exit_code_3() {
+        let mut f = follow(RunOutput::Text);
+        assert_eq!(f.on(&mut Vec::new(), "question_asked", r#"{"kind":"secret"}"#).unwrap(), Step::Stop);
+        assert_eq!(f.end.as_ref().map(End::code), Some(3));
+        assert_eq!(f.result("s")["status"], "needs_input");
+    }
+
+    #[test]
+    fn events_output_prints_every_event_as_a_json_line() {
+        let mut f = follow(RunOutput::Events);
+        let mut out = Vec::new();
+        f.on(&mut out, "message", r#"{"type":"message","agent":"code","text":"hi"}"#).unwrap();
+        assert_eq!(String::from_utf8(out).unwrap(), "{\"event\":\"message\",\"data\":{\"type\":\"message\",\"agent\":\"code\",\"text\":\"hi\"}}\n");
+    }
+}

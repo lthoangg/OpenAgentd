@@ -1,8 +1,8 @@
-// size-ceiling: 931 — move ComputersList and ServerRow into files of their own
+// size-ceiling: 931 — move ServerRow into a file of its own
 /**
  * AppBackendPanel — choose which computer's OpenAgentd this app talks to.
  *
- * One panel, three hosts: Settings → Switch computer renders it as a page,
+ * One panel, three hosts: Settings → Devices renders it as a page,
  * `AppBackendDialog` wraps it for the places that need it before or outside
  * Settings (the loading screen, the footer health dot, a scanned connect
  * link), and the phone's Computers screen shows it as its list. All
@@ -44,20 +44,19 @@ import { STATUS } from '@/lib/status'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NetworkAccessCard } from '@/components/NetworkAccessCard'
-import { ComputerDetailsDialog } from '@/components/ComputerDetails'
+import { ComputerDetailsDialog } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { PanelSection } from '@/components/ui/panel-section'
-import { SectionCard } from '@/components/ui/section-card'
 import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/settings/tokens'
+import { ComputersList, ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { useLongPress } from '@/hooks/use-long-press'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { mediumHapticFeedback } from '@/lib/haptics'
 import { checkServerAuth, pingServer } from '@/lib/server-probe'
 import { cn } from '@/lib/utils'
-import { NAME_NEEDS_UPDATE, renameComputerInUse, serverInUseKeepsName } from '@/lib/computer-rename'
+import { NAME_NEEDS_UPDATE, RENAME_ON_ITSELF, renameComputerInUse, serverInUseKeepsName } from '@/lib/computer-rename'
 
 import { apiBaseUrl, setApiBaseUrl } from '@/api/base-url'
 import { getStoredAccessKey, setStoredAccessKey } from '@/api/auth'
@@ -87,9 +86,6 @@ import {
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { ServerForm } from '@/components/ServerForm'
 import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/server-form-state'
-
-/** Where Rename would be, for a computer the app is not on. */
-const RENAME_ON_ITSELF = 'Switch to this computer to rename it.'
 
 const DEFAULT_SERVERS: SavedAppServer[] = [{ base_url: 'http://127.0.0.1:4082', name: 'Local server' }]
 
@@ -144,7 +140,7 @@ interface AppBackendPanelProps {
   /** Fill the form and test it; the user still confirms with Connect. */
   prefill?: AppBackendPrefill | null
   /**
-   * Include desktop network access. The dialog does; Settings → Switch computer shows
+   * Include desktop network access. The dialog does; Settings → Devices shows
    * its own "Access from other devices" card.
    */
   showNetworkAccess?: boolean
@@ -324,7 +320,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
     } else if (outcome.kind === 'scanned') {
       const link = parseConnectLink(outcome.text)
       if (!link) {
-        setListError('That QR code is not an OpenAgentd connect code. Scan the one under Network access on your computer.')
+        setListError('That QR code is not an OpenAgentd connect code. Scan the one under Local network on your computer (Settings → Devices).')
         return
       }
       const url = await pickReachableUrl(link.urls)
@@ -560,6 +556,9 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
 
       {/* One list: this computer, the account's, then the ones added by address. */}
       <ComputersList untitled={untitled} touch={touch}>
+        {/* Until the shell answers: rows shaped like the list (Rulebook 10),
+            which then lands in one go instead of a group at a time. */}
+        {!loaded ? <ServerRowsSkeleton /> : null}
         {loaded && status?.supports_bundled !== false ? (
           <ServerRow
             health={status?.sidecar_running ? 'online' : undefined}
@@ -610,7 +609,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
           </ServerRow>
         ) : null}
         {unlistedUrl ? <ServerUpdateOnRow /> : null}
-        {accountRows}
+        {loaded ? accountRows : null}
         {servers.map((server) => {
           const normalizedServerUrl = normalizeServerBaseUrl(server.base_url)
           const active = onExternal && normalizeServerBaseUrl(currentUrl) === normalizedServerUrl
@@ -776,26 +775,6 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
 
       {showNetworkAccess && isDesktopShell() && status?.supports_bundled !== false ? <NetworkAccessCard /> : null}
     </div>
-  )
-}
-
-/** The list's card, under its "Computers" heading unless the host already shows one. */
-function ComputersList({ untitled, touch, children }: { untitled: boolean; touch: boolean; children: ReactNode }) {
-  if (untitled) {
-    return (
-      <SectionCard>
-        <div className="divide-y divide-(--color-border-subtle)">{children}</div>
-      </SectionCard>
-    )
-  }
-  return (
-    <PanelSection
-      title="Computers"
-      description={touch ? 'Tap a computer to use it.' : 'Where your agents run. Use switches this app to another one.'}
-      flush
-    >
-      {children}
-    </PanelSection>
   )
 }
 

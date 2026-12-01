@@ -29,6 +29,14 @@ mod history;
 mod sessions;
 mod workspaces;
 
+/// Deletes a session with everything it left (rows, uploads, snapshots,
+/// subagents, background commands), as `DELETE /sessions/{id}` does;
+/// `false` when there is no such session. `agentd run --ephemeral` uses it
+/// when it runs the agent in its own process.
+pub async fn delete_session(pool: &DbPool, session_id: &str) -> anyhow::Result<bool> {
+    sessions::delete_session(pool, session_id).await.map_err(|e| anyhow::anyhow!("{e:?}"))
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/chat", post(agent_chat))
@@ -126,6 +134,9 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     // v3 addition: "Queue until done". Only matters when the message queues;
     // an idle agent runs it at once, which is what waiting would have done.
     let hold_until_turn_end = form_bool(&form, "hold_until_turn_end", &mut errs);
+    // v3 addition: `agentd run` sends its prompt here when a server runs.
+    // Nobody can answer that turn, so it runs unattended.
+    let one_shot_run = form_bool(&form, "one_shot_run", &mut errs);
     let workspace = form.opt("workspace");
     if workspace.is_none() {
         errs.insert(0, verr("missing", &loc(&["body", "workspace"]), "Field required", Value::Null));
@@ -323,7 +334,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         service_tier: fast_mode.then(|| "fast".to_string()),
         mentions,
         origin: "user".into(),
-        extra: None,
+        extra: one_shot_run.then(|| serde_json::Map::from_iter([(appv3_agent::agent::ONE_SHOT_RUN_EXTRA.to_string(), json!(true))])),
     };
     let sent = appv3_agent::service::dispatch_user_message(&agent, d).await;
     match sent {

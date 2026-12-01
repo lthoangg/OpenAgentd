@@ -135,6 +135,76 @@ async fn schedule_tool_create_and_update() {
     assert!(out.contains("next=2099-06-01 09:00:00"), "{out}");
 }
 
+/// A task created without a timezone runs on this machine's clock, so
+/// "twice a day at 8 and 20" means the user's 8 and 20, not UTC's. A zone
+/// the scheduler cannot read falls back to UTC.
+#[test]
+fn a_new_task_defaults_to_the_machines_timezone() {
+    assert_eq!(timezone_or_utc(Some("Asia/Ho_Chi_Minh".into())), "Asia/Ho_Chi_Minh");
+    assert_eq!(timezone_or_utc(Some("Not/AZone".into())), "UTC");
+    assert_eq!(timezone_or_utc(None), "UTC");
+}
+
+/// The create reply names the timezone the task runs in, so the model can
+/// tell the user when it will run.
+#[tokio::test]
+async fn creating_a_task_reports_its_timezone() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    init(appv3_db::create_pool(dir.join("t.db")).await.unwrap());
+    let ctx = ToolContext {
+        session_id: None,
+        agent_name: "code".into(),
+        tool_call_id: "c1".into(),
+        denied: std::sync::Arc::new(appv3_tools::DeniedPaths::with(&dir, None, Some(vec![]), Some(vec![]))),
+        workspace: Some(dir.to_string_lossy().to_string()),
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    let args = serde_json::json!({
+        "action": "create", "name": "news-blog", "schedule_type": "cron",
+        "cron_expression": "0 8,20 * * *", "prompt": "Write today's post.", "enabled": false
+    });
+    let Ok(ToolOutput::Text(out)) = ScheduleTaskTool.run(&ctx, args).await else { panic!("create failed") };
+    assert!(out.contains(&format!("timezone    : {}", local_timezone())), "{out}");
+    assert_eq!(scheduler().get_task("news-blog").await.unwrap().unwrap().timezone, local_timezone());
+}
+
+/// `trigger` from the session the task runs in, during the agent's own turn:
+/// that session is busy, so the run would be skipped. The tool used to reply
+/// "triggered immediately" anyway; it now says so and starts nothing.
+#[tokio::test(flavor = "current_thread")]
+async fn trigger_from_the_tasks_own_busy_session_says_it_will_not_run_now() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    init(appv3_db::create_pool(dir.join("t.db")).await.unwrap());
+    let metadata: serde_json::Map<String, Value> = serde_json::json!({"session_id": "019f0000-0000-7000-8000-00000000abcd"}).as_object().unwrap().clone();
+    let ctx = ToolContext {
+        session_id: None,
+        agent_name: "code".into(),
+        tool_call_id: "c1".into(),
+        denied: std::sync::Arc::new(appv3_tools::DeniedPaths::with(&dir, None, Some(vec![]), Some(vec![]))),
+        workspace: Some(dir.to_string_lossy().to_string()),
+        output: None,
+        metadata: std::sync::Arc::new(std::sync::Mutex::new(metadata)),
+        messages: None,
+    };
+    let create = serde_json::json!({
+        "action": "create", "name": "watch-loop", "schedule_type": "every", "every_seconds": 600,
+        "session_id": "current", "max_runs": 3, "prompt": "check"
+    });
+    let Ok(ToolOutput::Text(out)) = ScheduleTaskTool.run(&ctx, create).await else { panic!("create failed") };
+    assert!(out.starts_with("Scheduled task created."), "{out}");
+
+    let Ok(ToolOutput::Text(out)) = ScheduleTaskTool.run(&ctx, serde_json::json!({"action": "trigger", "slug": "watch-loop"})).await else { panic!("trigger failed") };
+
+    assert!(!out.contains("triggered immediately"), "{out}");
+    assert!(out.contains("busy with your turn") && out.contains("next run"), "{out}");
+    let s = scheduler();
+    let t = s.get_task("watch-loop").await.unwrap().unwrap();
+    assert!(!s.st.lock().unwrap().pending.contains_key(&t.id), "a run was started that the busy session would skip");
+    assert_eq!(t.run_count, 0);
+}
+
 /// A scheduler of its own (not the process-wide one), on a fresh database.
 async fn own_scheduler() -> (Arc<TaskScheduler>, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();

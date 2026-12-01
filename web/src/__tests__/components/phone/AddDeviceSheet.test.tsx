@@ -81,7 +81,11 @@ describe('AddDeviceSheet', () => {
     expect(screen.queryByText(LINK)).toBeNull()
 
     expect(screen.queryByRole('button', { name: "Can't scan? Use a link" })).toBeNull()
-    expect(screen.getByText(/close this, tap Scan on Computers/)).toBeTruthy()
+    // The usual way leads: scan the code the new device shows; this code is the other way.
+    const scanFirst = screen.getByText(/Does the new device show a QR code\?/).closest('[data-scan-first]')
+    expect(scanFirst?.textContent).toContain('Scan QR code on Computers')
+    expect(screen.getByText(/Otherwise, scan this code from the new phone/)).toBeTruthy()
+    expect(screen.queryByText(/Easier: close this/)).toBeNull()
   })
 
   it('adds a candidate only when the person taps Add', async () => {
@@ -90,7 +94,7 @@ describe('AddDeviceSheet', () => {
     await screen.findByRole('img', { name: 'Invitation QR code' })
     poll = { state: 'candidate', candidate: CANDIDATE }
     expect((await screen.findByTestId('invite-candidate', {}, { timeout: 4000 })).textContent).toBe('Linux · 9C02 E1B7')
-    expect(screen.getByText('Add it only if the new device shows the same device ID.')).toBeTruthy()
+    expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
     // Seeing a valid candidate adds nothing by itself.
     await waitFor(() => expect(ran('cloud_invite_poll').length).toBeGreaterThan(1), { timeout: 4000 })
     expect(ran('cloud_invite_add')).toHaveLength(0)
@@ -191,12 +195,12 @@ describe('AddDeviceSheet', () => {
     await waitFor(() => expect(ran('cloud_invite_cancel')).toHaveLength(1))
   })
 
-  it('keeps the 6-digit code as the fallback', async () => {
+  it('keeps the matching code as the fallback', async () => {
     render(<AddDeviceSheet onClose={() => {}} />)
     await screen.findByRole('img', { name: 'Invitation QR code' })
-    fireEvent.click(screen.getByRole('button', { name: 'Use a 6-digit code instead' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use a matching code instead' }))
     expect(screen.getByText('Sign in')).toBeTruthy()
-    expect(screen.getByText(/check the number on both screens/)).toBeTruthy()
+    expect(screen.getByText(/check the matching code is the same on both screens/)).toBeTruthy()
   })
 })
 

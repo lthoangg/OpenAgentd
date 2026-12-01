@@ -91,3 +91,43 @@ fn windows_command_split_keeps_backslashes() {
     assert_eq!(split_windows(r#"type C:\data\x.db "C:\Program Files\a b" ''"#).unwrap(), vec!["type", r"C:\data\x.db", r"C:\Program Files\a b", ""]);
     assert_eq!(split_windows(r#"echo "unterminated"#), None);
 }
+
+/// A symlink into a denied root, then a missing directory and `..`: the OS
+/// opens the file behind the link, so the check must see it there too.
+#[cfg(unix)]
+#[test]
+fn a_symlink_before_missing_dotdot_still_hits_the_denied_root() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ws = tmp.path().join("ws");
+    let denied = tmp.path().join("denied");
+    std::fs::create_dir_all(&ws).unwrap();
+    std::fs::create_dir_all(&denied).unwrap();
+    std::fs::write(denied.join("credentials.yaml"), "DUMMY").unwrap();
+    std::os::unix::fs::symlink(&denied, ws.join("link")).unwrap();
+    let d = DeniedPaths::with(&ws, None, Some(vec![denied.clone()]), Some(vec![]));
+    for p in ["link/credentials.yaml", "link/missing/../credentials.yaml", "link/a/b/../../credentials.yaml", "link/./missing/../credentials.yaml"] {
+        assert!(d.validate_read_path(p).is_err(), "{p} readable");
+        assert!(d.validate_path(p).is_err(), "{p} writable");
+        assert!(d.check_command(&format!("cat {p}")).is_some(), "{p} reachable from the shell");
+    }
+    // New files in real workspace directories still resolve inside it.
+    std::fs::create_dir_all(ws.join("src")).unwrap();
+    let new = d.validate_path("src/missing/../new.txt").unwrap();
+    assert_eq!(new, d.workspace_root.join("src/new.txt"));
+    assert_eq!(d.validate_path("src/a/b/new.txt").unwrap(), d.workspace_root.join("src/a/b/new.txt"));
+}
+
+/// On a case-insensitive volume canonicalize returns the on-disk name, so
+/// `.ENV` is still `.env` to the patterns.
+#[test]
+fn dotenv_in_another_case_is_denied_where_the_volume_ignores_case() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ws = tmp.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    std::fs::write(ws.join(".env"), "DUMMY=1").unwrap();
+    let d = DeniedPaths::with(&ws, None, Some(vec![]), Some(vec!["**/.env".into()]));
+    assert!(d.validate_read_path(".env").is_err());
+    if ws.join(".ENV").exists() {
+        assert!(d.validate_read_path(".ENV").is_err(), "case-insensitive volume");
+    }
+}

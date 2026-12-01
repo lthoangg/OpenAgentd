@@ -156,7 +156,7 @@ pub fn publish(member: Option<&Member>) {
             m.roster.as_ref().map(|r| r.body.servers().filter(|d| d.id != me).map(|d| (d.id.clone(), d.box_key())).collect()).unwrap_or_default();
         let cloud = match old {
             Some(old) if old.cloud.device_id() == me && old.cloud.account_id == m.cloud.account_id => old.cloud,
-            _ => Arc::new(Cloud::new(super::http(), m.cloud.endpoints.clone(), m.cloud.keys.clone(), m.cloud.account_id.clone())),
+            _ => Arc::new(Cloud::new(super::http(), m.cloud.endpoints.clone(), m.cloud.keys.clone(), m.cloud.account_id.clone()).with_app_version(appv3_core::VERSION)),
         };
         RelayContext { cloud, client: m.is_client(), servers }
     });

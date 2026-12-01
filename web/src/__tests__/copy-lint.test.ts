@@ -93,14 +93,12 @@ function pointerVerbStrings(source: string): string[] {
 
 /** Strings that say click or tap, per file, each right for every device that shows it. */
 const POINTER_VERBS: Record<string, { count: number; why: string }> = {
-  'components/AppBackendPanel.tsx': { count: 1, why: 'the touch branch of the list description; the other branch names the Use button' },
+  'components/computers/ComputersList.tsx': { count: 1, why: 'the touch branch of the list description; the other branch names the Use button' },
   'components/PendingMessageQueue.tsx': { count: 1, why: 'the phone-only queued bubble' },
   'components/Preview/BrowserTabView.tsx': { count: 1, why: 'the commenting line of a site tab, which only the desktop app shows' },
   'components/Preview/PreviewTabView.tsx': { count: 2, why: 'the commenting line: "Tap" in the phone branch, "Click" in the desktop one' },
   'components/account/InviteSheet.tsx': { count: 2, why: 'says what to do on the phone that scans the code' },
   'components/settings/pages/remote-copy.tsx': { count: 1, why: 'a computer says what to do on the phone that scanned it' },
-  'components/settings/pages/settings.remote.phone.tsx': { count: 1, why: 'the phone says what to do on the other phone' },
-  'components/settings/pages/settings.remote.tsx': { count: 1, why: 'a computer says what to do on the phone that adds it' },
   'components/phone/NewDeviceSignIn.tsx': { count: 3, why: 'the phone-only first screen, about this phone and the other one' },
   'components/phone/AccountSection.tsx': { count: 1, why: 'the phone-only Computers screen, about the other phone' },
   'components/phone/AddScannedSheet.tsx': { count: 2, why: 'the phone-only sheet, about the new iPhone or iPad (a computer gets Pick)' },

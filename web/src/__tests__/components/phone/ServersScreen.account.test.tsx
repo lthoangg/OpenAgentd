@@ -137,7 +137,7 @@ describe('Account section', () => {
     expect(within(sheet).getByText(/tap/).textContent).toBe('Open OpenAgentd on your iPhone and tap Scan.')
     expect(await within(sheet).findByLabelText(/QR code to add this/)).toBeTruthy()
     expect(ran('cloud_sign_in')).toHaveLength(1)
-    expect(within(sheet).getByRole('button', { name: 'No iPhone nearby? Sign in with Google' })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
   })
 
   it('shows the notice that made the phone a guest again', async () => {
@@ -168,9 +168,9 @@ describe('Account section', () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: /Sign in\s*Use your computers/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Remote control' })
-    fireEvent.click(await within(sheet).findByRole('button', { name: 'No iPhone nearby? Sign in with Google' }))
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' }))
     expect(await within(sheet).findByText('WXYZ-1234')).toBeTruthy()
-    expect(within(sheet).getByText(/the same device ID/)).toBeTruthy()
+    expect(within(sheet).getByText(/the same Device ID/)).toBeTruthy()
     expect(ran('cloud_sign_in')).toHaveLength(1)
   })
 
@@ -249,7 +249,7 @@ describe('the account’s computers, in the one list', () => {
     shell(CONNECTED)
     render(<ServersScreen active onOpenSessions={() => {}} />)
     expect(await screen.findByText('No computers in your account yet')).toBeTruthy()
-    expect(screen.getByText('On your computer, open OpenAgentd, go to Settings → Remote control and sign in. Then scan its code from this phone.')).toBeTruthy()
+    expect(screen.getByText('On your computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control. Then scan its code from this phone.')).toBeTruthy()
   })
 
   it('shows online and offline from the account, and no dot when it cannot say', async () => {
@@ -462,7 +462,8 @@ describe('one QR scanner for all three kinds of code', () => {
   })
 
   it.each<{ initial: PhoneCloudStatus; message: string }>([
-    { initial: { ...CONNECTED, signer: false }, message: "This iPhone can't add devices. Use the phone you set up first." },
+    // With no other device that can add devices: the recovery code is the way back.
+    { initial: { ...CONNECTED, signer: false }, message: "This iPhone can't add devices. No device in your account can add devices. Use your recovery code to get back in." },
     { initial: { ...GUEST, supported: false }, message: 'Adding devices is not available on this phone.' },
     { initial: { ...GUEST, supported: false, unsupported: 'Accounts need Android 11 or later.' }, message: 'Accounts need Android 11 or later.' },
   ])('explains why this phone cannot add a computer (%o)', async ({ initial, message }) => {
@@ -473,6 +474,19 @@ describe('one QR scanner for all three kinds of code', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Scan QR code' })[0])
     expect((await screen.findByRole('alert')).textContent).toContain(message)
     expect(ran('cloud_add_scanned')).toHaveLength(0)
+  })
+
+  it('names the devices that can add devices when this phone cannot', async () => {
+    scanned = 'agentd://add?c=BCDFGHJK&d=test-device-000000000&k=test-only'
+    shell({ ...CONNECTED, signer: false }, { cloud_devices: () => [{ ...ME, signer: false }, { ...MAC, name: 'Studio Mac' }] })
+    render(<ServersScreen active onOpenSessions={() => {}} />)
+    await screen.findByText('Home NAS')
+    await waitFor(() => expect(ran('cloud_devices').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Scan QR code' })[0])
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain("This iPhone can't add devices.")
+    expect(alert.textContent).toContain('Add it from Studio Mac, or let this one add devices there.')
+    expect(alert.textContent).toContain('Use your recovery code')
   })
 
   describe('a phone that is not signed in yet', () => {

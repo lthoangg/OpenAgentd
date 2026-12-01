@@ -83,6 +83,8 @@ pub struct Inner {
     pub pending_cap: Option<usize>,
     /// Relay tokens issued so far.
     pub relay_tokens_issued: usize,
+    /// The body of each relay token request, in order.
+    pub relay_token_bodies: Vec<Value>,
     /// The server's own time for a relay token (the real one writes to the
     /// account's Durable Object).
     pub relay_token_delay: Option<std::time::Duration>,
@@ -783,6 +785,7 @@ async fn relay_token(State(f): State<Fake>, method: Method, uri: Uri, headers: H
     let token = format!("t1.{}.{}", rand_id(24), rand_id(24));
     s.tokens.insert(token.clone(), (account, device));
     s.relay_tokens_issued += 1;
+    s.relay_token_bodies.push(serde_json::from_slice(&body).unwrap_or(Value::Null));
     (h, Json(json!({ "token": token, "expires_in": 900, "roster_version": v }))).into_response()
 }
 

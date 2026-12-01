@@ -154,7 +154,7 @@ describe('PaletteHost — Sessions group', () => {
     expect(within(group).getAllByText('Old login chat')).toHaveLength(1)
   })
 
-  it('shows a lone Loading… row while nothing is known yet', async () => {
+  it('shows lone placeholder rows while nothing is known yet', async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => { release = resolve })
     serve({ recent: [], found: [session('s1', 'Fix login bug')], gate })
@@ -163,12 +163,12 @@ describe('PaletteHost — Sessions group', () => {
     await user.type(input, 'login')
 
     const group = await screen.findByRole('group', { name: 'Sessions' })
-    expect(within(group).getByText('Loading…').closest('[role=status]')?.getAttribute('aria-live')).toBe('polite')
+    expect(within(group).getByRole('status', { name: 'Loading…' }).getAttribute('aria-live')).toBe('polite')
     expect(screen.queryByText(/No results match/)).toBeNull()
 
     release()
     await within(group).findByText('Fix login bug')
-    expect(within(group).queryByText('Loading…')).toBeNull()
+    expect(within(group).queryByRole('status', { name: 'Loading…' })).toBeNull()
   })
 
   it('searches the server by the longest word, and only the matching titles show', async () => {
@@ -196,7 +196,7 @@ describe('PaletteHost — Sessions group', () => {
     await user.type(input, 'zzz')
 
     expect(await screen.findByText(/No results match "zzz"/)).toBeTruthy()
-    expect(screen.queryByText('Loading…')).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull()
   })
 
   it('does not search the server before anything is typed', async () => {

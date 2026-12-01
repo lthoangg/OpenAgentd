@@ -67,7 +67,7 @@ cd .. && OPENAGENTD_ACCESS_KEY=<choose-a-key> OPENAGENTD_ENV=development \
 ```
 
 The server refuses to listen on the LAN without an access key; enter the same
-key in the app's **Settings → Server**. An installed CLI does the same with
+key when you add the computer by address (the Computers screen, or **Settings → Devices**). An installed CLI does the same with
 `agentd server start --public --key`.
 
 Then run the iOS dev app:
@@ -109,7 +109,7 @@ iOS ships through TestFlight and the App Store only, from CI. The user guide is 
 
 If iOS blocks the first launch, trust the developer profile on the phone in **Settings → General → VPN & Device Management**.
 
-Use **Settings → Server** in the app to test and save a remote server. Simulator builds can usually reach the Mac with `http://localhost:8000`; physical devices normally need a LAN IP or HTTPS endpoint. The server has no built-in TLS: for access beyond a trusted LAN, put an HTTPS reverse proxy in front of it and connect to the proxy's URL.
+Use **Add a computer by address** (the Computers screen, or **Settings → Devices**) to test and save a remote server. Simulator builds can usually reach the Mac with `http://localhost:8000`; physical devices normally need a LAN IP or HTTPS endpoint. The server has no built-in TLS: for access beyond a trusted LAN, put an HTTPS reverse proxy in front of it and connect to the proxy's URL.
 
 The Browser tab works from the app too. The app runs a small relay on the phone's own `127.0.0.1` port and tunnels each page connection to `/api/preview/<id>/tunnel` on the server, adding the access key only to that tunnel's handshake, so the previewed page never sees it. This needs a server with an access key, and a reverse proxy must pass WebSocket upgrades for that path. While a Browser tab is open, other apps on the phone could connect to the relay and load that one preview (never `/api`); the relay closes with the tab, on a server change, and after 10 idle minutes.
 

@@ -116,12 +116,29 @@ pub fn is_local_host_name(host: &str) -> bool {
     is_loopback_host(h) || b.len() > SUFFIX.len() && b[b.len() - SUFFIX.len()..].eq_ignore_ascii_case(SUFFIX)
 }
 
-/// Whether an `Origin` belongs to a first-party client on this machine: the
-/// Tauri webviews (`tauri://localhost` on macOS/iOS/Linux,
-/// `http(s)://tauri.localhost` on Windows/Android) and pages served from
-/// loopback, such as the Vite dev server.
+/// Whether an `Origin` is one of this app's Tauri webviews
+/// (`tauri://localhost` on macOS/iOS/Linux, `http(s)://tauri.localhost` on
+/// Windows/Android).
+pub fn is_app_webview_origin(origin: &str) -> bool {
+    matches!(origin, "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost")
+}
+
+/// Whether `origin` is the origin of a page served by the server that
+/// received `host` (its `Host` header): same authority, and a name that can
+/// only mean this machine. Ports must match, so a page on another loopback
+/// listener (a workspace preview, any local dev server) is not same-origin.
+pub fn origin_matches_host(origin: &str, host: &str) -> bool {
+    let Some(authority) = origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) else { return false };
+    let host = host.trim();
+    authority.eq_ignore_ascii_case(host) && authority_host(authority).is_some_and(is_local_host_name)
+}
+
+/// Whether an `Origin` belongs to a client on this machine: the Tauri
+/// webviews and pages served from loopback on any port. Broad on purpose;
+/// use it only where a key or a per-bridge secret is the real boundary. The
+/// keyless API uses [`is_app_webview_origin`] and [`origin_matches_host`].
 pub fn is_first_party_origin(origin: &str) -> bool {
-    if origin == "tauri://localhost" {
+    if is_app_webview_origin(origin) {
         return true;
     }
     let Some(authority) = origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) else { return false };
@@ -217,6 +234,38 @@ mod tests {
             "ws://localhost",
         ] {
             assert!(!is_first_party_origin(o), "{o}");
+        }
+    }
+
+    #[test]
+    fn app_webview_origins_are_exact() {
+        for o in ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"] {
+            assert!(is_app_webview_origin(o), "{o}");
+        }
+        for o in ["tauri://evil", "http://tauri.localhost:8080", "http://localhost:5173", "http://127.0.0.1:8000", "null"] {
+            assert!(!is_app_webview_origin(o), "{o}");
+        }
+    }
+
+    /// A page on another loopback port (a workspace preview, a dev server)
+    /// is not the server's own page.
+    #[test]
+    fn same_origin_needs_the_same_port() {
+        assert!(origin_matches_host("http://localhost:8000", "localhost:8000"));
+        assert!(origin_matches_host("http://127.0.0.1:8000", "127.0.0.1:8000"));
+        assert!(origin_matches_host("http://[::1]:8000", "[::1]:8000"));
+        assert!(origin_matches_host("http://LocalHost:8000", "localhost:8000"));
+        for (o, h) in [
+            ("http://127.0.0.1:5999", "127.0.0.1:8000"),
+            ("http://localhost:41234", "localhost:8000"),
+            ("http://[::1]:7777", "[::1]:8000"),
+            ("http://localhost:8000", "127.0.0.1:8000"),
+            ("http://attacker.example:8000", "attacker.example:8000"),
+            ("http://localhost:8000/x", "localhost:8000"),
+            ("tauri://localhost", "localhost"),
+            ("null", "localhost:8000"),
+        ] {
+            assert!(!origin_matches_host(o, h), "{o} vs {h}");
         }
     }
 }

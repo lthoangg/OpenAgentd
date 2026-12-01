@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PhoneCloudStatus, PhoneNotice } from '@/api/phone-cloud'
 import { ConnectQrCode } from '@/components/ConnectQrCode'
 import { RecoverWithCode } from '@/components/account/RecoverWithCode'
-import { Body, displayUrl, noticeCopy, type NoticeCopy } from '@/components/settings/pages/remote-copy'
+import { Body, displayUrl, JOIN_ENDED, noticeCopy, WRONG_NUMBER, type NoticeCopy } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { nearbyPhoneName, otherPhoneName, thisDeviceName } from '@/lib/device-words'
@@ -42,10 +42,11 @@ export function isNewDeviceStep(status: PhoneCloudStatus | undefined): boolean {
 const NO_AUTO_CODE = new Set<PhoneNotice>(['unreachable', 'rate_limited', 'failed', 'account_unavailable', 'too_many_pending', 'device_limit'])
 
 /** The last time a sign-in ended: shown above the new code, not in place of it. */
-export function notAddedCopy(notice: PhoneNotice, phone: string, retryAfter?: number | null): NoticeCopy | null {
+export function notAddedCopy(notice: PhoneNotice, retryAfter?: number | null): NoticeCopy | null {
   switch (notice) {
-    case 'wrong_number': return { body: `Not added. That wasn't the number on ${phone}. Scan the new code to try again.`, tone: 'warning' }
-    case 'join_ended': return { body: 'Not added. Scan the new code to try again.' }
+    // The shared sentences (`remote-copy`): the new code is already showing.
+    case 'wrong_number': return { body: WRONG_NUMBER, tone: 'warning' }
+    case 'join_ended': return { body: JOIN_ENDED }
     case 'commit_mismatch':
     case 'confirm_mismatch': return { body: 'Not added. Try again.' }
     // The code was renewed by itself: nothing to say.
@@ -110,13 +111,13 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
     start()
   }
   const failure = signIn.error ?? cancel.error ?? recover.error ?? pick.error
-  const ended = shown ? notAddedCopy(shown, phone, status.state === 'guest' ? status.retry_after : null) : null
+  const ended = shown ? notAddedCopy(shown, status.state === 'guest' ? status.retry_after : null) : null
 
   if (status.state === 'scanned') {
     return (
       <Body>
         <p className="text-base font-medium text-(--color-text)">Tap Add on {phone}.</p>
-        <p>Then pick the number it shows here.</p>
+        <p>Then pick the matching number it shows here.</p>
         <div><Button disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button></div>
       </Body>
     )
@@ -125,7 +126,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (status.state === 'confirming') {
     return (
       <div data-number-pick="" className="space-y-4">
-        <h2 className="text-xl font-semibold text-(--color-text)">Which number is on {phone}?</h2>
+        <h2 className="text-xl font-semibold text-(--color-text)">Which matching number is on {phone}?</h2>
         <div className="flex gap-3">
           {status.choices.map((n) => (
             <Button
@@ -171,11 +172,11 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
         {signingIn ? (
           <>
             <p>
-              Open <strong className="text-(--color-text)">{displayUrl(signingIn.url)}</strong>, sign in, and enter{' '}
+              Open <strong className="text-(--color-text)">{displayUrl(signingIn.url)}</strong>, sign in, and enter the sign-in code{' '}
               <strong className="font-mono text-(--color-text)">{signingIn.user_code}</strong>.
             </p>
             <p>
-              Check that the page shows the same device ID:{' '}
+              Check that the page shows the same Device ID:{' '}
               <strong className="font-mono text-(--color-text)">{signingIn.fingerprint}</strong>
             </p>
             <div className="flex flex-wrap gap-2">
@@ -211,7 +212,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
       {failure && <Callout tone="error" role="alert" className="w-full text-left">{failure.message}</Callout>}
       <div className="flex flex-col items-center gap-1 pt-2">
         <Button variant="link" size="sm" disabled={!signingIn && !guest} onClick={() => setView('google')}>
-          No {nearbyPhoneName()} nearby? Sign in with Google
+          First device, or no {nearbyPhoneName()} nearby? Sign in with Google
         </Button>
         <Button variant="link" size="sm" onClick={() => setView('recovery')}>
           Lost your phone? Use your recovery code

@@ -103,13 +103,14 @@ export function FormFields({
   const implicitToolNames = new Set(['skill', 'todo', 'schedule', 'note', 'plan', 'submit_plan', 'todo_manage', 'schedule_task'])
 
   // For the lead agent (code), core tools and implicit tools are built in.
-  // For member agents, only the tools explicitly granted in frontmatter are active.
+  // For member agents, only the tools explicitly granted in frontmatter are
+  // active, and `toolOptions` already holds just the ones a member can list.
   const builtInTools = isLead
     ? (effectiveTools ?? []).filter((tool) => !(fm.tools ?? []).includes(tool))
     : []
   const extraToolOptions = isLead
     ? toolOptions.filter((option) => !builtInTools.includes(option.value) && !implicitToolNames.has(option.value))
-    : toolOptions.filter((option) => !implicitToolNames.has(option.value))
+    : toolOptions
 
   return (
     <div className="flex flex-col gap-8">

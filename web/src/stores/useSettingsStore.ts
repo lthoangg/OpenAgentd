@@ -40,7 +40,6 @@ export const SETTINGS_SECTION_IDS = [
   'browser',
   'secrets',
   'switch_computer',
-  'remote',
   'about',
 ] as const
 
@@ -185,6 +184,8 @@ export const useSettingsStore = create<SettingsStore>()(
       // A section saved under an id that no longer exists opens General.
       merge: (persisted, current) => {
         const saved = (persisted as { section?: unknown } | undefined)?.section
+        // Remote control was its own page until it joined Devices.
+        if (saved === 'remote') return { ...current, section: 'switch_computer' }
         return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'general' }
       },
     },

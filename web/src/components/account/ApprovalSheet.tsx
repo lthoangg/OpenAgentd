@@ -4,7 +4,7 @@
  *
  * Opening it starts the approval (`begin`), which waits for the other device
  * to show its code. Only with that code on screen can the person compare it
- * with the other screen: "Codes match" stays disabled until then. The sheet
+ * with the other screen: "Add" stays disabled until then. The sheet
  * shows the roles the device asked for; the person may turn one off, never
  * one on (the boxes for roles it did not ask for are disabled). Confirming
  * asks for Face ID or Touch ID where the device has it; "Don't match" rejects
@@ -130,7 +130,8 @@ export function ApprovalSheet({
               )}
               {view && (
                 <p>
-                  Does it show <strong className="font-mono text-base text-(--color-text)">{groupCode(view.code)}</strong>?
+                  Add it only if it shows the same matching code:{' '}
+                  <strong className="font-mono text-base text-(--color-text)">{groupCode(view.code)}</strong>
                 </p>
               )}
               {chosen && asked && (
@@ -159,7 +160,7 @@ export function ApprovalSheet({
                 disabled={!view || busy || !chosen || (!chosen.server && !chosen.client)}
                 onClick={codesMatch}
               >
-                Codes match
+                Add
               </Button>
             </>
           )}

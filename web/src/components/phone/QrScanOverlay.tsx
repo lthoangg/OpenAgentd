@@ -19,7 +19,7 @@ const CORNER = 'absolute size-8 drop-shadow-sm'
 
 export function QrScanOverlay({
   onCancel,
-  hint = 'Scan the QR code under Network access on your computer.',
+  hint = 'Scan the QR code under Local network on your computer (Settings → Devices).',
 }: { onCancel: () => void; hint?: string }) {
   const cancelRef = useRef<HTMLButtonElement>(null)
   useModalFocus(true, onCancel, cancelRef)

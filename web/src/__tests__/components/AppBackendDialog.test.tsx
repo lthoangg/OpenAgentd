@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { AppBackendDialog } from '@/components/AppBackendDialog'
 import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
 import { queryClient } from '@/lib/query-client'
@@ -599,10 +600,10 @@ describe('AppBackendDialog', () => {
     expect(screen.queryByText(/Scanned from another device/)).toBeNull()
   })
 
-  it('renders the same list as the Settings → Switch computer page', async () => {
-    render(<SwitchComputerSettingsPage />)
+  it('renders the same list as the Settings → Devices page', async () => {
+    render(<QueryClientProvider client={queryClient}><SwitchComputerSettingsPage /></QueryClientProvider>)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Switch computer' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Devices' })).toBeTruthy()
     expect(await screen.findByText('This computer')).toBeTruthy()
     expect(screen.getByText('Local CLI')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add a computer by address' })).toBeTruthy()
@@ -728,7 +729,7 @@ describe('the list of computers: use, in use, one close', () => {
     const details = await screen.findByRole('dialog', { name: 'This computer' })
     expect(details.textContent).toContain('Namestudio-mini')
     expect(within(details).queryByRole('button', { name: 'Rename' })).toBeNull()
-    expect(details.textContent).toContain('Switch to this computer to rename it.')
+    expect(details.textContent).toContain('Open this computer to rename it.')
     // Its address is not this window's: none is shown.
     expect(details.textContent).not.toContain('Address')
   })

@@ -80,6 +80,23 @@ export default defineConfig({
         changeOrigin: true,
         // Forward WebSocket upgrades too (terminal PTY at /api/terminal/ws).
         ws: true,
+        // A keyless API trusts only its own origin, not other loopback
+        // ports (crates/api/src/middleware.rs, `Cors`). This dev server's
+        // own pages speak for the API, so present the API's origin for
+        // them; any other page's Origin passes through and is refused.
+        configure: (proxy) => {
+          const apiOrigin = new URL(process.env.VITE_API_PROXY_TARGET ?? "http://localhost:8000").origin
+          const ownPage = (req: { headers: Record<string, string | string[] | undefined> }) => {
+            const { origin, host } = req.headers
+            return typeof origin === "string" && typeof host === "string" && (origin === `http://${host}` || origin === `https://${host}`)
+          }
+          proxy.on("proxyReq", (proxyReq, req) => {
+            if (ownPage(req)) proxyReq.setHeader("origin", apiOrigin)
+          })
+          proxy.on("proxyReqWs", (proxyReq, req) => {
+            if (ownPage(req)) proxyReq.setHeader("origin", apiOrigin)
+          })
+        },
       },
     },
   },

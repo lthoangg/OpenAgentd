@@ -110,27 +110,14 @@ export function AgentForm({
   const mcpServers = useMcpServersQuery()
   const codeAgent = useCodeAgentQuery()
 
-  const memberDisallowed = new Set([
-    'ask_user',
-    'plan',
-    'submit_plan',
-    'schedule',
-    'schedule_task',
-    'todo',
-    'todo_manage',
-    'skill',
-    'note',
-    'team',
-    'delegate',
-  ])
-
   // Hide ``<server>_<tool>`` entries from the Tools picker — they are
   // granted en bloc via the MCP server picker below, so showing them in
-  // both places would let the user pick the same capability twice.
+  // both places would let the user pick the same capability twice. The
+  // registry says which tools each kind of agent file can list.
   const toolOptions: MultiSelectOption[] =
     registry.data?.tools
       .filter((t) => !mcpServers.data?.servers.some((s) => t.name.startsWith(`${s.name}_`)))
-      .filter((t) => isLead || !memberDisallowed.has(t.name))
+      .filter((t) => (isLead ? t.lead !== false : t.member === true))
       .map((t) => ({
         value: t.name,
         label: t.name,

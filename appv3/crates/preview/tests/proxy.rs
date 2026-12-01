@@ -318,3 +318,44 @@ async fn tunnels_raw_http_for_a_relay_port() {
     let ended = tokio::time::timeout(std::time::Duration::from_secs(5), drain(&mut ws)).await;
     assert!(ended.is_ok(), "the tunnel closes with the preview");
 }
+
+/// Another site (or another port on this machine) must not be able to post
+/// console lines or command results the agent reads as the page's own.
+#[tokio::test]
+async fn inspector_endpoints_refuse_other_origins() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("page.html"), "<html><head></head><body></body></html>").unwrap();
+    let m = manager();
+    let p = m.ensure("/w", static_backend(dir.path()), None).await.unwrap();
+    let base = format!("http://127.0.0.1:{}", p.port);
+    let batch = r#"{"entries":[{"level":"error","message":"INJECTED","url":"/"}]}"#;
+    let post = |path: &'static str, origin: Option<String>, site: Option<&'static str>| {
+        let mut r = http().post(format!("{base}{path}")).header(header::CONTENT_TYPE, "text/plain").body(batch);
+        if let Some(o) = origin {
+            r = r.header(header::ORIGIN, o);
+        }
+        if let Some(s) = site {
+            r = r.header("sec-fetch-site", s);
+        }
+        r.send()
+    };
+    for (origin, site) in [
+        (Some("https://attacker.example".to_string()), Some("cross-site")),
+        (Some("http://127.0.0.1:5999".to_string()), Some("same-site")),
+        (Some("https://attacker.example".to_string()), None),
+        (None, Some("cross-site")),
+    ] {
+        let st = post("/__openagentd/console", origin.clone(), site).await.unwrap().status();
+        assert_eq!(st, 403, "console {origin:?} {site:?}");
+        let st = post("/__openagentd/agent", origin.clone(), site).await.unwrap().status();
+        assert_eq!(st, 403, "agent {origin:?} {site:?}");
+    }
+    let entry = m.get(&p.id).unwrap();
+    assert!(entry.console().is_empty(), "nothing foreign was stored");
+
+    // The page's own inspector still reports.
+    let st = post("/__openagentd/console", Some(base.clone()), Some("same-origin")).await.unwrap().status();
+    assert_eq!(st, 204);
+    assert_eq!(entry.console()[0].message, "INJECTED");
+    m.shutdown();
+}

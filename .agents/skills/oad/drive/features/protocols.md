@@ -21,8 +21,10 @@ bug shows here as a reply that never arrives or a tool call that never runs.
 
 ## Driving it with Playwright
 
-- In the picker, option "stub" (exact) is the Anthropic model; Local's reads
-  "stub default".
+- In the picker, each provider's models are a group named after it: the
+  Anthropic model is option "stub" (exact) in group "Anthropic Claude".
+  After the cooldown journey, 9Router lists a "stub" too, so a bare
+  option "stub" matches two.
 - The reply names the protocol: `Stub reply (messages): …`.
 - `drive:shell echo x > file` in a prompt makes the stub call `shell`; the
   journey then reads the file from `ctx.demo`.

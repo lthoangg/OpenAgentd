@@ -37,6 +37,10 @@ pub const UNATTENDED_META: &str = "unattended";
 pub const UNATTENDED_REASON_META: &str = "unattended_reason";
 pub const UNATTENDED_GOAL: &str = "goal";
 pub const UNATTENDED_RUN: &str = "run";
+/// Key of a user message's `extra`: `agentd run` sent it through a running
+/// server, so its turn is unattended as an in-process run's is (see
+/// [`mark_one_shot_run`]).
+pub const ONE_SHOT_RUN_EXTRA: &str = "one_shot_run";
 
 static ONE_SHOT_RUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

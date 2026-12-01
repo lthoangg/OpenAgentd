@@ -444,6 +444,60 @@ fn spawn_presence_on(c: Arc<Cloud>, server: &Member, opts: HostOptions) -> (toki
     (tokio::spawn(relay::host_with(c, relay::http1_client(), handler, Sessions::default(), stop_rx, opts)), stop)
 }
 
+/// The cloud's `app_version` rule (spec section 5): `MAJOR.MINOR.PATCH`,
+/// an optional `-pre-release`, no leading `v`, at most 32 characters.
+fn cloud_accepts_app_version(v: &str) -> bool {
+    let (core, pre) = match v.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (v, None),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    v.len() <= 32
+        && parts.len() == 3
+        && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && pre.is_none_or(|p| !p.is_empty() && p.split('.').all(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')))
+}
+
+#[test]
+fn the_app_version_rule_matches_the_cloud() {
+    for ok in ["0.15.0", "3.64.0", "0.15.0-beta.1", "10.0.12-rc1"] {
+        assert!(cloud_accepts_app_version(ok), "{ok}");
+    }
+    for bad in ["v0.15.0", "0.15", "0.15.0.1", "0.15.0-", "0.15.0+build", "", "1.2.3-aaaaaaaaaaaaaaaaaaaaaaaaaaaa"] {
+        assert!(!cloud_accepts_app_version(bad), "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn the_host_reports_its_app_version_when_it_asks_for_a_relay_token() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let (_phone, server) = account(&fake, &base).await;
+    let c =
+        Arc::new(Cloud::new(reqwest::Client::new(), server.cloud.endpoints.clone(), server.cloud.keys.clone(), server.cloud.account_id.clone()).with_app_version("0.15.0-beta.1"));
+    let (opened_tx, mut opened) = tokio::sync::watch::channel(false);
+    let (presence, stop) = spawn_presence_on(c, &server, HostOptions { opened: Some(opened_tx), ..HostOptions::default() });
+    tokio::time::timeout(Duration::from_secs(5), opened.wait_for(|open| *open)).await.expect("presence opens").unwrap();
+    let body = fake.0.lock().unwrap().relay_token_bodies.last().cloned().expect("a relay token was asked for");
+    assert_eq!(body, serde_json::json!({ "app_version": "0.15.0-beta.1" }));
+    assert!(cloud_accepts_app_version(body["app_version"].as_str().unwrap()));
+    stop.send(()).unwrap();
+    presence.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_client_without_an_app_version_sends_an_empty_body() {
+    let fake = Fake::new();
+    let base = fake.serve().await;
+    let (_phone, server) = account(&fake, &base).await;
+    let c = Cloud::new(reqwest::Client::new(), server.cloud.endpoints.clone(), server.cloud.keys.clone(), server.cloud.account_id.clone());
+    c.fetch_relay_token().await.unwrap();
+    // A detached client keeps the version it was given.
+    c.with_app_version("3.64.0").detached().fetch_relay_token().await.unwrap();
+    let bodies = fake.0.lock().unwrap().relay_token_bodies.clone();
+    assert_eq!(bodies, vec![serde_json::json!({}), serde_json::json!({ "app_version": "3.64.0" })]);
+}
+
 #[tokio::test]
 async fn the_deadline_fires_when_neither_pong_nor_protocol_pong_arrives() {
     let fake = Fake::new();

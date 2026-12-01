@@ -1,7 +1,7 @@
 /**
  * The account's computers, as rows of the one list of computers
  * (`AppBackendPanel`'s `accountRows`): the phone's Computers screen and the
- * desktop app's Settings → Switch computer.
+ * desktop app's Settings → Devices.
  *
  * One row per server of the account (spec 3.4: sessions open only on
  * devices with the server role; this device and clients left out). A
@@ -42,7 +42,8 @@ import { Info } from 'lucide-react'
 
 import { isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
 import { ServerRow } from '@/components/AppBackendPanel'
-import { ComputerDetailsDialog, deviceFacts } from '@/components/ComputerDetails'
+import { ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import { ComputerDetailsDialog, deviceFacts } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
@@ -163,14 +164,16 @@ export function AccountComputerRows({
     )
   }
   if (computers.length === 0) {
-    if (!loaded) return null
+    // The account's computers on their way: their rows' shape, not a gap
+    // that fills in later.
+    if (!loaded) return <ServerRowsSkeleton label="Loading your account's computers" />
     // Signed in with no computer yet: one row says how the first one gets here.
     return (
       <div data-account-note="" className={cn(ROW_PAD, 'space-y-1 text-xs leading-relaxed text-(--color-text-2)')}>
         <p className="font-medium text-(--color-text)">No computers in your account yet</p>
         <p>{isDesktopShell()
-          ? 'On another computer, open OpenAgentd, go to Settings → Remote control and sign in to your account.'
-          : 'On your computer, open OpenAgentd, go to Settings → Remote control and sign in. Then scan its code from this phone.'}</p>
+          ? 'On another computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control.'
+          : 'On your computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control. Then scan its code from this phone.'}</p>
       </div>
     )
   }

@@ -202,7 +202,12 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// sight until it lapses, and a model cannot tell a closed page will reopen.
 /// Lowered to the measured size when `browser`'s `chain` action and `steps`
 /// schema were removed: `script` runs several browser calls in one step.
-const LEAD_ALWAYS_ON_CHARS: usize = 45_328;
+/// Raised by 459 for `shell` to say only wait=true wakes the agent after its
+/// turn and that a wait loop covers what it did not start, and for
+/// `schedule` to send waiting to shell and say where recurring runs land:
+/// agents polled a background PID or a job's result file with a 30-second
+/// `schedule` task (three tasks in ten minutes for one login).
+const LEAD_ALWAYS_ON_CHARS: usize = 45_787;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
@@ -248,6 +253,17 @@ async fn shell_and_team_text_steer_away_from_common_waste() {
     // limit, or loops on `sleep N; tail log` while a background command runs.
     assert!(shell.contains("a message tells you when it exits, so do not poll with sleep"), "{shell}");
     assert!(!shell.contains("do NOT"), "calm wording, not shouting: {shell}");
+    // Without these, a model that must wait for something to finish (a
+    // build, a login, a long job) created a `schedule` task polling every
+    // 30 seconds instead: background without `wait` never wakes it once its
+    // turn ends, and nothing said a wait loop can run as a waiting command.
+    assert!(shell.contains("Only wait=true wakes you after your turn ends"), "{shell}");
+    assert!(shell.contains("while kill -0 PID"), "{shell}");
+    assert!(shell.contains("never schedule"), "{shell}");
+    let script = describe("script").expect("a lead gets script");
+    assert!(script.contains("shell with background=true and wait=true"), "{script}");
+    let schedule = describe("schedule").expect("a lead gets schedule");
+    assert!(schedule.contains("To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true"), "{schedule}");
     let team = describe("team").unwrap_or_else(appv3_agent::tools::team::delegate_description);
     assert!(
         team.contains("To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief"),

@@ -4,7 +4,7 @@
  * matches the whole `provider:model` id.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import type { ProviderInfo } from '@/api/client'
@@ -78,6 +78,16 @@ describe('RunPicker — provider names', () => {
   it('falls back to the provider id for a heading until the providers list loads', () => {
     mountPicker({ withProviders: false })
     expect(headings()).toEqual(['anthropic', 'codex', 'openai'])
+  })
+
+  it("names each provider's models as a group, so two same-named models are told apart", () => {
+    mountPicker()
+    const groups = within(screen.getByRole('listbox', { name: 'Models' })).getAllByRole('group')
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Claude', 'Codex', 'OpenAI'])
+    const codex = screen.getByRole('group', { name: 'Codex' })
+    expect(within(codex).getAllByRole('option').map((option) => option.textContent)).toEqual(['gpt-5'])
+    fireEvent.click(within(codex).getByRole('option', { name: 'gpt-5' }))
+    expect(screen.getByRole('listbox', { name: 'Thinking for codex:gpt-5' })).toBeTruthy()
   })
 
   it('still matches a typed "provider:" to that provider\'s models, ranked, each naming its provider', () => {

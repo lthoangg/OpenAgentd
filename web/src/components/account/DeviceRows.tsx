@@ -1,5 +1,5 @@
 /**
- * The signed-in Account screen's one list (Settings → Remote control, on a
+ * The signed-in Account screen's one list (Remote control on Settings → Devices, and the phone's account sheet, on a
  * computer and on a phone): every device of the account by its name, this
  * one first with Sign out, the others with one status line and Remove where
  * this device may remove. What used to be a separate Account panel (status,
@@ -17,14 +17,17 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { ComputerDetailsDialog, deviceFacts, type ComputerFact } from '@/components/ComputerDetails'
+import { ComputerDetailsDialog, deviceFacts, type ComputerFact } from '@/components/computers/ComputerDetails'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { CAN_ADD_DEVICES } from '@/components/settings/pages/remote-copy'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
+import { ROW_PAD } from '@/components/ui/panel-tokens'
+import { Skeleton } from '@/components/ui/skeleton'
 import { deviceLabel, deviceTitles, type ComputerNames } from '@/lib/app-backend'
+import { cn } from '@/lib/utils'
 
 export interface ListedDevice {
   device_id: string
@@ -52,7 +55,7 @@ export function onlyApproverIsMe(devices: Array<Pick<ListedDevice, 'signer' | 'm
 }
 
 /** The device a lone approver would most likely let approve too: one with a screen (it opens others) first. */
-function nextApprover(devices: ListedDevice[]): ListedDevice | null {
+export function nextApprover(devices: ListedDevice[]): ListedDevice | null {
   const others = devices.filter((device) => !device.me && !device.signer)
   return others.find((device) => device.client) ?? others[0] ?? null
 }
@@ -109,7 +112,22 @@ function useUploadRememberedNames(devices: ListedDevice[] | undefined, names: Co
   }, [devices, names, meSigner, upload])
 }
 
+/** The account's devices on their way: two rows of a row's size (a name, its line), not a "Loading…" row. */
+export function DeviceRowsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading devices" className="oa-fade-in-late divide-y divide-(--color-border-subtle)">
+      {[['w-1/3', 'w-1/2'], ['w-2/5', 'w-1/3']].map(([name, line]) => (
+        <div key={name} aria-hidden="true" className={cn('flex min-h-(--phone-control) flex-col justify-center gap-1.5 md:min-h-14', ROW_PAD)}>
+          <Skeleton className={cn('h-3', name)} />
+          <Skeleton className={cn('h-2.5', line)} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function DeviceRows({
+  title = 'Devices',
   devices,
   loading = false,
   names,
@@ -130,6 +148,8 @@ export function DeviceRows({
   signOutDisabled = false,
   noApproverNote = false,
 }: {
+  /** The list's heading ("Remote control" on the desktop's Devices page). */
+  title?: string
   devices: ListedDevice[] | undefined
   loading?: boolean
   /** Names this app remembered before the account kept them, by device id (older shells and servers, and the one upload). */
@@ -227,12 +247,12 @@ export function DeviceRows({
       {note}
       {promoteError && <Callout tone="error" role="alert">{promoteError}</Callout>}
       <PanelSection
-        title="Devices"
+        title={title}
         description={meSigner && !canChange ? changeElsewhere : undefined}
         flush
         actions={onAdd && canChange && <Button size="sm" variant="primary" onClick={onAdd}>Add a device</Button>}
       >
-        {loading && <PanelRow label="Loading devices…" />}
+        {loading && <DeviceRowsSkeleton />}
         {list.map((device) => (
           <PanelRow
             key={device.device_id}

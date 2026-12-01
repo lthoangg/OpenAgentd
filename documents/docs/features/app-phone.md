@@ -221,6 +221,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     stay usable and keep clear of the camera cutout.
 - **iOS launch screen** `[v3.25.0]` — follows the system appearance: dark
   paper in dark mode.
+- **Opening and switching computers behind one screen** `[v3.65.0]` — the
+  phone app opens, and switches computers, behind one screen in the app's
+  shape (top bar, conversation outline, message box) with a line saying what
+  it is doing, instead of a series of logo screens.
 - **iOS app on TestFlight** `[v3.49.0]` — releases are built, signed and
   uploaded to TestFlight by CI. Install from the public TestFlight link in the
   release notes: no computer, VPN or 7-day refresh, automatic updates, and the

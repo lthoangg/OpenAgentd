@@ -16,7 +16,7 @@ mod add;
 mod check;
 mod list;
 mod migrate;
-mod prompt;
+pub(crate) mod prompt;
 mod reload;
 mod remove;
 mod render;

@@ -3,6 +3,13 @@
  * sign-in instructions, the notices that explain why a device is a guest
  * again, and the closing / unavailable states. One place, so the two
  * pages never drift apart.
+ *
+ * The glossary (shared with account.openagentd.dev): the feature is
+ * "Remote control"; a device joins by "Add a device" / "wants to join";
+ * the 8 letters are the "sign-in code", the 6 digits the "matching code",
+ * the 2 digits the "matching number"; a device is named by its "Device
+ * ID"; "Can add devices" is the role; "access key" is only the local
+ * network's.
  */
 import type { ReactNode } from 'react'
 
@@ -13,12 +20,31 @@ export const GUEST_DESCRIPTION = 'Optional. Everything works without an account.
 
 /** The one name of the feature, wherever a person reads it (DESIGN.md, "Plain words"). */
 export const FEATURE_NAME = 'Remote control'
+/** The settings page that holds it, with the computers and the local network. */
+export const DEVICES_PAGE = 'Devices'
 /** The one expiry wording, wherever a code ran out. */
-export const CODE_TIMED_OUT = 'This code timed out. Show a new one.'
+export const CODE_TIMED_OUT = 'This sign-in code timed out. Show a new one.'
+/** The one wording for a matching number that was not the approver's. */
+export const WRONG_NUMBER = "Not added: that wasn't the matching number. Try again."
+/** The one wording for an add that stopped before it finished. */
+export const JOIN_ENDED = 'Not added: it was cancelled or already used. Try again.'
 /** The one wording of the signer role, wherever a person reads it. */
 export const CAN_ADD_DEVICES = 'Can add devices'
-/** A phone that cannot add devices tried to. */
-export const CANT_ADD_DEVICES = `This ${isAndroidDevice() ? 'phone' : 'iPhone'} can't add devices. Use the phone you set up first.`
+/** A phone that cannot add devices tried to. The next step names who can. */
+export const CANT_ADD_DEVICES = `This ${isAndroidDevice() ? 'phone' : 'iPhone'} can't add devices.`
+
+/** The next step after "can't add devices": the devices that can, or the recovery code. */
+export function cantAddNextStep(approverNames: string[]): string {
+  if (approverNames.length === 0) return 'No device in your account can add devices. Use your recovery code to get back in.'
+  const names = approverNames.length === 1
+    ? approverNames[0]
+    : `${approverNames.slice(0, -1).join(', ')} or ${approverNames[approverNames.length - 1]}`
+  return `Add it from ${names}, or let this one add devices there. Lost them? Use your recovery code.`
+}
+
+/** Where a joining device is approved: any device of the account that can add devices. */
+export const JOINING_COPY = (what: string) =>
+  `On a device in your account that can add devices, open ${FEATURE_NAME} and choose Review. Add ${what} there.`
 
 
 export interface NoticeCopy {
@@ -47,12 +73,9 @@ export const NOTICES: Record<CloudNotice, NoticeCopy> = {
     body: "Not added: the answer didn't match. Nothing was changed. Try again.",
     tone: 'warning',
   },
-  wrong_number: {
-    body: "Not added. That wasn't the number on your phone. Sign in to try again.",
-    tone: 'warning',
-  },
+  wrong_number: { body: WRONG_NUMBER, tone: 'warning' },
   invite_invalid: { body: 'That is not an invitation link. Copy it again from the inviting device.' },
-  join_ended: { body: 'Not added. It was cancelled, timed out, or the code was used. Try again.' },
+  join_ended: { body: JOIN_ENDED },
   signed_out: { body: 'Signed out. Local sessions and settings are unchanged.' },
   rate_limited: {
     body: 'OpenAgentd is getting too many requests from this network. Try again in a few minutes.',
@@ -120,28 +143,27 @@ export function Body({ children }: { children: ReactNode }) {
   return <div className="space-y-3 text-xs leading-relaxed text-(--color-text-2)">{children}</div>
 }
 
-/** What to do on the account page while a sign-in waits. */
+/** What to do on the account page while a sign-in waits: the sign-in code, and the Device ID to check. */
 export function SigningInCopy({ url, userCode, fingerprint }: { url: string; userCode: string; fingerprint: string }) {
   return (
     <>
       <p>
-        Open <strong className="text-(--color-text)">{displayUrl(url)}</strong> and enter{' '}
+        Open <strong className="text-(--color-text)">{displayUrl(url)}</strong> and enter the sign-in code{' '}
         <strong className="font-mono text-(--color-text)">{userCode}</strong>. Check that the
-        page shows the same device ID:{' '}
+        page shows the same Device ID:{' '}
         <strong className="font-mono text-(--color-text)">{fingerprint}</strong>
       </p>
     </>
   )
 }
 
-/** Scan to add: the QR code is the first way; a phone not signed in yet signs in, then adds it. */
+/** Scan to add, beside the browser way: for an account that already has a phone. */
 export function ScanCodeCopy({ minutes }: { minutes: number }) {
   return (
     <>
-      <p className="font-medium text-(--color-text)">Scan with your phone</p>
+      <p className="font-medium text-(--color-text)">Already use OpenAgentd on a phone?</p>
       <p>
-        Open OpenAgentd on your phone. On Computers, tap{' '}
-        <strong className="text-(--color-text)">Scan QR code</strong>.
+        Scan instead: on Computers, tap <strong className="text-(--color-text)">Scan QR code</strong>.
       </p>
       <p>Works for {minutes} minutes. Show it only to your own phone.</p>
     </>
@@ -149,7 +171,7 @@ export function ScanCodeCopy({ minutes }: { minutes: number }) {
 }
 
 export const SCANNED_COPY = 'Your phone scanned this computer. Tap Add on your phone.'
-export const PICK_NUMBER = 'Which number is on your phone?'
+export const PICK_NUMBER = 'Which matching number is on your phone?'
 
 export function ClosingCopy({ deletesAt }: { deletesAt: number | null }) {
   return (
@@ -158,7 +180,7 @@ export function ClosingCopy({ deletesAt }: { deletesAt: number | null }) {
         Account scheduled for deletion
         {deletesAt !== null && ` on ${new Date(deletesAt).toLocaleDateString(undefined, { dateStyle: 'long' })}`}.
       </strong>{' '}
-      Remote access is paused. To keep your account, sign in at account.openagentd.dev and choose Keep account.
+      {FEATURE_NAME} is paused. To keep your account, sign in at account.openagentd.dev and choose Keep account.
       Everything here keeps working.
     </p>
   )
@@ -167,7 +189,7 @@ export function ClosingCopy({ deletesAt }: { deletesAt: number | null }) {
 export function UnavailableCopy() {
   return (
     <p>
-      <strong className="text-(--color-text)">Account unavailable.</strong> Remote access is paused.
+      <strong className="text-(--color-text)">Account unavailable.</strong> {FEATURE_NAME} is paused.
       Contact OpenAgentd if this continues; this device keeps checking now and then. Everything here
       keeps working.
     </p>

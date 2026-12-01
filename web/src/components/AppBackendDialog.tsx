@@ -1,7 +1,7 @@
 /**
  * AppBackendDialog — the Server panel in an overlay, for places that need it
  * outside Settings: the loading screen (no server yet), the footer health
- * dot, and a scanned `openagentd://connect` link. Settings → Switch computer renders
+ * dot, and a scanned `openagentd://connect` link. Settings → Devices renders
  * the same `AppBackendPanel` as a page, with the same account computers in
  * the desktop app. One close button, in the header.
  */

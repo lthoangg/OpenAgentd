@@ -276,6 +276,11 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     messages no longer start with "Error:".
   - Skeletons and spinners appear only when loading takes longer than a
     moment, so a fast load does not flash one.
+  - Since `[v3.65.0]` loading shows the shape of what is coming everywhere,
+    instead of spinners or "Loading…": opening a session shows the
+    conversation's outline and the message box, the session list,
+    Computers and Devices show placeholder rows, and files, PDFs, side
+    questions and script results show line placeholders.
   - A session search with no results repeats the query and offers
     **Clear search**.
   - The close-terminal dialog focuses **Cancel**, so Enter no longer stops a

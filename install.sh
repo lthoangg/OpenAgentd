@@ -25,6 +25,11 @@ SOURCE_HINT="To build it yourself, see https://github.com/${REPO}/blob/main/CONT
 VERSION=""
 MODE="desktop"
 INSTALL_DIR="${OPENAGENTD_INSTALL_DIR:-$HOME/.local/bin}"
+# Who signs the macOS app: release-desktop.yml signs it with this Developer
+# ID (Team ID) and bundle identifier. The installer trusts nothing in the
+# download until the bundle's signature names them.
+APPLE_TEAM_ID="XLRF257KSP"
+MACOS_BUNDLE_ID="com.openagentd.desktop"
 
 usage() {
     cat <<'EOF'
@@ -135,12 +140,23 @@ install_macos() {
     bundle="$tmpdir/OpenAgentd.app"
     [ -d "$bundle" ] || fail "the release archive does not contain OpenAgentd.app"
 
+    # Verify here, not only in the bundle's own helper: a tampered archive
+    # would carry a helper that approves it. The requirement pins our
+    # Developer ID Application certificate, Team ID and bundle id, and
+    # --strict --deep covers every file, the helper included.
+    step "Verifying the app's signature"
+    requirement="=identifier \"$MACOS_BUNDLE_ID\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\""
+    codesign --verify --deep --strict -R "$requirement" "$bundle" \
+        || fail "the downloaded app is not signed by OpenAgentd (Team ID $APPLE_TEAM_ID); nothing was installed"
+    spctl --assess --type execute "$bundle" 2>/dev/null \
+        || fail "Gatekeeper does not accept the downloaded app (not notarized); nothing was installed"
+
     helper="$bundle/Contents/Resources/install.sh"
     [ -f "$helper" ] || fail "the release archive does not contain the desktop installer"
 
     step "Installing ${BOLD}OpenAgentd.app${RESET} into /Applications"
-    # The bundled installer verifies CI's signature and Gatekeeper
-    # (without re-signing), and copies the app into /Applications.
+    # The bundled helper, verified above with the rest of the bundle,
+    # copies the app into /Applications.
     bash "$helper" --install "$bundle"
 }
 
@@ -230,6 +246,14 @@ sha256_of() {
     fi
 }
 
+# verify_sha256 FILE SUMFILE NAME: FILE must hash to the first word of SUMFILE.
+verify_sha256() {
+    expected="$(cut -d' ' -f1 < "$2")"
+    actual="$(sha256_of "$1")"
+    [ -n "$expected" ] && [ "$expected" = "$actual" ] \
+        || fail "checksum mismatch for $3 (expected $expected, got $actual)"
+}
+
 # OpenAgentd v2 was a Python package. Its uv/pipx shim usually sits in
 # ~/.local/bin too, so remove it *before* placing v3 (uninstalling later
 # could delete the new binary). A pip install cannot be removed safely from
@@ -260,11 +284,7 @@ install_cli() {
     note "    Source: $url"
     curl -LsSf --retry 3 -o "$archive" "$url" || fail "failed to download $asset"
     curl -LsSf --retry 3 -o "$archive.sha256" "$url.sha256" || fail "failed to download $asset.sha256"
-
-    expected="$(cut -d' ' -f1 < "$archive.sha256")"
-    actual="$(sha256_of "$archive")"
-    [ -n "$expected" ] && [ "$expected" = "$actual" ] \
-        || fail "checksum mismatch for $asset (expected $expected, got $actual)"
+    verify_sha256 "$archive" "$archive.sha256" "$asset"
 
     stage="$tmpdir/stage"
     mkdir -p "$stage"

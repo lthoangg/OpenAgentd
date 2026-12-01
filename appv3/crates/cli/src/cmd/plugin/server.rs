@@ -2,7 +2,7 @@
 //! answered, and the few accessors its JSON is read with.
 
 use super::render::Tone;
-use crate::net::{display_host, resolve_addr, server_settings};
+use crate::client::Target;
 use anyhow::Result;
 use serde_json::Value;
 use std::time::Duration;
@@ -45,9 +45,8 @@ pub(super) struct Api {
 
 impl Api {
     pub(super) fn find() -> Result<Api> {
-        let cfg = server_settings()?;
-        let (host, port) = resolve_addr(None, None, &cfg);
-        Ok(Api { host: display_host(&host), port, key: appv3_core::auth::configured_access_token() })
+        let Target { host, port, key } = Target::find()?;
+        Ok(Api { host, port, key })
     }
 
     pub(super) fn address(&self) -> String {

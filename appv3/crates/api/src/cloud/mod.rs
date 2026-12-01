@@ -940,7 +940,9 @@ async fn run(identity: Identity) {
     };
     let me = keys.id();
     let mut member = Member::new(Cloud::new(http(), Endpoints::current(), keys.clone(), Some(account.clone())), Some(known.clone()));
-    let presence_cloud = Arc::new(Cloud::new(http(), Endpoints::current(), keys, Some(account.clone())));
+    // Reports this server's version with each relay token (the account's
+    // Devices page shows it).
+    let presence_cloud = Arc::new(Cloud::new(http(), Endpoints::current(), keys, Some(account.clone())).with_app_version(appv3_core::VERSION));
     let shared = Arc::new(RwLock::new(known));
     let (resync_tx, mut resync_rx) = mpsc::unbounded_channel();
     *host().poke.lock().expect("cloud poke") = Some(resync_tx.clone());

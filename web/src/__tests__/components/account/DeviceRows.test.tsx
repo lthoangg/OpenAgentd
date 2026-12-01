@@ -31,6 +31,13 @@ describe('onlyApproverIsMe', () => {
 })
 
 describe('DeviceRows', () => {
+  it('shows device-shaped rows while the list loads, not a "Loading devices…" row', () => {
+    render(<DeviceRows {...base} devices={undefined} loading meSigner canChange />)
+    const status = screen.getByRole('status', { name: 'Loading devices' })
+    expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBe(4)
+    expect(screen.queryByText('Loading devices…')).toBeNull()
+  })
+
   it('lists this device first with Sign out, and others by the account name', () => {
     render(<DeviceRows {...base} devices={[MINI, ME]} meSigner canChange onSignOut={() => {}} onRemove={async () => {}} />)
 

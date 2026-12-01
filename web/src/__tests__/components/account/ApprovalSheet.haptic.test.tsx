@@ -30,7 +30,7 @@ describe('ApprovalSheet haptics', () => {
     render(<ApprovalSheet enrollmentId="e1" label="Linux · 9C02 E1B7" onClose={() => { closed += 1 }}
       actions={actions({ mutate: (_variables, options) => { options?.onSuccess?.(undefined) } })} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Codes match' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(closed).toBe(1)
     expect(haptics).toEqual(['success'])

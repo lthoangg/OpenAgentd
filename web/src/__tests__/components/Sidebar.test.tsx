@@ -225,7 +225,10 @@ describe('Sidebar workspace trust flow', () => {
         </QueryClientProvider>,
       )
 
-      expect(screen.getByRole('status', { name: 'Loading workspaces' })).toBeTruthy()
+      const loading = screen.getByRole('status', { name: 'Loading workspaces' })
+      // Shaped like the tree: workspace rows with their sessions under the guide.
+      expect(loading.querySelectorAll('[data-slot="skeleton"].rounded-full').length).toBeGreaterThanOrEqual(3)
+      expect(loading.classList.contains('oa-fade-in-late')).toBe(true)
       expect(screen.queryByText('No workspaces yet')).toBeNull()
 
       await act(async () => { releaseTree() })

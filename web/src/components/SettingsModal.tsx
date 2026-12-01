@@ -52,9 +52,6 @@ import { revealSetting, type SettingsHit } from '@/components/settings/settings-
 import { AboutSettingsPage } from '@/components/settings/pages/settings.about'
 import { GeneralSettingsPage } from '@/components/settings/pages/settings.general'
 import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
-import { RemoteSettingsPage } from '@/components/settings/pages/settings.remote'
-import { PhoneRemoteSettingsPage } from '@/components/settings/pages/settings.remote.phone'
-import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { AgentsListPage } from '@/components/settings/pages/settings.agents'
 import { AgentEditorPage } from '@/components/settings/pages/settings.agents.$name'
 import { SkillsListPage } from '@/components/settings/pages/settings.skills'
@@ -267,9 +264,6 @@ function SectionContent({
       return <DesktopSettingsPage />
     case 'switch_computer':
       return <SwitchComputerSettingsPage />
-    case 'remote':
-      // On the phone the account is the phone's own, not a server's.
-      return isPhoneCloudShell() ? <PhoneRemoteSettingsPage /> : <RemoteSettingsPage />
     case 'agents':
       return (
         <AgentsListPage

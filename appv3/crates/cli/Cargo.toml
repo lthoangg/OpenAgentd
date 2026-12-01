@@ -36,6 +36,8 @@ appv3-jsplugin.workspace = true
 axum.workspace = true
 anyhow.workspace = true
 clap.workspace = true
+# `agentd completions <shell>`.
+clap_complete = "4.5"
 tokio.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -49,7 +51,10 @@ sqlx.workspace = true
 tar = "0.4"
 flate2 = "1"
 libc = "0.2"
-reqwest.workspace = true
+# `multipart`: `agentd run -f` sends files to a running server's `/api/agent/chat`.
+reqwest = { workspace = true, features = ["multipart"] }
+futures.workspace = true
+async-stream.workspace = true
 # `agentd run`: tells a system with no CA certificates from a model that does not exist.
 rustls-native-certs = "0.8"
 sha2.workspace = true
@@ -61,7 +66,7 @@ tempfile = "3"
 nix = { version = "0.31", features = ["signal", "process"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Console", "Win32_System_SystemInformation"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Console", "Win32_System_SystemInformation"] }
 
 [dev-dependencies]
 # The fake cloud of native/cloud/tests (tests/cloud_join.rs) frames its relay sockets with it.

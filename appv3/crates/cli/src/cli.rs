@@ -9,12 +9,14 @@ use clap::builder::PossibleValuesParser;
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
+pub mod manage;
+
 /// Top-level help groups, in order. Every visible command is in one.
 const GROUPS: &[(&str, &[&str])] = &[
     ("Server", &["server"]),
-    ("Agents", &["run", "auth", "credentials"]),
-    ("Setup", &["doctor", "plugin", "lsp", "remote", "transfer"]),
-    ("Maintenance", &["cleanup", "upgrade"]),
+    ("Agents", &["run", "sessions", "models", "auth", "credentials"]),
+    ("Setup", &["doctor", "config", "mcp", "schedule", "plugin", "lsp", "remote", "transfer"]),
+    ("Maintenance", &["cleanup", "upgrade", "completions"]),
 ];
 
 fn styles() -> Styles {
@@ -70,6 +72,7 @@ Examples:
   agentd server start --cloud                  Start, then sign in so your phone reaches it from anywhere
   agentd server status                         Check the background server
   agentd run 'Summarize this repo'             Run one agent turn in this folder
+  git diff | agentd run 'Review this change'   Send piped text with the prompt
   agentd auth copilot                          Log in to an OAuth provider";
 
 #[derive(Debug, Parser)]
@@ -86,6 +89,11 @@ pub enum Command {
     Server(ServerCmd),
     /// Run one agent turn in a workspace and print the reply
     Run(RunArgs),
+    /// List, show, export, and delete sessions (needs the server)
+    #[command(subcommand)]
+    Sessions(manage::SessionsCmd),
+    /// List the models `agentd run --model` accepts
+    Models(manage::ModelsArgs),
     /// Log in to or out of OAuth model providers
     Auth(AuthArgs),
     /// List stored provider credentials or import keys from a dotenv file
@@ -93,6 +101,17 @@ pub enum Command {
     Credentials(CredentialsCmd),
     /// Check the configuration and report problems
     Doctor,
+    /// Show where the configuration lives, or open a config file in $EDITOR
+    #[command(subcommand)]
+    Config(manage::ConfigCmd),
+    /// List, add, remove, and restart MCP servers (needs the server)
+    #[command(subcommand, after_help = manage::MCP_EXAMPLES)]
+    Mcp(manage::McpCmd),
+    /// List, pause, resume, run, and delete scheduled tasks (needs the server)
+    #[command(subcommand, name = "schedule", alias = "schedules")]
+    Schedule(manage::ScheduleCmd),
+    /// Print a shell completion script
+    Completions(manage::CompletionsArgs),
     /// Remove old sessions and generated files (dry run by default)
     Cleanup(CleanupArgs),
     /// Import or export agent configuration
@@ -277,9 +296,9 @@ pub struct ServeArgs {
 }
 
 #[derive(Debug, Args)]
-#[command(group(clap::ArgGroup::new("input").required(true).args(["text", "prompt"])))]
+#[command(after_help = RUN_HELP)]
 pub struct RunArgs {
-    /// Prompt to send to the agent
+    /// Prompt to send to the agent (`-` reads it from stdin)
     #[arg(value_name = "PROMPT")]
     pub text: Option<String>,
     /// The prompt, as a flag (same as the positional PROMPT)
@@ -301,9 +320,79 @@ pub struct RunArgs {
     /// Continue the session with this ID, in its own workspace
     #[arg(long, value_name = "ID")]
     pub session: Option<String>,
-    /// Print every stream event as one JSON line instead of the reply text
+    /// Attach a file or image (repeatable)
+    #[arg(short = 'f', long = "file", value_name = "PATH")]
+    pub files: Vec<PathBuf>,
+    /// Stop the run after this long and exit 4 (e.g. 90s, 10m, 1h)
+    #[arg(long, value_name = "DURATION", value_parser = parse_duration)]
+    pub timeout: Option<std::time::Duration>,
+    /// What to print: the reply text, every stream event as a JSON line, or
+    /// one JSON object with the result at the end
+    #[arg(long, value_enum, default_value_t = RunOutput::Text, conflicts_with = "json")]
+    pub output: RunOutput,
+    /// Same as `--output events`
     #[arg(long)]
     pub json: bool,
+    /// Also write the final reply to this file
+    #[arg(short = 'o', long = "output-file", value_name = "FILE")]
+    pub output_file: Option<PathBuf>,
+    /// Delete the session when the run ends without an error
+    #[arg(long, conflicts_with_all = ["continue_session", "session"])]
+    pub ephemeral: bool,
+}
+
+const RUN_HELP: &str = "\
+Piped input: text on stdin is sent with the prompt, in a fenced block (up to
+1 MB). With `-` as the prompt, stdin is the whole prompt.
+
+When this install's server runs (`agentd server start`), the run goes through
+it, so the app shows it live; otherwise the agent runs in this process.
+
+Exit codes: 0 done, 1 error, 2 usage error, 3 the agent needed input it
+could not get (or no model is set up), 4 stopped by --timeout or a usage limit.
+
+Examples:
+  agentd run 'Fix the failing test'
+  git diff | agentd run 'Review this change' --output result
+  agentd run -f screenshot.png 'What is wrong on this page?'
+  agentd run --timeout 10m --ephemeral -o notes.md 'Summarize the open TODOs'";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RunOutput {
+    /// The reply text
+    Text,
+    /// Every stream event as one JSON line
+    Events,
+    /// One JSON object at the end: session_id, status, reply, usage, files_changed
+    Result,
+}
+
+/// `90`, `90s`, `10m`, `1h`, `1h30m`.
+pub fn parse_duration(raw: &str) -> Result<std::time::Duration, String> {
+    let raw = raw.trim();
+    if let Ok(secs) = raw.parse::<u64>() {
+        return (secs > 0).then(|| std::time::Duration::from_secs(secs)).ok_or_else(|| "must be more than 0".into());
+    }
+    let (mut total, mut digits) = (0u64, String::new());
+    for c in raw.chars() {
+        if c.is_ascii_digit() {
+            digits.push(c);
+            continue;
+        }
+        let unit = match c {
+            's' => 1,
+            'm' => 60,
+            'h' => 3600,
+            _ => return Err(format!("unknown unit {c:?}: use s, m or h (e.g. 90s, 10m, 1h)")),
+        };
+        let n: u64 = digits.parse().map_err(|_| format!("expected a number before {c:?}"))?;
+        total = total.saturating_add(n.saturating_mul(unit));
+        digits.clear();
+    }
+    if !digits.is_empty() || total == 0 {
+        return Err("expected a duration such as 90s, 10m or 1h".into());
+    }
+    Ok(std::time::Duration::from_secs(total))
 }
 
 fn oauth_providers() -> PossibleValuesParser {
@@ -523,6 +612,7 @@ pub enum PythonTool {
     Ty,
 }
 
+#[cfg(test)]
 impl RunArgs {
     /// The prompt, from the argument or `--prompt`.
     pub fn prompt_text(&self) -> &str {
@@ -668,9 +758,41 @@ mod tests {
         assert_eq!((a.model.as_deref(), a.thinking.as_deref()), (Some("openai:gpt-5.5"), Some("high")));
         let Some(Command::Run(s)) = parse(&["run", "--prompt", "hi", "--session", "abc"]).unwrap() else { panic!("not run") };
         assert_eq!(s.session.as_deref(), Some("abc"));
-        assert_eq!(kind(&["run"]), ErrorKind::MissingRequiredArgument);
         assert_eq!(kind(&["run", "--prompt", "hi", "--continue", "--session", "abc"]), ErrorKind::ArgumentConflict);
         assert_eq!(kind(&["run", "--prompt", "hi", "--cd", "/tmp", "--session", "abc"]), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn run_scripting_flags() {
+        let Some(Command::Run(a)) = parse(&["run", "-f", "a.png", "--file", "b.md", "--timeout", "10m", "--output", "result", "-o", "reply.md", "--ephemeral", "hi"]).unwrap()
+        else {
+            panic!("not run")
+        };
+        assert_eq!(a.files, vec![std::path::PathBuf::from("a.png"), std::path::PathBuf::from("b.md")]);
+        assert_eq!(a.timeout, Some(std::time::Duration::from_secs(600)));
+        assert_eq!(a.output, RunOutput::Result);
+        assert_eq!(a.output_file.as_deref(), Some(std::path::Path::new("reply.md")));
+        assert!(a.ephemeral);
+        // The prompt may come from stdin, so none is needed to parse.
+        let Some(Command::Run(bare)) = parse(&["run"]).unwrap() else { panic!("not run") };
+        assert_eq!((bare.text.as_deref(), bare.output), (None, RunOutput::Text));
+        let Some(Command::Run(dash)) = parse(&["run", "-"]).unwrap() else { panic!("not run") };
+        assert_eq!(dash.text.as_deref(), Some("-"));
+        assert_eq!(kind(&["run", "--output", "events", "--json", "hi"]), ErrorKind::ArgumentConflict);
+        assert_eq!(kind(&["run", "--output", "yaml", "hi"]), ErrorKind::InvalidValue);
+        assert_eq!(kind(&["run", "--timeout", "soon", "hi"]), ErrorKind::ValueValidation);
+        assert_eq!(kind(&["run", "--ephemeral", "--continue", "hi"]), ErrorKind::ArgumentConflict);
+        assert_eq!(kind(&["run", "--ephemeral", "--session", "abc", "hi"]), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn durations_read_as_seconds_minutes_and_hours() {
+        let secs = |raw: &str| parse_duration(raw).map(|d| d.as_secs());
+        assert_eq!(secs("90"), Ok(90));
+        assert_eq!(secs("90s"), Ok(90));
+        assert_eq!(secs("10m"), Ok(600));
+        assert_eq!(secs("1h30m"), Ok(5400));
+        assert!(secs("0").is_err() && secs("5d").is_err() && secs("m").is_err() && secs("10m5").is_err());
     }
 
     #[test]

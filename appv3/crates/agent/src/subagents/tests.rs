@@ -4,11 +4,64 @@ use super::*;
 use crate::events::ProviderStatus;
 
 #[test]
-fn every_member_gets_script_beside_its_listed_tools() {
+fn every_member_gets_skill_and_script_beside_its_listed_tools() {
     let names: Vec<String> = build_member_tools(&["read".into(), "grep".into()]).iter().map(|t| t.name().to_string()).collect();
-    assert_eq!(names, ["read", "grep", "script"]);
+    assert_eq!(names, ["read", "grep", "skill", "script"]);
     let names: Vec<String> = build_member_tools(&[]).iter().map(|t| t.name().to_string()).collect();
-    assert_eq!(names, ["script"]);
+    assert_eq!(names, ["skill", "script"]);
+}
+
+/// `todo` is a member's only when its file lists it; the lead-only base
+/// tools never are.
+#[test]
+fn a_member_gets_todo_only_when_its_file_lists_it() {
+    let names = |listed: &[&str]| -> Vec<String> { build_member_tools(&listed.iter().map(|s| s.to_string()).collect::<Vec<_>>()).iter().map(|t| t.name().to_string()).collect() };
+    assert_eq!(names(&["read", "patch", "shell", "todo"]), ["read", "patch", "shell", "todo", "skill", "script"]);
+    assert_eq!(names(&["read", "patch", "shell"]), ["read", "patch", "shell", "skill", "script"]);
+    assert_eq!(names(&["schedule", "team", "ask_user", "plan", "update_goal"]), ["skill", "script"]);
+}
+
+/// A user's own member file that lists `todo` keeps it through loading.
+#[test]
+fn a_custom_member_file_listing_todo_gets_it() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("worker.md"), "---\nname: worker\nrole: member\ndescription: Edits.\ntools:\n  - read\n  - patch\n  - todo\n---\n\nYou are worker.\n").unwrap();
+    std::fs::write(d.path().join("checker.md"), "---\nname: checker\nrole: member\ndescription: Checks.\ntools:\n  - read\n---\n\nYou are checker.\n").unwrap();
+    let profiles = loader::load_member_profiles(d.path());
+    let names = |who: &str| -> Vec<String> { build_member_tools(&profiles.iter().find(|(n, _)| n == who).unwrap().1.tools).iter().map(|t| t.name().to_string()).collect() };
+    assert_eq!(names("worker"), ["read", "patch", "todo", "skill", "script"]);
+    assert_eq!(names("checker"), ["read", "skill", "script"]);
+    assert!(std::fs::read_to_string(d.path().join("worker.md")).unwrap().contains("- todo"), "the file keeps todo");
+}
+
+/// The built-in explorer and researcher list no `skill`, yet load one.
+#[tokio::test]
+async fn the_builtin_members_load_a_skill() {
+    let agents = tempfile::tempdir().unwrap();
+    loader::ensure_builtin_member_agents(agents.path()).unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    let skill_dir = ws.path().join(".agents/skills/probe-steps");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    std::fs::write(skill_dir.join("SKILL.md"), "---\nname: probe-steps\ndescription: Probe\n---\nRun the probe in three steps.\n").unwrap();
+    let ctx = appv3_tools::ToolContext {
+        session_id: None,
+        agent_name: "explorer#1".into(),
+        tool_call_id: "c1".into(),
+        denied: Arc::new(appv3_tools::DeniedPaths::with(ws.path(), None, Some(vec![]), Some(vec![]))),
+        workspace: Some(ws.path().to_string_lossy().to_string()),
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    let profiles = loader::load_member_profiles(agents.path());
+    for name in ["explorer", "researcher"] {
+        let cfg = &profiles.iter().find(|(n, _)| n == name).unwrap().1;
+        assert!(!cfg.tools.iter().any(|t| t == "skill"), "{name} lists skill: {:?}", cfg.tools);
+        let tools = build_member_tools(&cfg.tools);
+        let skill = tools.iter().find(|t| t.name() == "skill").unwrap_or_else(|| panic!("{name} has no skill tool"));
+        let appv3_tools::ToolOutput::Text(text) = skill.run(&ctx, json!({"skill_name": "probe-steps"})).await.unwrap() else { panic!("{name}: not text") };
+        assert!(text.contains("Run the probe in three steps."), "{name}: {text}");
+    }
 }
 
 #[test]

@@ -1,12 +1,17 @@
 pub mod auth;
 pub mod cleanup;
 pub mod cloud;
+pub mod config;
 pub mod doctor;
 pub mod lsp;
+pub mod mcp;
+pub mod models;
 pub mod plugin;
 pub mod run;
+pub mod schedule;
 pub mod self_update;
 pub mod serve;
 pub mod server;
+pub mod sessions;
 pub mod transfer;
 pub mod upgrade;

@@ -4,6 +4,7 @@
 #![deny(unsafe_code)]
 
 mod cli;
+mod client;
 mod cmd;
 mod dotenv;
 mod logging;
@@ -27,9 +28,18 @@ fn dispatch(command: Command) -> anyhow::Result<ExitCode> {
             ServerCmd::Serve(a) => done(cmd::serve::serve(&a)),
         },
         Command::Run(a) => done(cmd::run::run(&a)),
+        Command::Sessions(s) => cmd::sessions::sessions(&s),
+        Command::Models(a) => cmd::models::models(&a),
         Command::Auth(a) => cmd::auth::auth(&a),
         Command::Credentials(c) => cmd::auth::credentials(&c),
         Command::Doctor => cmd::doctor::doctor(),
+        Command::Config(c) => cmd::config::config(&c),
+        Command::Mcp(m) => cmd::mcp::mcp(&m),
+        Command::Schedule(s) => cmd::schedule::schedule_cmd(&s),
+        Command::Completions(a) => {
+            clap_complete::generate(a.shell, &mut cli::command(), "agentd", &mut std::io::stdout());
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Cleanup(a) => done(cmd::cleanup::cleanup(&a)),
         Command::Transfer(t) => done(match t {
             TransferCmd::Export(a) => cmd::transfer::export(&a),
@@ -61,7 +71,7 @@ fn main() -> ExitCode {
         Ok(code) => code,
         Err(e) => {
             ui::report_error(&e);
-            ExitCode::FAILURE
+            ExitCode::from(ui::exit_code_of(&e))
         }
     }
 }

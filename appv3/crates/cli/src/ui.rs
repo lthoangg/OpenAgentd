@@ -216,6 +216,32 @@ pub fn hinted(message: impl Into<String>, hint: impl Into<String>) -> anyhow::Er
     Hinted { message: message.into(), hint: hint.into() }.into()
 }
 
+/// An error that ends the process with `code` instead of 1 (`agentd run`'s
+/// exit codes: 2 usage, 3 needs input, 4 timeout or limit).
+#[derive(Debug)]
+pub struct Coded {
+    pub code: u8,
+    pub message: String,
+    pub hint: Option<String>,
+}
+
+impl std::fmt::Display for Coded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Coded {}
+
+pub fn coded(code: u8, message: impl Into<String>, hint: Option<&str>) -> anyhow::Error {
+    Coded { code, message: message.into(), hint: hint.map(str::to_string) }.into()
+}
+
+/// The exit status for an error: its [`Coded`] code, else 1.
+pub fn exit_code_of(e: &anyhow::Error) -> u8 {
+    e.chain().find_map(|c| c.downcast_ref::<Coded>()).map_or(1, |c| c.code)
+}
+
 /// `  Label:  value` with labels padded to one column.
 pub fn field(label: &str, value: &str) {
     println!("  {}{value}", dim(&format!("{label:<9}")));
@@ -240,8 +266,9 @@ pub fn print_hint(msg: &str) {
 /// Print an error from a command, with its `hint:` when it has one.
 pub fn report_error(e: &anyhow::Error) {
     print_error(&format!("{e:#}"));
-    if let Some(h) = e.chain().find_map(|c| c.downcast_ref::<Hinted>()) {
-        print_hint(&h.hint);
+    let hint = e.chain().find_map(|c| c.downcast_ref::<Hinted>().map(|h| h.hint.clone()).or_else(|| c.downcast_ref::<Coded>().and_then(|c| c.hint.clone())));
+    if let Some(h) = hint {
+        print_hint(&h);
     }
 }
 

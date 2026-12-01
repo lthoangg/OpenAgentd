@@ -471,6 +471,46 @@ fn run_rejects_unknown_sessions_and_missing_workspaces() {
     assert!(stderr(&o).contains("does not exist"), "{}", stderr(&o));
 
     let o = sb.run(&["run", "--prompt", "  "]);
-    assert_eq!(code(&o), 1);
+    assert_eq!(code(&o), 2, "a blank prompt is a usage error");
     assert!(stderr(&o).contains("must not be blank"), "{}", stderr(&o));
+
+    let o = sb.run(&["run"]);
+    assert_eq!(code(&o), 2, "no prompt and nothing on stdin");
+    assert!(stderr(&o).contains("a prompt is required"), "{}", stderr(&o));
+
+    let o = sb.run(&["run", "-f", sb.path("missing.png").to_str().unwrap(), "hi"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("missing.png"), "{}", stderr(&o));
+}
+
+#[test]
+fn config_path_names_this_installs_folders_and_files() {
+    let sb = Sandbox::new();
+    let o = sb.run(&["config", "path", "--json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["config_dir"].as_str().map(PathBuf::from), Some(sb.path("config")));
+    assert_eq!(v["mcp"].as_str().map(PathBuf::from), Some(sb.path("config/mcp.json")));
+    let o = sb.run(&["config", "edit"]);
+    assert_eq!(code(&o), 2, "no terminal, no editor");
+}
+
+#[test]
+fn completions_are_printed_for_each_shell() {
+    let sb = Sandbox::new();
+    for shell in ["bash", "zsh", "fish", "powershell"] {
+        let o = sb.run(&["completions", shell]);
+        assert_eq!(code(&o), 0, "{shell}: {}", stderr(&o));
+        let out = stdout(&o);
+        assert!(out.contains("agentd") && out.contains("sessions") && out.contains("schedule"), "{shell}:\n{out}");
+    }
+}
+
+#[test]
+fn top_level_help_lists_the_new_commands_in_their_groups() {
+    let sb = Sandbox::new();
+    let out = stdout(&sb.run(&["--help"]));
+    for name in ["sessions", "models", "config", "mcp", "schedule", "completions"] {
+        assert!(out.lines().any(|l| l.trim_start().starts_with(name)), "{name} missing:\n{out}");
+    }
 }

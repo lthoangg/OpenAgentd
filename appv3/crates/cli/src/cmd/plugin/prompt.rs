@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use std::io::{BufRead, IsTerminal, Write};
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Consent {
+pub(crate) enum Consent {
     Yes,
     No,
     /// Not told yes, and nobody to ask.
@@ -27,7 +27,7 @@ fn consent(yes: bool, interactive: bool, question: &str, input: &mut impl BufRea
     Ok(if matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") { Consent::Yes } else { Consent::No })
 }
 
-pub(super) fn ask(yes: bool, question: &str) -> Result<Consent> {
+pub(crate) fn ask(yes: bool, question: &str) -> Result<Consent> {
     consent(yes, std::io::stdin().is_terminal(), question, &mut std::io::stdin().lock(), &mut std::io::stdout()).context("read the answer")
 }
 

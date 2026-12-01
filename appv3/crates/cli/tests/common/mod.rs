@@ -39,6 +39,8 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
         "LOG_LEVEL",
         "OPENAGENTD_LOG_LEVEL",
         "OPENAI_API_KEY",
+        // A test run from an agent's shell inherits the agent marker.
+        "AGENTD_AGENT",
     ] {
         cmd.env_remove(k);
     }
@@ -48,3 +50,4 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
 pub fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
+pub mod mock;

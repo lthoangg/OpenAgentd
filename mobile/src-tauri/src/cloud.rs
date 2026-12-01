@@ -664,7 +664,9 @@ fn publish_relay(member: Option<&Member>) {
                 m.cloud.endpoints.clone(),
                 m.cloud.keys.clone(),
                 m.cloud.account_id.clone(),
-            )),
+            )
+            // The cloud stores this only for servers; a phone's is ignored.
+            .with_app_version(env!("CARGO_PKG_VERSION"))),
         };
         RelayContext {
             cloud,

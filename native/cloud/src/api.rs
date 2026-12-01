@@ -386,6 +386,11 @@ pub struct Cloud {
     pub roles: Roles,
     /// Set once the device knows its account.
     pub account_id: Option<String>,
+    /// The product version this device reports when it asks for a relay
+    /// token (`MAJOR.MINOR.PATCH[-pre]`, spec section 5). The caller sets
+    /// it: this crate's own version is not the app's. The cloud stores it
+    /// for servers only; `None` leaves it out, keeping the last stored one.
+    pub app_version: Option<String>,
     nonce: Mutex<Option<Secret>>,
     /// The relay closed a socket (1003) on the text `ping` keepalive before
     /// ever answering `pong`: it predates the keepalive, so this client
@@ -415,10 +420,17 @@ impl Cloud {
             keys,
             roles: Roles::platform_default(),
             account_id,
+            app_version: None,
             nonce: Mutex::new(None),
             text_keepalive_off: Arc::new(AtomicBool::new(false)),
             relay_tokens: Arc::new(TokenCache::default()),
         }
+    }
+
+    /// This client, reporting `version` as the app's version.
+    pub fn with_app_version(mut self, version: impl Into<String>) -> Self {
+        self.app_version = Some(version.into());
+        self
     }
 
     /// The `pubs` bytes this device sends: its keys and [`Cloud::roles`].
@@ -436,6 +448,7 @@ impl Cloud {
     pub fn detached(&self) -> Cloud {
         let mut c = Cloud::new(self.http.clone(), self.endpoints.clone(), self.keys.clone(), self.account_id.clone());
         c.roles = self.roles;
+        c.app_version = self.app_version.clone();
         c.text_keepalive_off = self.text_keepalive_off.clone();
         c.relay_tokens = self.relay_tokens.clone();
         c
@@ -825,7 +838,11 @@ impl Cloud {
             expires_in: u64,
             roster_version: u64,
         }
-        let raw: Raw = self.signed(Method::POST, "/v1/relay/token", Some(json!({}))).await?;
+        let body = match &self.app_version {
+            Some(v) => json!({ "app_version": v }),
+            None => json!({}),
+        };
+        let raw: Raw = self.signed(Method::POST, "/v1/relay/token", Some(body)).await?;
         Ok(RelayToken { token: Secret::new(raw.token), expires_in: raw.expires_in, roster_version: raw.roster_version })
     }
 

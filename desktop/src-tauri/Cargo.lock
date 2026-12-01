@@ -2789,7 +2789,7 @@ dependencies = [
 
 [[package]]
 name = "openagentd-desktop"
-version = "3.64.0"
+version = "3.65.0"
 dependencies = [
  "anyhow",
  "auto-launch",

@@ -497,32 +497,78 @@ mod tests {
     #[test]
     fn an_unused_legacy_seed_is_dropped_on_read() {
         let (_dir, path) = config_file();
-        let other = SavedAppServer { base_url: "http://nas:4082".into(), name: None, enabled: false };
-        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![seed(false), other.clone()] });
-        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![other]);
+        let other = SavedAppServer {
+            base_url: "http://nas:4082".into(),
+            name: None,
+            enabled: false,
+        };
+        write_config(
+            &path,
+            &AppBackendConfig {
+                active_base_url: None,
+                servers: vec![seed(false), other.clone()],
+            },
+        );
+        assert_eq!(
+            load_backend_config_from(&path).unwrap().servers,
+            vec![other]
+        );
     }
 
     #[test]
     fn a_legacy_seed_the_user_watches_chose_or_renamed_is_kept() {
         let (_dir, path) = config_file();
-        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![seed(true)] });
-        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![seed(true)]);
+        write_config(
+            &path,
+            &AppBackendConfig {
+                active_base_url: None,
+                servers: vec![seed(true)],
+            },
+        );
+        assert_eq!(
+            load_backend_config_from(&path).unwrap().servers,
+            vec![seed(true)]
+        );
 
-        write_config(&path, &AppBackendConfig {
-            active_base_url: Some(format!("{LEGACY_SEED_BASE_URL}/")),
-            servers: vec![seed(false)],
-        });
-        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![seed(false)]);
+        write_config(
+            &path,
+            &AppBackendConfig {
+                active_base_url: Some(format!("{LEGACY_SEED_BASE_URL}/")),
+                servers: vec![seed(false)],
+            },
+        );
+        assert_eq!(
+            load_backend_config_from(&path).unwrap().servers,
+            vec![seed(false)]
+        );
 
-        let renamed = SavedAppServer { name: Some("My CLI".into()), ..seed(false) };
-        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![renamed.clone()] });
-        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![renamed]);
+        let renamed = SavedAppServer {
+            name: Some("My CLI".into()),
+            ..seed(false)
+        };
+        write_config(
+            &path,
+            &AppBackendConfig {
+                active_base_url: None,
+                servers: vec![renamed.clone()],
+            },
+        );
+        assert_eq!(
+            load_backend_config_from(&path).unwrap().servers,
+            vec![renamed]
+        );
     }
 
     #[test]
     fn removing_the_legacy_seed_keeps_it_gone() {
         let (_dir, path) = config_file();
-        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![seed(true)] });
+        write_config(
+            &path,
+            &AppBackendConfig {
+                active_base_url: None,
+                servers: vec![seed(true)],
+            },
+        );
         remove_backend_server_at(&path, LEGACY_SEED_BASE_URL).unwrap();
         assert!(load_backend_config_from(&path).unwrap().servers.is_empty());
     }

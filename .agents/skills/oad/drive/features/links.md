@@ -6,7 +6,7 @@ beside the chat. Sentence punctuation after a bare URL stays text.
 
 ## Sub-features
 
-- Bare `https://…` and `<https://…>` URLs in a reply, as well as `[text](url)`.
+- Bare `https://…` and `<https://…>` URLs in a reply, as well as Markdown links.
 - URLs typed in a prompt, in its bubble.
 - Right-click (or Shift+F10) on a link: Open link, Copy link.
 

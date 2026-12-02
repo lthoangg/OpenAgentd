@@ -11,7 +11,9 @@ coding mode, the attached project, which is also the shell cwd):
 1. `<workspace>/.agents/skills/<name>/SKILL.md`
 2. `<SKILLS_DIR>/<name>/SKILL.md` (global)
 3. `~/.agents/skills/<name>/SKILL.md`
-4. Bundled OpenAgentd skills — read-only fallback.
+4. `$XDG_CONFIG_HOME/agents/skills/<name>/SKILL.md` (default
+   `~/.config/agents/skills`) — where `npx skills add -g -a universal` installs.
+5. Bundled OpenAgentd skills — read-only fallback.
 
 The project root (1) is scanned only in project (coding) sessions. In a chat
 session with no attached project, install globally.
@@ -67,6 +69,11 @@ Full instructions the agent reads when it calls skill("skill-name").
   with the user.
 
 ## From a URL
+
+If the user names a `skills` CLI source (`owner/repo`, a skills.sh link, or an
+`npx skills add …` / `bunx skills add …` command), running that CLI also works:
+a project install writes `.agents/skills/`, and `-g -a universal` writes root 4.
+Otherwise follow the steps below.
 
 A repository with a `plugin.json` at its root (or in the folder the link points
 to) is a plugin, not a skill: install it with `agentd plugin add` as

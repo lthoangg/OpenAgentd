@@ -346,6 +346,7 @@ fn source_roots() -> Vec<(PathBuf, &'static str)> {
         (pr.join(".agents/skills"), "project-agents"),
         (s.skills_dir.clone(), "global-openagentd"),
         (h.join(".agents/skills"), "global-agents"),
+        (skills::universal_skills_dir(), "global-universal"),
         (skills::builtin_skills_dir(), "builtin"),
         (s.config_dir.clone(), "global-openagentd"),
     ]
@@ -584,6 +585,7 @@ async fn delete_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
             "project-agents" => Some(pr.join(".agents/skills")),
             "global-openagentd" => Some(settings().skills_dir.clone()),
             "global-agents" => Some(home().join(".agents/skills")),
+            "global-universal" => Some(skills::universal_skills_dir()),
             _ => None,
         };
         if let (Some(root), Some(g)) = (root, grand) {
@@ -618,5 +620,7 @@ mod tests {
         assert_eq!(classify(&builtin, &roots), ("builtin", false));
         let global = settings().skills_dir.join("mine/SKILL.md");
         assert_eq!(classify(&global, &roots), ("global-openagentd", true));
+        let universal = skills::universal_skills_dir().join("from-npx/SKILL.md");
+        assert_eq!(classify(&universal, &roots), ("global-universal", true));
     }
 }

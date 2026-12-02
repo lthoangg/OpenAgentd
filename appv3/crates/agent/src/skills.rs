@@ -100,6 +100,18 @@ fn project_roots(workspace: &Path) -> [PathBuf; 1] {
     [workspace.join(".agents/skills")]
 }
 
+/// The global root the `skills` CLI (`npx skills add -g -a universal`) writes:
+/// `$XDG_CONFIG_HOME/agents/skills`, else `~/.config/agents/skills`.
+pub fn universal_skills_dir() -> PathBuf {
+    universal_skills_dir_in(std::env::var_os("XDG_CONFIG_HOME"), &home())
+}
+
+fn universal_skills_dir_in(xdg_config_home: Option<std::ffi::OsString>, home: &Path) -> PathBuf {
+    // The XDG spec ignores a relative or empty value.
+    let config = xdg_config_home.map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home.join(".config"));
+    config.join("agents/skills")
+}
+
 /// Skill roots in precedence order.
 pub fn skill_roots(workspace: Option<&Path>) -> Vec<PathBuf> {
     let mut roots = Vec::new();
@@ -110,6 +122,7 @@ pub fn skill_roots(workspace: Option<&Path>) -> Vec<PathBuf> {
     }
     roots.push(settings().skills_dir.clone());
     roots.push(home().join(".agents/skills"));
+    roots.push(universal_skills_dir());
     roots.push(builtin_skills_dir());
     roots
 }
@@ -600,6 +613,24 @@ mod tests {
         let names: Vec<String> = discover_in(&project_roots(ws), &[], Some(ws)).into_iter().map(|s| s.name).collect();
         assert_eq!(names, vec!["c".to_string()]);
         assert!(skill_roots(None).iter().all(|r| !r.to_string_lossy().contains("opencode")));
+    }
+
+    #[test]
+    fn universal_root_follows_xdg_config_home() {
+        let home = Path::new("/home/u");
+        assert_eq!(universal_skills_dir_in(None, home), home.join(".config/agents/skills"));
+        assert_eq!(universal_skills_dir_in(Some("/xdg".into()), home), Path::new("/xdg/agents/skills"));
+        // The XDG spec ignores a relative or empty value.
+        assert_eq!(universal_skills_dir_in(Some("rel".into()), home), home.join(".config/agents/skills"));
+        assert_eq!(universal_skills_dir_in(Some("".into()), home), home.join(".config/agents/skills"));
+    }
+
+    #[test]
+    fn universal_root_sits_after_home_agents_before_builtin() {
+        let roots = skill_roots(None);
+        let at = |p: &Path| roots.iter().position(|r| r == p).unwrap_or_else(|| panic!("{p:?} missing from {roots:?}"));
+        let universal = at(&universal_skills_dir());
+        assert!(at(&home().join(".agents/skills")) < universal && universal < at(&builtin_skills_dir()), "{roots:?}");
     }
 
     #[test]

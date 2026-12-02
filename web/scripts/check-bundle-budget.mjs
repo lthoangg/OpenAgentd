@@ -126,7 +126,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // composer and the session's run state, all on the first screen, and the
 // cards for questions and secrets stay eager for the reason above. The
 // limits rose to the same ~3.5% headroom.
-export const LIMITS = { eagerBytes: 2_290_000, eagerGzipBytes: 747_000, largestChunkBytes: 1_255_000 }
+// v3.66.0 (clickable bare URLs in replies and prompts, clickable commands in
+// the waiting line and end report) reached 2.280 MB / 747.4 kB, 0.4 kB over
+// the gzip limit, with a 1.250 MB index chunk. The command output tab itself
+// already sits behind lazySurface; the rest is drawn in the transcript and
+// composer on the first screen, so the limits rose to ~3.5% headroom again.
+export const LIMITS = { eagerBytes: 2_360_000, eagerGzipBytes: 773_500, largestChunkBytes: 1_293_000 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

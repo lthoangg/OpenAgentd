@@ -4,7 +4,9 @@
 //!
 //! * base URLs are normalised (trimmed, no trailing `/`, a pasted `/api`
 //!   suffix dropped, `http(s)` only) before they are compared or stored;
-//! * an empty server list falls back to the default "Local CLI server";
+//! * nothing is seeded: an empty server list stays empty, and the
+//!   "Local CLI server" entry older builds seeded is dropped on read unless
+//!   the user turned it on or chose it;
 //! * the legacy `servers: ["url", …]` shape written by early desktop builds
 //!   is migrated on read.
 
@@ -21,8 +23,10 @@ static WRITE_ID: AtomicU64 = AtomicU64::new(0);
 use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_LOCAL_BASE_URL: &str = "http://127.0.0.1:4082";
-pub const DEFAULT_LOCAL_NAME: &str = "Local CLI server";
+/// The entry older builds seeded into every new list. Kept only to recognise
+/// and drop it on read (`without_unused_seed`).
+pub const LEGACY_SEED_BASE_URL: &str = "http://127.0.0.1:4082";
+pub const LEGACY_SEED_NAME: &str = "Local CLI server";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedAppServer {
@@ -35,23 +39,10 @@ pub struct SavedAppServer {
     pub enabled: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppBackendConfig {
     pub active_base_url: Option<String>,
     pub servers: Vec<SavedAppServer>,
-}
-
-impl Default for AppBackendConfig {
-    fn default() -> Self {
-        Self {
-            active_base_url: None,
-            servers: vec![SavedAppServer {
-                base_url: DEFAULT_LOCAL_BASE_URL.to_string(),
-                name: Some(DEFAULT_LOCAL_NAME.to_string()),
-                enabled: false,
-            }],
-        }
-    }
 }
 
 /// Normalise a user-entered backend URL.
@@ -88,9 +79,23 @@ pub fn normalize_server_name(name: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-fn with_default_servers(mut config: AppBackendConfig) -> AppBackendConfig {
-    if config.servers.is_empty() {
-        config.servers = AppBackendConfig::default().servers;
+/// Drop the "Local CLI server" entry older builds seeded, while it is still
+/// exactly as seeded: same URL and name, not watched, and not the server in
+/// use. The desktop has its own built-in server, and on a phone loopback is
+/// the phone itself, so the seed only cluttered the list and could not be
+/// removed. A user who wants a CLI server adds it like any other.
+fn without_unused_seed(mut config: AppBackendConfig) -> AppBackendConfig {
+    let seed_active = config
+        .active_base_url
+        .as_deref()
+        .and_then(|active| normalize_base_url(active).ok())
+        .is_some_and(|active| active == LEGACY_SEED_BASE_URL);
+    if !seed_active {
+        config.servers.retain(|server| {
+            !(server.base_url == LEGACY_SEED_BASE_URL
+                && server.name.as_deref() == Some(LEGACY_SEED_NAME)
+                && !server.enabled)
+        });
     }
     config
 }
@@ -130,7 +135,7 @@ pub fn load_backend_config_from(path: &Path) -> Result<AppBackendConfig> {
     } else {
         serde_json::from_value(value).with_context(|| format!("parse {}", path.display()))?
     };
-    Ok(with_default_servers(config))
+    Ok(without_unused_seed(config))
 }
 
 fn write_backend_config(path: &Path, config: &AppBackendConfig) -> Result<()> {
@@ -256,8 +261,8 @@ pub fn set_backend_server_enabled_at(path: &Path, base_url: &str, enabled: bool)
 }
 
 /// Remove every saved server whose normalised URL equals `base_url` (which
-/// the caller has already normalised), clear `active_base_url` if it pointed
-/// there, and refill the default entry if the list ends up empty.
+/// the caller has already normalised) and clear `active_base_url` if it
+/// pointed there. An emptied list stays empty.
 pub fn remove_backend_server_at(path: &Path, base_url: &str) -> Result<()> {
     let _guard = CONFIG_MUTATION
         .lock()
@@ -275,7 +280,7 @@ pub fn remove_backend_server_at(path: &Path, base_url: &str) -> Result<()> {
     {
         config.active_base_url = None;
     }
-    write_backend_config(path, &with_default_servers(config))
+    write_backend_config(path, &config)
 }
 
 #[cfg(test)]
@@ -433,7 +438,6 @@ mod tests {
 
     #[test]
     fn flag_defaults_to_disabled_for_old_and_seeded_entries() {
-        assert!(!AppBackendConfig::default().servers[0].enabled);
         let (_dir, path) = config_file();
         std::fs::write(
             &path,
@@ -470,12 +474,57 @@ mod tests {
     // ── file round-trips ────────────────────────────────────────────────
 
     #[test]
-    fn load_backend_config_returns_default_when_missing() {
+    fn load_backend_config_is_empty_when_missing() {
         let (_dir, path) = config_file();
         let config = load_backend_config_from(&path).unwrap();
         assert_eq!(config, AppBackendConfig::default());
-        assert_eq!(config.servers[0].base_url, DEFAULT_LOCAL_BASE_URL);
-        assert_eq!(config.servers[0].name.as_deref(), Some(DEFAULT_LOCAL_NAME));
+        assert!(config.servers.is_empty(), "nothing is seeded");
+        assert_eq!(config.active_base_url, None);
+    }
+
+    fn seed(enabled: bool) -> SavedAppServer {
+        SavedAppServer {
+            base_url: LEGACY_SEED_BASE_URL.into(),
+            name: Some(LEGACY_SEED_NAME.into()),
+            enabled,
+        }
+    }
+
+    fn write_config(path: &Path, config: &AppBackendConfig) {
+        std::fs::write(path, serde_json::to_vec(config).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn an_unused_legacy_seed_is_dropped_on_read() {
+        let (_dir, path) = config_file();
+        let other = SavedAppServer { base_url: "http://nas:4082".into(), name: None, enabled: false };
+        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![seed(false), other.clone()] });
+        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![other]);
+    }
+
+    #[test]
+    fn a_legacy_seed_the_user_watches_chose_or_renamed_is_kept() {
+        let (_dir, path) = config_file();
+        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![seed(true)] });
+        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![seed(true)]);
+
+        write_config(&path, &AppBackendConfig {
+            active_base_url: Some(format!("{LEGACY_SEED_BASE_URL}/")),
+            servers: vec![seed(false)],
+        });
+        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![seed(false)]);
+
+        let renamed = SavedAppServer { name: Some("My CLI".into()), ..seed(false) };
+        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![renamed.clone()] });
+        assert_eq!(load_backend_config_from(&path).unwrap().servers, vec![renamed]);
+    }
+
+    #[test]
+    fn removing_the_legacy_seed_keeps_it_gone() {
+        let (_dir, path) = config_file();
+        write_config(&path, &AppBackendConfig { active_base_url: None, servers: vec![seed(true)] });
+        remove_backend_server_at(&path, LEGACY_SEED_BASE_URL).unwrap();
+        assert!(load_backend_config_from(&path).unwrap().servers.is_empty());
     }
 
     #[test]
@@ -600,11 +649,11 @@ mod tests {
         remove_backend_server_at(&path, "https://example.com").unwrap();
         let config = load_backend_config_from(&path).unwrap();
         assert_eq!(config.active_base_url, None);
-        assert_eq!(config.servers, AppBackendConfig::default().servers);
+        assert!(config.servers.is_empty());
     }
 
     #[test]
-    fn empty_servers_list_falls_back_to_default_on_load_and_after_remove() {
+    fn empty_servers_list_stays_empty_on_load_and_after_remove() {
         let (_dir, path) = config_file();
         std::fs::write(
             &path,
@@ -616,14 +665,12 @@ mod tests {
         )
         .unwrap();
         let loaded = load_backend_config_from(&path).unwrap();
-        assert_eq!(loaded.servers.len(), 1);
-        assert_eq!(loaded.servers[0].base_url, DEFAULT_LOCAL_BASE_URL);
+        assert!(loaded.servers.is_empty());
 
         save_backend_config_to(&path, Some("https://example.com"), Some("Example"), true).unwrap();
         remove_backend_server_at(&path, "https://example.com").unwrap();
         let after_remove = load_backend_config_from(&path).unwrap();
         assert_eq!(after_remove.active_base_url, None);
-        assert_eq!(after_remove.servers.len(), 1);
-        assert_eq!(after_remove.servers[0].base_url, DEFAULT_LOCAL_BASE_URL);
+        assert!(after_remove.servers.is_empty(), "nothing comes back");
     }
 }

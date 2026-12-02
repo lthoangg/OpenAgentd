@@ -22,6 +22,11 @@ hover or while scrolling, also in the macOS app.
 
 - `drive:shell {"command": "printf '%s\\n' <600 characters>"}` for a shell
   result; add `"background": true, "wait": true` for a report.
+- A `bg` result: the backend has no `bg` tool, so its card shows only for
+  sessions saved with one. The journey seeds a session with one shell call,
+  then `page.route`s that session's history (renaming the call to `bg`) and
+  its tool result (a `PID …: exited` / `Final output:` body with the long
+  line). This is a precondition; the card and its scroller are real.
 - The check reads the nearest scroller's computed style: `overflow-x` is
   `hidden`, its content is no wider than it, and `scrollbar-width` is
   `thin`. Layout is the point here, so this is the one check that reads

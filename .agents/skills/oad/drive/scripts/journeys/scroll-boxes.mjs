@@ -1,13 +1,14 @@
 // Scroll boxes go up and down only: a shell result, a background command's
-// end report and the command palette, each holding one very long unbroken
-// line, wrap it and never scroll sideways.
+// end report, a bg tool result and the command palette, each holding one very
+// long unbroken line, wrap it and never scroll sideways.
 // Feature notes: ../../features/scroll-boxes.md
 import { mkdirSync, writeFileSync } from "node:fs"
 
-export default async function scrollBoxes({ page, expect, step, newSessionInDemo, send, run, demo, phone }) {
+export default async function scrollBoxes({ page, expect, step, newSessionInDemo, send, seedSession, open, run, demo, phone }) {
   const long = (letter) => `${letter}${run.replace(/[^a-z0-9]/gi, "")}`.padEnd(600, letter)
   const shellLine = long("S")
   const reportLine = long("R")
+  const bgLine = long("B")
   const deepDir = `deep-${run}/${"a-very-long-folder-name-".repeat(5)}end`
   const deepFile = `${"file-with-a-long-name-".repeat(4)}${run}.ts`
   mkdirSync(`${demo}/${deepDir}`, { recursive: true })
@@ -65,6 +66,35 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
     await openFolds()
     const output = page.locator("[data-command-report] pre").filter({ hasText: reportLine })
     await expect(output).toBeVisible()
+    await upAndDownOnly(output)
+  })
+
+  // The backend has no `bg` tool; its card shows for sessions saved with one
+  // (older history). Precondition: a finished session whose one shell call
+  // the history and tool-result responses present as such a `bg` call.
+  await step("a bg result's long captured output wraps and scrolls only up and down", async () => {
+    const id = await seedSession(`drive:shell printf %s bg-${run}`)
+    const bgResult = `PID 4312: exited (code 0)\nFinal output:\n${bgLine}\n`
+    await page.route(new RegExp(`/agent/${id}/history(\\?|$)`), async (route) => {
+      const body = await (await route.fetch()).json()
+      for (const row of body.lead.messages ?? []) {
+        for (const call of row.tool_calls ?? []) {
+          if (call.function.name === "shell") Object.assign(call.function, { name: "bg", arguments: '{"action": "output", "pid": 4312}' })
+        }
+        if (row.role === "tool" && row.name === "shell") row.name = "bg"
+      }
+      await route.fulfill({ json: body })
+    })
+    await page.route(new RegExp(`/agent/${id}/tool-results/`), (route) =>
+      route.fulfill({ json: { tool_call_id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()), name: "bg", content: bgResult } }),
+    )
+    await open(`/${id}`)
+    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await openFolds()
+    await page.getByRole("button", { name: "Expand bg details" }).click()
+    const output = page.locator("pre").filter({ hasText: bgLine }).last()
+    await expect(output).toBeVisible()
+    await expect(page.getByRole("button", { name: "pid 4312 exited (code 0)" })).toBeVisible()
     await upAndDownOnly(output)
   })
 

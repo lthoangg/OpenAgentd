@@ -9,7 +9,7 @@ import { truncateForDisplay } from '../ToolCall/displayText'
 import { parseSearchResult } from '@/utils/search-result'
 import { tryParseJSON } from './GenericResult'
 
-const LIST_CLASS = 'max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] min-w-0 space-y-0.5 overflow-y-auto'
+const LIST_CLASS = 'max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] min-w-0 space-y-0.5 scroll-y'
 const ROW_CLASS = 'font-mono text-xs leading-relaxed break-words whitespace-pre-wrap'
 
 export function FileListResult({ result }: { result: string }) {
@@ -89,7 +89,7 @@ export function FileReadResult({ result }: { result: string }) {
           {rangeLabel}
         </span>
       </div>
-      <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] min-w-0 overflow-auto whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
+      <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] min-w-0 scroll-y whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
         {body}
       </pre>
     </div>

@@ -305,7 +305,7 @@ export function MemorySettingsPage() {
               New page
             </Button>
           </div>
-          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto p-2">
             {treeLoading ? (
               <div className="space-y-1.5 p-1" role="status" aria-label="Loading pages">
                 <Skeleton className="h-6 w-3/4" />

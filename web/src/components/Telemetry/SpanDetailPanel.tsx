@@ -155,7 +155,7 @@ export function SpanDetailPanel({
           </Button>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
           <Kv label="Duration" value={formatMs(span.duration_ms)} />
           {offsetMs !== null && <Kv label="Starts at" value={`+${(offsetMs / 1000).toFixed(2)} s`} />}

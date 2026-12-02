@@ -166,7 +166,7 @@ export function TaskDetailView({
       </div>
 
       {/* Content */}
-      <div className="flex-1 space-y-8 overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
+      <div className="flex-1 space-y-8 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
         {/* Status strip */}
         <section aria-label="Status" className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
           <StatTile label="Status">

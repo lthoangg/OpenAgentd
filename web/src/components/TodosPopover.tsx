@@ -170,7 +170,7 @@ function TodosPanel({ open, onOpenChange, todos, goal = null, plan = null, onCle
         {summary.total === 0 ? (
           <EmptyState fill={false} icon={ListTodo} title="No tasks yet" className="px-3 py-5" />
         ) : (
-          <div className="scrollbar-none max-h-[min(46vh,17rem)] overflow-y-auto overscroll-contain">
+          <div className="scrollbar-none max-h-[min(46vh,17rem)] overflow-x-hidden overflow-y-auto overscroll-contain">
             <TaskChecklist todos={todos} className="px-1.5 py-1" />
             {doneWhen && <DoneWhenRow doneWhen={doneWhen} />}
           </div>

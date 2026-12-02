@@ -363,7 +363,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
         id="run-picker-models"
         role="listbox"
         aria-label="Models"
-        className={cn('overflow-y-auto overscroll-contain px-1 pt-1', touch ? 'max-h-[40dvh]' : 'max-h-60')}
+        className={cn('scroll-y overscroll-contain px-1 pt-1', touch ? 'max-h-[40dvh]' : 'max-h-60')}
         style={searchHeight ? { minHeight: searchHeight } : undefined}
       >
         {settings.modelsLoading && rows.length === 0 ? (
@@ -470,7 +470,7 @@ function LevelList({
       onKeyDown={onKeyDown}
       // The highlighted row shows where the keys go, as the search does for the models.
       data-focus-ring="off"
-      className="overflow-y-auto overscroll-contain px-1 pt-1"
+      className="scroll-y overscroll-contain px-1 pt-1"
     >
       {options.map((option, index) => (
         <button

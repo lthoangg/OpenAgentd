@@ -115,7 +115,7 @@ export function NewSessionScreen({
     transition: reducedMotion ? { duration: 0 } : leaving ? { duration: DURATIONS_S.fast, ease: EASINGS.inOut } : { duration: DURATIONS_S.fast, ease: EASINGS.out },
     inert: leaving || undefined,
     'aria-hidden': leaving || undefined,
-    className: `flex min-h-0 flex-1 flex-col overflow-y-auto ${leaving ? 'pointer-events-none absolute inset-0' : ''}`,
+    className: `flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${leaving ? 'pointer-events-none absolute inset-0' : ''}`,
   } as const
 
   if (phone) {

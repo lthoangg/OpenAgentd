@@ -43,7 +43,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
         </div>
         <div className="min-w-0 max-w-full rounded-sm border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5">
           {output ? (
-            <pre className="max-h-[calc(8*1.55em)] overflow-y-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text-2) sm:max-h-[calc(10*1.55em)]">
+            <pre className="max-h-[calc(8*1.55em)] scroll-y whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text-2) sm:max-h-[calc(10*1.55em)]">
               <LinkifiedText text={output} />
             </pre>
           ) : (

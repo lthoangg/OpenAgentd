@@ -196,7 +196,7 @@ export function MultiSelect({
         <ul
           role="listbox"
           aria-multiselectable
-          className="max-h-64 overflow-y-auto overscroll-contain py-1"
+          className="max-h-64 scroll-y overscroll-contain py-1"
         >
           {filtered.length === 0 ? (
             <li className="px-3 py-4 text-center text-xs text-(--color-text-muted)">

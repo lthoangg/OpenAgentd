@@ -253,7 +253,7 @@ function DialogContent({ className, children, showCloseButton = true, size = 'sm
         className={cn(
           'fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
           alert ? ALERT_PANEL : cn('w-full max-w-[calc(100%-2rem)]', DIALOG_SIZE[size]),
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain',
+          'max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
           alert ? 'rounded-xl' : 'rounded-lg',
           'border border-(--color-border-subtle) bg-(--bg-card)',
           alert ? DIALOG_PADDING.none : DIALOG_PADDING[padding],

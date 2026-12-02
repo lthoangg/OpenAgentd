@@ -72,7 +72,7 @@ export function NewSkillPage({ onBack, onCreated }: NewSkillPageProps) {
         onBack={onBack}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={EDITOR_BODY}>
           <PanelSection title="Skill file" description="SKILL.md, loaded by an agent when a task needs it.">
             <p className="mb-2.5 text-meta leading-relaxed text-(--color-text-muted)">

@@ -158,7 +158,7 @@ function RailSearch({ onOpen }: { onOpen: (hit: SettingsHit) => void }) {
         <DialogContent size="md">
           <DialogTitle>Search settings</DialogTitle>
           <DialogDescription className="sr-only">Find a section or a single setting.</DialogDescription>
-          <div className="mt-3 max-h-[60vh] overflow-y-auto">
+          <div className="mt-3 max-h-[60vh] scroll-y">
             <SettingsSearchField search={search} onOpen={choose} autoFocus />
             <SettingsSearchResults search={search} onOpen={choose} />
           </div>
@@ -186,7 +186,7 @@ function ModalSidebar({
     <nav
       aria-label="Settings categories"
       className={cn(
-        'hidden h-full w-12 shrink-0 flex-col overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-1.5 pt-2 pb-4 select-none md:flex',
+        'hidden h-full w-12 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-(--color-border) bg-(--bg-sidebar) px-1.5 pt-2 pb-4 select-none md:flex',
         'settings-list:w-60 settings-list:px-2',
       )}
     >

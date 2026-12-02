@@ -288,7 +288,7 @@ export function DiffView({ toolName, args, result, onCollapse }: DiffViewProps) 
 
   if (failed) {
     viewContent = (
-      <pre className="overflow-auto overscroll-contain touch-pan-y p-3 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-error)">
+      <pre className="scroll-y overscroll-contain touch-pan-y p-3 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-error)">
         {result}
       </pre>
     )

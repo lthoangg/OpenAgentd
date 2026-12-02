@@ -181,7 +181,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan }: {
       {now && <NowLine now={now} />}
       <section aria-label="Objective" className="flex flex-col gap-1.5">
         <h3 className="label-caps text-(--color-text-muted)">Objective</h3>
-        <p className="max-h-48 overflow-y-auto rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 leading-relaxed whitespace-pre-wrap text-(--color-text) selectable-text">
+        <p className="max-h-48 scroll-y rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 leading-relaxed whitespace-pre-wrap text-(--color-text) selectable-text">
           <InlineCodeText text={goal.objective} />
         </p>
       </section>
@@ -269,7 +269,7 @@ export function GoalTabView({ sessionId, plan = null, todos = [], onOpenPlan }: 
       ) : !goal ? (
         <DockLinesSkeleton label="Loading the goal" className="px-4 py-4" />
       ) : (
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           <div className="mx-auto max-w-xl px-4 py-4 pb-safe">
             <GoalStatusPanel
               goal={goal}

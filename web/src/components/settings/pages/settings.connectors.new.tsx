@@ -77,7 +77,7 @@ export function NewConnectorPage({ onBack, onCreated }: NewMcpServerPageProps) {
         onBack={onBack}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={EDITOR_BODY}>
           <McpServerForm value={draft} onChange={handleChange} isNew disabled={createMut.isPending} errors={dirty ? fieldErrors : null} />
         </div>

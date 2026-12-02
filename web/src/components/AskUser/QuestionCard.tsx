@@ -272,7 +272,7 @@ export function QuestionCard({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-3">
+      <div className="min-h-0 flex-1 scroll-y px-3 pt-1 pb-3">
         <fieldset className="min-w-0 border-0 p-0" aria-labelledby={`${question.id}-q${step}`}>
           {/* Full markdown (tables, lists, code): a div, since a legend only
               takes phrasing content. */}

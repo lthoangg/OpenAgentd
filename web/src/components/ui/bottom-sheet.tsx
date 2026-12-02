@@ -311,7 +311,7 @@ export function BottomSheet({ open, onClose, label, children, initialFocus, clas
             )}
           >
             <SheetHandle ref={handleRef} {...handleProps} />
-            <div ref={bodyRef} data-sheet-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+            <div ref={bodyRef} data-sheet-body="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
               <div ref={contentRef} data-sheet-content="">{children}</div>
             </div>
           </motion.div>

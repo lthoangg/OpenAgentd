@@ -149,7 +149,7 @@ export function WorkspacePicker({
             className="h-7 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control) max-md:pointer-coarse:text-base"
           />
         </div>
-        <div id={listId} role="listbox" aria-label="Folders" className="max-h-72 overflow-y-auto pt-1">
+        <div id={listId} role="listbox" aria-label="Folders" className="max-h-72 scroll-y pt-1">
           {options.length === 0 && (
             <EmptyState compact icon={Search} title="No folder matches" className="px-2 py-1.5" />
           )}

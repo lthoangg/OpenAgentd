@@ -83,7 +83,7 @@ export function RevertNotice({ count, messages = [], keptFiles = false, onRedo, 
           )}
         </div>
         <Collapsible open={expanded && canShow}>
-          <ul aria-label="Messages you undid" className="flex max-h-44 flex-col gap-2 overflow-y-auto overscroll-contain touch-pan-y">
+          <ul aria-label="Messages you undid" className="flex max-h-44 flex-col gap-2 scroll-y overscroll-contain touch-pan-y">
             {messages.map((message, index) => (
               <li key={`${message.role}-${index}`} className="whitespace-pre-wrap text-(--color-text)">
                 {messagePlainText(message.content)}

@@ -194,7 +194,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
         onErrorsOnlyChange={setErrorsOnly}
         fetching={summary.isFetching || (turns.isFetching && !turns.isFetchingNextPage)}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">{body}</div>
     </>
   )
 }

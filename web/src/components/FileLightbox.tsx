@@ -352,7 +352,7 @@ export function FileLightboxText({ item }: { item: FileLightboxItem }) {
           {TEXT_SKELETON_WIDTHS.map((width) => <Skeleton key={width} className={`h-3 ${width}`} />)}
         </div>
       ) : (
-        <pre className="min-h-0 flex-1 overflow-auto overscroll-contain touch-pan-y whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-(--color-text-muted)">
+        <pre className="min-h-0 flex-1 scroll-y overscroll-contain touch-pan-y whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-(--color-text-muted)">
           {content}
         </pre>
       )}

@@ -236,7 +236,7 @@ export function PullToRefresh({ onRefresh, children, disabled = false, className
       {...props}
       ref={setScroller}
       data-pull-to-refresh=""
-      className={cn('relative overflow-y-auto overscroll-contain', className)}
+      className={cn('relative overflow-x-hidden overflow-y-auto overscroll-contain', className)}
     >
       {/* Above the content: it moves down with the pull and uncovers the indicator. */}
       <div

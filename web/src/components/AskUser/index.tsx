@@ -286,7 +286,7 @@ export function PinnedQuestion() {
       data-question-pinned=""
       // A desktop window keeps more of the transcript above it.
       className={cn(
-        'mb-2 overflow-y-auto overscroll-contain rounded-md border border-(--accent-orange-text) bg-(--bg-card)',
+        'mb-2 scroll-y overscroll-contain rounded-md border border-(--accent-orange-text) bg-(--bg-card)',
         isPhone ? 'max-h-[55dvh]' : 'max-h-[45vh]',
       )}
     >

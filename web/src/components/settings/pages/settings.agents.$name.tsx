@@ -136,7 +136,7 @@ export function AgentEditorPage({ name = 'code', onBack }: AgentEditorPageProps)
         onBack={guardedBack}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={EDITOR_BODY}>
           {isLoading && <SettingsSkeleton label="Loading agent" />}
           {isError && (

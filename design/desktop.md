@@ -100,8 +100,11 @@ Menus):
 - **Zoom** is saved, and a new window opens at the zoom of the window it
   came from.
 - **macOS**: two-finger swipes go back and forward through the window's
-  sessions, and scroll bars are the system's (they follow "Show scroll
-  bars"); the app's thin bars are for the other platforms.
+  sessions, and full panes' scroll bars are the system's (they follow "Show
+  scroll bars"); the app's thin bars are for the other platforms. Small boxes
+  inside the content (tool results, the palette, popovers: `scroll-y`) use
+  the app's thin bar everywhere, since a classic system bar would fill them.
+  Every scroller goes up and down only; long lines wrap.
 - **Global shortcuts** (Show OpenAgentd, Next session that needs you) are
   off until "Global Shortcuts" is ticked in the OpenAgentd menu.
 - **Open at login** is one switch (Settings → Desktop → Startup), off until

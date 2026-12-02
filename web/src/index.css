@@ -919,6 +919,42 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   }
 }
 
+/* scroll-y: a box inside the content (a tool result, the palette, a
+ * popover's list) that scrolls up and down only. Long lines wrap instead of
+ * scrolling sideways, and the bar is the app's thin one, shown on hover or
+ * focus, on every platform: in the macOS app a small box would otherwise get
+ * a full classic bar when a mouse is attached. Full panes keep the system's
+ * bars there (design/desktop.md). */
+@utility scroll-y {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  &:hover,
+  &:focus-within {
+    scrollbar-color: var(--color-border) transparent;
+  }
+  &::-webkit-scrollbar {
+    width: 5px;
+    height: 0;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: var(--radius-xs);
+  }
+  &:hover::-webkit-scrollbar-thumb,
+  &:focus-within::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--color-text-muted);
+  }
+}
+
 /* no-spin: a right-aligned number field without the stepper arrows, which
  * crowd a short field's value (settings number rows). */
 @utility no-spin {

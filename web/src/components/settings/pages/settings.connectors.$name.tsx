@@ -184,7 +184,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
         onBack={guardedBack}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={`${EDITOR_BODY} flex flex-col gap-8`}>
           {serverQ.isLoading && <SettingsSkeleton label="Loading connector" />}
           {serverQ.isError && (

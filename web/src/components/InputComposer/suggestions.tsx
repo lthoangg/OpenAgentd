@@ -261,7 +261,7 @@ export function InputComposerSuggestions({
         // instant: a pick or Escape should feel immediate.
         // Off a phone the key line is pinned at the foot: the scroll padding
         // keeps an arrowed-to row above it.
-        className={`overflow-y-auto overscroll-contain ${isPhone ? '' : 'scroll-pb-9'} ${MENU_PANEL_CLASS} animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-fast) ease-(--ease-out) ${
+        className={`scroll-y overscroll-contain ${isPhone ? '' : 'scroll-pb-9'} ${MENU_PANEL_CLASS} animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-fast) ease-(--ease-out) ${
           position.showBelow ? 'origin-top' : 'origin-bottom'
         }`}
         style={menuStyle}

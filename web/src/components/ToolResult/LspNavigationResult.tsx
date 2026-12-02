@@ -98,7 +98,7 @@ export function LspNavigationResult({
       <p className="mb-1 font-mono text-xs md:text-meta text-(--color-text-muted)">
         {lspCountLabel(operation, locations.length)}
       </p>
-      <ul className="max-h-[calc(8*1.55em)] min-w-0 space-y-1 overflow-y-auto pr-1 sm:max-h-[calc(10*1.55em)]">
+      <ul className="max-h-[calc(8*1.55em)] min-w-0 space-y-1 scroll-y pr-1 sm:max-h-[calc(10*1.55em)]">
         {locations.map((location, index) => (
           <li
             key={`${location.path}:${location.position}:${location.name ?? ''}:${index}`}

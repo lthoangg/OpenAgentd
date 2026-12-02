@@ -40,7 +40,7 @@ export function ErrorNotice({ title, description, error, actions, heading: Headi
       <div className="flex flex-col gap-1.5">
         <Heading className="text-base font-semibold text-(--color-text)">{title}</Heading>
         <p className="text-sm text-(--color-text-muted)">{description}</p>
-        <p className="mt-1 max-h-24 overflow-y-auto rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2 text-left font-mono text-xs break-words text-(--color-text-2)">
+        <p className="mt-1 max-h-24 scroll-y rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2 text-left font-mono text-xs break-words text-(--color-text-2)">
           {error.message}
         </p>
       </div>

@@ -4,10 +4,10 @@
  * mounted yet (it opens on the request), so the request waits here and the
  * dock takes it when it mounts; ``commandTabHandledKey`` outlives the dock,
  * so a request opens its tab once.
+ * ``openCommandOutput`` (components/WorkspacePanel/open-command-output.ts)
+ * files a request and opens the dock.
  */
 import { create } from 'zustand'
-
-import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 
 export interface CommandTabRequest {
   sessionId: string
@@ -26,9 +26,3 @@ export const useCommandTabStore = create<CommandTabStore>(() => ({ request: null
 
 /** The last request key the dock acted on. */
 export const commandTabHandledKey: { current: number | null } = { current: 0 }
-
-/** Show command ``number`` of ``sessionId`` in the dock, opening the dock first. */
-export function openCommandOutput(command: Omit<CommandTabRequest, 'key'>): void {
-  useCommandTabStore.setState((state) => ({ request: { ...command, key: (state.request?.key ?? 0) + 1 } }))
-  dispatchAppEvent(APP_EVENTS.openReviewPanel)
-}

@@ -9,7 +9,8 @@ import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { useDockTabs } from '@/components/WorkspacePanel/useDockTabs'
 import { commandTabId, dockTabLabel, dockTabTooltip } from '@/components/WorkspacePanel/dock-tabs'
-import { commandTabHandledKey, openCommandOutput, useCommandTabStore } from '@/stores/useCommandTabStore'
+import { commandTabHandledKey, useCommandTabStore } from '@/stores/useCommandTabStore'
+import { openCommandOutput } from '@/components/WorkspacePanel/open-command-output'
 import { APP_EVENTS } from '@/lib/app-events'
 
 beforeEach(() => {

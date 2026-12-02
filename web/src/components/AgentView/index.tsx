@@ -58,7 +58,7 @@ import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { useSessionSwitchHold } from './useSessionSwitchHold'
 import { BlockRenderer } from './BlockRenderer'
 import { OpenCommandContext, type OpenCommand } from './open-command-context'
-import { openCommandOutput } from '@/stores/useCommandTabStore'
+import { openCommandOutput } from '@/components/WorkspacePanel/open-command-output'
 import { useUnseenCount } from './useUnseenCount'
 
 const INITIAL_RENDERED_TURNS = 80

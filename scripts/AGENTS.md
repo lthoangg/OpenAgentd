@@ -44,7 +44,10 @@ generation, updater helpers, and code-health analysis.
   and every data directory under `/tmp/oad-demo`, invented demo repos from
   `demo-repos.sh`), `run.sh stage` runs real agent sessions (`stage.py`, a few
   cents of model calls using keys from `.env`), `run.sh capture [scene…]` takes
-  light and dark shots into `documents/assets/readme/` (`capture.mjs`), and
+  light and dark shots into `documents/assets/readme/` (`capture.mjs`), each
+  wrapped by `frame.mjs` in a device frame (a macOS window with traffic
+  lights, or an iPhone for the phone scene; `bun frame.mjs <desktop|phone>
+  in out` reframes one image), and
   `banner.mjs` renders `documents/assets/brand/banner/banner.html`. Never point
   it at a real data directory: screenshots must not show user sessions or paths.
 - `bench/`: the harness benchmark. `harbor_agent.py` is a Harbor adapter that

@@ -4,10 +4,12 @@
 //   bun capture.mjs hero plan       only these scenes
 //   THEMES=light bun capture.mjs    one theme
 //
-// Writes <OUT_DIR>/<scene>-<theme>.webp (PNG intermediates stay in $SHOTS_DIR/raw).
+// Writes <OUT_DIR>/<scene>-<theme>.webp (PNG intermediates stay in $SHOTS_DIR/raw),
+// each wrapped in a device frame by frame.mjs: a macOS window for desktop scenes,
+// an iPhone for the phone scene.
 import { chromium } from "playwright"
 import { mkdirSync, readFileSync } from "node:fs"
-import { spawnSync } from "node:child_process"
+import { frameShot, toWebp, PHONE_HOME_AREA, PHONE_STATUS_BAR } from "./frame.mjs"
 
 const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/oad-demo"
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:5199"
@@ -17,7 +19,9 @@ const RAW_DIR = `${SHOTS_DIR}/raw`
 const S = JSON.parse(readFileSync(`${SHOTS_DIR}/sessions.json`, "utf8"))
 
 const DESKTOP = { width: 1600, height: 1000 }
-const PHONE = { width: 402, height: 874 }
+// The iPhone frame adds the status bar and home indicator around the page, so the
+// framed screen is a real 402x874 iPhone 17 Pro.
+const PHONE = { width: 402, height: 874 - PHONE_STATUS_BAR - PHONE_HOME_AREA }
 const BANNER_DIR = new URL("../../documents/assets/brand/banner/", import.meta.url).pathname
 
 const mod = process.platform === "darwin" ? "Meta" : "Control"
@@ -174,13 +178,9 @@ const scenes = {
       await scrollTranscriptToEnd(page)
       await blur(page)
     },
-    { viewport: { width: 1280, height: 820 }, outDir: BANNER_DIR },
+    // No device frame: banner.html draws its own window around it.
+    { viewport: { width: 1280, height: 820 }, outDir: BANNER_DIR, frame: false },
   ),
-}
-
-function toWebp(src, dest) {
-  const r = spawnSync("cwebp", ["-quiet", "-q", "88", "-m", "6", src, "-o", dest])
-  if (r.status !== 0) throw new Error(`cwebp failed for ${src}`)
 }
 
 // Tour shots sit two to a row in the README, so crop each to what it is about.
@@ -223,7 +223,9 @@ try {
       await scene(page)
       const raw = `${RAW_DIR}/${name}-${theme}.png`
       await page.screenshot({ path: raw, clip: CROPS[name] })
-      toWebp(raw, `${scene.outDir ?? OUT_DIR}/${name}-${theme}.webp`)
+      const out = `${scene.outDir ?? OUT_DIR}/${name}-${theme}.webp`
+      if (scene.frame === false) toWebp(raw, out)
+      else await frameShot(browser, { input: raw, output: out, device: viewport === PHONE ? "phone" : "desktop" })
       console.log(`  ✓ ${name}-${theme}`)
       await ctx.close()
     }

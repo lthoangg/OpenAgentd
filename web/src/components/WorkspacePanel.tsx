@@ -77,7 +77,6 @@ import { DockPreviewPages, usePreviewListeners } from './WorkspacePanel/DockPrev
 import { ReviewTabView } from './WorkspacePanel/ReviewTabView'
 import { barStyle, paneStyle, usePaneLayout } from './WorkspacePanel/usePaneLayout'
 import { PaneSplitHandle } from './WorkspacePanel/PaneSplitHandle'
-import { lazySurface } from '@/lib/lazy-surface'
 import { DockLauncher, dockOpenItems } from './WorkspacePanel/DockLauncher'
 import { DockActionMenus, type CommitActionTarget } from './WorkspacePanel/DockActionMenus'
 import { CloseTerminalDialog } from './WorkspacePanel/CloseTerminalDialog'
@@ -104,15 +103,7 @@ import {
 } from './WorkspacePanel/dock-tabs'
 import type { Axis, PaneId } from './WorkspacePanel/dock-panes'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
-
-// Kept out of the startup bundle; prefetched while the app is idle.
-const SchedulerDockView = lazySurface(() => import('./SchedulerPanel/SchedulerDockView'), 'SchedulerDockView')
-const AttachmentTabView = lazySurface(() => import('./WorkspacePanel/AttachmentTabView'), 'AttachmentTabView')
-const PlanTabView = lazySurface(() => import('./WorkspacePanel/PlanTabView'), 'PlanTabView')
-const GoalTabView = lazySurface(() => import('./WorkspacePanel/GoalTabView'), 'GoalTabView')
-const TerminalSubPanel = lazySurface(() => import('./WorkspacePanel/TerminalSubPanel'), 'TerminalSubPanel')
-const CommitTabView = lazySurface(() => import('./WorkspacePanel/CommitTabView'), 'CommitTabView')
-const DiffTabView = lazySurface(() => import('./WorkspacePanel/DiffTabView'), 'DiffTabView')
+import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, GoalTabView, PlanTabView, SchedulerDockView, TerminalSubPanel } from './WorkspacePanel/lazy-tab-views'
 
 const EMPTY_TODOS: TodoItem[] = []
 /** Tabs the pane menu's Refresh reloads: the ones read from the workspace's files and Git. */
@@ -553,6 +544,8 @@ export function WorkspacePanel({
         return <CommitTabView key={tab.id} workspace={workspace} commit={tab.commit} />
       case 'attachment':
         return <AttachmentTabView key={tab.id} item={tab.item} />
+      case 'command':
+        return <CommandTabView key={tab.id} sessionId={tab.sessionId} number={tab.number} title={tab.title} workspace={workspace} active={open && paneShown} />
       case 'plugin':
         return pluginDock.view(tab)
       case 'terminal':

@@ -57,6 +57,8 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { useSessionSwitchHold } from './useSessionSwitchHold'
 import { BlockRenderer } from './BlockRenderer'
+import { OpenCommandContext, type OpenCommand } from './open-command-context'
+import { openCommandOutput } from '@/stores/useCommandTabStore'
 import { useUnseenCount } from './useUnseenCount'
 
 const INITIAL_RENDERED_TURNS = 80
@@ -200,6 +202,11 @@ export function AgentView({
   const blocks = hold?.snapshot.blocks ?? storeBlocks
   const currentBlocks = hold?.snapshot.currentBlocks ?? storeCurrentBlocks
   const sessionId = hold?.snapshot.sessionId ?? storeSessionId
+  // A command's output opens in the dock, which needs a workspace (the file opener says there is one).
+  const openCommand = useMemo<OpenCommand | null>(
+    () => (fileRefOpener && sessionId ? (number, title) => openCommandOutput({ sessionId, number, title }) : null),
+    [fileRefOpener, sessionId],
+  )
   // The held transcript is another session's: the store's parent is not its.
   const storeParentSessionId = useAgentStore((s) => s.parentSessionId) ?? undefined
   const leadSessionId = hold ? undefined : storeParentSessionId
@@ -806,6 +813,7 @@ export function AgentView({
 
   return (
     <FileRefContext.Provider value={fileRefOpener ?? null}>
+    <OpenCommandContext.Provider value={openCommand}>
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div className="group/transcript relative flex min-h-0 flex-1 flex-col">
     {/* Vertical only: ``overflow-y: auto`` alone turns ``overflow-x`` to auto, and
@@ -954,6 +962,7 @@ export function AgentView({
       <JumpToLatest unseen={showScrollBtn ? inlineUnseen ?? 0 : null} side="inside" fadeOut={false} onJump={jumpToLatest} />
     )}
     </div>
+    </OpenCommandContext.Provider>
     </FileRefContext.Provider>
   )
 }

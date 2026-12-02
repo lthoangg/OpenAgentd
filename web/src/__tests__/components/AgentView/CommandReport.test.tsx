@@ -3,10 +3,13 @@
  * ended, how long it ran, and the end of its output.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import type { ContentBlock } from '@/api/types'
 import { AgentView } from '@/components/AgentView'
+import type { FileRefOpener } from '@/components/FileRefLink'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { useCommandTabStore } from '@/stores/useCommandTabStore'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -22,8 +25,8 @@ const report = (over: Record<string, unknown> = {}, output = 'test a ... FAILED\
   extra: { from_agent: 'shell', command_exit: exit(over) },
 })
 
-function renderReport(block: ContentBlock) {
-  render(<AgentView blocks={[{ id: 'u1', type: 'user', content: 'Run the check.' }, { id: 'a1', type: 'text', content: 'Started.' }, block]} currentBlocks={[]} isWorking={false} />)
+function renderReport(block: ContentBlock, fileRefOpener?: FileRefOpener) {
+  render(<AgentView blocks={[{ id: 'u1', type: 'user', content: 'Run the check.' }, { id: 'a1', type: 'text', content: 'Started.' }, block]} currentBlocks={[]} isWorking={false} fileRefOpener={fileRefOpener} />)
   return document.querySelector('[data-command-report]') as HTMLElement
 }
 
@@ -53,5 +56,19 @@ describe('a background command report', () => {
     const el = renderReport(block)
     expect(el.querySelector('pre')).toBeNull()
     expect(el.textContent).toContain('No output')
+  })
+
+  it('opens the full output of its command in the dock of a workspace session', () => {
+    useAgentStore.setState({ sessionId: 'sess-1' })
+    useCommandTabStore.setState({ request: null })
+    renderReport(report({ description: 'Run the backend check' }), { workspace: '/w', canOpen: () => true, open: () => {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Open full output of command 3' }))
+    expect(useCommandTabStore.getState().request).toEqual({ sessionId: 'sess-1', number: 3, title: 'Run the backend check', key: 1 })
+  })
+
+  it('offers nothing to open where there is no workspace dock', () => {
+    useAgentStore.setState({ sessionId: 'sess-1' })
+    renderReport(report())
+    expect(screen.queryByRole('button', { name: /^Open full output/ })).toBeNull()
   })
 })

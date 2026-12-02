@@ -21,10 +21,12 @@ import { getPlatform } from '@/hooks/use-platform'
 import { takeTerminalShowRequest, useTerminalStore } from '@/stores/useTerminalStore'
 import { isShellLive } from '@/stores/terminal-state'
 import { pluginPanelHandledKey, usePluginPanelStore } from '@/stores/usePluginPanelStore'
+import { commandTabHandledKey, useCommandTabStore } from '@/stores/useCommandTabStore'
 
 import type { ChangedFileInfo } from './diff-helpers'
 import {
   type AttachmentTabRequest,
+  commandTab,
   pluginPanelTab,
   type DiffTabRequest,
   type DockLayoutRequest,
@@ -397,6 +399,11 @@ export function useDockTabs({
   const pluginPanelRequest = usePluginPanelStore((s) => s.request)
   useKeyedRequest(pluginPanelRequest, pluginPanelHandledKey, (request) => {
     openTab(pluginPanelTab(request))
+  })
+  // A background command's output, asked for from the transcript or the waiting list (``useCommandTabStore``).
+  const commandRequest = useCommandTabStore((s) => s.request)
+  useKeyedRequest(commandRequest, commandTabHandledKey, (request) => {
+    openTab(commandTab(request))
   })
   useKeyedRequest(layoutRequest, handledLayoutRequestKeyRef, (request) => {
     if (mobile) return

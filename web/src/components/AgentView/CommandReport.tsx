@@ -6,7 +6,7 @@
  * then the end of its output in mono. The row's own text is written for the
  * agent; this draws the same facts from `extra.command_exit`.
  */
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, SquareTerminal } from 'lucide-react'
 
 import { LinkifiedText } from '@/components/FileRefLink'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { formatGoalDuration } from '@/lib/goal'
 import { commandOutcome, commandOutput, type CommandExit } from '@/utils/command-report'
 import { formatTime } from '@/utils/format'
+import { useOpenCommand } from './open-command-context'
 
 const TONE = {
   ok: 'text-(--accent-green-text)',
@@ -23,6 +24,7 @@ const TONE = {
 
 export function CommandReport({ exit, content, timestamp }: { exit: CommandExit; content: string; timestamp?: Date }) {
   const { copied, copy } = useCopyFeedback()
+  const openCommand = useOpenCommand()
   const outcome = commandOutcome(exit)
   const output = commandOutput(content)
   const cut = exit.shownLines > 0 && exit.shownLines < exit.lines
@@ -40,6 +42,11 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
           <Button type="button" variant="ghost" size="icon-xs" onClick={() => copy(output || content)} className="ml-0.5" title="Copy output" aria-label="Copy output">
             {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
           </Button>
+          {openCommand && (
+            <Button type="button" variant="ghost" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
+              <SquareTerminal size={14} aria-hidden="true" />
+            </Button>
+          )}
         </div>
         <div className="min-w-0 max-w-full rounded-sm border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5">
           {output ? (

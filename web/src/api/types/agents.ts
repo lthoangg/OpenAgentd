@@ -120,6 +120,40 @@ export interface WaitingResponse {
   items: WaitingItem[]
 }
 
+/**
+ * One background command, running or ended, with a piece of its output
+ * (`GET /agent/sessions/{id}/commands/{n}/output?from=`).
+ */
+export interface CommandOutputResponse {
+  number: number
+  command: string
+  /** What the agent called it; empty when it gave nothing. */
+  description: string
+  /** Unix seconds. */
+  started_at: number | null
+  waited: boolean
+  running: boolean
+  /** `null` while it runs. `end: "cut_off"`: a restart lost it, so how it ended is unknown. */
+  outcome: {
+    end: 'exited' | 'timed_out' | 'stopped_by_user' | 'turn_stopped' | 'session_deleted' | 'shutdown' | 'cut_off'
+    exit_code: number | null
+    signal: number | null
+    ran_seconds: number | null
+  } | null
+  /** `null` when the log is gone. */
+  output: {
+    text: string
+    /** Byte offsets: where `text` starts, and where the next read starts. */
+    from: number
+    next: number
+    size: number
+    /** The log is longer than one read; output before `from` was left out. */
+    earlier_hidden: boolean
+    /** The log was cut back below the asked offset; this read starts over. */
+    reset: boolean
+  } | null
+}
+
 export interface AgentStatusResponse {
   lead: AgentStatusAgent
   members: AgentStatusAgent[]

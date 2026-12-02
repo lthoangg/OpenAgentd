@@ -1,0 +1,42 @@
+# Command output tabs
+
+A background `shell` command's output, shown in a Review panel tab while it
+runs and after it ends, so the person can see what a server or a long build
+is doing without asking the agent.
+
+## Sub-features
+
+- Three ways in, all to the same tab (one per command): a row in the
+  running-commands / "Waiting for" list, **Open output** on the call's row,
+  and the end report's open button.
+- The tab: what the agent called the command (else the command), its number
+  and clock (or how long it ran), `Running` or how it ended (`exit N`,
+  `stopped`, `timed out`), Copy, and Stop while it runs.
+- The output follows its end until the reader scrolls up. Only the last
+  256 KB of a long log loads, with "Earlier output not shown."
+
+## How to get to it (user POV)
+
+- Ask the agent to start something in the background. Click the line under
+  the transcript, then the command's row; or click **Open output** under the
+  call; or the open button on the report when it ended.
+
+## Driving it with Playwright
+
+- `drive:shell {"command": "…", "background": true, "description": "…"}`
+  starts one; give it a description with `ctx.run`.
+- The list row is the button `Show output of command <n>: <title>`; the call's
+  row button is `Open output of command <n>`; the report's is `Open full
+  output of command <n>`.
+- The tab's body is `[data-command-tab]` and its output `[data-command-output]`
+  (a log has no role of its own). Its Stop is `Stop command <n>`.
+- Cross-check: `GET /agent/sessions/<id>/commands/<n>/output` (`running`,
+  `outcome.end`, `output.text`) and the empty waiting list.
+
+## Gotchas
+
+- The tab reads once a second, so "the output grows" waits a few seconds.
+- On a phone the panel covers the chat: the journey closes it with the
+  panel's `Back to Chat` button before clicking in the transcript.
+- A fresh sandbox's first width (the phone) is in Simple detail: the call's
+  row is folded behind the button `1 command`, which the journey opens.

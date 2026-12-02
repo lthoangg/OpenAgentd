@@ -11,6 +11,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { Markdown } from '@tanstack/markdown/react'
 import { parseMarkdown } from '@tanstack/markdown'
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming'
+import { autolinksExtension } from '@tanstack/markdown/extensions/autolinks'
 import { ImageOff, FileVideo, Check, Copy } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { resolveApiUrl } from '@/api/client'
@@ -917,20 +918,19 @@ const MARKDOWN_COMPONENTS = {
 // The streaming extension only trims the document's *last* block, so settled
 // chunks (see ``markdown-chunks.ts``) parse without it; only the live tail,
 // which ends where the whole text ends, keeps it.
-const _SETTLED_EXTENSIONS = [mathMarkdownExtension(), planMarkdownExtension()]
+const _SETTLED_EXTENSIONS = [mathMarkdownExtension(), planMarkdownExtension(), autolinksExtension()]
 const _EXTENSIONS = [streamingMarkdownExtension(), ..._SETTLED_EXTENSIONS]
 // Workspace files only: HTML nodes become the safe components above.
 const _HTML_EXTENSIONS = [..._SETTLED_EXTENSIONS, safeHtmlMarkdownExtension()]
-
 
 /** Parses like `MarkdownBlock` renders; `live` for a stream's last chunk. */
 export function parseMarkdownText(text: string, live: boolean) {
   return parseMarkdown(text, { extensions: live ? _EXTENSIONS : _SETTLED_EXTENSIONS, frontmatter: false, headingIds: false })
 }
 
-/** A link as its Markdown source: ``[text](href)``, or the bare URL. */
+/** A link as its Markdown source: ``[text](href)``, or the bare URL (an autolink's label is a one-string array). */
 function LinkAsText({ href, children }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-  const text = typeof children === 'string' ? children : undefined
+  const text = [children].flat().every((part) => typeof part === 'string') ? [children].flat().join('') : undefined
   if (!href || text === href) return <>{children}</>
   return (
     <>

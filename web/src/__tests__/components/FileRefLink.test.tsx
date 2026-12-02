@@ -182,7 +182,7 @@ describe('local web links in Markdown', () => {
   it.each([
     'http://localhost:5173/page?q=1#section',
     '<http://localhost:5173/page?q=1#section>',
-  ])('leaves unlinked URL text unchanged: %s', (text) => {
+  ])('opens a bare local URL in Preview: %s', (text) => {
     const files = { ...opener(), openPreview: mock(() => {}) }
     render(
       <FileRefContext.Provider value={files}>
@@ -190,10 +190,35 @@ describe('local web links in Markdown', () => {
       </FileRefContext.Provider>,
     )
 
-    // The renderer does not autolink these forms; linkification is unchanged.
-    expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByText(`See ${text}`)).toBeTruthy()
-    expect(files.openPreview).not.toHaveBeenCalled()
+    const url = 'http://localhost:5173/page?q=1#section'
+    const link = screen.getByRole('link', { name: url })
+    expect(fireEvent.click(link)).toBe(false)
+    expect(files.openPreview).toHaveBeenCalledWith({ kind: 'url', url })
+  })
+
+  it('links a bare public URL without its trailing punctuation', () => {
+    const { container } = render(<MarkdownBlock content="Read https://example.com/docs. Then https://en.wikipedia.org/wiki/Rust_(language)!" />)
+    const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(['https://example.com/docs', 'https://en.wikipedia.org/wiki/Rust_(language)'])
+    expect(screen.getByRole('link', { name: 'https://example.com/docs' }).getAttribute('target')).toBe('_blank')
+    expect(container.textContent).toContain('https://example.com/docs. Then')
+  })
+
+  it('links an angle-bracket URL in a workspace document with HTML on', () => {
+    const { container } = render(<MarkdownBlock content="See <https://example.com/a> and <b>bold</b>." allowHtml />)
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://example.com/a'])
+    expect(container.querySelector('b')).toBeTruthy()
+  })
+
+  it('leaves URLs in code as code', () => {
+    const { container } = render(<MarkdownBlock content={'Run `curl https://example.com`.\n\n```sh\ncurl https://example.com\n```'} />)
+    expect(container.querySelector('a')).toBeNull()
+  })
+
+  it('keeps a bare URL as text where links are off', () => {
+    const { container } = render(<MarkdownBlock content="See https://example.com now" linksAsText />)
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.textContent).toContain('See https://example.com now')
   })
 
   it('supports keyboard activation and the app menu Open link action', async () => {

@@ -193,7 +193,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
         </HeaderAction>
         <CloseButton size="icon-xs" label="Close side questions" onClick={() => store.dismiss(sessionId)} />
       </header>
-      <div className={cn('min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-3 py-2', !isPhone && 'max-h-[calc(var(--app-vh,100vh)*0.4)]')}>
+      <div className={cn('min-h-0 scroll-y overscroll-contain touch-pan-y px-3 py-2', !isPhone && 'max-h-[calc(var(--app-vh,100vh)*0.4)]')}>
         {current ? (
           <ExchangeView exchange={current} sessionId={sessionId} />
         ) : btw.isLoading ? (

@@ -113,7 +113,7 @@ export function SettingsPage({
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto bg-(--bg-page)">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)">
         <div className={cn(PAGE_BODY, 'pb-12')}>
           {header}
           <div className="space-y-6 md:space-y-8">{body}</div>

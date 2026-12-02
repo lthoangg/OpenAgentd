@@ -19,7 +19,7 @@ interface ScriptViewProps {
   onCollapse: (control: HTMLElement) => void
 }
 
-const PRE = 'max-h-48 sm:max-h-72 overflow-auto touch-pan-y whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)'
+const PRE = 'max-h-48 sm:max-h-72 scroll-y touch-pan-y whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)'
 
 const Code = memo(function Code({ code }: { code: string }) {
   const tokens = useMemo(
@@ -99,7 +99,7 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
       {!listed && (calls.length > 0 || (done && run)) && (
         <div>
           <SectionHeader label={`calls · ${total}`} controls={controls} onCollapse={onCollapse} divided={code !== null || Boolean(source)} />
-          <ol aria-label="Nested tool calls" className="max-h-48 sm:max-h-72 overflow-auto bg-(--bg-input) px-3 py-2 font-mono text-xs leading-[1.75]">
+          <ol aria-label="Nested tool calls" className="max-h-48 sm:max-h-72 scroll-y bg-(--bg-input) px-3 py-2 font-mono text-xs leading-[1.75]">
             {calls.map((call, i) => (
               <CallLine key={i} call={call} />
             ))}

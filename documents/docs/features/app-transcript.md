@@ -364,7 +364,13 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   `background=true` `[v3.11.2]`.
 - **Clickable URLs in user message bubbles** `[v1.77.0]` — plain-text URLs typed
   or pasted into a user message are rendered as tappable links; style matches
-  agent response links.
+  agent response links. Since `[v3.66.0]` they also act like them: a local
+  page opens in Preview, the link has the Open/Copy link menu, and sentence
+  punctuation after a URL stays text.
+- **Clickable bare URLs in agent responses** `[v3.66.0]` — a plain
+  `https://…` or `<https://…>` URL in a response is a link, like a
+  Markdown link; the period or comma after it stays text. URLs in code stay
+  code, and an `ask_user` question still shows links as their text.
 - **Long prompts fold to six lines** `[v3.21.0]` — a sent prompt longer than
   eight lines on screen folds to its first six, with an expand button. Lines
   are counted as they wrap, so the fold follows the chat width: opening the

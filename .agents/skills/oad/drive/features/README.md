@@ -8,6 +8,7 @@ view; find code paths in the source when you need them.
 | Feature | Journey | What a pass proves |
 |---|---|---|
 | [Send a message](message.md) | `message` | A new session in a folder opened through the UI; the reply streams in; the server stored the turn |
+| [Links in the transcript](links.md) | `links` | Bare URLs in a reply and in the prompt bubble are links without the sentence's period; a public one opens in a new tab, a `localhost` one in the Browser tab |
 | [Model protocols](protocols.md) | `protocols` | Text and a tool call over Anthropic Messages and OpenAI Responses, picked the way a user picks a model |
 | [Run picker](run-picker.md) | `run-picker` | A model, then its thinking level on its own page, picked with the keys on a desktop and taps on a phone; `/think` opens on the levels; the turn runs with the level |
 | [Key and account cooldowns](cooldown.md) | `cooldown` | A rate-limited key hands the turn to the next one; the picker and Settings show it cooling, then ready again when the cooldown ends, with no reload |
@@ -19,6 +20,8 @@ view; find code paths in the source when you need them.
 | [Scheduling from the agent](schedule.md) | `schedule` | A twice-daily task the agent creates runs on this machine's clock in a fresh session each run; `trigger` from the task's own busy chat says it did not run |
 | [Search result card](search.md) | `search` | A `grep` call with context shows the match with the lines around it and counts matches; one cut at its limit says how many more there are and where, also after a reload |
 | [Background commands](background-commands.md) | `background-commands` | A waited background command shows under the transcript, its result brings the agent back with no polling request, and its report shows the exit code and output; a server only "runs" and is stopped from its row |
+| [Scroll boxes](scroll-boxes.md) | `scroll-boxes` | A shell result, a background command's report and the palette, each with a very long line, wrap it and scroll only up and down with the thin bar |
+| [Command output tabs](command-output.md) | `command-output` | A background command's output opens in one Review panel tab from its list row, its call's row and its end report; it grows while the command runs; Stop in the tab ends it and the tab shows `stopped` |
 | [Settings](settings.md) | `settings` | Search lands on the setting it names; a changed setting applies and survives a reload |
 | [Devices](devices.md) | `devices-first-device`, `devices-scan-to-add`, `devices-join-from-computer`, `devices-last-approver` | Remote control on Settings → Devices (cloud answered by `.agents/skills/oad/drive/scripts/cloud-stand-in.mjs`): a first device signs in in the browser with no fold, a phone scan ends in the matching number, a joining computer is told to Review on any device that can add devices, and the only device that can add devices signs out only with the recovery code kept |
 | [Seen on a screen](notify-seen.md) | `notify-seen` | A session on screen is reported seen when it opens and when its turn's notification arrives |

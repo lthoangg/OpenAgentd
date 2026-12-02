@@ -31,6 +31,8 @@ SIGNING_JOBS = {
     # sends a build that is already uploaded to the Public Beta: it reads the
     # App Store Connect key only, behind the same approval as a public build.
     "publish-ios-beta.yml": {"publish": "release-ios"},
+    # submits an uploaded build for App Store review: the same key and approval.
+    "submit-app-store.yml": {"submit": "release-ios"},
 }
 
 

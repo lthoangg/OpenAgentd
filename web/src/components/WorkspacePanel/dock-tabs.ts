@@ -54,6 +54,8 @@ export type DockTab =
   | { id: string; type: 'attachment'; title: string; item: FileLightboxItem }
   /** A plugin's panel (``plugin.json`` ``contributes.panels``); one tab per panel. */
   | { id: string; type: 'plugin'; title: string; plugin: string; panel: string; icon: string | null }
+  /** A background ``shell`` command's output, running or ended; one tab per command. */
+  | { id: string; type: 'command'; title: string; sessionId: string; number: number }
 
 export type DockTabOf<T extends DockTab['type']> = Extract<DockTab, { type: T }>
 
@@ -148,6 +150,12 @@ export const terminalTabId = (termId: string) => `terminal:${termId}`
 export const previewTabId = (target: PreviewTarget) => `preview:${previewTargetKey(target)}`
 export const attachmentTabId = (src: string) => `attachment:${src}`
 export const pluginTabId = (plugin: string, panel: string) => `plugin:${plugin}/${panel}`
+export const commandTabId = (sessionId: string, number: number) => `command:${sessionId}:${number}`
+
+/** The tab that shows command ``number`` of ``sessionId``, titled by what the agent called it, else the command. */
+export function commandTab(c: { sessionId: string; number: number; title: string }): DockTabOf<'command'> {
+  return { id: commandTabId(c.sessionId, c.number), type: 'command', title: c.title.trim() || `Command ${c.number}`, sessionId: c.sessionId, number: c.number }
+}
 
 /** The tab that shows a message attachment; one per upload URL. */
 export function attachmentTab(item: FileLightboxItem): DockTabOf<'attachment'> {
@@ -204,6 +212,8 @@ export function dockTabLabel(tab: DockTab): string {
       return `Attachment ${tab.title}`
     case 'plugin':
       return `${tab.title} (plugin ${tab.plugin})`
+    case 'command':
+      return `Command ${tab.number}: ${tab.title}`
     default:
       return tab.title
   }
@@ -224,6 +234,8 @@ export function dockTabTooltip(tab: DockTab): string | null {
       return `${tab.item.name} (attachment)`
     case 'plugin':
       return `${tab.title}, from the plugin ${tab.plugin}`
+    case 'command':
+      return `${tab.title} (background command ${tab.number})`
     default:
       return null
   }

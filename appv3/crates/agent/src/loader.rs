@@ -585,7 +585,7 @@ mod tests {
     fn split_frontmatter_matches_v2_regex() {
         let oracle = regex::Regex::new(r"(?s)\A\s*---\r?\n(.*?)\r?\n---\r?\n?(.*)").unwrap();
         let big = format!("---\nname: a\n---\n{}", "body\n".repeat(50_000));
-        for text in crate::skills::tests::FRONTMATTER_CASES.iter().copied().chain([big.as_str()]) {
+        for text in crate::skills::frontmatter::tests::FRONTMATTER_CASES.iter().copied().chain([big.as_str()]) {
             let want = oracle.captures(text).map(|c| (c[1].to_string(), c[2].to_string(), c.get(1).unwrap().range()));
             assert_eq!(split_frontmatter(text), want, "{text:?}");
         }

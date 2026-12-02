@@ -181,7 +181,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                     {browser?.path ?? 'Loading folders…'}
                   </p>
                 </div>
-                <div className="max-h-64 space-y-1 overflow-y-auto rounded-sm border border-(--color-border) bg-(--bg-card) p-1">
+                <div className="max-h-64 space-y-1 scroll-y rounded-sm border border-(--color-border) bg-(--bg-card) p-1">
                   {browser?.parent && (
                     <button
                       type="button"

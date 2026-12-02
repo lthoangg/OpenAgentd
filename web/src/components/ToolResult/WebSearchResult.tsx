@@ -43,7 +43,7 @@ export function WebSearchResult({ result }: { result: string }) {
   }
 
   return (
-    <ul className="max-h-40 space-y-2 overflow-y-auto pr-1 sm:max-h-64">
+    <ul className="max-h-40 space-y-2 scroll-y pr-1 sm:max-h-64">
       {items.map((item, i) => {
         const link = item.href ?? item.url ?? ''
         const title = item.title ?? link

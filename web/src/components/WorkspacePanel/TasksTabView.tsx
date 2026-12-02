@@ -80,7 +80,7 @@ export function TasksTabView({ todos, sessionId, plan = null, onClearPlan, onOpe
         </span>
       </div>
       <TaskProgressBar summary={summary} />
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
         <TaskChecklist todos={todos} overflow="wrap" className="space-y-px p-1.5" />
         {doneWhen && <DoneWhenRow doneWhen={doneWhen} />}
       </div>

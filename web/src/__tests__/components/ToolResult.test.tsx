@@ -316,7 +316,10 @@ describe("ToolResult - bg", () => {
     expect(screen.getByText("output").className).toContain("text-(--color-text-muted)")
     expect(screen.queryByText("PID 1234 output")).toBeNull()
     expect(screen.getByText(/first line/)).toBeTruthy()
-    expect(container.querySelector("pre")?.className).toContain("overflow-y-auto")
+    // Up and down only: long lines wrap, never a sideways scrollbar.
+    const pre = container.querySelector("pre")!
+    expect(pre.className.split(" ")).toContain("scroll-y")
+    expect(pre.className).not.toContain("overflow-x-auto")
   })
 
   it("renders background tool wait timeout with structured process header and guidance message", () => {

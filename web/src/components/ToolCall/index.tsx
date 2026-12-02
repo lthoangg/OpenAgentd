@@ -20,12 +20,13 @@
  */
 
 import { useContext, useEffect, useId, useRef, useState, useMemo, useCallback, memo } from 'react'
-import { ChevronRight, FileText, GitBranch, Globe } from 'lucide-react'
+import { ChevronRight, FileText, GitBranch, Globe, SquareTerminal } from 'lucide-react'
 import { previewsAvailable } from '@/api/preview'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { ToolResult } from '../ToolResult'
 import type { ChatMenuItem } from '../ChatContextMenu'
 import { FileRefContext } from '../FileRefLink'
+import { useOpenCommand } from '../AgentView/open-command-context'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import { AskUser, useShowsConfirmationCard } from '../AskUser'
 import { PlanReviewCard } from '../PlanReview/PlanReviewCard'
@@ -303,6 +304,9 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // later, as a report of its own.
   const shellStarted = isShell && !shellParsed ? parseBackgroundStart(shownResult) : null
   const shellStatus = shellParsed ?? shellStarted
+  // A background command's output opens in the dock, where there is one.
+  const openCommand = useOpenCommand()
+  const commandOutputNumber = shellStarted && openCommand ? shellStarted.number : null
   const shellBody = shellStatus ? shellStatus.body || null : isShell ? shownResult || null : null
   const shellOutput = shellBody ?? shownLiveOutput
 
@@ -472,8 +476,19 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         </ToolRow>
         {teamMember && <TeamMemberButton handle={teamMember} />}
         {sentSession && <RowLinkButton label={`Open in ${sentSession.workspaceName}`} onOpen={openSentSession} />}
-        {(previewTarget || planLink || imageRead || sentSession?.createdWorktree || signInServer) && (
+        {(previewTarget || planLink || imageRead || sentSession?.createdWorktree || signInServer || commandOutputNumber !== null) && (
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
+        {commandOutputNumber !== null && openCommand && (
+          <button
+            type="button"
+            onClick={() => openCommand(commandOutputNumber, headerTitle ?? '')}
+            className={TOOL_CHIP_CLASS}
+            aria-label={`Open output of command ${commandOutputNumber}`}
+          >
+            <SquareTerminal size={12} aria-hidden="true" />
+            Open output
+          </button>
+        )}
         {previewTarget && (
           <button
             type="button"
@@ -568,7 +583,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                           <pre
                             ref={liveOutputRef}
                             onScroll={handleScroll}
-                            className="max-h-40 sm:max-h-64 phone:max-h-[12lh] phone:text-code overflow-auto touch-pan-y whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text)"
+                            className="max-h-40 sm:max-h-64 phone:max-h-[12lh] phone:text-code scroll-y touch-pan-y whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-(--color-text)"
                           >
                             <span className="block">
                               {formattedArgs ? (
@@ -586,7 +601,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                           </pre>
                         </div>
                       ) : formattedArgs ? (
-                        <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] overflow-y-auto whitespace-pre-wrap break-all bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
+                        <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] scroll-y whitespace-pre-wrap break-all bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
                           {displayedArgs}
                         </pre>
                       ) : null}
@@ -618,7 +633,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                       <pre
                         ref={liveOutputRef}
                         onScroll={handleScroll}
-                        className="max-h-40 overflow-auto touch-pan-y sm:max-h-64 phone:max-h-[12lh] phone:text-code whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)"
+                        className="max-h-40 scroll-y touch-pan-y sm:max-h-64 phone:max-h-[12lh] phone:text-code whitespace-pre-wrap break-words bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)"
                       >
                         {shownLiveOutput}
                       </pre>

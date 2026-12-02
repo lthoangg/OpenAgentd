@@ -94,7 +94,7 @@ export function TraceView({
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
-      <div className="@container flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-4">
+      <div className="@container flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 truncate text-xs text-(--color-text-muted)">
             {summary.agentName && <span className="font-mono font-medium text-(--color-text)">{summary.agentName}</span>}
@@ -154,7 +154,7 @@ export function TraceView({
       </div>
       {selectedSpan &&
         (isMobile ? (
-          <div className="absolute inset-0 z-10 overflow-y-auto bg-(--bg-page)">
+          <div className="absolute inset-0 z-10 overflow-x-hidden overflow-y-auto bg-(--bg-page)">
             <SpanDetailPanel span={selectedSpan} traceStartMs={summary.startMs} onClose={() => setSelectedSpanId(null)} fullWidth />
           </div>
         ) : (

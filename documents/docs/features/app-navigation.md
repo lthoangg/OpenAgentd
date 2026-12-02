@@ -272,8 +272,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Connection (a switch on its row): the notch then follows it with no
     window open, so its running, waiting and finished sessions show, and a
     click opens a new window on that server. A disabled server (the
-    default for servers saved before this, and the seeded Local CLI entry;
-    servers saved from now on start enabled) is still one Connect away but
+    default for servers saved before this; servers saved from now on start
+    enabled) is still one Connect away but
     is followed only while a window is on it. Each row shows its
     background state (Watching, Reconnecting, Access key rejected, or
     Disabled), a server that is off is retried every 30 s at most (60 s

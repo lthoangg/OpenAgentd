@@ -209,6 +209,12 @@ Four orthogonal ways to add capability.
   `~/.config/opencode/`, are no longer read: move their `skills/`, `commands/`
   and `snippets/` into `.agents/` (for example `mv .openagentd/skills .agents/skills`).
   New plans are saved in `.agents/plans/`.
+- **`npx skills add` installs load** `[v3.66.0]` — skills installed with the
+  `skills` CLI (`npx skills add` / `bunx skills add`) are found without copying:
+  project installs land in `.agents/skills/`, and global installs for the
+  "universal" target land in `$XDG_CONFIG_HOME/agents/skills` (default
+  `~/.config/agents/skills`), now read after `~/.agents/skills/`. Settings →
+  Skills labels them "From ~/.config/agents".
 - **Skills** `[since v1.0]` — markdown `SKILL.md` files, lazy-loaded, hot-reload
   on mtime change, token substitution. Compatible with the Agent Skills (agentskills.io) spec.
   One nested namespace level (`parent/sub`) is supported `[v1.27.x]`; Settings

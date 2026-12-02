@@ -7,7 +7,7 @@
 use crate::shell::{strip_ansi_bytes, terminate};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -433,6 +433,72 @@ pub fn take_cut_off(sessions_root: &Path) -> Vec<Job> {
 
 // ── the log ──────────────────────────────────────────────────────────────────
 
+/// The most of a log one read returns: a client that opens a long log sees
+/// its end, and one that follows it gets the rest over later reads.
+pub const READ_MAX: u64 = 256 * 1024;
+
+/// The `commands/` folder of `session_id` (its API id).
+pub fn session_dir(session_id: &str) -> PathBuf {
+    crate::denied::session_artifacts_dir(Some(session_id)).join(DIR)
+}
+
+/// The record of command `number` in `dir` (see [`write_record`]).
+pub fn record(dir: &Path, number: u64) -> Option<Value> {
+    std::fs::read_to_string(dir.join(format!("{number}.json"))).ok().and_then(|t| serde_json::from_str(&t).ok())
+}
+
+/// A piece of a command's log, for a client that shows it as it grows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogPiece {
+    pub text: String,
+    /// Where `text` starts in the file.
+    pub from: u64,
+    /// Where the next read starts.
+    pub next: u64,
+    pub size: u64,
+    /// Output before `from` was left out: the log is longer than one read.
+    pub earlier_hidden: bool,
+    /// The file got shorter than the asked offset (it was cut back), so
+    /// this read starts over: the client drops what it showed.
+    pub reset: bool,
+}
+
+/// Read the log at `path` from byte `from`, at most `max` bytes. Without
+/// `from` (or past the end of a log that was cut back), the read takes its
+/// last `max` bytes, from a line start. With `whole_lines` (the command
+/// still writes), a read ends after its last full line, so a line arrives
+/// in one piece; one longer than a read is the exception. A read never
+/// ends inside a character.
+pub fn read_log(path: &Path, from: Option<u64>, max: u64, whole_lines: bool) -> std::io::Result<LogPiece> {
+    let mut file = std::fs::File::open(path)?;
+    let size = file.metadata()?.len();
+    let reset = from.is_some_and(|f| f > size);
+    let follow = from.filter(|f| *f <= size);
+    let mut start = follow.unwrap_or_else(|| size.saturating_sub(max));
+    file.seek(SeekFrom::Start(start))?;
+    let mut buf = Vec::new();
+    file.take((size - start).min(max)).read_to_end(&mut buf)?;
+    let earlier_hidden = follow.is_none() && start > 0;
+    if earlier_hidden {
+        if let Some(i) = buf.iter().position(|b| *b == b'\n') {
+            buf.drain(..=i);
+            start += i as u64 + 1;
+        }
+    }
+    if whole_lines {
+        if let Some(i) = buf.iter().rposition(|b| *b == b'\n') {
+            buf.truncate(i + 1);
+        }
+    }
+    if let Err(e) = std::str::from_utf8(&buf) {
+        if e.error_len().is_none() {
+            buf.truncate(e.valid_up_to());
+        }
+    }
+    let next = start + buf.len() as u64;
+    Ok(LogPiece { text: String::from_utf8_lossy(&buf).into_owned(), from: start, next, size, earlier_hidden, reset })
+}
+
 /// A command's output on disk, ANSI codes removed, with its end kept in
 /// memory for the report. The file is cut back to its newest `keep` bytes
 /// each time it reaches twice that.
@@ -526,6 +592,51 @@ mod tests {
         let mut outcome = outcome(&job.session_id, job.number).expect("the command is listed while it runs");
         let got = tokio::time::timeout(Duration::from_secs(20), outcome.wait_for(Option::is_some)).await.expect("the command ends").unwrap().clone();
         got.unwrap()
+    }
+
+    fn log_with(text: &str) -> (tempfile::TempDir, PathBuf) {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("1.log");
+        std::fs::write(&path, text).unwrap();
+        (d, path)
+    }
+
+    #[test]
+    fn a_log_is_read_from_an_offset_and_a_running_one_up_to_its_last_full_line() {
+        let (_d, path) = log_with("one\ntwo\nthr");
+        let first = read_log(&path, None, READ_MAX, true).unwrap();
+        assert_eq!((first.text.as_str(), first.from, first.next, first.size, first.earlier_hidden, first.reset), ("one\ntwo\n", 0, 8, 11, false, false));
+        let rest = read_log(&path, Some(first.next), READ_MAX, false).unwrap();
+        assert_eq!((rest.text.as_str(), rest.next), ("thr", 11));
+        let none = read_log(&path, Some(11), READ_MAX, true).unwrap();
+        assert_eq!((none.text.as_str(), none.next), ("", 11));
+        // A line with no end yet arrives as it is: nothing else would show it.
+        let partial = read_log(&path, Some(8), READ_MAX, true).unwrap();
+        assert_eq!(partial.text, "thr");
+    }
+
+    #[test]
+    fn a_long_log_opens_at_its_end_from_a_line_start() {
+        let (_d, path) = log_with("aaaa\nbbbb\ncccc\n");
+        let piece = read_log(&path, None, 8, false).unwrap();
+        assert_eq!((piece.text.as_str(), piece.from, piece.next, piece.earlier_hidden), ("cccc\n", 10, 15, true));
+    }
+
+    #[test]
+    fn a_log_cut_back_below_the_offset_starts_over() {
+        let (_d, path) = log_with("tail\n");
+        let piece = read_log(&path, Some(900), READ_MAX, true).unwrap();
+        assert_eq!((piece.text.as_str(), piece.from, piece.reset), ("tail\n", 0, true));
+    }
+
+    #[test]
+    fn a_read_never_ends_inside_a_character() {
+        let (_d, path) = log_with("é");
+        let piece = read_log(&path, Some(0), 1, true).unwrap();
+        assert_eq!((piece.text.as_str(), piece.next), ("", 0));
+        let whole = read_log(&path, Some(0), READ_MAX, true).unwrap();
+        assert_eq!((whole.text.as_str(), whole.next), ("é", 2));
+        assert!(read_log(&path.with_file_name("9.log"), None, READ_MAX, true).is_err(), "a missing log is an error");
     }
 
     #[tokio::test]

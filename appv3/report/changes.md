@@ -59,6 +59,14 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
   session row's `background_work` is true while it waits for a command.
   New: `POST /api/agent/sessions/{id}/commands/{number}/stop` answers 204, or
   404 `The command is not running.`
+  New: `GET /api/agent/sessions/{id}/commands/{number}/output?from=<byte>`
+  returns one command, running or ended: `number`, `command`, `description`,
+  `started_at`, `waited`, `running`, `outcome` (null while running, else
+  `end`, `exit_code`, `signal`, `ran_seconds`; `end: "cut_off"` when a
+  restart lost it) and `output` (null when the log is gone, else `text`,
+  `from`, `next`, `size`, `earlier_hidden`, `reset`). Without `from` it reads
+  the log's last 256 KB; while the command runs a read ends after its last
+  full line. 404 `No such command in this session.`
 - **Events.** The global feed publishes `command_status`
   (`session_id`, `running`, `waited`, `ended`) when a command starts or ends.
 - **Modules.** A `commands` module ends every background command at

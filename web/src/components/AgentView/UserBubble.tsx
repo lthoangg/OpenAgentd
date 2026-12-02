@@ -10,14 +10,13 @@ import { MarkdownBlock } from '@/utils/markdown'
 import type { FileLightboxItem, FileLightboxItemType } from '../FileLightbox'
 import { FileLightbox } from '../LazyFileLightbox'
 import { FileTypeIcon } from '../FileTypeIcon'
-import { FileRefContext } from '../FileRefLink'
+import { FileRefContext, MarkdownLink } from '../FileRefLink'
 import { findCommittedMentions } from '../InputComposer/mentions'
 import { DesignFeedbackCard } from '../DesignFeedbackViews'
 import { PlanCommentsCard } from '../PlanReview/PlanCommentsViews'
 import { splitPlanComments } from '../PlanReview/plan-comments-block'
 import { splitDesignFeedback } from '@/lib/design-feedback'
 import { resolveApiUrl } from '@/api/client'
-import { openExternalUrl } from '@/lib/open-external'
 import { formatTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
 import { Button } from '@/components/ui/button'
@@ -38,8 +37,16 @@ const COPY_HIT_CLASS = 'phone:before:left-0! phone:before:-right-4!'
 
 /** Matches http:// and https:// URLs (greedy, stops at whitespace or common trailing punctuation). */
 const URL_RE = /https?:\/\/[^\s<>"')\]]+/g
+/** Sentence punctuation after a URL stays text, as in agent replies. */
+const TRAILING_PUNCTUATION = /[.,!?;:]+$/
 
-/** Split a plain string into text and URL segments and render URLs as links. */
+const LINK_CLASS = 'text-(--color-text) font-medium underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) rounded-sm break-all'
+
+/**
+ * Split a plain string into text and URL segments and render URLs as links.
+ * They are the agent's links (`MarkdownLink`): a local page opens in Preview,
+ * a public one in a browser tab, with the same Open/Copy link menu.
+ */
 function renderUrlSegments(text: string, keyPrefix: string): React.ReactNode[] {
   const out: React.ReactNode[] = []
   let last = 0
@@ -47,17 +54,11 @@ function renderUrlSegments(text: string, keyPrefix: string): React.ReactNode[] {
   URL_RE.lastIndex = 0
   while ((match = URL_RE.exec(text)) !== null) {
     if (match.index > last) out.push(text.slice(last, match.index))
-    const url = match[0]
+    const url = match[0].replace(TRAILING_PUNCTUATION, '')
     out.push(
-      <a
-        key={`${keyPrefix}-${match.index}`}
-        href={url}
-        onClick={(e) => { e.preventDefault(); void openExternalUrl(url) }}
-        className="text-(--color-text) font-medium underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) rounded-sm break-all"
-        rel="noopener noreferrer"
-      >
+      <MarkdownLink key={`${keyPrefix}-${match.index}`} href={url} className={LINK_CLASS}>
         {url}
-      </a>
+      </MarkdownLink>
     )
     last = match.index + url.length
   }

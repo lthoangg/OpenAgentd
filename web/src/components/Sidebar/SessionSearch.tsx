@@ -157,7 +157,7 @@ export function SessionSearch({
         ref={resultsRef}
         role="region"
         aria-label="Search results"
-        className={cancel ? 'min-h-0 flex-1 overflow-y-auto px-3 pb-2 animate-in fade-in-0 animation-duration-(--motion-base)' : 'min-h-0 flex-1 overflow-y-auto px-1.5 pb-2'}
+        className={cancel ? 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-2 animate-in fade-in-0 animation-duration-(--motion-base)' : 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'}
         onKeyDown={(event) => {
           // ↑ from the first result goes back to the field; the sidebar walks the rest.
           if (event.key === 'ArrowUp' && event.target === firstResult()) {

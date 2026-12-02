@@ -114,7 +114,7 @@ function TeamResult({ obj }: { obj: Record<string, unknown> }) {
       )}
 
       {output && (
-        <div className="max-h-[calc(16*1.55em)] overflow-y-auto rounded-xs bg-(--bg-card)/40 p-2 border border-(--color-border-subtle) text-xs">
+        <div className="max-h-[calc(16*1.55em)] scroll-y rounded-xs bg-(--bg-card)/40 p-2 border border-(--color-border-subtle) text-xs">
           <MarkdownBlock content={truncateForDisplay(output)} />
         </div>
       )}
@@ -136,7 +136,7 @@ function TeamResult({ obj }: { obj: Record<string, unknown> }) {
                 <SubagentRow {...row} status={row.status ?? resStatus} className="mb-1.5" />
                 {resOutput && (
                   // Phones: no scroller per member inside the transcript scroll.
-                  <div data-team-member-output="" className="text-xs md:max-h-48 md:overflow-y-auto">
+                  <div data-team-member-output="" className="text-xs md:max-h-48 md:scroll-y">
                     <MarkdownBlock content={truncateForDisplay(resOutput)} />
                   </div>
                 )}

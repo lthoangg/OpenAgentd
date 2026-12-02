@@ -70,7 +70,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
             <p className="text-sm text-(--color-text-muted)">
               The app hit an unexpected error and could not continue.
             </p>
-            <p className="mt-1 max-h-24 overflow-y-auto rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2 text-left font-mono text-xs break-words text-(--color-text-2)">
+            <p className="mt-1 max-h-24 scroll-y rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2 text-left font-mono text-xs break-words text-(--color-text-2)">
               {error.message}
             </p>
           </div>

@@ -82,6 +82,45 @@ pub async fn stop_waited(session_id: &str) -> usize {
     jobs::stop_session(session_id, End::TurnStopped, true).await
 }
 
+/// What a client showing command `number` of `session_id` (its API id)
+/// reads: what the command is, whether it still runs, how it ended, and
+/// its output from byte `from` (see [`jobs::read_log`]). `None` when the
+/// session has no such command. A log that is gone reads `"output": null`.
+/// Stored credentials are masked, as everywhere a command is shown.
+pub fn output(session_id: &str, number: u64, from: Option<u64>) -> Option<Value> {
+    let live = running(session_id).into_iter().find(|j| j.number == number);
+    let dir = live.as_ref().and_then(|j| j.log_path.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| jobs::session_dir(session_id));
+    let record = jobs::record(&dir, number);
+    if live.is_none() && record.is_none() {
+        return None;
+    }
+    let field = |k: &str| record.as_ref().and_then(|r| r.get(k)).cloned().unwrap_or(Value::Null);
+    let text = |k: &str| field(k).as_str().unwrap_or("").to_string();
+    let (command, description, started_at, waited) = match &live {
+        Some(j) => (j.command.clone(), j.description.clone(), json!(j.started_at), j.wait),
+        None => (text("command"), text("description"), field("started_at"), field("wait").as_bool().unwrap_or(false)),
+    };
+    // A record that still reads running belongs to an earlier server run.
+    let outcome = match (&live, text("state").as_str()) {
+        (Some(_), _) => Value::Null,
+        (None, "running" | "") => json!({"end": "cut_off", "exit_code": null, "signal": null, "ran_seconds": null}),
+        (None, end) => json!({"end": end, "exit_code": field("exit_code"), "signal": field("signal"), "ran_seconds": field("ran_seconds")}),
+    };
+    let piece = jobs::read_log(&dir.join(format!("{number}.log")), from, jobs::READ_MAX, live.is_some()).ok();
+    let output =
+        piece.map(|p| json!({"text": crate::tool_mask::masked(p.text), "from": p.from, "next": p.next, "size": p.size, "earlier_hidden": p.earlier_hidden, "reset": p.reset}));
+    Some(json!({
+        "number": number,
+        "command": shown(&command),
+        "description": shown(&description),
+        "started_at": started_at,
+        "waited": waited,
+        "running": live.is_some(),
+        "outcome": outcome,
+        "output": output,
+    }))
+}
+
 /// The session is deleted: end all its commands.
 pub async fn stop_for_deleted_session(session_id: &str) -> usize {
     jobs::stop_session(session_id, End::SessionDeleted, false).await

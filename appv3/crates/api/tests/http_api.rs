@@ -1836,6 +1836,34 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     let build = start("sleep 601", "run the build", true);
     let uri = format!("/api/agent/sessions/{sid}/waiting");
 
+    // A command's output, read as it grows: the end first, then from an offset.
+    let printer = start("printf 'one\\ntwo\\npart'; sleep 600", "printer", false);
+    let out = |n: u64, from: &str| format!("/api/agent/sessions/{sid}/commands/{n}/output{from}");
+    let mut v = Value::Null;
+    for _ in 0..100 {
+        v = c.json("GET", &out(printer.number, ""), None).await.1;
+        if v["output"]["text"] == json!("one\ntwo\n") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        (&v["running"], &v["outcome"], &v["description"], &v["waited"], &v["output"]["text"], &v["output"]["next"], &v["output"]["earlier_hidden"]),
+        (&json!(true), &Value::Null, &json!("printer"), &json!(false), &json!("one\ntwo\n"), &json!(8), &json!(false)),
+        "a running command's read ends after its last full line: {v}"
+    );
+    let (st, _) = c.json("POST", &format!("/api/agent/sessions/{sid}/commands/{}/stop", printer.number), None).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let (st, v) = c.json("GET", &out(printer.number, "?from=8"), None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!((&v["running"], &v["outcome"]["end"], &v["output"]["text"], &v["output"]["from"]), (&json!(false), &json!("stopped_by_user"), &json!("part"), &json!(8)), "{v}");
+    let (st, v) = c.json("GET", &out(999, ""), None).await;
+    assert_eq!((st, v), (StatusCode::NOT_FOUND, json!({"detail": "No such command in this session."})));
+    let (st, _) = c.json("GET", &out(printer.number, "?from=-1"), None).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let (st, _) = c.json("GET", &format!("/api/agent/sessions/{sid}/commands/abc/output"), None).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
     let (st, v) = c.json("GET", &uri, None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     let item = |job: &jobs::Job, title: Value| json!({"kind": "command", "session_id": sid, "number": job.number, "title": title, "label": job.command, "workspace": "", "state": "working", "waited": job.wait, "started_at": job.started_at});

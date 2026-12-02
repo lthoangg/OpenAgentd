@@ -23,10 +23,16 @@ mock.module('@/queries', () => ({
   useDeleteSkillMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
 }))
 
-const { SkillsListPage } = await import('@/components/settings/pages/settings.skills')
+const { SkillsListPage, skillSourceLabel } = await import('@/components/settings/pages/settings.skills')
 const { SkillEditorPage } = await import('@/components/settings/pages/settings.skills.$name')
 
 afterEach(cleanup)
+
+describe('skillSourceLabel', () => {
+  it('names the folder `npx skills add -g -a universal` writes', () => {
+    expect(skillSourceLabel('global-universal', false)).toBe('From ~/.config/agents')
+  })
+})
 
 describe('a skill with a lint warning', () => {
   it('is listed with its description and a lint note, not as invalid', () => {

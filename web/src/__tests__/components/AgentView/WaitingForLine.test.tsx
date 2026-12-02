@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 
 import type { WaitingItem } from '@/api/types'
 import { WaitingForLine } from '@/components/AgentView/WaitingForLine'
+import { OpenCommandContext } from '@/components/AgentView/open-command-context'
 import { queryKeys } from '@/queries'
 import { OPEN_SESSION_EVENT, type OpenSessionRequest } from '@/utils/workspace-messages'
 
@@ -22,10 +23,10 @@ const startedAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds
 const BUILD: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 3, title: 'Run the backend check', label: 'make verify-v3', workspace: '', state: 'working', waited: true, started_at: startedAgo(134) }
 const SERVER: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 2, title: null, label: 'make dev', workspace: '', state: 'working', waited: false, started_at: startedAgo(720) }
 
-function renderLine(items: WaitingItem[] | undefined, sessionId = 'lead-1') {
+function renderLine(items: WaitingItem[] | undefined, sessionId = 'lead-1', openCommand: ((number: number, title: string) => void) | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   if (items) client.setQueryData(queryKeys.session.waiting(sessionId), { items })
-  const view = render(<QueryClientProvider client={client}><WaitingForLine sessionId={sessionId} /></QueryClientProvider>)
+  const view = render(<QueryClientProvider client={client}><OpenCommandContext.Provider value={openCommand}><WaitingForLine sessionId={sessionId} /></OpenCommandContext.Provider></QueryClientProvider>)
   return { client, view }
 }
 
@@ -159,5 +160,23 @@ describe('WaitingForLine', () => {
     } finally {
       globalThis.fetch = realFetch
     }
+  })
+
+  it('opens a command\'s output from its row and closes the list', async () => {
+    const opened: [number, string][] = []
+    renderLine([BUILD, SERVER], 'lead-1', (number, title) => opened.push([number, title]))
+    fireEvent.click(line()!)
+    fireEvent.click(screen.getByRole('button', { name: 'Show output of command 3: Run the backend check' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Waiting for/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show output of command 2: make dev' }))
+    expect(opened).toEqual([[3, 'Run the backend check'], [2, 'make dev']])
+    await waitFor(() => expect(list()).toBeNull())
+  })
+
+  it('offers nothing to open where no dock can show the output', () => {
+    renderLine([BUILD])
+    fireEvent.click(line()!)
+    expect(screen.queryByRole('button', { name: /^Show output of command/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop command 3' })).toBeTruthy()
   })
 })

@@ -16,7 +16,7 @@ export function AccountSheet({ open, onClose, note }: {
   return (
     <AppOverlay open={open} onClose={onClose} label={FEATURE_NAME} maxWidth={OVERLAY_MAX_WIDTH.narrow} appLevel>
       <OverlayHeader title={FEATURE_NAME} onClose={onClose} />
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-safe">
+      <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 pb-safe">
         {note && <Callout tone="info" role="status">{note}</Callout>}
         <PhoneAccountContent />
       </div>

@@ -178,7 +178,7 @@ export function CommentList({
   onRemove: (comment: PlanComment) => void
 }) {
   return (
-    <ul aria-label="Comments on the plan" className="max-h-36 space-y-1 overflow-y-auto overscroll-contain">
+    <ul aria-label="Comments on the plan" className="max-h-36 space-y-1 scroll-y overscroll-contain">
       {comments.map((comment, index) => (
         <li key={comment.id} className="flex items-start gap-1 rounded-sm bg-(--bg-key) py-1 pr-1 pl-2">
           <div className="min-w-0 flex-1">

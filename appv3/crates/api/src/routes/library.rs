@@ -4,7 +4,7 @@ use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::manager;
-use appv3_agent::skills::{self, StrictFrontmatter};
+use appv3_agent::skills::{self, frontmatter::StrictFrontmatter};
 use appv3_core::settings;
 use axum::extract::Path as AxPath;
 use axum::response::Response;
@@ -346,6 +346,7 @@ fn source_roots() -> Vec<(PathBuf, &'static str)> {
         (pr.join(".agents/skills"), "project-agents"),
         (s.skills_dir.clone(), "global-openagentd"),
         (h.join(".agents/skills"), "global-agents"),
+        (skills::universal_skills_dir(), "global-universal"),
         (skills::builtin_skills_dir(), "builtin"),
         (s.config_dir.clone(), "global-openagentd"),
     ]
@@ -383,7 +384,7 @@ fn frontmatter_name(info: &skills::SkillInfo) -> &str {
 /// Parse a skill file whose frontmatter may name it `name` → (description, error).
 /// Saving checks strictly: a new or edited skill is standard YAML.
 fn parse_skill(name: &str, content: &str) -> (String, Option<String>) {
-    match skills::parse_frontmatter_strict(content) {
+    match skills::frontmatter::parse_frontmatter_strict(content) {
         StrictFrontmatter::YamlError(e) => (String::new(), Some(format!("Invalid frontmatter: {e}"))),
         StrictFrontmatter::NotMapping(..) => (String::new(), Some("Frontmatter must be a YAML mapping.".into())),
         StrictFrontmatter::Mapping(meta, _) => skill_meta(name, &meta),
@@ -391,10 +392,10 @@ fn parse_skill(name: &str, content: &str) -> (String, Option<String>) {
 }
 
 /// [`parse_skill`] for showing a skill already on disk: one the agent reads
-/// after a safe repair (`skills::check_frontmatter`) is valid, with a lint
+/// after a safe repair (`skills::frontmatter::check_frontmatter`) is valid, with a lint
 /// `warning`, rather than an error → (description, error, warning).
 fn read_skill(name: &str, content: &str) -> (String, Option<String>, Option<String>) {
-    match skills::check_frontmatter(content) {
+    match skills::frontmatter::check_frontmatter(content) {
         Err(e) => (String::new(), Some(e), None),
         Ok((meta, _, warning)) => {
             let (desc, err) = skill_meta(name, &meta);
@@ -584,6 +585,7 @@ async fn delete_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
             "project-agents" => Some(pr.join(".agents/skills")),
             "global-openagentd" => Some(settings().skills_dir.clone()),
             "global-agents" => Some(home().join(".agents/skills")),
+            "global-universal" => Some(skills::universal_skills_dir()),
             _ => None,
         };
         if let (Some(root), Some(g)) = (root, grand) {
@@ -618,5 +620,7 @@ mod tests {
         assert_eq!(classify(&builtin, &roots), ("builtin", false));
         let global = settings().skills_dir.join("mine/SKILL.md");
         assert_eq!(classify(&global, &roots), ("global-openagentd", true));
+        let universal = skills::universal_skills_dir().join("from-npx/SKILL.md");
+        assert_eq!(classify(&universal, &roots), ("global-universal", true));
     }
 }

@@ -10,6 +10,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
 - **Reliable Git history paging** `[v2.11.0]` — commit and graph pages advance
   together in single-branch and all-branch views. Commit lists provide an
   explicit Load more action and a retry action for failed history requests.
+- **Large Git histories stay smooth** `[v3.66.0]` — loading more commits or
+  opening one no longer redraws the whole list, and a commit that touches
+  more than 100 files lists the first 100 with **Show more files**, so long
+  histories and huge commits open without freezing the panel.
 - **Review panel panes, as in an editor** `[v3.40.0]`:
   - There is no bottom dock: the sidebar sits left (`⌘B`/`Ctrl+B`) and the
     Review panel right (`⌘D`/`Ctrl+D`), full window height. The header keeps

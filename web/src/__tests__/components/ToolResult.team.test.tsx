@@ -180,7 +180,7 @@ describe('subagent rows', () => {
   it('gives member output no scroller of its own on phones', () => {
     const wait = JSON.stringify({ status: 'completed', results: { 'researcher#1': { status: 'completed', output: 'Fetched docs' } } })
     const { container } = render(<ToolResult toolName="team" result={wait} />)
-    expect(container.querySelector('[data-team-member-output]')?.className).toBe('text-xs md:max-h-48 md:overflow-y-auto')
+    expect(container.querySelector('[data-team-member-output]')?.className).toBe('text-xs md:max-h-48 md:scroll-y')
   })
 })
 

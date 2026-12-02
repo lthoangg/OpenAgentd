@@ -16,7 +16,7 @@
  */
 import { useContext, useState } from 'react'
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 
 import type { WaitingItem } from '@/api/types'
 import { useElapsedClock } from '@/components/ToolCall/SubagentRow'
@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 import { countWaiting, waitingText, type WaitingCounts } from '@/lib/waiting'
 import { activeWaiting, sessionWaitingQuery, useStopCommand } from '@/queries/useSessionsQuery'
 import { requestOpenSession } from '@/utils/workspace-messages'
+import { useOpenCommand } from './open-command-context'
 
 /**
  * Stands in for the app's client where there is none (a transcript rendered
@@ -46,6 +47,7 @@ const STATE: Record<WaitingItem['state'], StatusView> = {
 /** The same pill as the footer's files toggle: 24px, 36px on touch, 28px on a phone. */
 const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:px-1.5'
 const ROW_CLASS = 'flex min-h-9 w-full items-center gap-3 rounded-sm px-2 py-1 text-left max-md:pointer-coarse:min-h-(--phone-control)'
+const ROW_BUTTON_CLASS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--bg-key) active:bg-(--bg-key) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)'
 
 /**
  * `Waiting for 3 sessions and 1 command`, and `· 1 needs you` when a session
@@ -69,38 +71,51 @@ function TriggerText({ text, counts }: { text: string; counts: WaitingCounts }) 
 
 /**
  * A background command: what the agent called it (else the command), its
- * number and how long it has run, and Stop. It opens nothing, so the row is
- * not a button.
+ * number and how long it has run, and Stop. Where a dock can show it, the
+ * name opens its output in a tab; Stop stays a button of its own.
  */
-function CommandRow({ item, onStop, stopping }: { item: WaitingItem; onStop: (number: number) => void; stopping: boolean }) {
+function CommandRow({ item, onOpen, onStop, stopping }: { item: WaitingItem; onOpen: ((item: WaitingItem) => void) | null; onStop: (number: number) => void; stopping: boolean }) {
   const clock = useElapsedClock(typeof item.started_at === 'number' ? item.started_at * 1000 : null, true)
   const number = item.number ?? 0
-  return (
-    <li className={ROW_CLASS}>
-      <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-xs font-medium text-(--color-text)', !item.title && 'font-mono')}>{item.title || item.label}</span>
-        <span className="block truncate text-meta text-(--color-text-muted)">
-          Command {number}{clock ? ` · ${clock}` : ''}{item.waited ? '' : ' · keeps running'}
-        </span>
+  const text = (
+    <span className="min-w-0 flex-1">
+      <span className={cn('block truncate text-xs font-medium text-(--color-text)', !item.title && 'font-mono')}>{item.title || item.label}</span>
+      <span className="block truncate text-meta text-(--color-text-muted)">
+        Command {number}{clock ? ` · ${clock}` : ''}{item.waited ? '' : ' · keeps running'}
       </span>
-      {item.waited && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
+    </span>
+  )
+  return (
+    <li className="flex items-center gap-1">
+      {onOpen ? (
+        <button type="button" aria-label={`Show output of command ${number}: ${item.title || item.label}`} onClick={() => onOpen(item)} className={cn(ROW_CLASS, ROW_BUTTON_CLASS, 'min-w-0 flex-1')}>
+          {text}
+          {item.waited && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
+          <ChevronRight size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+        </button>
+      ) : (
+        <span className={cn(ROW_CLASS, 'min-w-0 flex-1')}>
+          {text}
+          {item.waited && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
+        </span>
+      )}
       <Button type="button" size="xs" disabled={stopping} aria-label={`Stop command ${number}`} onClick={() => onStop(number)}>Stop</Button>
     </li>
   )
 }
 
-function WaitingRows({ items, onOpen, onStop, stopping }: { items: readonly WaitingItem[]; onOpen: (item: WaitingItem) => void; onStop: (number: number) => void; stopping: number | null }) {
+function WaitingRows({ items, onOpen, onOpenCommand, onStop, stopping }: { items: readonly WaitingItem[]; onOpen: (item: WaitingItem) => void; onOpenCommand: ((item: WaitingItem) => void) | null; onStop: (number: number) => void; stopping: number | null }) {
   return (
     <ul className="flex flex-col">
       {items.map((item) => {
-        if (item.kind === 'command') return <CommandRow key={`command-${item.number}`} item={item} onStop={onStop} stopping={stopping === item.number} />
+        if (item.kind === 'command') return <CommandRow key={`command-${item.number}`} item={item} onOpen={onOpenCommand} onStop={onStop} stopping={stopping === item.number} />
         const status = STATE[item.state]
         return (
           <li key={item.session_id}>
             <button
               type="button"
               onClick={() => onOpen(item)}
-              className={cn(ROW_CLASS, 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--bg-key) active:bg-(--bg-key) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)')}
+              className={cn(ROW_CLASS, ROW_BUTTON_CLASS)}
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-medium text-(--color-text)">{item.title || 'Untitled session'}</span>
@@ -122,6 +137,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
   const options = sessionWaitingQuery(sessionId)
   const items = activeWaiting(useQuery({ ...options, enabled: options.enabled && Boolean(client) }, client ?? NO_CLIENT).data?.items)
   const stop = useStopCommand(sessionId, client ?? NO_CLIENT)
+  const openCommand = useOpenCommand()
   const counts = countWaiting(items)
   const text = waitingText(counts)
   if (!text) return null
@@ -133,7 +149,13 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
     setOpen(false)
     requestOpenSession({ sessionId: item.session_id, workspace: item.workspace })
   }
-  const rows = <WaitingRows items={items} onOpen={openSession} onStop={(number) => stop.mutate(number)} stopping={stop.isPending ? stop.variables ?? null : null} />
+  const showCommand = openCommand
+    ? (item: WaitingItem) => {
+        setOpen(false)
+        openCommand(item.number ?? 0, item.title || item.label)
+      }
+    : null
+  const rows = <WaitingRows items={items} onOpen={openSession} onOpenCommand={showCommand} onStop={(number) => stop.mutate(number)} stopping={stop.isPending ? stop.variables ?? null : null} />
 
   if (isPhone) {
     return (

@@ -107,8 +107,9 @@ OpenAgentd carries context across sessions via rolling-window summarization.
   download limits now come from one shared native crate. Mobile gains the
   desktop behaviours it lacked: a pasted `http://host:4082/api` connects
   instead of probing `/api/api/health/live`, and removing a server matches
-  entries saved with a trailing slash or `/api`. Desktop gains mobile's
-  fallback to the default "Local CLI server" entry when the list empties.
+  entries saved with a trailing slash or `/api`. Since `[v3.66.0]` neither
+  shell seeds a "Local CLI server" entry: an emptied list stays empty, and the
+  entry older builds seeded is dropped unless it was enabled or in use.
 - **Workspace root injected into coding-mode system prompt** `[v1.133.0]` —
   coding agents are told their workspace's absolute
   path unconditionally, not only when an `AGENTS.md` happens to

@@ -81,7 +81,7 @@ export function EditTaskForm({
 
       {/* Form */}
       <form ref={formRef} onSubmit={handleSubmit} onKeyDown={advanceFocusOnEnter} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
+        <div className="flex-1 space-y-6 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
           <TaskFields
             idPrefix="edit-task"
             mode="edit"

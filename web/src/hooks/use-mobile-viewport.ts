@@ -115,7 +115,7 @@ export function useMobileViewportGuards() {
     const vv = window.visualViewport
 
     const scrollFocusedControlIntoView = (target: HTMLElement) => {
-      const container = target.closest('.overflow-y-auto') as HTMLElement | null
+      const container = target.closest('.overflow-y-auto, .scroll-y') as HTMLElement | null
       if (!container) return
 
       const containerRect = container.getBoundingClientRect()

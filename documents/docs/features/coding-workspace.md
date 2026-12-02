@@ -180,6 +180,9 @@ agent against it.
     of a browser tab, including `localhost`, `127.x.x.x`, and `::1` targets
     `[v3.29.0]`. The link menu's **Open link** does the same; public web links
     and clients without Preview keep their existing browser behavior.
+    Bare and `<…>` URLs in responses are links too `[v3.66.0]`, and so are
+    URLs in your own message bubbles, which now open local pages in Preview
+    the same way.
 - **Keyboard and touch access** `[v3.0.0]` — right-click menus (dock rows,
   terminal tabs, sidebar sessions and workspaces, scheduled tasks, provider
   models) take keyboard focus when they open. Arrow keys, Home and End move

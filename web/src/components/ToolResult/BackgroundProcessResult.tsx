@@ -61,7 +61,7 @@ function BackgroundOutputBlock({
         </button>
         {headerAction}
       </div>
-      <pre className="max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text-2) sm:max-h-64">
+      <pre className="max-h-40 scroll-y whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text-2) sm:max-h-64">
         <LinkifiedText text={truncateForDisplay(body)} />
       </pre>
     </div>
@@ -98,7 +98,7 @@ export function BackgroundProcessResult({ result, headerAction, onCollapse }: { 
           </button>
           {headerAction}
         </div>
-        <ul className="max-h-40 overflow-y-auto sm:max-h-64">
+        <ul className="max-h-40 scroll-y sm:max-h-64">
           {listRows.map((process) => (
             <li key={process.pid} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 border-b border-(--color-border) px-2.5 py-2 font-mono text-xs last:border-b-0 sm:grid-cols-[4rem_5.5rem_minmax(0,1fr)] sm:items-center">
               <span className="text-(--color-text)">pid {process.pid}</span>
@@ -198,7 +198,7 @@ export function BackgroundProcessResult({ result, headerAction, onCollapse }: { 
   return (
     <div className="relative">
       {headerAction && <div className="absolute top-0 right-1.5">{headerAction}</div>}
-      <pre className={`max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] overflow-y-auto whitespace-pre-wrap break-words pr-10 font-mono text-xs leading-relaxed ${isError ? 'text-(--color-error)' : 'text-(--color-text-2)'}`}>
+      <pre className={`max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] scroll-y whitespace-pre-wrap break-words pr-10 font-mono text-xs leading-relaxed ${isError ? 'text-(--color-error)' : 'text-(--color-text-2)'}`}>
         <LinkifiedText text={truncateForDisplay(result)} />
       </pre>
     </div>

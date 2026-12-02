@@ -497,3 +497,15 @@ pub(super) async fn stop_command(AxPath((raw, number)): AxPath<(String, String)>
     }
     Ok(no_content())
 }
+
+/// `GET /sessions/{id}/commands/{number}/output?from=` (v3 addition): one
+/// background command, running or ended, with its output from byte `from`
+/// (its end when absent), for the dock tab that shows it as it grows. The
+/// log is the session's own; the path takes no name from the client.
+pub(super) async fn command_output(AxPath((raw, number)): AxPath<(String, String)>, q: Qs) -> ApiResult<Response> {
+    let sid = path_uuid("session_id", &raw)?;
+    let number: u64 = number.parse().map_err(|_| ApiError::unprocessable("Invalid command number."))?;
+    let from = q.opt_int("from", Some(0), None)?.map(|f| f as u64);
+    let found = tokio::task::spawn_blocking(move || appv3_agent::background_commands::output(&sid, number, from)).await.ok().flatten();
+    found.map(json).ok_or_else(|| ApiError::not_found("No such command in this session."))
+}

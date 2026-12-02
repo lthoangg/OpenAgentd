@@ -667,7 +667,7 @@ export function CommandPalette({
           {/* The clip glides to the list's new height as results narrow or
               grow (useHeightGlide), so the card's edge never jumps per key. */}
           <div ref={listClipRef} className="flex min-h-0 flex-col overflow-hidden">
-          <div ref={listRef} className="oa-slide-list relative max-h-80 min-h-0 overflow-y-auto overscroll-contain p-1.5 md:max-h-[28rem]">
+          <div ref={listRef} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1.5 md:max-h-[28rem]">
             {/* The highlight: glides between rows on ↑↓ (useSlidingHighlight). */}
             <div ref={pillRef} hidden aria-hidden="true" className="oa-slide-pill pointer-events-none absolute rounded-sm bg-(--color-fill-highlight)" />
             {sections.length === 0 ? (

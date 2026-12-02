@@ -189,7 +189,7 @@ export function ModelsPanel({
 
           {/* Phones: no scroll inside the scrolling sheet; the list is capped
               at MODEL_ROWS_SHOWN rows before "Show all" anyway. */}
-          <ul className="-mx-0.5 md:max-h-56 md:overflow-y-auto">
+          <ul className="-mx-0.5 md:max-h-56 md:overflow-x-hidden md:overflow-y-auto">
             {visible.length === 0 ? (
               <li className="px-2 py-3 text-center text-xs md:text-meta text-(--color-text-muted)">
                 No matching models.

@@ -26,7 +26,7 @@
  * right-click on the strip's free end opens the "+" menu there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Check, ChevronDown, Columns2, Copy, FileDiff, FileText, GitCommitHorizontal, GitCompare, Globe, ListTodo, Maximize2, MessageCircleQuestion, Minimize2, MoreHorizontal, Plus, RefreshCw, Rows2, Target, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronDown, Columns2, Copy, FileDiff, FileText, GitCommitHorizontal, GitCompare, Globe, ListTodo, Maximize2, MessageCircleQuestion, Minimize2, MoreHorizontal, Plus, RefreshCw, Rows2, SquareTerminal, Target, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { FileTypeIcon } from '../FileTypeIcon'
@@ -156,6 +156,8 @@ function TabIcon({ tab }: { tab: DockTab }) {
       return <Globe size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
     case 'plugin':
       return <PluginIcon name={tab.icon} className="shrink-0 text-(--color-text-subtle)" />
+    case 'command':
+      return <SquareTerminal size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
     default:
       return null
   }

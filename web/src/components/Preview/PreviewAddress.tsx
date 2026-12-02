@@ -127,7 +127,7 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
           onMouseDown={(event) => event.preventDefault()}
           className={cn(
             MENU_PANEL_CLASS,
-            'absolute inset-x-0 z-30 max-h-72 overflow-y-auto overscroll-contain',
+            'absolute inset-x-0 z-30 max-h-72 scroll-y overscroll-contain',
             // A phone's bar is at the bottom: the list opens upward, above the keyboard.
             phone ? 'bottom-full mb-1' : 'top-full mt-1',
           )}

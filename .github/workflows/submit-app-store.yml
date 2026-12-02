@@ -1,0 +1,91 @@
+name: Submit iOS for App Store review
+
+# Submits an iOS build that App Store Connect already has (uploaded by a
+# public ``release-ios.yml`` run) for App Store review, with release type
+# AFTER_APPROVAL (mobile/scripts/asc-app-store.py). It builds, signs and
+# uploads nothing. Start it on ``main`` with the version and the build number
+# (the run number of the ``release-ios.yml`` run that uploaded it); run it
+# with dry_run=true first to see the changes it would make:
+#   gh workflow run submit-app-store.yml --ref main -f version=3.66.0 -f build=58 \
+#     -f whats_new="..." -f dry_run=true -f confirm=submit-app-store
+#
+# Like a public build it needs the typed confirmation and the ``release-ios``
+# environment approval. It reads the App Store Connect API key and no
+# certificate or profile. Runbook: .agents/skills/oad/ios-store.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the uploaded build, e.g. 3.66.0"
+        required: true
+      build:
+        description: "Its build number (the release-ios run number)"
+        required: true
+      whats_new:
+        description: "What's New text (every localization); empty keeps the current text"
+        required: false
+        default: ""
+      dry_run:
+        description: "Read state and print the changes only"
+        type: boolean
+        default: true
+      confirm:
+        description: "Type 'submit-app-store' to confirm"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  submit:
+    name: Submit for App Store review
+    if: inputs.confirm == 'submit-app-store'
+    runs-on: macos-26
+    environment: release-ios
+    # Processing (45 min at most) when the build was just uploaded.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the version and the build number
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 3.66.0"; exit 1; }
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::build must be a number, the release-ios run number"; exit 1; }
+
+      - name: Submit for App Store review
+        env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+          ASC_API_ISSUER: ${{ secrets.ASC_API_ISSUER }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          WHATS_NEW: ${{ inputs.whats_new }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          for v in ASC_API_KEY ASC_API_ISSUER ASC_API_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::secret $v is not set in the release-ios environment (see mobile/AGENTS.md)"; exit 1; }
+          done
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_API_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_API_KEY}.p8"
+          # The runner's Homebrew Python refuses global installs (PEP 668).
+          python3 -m venv "$RUNNER_TEMP/asc-venv"
+          "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet --disable-pip-version-check 'pyjwt[crypto]==2.10.1'
+          args=(--key-file "$RUNNER_TEMP/asc/AuthKey_${ASC_API_KEY}.p8" --version "$VERSION" --build "$BUILD")
+          [ -n "$WHATS_NEW" ] && args+=(--whats-new "$WHATS_NEW")
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          "$RUNNER_TEMP/asc-venv/bin/python" mobile/scripts/asc-app-store.py "${args[@]}" | tee "$RUNNER_TEMP/out.txt"
+          { echo '```'; cat "$RUNNER_TEMP/out.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

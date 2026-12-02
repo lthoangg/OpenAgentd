@@ -84,7 +84,7 @@ export function ReleaseNotesButton({ version, fallbackNotes, className }: Releas
           {/* The notes load after the dialog opens: the body glides to their
               height (useHeightGlide) rather than the centred dialog jumping. */}
           <div ref={bodyClipRef} className="overflow-hidden">
-            <div ref={bodyRef} className="max-h-[24rem] overflow-y-auto overscroll-contain touch-pan-y px-4 py-3 text-(--color-text)">
+            <div ref={bodyRef} className="max-h-[24rem] scroll-y overscroll-contain touch-pan-y px-4 py-3 text-(--color-text)">
               <MarkdownBlock
                 content={`${notes?.body ?? fallbackNotes ?? 'Loading release notes…'}${error ? `\n\nCouldn't load GitHub release notes: ${error}` : ''}`}
               />

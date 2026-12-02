@@ -109,7 +109,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
     const order: DockOpenItem['group'][] = items[0]?.group === 'tool' ? ['tool', 'view'] : ['view', 'tool']
     const groups = order.map((group) => ({ group, rows: items.filter((row) => row.group === group) })).filter(({ rows }) => rows.length > 0)
     return (
-      <div data-dock-launcher="phone" className="flex h-full flex-col gap-5 overflow-y-auto px-4 pt-4 pb-4">
+      <div data-dock-launcher="phone" className="flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto px-4 pt-4 pb-4">
         {groups.map(({ group, rows }) => (
           <div key={group} role="group" aria-label={group === 'view' ? 'Views' : 'Tools'} className="flex flex-col divide-y divide-(--color-border) overflow-hidden rounded-md bg-(--bg-card)">
             {rows.map((row) => (
@@ -133,7 +133,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
     )
   }
   return (
-    <div data-dock-launcher className="flex h-full flex-col overflow-y-auto px-4 pt-[12vh] pb-4 md:items-center">
+    <div data-dock-launcher className="flex h-full flex-col overflow-x-hidden overflow-y-auto px-4 pt-[12vh] pb-4 md:items-center">
       <div role="group" aria-labelledby="dock-launcher-title" onKeyDown={moveBetweenRows} className="flex w-full max-w-64 flex-col gap-0.5">
         <h2 id="dock-launcher-title" className="mb-2 px-2 text-xs font-medium text-(--color-text-2)">
           Open in Review panel

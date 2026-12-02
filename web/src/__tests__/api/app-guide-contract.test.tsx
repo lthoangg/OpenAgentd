@@ -86,10 +86,11 @@ describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_g
     const pages = rule("Local pages")
     expect(pages).toContain("`localhost`")
     expect(pages).toContain("Browser tab")
+    expect(pages).toContain("bare or linked")
     const previewed: unknown[] = []
-    renderReply("Open [the app](http://localhost:5173/pricing).", { openPreview: (target) => previewed.push(target) })
-    fireEvent.click(screen.getByRole("link"))
-    expect(previewed).toEqual([{ kind: "url", url: "http://localhost:5173/pricing" }])
+    renderReply("Open [the app](http://localhost:5173/pricing) or http://localhost:5173/pricing.", { openPreview: (target) => previewed.push(target) })
+    for (const link of screen.getAllByRole("link")) fireEvent.click(link)
+    expect(previewed).toEqual([1, 2].map(() => ({ kind: "url", url: "http://localhost:5173/pricing" })))
   })
 
   it("shows a workspace image and a workspace video inline", () => {

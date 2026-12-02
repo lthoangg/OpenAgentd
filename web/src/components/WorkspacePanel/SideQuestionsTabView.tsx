@@ -102,7 +102,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
           />
         )
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           {/* `oa-reading` (index.css): a maximized dock widens tables, code
               and diagrams while each exchange keeps the prose measure. */}
           <ol className="oa-reading mx-auto flex max-w-3xl flex-col divide-y divide-(--color-border-subtle) text-xs">

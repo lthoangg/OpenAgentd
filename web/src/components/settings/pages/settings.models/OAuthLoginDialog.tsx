@@ -277,7 +277,7 @@ export function OAuthLoginDialog({
                 <TerminalSquare size={13} aria-hidden="true" />
                 Technical details
               </summary>
-              <div className="mt-3 max-h-40 min-w-0 space-y-2 overflow-auto">
+              <div className="mt-3 max-h-40 min-w-0 space-y-2 scroll-y">
                 {events.map((event, index) => (
                   <p key={`${event.event}-${index}`} className="min-w-0 text-xs text-(--color-text-muted) [overflow-wrap:anywhere]">
                     <span className="font-mono text-(--color-text)">{event.event}</span>

@@ -4,7 +4,7 @@
  */
 
 import { apiBaseUrl } from '../base-url'
-import type { WaitingResponse } from '../types'
+import type { CommandOutputResponse, WaitingResponse } from '../types'
 import { parseDetailOrThrow } from './_shared'
 
 /**
@@ -24,4 +24,16 @@ export async function stopCommand(sessionId: string, number: number): Promise<bo
   if (res.status === 404) return false
   if (!res.ok) await parseDetailOrThrow(res, 'POST /agent/sessions/{id}/commands/{n}/stop')
   return true
+}
+
+/**
+ * One background command and its output from byte ``from`` (its end when
+ * absent). ``null`` when the session has no such command.
+ */
+export async function getCommandOutput(sessionId: string, number: number, from?: number): Promise<CommandOutputResponse | null> {
+  const query = from === undefined ? '' : `?from=${from}`
+  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/commands/${number}/output${query}`)
+  if (res.status === 404) return null
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /agent/sessions/{id}/commands/{n}/output')
+  return res.json()
 }

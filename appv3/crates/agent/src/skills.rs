@@ -619,7 +619,9 @@ mod tests {
     fn universal_root_follows_xdg_config_home() {
         let home = Path::new("/home/u");
         assert_eq!(universal_skills_dir_in(None, home), home.join(".config/agents/skills"));
-        assert_eq!(universal_skills_dir_in(Some("/xdg".into()), home), Path::new("/xdg/agents/skills"));
+        // `/xdg` is not absolute on Windows, which needs a drive.
+        let xdg = std::env::temp_dir().join("xdg");
+        assert_eq!(universal_skills_dir_in(Some(xdg.clone().into()), home), xdg.join("agents/skills"));
         // The XDG spec ignores a relative or empty value.
         assert_eq!(universal_skills_dir_in(Some("rel".into()), home), home.join(".config/agents/skills"));
         assert_eq!(universal_skills_dir_in(Some("".into()), home), home.join(".config/agents/skills"));

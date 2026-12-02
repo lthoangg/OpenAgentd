@@ -15,7 +15,7 @@ deliver updates. Version releases (tag, desktop, Android) follow `oad/release`.
 | Dev | `make -C mobile ios-install-device <name>` on your own device | none |
 | Internal | `gh workflow run release-ios.yml --ref <branch> -f channel=internal` | `testflight-internal` (maintainer approval; `main`, `oad/*`, `release/*`, `v*`) |
 | Public Beta | `gh workflow run release-ios.yml --ref v<X.Y.Z> -f channel=public -f confirm=release-ios` | `release-ios` (maintainer approval; `main` and `v*`) |
-| App Store | in App Store Connect, submit the tested Public Beta build of X.Y.Z for review | none |
+| App Store | `gh workflow run submit-app-store.yml --ref main -f version=<X.Y.Z> -f build=<run number> -f whats_new="…" -f dry_run=<true\|false> -f confirm=submit-app-store` submits the tested Public Beta build for review | `release-ios` (maintainer approval) |
 
 - The Internal group has access to every build, including public ones, with no
   review. `mobile/scripts/asc-public-beta.py` adds a public build to the
@@ -169,11 +169,15 @@ App Store only (not needed for TestFlight):
   `NSPrivacyCollectedDataTypes` in `mobile/src-tauri/PrivacyInfo.xcprivacy`, and the
   site in step; publish the label on the website (the API cannot set it; without it
   the submission fails with `APP_DATA_USAGES_REQUIRED`). Fill the Accessibility labels.
-- Submitting from the CLI: rename the open App Store version to the release
-  version, attach the build by version and number, add the version to the
-  existing review submission (`POST /v1/reviewSubmissionItems`), then send it
-  (`PATCH /v1/reviewSubmissions/<id>` with `submitted: true`). A refused item
-  lists every blocker under `meta.associatedErrors`.
+- Submitting: `submit-app-store.yml` (`mobile/scripts/asc-app-store.py`) renames
+  the open App Store version to the release version (or creates it) with
+  `AFTER_APPROVAL`, attaches the build by version and number, sets What's New,
+  adds the version to the open review submission (`POST /v1/reviewSubmissionItems`,
+  creating a submission only when none is open), then sends it
+  (`PATCH /v1/reviewSubmissions/<id>` with `submitted: true`). Run it with
+  `dry_run=true` first and read the planned changes in the job summary. A
+  refused item lists every blocker under `meta.associatedErrors`, printed in
+  the job log.
 - Release type: use `AFTER_APPROVAL`, so the version goes live as soon as Apple
   approves it (the default since 3.64.0; earlier versions used `MANUAL`). Set it
   with `releaseType` when creating the version, or change it before approval with

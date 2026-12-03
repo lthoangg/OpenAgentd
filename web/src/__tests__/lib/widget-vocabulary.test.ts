@@ -53,6 +53,19 @@ describe('widget status words', () => {
     expect(KOTLIN).toContain('R.string.openagentd_widget_inbox_unloaded')
     expect(KOTLIN).toContain('R.string.openagentd_widget_tasks_unloaded')
   })
+
+  // The inbox lists recent sessions too, so an empty one has none at all;
+  // "Nothing needs you" read as a healthy server after one was removed.
+  it('says the same words for an empty inbox, a task past its time and a long wait', () => {
+    expect(SWIFT).toContain('"No sessions yet"')
+    expect(androidString('inbox_empty')).toBe('No sessions yet')
+    expect(SWIFT).not.toContain('Nothing needs you')
+    expect(SWIFT).toContain('Text("Due")')
+    expect(androidString('due')).toBe('Due')
+    expect(SWIFT).toContain('Text("Waiting since \\(since, style: .time)")')
+    expect(androidString('waiting_since')).toBe('Waiting since %1$s')
+    expect(SWIFT).toContain(`.description("${androidString('inbox_description')}")`)
+  })
 })
 
 describe('widget pill colours', () => {

@@ -234,6 +234,16 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         applyFontScale(newConfig.fontScale)
     }
 
+    /**
+     * The widgets' "as of" is the moment the app left, stamped here: the
+     * page's own push as it goes to the background may not run in time.
+     */
+    override fun onPause() {
+        super.onPause()
+        val context = activity.applicationContext
+        if (WidgetStore.restamp(context, System.currentTimeMillis())) Widgets.refreshAll(context)
+    }
+
     override fun onDestroy() {
         webViewLoaded = false
         webView = null

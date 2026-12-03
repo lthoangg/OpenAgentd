@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { useDeepLinkRouter } from '@/hooks/useDeepLinkRouter'
 import { saveLastWorkspace } from '@/utils/workspace'
+import { serverToken } from '@/lib/server-refs'
 
 const getCurrent = mock(() => Promise.resolve([] as string[]))
 const onOpenUrl = mock((_handler: unknown) => Promise.resolve(() => {}))
@@ -14,7 +15,14 @@ const requestComposerPrefill = mock((..._args: unknown[]) => {})
 const closeAll = mock(() => {})
 const closeSettings = mock(() => {})
 let currentWindowLabel = 'main'
+/** The server the app is on, as the shell reports it. */
+let backendBaseUrl: string | null = null
 
+const realBackend = await import('@/lib/app-backend')
+mock.module('@/lib/app-backend', () => ({
+  ...realBackend,
+  getAppBackendStatus: async () => (backendBaseUrl ? { base_url: backendBaseUrl, external: true, sidecar_running: false, supports_bundled: false, servers: [] } : null),
+}))
 mock.module('@tauri-apps/plugin-deep-link', () => ({ getCurrent, onOpenUrl }))
 mock.module('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ label: currentWindowLabel }),
@@ -39,6 +47,7 @@ function DeepLinkRouter() {
 
 beforeEach(() => {
   currentWindowLabel = 'main'
+  backendBaseUrl = null
   getCurrent.mockReset()
   getCurrent.mockImplementation(() => Promise.resolve([]))
   onOpenUrl.mockReset()
@@ -178,6 +187,39 @@ describe('useDeepLinkRouter Tauri deep-link bridge', () => {
 
     await waitFor(() => expect(requestSchedulerOpen).toHaveBeenCalledWith('task-7'))
     expect(navigate).not.toHaveBeenCalled()
+  })
+
+  // A widget's folder and task are the ones on the server it synced from.
+  it('uses the folder and task a widget names when it names the server in use', async () => {
+    backendBaseUrl = 'http://192.168.1.20:4082'
+    const token = serverToken({ baseUrl: 'http://192.168.1.20:4082' })
+    getCurrent.mockImplementation(() => Promise.resolve([
+      `openagentd://new?workspace=%2Fsrv%2Frepo&srv=${token}`,
+      `openagentd://scheduler?task=task-7&srv=${token}`,
+    ]))
+
+    render(<DeepLinkRouter />)
+
+    await waitFor(() => expect(startNewSession).toHaveBeenCalledTimes(1))
+    expect(startNewSession.mock.calls[0][0]).toMatchObject({ workspace: '/srv/repo' })
+    await waitFor(() => expect(requestSchedulerOpen).toHaveBeenCalledWith('task-7'))
+  })
+
+  // That folder's path and that task's id mean nothing on another server.
+  it('starts in the last folder and opens the whole scheduler when a widget names another server', async () => {
+    backendBaseUrl = 'http://192.168.1.30:4082'
+    saveLastWorkspace('/srv/last')
+    const token = serverToken({ baseUrl: 'http://192.168.1.20:4082' })
+    getCurrent.mockImplementation(() => Promise.resolve([
+      `openagentd://new?workspace=%2Fsrv%2Frepo&srv=${token}`,
+      `openagentd://scheduler?task=task-7&srv=${token}`,
+    ]))
+
+    render(<DeepLinkRouter />)
+
+    await waitFor(() => expect(startNewSession).toHaveBeenCalledTimes(1))
+    expect(startNewSession.mock.calls[0][0]).toMatchObject({ workspace: '/srv/last' })
+    await waitFor(() => expect(requestSchedulerOpen).toHaveBeenCalledWith(null))
   })
 
   it('queues a link prompt for the new draft before starting it, without sending', async () => {

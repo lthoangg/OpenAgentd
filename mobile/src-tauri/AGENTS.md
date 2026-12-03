@@ -9,7 +9,7 @@ integration for the mobile shell.
 - `src/lib.rs`: Tauri commands, runtime backend state, the reachability gate,
   iOS share-sheet handling, plugin setup, and mobile-only unit tests.
 - `src/widgets.rs`: the home-screen widget snapshot: its shape (unknown
-  fields refused), limits, and the hand-off to the iOS Swift bridge
+  fields dropped, unreadable times left out), limits, and the hand-off to the iOS Swift bridge
   (`../ios-widget/App/`) or the Android plugin.
 - `src/push.rs`: APNs registration (iOS only; elsewhere `unsupported`):
   `push_status` (no prompt) and `push_register` (prompts once), which the

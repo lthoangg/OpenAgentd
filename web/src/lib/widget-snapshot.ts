@@ -27,6 +27,11 @@ export interface WidgetSession {
   workspace: string | null
   state: WidgetSessionState
   lastMessageAt: string | null
+  /**
+   * The folder's path, on the last session only: Quick start's "New
+   * session" starts there. Shells before v3.67 refuse it (see the push).
+   */
+  path?: string
 }
 
 export interface WidgetTask {
@@ -123,10 +128,17 @@ export function buildWidgetSnapshot({ active, recent, tasks, now, chat = getChat
   const last = recentSessions[0] ? seen.get(recentSessions[0].id) : undefined
   return {
     updatedAt: now.toISOString(),
-    lastSession: last ? toWidgetSession(last, chat) : null,
+    lastSession: last ? { ...toWidgetSession(last, chat), ...(last.workspace ? { path: last.workspace } : {}) } : null,
     inbox,
     nextTask: nextTask(tasks ?? []),
   }
+}
+
+/** The snapshot as shells before v3.67 take it: they refuse a field they do not know. */
+function withoutNewFields(snapshot: WidgetSnapshot): WidgetSnapshot | null {
+  if (!snapshot.lastSession || snapshot.lastSession.path === undefined) return null
+  const { path: _path, ...lastSession } = snapshot.lastSession
+  return { ...snapshot, lastSession }
 }
 
 /**
@@ -182,7 +194,16 @@ export async function pushWidgetSnapshot(snapshot: WidgetSnapshot, builtOn?: str
     if (builtOn !== undefined && builtOn !== apiBaseUrl()) return false
     const server = serverToken(ref)
     const { invoke } = await import('@tauri-apps/api/core')
-    await invoke('widget_update_snapshot', { snapshot: server ? { ...snapshot, server } : snapshot })
+    const send = (body: WidgetSnapshot) => invoke('widget_update_snapshot', { snapshot: server ? { ...body, server } : body })
+    try {
+      await send(snapshot)
+    } catch (error) {
+      // An older shell refuses a field it does not know ("unknown field
+      // `path`"): the rows still matter more than the folder path.
+      const older = withoutNewFields(snapshot)
+      if (!older || !String(error).includes('unknown field')) throw error
+      await send(older)
+    }
     rememberWidgetServer(server ? ref : null)
     return true
   } catch {

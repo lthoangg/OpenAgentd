@@ -49,6 +49,20 @@ function task(id: string, extra: Partial<ScheduledTaskResponse> = {}): Scheduled
 }
 
 describe('buildWidgetSnapshot', () => {
+  // Quick start says "Start a session in <folder>": its New session link
+  // starts there, not in whatever folder was used last on the phone.
+  it('gives the last session its folder path, and no other row', () => {
+    const snapshot = buildWidgetSnapshot({
+      active: pages(session('asking', 3, { needs_input: true })),
+      recent: pages(session('fresh', 0, { workspace: '/Users/me/projects/docs' }), session('asking', 3)),
+      tasks: [],
+      now: NOW,
+    })
+
+    expect(snapshot.lastSession).toMatchObject({ id: 'fresh', workspace: 'docs', path: '/Users/me/projects/docs' })
+    expect(snapshot.inbox.every((row) => !('path' in row))).toBe(true)
+  })
+
   it('puts sessions that need you first, then working ones, then recent ones', () => {
     const snapshot = buildWidgetSnapshot({
       active: pages(
@@ -94,6 +108,7 @@ describe('buildWidgetSnapshot', () => {
     expect(snapshot.lastSession?.id).toBe('lead')
   })
 
+  // The path rides along for the New session link only; no widget shows it.
   it('shows the folder name only and names untitled sessions', () => {
     const snapshot = buildWidgetSnapshot({
       active: pages(),
@@ -108,6 +123,7 @@ describe('buildWidgetSnapshot', () => {
       workspace: 'openagentd',
       state: 'idle',
       lastMessageAt: NOW.toISOString(),
+      path: '/Users/me/projects/openagentd',
     })
   })
 

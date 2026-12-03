@@ -45,6 +45,10 @@ class OpenAgentdMessagingService : FirebaseMessagingService() {
         // reports seen what it showed itself, so its computer drops that
         // push (`ForegroundPush.swift`).
         AccountNotifications.letter(this, opened, data["i"])
+        // The widgets' row for that session follows (Needs you, or no longer
+        // running) without waiting for the app; only its state changes.
+        val session = opened?.session
+        if (session != null && WidgetStore.mark(this, session, opened.kind)) Widgets.refreshAll(this)
     }
 }
 

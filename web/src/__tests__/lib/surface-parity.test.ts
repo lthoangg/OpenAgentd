@@ -86,10 +86,10 @@ describe('the tray popup', () => {
 })
 
 describe('the widgets', () => {
-  it('trust "Needs you" and "Running" for the same time on both phones', () => {
-    const swift = read('mobile/ios-widget/Extension/OpenAgentdWidgets.swift')
+  it('trust "Running" for the same time on both phones', () => {
+    const swift = read('mobile/ios-widget/Shared/WidgetRules.swift')
     const kotlin = read('mobile/android-plugin/android/src/main/java/Widgets.kt')
-    const iosMinutes = num(swift, /private let statusFreshFor: TimeInterval = (\d+) \* 60\b/)
+    const iosMinutes = num(swift, /let widgetStatusFreshFor: TimeInterval = (\d+) \* 60\b/)
     const androidMinutes = num(kotlin, /private const val STATUS_FRESH_MS = (\d+) \* 60_000L/)
     expect(iosMinutes).toBe(30)
     expect(androidMinutes).toBe(iosMinutes)

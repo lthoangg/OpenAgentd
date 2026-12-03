@@ -5,11 +5,9 @@
 import SwiftUI
 import WidgetKit
 
-/// After this long, "Needs you" / "Running" may be over: show a plain age instead.
-private let statusFreshFor: TimeInterval = 30 * 60
-
 // MARK: - Deep links
 
+/// Where a tap goes; the links themselves are built by `WidgetRules`.
 private enum AppLink {
     /// The app's URL scheme (`openagentd`, or `openagentd-dev` for dev
     /// builds), read from the containing app's Info.plist.
@@ -20,21 +18,16 @@ private enum AppLink {
         return schemes?.first(where: { $0.hasPrefix("openagentd") }) ?? "openagentd"
     }()
 
-    private static func encode(_ value: String) -> String {
-        value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?&="))) ?? value
+    static var app: URL { WidgetRules.appURL(scheme: scheme) }
+    /// A new session in the folder Quick start names, on its server.
+    static func newSession(_ snapshot: WidgetSnapshot?) -> URL {
+        WidgetRules.newSessionURL(scheme: scheme, path: snapshot?.lastSession?.path, server: snapshot?.server)
     }
-
-    static var app: URL { URL(string: "\(scheme)://session")! }
-    static var newSession: URL { URL(string: "\(scheme)://new")! }
-    /// A session's link, naming its server by the app's opaque token so a
-    /// tap opens it there.
     static func session(_ id: String, server: String?) -> URL {
-        let query = server.map { "?srv=\(encode($0))" } ?? ""
-        return URL(string: "\(scheme)://session/\(encode(id))\(query)") ?? app
+        WidgetRules.sessionURL(scheme: scheme, id: id, server: server)
     }
-    static func scheduler(task: String?) -> URL {
-        guard let task else { return URL(string: "\(scheme)://scheduler")! }
-        return URL(string: "\(scheme)://scheduler?task=\(encode(task))") ?? app
+    static func scheduler(task: String?, server: String?) -> URL {
+        WidgetRules.schedulerURL(scheme: scheme, task: task, server: server)
     }
 }
 
@@ -114,8 +107,7 @@ struct SnapshotEntry: TimelineEntry {
 
     /// Whether session states are recent enough to show as states.
     var statusFresh: Bool {
-        guard let snapshot else { return false }
-        return date.timeIntervalSince(snapshot.updatedAt) < statusFreshFor
+        WidgetRules.fresh(snapshot: snapshot, at: date)
     }
 }
 
@@ -132,13 +124,10 @@ struct SnapshotProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         let now = Date()
         let snapshot = WidgetStorage.load()
-        var entries = [SnapshotEntry(date: now, snapshot: snapshot)]
-        // Redraw when the states go stale, so the pills turn into ages.
-        if let snapshot {
-            let fade = snapshot.updatedAt.addingTimeInterval(statusFreshFor)
-            if fade > now { entries.append(SnapshotEntry(date: fade, snapshot: snapshot)) }
-        }
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(statusFreshFor))))
+        // Redraw when "Running" goes stale (it turns into an age) and when
+        // the next task is due (its countdown ends).
+        let entries = WidgetRules.timelineDates(now: now, snapshot: snapshot).map { SnapshotEntry(date: $0, snapshot: snapshot) }
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(widgetStatusFreshFor))))
     }
 }
 
@@ -181,6 +170,7 @@ private struct LastSessionView: View {
                     .lineLimit(2)
                 HStack(spacing: 4) {
                     if let workspace = session.workspace { Text(workspace) }
+                    // `.relative` reads "5 min", without "ago".
                     if let at = session.lastMessageAt { Text("· \(at, style: .relative) ago") }
                 }
                 .font(.system(size: 11))
@@ -218,7 +208,7 @@ struct QuickStartView: View {
                     Spacer(minLength: 4)
                     NewSessionButton()
                 }
-                .widgetURL(AppLink.newSession)
+                .widgetURL(AppLink.newSession(entry.snapshot))
             } else {
                 VStack(alignment: .leading) {
                     Header(title: "OpenAgentd")
@@ -227,7 +217,7 @@ struct QuickStartView: View {
                         LastSessionView(session: last)
                     }
                     Spacer(minLength: 4)
-                    Link(destination: AppLink.newSession) { NewSessionButton() }
+                    Link(destination: AppLink.newSession(entry.snapshot)) { NewSessionButton() }
                 }
             }
         }
@@ -262,29 +252,37 @@ private struct InboxRow: View {
                 if let workspace = session.workspace {
                     Text(workspace).font(.system(size: 11)).foregroundColor(.widgetMuted).lineLimit(1)
                 }
+                if case let .needsYou(since?) = rowPill {
+                    // An old snapshot: say since when it has waited.
+                    Text("Waiting since \(since, style: .time)").font(.system(size: 11)).foregroundColor(.needsText).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             pill
         }
     }
 
+    private var rowPill: WidgetPill {
+        WidgetRules.pill(state: session.state, lastMessageAt: session.lastMessageAt, fresh: statusFresh)
+    }
+
     @ViewBuilder private var pill: some View {
-        switch (statusFresh, session.state) {
-        case (true, .needsInput):
+        switch rowPill {
+        case .needsYou:
             Pill(text: "Needs you", foreground: .needsText, background: .needsBackground)
-        case (true, .running):
+        case .running:
             Pill(text: "Running", foreground: .runningText, background: .runningBackground)
-        default:
-            if let at = session.lastMessageAt {
-                Text(at, style: .relative)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(.idleText)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 64, alignment: .trailing)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.idleBackground))
-            }
+        case let .age(at):
+            Text(at, style: .relative)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.idleText)
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 64, alignment: .trailing)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Color.idleBackground))
+        case .none:
+            EmptyView()
         }
     }
 }
@@ -316,7 +314,8 @@ struct InboxView: View {
                 Spacer(minLength: 0)
             } else {
                 Spacer()
-                Text(entry.snapshot == nil ? "Open OpenAgentd to load your sessions" : "Nothing needs you right now")
+                // The inbox lists recent sessions too: empty means none yet.
+                Text(entry.snapshot == nil ? "Open OpenAgentd to load your sessions" : "No sessions yet")
                     .font(.system(size: 12))
                     .foregroundColor(.widgetMuted)
                     .frame(maxWidth: .infinity)
@@ -333,7 +332,7 @@ struct InboxWidget: Widget {
             InboxView(entry: entry)
         }
         .configurationDisplayName("Sessions")
-        .description("Sessions that need you or are still running.")
+        .description("Your latest sessions, the ones that need you first.")
         .supportedFamilies([.systemMedium])
     }
 }
@@ -360,6 +359,13 @@ struct NextTaskView: View {
                         .foregroundColor(.widgetText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                } else {
+                    // Redrawn at its time (WidgetRules.timelineDates): the
+                    // app knows the run after it once opened.
+                    Text("Due")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(.widgetMuted)
+                        .lineLimit(1)
                 }
                 Text(task.nextFireAt, style: .time)
                     .font(.system(size: 11))
@@ -383,7 +389,7 @@ struct NextTaskView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .widgetURL(AppLink.scheduler(task: task?.id))
+        .widgetURL(AppLink.scheduler(task: task?.id, server: entry.snapshot?.server))
         .widgetBackground()
     }
 }

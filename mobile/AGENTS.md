@@ -54,12 +54,16 @@ app's data folder (`adb shell run-as com.openagentd.mobile`), since an
 Android app gets no environment; release builds ignore it.
 
 Home-screen widgets: the web UI sends a snapshot through
-`widget_update_snapshot` (`src-tauri/src/widgets.rs`, which refuses unknown
-fields so nothing else reaches widget storage). Android draws it with the
+`widget_update_snapshot` (`src-tauri/src/widgets.rs`, which writes back only
+its typed fields, so nothing else reaches widget storage; an empty snapshot on
+no server deletes it). Android draws it with the
 AppWidget providers in `android-plugin/` (`Widgets.kt`). iOS uses the WidgetKit
 extension in `ios-widget/`, which `scripts/patch-ios-widget.sh` adds to the
 generated Xcode project (with xcodegen) before every iOS build, together with
-the App Group the app and the extension share.
+the App Group the app and the extension share. What the widgets decide (pills,
+redraw times, links, push patches) is in `ios-widget/Shared/WidgetRules.swift`,
+checked on macOS by `ios-widget/tests/run-swift-checks.sh`; the Notification
+Service and Android's messaging service patch a shown row's state from a push.
 
 ## iOS release (TestFlight / App Store)
 

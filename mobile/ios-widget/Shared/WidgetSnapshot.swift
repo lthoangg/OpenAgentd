@@ -17,6 +17,23 @@ struct WidgetSession: Codable, Hashable {
     let workspace: String?
     let state: State
     let lastMessageAt: Date?
+    /// The folder's path on its server, on the last session only: Quick
+    /// start's "New session" starts there.
+    var path: String? = nil
+}
+
+extension WidgetSession {
+    /// A time that does not parse costs the row its age, not the whole
+    /// snapshot (one bad date used to blank every widget).
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        workspace = try c.decodeIfPresent(String.self, forKey: .workspace)
+        state = (try? c.decode(State.self, forKey: .state)) ?? .idle
+        lastMessageAt = try? c.decodeIfPresent(Date.self, forKey: .lastMessageAt)
+        path = try c.decodeIfPresent(String.self, forKey: .path)
+    }
 }
 
 struct WidgetTask: Codable, Hashable {
@@ -34,6 +51,26 @@ struct WidgetSnapshot: Codable, Hashable {
     /// The app's opaque token for the server these sessions are on (never
     /// an address); session links carry it as `?srv=`.
     var server: String? = nil
+}
+
+extension WidgetSnapshot {
+    /// A task whose time does not parse is no next task; the rest stays.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        lastSession = try? c.decodeIfPresent(WidgetSession.self, forKey: .lastSession)
+        inbox = ((try? c.decode([FailableSession].self, forKey: .inbox)) ?? []).compactMap(\.session)
+        nextTask = try? c.decodeIfPresent(WidgetTask.self, forKey: .nextTask)
+        server = try c.decodeIfPresent(String.self, forKey: .server)
+    }
+}
+
+/// One inbox row that may not decode, so the others still do.
+private struct FailableSession: Decodable {
+    let session: WidgetSession?
+    init(from decoder: Decoder) throws {
+        session = try? WidgetSession(from: decoder)
+    }
 }
 
 enum WidgetStorage {
@@ -59,7 +96,7 @@ enum WidgetStorage {
 
     /// Timestamps come from JavaScript (`toISOString`, with milliseconds) or
     /// the server (microseconds, or an offset): try each shape.
-    private static func parseDate(_ text: String) -> Date? {
+    static func parseDate(_ text: String) -> Date? {
         let withFraction = ISO8601DateFormatter()
         withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = withFraction.date(from: text) { return date }
@@ -92,13 +129,24 @@ enum WidgetStorage {
     }
 
     static func load() -> WidgetSnapshot? {
-        guard let url = snapshotURL, let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = loadData() else { return nil }
         return decode(data)
     }
 
-    /// Store the JSON the shell validated. False without a usable App Group.
+    static func loadData() -> Data? {
+        guard let url = snapshotURL else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    /// Store the JSON the shell validated; empty data deletes what is stored
+    /// (the server the widgets showed is gone). False without a usable App
+    /// Group.
     static func save(_ data: Data) -> Bool {
         guard let url = snapshotURL else { return false }
+        if data.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+            return true
+        }
         do {
             try data.write(to: url, options: .atomic)
             return true

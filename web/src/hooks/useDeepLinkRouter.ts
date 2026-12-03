@@ -37,10 +37,11 @@ export type DeepLinkParsed =
   /**
    * A new-session draft (home-screen widget); in the last folder when
    * ``workspace`` is null, with ``prompt`` filled in (never sent) when set.
+   * ``server`` is the server the widget's folder is on (``srv``).
    */
-  | { kind: 'new_session'; workspace: string | null; prompt?: string }
-  /** The scheduler, on one task when ``task`` is set (home-screen widget). */
-  | { kind: 'open_scheduler'; task: string | null }
+  | { kind: 'new_session'; workspace: string | null; prompt?: string; server?: DeepLinkServer }
+  /** The scheduler, on one task when ``task`` is set (home-screen widget, whose server ``srv`` names). */
+  | { kind: 'open_scheduler'; task: string | null; server?: DeepLinkServer }
   /** Settings, on ``section`` when set (an unknown one opens its first page). */
   | { kind: 'open_settings'; section: string | null }
   /** The telemetry view, on a range, trace or session when set. */
@@ -124,13 +125,18 @@ export function parseDeepLinkUrl(urlStr: string): DeepLinkParsed {
     if (host === 'new' && pathname === '') {
       const workspace = nonEmptyParam(url, 'workspace')
       const prompt = url.searchParams.get('prompt')
-      return prompt?.trim()
-        ? { kind: 'new_session', workspace, prompt: prompt.slice(0, DEEP_LINK_PROMPT_MAX) }
-        : { kind: 'new_session', workspace }
+      const server = linkServer(url)
+      return {
+        kind: 'new_session',
+        workspace,
+        ...(prompt?.trim() ? { prompt: prompt.slice(0, DEEP_LINK_PROMPT_MAX) } : {}),
+        ...(server ? { server } : {}),
+      }
     }
 
     if (host === 'scheduler' && pathname === '') {
-      return { kind: 'open_scheduler', task: nonEmptyParam(url, 'task') }
+      const server = linkServer(url)
+      return { kind: 'open_scheduler', task: nonEmptyParam(url, 'task'), ...(server ? { server } : {}) }
     }
 
     if (host === 'settings' && !pathname.includes('/')) {
@@ -234,6 +240,24 @@ async function openOnLinkServer(path: string, server: DeepLinkServer | undefined
   return true
 }
 
+/**
+ * Whether a widget's folder or task belongs to the server in use: a link
+ * that names none does, a token the app no longer knows does not. A folder
+ * path or task id from another server would name something else here.
+ */
+async function onServerInUse(server: DeepLinkServer | undefined): Promise<boolean> {
+  if (!server?.token) return true
+  const [{ serverForToken }, { currentServerRef }] = await Promise.all([
+    import('@/lib/server-refs'),
+    import('@/lib/notification-taps'),
+  ])
+  const named = serverForToken(server.token)
+  if (!named) return false
+  const current = await currentServerRef()
+  if (named.deviceId || current.deviceId) return named.deviceId === current.deviceId
+  return Boolean(named.baseUrl) && named.baseUrl === current.baseUrl
+}
+
 export function useDeepLinkRouter(): void {
   const router = useRouter()
 
@@ -264,7 +288,8 @@ export function useDeepLinkRouter(): void {
         if (await openOnLinkServer(parsed.path, parsed.server).catch(() => false)) return
         void router.navigate({ href: parsed.path })
       } else if (parsed.kind === 'new_session') {
-        const workspace = parsed.workspace ?? loadLastWorkspace()?.path ?? null
+        const named = parsed.workspace && (await onServerInUse(parsed.server).catch(() => false)) ? parsed.workspace : null
+        const workspace = named ?? loadLastWorkspace()?.path ?? null
         // The draft is what the link asked to see: no overlay left over it.
         useUIStore.getState().closeAll()
         useSettingsStore.getState().closeSettings()
@@ -275,7 +300,8 @@ export function useDeepLinkRouter(): void {
           void router.navigate({ href: '/' })
         }
       } else if (parsed.kind === 'open_scheduler') {
-        useUIStore.getState().requestSchedulerOpen(parsed.task)
+        const onThisServer = parsed.task ? await onServerInUse(parsed.server).catch(() => false) : true
+        useUIStore.getState().requestSchedulerOpen(onThisServer ? parsed.task : null)
       } else if (parsed.kind === 'open_settings') {
         // The /settings pages open the Settings modal and return to the workspace.
         void router.navigate({ href: parsed.section ? `/settings/${encodeURIComponent(parsed.section)}` : '/settings' })

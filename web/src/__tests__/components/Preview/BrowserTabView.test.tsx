@@ -113,6 +113,20 @@ describe('stageFrame', () => {
     // A menu over one corner is enough: the page would cover it.
     expect(stageFrame(stage, viewport, (x, y) => (x > 950 && y < 120 ? menu : stage))).toBeNull()
   })
+
+  it('leaves resize handles over the area uncovered, so they can still be dragged', () => {
+    const stage = box(500, 80, 500, 720)
+    // The dock's edge handle (6px inside its left edge) and a split bar under the page's bottom edge.
+    const edge = box(500, 0, 6, 800).getBoundingClientRect()
+    const split = box(500, 797, 500, 7).getBoundingClientRect()
+    const probed: number[] = []
+    const frame = stageFrame(stage, viewport, (x) => { probed.push(x); return stage }, [edge, split])
+    expect(frame).toEqual({ x: 0.506, y: 0.1, width: 0.494, height: 0.89625 })
+    // The page is checked for overlaps only where it would show.
+    expect(Math.min(...probed)).toBeGreaterThanOrEqual(506)
+    // A handle elsewhere changes nothing.
+    expect(stageFrame(stage, viewport, () => stage, [box(100, 0, 6, 800).getBoundingClientRect()])).toEqual({ x: 0.5, y: 0.1, width: 0.5, height: 0.9 })
+  })
 })
 
 describe('BrowserTabView', () => {

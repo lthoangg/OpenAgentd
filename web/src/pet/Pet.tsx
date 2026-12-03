@@ -14,7 +14,7 @@ import {
   reportOnDismiss,
   visibleBubble,
 } from './bubbles'
-import { FIT_EVERY_MS, fitEveryMs, type PetFrameView } from './frame'
+import { FIT_EVERY_MS, fitEveryMs, hitLead, type PetFrameView } from './frame'
 import { useReducedMotion, useShellEvent } from './hooks'
 import { liftPose, type JumpPhase, type Lift } from './lift'
 import {
@@ -171,8 +171,8 @@ export function Pet() {
     petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, geomRef, walkingRef, jumpingRef, draggingRef,
   })
   const targetRef = useRef<number | null>(null)
-  /** A press on the pet: where it started (area px), where the pet was, and the pointer's way since (for a throw). */
-  const dragRef = useRef<{ startX: number; startY: number; petX: number; petY: number; moved: boolean; samples: PointerSample[] } | null>(null)
+  /** A press on the pet: where it started (area px, and on the screen), where the pet was, and the pointer's way since (for a throw). */
+  const dragRef = useRef<{ startX: number; startY: number; screen: { x: number; y: number }; petX: number; petY: number; moved: boolean; samples: PointerSample[] } | null>(null)
   const dashesRef = useRef(0)
   /** A finished turn asked for zoomies; they start once nothing holds the pet. */
   const zoomPendingRef = useRef(false)
@@ -212,6 +212,11 @@ export function Pet() {
     void invoke<PetView>(STATE_COMMAND).then(applyView).catch(() => {})
   }, [applyView])
   useShellEvent<PetView>(STATE_EVENT, applyView)
+  // The shell sends notifications here only once the page listens for them
+  // (one sent before is lost); until then they go to the OS banner.
+  const announceListening = useCallback(() => {
+    void invoke<PetView>(STATE_COMMAND, { listening: true }).then(applyView).catch(() => {})
+  }, [applyView])
   useShellEvent<PetBubble>(
     NOTIFICATION_EVENT,
     useCallback((bubble: PetBubble) => {
@@ -220,6 +225,7 @@ export function Pet() {
       setReaction(reactionFor(bubble.tone))
       if (bubble.tone === 'done' && zoomsWhenDone(movementRef.current)) zoomPendingRef.current = true
     }, []),
+    announceListening,
   )
   // Items of the right-click menu that change the bubbles.
   useShellEvent<MenuAction>(
@@ -344,7 +350,8 @@ export function Pet() {
   /** An agent runs and it is on the move: the laptop rides folded on its back. */
   const carrying = busy && (pose === 'walk' || jumping)
   const heldRef = useRef(held)
-  heldRef.current = held
+  // Asleep, it does not leap onto windows either.
+  heldRef.current = held || pose === 'sleep'
   const busyRef = useRef(busy)
   busyRef.current = busy
   const reducedMotionRef = useRef(reducedMotion)
@@ -468,7 +475,8 @@ export function Pet() {
       if (petRef.current) petRef.current.style.transform = `translate(${xRef.current}px, ${yRef.current}px)`
       if (t - lastFit > fitEveryMs(pointerNearRef.current)) {
         lastFit = t
-        reportFit(false)
+        // Its hit area reaches ahead of it: the shell acts on a slightly old one.
+        reportFit(false, Math.sign(move) * hitLead(speed, pointerNearRef.current))
       }
       if (Math.abs(target - xRef.current) < 0.5) {
         targetRef.current = null
@@ -535,25 +543,39 @@ export function Pet() {
   }, [fold])
 
   // ── Drag and click ──────────────────────────────────────────────────────
+  /**
+   * Where a press or move is in area pixels. From the screen when the event
+   * has screen coordinates: the window may grow under a drag before the
+   * page hears of its new origin, and a move read against the old one made
+   * the pet jump. Synthetic events (tests) fall back to the window offset.
+   */
+  const areaPoint = (event: PointerEvent<HTMLDivElement>, drag: { screen: { x: number; y: number }; startX: number; startY: number } | null) => {
+    if (drag && (event.screenX || event.screenY) && (drag.screen.x || drag.screen.y)) {
+      return { x: drag.startX + event.screenX - drag.screen.x, y: drag.startY + event.screenY - drag.screen.y }
+    }
+    return { x: event.clientX + frameRef.current.x, y: event.clientY + frameRef.current.y }
+  }
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     // Grabbed mid-move, it is held where it is drawn.
     const spot = liftRef.current || jumpingRef.current ? visualSpot() : null
+    // In area pixels: the window's frame may change under a drag.
+    const start = areaPoint(event, null)
     dragRef.current = {
-      // In area pixels: the window's frame may change under a drag.
-      startX: event.clientX + frameRef.current.x,
-      startY: event.clientY + frameRef.current.y,
+      startX: start.x,
+      startY: start.y,
+      screen: { x: event.screenX, y: event.screenY },
       petX: spot?.x ?? xRef.current,
       petY: spot?.y ?? yRef.current,
       moved: false,
-      samples: [{ x: event.clientX + frameRef.current.x, y: event.clientY + frameRef.current.y, t: performance.now() }],
+      samples: [{ ...start, t: performance.now() }],
     }
   }
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (!drag) return
-    const at = { x: event.clientX + frameRef.current.x, y: event.clientY + frameRef.current.y, t: performance.now() }
+    const at = { ...areaPoint(event, drag), t: performance.now() }
     drag.samples.push(at)
     if (drag.samples[0].t < at.t - SAMPLE_KEEP_MS) drag.samples = drag.samples.filter((s) => s.t >= at.t - SAMPLE_KEEP_MS)
     const dx = at.x - drag.startX
@@ -613,6 +635,8 @@ export function Pet() {
     // opens nothing. The badge opens the unread list; a right-click, the menu.
     setSay({ text: traits.voice, at: Date.now() })
     setReaction('hop')
+    // A poke wakes it for good, not only for the hop.
+    setLastActivity(Date.now())
   }
 
   const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {

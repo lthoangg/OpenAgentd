@@ -33,10 +33,25 @@ pub struct DisplayInfo {
     pub bottom: i32,
 }
 
-/// The display the pet lives on: the one it was dropped on, else the
-/// primary one (listed first by the caller).
-pub fn pick_display<'a>(displays: &'a [DisplayInfo], saved: Option<&str>) -> Option<&'a DisplayInfo> {
-    saved.and_then(|name| displays.iter().find(|d| d.name == name)).or_else(|| displays.first())
+/// The display the pet lives on: the one it was dropped on (by name and
+/// place, then by name alone), else the primary one (listed first by the
+/// caller).
+pub fn pick_display<'a>(displays: &'a [DisplayInfo], saved: Option<&PetPosition>) -> Option<&'a DisplayInfo> {
+    saved
+        .and_then(|saved| {
+            let named = |d: &&DisplayInfo| d.name == saved.display;
+            displays
+                .iter()
+                .filter(named)
+                .find(|d| saved.at == Some((d.work.x, d.work.y)))
+                .or_else(|| displays.iter().find(named))
+        })
+        .or_else(|| displays.first())
+}
+
+/// One display, by name and place: two of one model share a name.
+pub fn same_display(a: &DisplayInfo, b: &DisplayInfo) -> bool {
+    a.name == b.name && (a.work.x, a.work.y) == (b.work.x, b.work.y)
 }
 
 /// The pet window's frame: the whole work area, in physical pixels.

@@ -150,11 +150,14 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   pointer to switch click-through, like the island. It gets the island
   feed's status and `desktop_notification` events, and
   `show_desktop_notification` asks `pet::take_banner` first: the pet takes
-  a banner only while it is on screen. Its webview has its own capability
+  a banner only while it is on screen and its page has said it listens
+  (`pet_state` with `listening`). Its webview has its own capability
   (`capabilities/pet.json`) and never gets the backend token.
   A question stays with the pet until it is answered ("Later" folds it behind
   the badge); the right-click menu lists questions first.
-  Split in `src/pet/`: `settings.rs` (saved choices and their patch),
+  Split in `src/pet/`: `settings.rs` (saved choices and their patch; a
+  position names its display by name and work-area origin),
+  `bubbles.rs` (whether it takes a notification, and what a bubble says),
   `geometry.rs` (pure placement, frame and hit testing), `menu.rs` (the
   right-click menu), and `native_{macos,windows,other}.rs` (the platform
   window calls, one chosen as `pet::native`). Tests: `src/tests/pet.rs`.

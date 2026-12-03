@@ -7,6 +7,7 @@ import {
   JUMP_CROUCH_MS,
   JUMP_LOOK_MS,
   LAND_MS,
+  SLEEP_AFTER_MS,
   type PetBubble,
   type PetSettings,
   type PetView,
@@ -26,10 +27,13 @@ const handlers = new Map<string, (event: { payload: unknown }) => void>()
  */
 let clock = 0
 const realNow = performance.now.bind(performance)
+/** Whether the page listened for notifications when it told the shell it does. */
+let listeningWhenSaid: boolean | null = null
 
 mock.module('@tauri-apps/api/core', () => ({
   invoke: async (cmd: string, args?: Record<string, unknown>) => {
     calls.push([cmd, args])
+    if (cmd === 'pet_state' && args?.listening) listeningWhenSaid = handlers.has('pet-notification')
     if (cmd === 'pet_state') return view
     // The shell answers once the menu closes.
     if (cmd === 'pet_menu') return new Promise<void>((resolve) => (closeMenu = resolve))
@@ -95,6 +99,14 @@ afterEach(() => {
 })
 
 describe('Pet', () => {
+  // A notification sent while the page was still loading reached neither
+  // the bubble (no listener yet) nor the OS banner (the shell gave it here).
+  it('tells the shell it listens for notifications once it does', async () => {
+    listeningWhenSaid = null
+    await mount()
+    await waitFor(() => expect(listeningWhenSaid).toBe(true))
+  })
+
   it('draws nothing while the pet is off or hidden', async () => {
     await mount({ settings: settings({ enabled: false }) })
     expect(screen.queryByRole('img')).toBeNull()
@@ -354,6 +366,36 @@ describe('Pet', () => {
     expect(petEl()).toHaveClass('pet--hop')
     expect(screen.getByText('Meow!')).toBeInTheDocument()
     expect(calls.filter(([cmd]) => cmd !== 'pet_fit' && cmd !== 'pet_state')).toEqual([])
+  })
+
+  // A poke used to wake it only for its 1.7 s hop; then it curled up again.
+  it('stays awake after a poke wakes it', async () => {
+    let at = 1_000_000
+    const realDateNow = Date.now
+    const realInterval = window.setInterval
+    let tickClock = () => {}
+    Date.now = () => at
+    window.setInterval = ((callback: () => void, ms?: number) => {
+      // The pet's clock (it only matters for falling asleep).
+      if (ms === 30_000) tickClock = callback
+      return 1
+    }) as unknown as typeof window.setInterval
+    try {
+      await mount()
+      await waitFor(() => expect(petEl()).toBeInTheDocument())
+      at += SLEEP_AFTER_MS + 1000
+      act(() => tickClock())
+      expect(petEl()).toHaveClass('pet--sleep')
+      fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
+      fireEvent.pointerUp(petEl(), { clientX: 10, clientY: 10 })
+      expect(petEl()).toHaveClass('pet--hop')
+      await waitFor(() => expect(petEl()).not.toHaveClass('pet--hop'), { timeout: 3000 })
+      act(() => tickClock())
+      expect(petEl()).not.toHaveClass('pet--sleep')
+    } finally {
+      Date.now = realDateNow
+      window.setInterval = realInterval
+    }
   })
 
   it('opens its menu on a right-click, listing what it missed', async () => {
@@ -1270,6 +1312,19 @@ describe('Pet changing height', () => {
     })
 
     it('drags in area pixels, so the lane growing under the pointer does not move the pet', async () => {
+      await scene(inLane(), () => {
+        fireEvent.pointerDown(petEl(), { button: 0, clientX: 310, clientY: 56 + 10, screenX: 310, screenY: 664 + 66 })
+        fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 56 - 20, screenX: 310, screenY: 664 + 36 })
+        expect(petAt().y).toBe(720 - 30)
+        // The window has grown to the whole area, but the page has not heard
+        // of its new origin yet: a move read in the new window pixels against
+        // the old origin threw the pet off screen. The screen says where it is.
+        fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 664 + 56 - 20 - 100, screenX: 310, screenY: 664 + 56 - 20 - 100 })
+        expect(petAt().y).toBe(720 - 130)
+      })
+    })
+
+    it('drags in area pixels with synthetic events too, so the lane growing under the pointer does not move the pet', async () => {
       await scene(inLane(), (timers) => {
         fireEvent.pointerDown(petEl(), { button: 0, clientX: 310, clientY: 56 + 10 })
         fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 56 - 20 })

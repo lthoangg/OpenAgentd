@@ -2,6 +2,7 @@
 
 use super::geometry::*;
 use super::menu::*;
+use super::bubbles::*;
 use super::settings::*;
 use super::*;
 use crate::island::IslandSession;
@@ -342,12 +343,12 @@ fn the_window_starts_as_a_lane_around_where_the_pet_was_dropped() {
     let frame = window_frame(Some(&ask), &w, false);
     assert_eq!(frame.y + frame.height as i32, w.y + w.height as i32, "reaches the bottom");
     // Dropped higher up, large: the lane follows, and is taller.
-    let high = PetPosition { display: String::new(), x: 0.5, y: 0.5 };
+    let high = PetPosition { display: String::new(), x: 0.5, y: 0.5, at: None };
     let ask = initial_request(Some(&high), PetSize::Large, &w);
     assert_eq!(ask.y, (400.0_f64 - 48.0 * 1.4 - 56.0).round());
     assert_eq!(ask.y + ask.height, 412.0);
     // Near the top it stops at the top.
-    let top = PetPosition { display: String::new(), x: 0.5, y: 0.0 };
+    let top = PetPosition { display: String::new(), x: 0.5, y: 0.0, at: None };
     let ask = initial_request(Some(&top), PetSize::Medium, &w);
     assert_eq!(ask.y, 0.0);
     assert!(ask.height >= 12.0);
@@ -443,10 +444,26 @@ fn settings_saved_with_the_old_ladders_switch_still_load() {
 fn the_saved_display_is_used_when_it_is_still_there() {
     let display = |name: &str| DisplayInfo { name: name.into(), work: Area { x: 0, y: 0, width: 10, height: 10, scale: 1.0 }, bottom: 10 };
     let list = [display("Built-in"), display("LG")];
-    assert_eq!(pick_display(&list, Some("LG")).unwrap().name, "LG");
-    assert_eq!(pick_display(&list, Some("Unplugged")).unwrap().name, "Built-in");
+    let saved = |name: &str| PetPosition { display: name.into(), x: 0.5, y: 1.0, at: None };
+    assert_eq!(pick_display(&list, Some(&saved("LG"))).unwrap().name, "LG");
+    assert_eq!(pick_display(&list, Some(&saved("Unplugged"))).unwrap().name, "Built-in");
     assert_eq!(pick_display(&list, None).unwrap().name, "Built-in");
     assert!(pick_display(&[], None).is_none());
+}
+
+// Two monitors of the same model have the same name: a drop on the second
+// was saved as the first, and the pet snapped back.
+#[test]
+fn two_displays_with_one_name_are_told_apart_by_where_they_are() {
+    let display = |x: i32| DisplayInfo { name: "DELL U2723QE".into(), work: Area { x, y: 0, width: 3840, height: 2100, scale: 2.0 }, bottom: 2160 };
+    let list = [display(0), display(3840)];
+    let on = |at: Option<(i32, i32)>| PetPosition { display: "DELL U2723QE".into(), x: 0.5, y: 1.0, at };
+    assert_eq!(pick_display(&list, Some(&on(Some((3840, 0))))).unwrap().work.x, 3840);
+    assert_eq!(pick_display(&list, Some(&on(Some((0, 0))))).unwrap().work.x, 0);
+    assert_eq!(pick_display(&list, Some(&on(None))).unwrap().work.x, 0, "a position saved before: the first of that name");
+    assert_eq!(pick_display(&list, Some(&on(Some((9999, 0))))).unwrap().work.x, 0, "moved since: by name");
+    assert!(same_display(&list[1], &list[1]));
+    assert!(!same_display(&list[0], &list[1]));
 }
 
 #[test]
@@ -466,9 +483,26 @@ fn a_drop_is_kept_as_a_fraction_of_the_height_and_defaults_to_the_bottom() {
 #[test]
 fn a_position_saved_before_the_pet_could_move_up_stays_on_the_bottom() {
     let old: PetPosition = serde_json::from_str(r#"{"display":"LG","x":0.4}"#).unwrap();
-    assert_eq!(old, PetPosition { display: "LG".into(), x: 0.4, y: 1.0 });
+    assert_eq!(old, PetPosition { display: "LG".into(), x: 0.4, y: 1.0, at: None });
     let placed: PetPosition = serde_json::from_str(r#"{"display":"LG","x":0.4,"y":0.25}"#).unwrap();
     assert_eq!(placed.y, 0.25);
+}
+
+#[test]
+fn a_position_keeps_where_its_display_was() {
+    let placed = PetPosition { display: "LG".into(), x: 0.4, y: 1.0, at: Some((-1920, 0)) };
+    let json = serde_json::to_string(&placed).unwrap();
+    assert_eq!(serde_json::from_str::<PetPosition>(&json).unwrap(), placed);
+}
+
+// A notification that came while the page was still loading reached
+// neither the bubble (no listener yet) nor the OS banner (the pet claimed it).
+#[test]
+fn the_pet_takes_a_notification_only_once_its_page_listens() {
+    assert!(can_take(true, false, true));
+    assert!(!can_take(true, false, false), "shown, but its page is not listening yet");
+    assert!(!can_take(false, false, true), "hidden");
+    assert!(!can_take(true, true, true), "behind a full-screen app");
 }
 
 #[test]
@@ -532,7 +566,7 @@ fn a_drop_far_out_is_kept_on_the_edge() {
 
 #[test]
 fn a_patch_changes_only_what_it_names_and_keeps_the_position() {
-    let placed = PetSettings { position: Some(PetPosition { display: "LG".into(), x: 0.5, y: 0.4 }), ..on() };
+    let placed = PetSettings { position: Some(PetPosition { display: "LG".into(), x: 0.5, y: 0.4, at: None }), ..on() };
     let patch: PetSettingsPatch = serde_json::from_str(r#"{"colour":"blue","size":"large","bubbleKinds":{"inputNeeded":true,"assistantDone":false,"reminderFired":true}}"#).unwrap();
     let next = placed.clone().with(patch);
     assert_eq!(next.colour, PetColour::Blue);

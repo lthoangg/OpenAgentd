@@ -9,6 +9,7 @@ import {
   FRAME_SHRINK_AFTER_MS,
   FRAME_WAIT_MS,
   frameCovers,
+  leadRect,
   growFrame,
   neededFrame,
   originMoves,
@@ -138,16 +139,18 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, 
 
   /** Tell the shell where the pet can be clicked (area pixels), and the lane it needs. */
   const reportFit = useCallback(
-    (capture: boolean) => {
+    (capture: boolean, lead = 0) => {
       const origin = frameRef.current
       // The pet first (the shell reads the pointer near the first), then what hangs on it.
       const rects = [petRef.current, bubbleRef.current, badgeRef.current]
         .filter((el): el is HTMLDivElement | HTMLButtonElement => el !== null)
-        .map((el) => {
+        .map((el, index) => {
           const r = el.getBoundingClientRect()
           const box = toArea({ x: r.left, y: r.top, width: r.width, height: r.height }, origin)
-          // A little margin so the edge of the pet is easy to grab.
-          return { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 }
+          // A little margin so the edge of the pet is easy to grab; a moving
+          // pet's reaches ahead of it (`hitLead`).
+          const margin = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 }
+          return index === 0 && el === petRef.current ? leadRect(margin, lead) : margin
         })
       let want: Box | undefined
       if (managedRef.current) {

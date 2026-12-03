@@ -4,7 +4,7 @@
  * shows agent notifications in its bubble. Off by default; the shell
  * stores the settings.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
@@ -47,6 +47,8 @@ const KINDS: ReadonlyArray<{ key: keyof BubbleKinds; label: string; description:
 
 export function PetSettingsSection() {
   const [settings, setSettings] = useState<PetSettings | null>(null)
+  /** Counts writes: only the latest one's answer is applied. */
+  const writeRef = useRef(0)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -83,10 +85,19 @@ export function PetSettingsSection() {
     const previous = settings
     setSettings({ ...settings, ...patch })
     setError(null)
-    updatePetSettings(patch).then(setSettings, (err: unknown) => {
-      setSettings(previous)
-      setError(err instanceof Error ? err.message : String(err))
-    })
+    // Only the latest write's answer counts: an older one settling after it
+    // (a failure rolling back, or a stale success) would undo the newer choice.
+    const write = ++writeRef.current
+    updatePetSettings(patch).then(
+      (saved) => {
+        if (write === writeRef.current) setSettings(saved)
+      },
+      (err: unknown) => {
+        if (write !== writeRef.current) return
+        setSettings(previous)
+        setError(err instanceof Error ? err.message : String(err))
+      },
+    )
   }
   const on = settings.enabled
 

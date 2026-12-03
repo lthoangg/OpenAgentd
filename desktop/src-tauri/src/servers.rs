@@ -462,7 +462,7 @@ mod tests {
     // app's word happens before the server is added, and still applies.
     #[test]
     fn a_question_keeps_its_needs_you_title_with_a_server_name() {
-        let title = crate::pet::display_title("input_needed", "Needs input · api");
+        let title = crate::pet::bubbles::display_title("input_needed", "Needs input · api");
         assert_eq!(title_with_server(&title, "studio-mini"), "Needs you · api · studio-mini");
     }
 

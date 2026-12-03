@@ -346,7 +346,7 @@ pub fn show_desktop_notification(
     }
     // The desktop pet is on screen and shows this kind in its bubble
     // instead (its own feed gets the same event; each shows once).
-    let bubble = crate::pet::bubble_from_request(
+    let bubble = crate::pet::bubbles::bubble_from_request(
         &payload.kind,
         payload.notification_id.as_deref(),
         payload.session_id.as_deref(),
@@ -369,7 +369,7 @@ pub fn show_desktop_notification(
     let server = crate::servers::window_server(&sender, &crate::servers::external_map(&app));
     // The OS notification alone says which computer: the pet's bubble and
     // the island keep the title as the server sent it.
-    let summary = crate::servers::notification_title(&app, &server, &crate::pet::display_title(&payload.kind, &payload.title));
+    let summary = crate::servers::notification_title(&app, &server, &crate::pet::bubbles::display_title(&payload.kind, &payload.title));
     std::thread::spawn(move || {
         #[cfg(target_os = "macos")]
         ensure_notification_application(&app);

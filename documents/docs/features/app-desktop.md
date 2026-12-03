@@ -216,6 +216,23 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     to 45 seconds; with no display at all, it hides.
   - Retrying one server, answering a question or switching the pet on no
     longer wakes every unreachable server at once.
+  - With two monitors of the same model, the pet stays on the one it was
+    dropped on instead of snapping back to the other.
+  - A running pet can be grabbed by its front edge: where it can be clicked
+    reaches ahead of it.
+  - A notification that arrives while the pet is still appearing shows as
+    the system banner instead of being lost.
+  - A long list of waiting questions and unread turns scrolls inside the
+    bubble, so it never runs off the top of the screen with its × out of
+    reach.
+  - A poke wakes a sleeping pet for good, and a sleeping pet no longer
+    leaps onto windows.
+  - A drag follows the pointer on the screen, so the pet no longer jumps
+    when its window grows under the first move.
+  - The pet's settings are saved whole; a file that cannot be read is kept
+    aside as `desktop-pet.json.unreadable` instead of silently turning the
+    pet off. Two quick changes in Settings → Desktop pet keep the second
+    even when the first fails late.
 - **Desktop app polish** `[v3.5.0]` — in the desktop app, dragging across UI
   chrome no longer highlights it (chat, code, diffs and the terminal still
   select), buttons use the arrow cursor, links and images cannot be dragged

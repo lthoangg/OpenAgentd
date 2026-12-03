@@ -90,6 +90,23 @@ export function fitEveryMs(pointerNear: boolean): number {
   return pointerNear ? FIT_EVERY_MS : 250
 }
 
+/** How often the shell reads the pointer (`POLL_NEAR` / `POLL_FAR` in `pet.rs`). */
+const SHELL_POLL_MS = { near: 50, far: 250 }
+
+/**
+ * How far a moving pet's hit area reaches ahead of it (area px at `speed`
+ * px/s): the shell may act on an area up to one report plus one pointer
+ * read old, and the pet has run on meanwhile.
+ */
+export function hitLead(speed: number, pointerNear: boolean): number {
+  return (speed * (fitEveryMs(pointerNear) + (pointerNear ? SHELL_POLL_MS.near : SHELL_POLL_MS.far))) / 1000
+}
+
+/** `box` stretched by `lead` px the way the pet is going (negative: left). */
+export function leadRect(box: Box, lead: number): Box {
+  return lead < 0 ? { ...box, x: box.x + lead, width: box.width - lead } : { ...box, width: box.width + lead }
+}
+
 /** The smallest frame holding both. */
 export function growFrame(a: Box, b: Box): Box {
   const x = Math.min(a.x, b.x)

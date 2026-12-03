@@ -1,21 +1,27 @@
 import { useEffect, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 
-/** Listen to a shell event; the cleanup also works if it runs before `listen` resolves. */
-export function useShellEvent<T>(event: string, onPayload: (payload: T) => void) {
+/**
+ * Listen to a shell event; the cleanup also works if it runs before `listen`
+ * resolves. `onListening` runs once the listener is in place.
+ */
+export function useShellEvent<T>(event: string, onPayload: (payload: T) => void, onListening?: () => void) {
   useEffect(() => {
     let cancelled = false
     let unlisten: (() => void) | undefined
     void (async () => {
       const stop = await listen<T>(event, (e) => onPayload(e.payload))
       if (cancelled) stop()
-      else unlisten = stop
+      else {
+        unlisten = stop
+        onListening?.()
+      }
     })()
     return () => {
       cancelled = true
       unlisten?.()
     }
-  }, [event, onPayload])
+  }, [event, onPayload, onListening])
 }
 
 export function useReducedMotion(): boolean {

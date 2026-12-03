@@ -71,12 +71,16 @@ impl BubbleKinds {
 /// Where the pet was last dropped: the display (by name), how far across
 /// it, 0 (left) to 1 (right), and the height its feet stand at, 0 (top) to
 /// 1 (bottom). Settings saved before it could move up lack `y`: the bottom.
+/// `at` is the display's work-area origin: two monitors of one model share
+/// a name, and it tells them apart (missing in settings saved before).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PetPosition {
     pub display: String,
     pub x: f64,
     #[serde(default = "bottom_edge")]
     pub y: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<(i32, i32)>,
 }
 
 pub(super) fn bottom_edge() -> f64 {

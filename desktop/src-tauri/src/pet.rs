@@ -1,4 +1,3 @@
-// size-ceiling: 1061 — still holds the bubbles (PetBubble, bubble_from_*, display_title) and the window loop (apply, tick): give the bubbles their own module next
 //! The desktop pet (macOS and Windows): a small pixel cat that stands
 //! wherever it was dragged on a display (the bottom edge, above the Dock or
 //! taskbar, by default), walks left and right at that height, and shows
@@ -57,12 +56,14 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use crate::island::{id_key, IslandStatus, SessionState};
 use crate::servers::ServerId;
 use geometry::{
-    edge_fraction, height_fraction, initial_request, leave_room_for_hidden_bar, local_point, near_hits, page_frame, page_size, page_windows, pet_frame, pick_display, pointer_near_pet,
+    edge_fraction, height_fraction, initial_request, leave_room_for_hidden_bar, local_point, near_hits, page_frame, page_size, page_windows, pet_frame, pick_display, pointer_near_pet, same_display,
     takes_clicks, window_frame, Area, DisplayInfo, HitRect, PageFrame, PageSize, PageWindow,
 };
+use bubbles::{bubble_from_event, can_take, claims, with_open_question, PetBubble};
 use menu::PET_SESSION_READ_EVENT;
 use settings::{PetMovement, PetPosition, PetSettings, PetSettingsPatch};
 
+pub mod bubbles;
 mod geometry;
 pub mod menu;
 pub mod settings;
@@ -139,35 +140,6 @@ pub fn should_show(settings: &PetSettings, frontmost: bool, fullscreen: bool) ->
 /// Whether the pet climbs onto other windows, so the page needs them.
 pub fn climbs(settings: &PetSettings) -> bool {
     settings.climb && matches!(settings.movement, PetMovement::Playful | PetMovement::Chaotic)
-}
-
-/// Whether a notification of `kind` goes to the pet's bubble instead of the
-/// system banner: only while the pet is on screen (`visible`).
-pub fn claims(settings: &PetSettings, visible: bool, kind: &str) -> bool {
-    settings.enabled && visible && settings.bubbles && settings.bubble_kinds.allows(kind)
-}
-
-/// How the bubble looks: a question, a failed turn (or a goal that cannot
-/// go on), or done. `outcome` is the notification's own word for how the
-/// turn ended (see [`crate::island::feeds::Finish`]).
-pub fn bubble_tone(kind: &str, outcome: Option<&str>, title: &str) -> &'static str {
-    match kind {
-        "input_needed" => "input",
-        _ => match crate::island::feeds::Finish::of(outcome, title) {
-            crate::island::feeds::Finish::Failed | crate::island::feeds::Finish::GoalBlocked => "failed",
-            crate::island::feeds::Finish::Done => "done",
-        },
-    }
-}
-
-/// A notification's title in the app's one vocabulary. The backend titles a
-/// question "Needs input · web"; every surface (the bubble, the system
-/// notification, the lists) says "Needs you".
-pub fn display_title(kind: &str, title: &str) -> String {
-    match title.strip_prefix("Needs input").filter(|_| kind == "input_needed") {
-        Some(rest) => format!("Needs you{rest}"),
-        None => title.to_string(),
-    }
 }
 
 /// How many sessions run and how many wait on the user (the pet's pose),
@@ -325,6 +297,10 @@ struct Shared {
     occluded: bool,
     /// The window is ordered on screen.
     shown: bool,
+    /// The page listens for notifications (it said so through `pet_state`).
+    /// Until then a notification goes to the OS banner: an event sent
+    /// before the page listens is lost.
+    listening: bool,
     strip: Option<Area>,
     /// The window's frame on screen (physical px): a lane of `strip`.
     window: Option<Area>,
@@ -351,6 +327,7 @@ fn shared() -> &'static Mutex<Shared> {
             fullscreen: false,
             occluded: false,
             shown: false,
+            listening: false,
             strip: None,
             window: None,
             hits: Vec::new(),
@@ -440,6 +417,8 @@ fn ensure_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .accept_first_mouse(true)
         .skip_taskbar(true)
         .build()?;
+    // A new page: it listens once it says so.
+    shared().lock().unwrap().listening = false;
     let _ = window.set_ignore_cursor_events(true);
     log::info!("pet: window built");
     Ok(window)
@@ -503,7 +482,7 @@ fn apply(app: &AppHandle) {
     };
     native::configure(&window);
     let list = displays(app);
-    let Some(display) = pick_display(&list, settings.position.as_ref().map(|p| p.display.as_str())) else {
+    let Some(display) = pick_display(&list, settings.position.as_ref()) else {
         return;
     };
     let bar = *hidden_bar().lock().unwrap();
@@ -692,31 +671,6 @@ pub fn status_changed(app: &AppHandle, status: &IslandStatus) {
     }
 }
 
-/// What the page shows in a bubble.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PetBubble {
-    pub id: String,
-    pub kind: String,
-    pub tone: &'static str,
-    pub session_id: Option<String>,
-    pub title: String,
-    pub body: String,
-    /// A question's id, once the server has said it (see [`with_question`]).
-    pub question_id: Option<String>,
-}
-
-/// The bubble for a `desktop_notification` event, if it is one.
-pub fn bubble_from_event(data: &str) -> Option<PetBubble> {
-    let v: serde_json::Value = serde_json::from_str(data).ok()?;
-    let id = v["notification_id"].as_str()?.to_string();
-    let kind = v["kind"].as_str()?.to_string();
-    let title = display_title(&kind, v["title"].as_str()?);
-    let body = v["body"].as_str().unwrap_or_default().to_string();
-    let session_id = v["session_id"].as_str().map(str::to_string);
-    Some(PetBubble { tone: bubble_tone(&kind, v["outcome"].as_str(), &title), id, kind, session_id, title, body, question_id: None })
-}
-
 /// The feed saw a notification on `server`: show it in the bubble when the
 /// pet takes it.
 pub fn on_feed_notification(app: &AppHandle, server: &ServerId, data: &str) {
@@ -733,7 +687,7 @@ fn offer(app: &AppHandle, server: &ServerId, bubble: PetBubble) -> bool {
     let viewed = crate::island::viewed_session(app);
     {
         let mut s = shared().lock().unwrap();
-        if !claims(&s.settings, s.shown && !s.occluded, &bubble.kind) {
+        if !claims(&s.settings, can_take(s.shown, s.occluded, s.listening), &bubble.kind) {
             return false;
         }
         // A server reached through two URLs sends it twice, too.
@@ -796,39 +750,16 @@ async fn with_question(app: &AppHandle, server: &ServerId, bubble: PetBubble) ->
     }
 }
 
-/// `bubble` carrying what `question` says: its id. The notification's own
-/// body stays unless it was empty.
-pub fn with_open_question(mut bubble: PetBubble, question: &crate::answers::OpenQuestion) -> PetBubble {
-    bubble.question_id = Some(question.id.clone());
-    if bubble.body.trim().is_empty() {
-        bubble.body = question.text().unwrap_or_default().to_string();
-    }
-    bubble
-}
-
-/// A bubble for a notification an app window asked to show. `outcome` is
-/// the event's, passed on by the window.
-pub fn bubble_from_request(kind: &str, notification_id: Option<&str>, session_id: Option<&str>, title: &str, body: &str, outcome: Option<&str>) -> PetBubble {
-    PetBubble {
-        // Backend notifications always carry an id; without one, the text
-        // stands in so a repeat is still shown once.
-        id: notification_id.map(str::to_string).unwrap_or_else(|| format!("{kind}\n{title}\n{body}")),
-        kind: kind.to_string(),
-        tone: bubble_tone(kind, outcome, title),
-        session_id: session_id.map(str::to_string),
-        title: display_title(kind, title),
-        body: body.to_string(),
-        question_id: None,
-    }
-}
-
 // ── Commands ────────────────────────────────────────────────────────────────
 
 /// The pet's settings and status, read when the page mounts.
 #[tauri::command]
-pub fn pet_state(window: WebviewWindow) -> Result<PetView, String> {
+pub fn pet_state(window: WebviewWindow, listening: Option<bool>) -> Result<PetView, String> {
     if window.label() != PET_WINDOW {
         return Err("only the pet reads its state".into());
+    }
+    if listening == Some(true) {
+        shared().lock().unwrap().listening = true;
     }
     Ok(view())
 }
@@ -984,17 +915,19 @@ pub fn pet_drag_end(app: AppHandle, window: WebviewWindow, x: f64, y: f64) {
     };
     let list = displays(&app);
     let cursor = app.cursor_position().ok();
-    let current = shared().lock().unwrap().settings.position.as_ref().map(|p| p.display.clone());
-    let here = pick_display(&list, current.as_deref()).map(|d| d.name.clone());
+    let current = shared().lock().unwrap().settings.position.clone();
+    let here = pick_display(&list, current.as_ref()).cloned();
     let dropped_on = cursor.and_then(|c| list.iter().find(|d| d.work.contains(c.x, c.y)).map(|d| (d.clone(), c)));
     let position = match dropped_on {
-        Some((display, c)) if Some(&display.name) != here.as_ref() => PetPosition {
+        Some((display, c)) if !here.as_ref().is_some_and(|here| same_display(here, &display)) => PetPosition {
             x: edge_fraction(c.x - f64::from(display.work.x), f64::from(display.work.width)),
             y: height_fraction(c.y - f64::from(display.work.y), f64::from(display.work.height)),
+            at: Some((display.work.x, display.work.y)),
             display: display.name,
         },
         _ => PetPosition {
-            display: here.unwrap_or_default(),
+            at: here.as_ref().map(|d| (d.work.x, d.work.y)),
+            display: here.map(|d| d.name).unwrap_or_default(),
             x: edge_fraction(x, f64::from(strip.width) / strip.scale),
             y: height_fraction(y, f64::from(strip.height) / strip.scale),
         },

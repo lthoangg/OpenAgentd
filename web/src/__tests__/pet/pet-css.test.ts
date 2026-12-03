@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { BUBBLE_ROOM } from '@/pet/bubbles'
 
 const CSS = readFileSync(fileURLToPath(new URL('../../pet/pet.css', import.meta.url)), 'utf8')
 const PET = readFileSync(fileURLToPath(new URL('../../pet/Pet.tsx', import.meta.url)), 'utf8')
@@ -89,6 +90,14 @@ function px(selector: string, property: string): number | null {
 }
 
 describe('pet.css sizes', () => {
+  // Six waiting questions and a few unread ran the list off the top of the
+  // screen, its × out of reach: the rows scroll inside the room a bubble has.
+  it('keeps a long list within the room a bubble has above the pet', () => {
+    const padding = 2 * 10
+    expect((px('.pet-list-rows', 'max-height') ?? Infinity) + padding).toBeLessThan(BUBBLE_ROOM - 16)
+    expect(CSS).toMatch(/\.pet-list-rows \{[^}]*overflow-y: auto;/)
+  })
+
   // Controls were 18–20px; the primary ones were as small as their text.
   it('gives every button at least 24px, and the main ones 28px', () => {
     expect(px('.pet-bubble-close', 'width')).toBeGreaterThanOrEqual(28)

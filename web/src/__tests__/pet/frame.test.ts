@@ -13,6 +13,8 @@ import {
   frameCovers,
   fullFrame,
   growFrame,
+  hitLead,
+  leadRect,
   laneFrame,
   neededFrame,
   originMoves,
@@ -125,5 +127,22 @@ describe('growing and shrinking the frame', () => {
     expect(originMoves(low, { ...low, height: low.height - 30 })).toBe(false)
     expect(originMoves(low, { ...low, width: 1000 })).toBe(false)
     expect(originMoves(low, { ...low, x: 40 })).toBe(true)
+  })
+})
+
+// At zoomies speed the hit area could be 80 px behind the pet, so a click on
+// its front edge went through to the app below.
+describe('hitLead', () => {
+  it('reaches as far ahead as the pet runs before the shell reads the pointer again', () => {
+    expect(hitLead(320, true)).toBe(48)
+    expect(hitLead(320, false)).toBe(160)
+    expect(hitLead(0, true)).toBe(0)
+  })
+
+  it('stretches the hit area the way the pet is going, and only that way', () => {
+    const pet = { x: 100, y: 10, width: 64, height: 48 }
+    expect(leadRect(pet, 48)).toEqual({ x: 100, y: 10, width: 112, height: 48 })
+    expect(leadRect(pet, -48)).toEqual({ x: 52, y: 10, width: 112, height: 48 })
+    expect(leadRect(pet, 0)).toEqual(pet)
   })
 })

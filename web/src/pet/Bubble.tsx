@@ -93,41 +93,45 @@ export function Bubble({ visible, bubbleRef, style, below, dispatch, onOpen, onD
         <button type="button" className="pet-bubble-close" aria-label="Close" onClick={() => dispatch({ type: 'toggleList' })}>
           <X size={14} aria-hidden="true" />
         </button>
-        {visible.questions.length > 0 && (
-          <>
-            <div className="pet-bubble-title pet-bubble-title--list">Needs you</div>
-            {visible.questions.map((item) => (
-              <div key={item.id} className="pet-list-row">
-                <span className={`pet-chip pet-chip--icon pet-bubble--${item.tone}`}>
-                  <ToneMark tone={item.tone} />
-                </span>
-                <button type="button" className="pet-list-open" onClick={() => dispatch({ type: 'showQuestion', id: item.id })}>
-                  {item.title}
-                </button>
+        {/* Rows scroll inside a bubble that fits above the pet (BUBBLE_ROOM):
+          * a long list used to run off the top of the screen, its × out of reach. */}
+        <div className="pet-list-rows">
+          {visible.questions.length > 0 && (
+            <>
+              <div className="pet-bubble-title pet-bubble-title--list">Needs you</div>
+              {visible.questions.map((item) => (
+                <div key={item.id} className="pet-list-row">
+                  <span className={`pet-chip pet-chip--icon pet-bubble--${item.tone}`}>
+                    <ToneMark tone={item.tone} />
+                  </span>
+                  <button type="button" className="pet-list-open" onClick={() => dispatch({ type: 'showQuestion', id: item.id })}>
+                    {item.title}
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          {visible.unread.length > 0 && (
+            <>
+              <div className={`pet-bubble-title pet-bubble-title--list${visible.questions.length > 0 ? ' pet-bubble-title--next' : ''}`}>
+                {visible.unread.length} unread
               </div>
-            ))}
-          </>
-        )}
-        {visible.unread.length > 0 && (
-          <>
-            <div className={`pet-bubble-title pet-bubble-title--list${visible.questions.length > 0 ? ' pet-bubble-title--next' : ''}`}>
-              {visible.unread.length} unread
-            </div>
-            {visible.unread.map((item) => (
-              <div key={item.id} className="pet-list-row">
-                <span className={`pet-chip pet-chip--icon pet-bubble--${item.tone}`}>
-                  <ToneMark tone={item.tone} />
-                </span>
-                <button type="button" className="pet-list-open" onClick={() => onOpen(item)}>
-                  {item.title}
-                </button>
-                <button type="button" className="pet-list-dismiss" aria-label={`Dismiss ${item.title}`} onClick={() => onDismiss(item)}>
-                  <X size={12} aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </>
-        )}
+              {visible.unread.map((item) => (
+                <div key={item.id} className="pet-list-row">
+                  <span className={`pet-chip pet-chip--icon pet-bubble--${item.tone}`}>
+                    <ToneMark tone={item.tone} />
+                  </span>
+                  <button type="button" className="pet-list-open" onClick={() => onOpen(item)}>
+                    {item.title}
+                  </button>
+                  <button type="button" className="pet-list-dismiss" aria-label={`Dismiss ${item.title}`} onClick={() => onDismiss(item)}>
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
       </div>
     )
   }

@@ -82,7 +82,7 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
 - `src/notifications.rs`: `show_desktop_notification`: the OS notification
   for a finished turn or a question (one request per notification id, the
   pet's bubble instead while it is on screen, a question's options as
-  buttons, a click routed through `island::open_session`). A session has
+  buttons, a click routed through `island::router::open_session`). A session has
   one notification at a time (`Board`): the earlier one is taken down
   before a newer one shows, and `island::mark_session_read` takes it down
   through `session_read`. Taking one down is per platform: on macOS
@@ -103,7 +103,9 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
 - `src/menu.rs`: tray/menu construction, polling, and event routing. Usage
   snapshots, errors and alert dedup are kept per server (`usage::UsageCache`).
 - `src/island.rs` (+ `src/island/`: `feeds.rs` the multi-server state and
-  unread model, `stream.rs` the SSE follower and its supervisor,
+  unread model, `stream.rs` the SSE follower and its supervisor (per-server
+  wakes; reconnects on a changed key or a system wake), `clock.rs` its pure
+  deadlines and retry counts,
   `geometry.rs` notch/canvas/pointer arithmetic, `native.rs` AppKit): the
   macOS notch island (`web/island.html`): follows the
   event stream of every server with a window open and every enabled saved
@@ -119,7 +121,7 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   (`window::is_overlay_window`).
   The feed runs on every platform, always: the tray's Needs you mark (a
   count on the icon and in its tooltip; the tray lists no sessions) reads
-  it too. Its `open_session` is the one session → window router:
+  it too. Its `router::open_session` (`island/router.rs`) is the one session → window router:
   every way to open a session (island, pet, tray, OS notification, "Open in
   new window", `app_new_window` with a session path) focuses the window that
   already shows it (every app window reports its session through

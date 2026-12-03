@@ -3,7 +3,10 @@
 use super::geometry::*;
 use super::feeds::*;
 use super::stream::*;
+use super::router::*;
+use super::clock::*;
 use super::*;
+use std::time::Instant;
 
 fn row(id: &str, title: Option<&str>, running: bool, needs_input: bool) -> SessionRow {
     SessionRow {
@@ -1011,4 +1014,94 @@ fn the_pointer_is_read_less_often_the_further_it_is_from_the_island() {
     assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 600.0)), POINTER_FAR_POLL, "down in a window");
     assert_eq!(pointer_poll_interval(&canvas, at(false, CANVAS_WIDTH + 500.0, 10.0)), POINTER_FAR_POLL, "far along the menu bar");
     assert_eq!(pointer_poll_interval(&canvas, None), POINTER_POLL, "not read yet");
+}
+
+// One slow session list (over 10 s under load) used to drop the live
+// stream: every row of that server vanished, and two in a row announced
+// "Can't reach" for a server that was up.
+#[test]
+fn a_failed_list_keeps_the_stream_and_retries_the_list_on_its_own_backoff() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    let first = clock.list_failed(start);
+    let second = clock.list_failed(start + first);
+    assert!(second > first, "the list backs off: {first:?} then {second:?}");
+    assert!(!clock.quiet(start + first), "a failed list is not a dead stream");
+    assert!(!clock.refresh_due(start + first + second - Duration::from_millis(1), false));
+    assert!(clock.refresh_due(start + first + second, false), "the list is tried again when its delay is up");
+    clock.list_ok();
+    assert_eq!(clock.list_failed(start), LIST_RETRY_BASE.saturating_mul(2), "a good list starts the count over");
+}
+
+#[test]
+fn an_event_during_a_list_backoff_does_not_bring_the_retry_forward() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    let delay = clock.list_failed(start);
+    clock.refresh_soon(start);
+    assert!(!clock.refresh_due(start + REFRESH_DEBOUNCE, false));
+    assert!(clock.refresh_due(start + delay, false));
+}
+
+#[test]
+fn the_stream_is_dead_after_a_long_silence_and_bytes_keep_it_alive() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    clock.bytes(start + Duration::from_secs(30));
+    assert!(!clock.quiet(start + STREAM_IDLE_LIMIT));
+    assert!(clock.quiet(start + Duration::from_secs(30) + STREAM_IDLE_LIMIT));
+}
+
+#[test]
+fn an_active_server_is_listed_again_on_the_safety_interval_without_events() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    assert!(!clock.refresh_due(start + SAFETY_REFRESH - Duration::from_millis(1), true));
+    assert!(!clock.refresh_due(start + SAFETY_REFRESH, false), "an idle server is not");
+    assert!(clock.refresh_due(start + SAFETY_REFRESH, true));
+    assert!(!clock.refresh_due(start + SAFETY_REFRESH, true), "once");
+}
+
+// The loop woke every second per followed server even with nothing due.
+#[test]
+fn the_stream_loop_sleeps_until_its_next_deadline() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    assert_eq!(clock.next_wake(start, false), STREAM_IDLE_LIMIT, "idle: only the silence limit");
+    assert_eq!(clock.next_wake(start, true), SAFETY_REFRESH, "active: the safety list comes first");
+    clock.refresh_soon(start);
+    assert_eq!(clock.next_wake(start, true), REFRESH_DEBOUNCE);
+    assert_eq!(clock.next_wake(start + Duration::from_secs(60), false), Duration::ZERO, "overdue: at once");
+}
+
+// A server that accepted the stream and dropped it straight away retried
+// every 4 s forever: the count reset on every connect.
+#[test]
+fn the_retry_count_starts_over_only_after_the_stream_stayed_up() {
+    assert_eq!(failures_after(0, None), 1, "never connected");
+    assert_eq!(failures_after(3, Some(Duration::from_secs(1))), 4, "connected and dropped at once: keeps growing");
+    assert_eq!(failures_after(3, Some(STABLE_AFTER)), 1, "stayed up: a new outage");
+    assert_eq!(failures_after(u32::MAX, None), u32::MAX);
+}
+
+// A revoked key during a live stream read as "Reconnecting" and retried
+// every few seconds; it is "Access key rejected" now, wherever it shows.
+#[test]
+fn a_list_refused_for_the_key_is_a_rejected_key_not_an_outage() {
+    assert_eq!(rejected_key(reqwest::StatusCode::UNAUTHORIZED).map(|e| e.0), Some(401));
+    assert_eq!(rejected_key(reqwest::StatusCode::FORBIDDEN).map(|e| e.0), Some(403));
+    assert!(rejected_key(reqwest::StatusCode::INTERNAL_SERVER_ERROR).is_none());
+    assert!(rejected_key(reqwest::StatusCode::OK).is_none());
+}
+
+// Instant stops while the Mac sleeps; the wall clock does not. A gap
+// between them means the computer slept, and a stream that looked alive
+// before may be half open.
+#[test]
+fn a_wall_clock_far_ahead_of_the_monotonic_one_means_the_computer_slept() {
+    let tick = Duration::from_secs(2);
+    assert!(!slept(tick, tick));
+    assert!(!slept(tick + Duration::from_secs(1), tick), "a little drift or an NTP nudge");
+    assert!(slept(Duration::from_secs(600), tick));
+    assert!(!slept(Duration::ZERO, tick), "the wall clock set back");
 }

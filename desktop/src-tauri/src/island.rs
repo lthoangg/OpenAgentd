@@ -1,4 +1,4 @@
-// size-ceiling: 1260 — still holds the session router, answering and the IPC commands: give them island/router.rs and island/commands.rs
+// size-ceiling: 1160 — still holds answering and the IPC commands: give the commands island/commands.rs
 //! Agent status island in the MacBook notch (macOS).
 //!
 //! A borderless black webview (`web/island.html`) sits over the notch, or
@@ -78,7 +78,9 @@
 
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
+mod clock;
 pub(crate) mod feeds;
+pub(crate) mod router;
 mod geometry;
 #[cfg(target_os = "macos")]
 mod native;
@@ -98,7 +100,8 @@ use feeds::{Asked, Feeds, WatchState};
 #[cfg(target_os = "macos")]
 use geometry::{canvas_point, display_changed, island_frame, notch_geometry, pick_screen, pill_frame, pointer_poll_interval};
 use geometry::{fit_size, NotchGeometry, PointerPayload, Rect, ScreenInfo, CANVAS_HEIGHT, CANVAS_WIDTH, FALLBACK_MENU_BAR_HEIGHT, FALLBACK_PILL_WIDTH};
-use stream::{feed_wake, refresh_saved, request_refresh, run_feed, wake_feed};
+use router::{open_session, OpenIn};
+use stream::{refresh_saved, request_refresh, retry_now, run_feed, wake_feed};
 
 pub const ISLAND_WINDOW: &str = "island";
 /// Snapshot of the active sessions, sent to the island webview.
@@ -588,7 +591,10 @@ fn apply(app: &AppHandle) {
     let Some(window) = app.get_webview_window(ISLAND_WINDOW) else {
         return;
     };
-    if !show {
+    // No display to show it on (the lid closed with none attached, or
+    // mid-change): hide rather than leave it where a screen used to be.
+    let screen = if show { refresh_geometry(app) } else { None };
+    let Some(screen) = screen else {
         {
             let mut s = shared().lock().unwrap();
             s.canvas = None;
@@ -596,9 +602,6 @@ fn apply(app: &AppHandle) {
         }
         send_pointer(app, None);
         let _ = window.hide();
-        return;
-    }
-    let Some(screen) = refresh_geometry(app) else {
         return;
     };
     let canvas = island_frame(&screen, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -920,112 +923,6 @@ pub(crate) fn seen_by_shell(app: &AppHandle, server: ServerId, session_id: &str)
     });
 }
 
-// ── The session → window router ─────────────────────────────────────────────
-
-/// Where a session opens when no window shows it yet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum OpenIn {
-    /// The server's window: the focused one, the active one, any other.
-    Existing,
-    /// A window of its own ("Open in new window").
-    NewWindow,
-}
-
-/// Bring forward the app window that already shows `session_id`, if one
-/// does (every app window reports its session: [`island_viewing`]). One
-/// session lives in one window, so this comes before any other choice.
-pub(crate) fn focus_window_showing(app: &AppHandle, session_id: &str) -> bool {
-    let key = id_key(session_id);
-    let windows = crate::servers::app_window_labels(app);
-    let focused = crate::servers::focused_app_window(app);
-    let label = {
-        let s = shared().lock().unwrap();
-        crate::servers::window_showing_session(&key, &s.viewing, focused.as_deref(), &windows)
-    };
-    match label.and_then(|label| app.get_webview_window(&label)) {
-        Some(window) => {
-            crate::window::show_window(&window);
-            true
-        }
-        None => false,
-    }
-}
-
-/// Open `session_id` of `server`. The one router behind every way to open a
-/// session (the island, the pet, the tray, an OS notification, "Open in new
-/// window", a session path given to `app_new_window`):
-///
-/// 1. a window that already shows it comes forward;
-/// 2. else, for [`OpenIn::NewWindow`], a new window opens on the server;
-/// 3. else the server's window shows it (the focused one, the active one,
-///    any other), and with no window on that server (an enabled saved server
-///    watched in the background, or its last window just closed) one opens
-///    there. Never on another server, where the session is not found.
-///
-/// `quiet`: a widget (the island, the pet) opens it, and the page does not
-/// put focus in the composer ([`open_path`], [`open_payload`]).
-pub(crate) async fn open_session(app: &AppHandle, server: ServerId, session_id: &str, mode: OpenIn, quiet: bool) -> Result<()> {
-    // After a launch at login the windows of the last run come back first,
-    // so the one that showed this session is found below.
-    crate::window_session::restore_if_pending(app).await;
-    if focus_window_showing(app, session_id) {
-        return Ok(());
-    }
-    let path = open_path(session_id, quiet);
-    if mode == OpenIn::NewWindow {
-        crate::window::create_app_window_on_server(app, server, &path).await?;
-        return Ok(());
-    }
-    let windows = crate::servers::app_window_labels(app);
-    let target = crate::servers::window_for_server(
-        &server,
-        crate::servers::focused_app_window(app).as_deref(),
-        crate::servers::active_app_window(app).as_deref(),
-        &windows,
-        &crate::servers::external_map(app),
-    );
-    match target.and_then(|label| app.get_webview_window(&label)) {
-        Some(target) => {
-            crate::window::show_window(&target);
-            // Repeated while the window may still be loading (a reload after
-            // a server switch, a window just opened): one emit could land
-            // before its listener and the click would open nothing.
-            let payload = open_payload(session_id, quiet, crate::window::next_event_id());
-            crate::window::emit_while_mounting(app, Some(target.label().to_string()), "desktop-notification-clicked", payload);
-        }
-        None => {
-            crate::window::create_app_window_on_server(app, server, &path).await?;
-        }
-    }
-    Ok(())
-}
-
-/// The app path a new window opens `session_id` at; `?quiet=1` asks the page
-/// to leave focus alone (`web/src/lib/quiet-open.ts`).
-fn open_path(session_id: &str, quiet: bool) -> String {
-    if quiet {
-        format!("/{session_id}?quiet=1")
-    } else {
-        format!("/{session_id}")
-    }
-}
-
-/// What a window that switches to `session_id` is sent, with `quiet` only
-/// when set. `id` lets the page open it once although it is sent repeatedly.
-fn open_payload(session_id: &str, quiet: bool, id: u64) -> serde_json::Value {
-    let mut payload = serde_json::json!({ "sessionId": session_id, "id": id });
-    if quiet {
-        payload["quiet"] = serde_json::json!(true);
-    }
-    payload
-}
-
-/// The session id in an app path (`/<id>`, maybe with a query or hash).
-pub(crate) fn session_id_from_path(path: &str) -> Option<String> {
-    let id = path.trim_start_matches('/').split(['/', '?', '#']).next()?;
-    crate::answers::is_id(id).then(|| id.to_string())
-}
-
 // ── Answering in place ──────────────────────────────────────────────────────
 
 /// Post an answer to `session_id`'s open question on `server`, and clear the
@@ -1058,7 +955,7 @@ pub(crate) fn mark_answered(app: &AppHandle, session_id: &str) {
 #[tauri::command]
 pub fn island_retry(window: WebviewWindow) {
     if window.label() == ISLAND_WINDOW {
-        wake_feed();
+        retry_now();
     }
 }
 
@@ -1235,7 +1132,7 @@ pub fn island_update_settings(app: AppHandle, patch: IslandSettingsPatch) -> Res
     crate::config::save_island_settings(&app, &next).map_err(|e| format!("{e:#}"))?;
     shared().lock().unwrap().settings = next;
     if next.enabled != current.enabled {
-        feed_wake().notify_waiters();
+        wake_feed();
     }
     if !next.show_finished {
         edit_unread(&app, Vec::clear);

@@ -893,7 +893,7 @@ fn open_notification(app: &AppHandle, notification_id: &str) {
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match crate::island::open_session(&app, route.server.clone(), &route.session_id, crate::island::OpenIn::Existing, true).await {
+        match crate::island::router::open_session(&app, route.server.clone(), &route.session_id, crate::island::router::OpenIn::Existing, true).await {
             Ok(()) => {
                 crate::island::mark_session_read(&app, &route.session_id, None);
                 crate::island::seen_by_shell(&app, route.server, &route.session_id);

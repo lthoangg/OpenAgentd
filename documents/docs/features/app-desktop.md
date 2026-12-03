@@ -202,6 +202,20 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     over it.
   - A question with several answers allowed shows checkboxes without the
     1–9 digit beside each; the digit keys still pick options.
+- **The notch and the pet hold up** `[v3.67.0]`:
+  - A slow or failed session list no longer empties the notch: the rows
+    stay and the list is tried again on its own while the connection
+    holds, so a busy server is not announced as Can't reach.
+  - A server that accepts the connection and drops it straight away is
+    retried less and less often, instead of every 4 seconds with the rows
+    flickering.
+  - A refused access key reads **Access key rejected** even when it is
+    revoked mid-session, and a key changed in Settings is used at once.
+  - After the Mac wakes from sleep, the notch reconnects and is placed
+    again within a couple of seconds, instead of showing old rows for up
+    to 45 seconds; with no display at all, it hides.
+  - Retrying one server, answering a question or switching the pet on no
+    longer wakes every unreachable server at once.
 - **Desktop app polish** `[v3.5.0]` — in the desktop app, dragging across UI
   chrome no longer highlights it (chat, code, diffs and the terminal still
   select), buttons use the arrow cursor, links and images cannot be dragged

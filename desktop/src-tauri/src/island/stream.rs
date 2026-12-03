@@ -2,27 +2,26 @@
 //! stream (`GET /api/events/stream`, parsed by [`SseParser`]) and refetches
 //! `GET /api/agent/sessions?active=true`, reconnecting with a backoff. What
 //! it learns goes into the shared [`Feeds`](super::feeds::Feeds).
+//!
+//! Wakes are per server and keep a permit (`notify_one`), so a wake that
+//! lands while a loop is busy fetching is not lost, and asking one server
+//! to refresh does not cut every unreachable server's backoff short.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 use tauri::AppHandle;
+use tokio::sync::Notify;
 
+use super::clock::{failures_after, rejected_key, slept, StreamClock};
 use super::feeds::{FeedMemo, WatchState};
 use super::{active_sessions, edit_feeds, id_key, send_status, shared, viewed_session, IslandSession, SessionPage, SessionRow, SessionState};
 use crate::servers::ServerId;
 
-/// Turn events often come in bursts (turn started, title update); one
-/// refetch covers them.
-const REFRESH_DEBOUNCE: Duration = Duration::from_millis(150);
-/// While anything is active, refetch this often even without events, so a
-/// missed event cannot leave the island stuck.
-const SAFETY_REFRESH: Duration = Duration::from_secs(30);
-/// The backend pings every 15 s; this long without a byte means the stream is dead.
-const STREAM_IDLE_LIMIT: Duration = Duration::from_secs(45);
 /// How often to check which servers the app windows are on. Cheap: no IO.
 const SUPERVISE_EVERY: Duration = Duration::from_secs(2);
 const RETRY_BASE: Duration = Duration::from_secs(2);
@@ -96,12 +95,47 @@ impl SseParser {
     }
 }
 
-/// Wakes the feed: the servers to follow changed, a refresh or a retry was
-/// asked for.
-pub(super) fn feed_wake() -> &'static tokio::sync::Notify {
-    static WAKE: OnceLock<tokio::sync::Notify> = OnceLock::new();
-    WAKE.get_or_init(tokio::sync::Notify::new)
+/// Wakes the supervisor ([`run_feed`]): which servers to follow may have changed.
+fn supervisor_wake() -> &'static Notify {
+    static WAKE: OnceLock<Notify> = OnceLock::new();
+    WAKE.get_or_init(Notify::new)
 }
+
+fn server_wakes() -> &'static Mutex<HashMap<ServerId, Arc<Notify>>> {
+    static WAKES: OnceLock<Mutex<HashMap<ServerId, Arc<Notify>>>> = OnceLock::new();
+    WAKES.get_or_init(Default::default)
+}
+
+/// Wakes one server's stream loop, or ends its retry wait.
+fn server_wake(server: &ServerId) -> Arc<Notify> {
+    server_wakes().lock().unwrap().entry(server.clone()).or_default().clone()
+}
+
+fn wake_all_servers() {
+    for wake in server_wakes().lock().unwrap().values() {
+        wake.notify_one();
+    }
+}
+
+/// Bumped when the saved servers change: a live stream re-reads its address
+/// and key, and reconnects when they changed.
+static ENDPOINTS_CHANGED: AtomicU64 = AtomicU64::new(0);
+/// Bumped when the computer woke from sleep: a stream that looked alive may
+/// be half open, so each reconnects.
+static SYSTEM_WOKE: AtomicU64 = AtomicU64::new(0);
+
+/// Why a stream ended on purpose: reconnect at once, keeping the rows and
+/// the retry count.
+#[derive(Debug)]
+struct Reconnect(&'static str);
+
+impl std::fmt::Display for Reconnect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for Reconnect {}
 
 /// A client without a total timeout: the event stream stays open for hours.
 fn stream_client() -> reqwest::Client {
@@ -111,33 +145,47 @@ fn stream_client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
-/// The pet was switched on or off, or a server asked to be retried: wake
-/// the feed now.
+/// The pet or the island was switched on or off: check which servers to
+/// follow now.
 pub fn wake_feed() {
-    feed_wake().notify_waiters();
+    supervisor_wake().notify_one();
+}
+
+/// The island's Retry: every server waiting to retry tries now.
+pub(super) fn retry_now() {
+    wake_all_servers();
 }
 
 /// `server`'s list should be fetched again soon.
 pub(super) fn request_refresh(server: &ServerId) {
     shared().lock().unwrap().refresh_requested.insert(server.clone());
-    feed_wake().notify_waiters();
+    server_wake(server).notify_one();
 }
 
 fn take_refresh_request(server: &ServerId) -> bool {
     shared().lock().unwrap().refresh_requested.remove(server)
 }
 
-/// Wait up to `duration`, or less if the feed is woken ([`feed_wake`]).
-async fn pause(duration: Duration) {
-    let _ = tokio::time::timeout(duration, feed_wake().notified()).await;
+/// Wait up to `duration`, or less if `wake` is notified.
+async fn pause(wake: &Notify, duration: Duration) {
+    let _ = tokio::time::timeout(duration, wake.notified()).await;
 }
 
 /// Keep one feed per server an app window is on: start following a server
 /// when a window connects to it or it is enabled, stop when its last window
-/// leaves it and it is not enabled.
+/// leaves it and it is not enabled. Also notices the computer waking from
+/// sleep, which no stream can.
 pub(super) async fn run_feed(app: AppHandle) {
     let mut tasks: HashMap<ServerId, tauri::async_runtime::JoinHandle<()>> = HashMap::new();
+    let mut last_tick = (SystemTime::now(), Instant::now());
     loop {
+        let now = (SystemTime::now(), Instant::now());
+        let wall = now.0.duration_since(last_tick.0).unwrap_or_default();
+        if slept(wall, now.1.duration_since(last_tick.1)) {
+            log::info!("island: the computer woke after {}s; reconnecting", wall.as_secs());
+            system_woke(&app);
+        }
+        last_tick = now;
         let (saved, names) = {
             let shared = shared().lock().unwrap();
             (shared.saved.clone(), shared.names.clone())
@@ -153,6 +201,7 @@ pub(super) async fn run_feed(app: AppHandle) {
             if let Some(task) = tasks.remove(&server) {
                 task.abort();
             }
+            server_wakes().lock().unwrap().remove(&server);
             edit_feeds(&app, |feeds| feeds.forget(&server));
             log::info!("island: stopped following {}", server.key());
         }
@@ -166,8 +215,16 @@ pub(super) async fn run_feed(app: AppHandle) {
             edit_feeds(&app, |feeds| feeds.join(&server, name));
             tasks.insert(server.clone(), tauri::async_runtime::spawn(follow_server(app.clone(), server)));
         }
-        pause(SUPERVISE_EVERY).await;
+        pause(supervisor_wake(), SUPERVISE_EVERY).await;
     }
+}
+
+/// The computer woke: every stream reconnects (one that looked alive may be
+/// half open) and the island is placed again (a display may have gone).
+fn system_woke(app: &AppHandle) {
+    SYSTEM_WOKE.fetch_add(1, Ordering::SeqCst);
+    wake_all_servers();
+    super::schedule_apply(app);
 }
 
 /// Re-read the saved servers and the computers' names (kept in memory so
@@ -183,10 +240,13 @@ pub(super) fn refresh_saved(app: &AppHandle) {
 }
 
 /// The saved servers changed (added, removed, renamed, switched on or
-/// off): follow or drop feeds now rather than at the next 2 s check.
+/// off, a new key): follow or drop feeds now rather than at the next 2 s
+/// check, and let each stream check its address and key.
 pub fn servers_changed(app: &AppHandle) {
     refresh_saved(app);
-    feed_wake().notify_waiters();
+    ENDPOINTS_CHANGED.fetch_add(1, Ordering::SeqCst);
+    supervisor_wake().notify_one();
+    wake_all_servers();
 }
 
 /// The server answered 401 / 403: the access key is wrong or was revoked.
@@ -205,18 +265,26 @@ impl std::error::Error for AuthRejected {}
 /// [`run_feed`] stops it.
 async fn follow_server(app: AppHandle, server: ServerId) {
     let client = stream_client();
+    let wake = server_wake(&server);
     let mut failures: u32 = 0;
     // Kept across reconnects: how a turn ended (stopped, quiet, a
     // compaction) still applies to a session the next list no longer has.
     let mut memo = FeedMemo::default();
     let retry_max = if server == ServerId::Bundled { RETRY_MAX } else { RETRY_MAX_REMOTE };
     loop {
+        let seen = Seen::now();
         let Some((base, token)) = crate::servers::endpoint(&app, &server).await else {
-            pause(RETRY_BASE).await;
+            pause(&wake, RETRY_BASE).await;
             continue;
         };
-        if let Err(e) = follow(&app, &client, &server, &base, token.as_deref(), &mut failures, &mut memo).await {
-            failures = failures.saturating_add(1);
+        let mut up_since = None;
+        let link = Link { client: &client, server: &server, base: &base, token: token.as_deref(), wake: &wake };
+        if let Err(e) = follow(&app, link, seen, failures, &mut up_since, &mut memo).await {
+            if let Some(reason) = e.downcast_ref::<Reconnect>() {
+                log::info!("island: reconnecting to {}: {reason}", server.key());
+                continue;
+            }
+            failures = failures_after(failures, up_since.map(|at: Instant| at.elapsed()));
             crate::agent_pages::feed_changed(&server, None);
             let rejected = e.downcast_ref::<AuthRejected>().is_some();
             let watch = if rejected { WatchState::KeyRejected } else { WatchState::Reconnecting };
@@ -238,90 +306,140 @@ async fn follow_server(app: AppHandle, server: ServerId) {
             } else {
                 log::debug!("island: event stream from {} unavailable, retrying in {}s: {e:#}", server.key(), delay.as_secs());
             }
-            pause(delay).await;
+            pause(&wake, delay).await;
         }
     }
 }
 
-/// Follow `server`'s event stream at `base` until it fails. Resets
-/// `failures` once connected. `memo` is the server's, kept from earlier
-/// connections.
+/// The generations a stream was opened at: one that changed since asks it
+/// to reconnect.
+#[derive(Clone, Copy)]
+struct Seen {
+    endpoints: u64,
+    woke: u64,
+}
+
+impl Seen {
+    fn now() -> Self {
+        Self { endpoints: ENDPOINTS_CHANGED.load(Ordering::SeqCst), woke: SYSTEM_WOKE.load(Ordering::SeqCst) }
+    }
+}
+
+/// One server as a stream reaches it.
+#[derive(Clone, Copy)]
+struct Link<'a> {
+    client: &'a reqwest::Client,
+    server: &'a ServerId,
+    base: &'a str,
+    token: Option<&'a str>,
+    wake: &'a Notify,
+}
+
+/// Follow `server`'s event stream at `base` until it fails or must
+/// reconnect ([`Reconnect`]). Sets `up_since` once connected and listed.
+/// `failures` (the retries so far) only words the log. `memo` is the
+/// server's, kept from earlier connections.
 async fn follow(
     app: &AppHandle,
-    client: &reqwest::Client,
-    server: &ServerId,
-    base: &str,
-    token: Option<&str>,
-    failures: &mut u32,
+    link: Link<'_>,
+    mut seen: Seen,
+    failures: u32,
+    up_since: &mut Option<Instant>,
     memo: &mut FeedMemo,
 ) -> Result<()> {
-    let base = base.trim_end_matches('/');
+    let Link { client, server, token, wake, .. } = link;
+    let base = link.base.trim_end_matches('/');
     let url = format!("{base}/api/events/stream");
     let mut request = client.get(&url).header(reqwest::header::ACCEPT, "text/event-stream");
     if let Some(token) = token {
         request = request.bearer_auth(token);
     }
     let response = request.send().await.context("open event stream")?;
-    let status = response.status();
-    if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-        return Err(AuthRejected(status.as_u16()).into());
+    if let Some(rejected) = rejected_key(response.status()) {
+        return Err(rejected.into());
     }
     let mut response = response
         .error_for_status()
         .context("event stream returned an error status")?;
-    // Seed after connecting, so nothing that happens in between is missed.
-    memo.chat_root = chat_root(client, base, token).await;
+    // Seed after connecting, so nothing that happens in between is missed;
+    // the three calls go out together. The Chat folder only changes with
+    // settings: a reconnect keeps the one it has (reading it reconciles every
+    // repository on the server).
+    let known_root = memo.chat_root.take();
+    let reading_root = async {
+        match known_root {
+            Some(root) => Some(root),
+            None => chat_root(client, base, token).await,
+        }
+    };
+    let (root, fingerprint) = tokio::join!(reading_root, crate::servers::server_fingerprint(client, base, token));
+    memo.chat_root = root;
     memo.connected();
     // Which computer this is: one reached at two addresses is followed once.
-    crate::servers::learn_identity(server, crate::servers::server_fingerprint(client, base, token).await);
+    crate::servers::learn_identity(server, fingerprint);
     refresh(app, client, server, base, token, memo).await?;
     crate::agent_pages::feed_changed(server, None);
-    log::info!("island: {} {base}", if *failures > 0 { "reconnected to" } else { "following" });
-    *failures = 0;
+    log::info!("island: {} {base}", if failures > 0 { "reconnected to" } else { "following" });
+    *up_since = Some(Instant::now());
 
     let mut parser = SseParser::default();
-    let mut refresh_at: Option<Instant> = None;
-    let mut last_bytes = Instant::now();
-    let mut last_refresh = Instant::now();
+    let mut clock = StreamClock::new(Instant::now());
     loop {
-        let now = Instant::now();
-        let wait = refresh_at
-            .map(|at| at.saturating_duration_since(now))
-            .unwrap_or(Duration::from_secs(1))
-            .min(Duration::from_secs(1));
+        let active = shared().lock().unwrap().feeds.is_active(server);
+        let wait = clock.next_wake(Instant::now(), active);
         tokio::select! {
             chunk = response.chunk() => match chunk.context("read event stream")? {
                 Some(bytes) => {
-                    last_bytes = Instant::now();
+                    let now = Instant::now();
+                    clock.bytes(now);
                     for event in parser.push(&bytes) {
                         if event.event == "desktop_notification" {
                             crate::pet::on_feed_notification(app, server, &event.data);
                         }
                         crate::agent_pages::feed_changed(server, Some(&event.event));
                         if memo.note(&event) {
-                            refresh_at.get_or_insert(last_bytes + REFRESH_DEBOUNCE);
+                            clock.refresh_soon(now);
                         }
                     }
                 }
                 None => bail!("event stream closed"),
             },
             _ = tokio::time::sleep(wait) => {}
-            _ = feed_wake().notified() => {}
+            _ = wake.notified() => {}
+        }
+        if SYSTEM_WOKE.load(Ordering::SeqCst) != seen.woke {
+            return Err(Reconnect("the computer woke").into());
+        }
+        let endpoints = ENDPOINTS_CHANGED.load(Ordering::SeqCst);
+        if endpoints != seen.endpoints {
+            seen.endpoints = endpoints;
+            let now_at = crate::servers::endpoint(app, server).await;
+            if now_at.as_ref().map(|(b, t)| (b.trim_end_matches('/'), t.as_deref())) != Some((base, token)) {
+                // A new key (or none): Settings may have just fixed a rejected one.
+                memo.chat_root = None;
+                return Err(Reconnect("its address or access key changed").into());
+            }
         }
         // An answer was sent: the list changes now, not at the next event.
         if take_refresh_request(server) {
-            refresh_at.get_or_insert(Instant::now() + REFRESH_DEBOUNCE);
+            clock.refresh_soon(Instant::now());
         }
         let now = Instant::now();
         let active = shared().lock().unwrap().feeds.is_active(server);
-        let due = refresh_at.is_some_and(|at| now >= at)
-            || (active && now.duration_since(last_refresh) >= SAFETY_REFRESH);
-        if due {
-            refresh_at = None;
-            last_refresh = now;
-            refresh(app, client, server, base, token, memo).await?;
+        if clock.refresh_due(now, active) {
+            match refresh(app, client, server, base, token, memo).await {
+                Ok(()) => clock.list_ok(),
+                // A rejected key is no blip: the stream ends and says so.
+                Err(e) if e.downcast_ref::<AuthRejected>().is_some() => return Err(e),
+                // A slow or failed list leaves the rows as they were and is
+                // tried again on its own; the stream is still up.
+                Err(e) => {
+                    let delay = clock.list_failed(Instant::now());
+                    log::debug!("island: listing {} failed, again in {}s: {e:#}", server.key(), delay.as_secs());
+                }
+            }
         }
-        if now.duration_since(last_bytes) >= STREAM_IDLE_LIMIT {
+        if clock.quiet(Instant::now()) {
             bail!("event stream went quiet");
         }
     }
@@ -340,10 +458,11 @@ async fn refresh(
     if let Some(token) = token {
         request = request.bearer_auth(token);
     }
-    let page: SessionPage = request
-        .send()
-        .await
-        .context("list active sessions")?
+    let response = request.send().await.context("list active sessions")?;
+    if let Some(rejected) = rejected_key(response.status()) {
+        return Err(rejected.into());
+    }
+    let page: SessionPage = response
         .error_for_status()
         .context("active sessions returned an error status")?
         .json()

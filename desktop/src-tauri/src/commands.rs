@@ -575,8 +575,8 @@ pub async fn app_set_network_access_key(
 pub async fn app_new_window(app: AppHandle, initial_path: Option<String>) -> Result<(), String> {
     // One window per session: a window that already shows it comes forward
     // instead of a second one opening (⌘-click on a session that is open).
-    if let Some(session_id) = initial_path.as_deref().and_then(crate::island::session_id_from_path) {
-        if crate::island::focus_window_showing(&app, &session_id) {
+    if let Some(session_id) = initial_path.as_deref().and_then(crate::island::router::session_id_from_path) {
+        if crate::island::router::focus_window_showing(&app, &session_id) {
             return Ok(());
         }
     }

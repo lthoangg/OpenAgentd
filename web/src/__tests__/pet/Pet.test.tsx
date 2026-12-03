@@ -774,6 +774,34 @@ describe('Pet changing height', () => {
     })
   })
 
+  // A sleeping pet used to get up and leap onto a window.
+  it('stays put while asleep, with a window to jump onto', async () => {
+    let at = 1_000_000
+    const realDateNow = Date.now
+    const realInterval = window.setInterval
+    let tickClock = () => {}
+    Date.now = () => at
+    window.setInterval = ((callback: () => void, ms?: number) => {
+      if (ms === 30_000) tickClock = callback
+      return 1
+    }) as unknown as typeof window.setInterval
+    try {
+      await scene({ settings: playful() }, (timers, ground) => {
+        at += SLEEP_AFTER_MS + 1000
+        act(() => tickClock())
+        expect(petEl()).toHaveClass('pet--sleep')
+        emit('pet-windows', [ledgeWindow])
+        act(() => timers.tick(10_000))
+        expect(jumping()).toBe(false)
+        expect(petAt()).toEqual(ground)
+        expect(petEl()).toHaveClass('pet--sleep')
+      })
+    } finally {
+      Date.now = realDateNow
+      window.setInterval = realInterval
+    }
+  })
+
   it('jumps in phases: looks up, crouches, leaps along an arc, lands in dust, then walks on', async () => {
     const stub = recordLeaps()
     try {

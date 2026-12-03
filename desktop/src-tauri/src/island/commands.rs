@@ -32,12 +32,12 @@ pub fn island_fit(app: AppHandle, window: WebviewWindow, width: f64, height: f64
     schedule_apply(&app);
 }
 
-/// A click on a server the island says it can't reach: try now, not at the
-/// next backoff.
+/// A click on a server the island says it can't reach (`server`, its
+/// [`ServerId::key`]): try it now, not at the next backoff.
 #[tauri::command]
-pub fn island_retry(window: WebviewWindow) {
+pub fn island_retry(window: WebviewWindow, server: Option<String>) {
     if window.label() == ISLAND_WINDOW {
-        retry_now();
+        retry_now(server.as_deref());
     }
 }
 

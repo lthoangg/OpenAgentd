@@ -510,7 +510,8 @@ describe('Island', () => {
 
     expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull()
     fireEvent.click(within(row).getByRole('button', { name: /^Can't reach NAS/ }))
-    expect(calls.some(([cmd]) => cmd === 'island_retry')).toBe(true)
+    const retry = calls.find(([cmd]) => cmd === 'island_retry')
+    expect(retry?.[1]).toEqual({ server: lost.id })
 
     fireEvent.click(within(row).getByRole('button', { name: 'Later: NAS' }))
     expect(rowTitles()).toEqual(['Docs'])

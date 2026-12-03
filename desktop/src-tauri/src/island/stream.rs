@@ -117,6 +117,12 @@ fn wake_all_servers() {
     }
 }
 
+/// Whether a live stream opened at `base` with `token` must reconnect for
+/// what the saved servers say now (`now_at`; None: the server is gone).
+fn endpoint_changed(now_at: Option<&(String, Option<String>)>, base: &str, token: Option<&str>) -> bool {
+    now_at.map(|(b, t)| (b.trim_end_matches('/'), t.as_deref())) != Some((base, token))
+}
+
 /// Bumped when the saved servers change: a live stream re-reads its address
 /// and key, and reconnects when they changed.
 static ENDPOINTS_CHANGED: AtomicU64 = AtomicU64::new(0);
@@ -151,9 +157,17 @@ pub fn wake_feed() {
     supervisor_wake().notify_one();
 }
 
-/// The island's Retry: every server waiting to retry tries now.
-pub(super) fn retry_now() {
-    wake_all_servers();
+/// The island's Retry on one server's row (`server`, a [`ServerId::key`]):
+/// that server tries now, the others keep their backoff. None: all of them.
+pub(super) fn retry_now(server: Option<&str>) {
+    let Some(key) = server else {
+        return wake_all_servers();
+    };
+    for (id, wake) in server_wakes().lock().unwrap().iter() {
+        if id.key() == key {
+            wake.notify_one();
+        }
+    }
 }
 
 /// `server`'s list should be fetched again soon.
@@ -414,7 +428,7 @@ async fn follow(
         if endpoints != seen.endpoints {
             seen.endpoints = endpoints;
             let now_at = crate::servers::endpoint(app, server).await;
-            if now_at.as_ref().map(|(b, t)| (b.trim_end_matches('/'), t.as_deref())) != Some((base, token)) {
+            if endpoint_changed(now_at.as_ref(), base, token) {
                 // A new key (or none): Settings may have just fixed a rejected one.
                 memo.chat_root = None;
                 return Err(Reconnect("its address or access key changed").into());
@@ -552,4 +566,45 @@ fn publish(app: &AppHandle, server: &ServerId, next: Vec<IslandSession>, memo: &
         server.key()
     );
     send_status(app, &status);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// True when `wake` has a wake waiting for it (a permit), without blocking.
+    async fn has_wake(wake: &Notify) -> bool {
+        tokio::time::timeout(Duration::ZERO, wake.notified()).await.is_ok()
+    }
+
+    #[tokio::test]
+    async fn waking_one_server_leaves_the_others_asleep_and_is_not_lost() {
+        let (a, b) = (ServerId::External("https://wake-a.test".into()), ServerId::External("https://wake-b.test".into()));
+        let (wake_a, wake_b) = (server_wake(&a), server_wake(&b));
+        // Sent while nothing waits: kept until the loop next waits.
+        server_wake(&a).notify_one();
+        assert!(has_wake(&wake_a).await, "the woken server's loop sees it");
+        assert!(!has_wake(&wake_b).await, "the other server keeps sleeping");
+        assert!(!has_wake(&wake_a).await, "one wake, seen once");
+    }
+
+    #[tokio::test]
+    async fn retry_on_one_servers_row_wakes_only_that_server() {
+        let (a, b) = (ServerId::External("https://retry-a.test".into()), ServerId::External("https://retry-b.test".into()));
+        let (wake_a, wake_b) = (server_wake(&a), server_wake(&b));
+        retry_now(Some(a.key()));
+        assert!(has_wake(&wake_a).await, "the server on the row tries now");
+        assert!(!has_wake(&wake_b).await, "another unreachable server keeps its backoff");
+    }
+
+    #[test]
+    fn a_changed_key_or_address_asks_the_stream_to_reconnect() {
+        let at = |base: &str, token: Option<&str>| (base.to_string(), token.map(str::to_string));
+        let base = "https://s.test";
+        assert!(!endpoint_changed(Some(&at("https://s.test/", Some("k1"))), base, Some("k1")), "same place and key");
+        assert!(endpoint_changed(Some(&at(base, Some("k2"))), base, Some("k1")), "a new key");
+        assert!(endpoint_changed(Some(&at(base, Some("k1"))), base, None), "a key where there was none");
+        assert!(endpoint_changed(Some(&at("https://t.test", Some("k1"))), base, Some("k1")), "a new address");
+        assert!(endpoint_changed(None, base, Some("k1")), "the server was removed");
+    }
 }

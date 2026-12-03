@@ -442,7 +442,7 @@ export function Island() {
                   key={server.id}
                   server={server}
                   hit={hit}
-                  onRetry={() => void invoke(RETRY_COMMAND).catch(() => {})}
+                  onRetry={() => void invoke(RETRY_COMMAND, { server: server.id }).catch(() => {})}
                   onFixKey={() => void invoke(FIX_KEY_COMMAND).catch(() => {})}
                   onLater={(item) => putOff(`server:${item.id}`, serverSignature(item))}
                 />

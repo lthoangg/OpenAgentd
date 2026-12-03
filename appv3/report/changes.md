@@ -10,6 +10,12 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
   `extra.delegated_work: true`, content in a `<delegated_work>` block. It is
   not pinned; the next summary replaces it. Clients hide it like the
   `background_commands` note. Nothing is written when no work is out.
+- **Row order.** A note compaction places right after a new summary
+  (`delegated_work`, `background_commands`) is stored between the summary
+  and the first message the summary kept, as the summary is. It was stored
+  after the newest message, so a session reloaded after a mid-turn summary
+  in chat mode read it there, and the next request missed the prompt cache
+  from the summary on.
 - **Tool text.** The `team` description lists each profile as
   `- profile='<name>' (<tools>): <description>`; it was
   `- profile='<name>': <description>`. A subagent's Team Context has one more

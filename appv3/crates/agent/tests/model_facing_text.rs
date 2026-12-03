@@ -207,7 +207,10 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// `schedule` to send waiting to shell and say where recurring runs land:
 /// agents polled a background PID or a job's result file with a 30-second
 /// `schedule` task (three tasks in ten minutes for one login).
-const LEAD_ALWAYS_ON_CHARS: usize = 45_787;
+/// Raised by 163 to the measured size: `browser`'s `orientation` argument
+/// (a device opened in portrait or landscape) added 172, and the app guide
+/// lost 9 when bare URLs became clickable. Neither change moved the number.
+const LEAD_ALWAYS_ON_CHARS: usize = 45_950;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

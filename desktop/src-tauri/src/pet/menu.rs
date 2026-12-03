@@ -106,7 +106,7 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) -> bool {
     };
     match action {
         PetMenuAction::Open(notification_id) => {
-            open_notification(app, notification_id);
+            super::commands::open_notification(app, notification_id);
             let _ = app.emit_to(PET_WINDOW, PET_MENU_EVENT, serde_json::json!({ "action": "dismiss", "id": notification_id }));
         }
         PetMenuAction::Clear => {

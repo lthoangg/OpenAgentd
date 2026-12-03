@@ -1008,12 +1008,12 @@ fn workspace_labels_are_the_folder_name() {
 fn the_pointer_is_read_less_often_the_further_it_is_from_the_island() {
     let canvas = Rect { x: 526.0, y: 602.0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
     let at = |inside, x, y| Some(PointerPayload { inside, x, y });
-    assert_eq!(pointer_poll_interval(&canvas, at(true, 230.0, 20.0)), POINTER_POLL_INSIDE, "over the pill");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 100.0)), POINTER_POLL, "just below the canvas");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, -100.0, 10.0)), POINTER_POLL, "beside it in the menu bar");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 600.0)), POINTER_FAR_POLL, "down in a window");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, CANVAS_WIDTH + 500.0, 10.0)), POINTER_FAR_POLL, "far along the menu bar");
-    assert_eq!(pointer_poll_interval(&canvas, None), POINTER_POLL, "not read yet");
+    assert_eq!(pointer_poll_interval(&canvas, at(true, 230.0, 20.0), 0), POINTER_POLL_INSIDE, "over the pill");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 100.0), 0), POINTER_POLL, "just below the canvas");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, -100.0, 10.0), 0), POINTER_POLL, "beside it in the menu bar");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 600.0), 0), POINTER_FAR_POLL, "down in a window");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, CANVAS_WIDTH + 500.0, 10.0), 0), POINTER_FAR_POLL, "far along the menu bar");
+    assert_eq!(pointer_poll_interval(&canvas, None, 0), POINTER_POLL, "not read yet");
 }
 
 // One slow session list (over 10 s under load) used to drop the live
@@ -1104,4 +1104,69 @@ fn a_wall_clock_far_ahead_of_the_monotonic_one_means_the_computer_slept() {
     assert!(!slept(tick + Duration::from_secs(1), tick), "a little drift or an NTP nudge");
     assert!(slept(Duration::from_secs(600), tick));
     assert!(!slept(Duration::ZERO, tick), "the wall clock set back");
+}
+
+// The island may read the pointer less often once it has stayed far away
+// and still for a while: an unread row kept the canvas up for hours, and
+// the main thread woke 6 times a second for nothing.
+#[test]
+fn a_far_pointer_that_stays_still_is_read_less_often() {
+    let canvas = Rect { x: 526.0, y: 602.0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+    let far = Some(PointerPayload { inside: false, x: 230.0, y: CANVAS_HEIGHT + 600.0 });
+    let near = Some(PointerPayload { inside: false, x: 230.0, y: CANVAS_HEIGHT + 100.0 });
+    assert_eq!(pointer_poll_interval(&canvas, far, POINTER_STILL_AFTER - 1), POINTER_FAR_POLL);
+    assert_eq!(pointer_poll_interval(&canvas, far, POINTER_STILL_AFTER), POINTER_IDLE_POLL);
+    assert_eq!(pointer_poll_interval(&canvas, near, 1_000), POINTER_POLL, "near it stays quick, still or not");
+    assert!(POINTER_IDLE_POLL <= Duration::from_millis(400), "a hover from afar is still caught within 0.4 s");
+}
+
+/// Wakeups of one loop over an idle hour: `next` gives how long it sleeps
+/// after a wakeup at `t` (from the start).
+fn wakeups_per_hour(mut next: impl FnMut(Duration) -> Duration) -> u32 {
+    let hour = Duration::from_secs(3600);
+    let (mut t, mut count) = (Duration::ZERO, 0);
+    while t < hour {
+        t += next(t).max(Duration::from_millis(1));
+        count += 1;
+    }
+    count
+}
+
+/// The measurement behind "idle notch and pet show fewer wakeups": one idle
+/// hour (one followed server pinging every 15 s, nothing active; the island
+/// up for an unread row with the pointer far away and still), counted with
+/// the loops' own interval functions before and after this change. Run with
+/// `-- --nocapture` to see the table.
+#[test]
+fn an_idle_hour_wakes_the_island_far_less() {
+    let ping = Duration::from_secs(15);
+    let to_ping = |t: Duration| ping - Duration::from_nanos((t.as_nanos() % ping.as_nanos()) as u64);
+    // v3.66.0: the stream loop slept at most 1 s, whatever was due.
+    let stream_before = wakeups_per_hour(|t| to_ping(t).min(Duration::from_secs(1)));
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    let stream_after = wakeups_per_hour(|t| {
+        let now = start + t;
+        let _ = clock.refresh_due(now, false);
+        let step = clock.next_wake(now, false).min(to_ping(t));
+        if step == to_ping(t) {
+            clock.bytes(now + step);
+        }
+        step
+    });
+    let canvas = Rect { x: 526.0, y: 602.0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+    let far = Some(PointerPayload { inside: false, x: 230.0, y: CANVAS_HEIGHT + 600.0 });
+    // v3.66.0 had no stillness count: the same function at 0.
+    let pointer_before = wakeups_per_hour(|_| pointer_poll_interval(&canvas, far, 0));
+    let mut still = 0;
+    let pointer_after = wakeups_per_hour(|_| {
+        let wait = pointer_poll_interval(&canvas, far, still);
+        still += 1;
+        wait
+    });
+    println!("idle hour, island    before  after");
+    println!("  stream loop        {stream_before:>6}  {stream_after:>5}");
+    println!("  pointer watch      {pointer_before:>6}  {pointer_after:>5}");
+    assert!(stream_after * 10 < stream_before, "{stream_after} vs {stream_before}");
+    assert!(pointer_after * 2 < pointer_before, "{pointer_after} vs {pointer_before}");
 }

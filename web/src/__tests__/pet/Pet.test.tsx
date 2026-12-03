@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { Profiler } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import {
@@ -564,6 +565,22 @@ describe('Pet', () => {
     expect(petEl().classList.contains('pet--left')).toBe(before)
     emit('pet-pointer', { x: x + 150, y })
     expect(petEl().classList.contains('pet--left')).toBe(before)
+  })
+
+  // Each reading (20 a second near the pet) re-rendered the pet and rebuilt
+  // its sprite, asleep or not.
+  it('renders nothing for a pointer moving near it', async () => {
+    let commits = 0
+    view = { ...view, settings: settings({ movement: 'calm' }) }
+    render(<Profiler id="pet" onRender={() => { commits += 1 }}><Pet /></Profiler>)
+    await waitFor(() => expect(handlers.has('pet-pointer')).toBe(true))
+    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    const { x, y } = petAt()
+    emit('pet-pointer', { x: x - 300, y })
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() })
+    const before = commits
+    for (let i = 0; i < 10; i += 1) emit('pet-pointer', { x: x - 300 + i, y })
+    expect(commits).toBe(before)
   })
 
   it('pounces at a pointer that rests beside it', async () => {

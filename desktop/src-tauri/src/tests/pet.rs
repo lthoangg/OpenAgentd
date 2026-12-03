@@ -3,6 +3,7 @@
 use super::geometry::*;
 use super::menu::*;
 use super::bubbles::*;
+use super::commands::*;
 use super::settings::*;
 use super::*;
 use crate::island::IslandSession;
@@ -710,4 +711,34 @@ fn the_menu_opens_every_question_the_bubble_opens() {
     let gone = format!("{WAITING_PREFIX}s9:q1");
     assert!(bubble_route(&[], &gone, session_of).is_none());
     assert!(!menu_openable(&[], &gone, session_of));
+}
+
+// Hidden because OpenAgentd is in front, the pet ticked every second and
+// spawned `defaults` every 15 s; the focus event shows it again.
+#[test]
+fn a_pet_hidden_for_openagentd_in_front_waits_for_focus_to_change() {
+    assert_eq!(hidden_poll(true, false), None);
+    assert_eq!(hidden_poll(false, false), Some(POLL_HIDDEN), "a full-screen app in front is polled for");
+    assert_eq!(hidden_poll(true, true), Some(POLL_HIDDEN), "shown in front anyway: hidden for another reason");
+}
+
+/// The measurement behind "idle pet shows fewer wakeups": an hour with the
+/// pet hidden while OpenAgentd is in front, counted with the watch's own
+/// interval before (v3.66.0: POLL_HIDDEN, and the Dock settings read every
+/// BAR_EVERY) and after. Run with `-- --nocapture` to see the table.
+#[test]
+fn an_idle_hour_hidden_in_front_wakes_the_pet_far_less() {
+    let hour = Duration::from_secs(3600);
+    let ticks_before = (hour.as_secs() / POLL_HIDDEN.as_secs()) as u32;
+    let bar_reads_before = (hour.as_secs() / BAR_EVERY.as_secs()) as u32;
+    let ticks_after = match hidden_poll(true, false) {
+        Some(every) => (hour.as_secs_f64() / every.as_secs_f64()) as u32,
+        None => 0,
+    };
+    // The Dock settings are only read while the pet is on screen.
+    let bar_reads_after = if bar_read_while(false) { bar_reads_before } else { 0 };
+    println!("idle hour, pet hidden   before  after");
+    println!("  watch ticks           {ticks_before:>6}  {ticks_after:>5}");
+    println!("  Dock settings reads   {bar_reads_before:>6}  {bar_reads_after:>5}");
+    assert_eq!((ticks_after, bar_reads_after), (0, 0));
 }

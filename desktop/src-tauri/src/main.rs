@@ -691,7 +691,7 @@ fn main() {
         .manage(preview_relay::PreviewRelays::default())
         .manage(browser_view::BrowserViews::default())
         .on_menu_event(|app, event| {
-            if !island::handle_menu_event(app, event.id().as_ref()) && !pet::menu::handle_menu_event(app, event.id().as_ref()) {
+            if !island::session_menu::handle_menu_event(app, event.id().as_ref()) && !pet::menu::handle_menu_event(app, event.id().as_ref()) {
                 handle_desktop_menu(app, event.id().as_ref());
             }
         })
@@ -748,19 +748,19 @@ fn main() {
             tray_popup::tray_fit,
             island::island_state,
             island::island_fit,
-            island::island_open_session,
+            island::session_menu::island_open_session,
             island::island_retry,
             island::island_fix_key,
-            island::island_context_menu,
+            island::session_menu::island_context_menu,
             island::island_viewing,
             island::session_read,
             island::island_settings,
             island::island_update_settings,
             island::app_server_watch_states,
-            pet::pet_state,
-            pet::pet_fit,
-            pet::pet_open,
-            pet::pet_dismiss,
+            pet::commands::pet_state,
+            pet::commands::pet_fit,
+            pet::commands::pet_open,
+            pet::commands::pet_dismiss,
             pet::pet_drag_end,
             pet::menu::pet_menu,
             pet::pet_settings,

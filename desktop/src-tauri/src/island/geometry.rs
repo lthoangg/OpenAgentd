@@ -23,6 +23,10 @@ pub(super) const POINTER_POLL: Duration = Duration::from_millis(80);
 /// Far from the canvas (more than [`POINTER_NEAR`] away) the pointer needs a
 /// few readings to get there, so it is read half as often.
 pub(super) const POINTER_FAR_POLL: Duration = Duration::from_millis(160);
+/// Far away and still for [`POINTER_STILL_AFTER`] readings: read less often
+/// still, short enough that a hover from afar is caught in time.
+pub(super) const POINTER_IDLE_POLL: Duration = Duration::from_millis(400);
+pub(super) const POINTER_STILL_AFTER: u32 = 10;
 
 const POINTER_NEAR: f64 = 240.0;
 
@@ -155,11 +159,18 @@ pub fn canvas_point(canvas: &Rect, x: f64, y: f64) -> (f64, f64) {
 /// How long until the pointer is read again while the canvas is up: often
 /// over the pill (hover), every [`POINTER_POLL`] near it, and less often far
 /// away, so a shown island costs few wakeups while you work elsewhere.
-pub fn pointer_poll_interval(canvas: &Rect, pointer: Option<PointerPayload>) -> Duration {
+/// `still` counts the readings in a row the pointer has not moved.
+pub fn pointer_poll_interval(canvas: &Rect, pointer: Option<PointerPayload>, still: u32) -> Duration {
     match pointer {
         Some(p) if p.inside => POINTER_POLL_INSIDE,
         // Canvas coordinates: y grows downwards from the top of the screen.
-        Some(p) if p.x < -POINTER_NEAR || p.x > canvas.width + POINTER_NEAR || p.y > canvas.height + POINTER_NEAR => POINTER_FAR_POLL,
+        Some(p) if p.x < -POINTER_NEAR || p.x > canvas.width + POINTER_NEAR || p.y > canvas.height + POINTER_NEAR => {
+            if still >= POINTER_STILL_AFTER {
+                POINTER_IDLE_POLL
+            } else {
+                POINTER_FAR_POLL
+            }
+        }
         _ => POINTER_POLL,
     }
 }

@@ -118,10 +118,14 @@ export function Pet() {
   const [dragging, setDragging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [zoom, setZoom] = useState<ZoomPhase | null>(null)
-  const [pointer, setPointer] = useState<PointerAt>(null)
+  /**
+   * Where the pointer is while it is near the pet: a ref, not state. The
+   * shell sends it up to 20 times a second, and the pet only acts on it to
+   * pounce, so a reading renders nothing.
+   */
+  const pointerRef = useRef<PointerAt>(null)
   /** The shell only sends the pointer while it is near the pet. */
   const pointerNearRef = useRef(false)
-  pointerNearRef.current = pointer !== null
   const [windows, setWindows] = useState<OtherWindow[]>([])
   /** Where a jump is: looking, crouching, in the air or landing; null when it is not jumping. */
   const [jumpPhase, setJumpPhase] = useState<JumpPhase | null>(null)
@@ -251,7 +255,22 @@ export function Pet() {
       if (typeof payload?.sessionKey === 'string') dispatch({ type: 'answered', key: payload.sessionKey })
     }, []),
   )
-  useShellEvent<PointerAt>(POINTER_EVENT, setPointer)
+  const pounceTimerRef = useRef(0)
+  /** Whether a resting pointer may make it pounce now (set each render). */
+  const pounceOkRef = useRef(false)
+  // When the pointer rests close beside it, it pounces (not when told to
+  // stay put). It does not turn to follow the pointer. Each reading starts
+  // the wait over: only a pointer at rest counts.
+  const onPointer = useCallback((next: PointerAt) => {
+    pointerRef.current = next
+    pointerNearRef.current = next !== null
+    window.clearTimeout(pounceTimerRef.current)
+    if (!next || !pounceOkRef.current) return
+    const { petWidth: w, petHeight: h } = geomRef.current
+    if (!withinPounce({ x: xRef.current, y: yRef.current, width: w, height: h }, next)) return
+    pounceTimerRef.current = window.setTimeout(() => setReaction('hop'), POUNCE_AFTER_MS)
+  }, [])
+  useShellEvent<PointerAt>(POINTER_EVENT, onPointer)
   useShellEvent<OtherWindow[]>(WINDOWS_EVENT, setWindows)
   useShellEvent<PetFrameView>(
     FRAME_EVENT,
@@ -427,15 +446,15 @@ export function Pet() {
   })
 
   // ── The pointer ─────────────────────────────────────────────────────────
-  // When the pointer rests close beside it, it pounces (not when told to
-  // stay put). It does not turn to follow the pointer.
+  // Free to pounce again (it stopped, was let go): a pointer already resting
+  // beside it counts from now; held or moving, nothing waits.
+  const pounceOk = !walking && !dragging && movement !== 'still' && !reducedMotion
+  pounceOkRef.current = pounceOk
   useEffect(() => {
-    if (!pointer || walking || dragging) return
-    if (movement === 'still' || reducedMotion) return
-    if (!withinPounce({ x: xRef.current, y: yRef.current, width: petWidth, height: petHeight }, pointer)) return
-    const timer = window.setTimeout(() => setReaction('hop'), POUNCE_AFTER_MS)
-    return () => window.clearTimeout(timer)
-  }, [pointer, walking, dragging, movement, reducedMotion, petWidth, petHeight])
+    if (pounceOk) onPointer(pointerRef.current)
+    else window.clearTimeout(pounceTimerRef.current)
+  }, [pounceOk, onPointer, petWidth, petHeight])
+  useEffect(() => () => window.clearTimeout(pounceTimerRef.current), [])
 
   // ── Hit areas ───────────────────────────────────────────────────────────
   useLayoutEffect(() => {

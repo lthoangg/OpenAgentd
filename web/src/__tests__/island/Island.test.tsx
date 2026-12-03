@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { Profiler } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import {
@@ -144,6 +145,46 @@ describe('Island', () => {
     expect(pill().style.getPropertyValue('--pill-shift')).toBe('')
     expect(pill().querySelector('.island-lead .island-spinner')).not.toBeNull()
     expect(trail()).toBe('1')
+  })
+
+  // The hidden island kept its last spinner mounted, spinning forever in a
+  // window that was no longer on screen.
+  it('lets its spinner go once it has shrunk away', async () => {
+    await mount()
+    push(status(2, [running('a', 'Refactor auth')]))
+    await waitFor(() => expect(pill().dataset.open).toBe('true'))
+    expect(pill().querySelector('.island-spinner')).not.toBeNull()
+    const timers = useFakeTimers()
+    try {
+      push(status(3, []))
+      // Still shrinking back in: it shows what it showed.
+      expect(pill().querySelector('.island-spinner')).not.toBeNull()
+      act(() => timers.tick(1000))
+      expect(lastFit()).toMatchObject({ visible: false })
+      expect(pill().querySelector('.island-spinner')).toBeNull()
+    } finally {
+      timers.restore()
+    }
+  })
+
+  // Every pointer reading re-rendered the whole island (25 a second while
+  // hovering); only crossing onto another control or out of it changes it.
+  it('renders again only when the pointer crosses onto something else', async () => {
+    let commits = 0
+    view = { ...view, settings: DEFAULT_ISLAND_SETTINGS }
+    render(<Profiler id="island" onRender={() => { commits += 1 }}><Island /></Profiler>)
+    await waitFor(() => expect(handlers.has('island-pointer')).toBe(true))
+    push(status(2, [running('a', 'Refactor auth')]))
+    point(true)
+    await waitFor(() => expect(pill().dataset.open).toBe('true'))
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() })
+    // React may render once more before it bails out of an unchanged state.
+    emit('island-pointer', { inside: true, x: 11, y: 10 })
+    const before = commits
+    for (let i = 0; i < 5; i += 1) emit('island-pointer', { inside: true, x: 12 + i, y: 10 })
+    expect(commits).toBe(before)
+    point(false)
+    expect(commits).toBeGreaterThan(before)
   })
 
   // The pill shows a symbol; the word is still there for screen readers.

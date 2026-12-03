@@ -64,6 +64,7 @@ use menu::PET_SESSION_READ_EVENT;
 use settings::{PetMovement, PetPosition, PetSettings, PetSettingsPatch};
 
 pub mod bubbles;
+pub mod commands;
 mod geometry;
 pub mod menu;
 pub mod settings;
@@ -135,6 +136,20 @@ pub fn supported() -> bool {
 /// full-screen app or presentation (macOS keeps it off their Spaces).
 pub fn should_show(settings: &PetSettings, frontmost: bool, fullscreen: bool) -> bool {
     settings.enabled && (!frontmost || settings.show_when_frontmost) && !fullscreen
+}
+
+/// How long the watch sleeps while the pet is hidden. Hidden because
+/// OpenAgentd is in front, nothing needs polling: the focus event shows it
+/// again ([`refresh`]). Otherwise a full-screen app may be in front
+/// (Windows), which is polled for.
+pub fn hidden_poll(frontmost: bool, show_when_frontmost: bool) -> Option<Duration> {
+    (!frontmost || show_when_frontmost).then_some(POLL_HIDDEN)
+}
+
+/// Whether the Dock or taskbar settings are read (a process spawned on
+/// macOS): only while the pet is on screen, where they place it.
+pub fn bar_read_while(shown: bool) -> bool {
+    shown
 }
 
 /// Whether the pet climbs onto other windows, so the page needs them.
@@ -393,6 +408,8 @@ pub fn refresh(app: &AppHandle) {
     }
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || apply(&handle));
+    // A watch that sleeps while the pet is hidden picks up again.
+    wake().notify_one();
 }
 
 /// The pet window, built on first use. Main thread only.
@@ -451,9 +468,13 @@ fn displays(app: &AppHandle) -> Vec<DisplayInfo> {
 fn apply(app: &AppHandle) {
     // Read before taking the pet's lock: never hold both.
     let frontmost = crate::island::app_frontmost();
+    // Read now, not at the last tick: a hidden pet's watch sleeps until the
+    // focus changes, and must not show it over a full-screen app (Windows).
+    let fullscreen = native::fullscreen_app_in_front();
     let (show, settings) = {
-        let s = shared().lock().unwrap();
-        (should_show(&s.settings, frontmost, s.fullscreen), s.settings.clone())
+        let mut s = shared().lock().unwrap();
+        s.fullscreen = fullscreen;
+        (should_show(&s.settings, frontmost, fullscreen), s.settings.clone())
     };
     if !show || !supported() {
         let was_shown = {
@@ -464,8 +485,14 @@ fn apply(app: &AppHandle) {
             std::mem::replace(&mut s.shown, false)
         };
         if let Some(window) = app.get_webview_window(PET_WINDOW) {
-            let _ = window.hide();
-            let _ = window.set_ignore_cursor_events(true);
+            if settings.enabled {
+                let _ = window.hide();
+                let _ = window.set_ignore_cursor_events(true);
+            } else {
+                // Switched off: free its web view rather than keep it in
+                // memory for the rest of the session. Built again when on.
+                let _ = window.destroy();
+            }
         }
         if was_shown {
             log::info!("pet: hidden");
@@ -528,7 +555,8 @@ async fn run_watch(app: AppHandle) {
         }
         // The Dock or taskbar settings are read off the main thread, now
         // and then; a change re-places the pet at once.
-        let bar_changed = if last_bar.map_or(true, |at| at.elapsed() >= BAR_EVERY) {
+        let shown = shared().lock().unwrap().shown;
+        let bar_changed = if bar_read_while(shown) && last_bar.map_or(true, |at| at.elapsed() >= BAR_EVERY) {
             last_bar = Some(Instant::now());
             refresh_hidden_bar().await
         } else {
@@ -543,13 +571,18 @@ async fn run_watch(app: AppHandle) {
         let _ = app.run_on_main_thread(move || {
             let _ = tx.send(tick(&handle, geometry_due));
         });
-        let interval = rx.await.unwrap_or(POLL_HIDDEN);
-        let _ = tokio::time::timeout(interval, wake().notified()).await;
+        match rx.await.unwrap_or(Some(POLL_HIDDEN)) {
+            Some(interval) => {
+                let _ = tokio::time::timeout(interval, wake().notified()).await;
+            }
+            None => wake().notified().await,
+        }
     }
 }
 
-/// One poll. Main thread only. Returns how long until the next.
-fn tick(app: &AppHandle, geometry_due: bool) -> Duration {
+/// One poll. Main thread only. Returns how long until the next; None waits
+/// for a wake ([`hidden_poll`]).
+fn tick(app: &AppHandle, geometry_due: bool) -> Option<Duration> {
     // Full-screen apps (Windows; macOS hides the window from their Space).
     if geometry_due || !shared().lock().unwrap().shown {
         let fullscreen = native::fullscreen_app_in_front();
@@ -561,18 +594,21 @@ fn tick(app: &AppHandle, geometry_due: bool) -> Duration {
             apply(app);
         }
     }
+    // Read before taking the pet's lock: never hold both.
+    let frontmost = crate::island::app_frontmost();
+    let hidden = hidden_poll(frontmost, shared().lock().unwrap().settings.show_when_frontmost);
     let Some(window) = app.get_webview_window(PET_WINDOW) else {
-        return POLL_HIDDEN;
+        return hidden;
     };
     let (strip, hits, capture, taking) = {
         let s = shared().lock().unwrap();
         if !s.shown {
-            return POLL_HIDDEN;
+            return hidden;
         }
         (s.strip, s.hits.clone(), s.capture, s.taking_clicks)
     };
     let Some(strip) = strip else {
-        return POLL_HIDDEN;
+        return hidden;
     };
     let occluded = !native::on_screen(&window);
     let point = app.cursor_position().ok().map(|p| local_point(&strip, p.x, p.y));
@@ -593,11 +629,7 @@ fn tick(app: &AppHandle, geometry_due: bool) -> Duration {
         let _ = app.emit_to(PET_WINDOW, PET_POINTER_EVENT, payload);
     }
     send_windows(app, &strip);
-    if near_hits(&hits, capture, point) {
-        POLL_NEAR
-    } else {
-        POLL_FAR
-    }
+    Some(if near_hits(&hits, capture, point) { POLL_NEAR } else { POLL_FAR })
 }
 
 // ── Feed ────────────────────────────────────────────────────────────────────
@@ -750,158 +782,7 @@ async fn with_question(app: &AppHandle, server: &ServerId, bubble: PetBubble) ->
     }
 }
 
-// ── Commands ────────────────────────────────────────────────────────────────
-
-/// The pet's settings and status, read when the page mounts.
-#[tauri::command]
-pub fn pet_state(window: WebviewWindow, listening: Option<bool>) -> Result<PetView, String> {
-    if window.label() != PET_WINDOW {
-        return Err("only the pet reads its state".into());
-    }
-    if listening == Some(true) {
-        shared().lock().unwrap().listening = true;
-    }
-    Ok(view())
-}
-
-/// Whether a `pet_fit` needs the pointer read at once instead of at the
-/// next poll: it is the first to name a clickable area, a drag started or
-/// ended, or the window moved. A walking pet reports its place about ten
-/// times a second; that alone waits for the poll (at most [`POLL_FAR`]
-/// away, [`POLL_NEAR`] with the pointer close).
-pub fn fit_needs_poll(first: bool, was_capture: bool, capture: bool, frame_moved: bool) -> bool {
-    first || was_capture != capture || frame_moved
-}
-
-/// The page's clickable areas (the pet and its bubbles) in area pixels,
-/// whether a drag is under way, and the frame (area pixels) the window
-/// should have now: the lane the pet needs, or the whole area while it is
-/// dragged. A new frame is applied at once and sent back as `pet-frame`.
-#[tauri::command]
-pub fn pet_fit(app: AppHandle, window: WebviewWindow, rects: Vec<HitRect>, capture: bool, frame: Option<HitRect>) {
-    if window.label() != PET_WINDOW {
-        return;
-    }
-    let next = {
-        let mut s = shared().lock().unwrap();
-        let (first, was_capture) = (s.hits.is_empty(), s.capture);
-        s.hits = rects.into_iter().filter(HitRect::is_valid).take(16).collect();
-        s.capture = capture;
-        let next = s.strip.filter(|_| frame.is_some()).map(|work| window_frame(frame.as_ref(), &work, capture));
-        let next = next.filter(|next| s.window.is_some_and(|now| now != *next)).inspect(|next| s.window = Some(*next));
-        (next, fit_needs_poll(first && !s.hits.is_empty(), was_capture, capture, next.is_some()))
-    };
-    let (next, poll) = next;
-    if let Some(next) = next {
-        let handle = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            if let Some(window) = handle.get_webview_window(PET_WINDOW) {
-                set_window_frame(&window, next);
-            }
-            emit_frame(&handle);
-        });
-    }
-    if poll {
-        wake().notify_one();
-    }
-}
-
-/// Open the session a bubble is about, in an app window on its server.
-#[tauri::command]
-pub fn pet_open(app: AppHandle, window: WebviewWindow, notification_id: String) {
-    if window.label() != PET_WINDOW {
-        return;
-    }
-    open_notification(&app, &notification_id);
-}
-
-fn open_notification(app: &AppHandle, notification_id: &str) {
-    // The routes are copied out first: the island's lock is never taken under the pet's.
-    let routes: Vec<Route> = shared().lock().unwrap().routes.iter().cloned().collect();
-    let Some(route) = bubble_route(&routes, notification_id, crate::island::session_server) else {
-        log::warn!("pet: no session for bubble {notification_id}");
-        return;
-    };
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        match crate::island::router::open_session(&app, route.server.clone(), &route.session_id, crate::island::router::OpenIn::Existing, true).await {
-            Ok(()) => {
-                crate::island::mark_session_read(&app, &route.session_id, None);
-                crate::island::seen_by_shell(&app, route.server, &route.session_id);
-            }
-            Err(e) => log::warn!("pet: could not open session: {e:#}"),
-        }
-    });
-}
-
-/// A session's question was answered (an [`id_key`]), here or elsewhere: the
-/// page drops its bubble.
-pub fn question_answered(app: &AppHandle, key: &str) {
-    if !is_enabled() {
-        return;
-    }
-    let _ = app.emit_to(PET_WINDOW, PET_QUESTION_ANSWERED_EVENT, serde_json::json!({ "sessionKey": key }));
-}
-
-/// The sessions the dismissed bubbles are about, once each. A question is
-/// not one of them: it still waits on the user, so "Later" must not read it away.
-fn dismissed_sessions(routes: &VecDeque<Route>, notification_ids: &[String]) -> Vec<String> {
-    let mut sessions: Vec<String> = Vec::new();
-    for id in notification_ids.iter().take(MAX_ROUTES) {
-        if let Some(route) = routes.iter().find(|r| &r.notification_id == id && r.kind != "input_needed") {
-            if !sessions.iter().any(|s| id_key(s) == id_key(&route.session_id)) {
-                sessions.push(route.session_id.clone());
-            }
-        }
-    }
-    sessions
-}
-
-/// The sessions the dismissed bubbles are about, once each, with their
-/// server: each was seen, so its server keeps it off the phone. A question
-/// put off with "Later" counts too: it was read, only not answered yet.
-fn seen_sessions(routes: &VecDeque<Route>, notification_ids: &[String]) -> Vec<(String, ServerId)> {
-    let mut sessions: Vec<(String, ServerId)> = Vec::new();
-    for id in notification_ids.iter().take(MAX_ROUTES) {
-        if let Some(route) = routes.iter().find(|r| &r.notification_id == id) {
-            if !sessions.iter().any(|(s, server)| id_key(s) == id_key(&route.session_id) && *server == route.server) {
-                sessions.push((route.session_id.clone(), route.server.clone()));
-            }
-        }
-    }
-    sessions
-}
-
-/// The user dismissed bubbles (×, or Clear Notifications): their sessions
-/// are read everywhere, as a dismiss on the island is.
-#[tauri::command]
-pub fn pet_dismiss(app: AppHandle, window: WebviewWindow, notification_ids: Vec<String>) {
-    if window.label() != PET_WINDOW {
-        return;
-    }
-    // Never hold the pet's lock while the island takes its own.
-    let (sessions, seen) = {
-        let s = shared().lock().unwrap();
-        (dismissed_sessions(&s.routes, &notification_ids), seen_sessions(&s.routes, &notification_ids))
-    };
-    for session_id in sessions {
-        crate::island::mark_session_read(&app, &session_id, None);
-    }
-    for (session_id, server) in seen {
-        crate::island::seen_by_shell(&app, server, &session_id);
-    }
-}
-
-/// A session was read somewhere (an [`id_key`]): the page drops its bubbles
-/// about it, except a question still waiting on the user.
-pub fn forget_session(app: &AppHandle, key: &str) {
-    if !is_enabled() {
-        return;
-    }
-    let _ = app.emit_to(PET_WINDOW, PET_SESSION_READ_EVENT, serde_json::json!({ "sessionKey": key }));
-}
-
-// ── Right-click menu ────────────────────────────────────────────────────────
+// ── Placement and settings commands ─────────────────────────────────────────
 
 /// The pet was dropped with its left edge at `x` and its feet at `y` (CSS
 /// pixels in the window). Dropped over another display, it moves there.

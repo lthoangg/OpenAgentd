@@ -233,6 +233,14 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     aside as `desktop-pet.json.unreadable` instead of silently turning the
     pet off. Two quick changes in Settings → Desktop pet keep the second
     even when the first fails late.
+  - Both do far less while nothing happens. In an idle hour the notch's
+    connection wakes 240 times instead of 3,600 and its pointer check
+    about 9,000 times instead of 22,500 (it slows down once the pointer
+    stays still and far away); the pet hidden behind OpenAgentd no longer
+    ticks every second or reads the Dock settings every 15 seconds. A
+    pointer moving near the pet or the notch no longer redraws them, a
+    hidden notch stops its spinner, and turning the pet off frees its
+    window.
 - **Desktop app polish** `[v3.5.0]` — in the desktop app, dragging across UI
   chrome no longer highlights it (chat, code, diffs and the terminal still
   select), buttons use the arrow cursor, links and images cannot be dragged

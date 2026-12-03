@@ -241,6 +241,14 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     pointer moving near the pet or the notch no longer redraws them, a
     hidden notch stops its spinner, and turning the pet off frees its
     window.
+  - The notch says how many finished sessions it has no room for
+    (**+N more finished**), and **Mark all read** clears them all, there,
+    on the pet and in every window, instead of the oldest dropping off
+    without a trace.
+  - A pet that went off screen comes back from its right-click menu:
+    **Bring It Home** puts it back at the bottom of the main display, and
+    **Show on Display** (with more than one display) moves it to the one
+    you pick.
 - **Desktop app polish** `[v3.5.0]` — in the desktop app, dragging across UI
   chrome no longer highlights it (chat, code, diffs and the terminal still
   select), buttons use the arrow cursor, links and images cannot be dragged

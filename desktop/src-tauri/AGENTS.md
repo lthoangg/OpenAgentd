@@ -106,7 +106,8 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   unread model, `stream.rs` the SSE follower and its supervisor (per-server
   wakes; reconnects on a changed key or a system wake), `clock.rs` its pure
   deadlines and retry counts, `router.rs` the session → window router,
-  `session_menu.rs` a row's open and right-click actions,
+  `session_menu.rs` a row's open and right-click actions and Mark all read,
+  `commands.rs` the island's other IPC commands and its settings,
   `geometry.rs` notch/canvas/pointer arithmetic, `native.rs` AppKit): the
   macOS notch island (`web/island.html`): follows the
   event stream of every server with a window open and every enabled saved
@@ -161,7 +162,8 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   `bubbles.rs` (whether it takes a notification, and what a bubble says),
   `commands.rs` (the page's state, hit areas, open and dismiss),
   `geometry.rs` (pure placement, frame and hit testing), `menu.rs` (the
-  right-click menu), and `native_{macos,windows,other}.rs` (the platform
+  right-click menu, with Bring It Home and Show on Display to recover a
+  stranded pet), and `native_{macos,windows,other}.rs` (the platform
   window calls, one chosen as `pet::native`). Tests: `src/tests/pet.rs`.
 - `src/usage.rs`: usage formatting and shared HTTP client.
 - `src/updater.rs`: update checks, download/install preconditions, and install.

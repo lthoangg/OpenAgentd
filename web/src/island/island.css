@@ -398,6 +398,35 @@ button:focus-visible {
   position: relative;
 }
 
+/* The list's foot: "+N more finished" and Mark all read. */
+.island-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px 2px;
+}
+
+.island-more {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.island-mark-read {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.island-mark-read[data-hover],
+.island-mark-read:hover {
+  color: var(--color-text);
+  background: var(--island-row-hover);
+}
+
 /* "Later": 28px, always there on a row that wants you, never hover-only. */
 .island-later {
   position: absolute;

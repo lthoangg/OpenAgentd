@@ -132,9 +132,13 @@ Menus):
 **Companions** (the notch island, the pet, OS notifications) read one Needs
 you feed and use one vocabulary: Needs you, Running, Done, Failed, Can't
 reach. The island's pill and list show a running session with the spinner,
-not the word Running. A question with a few choices is
-answered in place (island, pet, notification buttons); anything else says
-**Open to answer**. × means Later: the question stays until answered. Every
+not the word Running. The island and the pet only show a question: a click
+opens the session, where it is answered. Only an OS notification answers in
+place, and only a plain single-choice question with a few short options
+(its buttons); anything else says **Open to answer**. × means Later: the
+question stays until answered. Finished rows the island has no room for
+show as **+N more**, beside **Mark all read**; a stranded pet comes back
+from its right-click menu (**Bring It Home**, **Show on Display**). Every
 way of opening a session goes through one router, which focuses the window
 that already shows it. Opening or dismissing a notification on a companion
 (Later included) counts as seeing it, as looking at the session in a

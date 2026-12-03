@@ -588,23 +588,32 @@ fn a_goal_s_last_turn_says_what_became_of_the_goal() {
 fn unread_is_newest_first_and_skips_the_session_on_screen() {
     let mut unread = vec![session("old", SessionState::Done)];
     let finished = vec![session("a", SessionState::Done), session("seen", SessionState::Failed)];
-    assert!(merge_unread(&mut unread, finished, &[], Some(&id_key("seen"))));
+    assert!(merge_unread(&mut unread, finished, &[], Some(&id_key("seen")), &mut 0));
     let ids: Vec<&str> = unread.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["a", "old"]);
 
-    assert!(!merge_unread(&mut unread, vec![], &[], None), "nothing changed");
+    assert!(!merge_unread(&mut unread, vec![], &[], None, &mut 0), "nothing changed");
 }
 
 #[test]
 fn unread_drops_a_session_that_runs_again_and_keeps_the_newest_few() {
     let mut unread = vec![session("a", SessionState::Done)];
-    assert!(merge_unread(&mut unread, vec![], &[session("a", SessionState::Running)], None));
+    assert!(merge_unread(&mut unread, vec![], &[session("a", SessionState::Running)], None, &mut 0));
     assert!(unread.is_empty());
 
     let finished: Vec<IslandSession> = (0..MAX_UNREAD + 2).map(|i| session(&format!("s{i}"), SessionState::Done)).collect();
-    merge_unread(&mut unread, finished, &[], None);
+    let mut dropped = 0;
+    merge_unread(&mut unread, finished, &[], None, &mut dropped);
     assert_eq!(unread.len(), MAX_UNREAD);
     assert_eq!(unread[0].id, "s0");
+    // The seventh finished session used to vanish without a trace.
+    assert_eq!(dropped, 2, "what fell off the end is counted");
+}
+
+#[test]
+fn the_island_is_told_how_many_finished_rows_did_not_fit() {
+    let status = IslandStatus { more_unread: 3, ..IslandStatus::default() };
+    assert_eq!(serde_json::to_value(&status).unwrap()["moreUnread"], 3);
 }
 
 #[test]

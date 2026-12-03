@@ -55,6 +55,8 @@ const ENTER_DELAY_MS = 34
  */
 const EXIT_MS = DURATIONS_S.base * 1000
 const NO_HOVER = { inside: false, hit: null }
+const MARK_ALL_READ_COMMAND = 'island_mark_all_read'
+const MARK_ALL_READ_HIT = 'mark-all-read'
 /** A list opened by a click closes once the pointer has been away this long. */
 const PINNED_LEAVE_MS = 2500
 /** A failed first read of the shell's state is tried again this often, this many times. */
@@ -289,6 +291,7 @@ export function Island() {
   const allSessions = displayedStatus?.sessions ?? NO_SESSIONS
   const allUnread = displayedStatus?.unread ?? NO_SESSIONS
   const allServers = displayedStatus?.unreachable ?? NO_SERVERS
+  const moreUnread = displayedStatus?.moreUnread ?? 0
   // What is on show: rows put off for later stay away until something about
   // them changes.
   const sessions = useMemo(() => withoutLater(allSessions, later), [allSessions, later])
@@ -356,7 +359,7 @@ export function Island() {
   useLayoutEffect(() => {
     if (mode !== 'expanded' || !listRef.current) return
     setListHeight(listRef.current.scrollHeight)
-  }, [mode, sessions, unread, servers])
+  }, [mode, sessions, unread, servers, moreUnread])
 
   const sizeMode: IslandMode = open ? mode : 'hidden'
   const width = geometry ? islandWidth(sizeMode, geometry) : 0
@@ -444,6 +447,21 @@ export function Island() {
                   onLater={(item) => putOff(`server:${item.id}`, serverSignature(item))}
                 />
               ))}
+              {(unread.length > 1 || moreUnread > 0) && (
+                <li className="island-foot">
+                  {/* Finished rows past the few kept: they are not lost without a word. */}
+                  {moreUnread > 0 && <span className="island-more">+{moreUnread} more finished</span>}
+                  <button
+                    type="button"
+                    className="island-mark-read"
+                    data-hit={MARK_ALL_READ_HIT}
+                    data-hover={hit === MARK_ALL_READ_HIT ? '' : undefined}
+                    onClick={() => void invoke(MARK_ALL_READ_COMMAND).catch(() => {})}
+                  >
+                    Mark all read
+                  </button>
+                </li>
+              )}
             </ul>
           )}
         </div>

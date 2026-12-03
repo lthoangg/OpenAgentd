@@ -826,6 +826,21 @@ pub fn pet_drag_end(app: AppHandle, window: WebviewWindow, x: f64, y: f64) {
     emit_state(&app);
 }
 
+/// Put the pet at `position` (None: its default place), remember it, and
+/// place the window there. Main thread or not.
+fn place(app: &AppHandle, position: Option<PetPosition>) {
+    let settings = {
+        let mut s = shared().lock().unwrap();
+        s.settings.position = position;
+        s.settings.clone()
+    };
+    if let Err(e) = crate::config::save_pet_settings(app, &settings) {
+        log::warn!("pet: could not save its position: {e:#}");
+    }
+    refresh(app);
+    emit_state(app);
+}
+
 /// The pet settings, or None where there is no pet (Linux).
 #[tauri::command]
 pub fn pet_settings() -> Option<PetSettings> {

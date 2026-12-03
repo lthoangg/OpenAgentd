@@ -31,6 +31,10 @@ pub enum PetMenuAction<'a> {
     Clear,
     Movement(PetMovement),
     Character(PetCharacter),
+    /// Back to its default place: the primary display's bottom edge.
+    Home,
+    /// Onto the bottom edge of the display at this index ([`display_rows`]).
+    Display(usize),
 }
 
 fn movement_key(movement: PetMovement) -> &'static str {
@@ -54,13 +58,48 @@ pub fn menu_id(action: PetMenuAction) -> String {
         PetMenuAction::Clear => "pet:clear".to_string(),
         PetMenuAction::Movement(m) => format!("pet:movement:{}", movement_key(m)),
         PetMenuAction::Character(c) => format!("pet:character:{}", character_key(c)),
+        PetMenuAction::Home => "pet:home".to_string(),
+        PetMenuAction::Display(index) => format!("pet:display:{index}"),
     }
+}
+
+/// The displays to offer under "Show on Display" (none with only one): the
+/// index, a name (two of one model numbered), and whether the pet is there.
+pub fn display_rows(displays: &[DisplayInfo], saved: Option<&PetPosition>) -> Vec<(usize, String, bool)> {
+    if displays.len() < 2 {
+        return Vec::new();
+    }
+    let here = pick_display(displays, saved);
+    displays
+        .iter()
+        .enumerate()
+        .map(|(index, d)| {
+            let twins: Vec<usize> = displays.iter().enumerate().filter(|(_, o)| o.name == d.name).map(|(i, _)| i).collect();
+            let name = if d.name.trim().is_empty() { "Display".to_string() } else { d.name.clone() };
+            let label = match twins.iter().position(|&i| i == index) {
+                Some(n) if twins.len() > 1 => format!("{name} ({})", n + 1),
+                _ => name,
+            };
+            (index, label, here.is_some_and(|h| same_display(h, d)))
+        })
+        .collect()
+}
+
+/// Where "Show on Display" puts the pet: the middle of its bottom edge.
+pub fn position_on(display: &DisplayInfo) -> PetPosition {
+    PetPosition { display: display.name.clone(), x: 0.5, y: 1.0, at: Some((display.work.x, display.work.y)) }
 }
 
 pub fn parse_menu_id(id: &str) -> Option<PetMenuAction<'_>> {
     let rest = id.strip_prefix("pet:")?;
     if rest == "clear" {
         return Some(PetMenuAction::Clear);
+    }
+    if rest == "home" {
+        return Some(PetMenuAction::Home);
+    }
+    if let Some(index) = rest.strip_prefix("display:") {
+        return index.parse().ok().map(PetMenuAction::Display);
     }
     if let Some(notification_id) = rest.strip_prefix("open:").filter(|n| !n.is_empty()) {
         return Some(PetMenuAction::Open(notification_id));
@@ -122,6 +161,13 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) -> bool {
             let patch = PetSettingsPatch { character: Some(character), ..PetSettingsPatch::default() };
             if let Err(e) = update_settings(app, patch) {
                 log::warn!("pet: could not change character: {e:#}");
+            }
+        }
+        PetMenuAction::Home => place(app, None),
+        PetMenuAction::Display(index) => {
+            // The displays are read again: one may have gone since the menu opened.
+            if let Some(display) = displays(app).get(index) {
+                place(app, Some(position_on(display)));
             }
         }
     }
@@ -200,6 +246,17 @@ fn show_menu(app: &AppHandle, window: &WebviewWindow, x: f64, y: f64, questions:
         characters.append(&CheckMenuItem::with_id(app, menu_id(PetMenuAction::Character(choice)), label, true, choice == character, None::<&str>)?)?;
     }
     menu.append(&characters)?;
+    // A way back for a pet stranded by a display change.
+    let saved = shared().lock().unwrap().settings.position.clone();
+    let screens = display_rows(&displays(app), saved.as_ref());
+    if !screens.is_empty() {
+        let on = Submenu::with_id(app, "pet:displays", "Show on Display", true)?;
+        for (index, label, here) in screens {
+            on.append(&CheckMenuItem::with_id(app, menu_id(PetMenuAction::Display(index)), label, true, here, None::<&str>)?)?;
+        }
+        menu.append(&on)?;
+    }
+    menu.append(&MenuItem::with_id(app, menu_id(PetMenuAction::Home), "Bring It Home", true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, crate::menu::MENU_SETTINGS, "Desktop Pet Settings…", true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, MENU_TOGGLE_PET, "Hide Desktop Pet", true, None::<&str>)?)?;
     // Keep taking clicks while the menu tracks the pointer (AppKit runs a

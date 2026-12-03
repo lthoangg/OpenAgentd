@@ -1,4 +1,3 @@
-// size-ceiling: 1071 — still holds answering and the IPC commands: give the commands island/commands.rs
 //! Agent status island in the MacBook notch (macOS).
 //!
 //! A borderless black webview (`web/island.html`) sits over the notch, or
@@ -79,6 +78,7 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 mod clock;
+pub(crate) mod commands;
 pub(crate) mod feeds;
 pub(crate) mod router;
 pub(crate) mod session_menu;
@@ -256,6 +256,8 @@ pub struct IslandStatus {
     pub unread: Vec<IslandSession>,
     /// Servers that dropped off after being followed, or refuse the key.
     pub unreachable: Vec<UnreachableServer>,
+    /// Finished sessions past the ones in `unread`: "+N more".
+    pub more_unread: usize,
     /// Sessions ([`id_key`]s) that waited on the user when their server was
     /// last reached: it can't be now, so whether they still wait is unknown.
     /// For the pet, which keeps their questions meanwhile.
@@ -484,10 +486,16 @@ impl Shared {
         let (sessions, unread) = self.feeds.lists();
         let unreachable = self.feeds.unreachable();
         let held = self.feeds.held();
-        if self.status.sessions == sessions && self.status.unread == unread && self.status.unreachable == unreachable && self.status.held == held {
+        let more_unread = self.feeds.more_unread;
+        if self.status.sessions == sessions
+            && self.status.unread == unread
+            && self.status.unreachable == unreachable
+            && self.status.held == held
+            && self.status.more_unread == more_unread
+        {
             return None;
         }
-        self.status = IslandStatus { seq: self.status.seq + 1, sessions, unread, unreachable, held };
+        self.status = IslandStatus { seq: self.status.seq + 1, sessions, unread, unreachable, held, more_unread };
         Some(self.status.clone())
     }
 }
@@ -800,9 +808,13 @@ fn edit_feeds(app: &AppHandle, edit: impl FnOnce(&mut Feeds) -> bool) {
 /// Change the unread list, and tell the island if that changed it.
 fn edit_unread(app: &AppHandle, edit: impl FnOnce(&mut Vec<IslandSession>)) {
     edit_feeds(app, |feeds| {
-        let before = feeds.unread.clone();
+        let before = (feeds.unread.clone(), feeds.more_unread);
         edit(&mut feeds.unread);
-        feeds.unread != before
+        // Nothing left unread: nothing more either.
+        if feeds.unread.is_empty() {
+            feeds.more_unread = 0;
+        }
+        (feeds.unread.clone(), feeds.more_unread) != before
     });
 }
 
@@ -871,35 +883,6 @@ pub struct IslandView {
     settings: IslandSettings,
 }
 
-/// The island's current snapshot, notch geometry and settings, read when it
-/// mounts. Only the island may call it.
-#[tauri::command]
-pub fn island_state(app: AppHandle, window: WebviewWindow) -> Result<IslandView, String> {
-    if window.label() != ISLAND_WINDOW {
-        return Err("only the island reads its state".into());
-    }
-    // Sync commands run on the main thread, where AppKit may be read.
-    let _ = refresh_geometry(&app);
-    let s = shared().lock().unwrap();
-    Ok(IslandView { status: s.status.clone(), geometry: s.geometry, settings: s.settings })
-}
-
-/// The pill's size and sideways shift (its hit area for clicks and hover),
-/// and whether the island has anything to show.
-#[tauri::command]
-pub fn island_fit(app: AppHandle, window: WebviewWindow, width: f64, height: f64, visible: bool, shift: Option<f64>) {
-    if window.label() != ISLAND_WINDOW {
-        return;
-    }
-    {
-        let mut s = shared().lock().unwrap();
-        s.size = fit_size(width, height);
-        s.shift = shift.filter(|value| value.is_finite()).unwrap_or(0.0);
-        s.wants_visible = visible;
-    }
-    schedule_apply(&app);
-}
-
 async fn run_session_action(app: &AppHandle, session_id: &str, action: SessionAction) -> Result<()> {
     let session = action_session(&shared().lock().unwrap().status, session_id, action)?;
     let server = session.server_id.context("The session's server is no longer available.")?;
@@ -958,112 +941,9 @@ pub(crate) fn mark_answered(app: &AppHandle, session_id: &str) {
     crate::pet::commands::question_answered(app, &key);
 }
 
-/// A click on a server the island says it can't reach: try now, not at the
-/// next backoff.
-#[tauri::command]
-pub fn island_retry(window: WebviewWindow) {
-    if window.label() == ISLAND_WINDOW {
-        retry_now();
-    }
-}
-
-/// A click on a server that refused the saved access key. Trying again
-/// would be refused again, so the app shows Settings → Server, where the
-/// key is fixed; saving it there wakes the feed (`servers_changed`).
-#[tauri::command]
-pub fn island_fix_key(window: WebviewWindow) {
-    if window.label() == ISLAND_WINDOW {
-        crate::window::emit_frontend_command(window.app_handle(), "settings_connection");
-    }
-}
-
-/// An app window read a session (its sidebar cleared the unread mark): the
-/// island, the pet and the other windows clear it too.
-#[tauri::command]
-pub fn session_read(app: AppHandle, window: WebviewWindow, session_id: String) {
-    if crate::window::is_overlay_window(window.label()) || session_id.is_empty() {
-        return;
-    }
-    mark_session_read(&app, &session_id, Some(window.label()));
-}
-
-/// An app window reports the session it shows (None: none). Showing it in
-/// the focused window reads it.
-#[tauri::command]
-pub fn island_viewing(app: AppHandle, window: WebviewWindow, session_id: Option<String>) {
-    let label = window.label().to_string();
-    if crate::window::is_overlay_window(&label) {
-        return;
-    }
-    crate::window_session::note_session(&label, session_id.as_deref());
-    let key = session_id.as_deref().map(id_key);
-    {
-        let mut s = shared().lock().unwrap();
-        match &key {
-            Some(key) => s.viewing.insert(label, key.clone()),
-            None => s.viewing.remove(&label),
-        };
-    }
-    if let Some(key) = key.filter(|_| window.is_focused().unwrap_or(false)) {
-        mark_session_read(&app, &key, Some(window.label()));
-    }
-}
-
 /// A closed window shows nothing; its label may be reused by a new one.
 pub fn forget_window(label: &str) {
     shared().lock().unwrap().viewing.remove(label);
-}
-
-/// The island settings, or None where there is no island (off macOS).
-#[tauri::command]
-pub fn island_settings() -> Option<IslandSettings> {
-    cfg!(target_os = "macos").then(|| shared().lock().unwrap().settings)
-}
-
-/// Each followed server's background connection state, by base URL (the
-/// builtin by [`crate::servers::BUNDLED_KEY`]), for Settings → Connection.
-/// A saved server that is not followed has no entry.
-#[tauri::command]
-pub fn app_server_watch_states() -> HashMap<String, WatchState> {
-    shared()
-        .lock()
-        .unwrap()
-        .feeds
-        .watch_states()
-        .into_iter()
-        .map(|(server, watch)| (server.key().to_string(), watch))
-        .collect()
-}
-
-/// Change some island settings and remember them; returns all of them.
-#[tauri::command]
-pub fn island_update_settings(app: AppHandle, patch: IslandSettingsPatch) -> Result<IslandSettings, String> {
-    if !cfg!(target_os = "macos") {
-        return Err("The notch status is only available on macOS.".into());
-    }
-    let current = shared().lock().unwrap().settings;
-    let next = current.with(patch);
-    crate::config::save_island_settings(&app, &next).map_err(|e| format!("{e:#}"))?;
-    shared().lock().unwrap().settings = next;
-    if next.enabled != current.enabled {
-        wake_feed();
-    }
-    if !next.show_finished {
-        edit_unread(&app, Vec::clear);
-    }
-    log::info!("island: settings={next:?}");
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        #[cfg(target_os = "macos")]
-        if next.enabled {
-            if let Err(e) = ensure_island(&handle) {
-                log::warn!("island: build failed: {e:#}");
-            }
-        }
-        apply(&handle);
-    });
-    let _ = app.emit(ISLAND_SETTINGS_EVENT, next);
-    Ok(next)
 }
 
 #[cfg(test)]

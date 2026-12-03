@@ -161,6 +161,7 @@ fn the_pose_counts_running_and_waiting_sessions() {
         unread: vec![session("d", SessionState::Done)],
         unreachable: Vec::new(),
         held: Vec::new(),
+        more_unread: 0,
     };
     let pet = pet_status(&status);
     assert_eq!((pet.running, pet.needs_input), (2, 1));
@@ -664,9 +665,13 @@ fn menu_ids_round_trip_and_ignore_other_items() {
         PetMenuAction::Character(PetCharacter::Cat),
         PetMenuAction::Character(PetCharacter::Duck),
         PetMenuAction::Character(PetCharacter::Crab),
+        PetMenuAction::Home,
+        PetMenuAction::Display(0),
+        PetMenuAction::Display(3),
     ] {
         assert_eq!(parse_menu_id(&menu_id(action)), Some(action));
     }
+    assert_eq!(parse_menu_id("pet:display:x"), None);
     assert_eq!(parse_menu_id("pet:open:a:b"), Some(PetMenuAction::Open("a:b")), "ids may hold colons");
     for other in ["pet:open:", "pet:movement:fast", "pet:movement", "pet:character:dog", "pet:character", "show", "toggle_pet", "island:open:s1", ""] {
         assert_eq!(parse_menu_id(other), None, "{other}");
@@ -741,4 +746,30 @@ fn an_idle_hour_hidden_in_front_wakes_the_pet_far_less() {
     println!("  watch ticks           {ticks_before:>6}  {ticks_after:>5}");
     println!("  Dock settings reads   {bar_reads_before:>6}  {bar_reads_after:>5}");
     assert_eq!((ticks_after, bar_reads_after), (0, 0));
+}
+
+// A pet stranded off screen after a display change could only be brought
+// back from Settings; the menu now offers each display, two of one model
+// told apart by a number.
+#[test]
+fn the_menu_names_each_display_and_ticks_the_pets() {
+    let display = |name: &str, x: i32| DisplayInfo { name: name.into(), work: Area { x, y: 0, width: 100, height: 100, scale: 1.0 }, bottom: 100 };
+    let list = [display("Built-in Retina Display", 0), display("DELL U2723QE", 100), display("DELL U2723QE", 200)];
+    let on = PetPosition { display: "DELL U2723QE".into(), x: 0.5, y: 1.0, at: Some((200, 0)) };
+    assert_eq!(
+        display_rows(&list, Some(&on)),
+        [
+            (0, "Built-in Retina Display".to_string(), false),
+            (1, "DELL U2723QE (1)".to_string(), false),
+            (2, "DELL U2723QE (2)".to_string(), true),
+        ]
+    );
+    assert!(display_rows(&list, None)[0].2, "no saved place: the primary display");
+    assert!(display_rows(&list[..1], None).is_empty(), "one display: nothing to choose");
+}
+
+#[test]
+fn showing_on_a_display_puts_the_pet_on_its_bottom_edge_there() {
+    let lg = DisplayInfo { name: "LG".into(), work: Area { x: -1920, y: 0, width: 1920, height: 1080, scale: 1.0 }, bottom: 1080 };
+    assert_eq!(position_on(&lg), PetPosition { display: "LG".into(), x: 0.5, y: 1.0, at: Some((-1920, 0)) });
 }

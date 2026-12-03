@@ -61,11 +61,14 @@ fn next_finish() -> u64 {
 /// Add `finished` to the unread list (newest first), except the session on
 /// screen (`viewed`, an [`id_key`]), and drop sessions that run again.
 /// True when the list changed.
+/// Rows past [`MAX_UNREAD`] fall off the end; `dropped` counts them, so the
+/// island can say "+N more" rather than lose them without a trace.
 pub fn merge_unread(
     unread: &mut Vec<IslandSession>,
     finished: Vec<IslandSession>,
     next: &[IslandSession],
     viewed: Option<&str>,
+    dropped: &mut usize,
 ) -> bool {
     let before = unread.clone();
     unread.retain(|u| !next.iter().any(|n| n.id == u.id));
@@ -76,6 +79,7 @@ pub fn merge_unread(
         unread.retain(|u| u.id != session.id);
         unread.insert(0, session);
     }
+    *dropped += unread.len().saturating_sub(MAX_UNREAD);
     unread.truncate(MAX_UNREAD);
     *unread != before
 }
@@ -136,6 +140,9 @@ pub struct Feeds {
     pub(super) servers: BTreeMap<ServerId, ServerFeed>,
     /// Finished sessions not opened yet, from any server, newest first.
     pub(super) unread: Vec<IslandSession>,
+    /// Finished sessions that fell off the end of `unread` since it was last
+    /// empty: the island says "+N more".
+    pub(super) more_unread: usize,
 }
 
 impl Feeds {
@@ -240,7 +247,7 @@ impl Feeds {
         let watch_changed = std::mem::replace(&mut feed.watch, WatchState::Connected) != WatchState::Connected;
         feed.ever_connected = true;
         feed.failures = 0;
-        let unread_changed = merge_unread(&mut self.unread, finished, &next, viewed);
+        let unread_changed = merge_unread(&mut self.unread, finished, &next, viewed, &mut self.more_unread);
         feed.baseline = next.clone();
         feed.sessions = next;
         sessions_changed || unread_changed || watch_changed
@@ -272,7 +279,7 @@ impl Feeds {
             .filter(|s| !listed(s))
             .map(|s| IslandSession { server_id: Some(server.clone()), ..s })
             .collect();
-        !late.is_empty() && merge_unread(&mut self.unread, late, next, viewed)
+        !late.is_empty() && merge_unread(&mut self.unread, late, next, viewed, &mut self.more_unread)
     }
 
     /// Empty `server`'s active list without reporting a finish: stale

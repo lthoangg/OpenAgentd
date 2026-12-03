@@ -351,6 +351,27 @@ describe('Island', () => {
     expect(asked()).toEqual(['island_context_menu'])
   })
 
+  // A seventh finished session fell off the list without a trace, and
+  // finished rows could only be read one at a time.
+  it('says how many finished sessions did not fit, and marks them all read at once', async () => {
+    await mount()
+    push({ ...status(2, [], [done('a', 'Docs'), done('b', 'Tests')]), moreUnread: 3 })
+    openList()
+    expect(within(list()).getByText('+3 more finished')).toBeInTheDocument()
+    fireEvent.click(within(list()).getByRole('button', { name: 'Mark all read' }))
+    expect(calls).toContainEqual(['island_mark_all_read', undefined])
+    // Reading opens nothing.
+    expect(opened()).toEqual([])
+  })
+
+  it('offers no Mark all read for a single finished row', async () => {
+    await mount()
+    push(status(2, [], [done('a', 'Docs')]))
+    openList()
+    expect(within(list()).queryByRole('button', { name: 'Mark all read' })).toBeNull()
+    expect(within(list()).queryByText(/more finished/)).toBeNull()
+  })
+
   it('keeps a finished session up until it is read, then shrinks away', async () => {
     await mount()
     push(status(2, [running('a', 'Refactor auth')]))

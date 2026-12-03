@@ -127,7 +127,7 @@ fn something_loads_pages() -> bool {
     global().page_loader_present() || appv3_core::auth::is_desktop_session()
 }
 
-async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'static str>, connect_wait: Duration) -> ToolResult {
+async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'static str>, orientation: Option<&'static str>, connect_wait: Duration) -> ToolResult {
     if let Target::Url(u) = &target {
         if let Some((site, url)) = site_of(u) {
             let backend = Backend::Site(site.clone());
@@ -166,6 +166,9 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     if let Some(d) = device {
         wanted["device"] = json!(d);
     }
+    if let Some(o) = orientation {
+        wanted["orientation"] = json!(o);
+    }
     let info = global().ensure(ws, backend, None).await.map_err(ToolError::exec)?;
     let entry = global().get(&info.id);
     if let Some(e) = &entry {
@@ -176,8 +179,9 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     crate::broadcaster::publish(AGENT_PAGES_EVENT, json!({"workspace": ws, "preview_id": info.id}));
     let errors = entry.map(|e| e.console_error_count()).unwrap_or(0);
     let size = device.map(|d| {
-        let (w, h) = device_size(d);
-        format!(" at {d} size ({w}×{h})")
+        let (w, h) = device_size(d, orientation);
+        let way = orientation.map(|o| format!(", {o}")).unwrap_or_default();
+        format!(" at {d} size{way} ({w}×{h})")
     });
     let text = format!(
         "Opening {shown}{} in the user's Browser tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call browser with action 'logs' after it loads.",
@@ -185,7 +189,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
         info.origin
     );
     let Some(entry) = global().get(&info.id).filter(|_| something_loads_pages()) else { return Ok(ToolOutput::text(text)) };
-    let view = page_view(&entry, None, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d).0), connect_wait).await;
+    let view = page_view(&entry, None, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d, orientation).0), connect_wait).await;
     Ok(ToolOutput::text(with_view(text, &entry, view, "The page has not loaded yet; take a snapshot to read it.")))
 }
 
@@ -254,6 +258,7 @@ impl Tool for BrowserTool {
             "url": {"type": "string", "default": null, "description": "Local dev server URL (localhost, 127.0.0.1, ::1) or a public http(s) URL. For other actions, picks the open page; defaults to the one you used last."},
             "path": {"type": "string", "default": null, "description": "Workspace-relative HTML file to open instead of a URL (or, for page actions, logs and close, to pick that file's page)."},
             "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size for a local page or file."},
+            "orientation": {"type": "string", "enum": ["portrait", "landscape"], "default": null, "description": "[open, with device] Lay the device out tall or wide (default: its own way up)."},
             "level": {"type": "string", "enum": ["error", "all"], "default": "all", "description": "[logs] 'error' returns only errors."},
             "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[logs] Most entries to return per page."},
             "clear": {"type": "boolean", "default": false, "description": "[logs] Clear the console after reading, so the next call shows only new entries."}
@@ -290,9 +295,9 @@ pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Durat
     }
     let ws = workspace(ctx)?;
     match parsed {
-        Args::Open { target, device } => {
+        Args::Open { target, device, orientation } => {
             let _opening = Opening::start(&ws);
-            open(ctx, &ws, target, device, connect_wait).await
+            open(ctx, &ws, target, device, orientation, connect_wait).await
         }
         Args::Logs { target, errors_only, limit, clear } => logs(ctx, &ws, target, errors_only, limit, clear).await,
         Args::Page { target, command, timeout } => page(ctx, &ws, target, command, timeout, connect_wait).await,

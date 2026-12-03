@@ -2,13 +2,16 @@
 
 The `browser` tool answers `open` with the loaded page's snapshot, and
 click, fill, press and navigate with the page afterwards. `open` takes
-`device` (phone, tablet, desktop). `handoff` asks the user to do a step only
+`device` (phone, tablet, desktop) and `orientation` (portrait, landscape).
+`handoff` asks the user to do a step only
 they can do (a password, 2FA, CAPTCHA, payment) and pauses the turn.
 
 ## Sub-features
 
 - `open` with `device: "phone"` reads the page at 390×844; the Browser tab
   shows the Mobile size.
+- `open` with `device: "phone", orientation: "landscape"` reads the page at
+  844×390; the Browser tab shows Mobile with Rotate pressed.
 - `fill` and `click` answer with the page as it is afterwards.
 - `handoff` shows a card (Done, Can't do it, Open Browser tab) and a banner
   in the page with the field highlighted; Done resumes the agent.

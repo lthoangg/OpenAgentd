@@ -23,11 +23,18 @@ export function agentPageSrc(search: string): string | null {
 /** Same sandbox as the Browser tab: the page's own origin, no top navigation. */
 export const AGENT_PAGE_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
 
-/** The size the agent asked the page to be laid out at (`?device=`), or null to fill the window. */
+/**
+ * The size the agent asked the page to be laid out at (`?device=`), made
+ * tall or wide by `?orientation=` (portrait, landscape), or null to fill the window.
+ */
 export function agentPageSize(search: string): { width: number; height: number } | null {
-  const device = new URLSearchParams(search).get('device')
-  if (device === 'phone') return { width: 390, height: 844 }
-  if (device === 'tablet') return { width: 768, height: 1024 }
-  if (device === 'desktop') return { width: 1440, height: 900 }
-  return null
+  const params = new URLSearchParams(search)
+  const device = params.get('device')
+  const size = device === 'phone' ? { width: 390, height: 844 } : device === 'tablet' ? { width: 768, height: 1024 } : device === 'desktop' ? { width: 1440, height: 900 } : null
+  if (!size) return null
+  const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)]
+  const orientation = params.get('orientation')
+  if (orientation === 'portrait') return { width: short, height: long }
+  if (orientation === 'landscape') return { width: long, height: short }
+  return size
 }

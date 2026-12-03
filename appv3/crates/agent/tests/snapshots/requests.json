@@ -746,6 +746,15 @@
                 "default": null,
                 "description": "[open] Screen size for a local page or file."
               },
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "portrait",
+                  "landscape"
+                ],
+                "default": null,
+                "description": "[open, with device] Lay the device out tall or wide (default: its own way up)."
+              },
               "level": {
                 "type": "string",
                 "enum": [
@@ -1990,6 +1999,15 @@
                 ],
                 "default": null,
                 "description": "[open] Screen size for a local page or file."
+              },
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "portrait",
+                  "landscape"
+                ],
+                "default": null,
+                "description": "[open, with device] Lay the device out tall or wide (default: its own way up)."
               },
               "level": {
                 "type": "string",

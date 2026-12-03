@@ -25,9 +25,11 @@ import { MOBILE_QUERY } from '@/hooks/use-mobile'
 
 /** A screen size the agent asks a page to be laid out at (`browser` open's `device`). */
 export type AgentDevice = 'phone' | 'tablet' | 'desktop'
+/** Which way up the agent asks for its `device` (`browser` open's `orientation`); none: the device's own. */
+export type AgentOrientation = 'portrait' | 'landscape'
 
 /** What a preview tab shows: a local dev server URL or a workspace file, at the agent's `device` size when it asked for one. */
-export type PreviewTarget = ({ kind: 'url'; url: string } | { kind: 'file'; path: string }) & { device?: AgentDevice }
+export type PreviewTarget = ({ kind: 'url'; url: string } | { kind: 'file'; path: string }) & { device?: AgentDevice; orientation?: AgentOrientation }
 
 export interface PreviewInfo {
   id: string

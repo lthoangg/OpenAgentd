@@ -123,7 +123,12 @@ MCP.
   page in one call instead of two. `open` takes `device` (`phone`,
   `tablet`, `desktop`): the Browser tab switches to that size, and the
   hidden copy the agent drives is laid out at it (local pages and workspace
-  files; a site keeps the tab's size). For a step only you can do, such as
+  files; a site keeps the tab's size).
+  Since `[v3.67.0]`, `open` also takes `orientation` (`portrait`,
+  `landscape`) with a `device`: the Browser tab turns the device with
+  **Rotate** to match, and the agent reads the page at that size (a phone in
+  landscape is 844×390).
+  For a step only you can do, such as
   typing your password, a 2FA code or a CAPTCHA, paying, or a choice that
   is yours, the agent hands the page over: the page shows what is asked and
   highlights the field, and a card in the chat (with **Open Browser tab**)

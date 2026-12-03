@@ -127,12 +127,16 @@ pub fn navigation_allowed(url: &tauri::Url) -> bool {
 }
 
 /// The host page's address for a copy that frames `src`, at the screen size
-/// the agent asked for (`device`: phone, tablet or desktop), if any.
-fn host_path(src: &str, device: Option<&str>) -> String {
+/// the agent asked for (`device`: phone, tablet or desktop), if any, made
+/// tall or wide by `orientation` (portrait or landscape; only with a device).
+fn host_path(src: &str, device: Option<&str>, orientation: Option<&str>) -> String {
     let mut query = url::form_urlencoded::Serializer::new(String::new());
     query.append_pair("src", src);
     if let Some(d) = device.filter(|d| matches!(*d, "phone" | "tablet" | "desktop")) {
         query.append_pair("device", d);
+        if let Some(o) = orientation.filter(|o| matches!(*o, "portrait" | "landscape")) {
+            query.append_pair("orientation", o);
+        }
     }
     let query: String = query.finish();
     format!("{HOST_PAGE}?{query}")
@@ -213,7 +217,7 @@ async fn sync(app: &AppHandle, client: &reqwest::Client) {
         let Some(target) = row.agent_page.as_ref() else { continue };
         match open(client, base, token.as_deref(), &row.workspace, target).await {
             Ok(src) => {
-                next.insert(row.id.clone(), host_path(&src, target["device"].as_str()));
+                next.insert(row.id.clone(), host_path(&src, target["device"].as_str(), target["orientation"].as_str()));
             }
             Err(e) => log::warn!("agent pages: could not open {}: {e:#}", row.id),
         }
@@ -412,9 +416,12 @@ mod tests {
 
     #[test]
     fn the_host_page_gets_the_address_encoded() {
-        assert_eq!(host_path("http://127.0.0.1:5/a?b=c&d", None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2Fa%3Fb%3Dc%26d");
-        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone");
-        assert_eq!(host_path("http://127.0.0.1:5/", Some("watch")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F");
+        assert_eq!(host_path("http://127.0.0.1:5/a?b=c&d", None, None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2Fa%3Fb%3Dc%26d");
+        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone"), None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone");
+        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone"), Some("landscape")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone&orientation=landscape");
+        assert_eq!(host_path("http://127.0.0.1:5/", Some("phone"), Some("sideways")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F&device=phone");
+        assert_eq!(host_path("http://127.0.0.1:5/", None, Some("landscape")), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F");
+        assert_eq!(host_path("http://127.0.0.1:5/", Some("watch"), None), "agent-page.html?src=http%3A%2F%2F127.0.0.1%3A5%2F");
     }
 
     #[test]

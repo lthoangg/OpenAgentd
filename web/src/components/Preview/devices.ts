@@ -26,6 +26,17 @@ export function agentDevicePreset(device: string | undefined): DevicePreset | nu
   return null
 }
 
+/**
+ * Whether the agent's `device` is turned (the tab's Rotate) to be the
+ * `orientation` it asked for: wider than tall for `landscape`, taller for
+ * `portrait`. A device already that way up, or no orientation, stays as it is.
+ */
+export function agentRotated(device: string | undefined, orientation: string | undefined): boolean {
+  const preset = agentDevicePreset(device)
+  if (!preset?.width || !preset.height || (orientation !== 'portrait' && orientation !== 'landscape')) return false
+  return (orientation === 'landscape') !== (preset.width > preset.height)
+}
+
 /** The frame size for ``preset``, swapped when ``rotated``. */
 export function frameSize(preset: DevicePreset, rotated: boolean): { width: number; height: number } | null {
   if (preset.width === null || preset.height === null) return null

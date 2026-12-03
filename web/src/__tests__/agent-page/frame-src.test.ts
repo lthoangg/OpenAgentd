@@ -10,6 +10,13 @@ describe('agentPageSize', () => {
     expect(agentPageSize(q('http://127.0.0.1:5/'))).toBeNull()
     expect(agentPageSize('?device=watch')).toBeNull()
   })
+
+  test('makes the device tall or wide by the orientation asked for', () => {
+    expect(agentPageSize('?device=phone&orientation=landscape')).toEqual({ width: 844, height: 390 })
+    expect(agentPageSize('?device=desktop&orientation=portrait')).toEqual({ width: 900, height: 1440 })
+    expect(agentPageSize('?device=desktop&orientation=landscape')).toEqual({ width: 1440, height: 900 })
+    expect(agentPageSize('?device=tablet&orientation=sideways')).toEqual({ width: 768, height: 1024 })
+  })
 })
 
 describe('agentPageSrc', () => {

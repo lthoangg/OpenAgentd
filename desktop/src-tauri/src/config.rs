@@ -233,20 +233,20 @@ pub fn save_island_settings(app: &AppHandle, settings: &crate::island::IslandSet
 
 /// The desktop pet's settings (`desktop-pet.json`). A missing or unreadable
 /// file, or a missing key, takes the default (the pet off).
-fn pet_settings_from(bytes: Option<&[u8]>) -> crate::pet::PetSettings {
+fn pet_settings_from(bytes: Option<&[u8]>) -> crate::pet::settings::PetSettings {
     bytes
         .and_then(|b| serde_json::from_slice(b).ok())
         .unwrap_or_default()
 }
 
-pub fn load_pet_settings(app: &AppHandle) -> crate::pet::PetSettings {
+pub fn load_pet_settings(app: &AppHandle) -> crate::pet::settings::PetSettings {
     let bytes = app_config_file(app, "desktop-pet.json")
         .ok()
         .and_then(|path| std::fs::read(path).ok());
     pet_settings_from(bytes.as_deref())
 }
 
-pub fn save_pet_settings(app: &AppHandle, settings: &crate::pet::PetSettings) -> Result<()> {
+pub fn save_pet_settings(app: &AppHandle, settings: &crate::pet::settings::PetSettings) -> Result<()> {
     let path = app_config_file(app, "desktop-pet.json")?;
     let bytes = serde_json::to_vec_pretty(settings).context("serialize pet settings")?;
     std::fs::write(&path, bytes).with_context(|| format!("write {}", path.display()))
@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn pet_settings_survive_a_round_trip_and_default_per_key() {
-        use crate::pet::{PetColour, PetPosition, PetSettings};
+        use crate::pet::settings::{PetColour, PetPosition, PetSettings};
         let defaults = PetSettings::default();
         assert_eq!(pet_settings_from(None), defaults);
         assert_eq!(pet_settings_from(Some(b"not json")), defaults);

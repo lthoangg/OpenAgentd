@@ -42,7 +42,7 @@ desktop/src-tauri/
   src/sidecar.rs      sidecar spawn, port detection, token handshake, log files
   src/window.rs       window builders and init scripts (frontend token, backend URL)
   src/servers.rs      which server each window is on; used by notch, tray "Auto", new windows, notifications
-  src/island.rs       macOS notch island: one event-stream task per followed server
+  src/island.rs       macOS notch island: one event-stream task per followed server (state in island/feeds.rs, SSE follower in island/stream.rs, geometry.rs, native.rs)
   src/updater.rs      update check, install, restart
   src/menu.rs  tray_popup.rs  usage.rs  watchdog.rs  commands.rs  config.rs
   tauri.conf.json              production config (updater endpoint, CSP, bundles)

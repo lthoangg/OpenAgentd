@@ -4,14 +4,18 @@
  */
 import { describe, expect, it } from 'bun:test'
 import {
+  JUMP_CROUCH_MS,
+  JUMP_LOOK_MS,
+  petPose,
+  type PoseInput,
+} from '@/pet/state'
+import {
   CLIMB_CHANCE,
   FALL_MAX_SPEED,
   GRAVITY,
   JUMP_DOWN_CHANCE,
   JUMP_CLEAR,
-  JUMP_CROUCH_MS,
   JUMP_HOP,
-  JUMP_LOOK_MS,
   JUMP_MAX_MS,
   JUMP_MIN_MS,
   JUMP_STEPS,
@@ -25,10 +29,8 @@ import {
   jumpPath,
   jumpReach,
   liftsAllowed,
-  petPose,
   type LiftContext,
-  type PoseInput,
-} from '@/pet/state'
+} from '@/pet/motion'
 
 describe('petPose while changing height', () => {
   const base: PoseInput = {

@@ -102,7 +102,10 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   server are left alone.
 - `src/menu.rs`: tray/menu construction, polling, and event routing. Usage
   snapshots, errors and alert dedup are kept per server (`usage::UsageCache`).
-- `src/island.rs`: the macOS notch island (`web/island.html`): follows the
+- `src/island.rs` (+ `src/island/`: `feeds.rs` the multi-server state and
+  unread model, `stream.rs` the SSE follower and its supervisor,
+  `geometry.rs` notch/canvas/pointer arithmetic, `native.rs` AppKit): the
+  macOS notch island (`web/island.html`): follows the
   event stream of every server with a window open and every enabled saved
   server (one task per server, started and stopped by a 2 s supervisor,
   woken by `servers_changed` when the saved list changes), refetches each one's
@@ -149,6 +152,10 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   (`capabilities/pet.json`) and never gets the backend token.
   A question stays with the pet until it is answered ("Later" folds it behind
   the badge); the right-click menu lists questions first.
+  Split in `src/pet/`: `settings.rs` (saved choices and their patch),
+  `geometry.rs` (pure placement, frame and hit testing), `menu.rs` (the
+  right-click menu), and `native_{macos,windows,other}.rs` (the platform
+  window calls, one chosen as `pet::native`). Tests: `src/tests/pet.rs`.
 - `src/usage.rs`: usage formatting and shared HTTP client.
 - `src/updater.rs`: update checks, download/install preconditions, and install.
 - `src/diagnostics.rs`: Help → Export Diagnostics: copies the desktop and

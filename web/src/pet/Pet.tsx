@@ -1,94 +1,67 @@
-// size-ceiling: 1442 — split Sprite and the bubble from Pet
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
-import { Check, CircleAlert, MessageCircleQuestion, X } from 'lucide-react'
 
-import { poseFrames, spriteRects, SPRITE_COLUMNS, SPRITE_ROWS } from './sprites'
+import { Bubble } from './Bubble'
+import { Sprite } from './Sprite'
 import {
-  BUBBLE_ROOM,
-  BUBBLE_WIDTH,
   BUBBLE_FADE_MS,
-  CHARACTER_TRAITS,
-  DUST_MS,
   EMPTY_BUBBLES,
-  FOLD_MS,
-  FRAME_SETTLE_MS,
-  FRAME_SHRINK_AFTER_MS,
-  FRAME_WAIT_MS,
-  JUMP_CROUCH_MS,
-  JUMP_LOOK_MS,
-  JUMP_STEPS,
-  LAND_MS,
-  PANT_MS,
-  PET_HEIGHT,
-  PET_WIDTH,
-  POUNCE_AFTER_MS,
-  SIZE_SCALE,
-  WALK_SPEED,
-  ZOOM_DASHES,
-  ZOOM_SPEED,
   badgeCount,
   badgeLabel,
   bubbleBelow,
   bubbleLeft,
   bubbleReducer,
-  chooseLift,
+  reportOnDismiss,
+  visibleBubble,
+} from './bubbles'
+import { FIT_EVERY_MS, fitEveryMs, type PetFrameView } from './frame'
+import { useReducedMotion, useShellEvent } from './hooks'
+import { liftPose, type JumpPhase, type Lift } from './lift'
+import {
+  PANT_MS,
+  POUNCE_AFTER_MS,
+  WALK_SPEED,
+  ZOOM_DASHES,
+  ZOOM_SPEED,
   clampX,
   clampY,
   dashTarget,
   dropFalls,
-  FIT_EVERY_MS,
-  fallCapped,
-  fallMs,
-  fallTarget,
-  fitEveryMs,
-  followLedge,
-  frameCovers,
-  growFrame,
   isThrow,
-  jumpMs,
-  jumpPath,
-  jumpReach,
-  liftsAllowed,
-  neededFrame,
-  originMoves,
-  reportOnDismiss,
   ledges,
   nextTarget,
-  petPose,
-  reactionFor,
   sitPause,
-  shrinkable,
   startX,
   startY,
-  throwPath,
   throwVelocity,
   throwsAllowed,
-  toArea,
-  visibleBubble,
   withinPounce,
   zoomDelay,
   zoomsWhenDone,
-  type Box,
-  type BubbleTone,
-  type PetBubble,
-  type PetCharacter,
-  type PetColour,
-  type PetFrameView,
-  type PetMovement,
-  type PetPose,
-  type PetReaction,
-  type PetView,
   type OtherWindow,
   type Perch,
   type PointerSample,
-  type Velocity,
+} from './motion'
+import {
+  CHARACTER_TRAITS,
+  FOLD_MS,
+  PET_HEIGHT,
+  PET_WIDTH,
+  SIZE_SCALE,
+  petPose,
+  reactionFor,
+  type Box,
+  type PetBubble,
+  type PetCharacter,
+  type PetMovement,
+  type PetReaction,
+  type PetView,
   type ZoomPhase,
 } from './state'
+import { useFrameFit } from './useFrameFit'
+import { useMoves } from './useMoves'
 
 const STATE_COMMAND = 'pet_state'
-const FIT_COMMAND = 'pet_fit'
 const OPEN_COMMAND = 'pet_open'
 const DISMISS_COMMAND = 'pet_dismiss'
 const DRAG_END_COMMAND = 'pet_drag_end'
@@ -125,103 +98,6 @@ type PointerAt = { x: number; y: number } | null
 /** The laptop being folded before a walk, or opened after one. */
 type Fold = 'folding' | 'unfolding'
 
-/**
- * A fall or a throw under way. `ms` and `ease` are how the pet's move to
- * its new place goes in a fall (CSS does the moving: one transition on the
- * pet, no per-frame work in the page); a throw's flight (`fly`) is one Web
- * Animation along its path, with no transition.
- */
-type Lift = { ms: number; ease: string; phase: 'fall' | 'fly' | 'land' }
-
-/** The pose of a fall or a throw: it sits after the landing. */
-function liftPose(lift: Lift | null): 'sit' | 'fall' | null {
-  if (!lift) return null
-  return lift.phase === 'land' ? 'sit' : 'fall'
-}
-
-/** The steps of a jump: look toward the target, crouch, leap along an arc, land. */
-type JumpPhase = 'look' | 'crouch' | 'leap' | 'land'
-
-const LINEAR = 'var(--ease-linear)'
-
-/** Listen to a shell event; the cleanup also works if it runs before `listen` resolves. */
-function useShellEvent<T>(event: string, onPayload: (payload: T) => void) {
-  useEffect(() => {
-    let cancelled = false
-    let unlisten: (() => void) | undefined
-    void (async () => {
-      const stop = await listen<T>(event, (e) => onPayload(e.payload))
-      if (cancelled) stop()
-      else unlisten = stop
-    })()
-    return () => {
-      cancelled = true
-      unlisten?.()
-    }
-  }, [event, onPayload])
-}
-
-function useReducedMotion(): boolean {
-  const query = '(prefers-reduced-motion: reduce)'
-  const [reduced, setReduced] = useState(() => window.matchMedia?.(query).matches ?? false)
-  useEffect(() => {
-    const media = window.matchMedia?.(query)
-    if (!media) return
-    const onChange = () => setReduced(media.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [])
-  return reduced
-}
-
-function Sprite({ character, pose, colour }: { character: PetCharacter; pose: PetPose; colour: PetColour }) {
-  const frames = poseFrames(character, pose)
-  return (
-    <>
-      {frames.map((rows, i) => (
-        <svg
-          key={i}
-          className={`pet-frame pet-frame--${i}`}
-          viewBox={`0 0 ${SPRITE_COLUMNS} ${SPRITE_ROWS}`}
-          shapeRendering="crispEdges"
-          aria-hidden="true"
-        >
-          {spriteRects(rows, colour).map((r) => (
-            <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={1} height={1} fill={r.fill} />
-          ))}
-        </svg>
-      ))}
-    </>
-  )
-}
-
-const TONE_LABEL: Record<BubbleTone, string> = {
-  input: 'Needs you',
-  done: 'Done',
-  failed: 'Failed',
-}
-
-function ToneMark({ tone }: { tone: BubbleTone }) {
-  const size = 12
-  if (tone === 'input') return <MessageCircleQuestion size={size} aria-hidden="true" />
-  if (tone === 'failed') return <CircleAlert size={size} aria-hidden="true" />
-  return <Check size={size} aria-hidden="true" />
-}
-
-/** What a bubble says: its state, title and body. */
-function BubbleWords({ bubble }: { bubble: PetBubble }) {
-  return (
-    <>
-      <span className="pet-chip">
-        <ToneMark tone={bubble.tone} />
-        {TONE_LABEL[bubble.tone]}
-      </span>
-      <span className="pet-bubble-title">{bubble.title}</span>
-      {bubble.body && <span className="pet-bubble-body">{bubble.body}</span>}
-    </>
-  )
-}
-
 export function Pet() {
   const [view, setView] = useState<PetView | null>(null)
   const [bubbles, dispatch] = useReducer(bubbleReducer, EMPTY_BUBBLES)
@@ -236,12 +112,6 @@ export function Pet() {
   // through a window that is only a lane of it. Without that (older shell, or
   // before the window is placed) the window is the whole world.
   const [windowSize, setWindowSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
-  const [frameView, setFrameView] = useState<PetFrameView | null>(null)
-  /** The lane is moving: the pet is hidden until the webview has redrawn at the new size. */
-  const [shifting, setShifting] = useState(false)
-  const width = frameView?.area.width ?? windowSize.width
-  const height = frameView?.area.height ?? windowSize.height
-  const frame: Box = frameView?.frame ?? { x: 0, y: 0, width, height }
   const [x, setX] = useState<number | null>(null)
   const [y, setY] = useState(0)
   const [facingLeft, setFacingLeft] = useState(false)
@@ -291,32 +161,26 @@ export function Pet() {
   /** Where the page last told the shell the pet was dropped, to tell the shell's echo from a move. */
   const reportedRef = useRef<{ x: number; y: number; frame: string } | null>(null)
   const startFallRef = useRef<() => void>(() => {})
-  /** The window's box in the area, as last told by the shell: the offset the page draws at. */
-  const frameRef = useRef<Box>({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight })
-  /** The frame last asked for (a bigger one is kept a while before it shrinks). */
-  const wantRef = useRef<Box | null>(null)
-  /** The pet's whole path in a move under way, or null: the window must hold all of it. */
-  const reachRef = useRef<Box | null>(null)
-  const managedRef = useRef(false)
-  const shiftingRef = useRef(false)
-  const shiftTimerRef = useRef(0)
-  const shrinkTimerRef = useRef(0)
-  const waitTimerRef = useRef(0)
-  /** A move waiting for the window to have the room it needs. */
-  const pendingRef = useRef<(() => void) | null>(null)
-  const flushPendingRef = useRef<() => void>(() => {})
-  const lastAreaRef = useRef<{ width: number; height: number } | null>(null)
-  /** The frame the pet was last hidden for: a shell that never answers does not hide it again and again. */
-  const hiddenForRef = useRef('')
   const yRef = useRef(0)
+  /** What the page keeps of the pet's size and its world (read by the frame and the moves). */
+  const geomRef = useRef({ petWidth: 0, petHeight: 0, width: 0, height: 0 })
+  const walkingRef = useRef(false)
+  const jumpingRef = useRef(false)
+  const draggingRef = useRef(false)
+  const { frameView, shifting, frameRef, reachRef, adoptFrame, reportFit, needFrame } = useFrameFit({
+    petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, geomRef, walkingRef, jumpingRef, draggingRef,
+  })
   const targetRef = useRef<number | null>(null)
   /** A press on the pet: where it started (area px), where the pet was, and the pointer's way since (for a throw). */
   const dragRef = useRef<{ startX: number; startY: number; petX: number; petY: number; moved: boolean; samples: PointerSample[] } | null>(null)
-  const lastFitRef = useRef('')
   const dashesRef = useRef(0)
   /** A finished turn asked for zoomies; they start once nothing holds the pet. */
   const zoomPendingRef = useRef(false)
   const movementRef = useRef<PetMovement>('calm')
+
+  const width = frameView?.area.width ?? windowSize.width
+  const height = frameView?.area.height ?? windowSize.height
+  const frame: Box = frameView?.frame ?? { x: 0, y: 0, width, height }
 
   const settings = view?.settings
   movementRef.current = settings?.movement ?? 'calm'
@@ -334,39 +198,6 @@ export function Pet() {
   const active = Boolean(settings?.enabled && view?.shown)
 
   // ── Shell data ──────────────────────────────────────────────────────────
-  /** The shell placed or moved the window: draw at its offset, and show the pet again once it has settled. */
-  const adoptFrame = useCallback((next: PetFrameView) => {
-    const sameArea = lastAreaRef.current?.width === next.area.width && lastAreaRef.current.height === next.area.height
-    lastAreaRef.current = next.area
-    frameRef.current = next.frame
-    hiddenForRef.current = ''
-    managedRef.current = true
-    // Another display: the frame asked for was in the old one's pixels.
-    if (!sameArea) wantRef.current = null
-    setFrameView((current) => {
-      const same =
-        current &&
-        current.area.width === next.area.width &&
-        current.area.height === next.area.height &&
-        ['x', 'y', 'width', 'height'].every((k) => current.frame[k as keyof Box] === next.frame[k as keyof Box])
-      return same ? current : next
-    })
-    const want = wantRef.current
-    if (!shiftingRef.current) {
-      // The room a move waits for came without the corner moving.
-      if (pendingRef.current && (!want || frameCovers(next.frame, want))) flushPendingRef.current()
-      return
-    }
-    // The shell's answer to an older request (or none of ours): keep waiting.
-    if (want && originMoves(next.frame, want)) return
-    window.clearTimeout(shiftTimerRef.current)
-    shiftTimerRef.current = window.setTimeout(() => {
-      shiftingRef.current = false
-      setShifting(false)
-      flushPendingRef.current()
-    }, FRAME_SETTLE_MS)
-  }, [])
-
   const applyView = useCallback((next: PetView) => {
     if (next.area && next.frame) adoptFrame({ area: next.area, frame: next.frame })
     setView(next)
@@ -561,146 +392,11 @@ export function Pet() {
     return () => window.clearTimeout(timer)
   }, [zoom])
 
-  // ── The window's frame ──────────────────────────────────────────────────
-  // The window is a lane of the work area, as tall as the scene needs: the
-  // page asks for it with the hit areas (`pet_fit`), the shell moves the
-  // window and says where it is (`pet-frame`). Everything the page keeps is
-  // in area pixels; only the drawing is offset by the window's origin. A
-  // bigger lane than needed is kept until the pet has been still for a
-  // while, and a move that needs more room waits for it.
-  const geomRef = useRef({ petWidth, petHeight, width, height })
+  // ── The window's frame (useFrameFit reads these) ────────────────────────
   geomRef.current = { petWidth, petHeight, width, height }
-  const walkingRef = useRef(false)
   walkingRef.current = walking
-  const jumpingRef = useRef(false)
   jumpingRef.current = jumping
-  const draggingRef = useRef(false)
   draggingRef.current = dragging
-  const tryShrinkRef = useRef<() => void>(() => {})
-
-  /** What the window needs now, in area pixels. */
-  const currentNeed = useCallback((capture: boolean): Box => {
-    const { petWidth: pw, petHeight: ph, width: w, height: h } = geomRef.current
-    const top = yRef.current
-    const rects: Box[] = []
-    const bubble = bubbleRef.current
-    if (bubble) {
-      // Over the pet, or under it near the top; room for its tail and shadow.
-      const bubbleHeight = bubble.offsetHeight || BUBBLE_ROOM
-      const below = bubbleBelow(top)
-      rects.push({
-        x: bubbleLeft(xRef.current, w) - 24,
-        y: (below ? top + ph + 16 : top - 16 - bubbleHeight) - 24,
-        width: BUBBLE_WIDTH + 48,
-        height: bubbleHeight + 48,
-      })
-    }
-    return neededFrame({ area: { width: w, height: h }, pet: { x: xRef.current, y: top, width: pw, height: ph }, reach: reachRef.current, rects, dragging: capture })
-  }, [])
-
-  const scheduleShrink = useCallback(() => {
-    if (shrinkTimerRef.current) return
-    shrinkTimerRef.current = window.setTimeout(() => {
-      shrinkTimerRef.current = 0
-      tryShrinkRef.current()
-    }, FRAME_SHRINK_AFTER_MS)
-  }, [])
-
-  /** Tell the shell where the pet can be clicked (area pixels), and the lane it needs. */
-  const reportFit = useCallback(
-    (capture: boolean) => {
-      const origin = frameRef.current
-      // The pet first (the shell reads the pointer near the first), then what hangs on it.
-      const rects = [petRef.current, bubbleRef.current, badgeRef.current]
-        .filter((el): el is HTMLDivElement | HTMLButtonElement => el !== null)
-        .map((el) => {
-          const r = el.getBoundingClientRect()
-          const box = toArea({ x: r.left, y: r.top, width: r.width, height: r.height }, origin)
-          // A little margin so the edge of the pet is easy to grab.
-          return { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 }
-        })
-      let want: Box | undefined
-      if (managedRef.current) {
-        const need = currentNeed(capture)
-        let next = wantRef.current ?? frameRef.current
-        if (!frameCovers(next, need)) next = growFrame(next, need)
-        else if (shrinkable(next, need)) scheduleShrink()
-        wantRef.current = want = next
-        // Its top-left corner moves: hide the pet until the webview has redrawn there.
-        if (!shiftingRef.current && originMoves(frameRef.current, next) && hiddenForRef.current !== JSON.stringify(next)) {
-          hiddenForRef.current = JSON.stringify(next)
-          shiftingRef.current = true
-          setShifting(true)
-          window.clearTimeout(shiftTimerRef.current)
-          shiftTimerRef.current = window.setTimeout(() => {
-            shiftingRef.current = false
-            setShifting(false)
-            flushPendingRef.current()
-          }, FRAME_WAIT_MS)
-        }
-      }
-      const round = (b: Box) => [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]
-      const key = JSON.stringify([rects.map(round), capture, want ? round(want) : null])
-      if (key === lastFitRef.current) return
-      lastFitRef.current = key
-      void invoke(FIT_COMMAND, { rects, capture, frame: want }).catch(() => {})
-    },
-    [currentNeed, scheduleShrink],
-  )
-
-  // Still for a while: the lane shrinks to what the pet needs now.
-  tryShrinkRef.current = () => {
-    const quiet = !walkingRef.current && !jumpingRef.current && !draggingRef.current && liftRef.current === null
-    if (!quiet) {
-      scheduleShrink()
-      return
-    }
-    const want = wantRef.current
-    const need = currentNeed(false)
-    if (want && shrinkable(want, need)) {
-      wantRef.current = need
-      reportFit(false)
-    }
-  }
-
-  flushPendingRef.current = () => {
-    window.clearTimeout(waitTimerRef.current)
-    const go = pendingRef.current
-    pendingRef.current = null
-    go?.()
-  }
-
-  /**
-   * Start a move once the window holds all of its path (`reach`): ask for
-   * the room, and go at once if it is there, else when the shell has made it
-   * (or after a short wait). Without a shell frame it goes at once.
-   */
-  const needFrame = useCallback(
-    (reach: Box, go: () => void) => {
-      reachRef.current = reach
-      if (!managedRef.current) {
-        go()
-        return
-      }
-      reportFit(draggingRef.current)
-      if (!shiftingRef.current && frameCovers(frameRef.current, wantRef.current ?? frameRef.current)) {
-        go()
-        return
-      }
-      pendingRef.current = go
-      window.clearTimeout(waitTimerRef.current)
-      waitTimerRef.current = window.setTimeout(() => flushPendingRef.current(), FRAME_WAIT_MS)
-    },
-    [reportFit],
-  )
-  useEffect(
-    () => () => {
-      window.clearTimeout(shiftTimerRef.current)
-      window.clearTimeout(shrinkTimerRef.current)
-      window.clearTimeout(waitTimerRef.current)
-    },
-    [],
-  )
 
   // ── Climbing on windows ─────────────────────────────────────────────────
   const allLedges = useMemo(() => ledges(windows, { width, height }, { width: petWidth, height: petHeight }), [windows, width, height, petWidth, petHeight])
@@ -716,341 +412,12 @@ export function Pet() {
   const needsInputRef = useRef(0)
   needsInputRef.current = status.needsInput
 
-  const setLift = useCallback((next: Lift | null) => {
-    liftRef.current = next
-    if (next === null) reachRef.current = null
-    setLiftState(next)
-  }, [])
-
-  const place = useCallback((nextX: number, nextY: number) => {
-    targetRef.current = null
-    xRef.current = nextX
-    yRef.current = nextY
-    setX(nextX)
-    setY(nextY)
-  }, [])
-
-  /** Where the pet is drawn now, mid-move, in area pixels; null when it cannot be measured. */
-  const visualSpot = useCallback((): { x: number; y: number } | null => {
-    const rect = petRef.current?.getBoundingClientRect()
-    return rect && rect.width > 0 ? { x: rect.left + frameRef.current.x, y: rect.top + frameRef.current.y } : null
-  }, [])
-
-  /** Stop whatever is under way where it stands, without a fall. */
-  const dropLift = useCallback(() => {
-    window.clearTimeout(liftTimerRef.current)
-    window.clearTimeout(dustTimerRef.current)
-    fallOnPlaceRef.current = false
-    // A jump under way ends where it is drawn (the drag or the fall takes over from there).
-    stopJump()
-    setJumpPhase(null)
-    setLift(null)
-    setDust(null)
-  }, [setLift, stopJump])
-  useEffect(
-    () => () => {
-      window.clearTimeout(liftTimerRef.current)
-      window.clearTimeout(dustTimerRef.current)
-    },
-    [],
-  )
-
-  /**
-   * Fall to the nearest surface below (a window edge it is over, or the
-   * ground): gravity, a squash on landing and a puff of dust. With motion
-   * reduced or told to stay put it is just there. It falls once the window
-   * reaches down to where it lands.
-   */
-  const startFall = useCallback(() => {
-    window.clearTimeout(liftTimerRef.current)
-    // A jump still landing gives way to the fall.
-    stopJump()
-    setJumpPhase(null)
-    const { petWidth: pw, petHeight: ph } = geomRef.current
-    // Mid-move it falls from where it is drawn now.
-    const spot = liftRef.current ? visualSpot() : null
-    if (spot) {
-      xRef.current = spot.x
-      yRef.current = spot.y
-    }
-    const target = fallTarget({ x: xRef.current, y: yRef.current }, climbRef.current ? ledgesRef.current : [], groundRef.current, { width: pw, height: ph })
-    const distance = target.y - yRef.current
-    const done = () => {
-      fallOnPlaceRef.current = false
-      setLift(null)
-      setSitting(true)
-    }
-    const fall = () => {
-      perchRef.current = target.ledge ? { id: target.ledge.id, ledgeX: target.ledge.x } : null
-      if (reducedMotionRef.current || movementRef.current === 'still' || distance < 1) {
-        place(target.x, target.y)
-        done()
-        return
-      }
-      const capped = fallCapped(distance)
-      const ms = fallMs(distance)
-      setSitting(false)
-      setLift({ phase: 'fall', ms, ease: capped ? 'var(--pet-fall-capped-ease)' : 'var(--pet-fall-ease)' })
-      place(target.x, target.y)
-      liftTimerRef.current = window.setTimeout(() => {
-        setLift({ phase: 'land', ms: 0, ease: LINEAR })
-        window.clearTimeout(dustTimerRef.current)
-        setDust({ x: target.x + pw / 2, y: target.y + ph, at: Date.now() })
-        dustTimerRef.current = window.setTimeout(() => setDust(null), DUST_MS)
-        liftTimerRef.current = window.setTimeout(done, LAND_MS)
-      }, ms)
-    }
-    needFrame({ x: target.x, y: Math.min(yRef.current, target.y), width: pw, height: Math.abs(distance) + ph }, fall)
-  }, [needFrame, place, setLift, stopJump, visualSpot])
-  startFallRef.current = startFall
-
-  /**
-   * Thrown: it flies along the path of the fling (gravity, a bounce off the
-   * sides and the top of the screen) and lands where that path ends, a
-   * window edge or the ground, with the fall's squash and a puff of dust.
-   * One Web Animation draws the flight; the page stands at the landing spot
-   * from the start. It can be caught mid-air like a fall or a jump. Returns
-   * where it lands.
-   */
-  const startThrow = useCallback(
-    (velocity: Velocity): { x: number; y: number } => {
-      window.clearTimeout(liftTimerRef.current)
-      stopJump()
-      setJumpPhase(null)
-      const { petWidth: pw, petHeight: ph, width: w, height: h } = geomRef.current
-      const pet = { width: pw, height: ph }
-      const path = throwPath({
-        from: { x: xRef.current, y: yRef.current },
-        velocity,
-        area: { width: w, height: h },
-        pet,
-        ledges: climbRef.current ? ledgesRef.current : [],
-        groundY: groundRef.current,
-      })
-      const { land } = path
-      if (Math.abs(velocity.vx) > 1) setFacingLeft(velocity.vx < 0)
-      const done = () => {
-        fallOnPlaceRef.current = false
-        setLift(null)
-        setSitting(true)
-      }
-      const landed = () => {
-        const el = petRef.current
-        jumpAnimRef.current?.cancel()
-        jumpAnimRef.current = null
-        // Leave the pet at its place, not under an animation, so later moves work.
-        if (el) el.style.transform = `translate(${xRef.current}px, ${yRef.current}px)`
-        if (land.ledge) {
-          // The window may have moved or gone while it was in the air.
-          const onto = followLedge({ id: land.ledge.id, ledgeX: land.ledge.x }, land.x, ledgesRef.current, pet)
-          if (!onto) {
-            startFallRef.current()
-            return
-          }
-          perchRef.current = onto.perch
-          if (onto.x !== xRef.current || onto.y !== yRef.current) {
-            place(onto.x, onto.y)
-            if (el) el.style.transform = `translate(${onto.x}px, ${onto.y}px)`
-          }
-        }
-        setLift({ phase: 'land', ms: 0, ease: LINEAR })
-        window.clearTimeout(dustTimerRef.current)
-        setDust({ x: xRef.current + pw / 2, y: yRef.current + ph, at: Date.now() })
-        dustTimerRef.current = window.setTimeout(() => setDust(null), DUST_MS)
-        liftTimerRef.current = window.setTimeout(done, LAND_MS)
-      }
-      const fly = () => {
-        perchRef.current = null
-        setSitting(false)
-        setLift({ phase: 'fly', ms: 0, ease: LINEAR })
-        place(land.x, land.y)
-        const el = petRef.current
-        if (el && typeof el.animate === 'function') {
-          const frames = path.points.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)`, offset: p.t / path.ms }))
-          const anim = el.animate(frames, { duration: path.ms, easing: 'linear', fill: 'forwards' })
-          // Cancelling it later rejects its `finished` promise: nobody waits on that.
-          anim.finished?.catch(() => {})
-          jumpAnimRef.current = anim
-        }
-        liftTimerRef.current = window.setTimeout(landed, path.ms)
-      }
-      needFrame(path.reach, fly)
-      return { x: land.x, y: land.y }
-    },
-    [needFrame, place, setLift, stopJump],
-  )
-
-  /**
-   * Jump to `nextX`, with its top `nextY` (the edge of the window `perch`, or
-   * the ground), like a cat: it looks toward where it is going, crouches,
-   * leaps along an arc (the Web Animations API moves it, one animation, no
-   * per-frame work in the page) and lands with the fall's squash and a puff
-   * of dust. Up it clears the window by most of a pet's height; down it
-   * hops up a little first. It stays "jumping" (held) through all of it.
-   */
-  const jumpTo = useCallback(
-    (nextX: number, nextY: number, perch: Perch | null) => {
-      const { petWidth: pw, petHeight: ph } = geomRef.current
-      targetRef.current = null
-      stopJump()
-      const down = nextY > yRef.current
-      if (Math.abs(nextX - xRef.current) > 1) setFacingLeft(nextX < xRef.current)
-      setJumpDown(down)
-      setJumpPhase('look')
-      const next = (ms: number, then: () => void) => {
-        window.clearTimeout(jumpTimerRef.current)
-        jumpTimerRef.current = window.setTimeout(then, ms)
-      }
-      const finish = () => {
-        setJumpPhase(null)
-        setSitting(false)
-        reachRef.current = null
-      }
-      const land = () => {
-        const el = petRef.current
-        // Leave the pet at its place, not under an animation, so later moves work.
-        if (el) el.style.transform = `translate(${nextX}px, ${nextY}px)`
-        jumpAnimRef.current?.cancel()
-        jumpAnimRef.current = null
-        if (perch) {
-          // Up: the window may have moved or gone while it was in the air.
-          const onto = followLedge(perch, nextX, ledgesRef.current, { width: pw, height: ph })
-          if (!onto) {
-            setJumpPhase(null)
-            startFallRef.current()
-            return
-          }
-          perchRef.current = onto.perch
-          if (onto.x !== nextX || onto.y !== nextY) {
-            place(onto.x, onto.y)
-            if (el) el.style.transform = `translate(${onto.x}px, ${onto.y}px)`
-          }
-        }
-        setJumpPhase('land')
-        window.clearTimeout(dustTimerRef.current)
-        setDust({ x: xRef.current + pw / 2, y: yRef.current + ph, at: Date.now() })
-        dustTimerRef.current = window.setTimeout(() => setDust(null), DUST_MS)
-        next(LAND_MS, finish)
-      }
-      const leap = () => {
-        const from = { x: xRef.current, y: yRef.current }
-        const to = { x: nextX, y: nextY }
-        const ms = jumpMs(Math.hypot(to.x - from.x, to.y - from.y))
-        perchRef.current = null
-        // The page now stands at the end; the leap draws the way there.
-        place(nextX, nextY)
-        setJumpPhase('leap')
-        const el = petRef.current
-        if (el && typeof el.animate === 'function') {
-          const frames = jumpPath(from, to, { height: ph }, JUMP_STEPS).map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)` }))
-          const anim = el.animate(frames, { duration: ms, easing: 'linear', fill: 'forwards' })
-          // Cancelling it later rejects its `finished` promise: nobody waits on that.
-          anim.finished?.catch(() => {})
-          jumpAnimRef.current = anim
-        }
-        next(ms, land)
-      }
-      next(JUMP_LOOK_MS, () => {
-        setJumpPhase('crouch')
-        next(JUMP_CROUCH_MS, leap)
-      })
-    },
-    [place, stopJump],
-  )
-  useEffect(() => stopJump, [stopJump])
-
-  /** It may still start something: no bubble, menu or question came while it waited for room. */
-  const mayStart = useCallback(
-    () => liftsAllowed({ movement: movementRef.current, reducedMotion: reducedMotionRef.current, held: heldRef.current || needsInputRef.current > 0 }),
-    [],
-  )
-  /** What it waited for no longer applies: walk on. */
-  const abandon = useCallback(() => {
-    reachRef.current = null
-    setSitting(false)
-  }, [])
-
-  /** Cut a fall short (motion was turned down or it was told to stay put): it is just there. */
-  const abortLift = useCallback(() => {
-    if (liftRef.current) startFall()
-  }, [startFall])
-
-  const liftOff = movement === 'still' || reducedMotion
-  useEffect(() => {
-    // A fall is never cut short by a bubble: it is over in a moment.
-    if (lift && liftOff) abortLift()
-  }, [lift, liftOff, abortLift])
-
-  // Its window moved, shrank or went away: ride along, or fall to the ground.
-  useEffect(() => {
-    const perch = perchRef.current
-    // A jump settles on its window itself when it lands; this runs again then.
-    if (!perch || (jumpPhase !== null && jumpPhase !== 'land')) return
-    const next = followLedge(perch, xRef.current, allLedges, { width: petWidth, height: petHeight })
-    if (!next) {
-      startFall()
-      return
-    }
-    perchRef.current = next.perch
-    if (next.x === xRef.current && next.y === yRef.current) return
-    targetRef.current = null
-    xRef.current = next.x
-    yRef.current = next.y
-    if (petRef.current) petRef.current.style.transform = `translate(${next.x}px, ${next.y}px)`
-    setX(next.x)
-    setY(next.y)
-  }, [allLedges, petWidth, petHeight, startFall, jumpPhase])
-
-  /**
-   * After a sit: maybe jump onto the nearest window or back down
-   * (chooseLift weighs it); else walk on.
-   * A move that needs more of the screen waits for the window to reach it.
-   */
-  const afterSit = useCallback(() => {
-    if (liftRef.current) return
-    const { petWidth: pw, petHeight: ph, width: w, height: h } = geomRef.current
-    const choice = chooseLift(
-      {
-        movement: movementRef.current,
-        climb: climbRef.current,
-        reducedMotion: reducedMotionRef.current,
-        held: heldRef.current || needsInputRef.current > 0,
-        perched: perchRef.current !== null,
-        x: xRef.current,
-        y: yRef.current,
-        ledges: ledgesRef.current,
-        pet: { width: pw, height: ph },
-        area: { width: w, height: h },
-      },
-      Math.random,
-    )
-    const hop = (toX: number, toY: number, perch: Perch | null) => {
-      // The window must hold the whole arc, its highest point too.
-      const reach = jumpReach({ x: xRef.current, y: yRef.current }, { x: toX, y: toY }, { width: pw, height: ph })
-      needFrame(reach, () => {
-        if (!mayStart()) {
-          abandon()
-          return
-        }
-        jumpTo(toX, toY, perch)
-      })
-    }
-    if (choice.type === 'jump' && choice.ledge) {
-      const { ledge } = choice
-      hop(Math.min(Math.max(xRef.current, ledge.x), ledge.x + ledge.width - pw), ledge.y - ph, { id: ledge.id, ledgeX: ledge.x })
-    } else if (choice.type === 'jump') {
-      hop(xRef.current, groundRef.current, null)
-    } else {
-      setSitting(false)
-    }
-  }, [abandon, jumpTo, mayStart, needFrame])
-
-  /** Where it may walk: the edge it stands on, or the whole width. */
-  const walkRange = useCallback((): [number, number] => {
-    const perch = perchRef.current
-    const ledge = perch && ledgesRef.current.find((l) => l.id === perch.id)
-    return ledge ? [ledge.x, ledge.x + ledge.width] : [0, geomRef.current.width]
-  }, [])
+  const { dropLift, visualSpot, startFall, startThrow, afterSit, walkRange } = useMoves({
+    petRef, xRef, yRef, groundRef, perchRef, targetRef, liftRef, liftTimerRef, dustTimerRef, jumpTimerRef, jumpAnimRef,
+    fallOnPlaceRef, startFallRef, frameRef, reachRef, geomRef, ledgesRef, climbRef, movementRef, reducedMotionRef,
+    heldRef, needsInputRef, stopJump, needFrame, setX, setY, setSitting, setFacingLeft, setJumpPhase, setJumpDown,
+    setLiftState, setDust, lift, jumpPhase, movement, reducedMotion, allLedges, petWidth, petHeight,
+  })
 
   // ── The pointer ─────────────────────────────────────────────────────────
   // When the pointer rests close beside it, it pounces (not when told to
@@ -1286,7 +653,6 @@ export function Pet() {
   const bubbleStyle = below
     ? { left: bubbleX, top: top + petHeight + 16, ['--tail-x' as string]: tailX }
     : { left: bubbleX, bottom: height - top + 16, ['--tail-x' as string]: tailX }
-  const bubbleSide = below ? ' pet-bubble--below' : ''
   const showLaptop = carrying || pose === 'work' || pose === 'alert'
   const laptopFold = !carrying && pose === 'work' ? fold : null
   const laptopClass = carrying ? ' pet-laptop--carried' : laptopFold ? ` pet-laptop--${laptopFold}` : ''
@@ -1301,87 +667,7 @@ export function Pet() {
     >
       {/* What the pet is doing, for screen readers: apart from the buttons. */}
       <div className="pet-sr" role="status" aria-live="polite">{status.needsInput > 0 ? petLabel : ''}</div>
-      {visible?.type === 'bubble' && (
-        <div
-          ref={bubbleRef}
-          key={visible.bubble.id}
-          className={`pet-bubble pet-bubble--${visible.bubble.tone}${bubbleSide}`}
-          style={bubbleStyle}
-          role="group"
-          aria-label={TONE_LABEL[visible.bubble.tone]}
-        >
-          {/* The words are a live region of their own; the buttons are outside it. */}
-          <div className="pet-bubble-text" role="status">
-            <BubbleWords bubble={visible.bubble} />
-          </div>
-          {/* A bubble only tells: a click anywhere on it opens the session, where
-            * the details (and any answer) are. Later sits above it. */}
-          {visible.bubble.sessionId && (
-            <button
-              type="button"
-              className="pet-bubble-open"
-              aria-label={`Open ${visible.bubble.title}`}
-              onClick={() => open(visible.bubble)}
-            />
-          )}
-          <button
-            type="button"
-            className="pet-bubble-close"
-            aria-label={visible.bubble.tone === 'input' ? 'Later' : 'Dismiss'}
-            onClick={() => dismiss(visible.bubble)}
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-      {visible?.type === 'list' && (
-        <div
-          ref={bubbleRef}
-          className={`pet-bubble pet-bubble--list${bubbleSide}`}
-          style={bubbleStyle}
-          role="group"
-          aria-label="Waiting and unread"
-        >
-          <button type="button" className="pet-bubble-close" aria-label="Close" onClick={() => dispatch({ type: 'toggleList' })}>
-            <X size={14} aria-hidden="true" />
-          </button>
-          {visible.questions.length > 0 && (
-            <>
-              <div className="pet-bubble-title pet-bubble-title--list">Needs you</div>
-              {visible.questions.map((item) => (
-                <div key={item.id} className="pet-list-row">
-                  <span className={`pet-chip pet-chip--icon pet-bubble--${item.tone}`}>
-                    <ToneMark tone={item.tone} />
-                  </span>
-                  <button type="button" className="pet-list-open" onClick={() => dispatch({ type: 'showQuestion', id: item.id })}>
-                    {item.title}
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-          {visible.unread.length > 0 && (
-            <>
-              <div className={`pet-bubble-title pet-bubble-title--list${visible.questions.length > 0 ? ' pet-bubble-title--next' : ''}`}>
-                {visible.unread.length} unread
-              </div>
-              {visible.unread.map((item) => (
-                <div key={item.id} className="pet-list-row">
-                  <span className={`pet-chip pet-chip--icon pet-bubble--${item.tone}`}>
-                    <ToneMark tone={item.tone} />
-                  </span>
-                  <button type="button" className="pet-list-open" onClick={() => open(item)}>
-                    {item.title}
-                  </button>
-                  <button type="button" className="pet-list-dismiss" aria-label={`Dismiss ${item.title}`} onClick={() => dismiss(item)}>
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-      )}
+      <Bubble visible={visible} bubbleRef={bubbleRef} style={bubbleStyle} below={below} dispatch={dispatch} onOpen={open} onDismiss={dismiss} />
       <div
         ref={petRef}
         className={`pet pet--${pose} pet--${character}${facingLeft && !traits.sideways ? ' pet--left' : ''}${dragging ? ' pet--dragging' : ''}${jumpPhase && jumpPhase !== 'land' ? ` pet--jump-${jumpPhase}` : ''}${jumpPhase === 'look' && jumpDown ? ' pet--jump-down' : ''}${lift ? ' pet--moving' : ''}${lift?.phase === 'land' || jumpPhase === 'land' ? ' pet--land' : ''}${laptopFold ? ` pet--${laptopFold}` : ''}`}

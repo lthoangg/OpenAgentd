@@ -4,8 +4,9 @@
  * area points (the pixels everything else is in).
  */
 import { describe, expect, it } from 'bun:test'
+import type { Box } from '@/pet/state'
+import { BUBBLE_ROOM } from '@/pet/bubbles'
 import {
-  BUBBLE_ROOM,
   FRAME_ABOVE,
   FRAME_BELOW,
   FRAME_SHRINK_MIN,
@@ -17,8 +18,7 @@ import {
   originMoves,
   shrinkable,
   toArea,
-  type Box,
-} from '@/pet/state'
+} from '@/pet/frame'
 
 const area = { width: 1440, height: 800 }
 const pet = (y = 752): Box => ({ x: 300, y, width: 64, height: 48 })

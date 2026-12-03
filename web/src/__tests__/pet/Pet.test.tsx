@@ -4,19 +4,15 @@ import '@testing-library/jest-dom'
 import {
   DEFAULT_PET_SETTINGS,
   DUST_MS,
-  FRAME_SETTLE_MS,
-  FRAME_SHRINK_AFTER_MS,
-  FRAME_WAIT_MS,
   JUMP_CROUCH_MS,
   JUMP_LOOK_MS,
   LAND_MS,
-  fallMs,
-  jumpMs,
-  throwPath,
   type PetBubble,
   type PetSettings,
   type PetView,
 } from '@/pet/state'
+import { fallMs, jumpMs, throwPath } from '@/pet/motion'
+import { FRAME_SETTLE_MS, FRAME_SHRINK_AFTER_MS, FRAME_WAIT_MS } from '@/pet/frame'
 import { useFakeTimers } from '../fake-timers'
 
 type Call = [string, Record<string, unknown> | undefined]

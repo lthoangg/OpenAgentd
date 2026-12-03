@@ -24,7 +24,7 @@ function num(source: string, pattern: RegExp): number {
 
 describe('the notch', () => {
   const css = read('web/src/island/island.css')
-  const rust = read('desktop/src-tauri/src/island.rs')
+  const rust = read('desktop/src-tauri/src/island/geometry.rs')
 
   it('draws its ears and wings at the widths the page measures with', () => {
     expect(num(css, /--island-ear:\s*(\d+)px/)).toBe(EAR_WIDTH)
@@ -46,7 +46,7 @@ describe('the notch', () => {
 
 describe('the pet', () => {
   const css = read('web/src/pet/pet.css')
-  const rust = read('desktop/src-tauri/src/pet.rs')
+  const rust = read('desktop/src-tauri/src/pet/geometry.rs')
 
   it('animates for as long as the page waits', () => {
     expect(num(css, /--pet-fold:\s*(\d+)ms/)).toBe(FOLD_MS)

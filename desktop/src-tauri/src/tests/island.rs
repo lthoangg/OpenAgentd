@@ -1,5 +1,8 @@
 //! Tests of `island.rs`: kept beside it so the module stays readable.
 
+use super::geometry::*;
+use super::feeds::*;
+use super::stream::*;
 use super::*;
 
 fn row(id: &str, title: Option<&str>, running: bool, needs_input: bool) -> SessionRow {

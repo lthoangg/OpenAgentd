@@ -300,6 +300,7 @@ async fn only_a_running_subagent_keeps_the_lead_working() {
             working_since: None,
             stopped_by_restart: false,
             reported_at: None,
+            asked: None,
         };
         reg().lock().unwrap().live.entry(lead.into()).or_default().insert(handle.into(), inst);
     };
@@ -355,6 +356,7 @@ async fn listing_a_subagent_before_its_turn_starts_keeps_it_working() {
         working_since: None,
         stopped_by_restart: false,
         reported_at: None,
+        asked: None,
     };
     reg().lock().unwrap().live.entry(lead.clone()).or_default().insert("worker#1".into(), inst);
 
@@ -400,6 +402,7 @@ async fn a_follow_up_that_cannot_start_a_turn_marks_the_member_failed() {
         working_since: None,
         stopped_by_restart: false,
         reported_at: None,
+        asked: None,
     };
     reg().lock().unwrap().live.entry(lead.into()).or_default().insert("worker#1".into(), inst);
 
@@ -438,6 +441,7 @@ async fn a_follow_up_turn_reports_its_own_answer() {
         working_since: None,
         stopped_by_restart: false,
         reported_at: None,
+        asked: None,
     };
     reg().lock().unwrap().live.entry(lead.into()).or_default().insert("explorer#1".into(), inst);
     let reported = || find_by_session(lead, &child_sid, |i| i.last_result.clone()).flatten();
@@ -486,6 +490,7 @@ async fn a_subagent_asking_its_lead_reports_that_it_waits() {
         working_since: None,
         stopped_by_restart: false,
         reported_at: None,
+        asked: None,
     };
     reg().lock().unwrap().live.entry(lead.into()).or_default().insert("explorer#1".into(), inst);
     assert!(subagents_waiting_on_lead().contains(&child_sid));

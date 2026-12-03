@@ -64,6 +64,10 @@ executes tools, manages its task list, and inspects workspace repositories.
     instead of fixing it.
   - While a subagent works, the lead does other work or ends its turn; the
     report starts its next one.
+  - After a long session is summarized, a note lists the subagents still
+    working (with the first line of what each was asked) and the sessions in
+    other workspaces that still owe a reply, so the lead neither hands the work
+    out again nor lists them to find out.
   - The agent knows a new worktree starts from the last commit, without
     uncommitted changes, installed dependencies or build output.
 - **Finished subagents leave memory** `[v3.56.0]` — a subagent whose turn completed

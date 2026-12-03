@@ -2,6 +2,19 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## A note after a summary lists work still handed out (v3.67.0)
+
+- **Stored row.** When a lead's context is summarised while a subagent holds
+  a turn or another workspace owes it a reply, a row follows the summary:
+  `role: user`, `kind: note`, `extra.hidden_from_user: true`,
+  `extra.delegated_work: true`, content in a `<delegated_work>` block. It is
+  not pinned; the next summary replaces it. Clients hide it like the
+  `background_commands` note. Nothing is written when no work is out.
+- **Tool text.** The `team` description lists each profile as
+  `- profile='<name>' (<tools>): <description>`; it was
+  `- profile='<name>': <description>`. A subagent's Team Context has one more
+  line (other agents may be changing the checkout).
+
 ## The `ollama` provider is gone; `local` is a generic OpenAI-compatible server (v3.64.0)
 
 - **Provider id.** `local` replaces `ollama` in `provider_catalog.json`. It

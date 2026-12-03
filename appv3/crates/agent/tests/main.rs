@@ -15,6 +15,7 @@ mod checkpoint_atomicity;
 mod common;
 mod confirm_change;
 mod delegate_pending_work;
+mod delegated_work_note;
 mod force_stop;
 mod goal_loop;
 mod goal_questions;

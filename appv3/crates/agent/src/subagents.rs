@@ -1,5 +1,6 @@
 //! Subagent coordination (the paths reachable from `team`, session callbacks and the API).
 
+pub(crate) mod carry;
 pub(crate) mod report;
 pub(crate) mod stall;
 mod state;
@@ -64,6 +65,9 @@ pub struct SubagentInstance {
     pub stopped_by_restart: bool,
     /// When its completed turn's report reached the lead; unset while it works.
     reported_at: Option<std::time::Instant>,
+    /// What the lead last asked it for: the task it was spawned on, or the
+    /// newest follow-up. Unset for a member loaded back from its saved session.
+    pub asked: Option<String>,
 }
 
 impl SubagentInstance {
@@ -85,6 +89,7 @@ impl SubagentInstance {
             working_since: (status == MemberStatus::Working).then(std::time::Instant::now),
             stopped_by_restart: false,
             reported_at: None,
+            asked: None,
         }
     }
 
@@ -556,7 +561,9 @@ pub async fn spawn_subagent(lead: &str, profile: &str, task: &str, workspace: &s
     .map_err(err)?;
     {
         let mut r = reg().lock().unwrap();
-        r.live.entry(lead.to_string()).or_default().insert(handle.clone(), SubagentInstance::new(&handle, profile, lead, &child_sid, child.clone(), MemberStatus::Working));
+        let mut inst = SubagentInstance::new(&handle, profile, lead, &child_sid, child.clone(), MemberStatus::Working);
+        inst.asked = Some(task.to_string());
+        r.live.entry(lead.to_string()).or_default().insert(handle.clone(), inst);
         let order = r.order.entry(lead.to_string()).or_default();
         if !order.contains(&handle) {
             order.push(handle.clone());
@@ -598,6 +605,8 @@ pub async fn send_subagent_message(lead: &str, member_id: &str, message: &str, p
         if waiting {
             i.start_follow_up();
             i.pending_lead_question = None;
+        } else {
+            i.asked = Some(message.to_string());
         }
         (i.session.clone(), waiting, tcid, i.session_id.clone())
     })
@@ -737,21 +746,9 @@ pub async fn describe_subagents(lead: &str, pool: &DbPool) -> String {
         .map(|h| {
             let Some(i) = live.get(h) else { return format!("- {h}: done (send it a task to continue)") };
             let state = match i.status {
-                MemberStatus::Working => {
-                    let since = i.working_since.map(|t| format!(" for {}", crate::retry::format_duration(t.elapsed().as_secs_f64()))).unwrap_or_default();
-                    match &i.stall {
-                        Some(s) => format!("working{since}, stalled: {s}"),
-                        None => format!("working{since}"),
-                    }
-                }
-                MemberStatus::WaitingLead => {
-                    let q = i.pending_lead_question.as_ref().and_then(|q| q.get("question")).and_then(Value::as_str).unwrap_or("");
-                    if q.is_empty() {
-                        "waiting for your answer".to_string()
-                    } else {
-                        format!("waiting for your answer: {q}")
-                    }
-                }
+                MemberStatus::Working => i.working_text(),
+                MemberStatus::WaitingLead if i.question().is_empty() => "waiting for your answer".to_string(),
+                MemberStatus::WaitingLead => format!("waiting for your answer: {}", i.question()),
                 MemberStatus::Error => format!("failed: {}", i.last_error.as_deref().filter(|e| !e.is_empty()).unwrap_or("unknown error")),
                 MemberStatus::Stopped if i.stopped_by_restart => "stopped by a server restart (send it a task to resume)".to_string(),
                 MemberStatus::Stopped => "stopped (send it a task to resume)".to_string(),

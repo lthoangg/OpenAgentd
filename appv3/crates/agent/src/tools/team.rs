@@ -1,4 +1,4 @@
-//! `team` (lead) and `ask_lead` / `send_to_lead` (member).
+//! `team` (lead) and `ask_lead` (member).
 
 use super::invalid_args;
 use crate::loader::{self, ProviderFactory};
@@ -26,7 +26,9 @@ fn req_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> Str
     }
 }
 
-/// Description text of the `team` delegate tool.
+/// Description text of the `team` delegate tool. Each profile is listed with
+/// the tools its file gives it: a lead that cannot see them hands a task to a
+/// profile that cannot do it (an explorer asked to run `git show`).
 pub fn delegate_description() -> String {
     let mut profiles = loader::load_member_profiles(&subagents::agents_dir());
     profiles.sort_by(|a, b| a.0.cmp(&b.0));
@@ -35,15 +37,18 @@ pub fn delegate_description() -> String {
     } else {
         let bullets: Vec<String> = profiles
             .iter()
-            .map(|(n, p)| match p.description.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
-                Some(d) => format!("- profile='{n}': {d}"),
-                None => format!("- profile='{n}'"),
+            .map(|(n, p)| {
+                let tools = if p.tools.is_empty() { String::new() } else { format!(" ({})", p.tools.join(", ")) };
+                match p.description.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+                    Some(d) => format!("- profile='{n}'{tools}: {d}"),
+                    None => format!("- profile='{n}'{tools}"),
+                }
             })
             .collect();
-        format!("\n\nAvailable subagent profiles:\n{}\n\n", bullets.join("\n"))
+        format!("\n\nSubagent profiles and their tools:\n{}\n\n", bullets.join("\n"))
     };
     format!(
-        "Delegate a focused task to a specialized subagent running asynchronously in the background. Returns immediately after dispatching; the subagent's deliverable arrives as a message when it finishes, so don't wait or poll for it.{doc}To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief. To answer a subagent or send it follow-up instructions, pass target='<handle>' (e.g. 'explorer#1'). action='interrupt' redirects one at once, dropping its current step; action='stop' ends its work without a report (a later task resumes it); action='list' shows their status. A subagent that fails or stalls messages you why: retry it, use another profile, or do it yourself."
+        "Delegate a focused task to a subagent that works in the background, in this checkout. Its report arrives as a message and starts your next turn, so do not poll: do work it is not doing, or end your turn.{doc}To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief. Subagents that edit share your files: give each its own, and tell it what the others are changing. To answer a subagent or send it a follow-up, pass target='<handle>' (e.g. 'explorer#1'); it keeps its context. action='interrupt' redirects one at once, dropping its current step; action='stop' ends its work without a report (a later task resumes it); action='list' shows their status. A subagent that fails or stalls messages you why: retry it, use another profile, or do it yourself."
     )
 }
 

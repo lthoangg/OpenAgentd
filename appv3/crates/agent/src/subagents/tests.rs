@@ -260,6 +260,17 @@ fn team_context_states_the_limit_the_lead_enforces() {
     assert!(text.contains("`ask_lead`"), "{text}");
 }
 
+/// Members share the lead's checkout, and nothing else tells a member so:
+/// one that ran beside others spent steps on failures their unfinished
+/// edits caused.
+#[test]
+fn a_member_is_told_others_may_be_changing_its_checkout() {
+    let text = team_context("worker#2", "member");
+
+    assert!(text.contains("- Other agents may be changing this checkout while you work. Edit only what your task covers."), "{text}");
+    assert!(text.contains("When a build or test fails in code you did not touch, it may be their unfinished work: say so in your report instead of fixing it."), "{text}");
+}
+
 #[tokio::test]
 async fn only_a_running_subagent_keeps_the_lead_working() {
     let root = tempfile::tempdir().unwrap();

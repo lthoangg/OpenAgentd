@@ -51,6 +51,21 @@ executes tools, manages its task list, and inspects workspace repositories.
   a row that only read, search or list, the lead gets a note, once per turn,
   that an explorer can take the rest. Nothing is forced, and subagents never
   see the note.
+- **Parallel work that shares a checkout** `[v3.67.0]` — subagents work in the
+  lead's own folder, and the agent is now told what follows from that.
+  - The lead sees each subagent profile's tools beside its description, so it
+    does not hand a task to a profile that cannot do it (an explorer has no
+    shell).
+  - The lead runs parts in parallel when none needs another's result. Parts
+    that only read always can; subagents that edit each get files nobody else
+    is changing, and a whole feature goes to its own worktree.
+  - Every subagent is told that others may be changing the same checkout. When
+    a build or test fails in code it did not touch, it says so in its report
+    instead of fixing it.
+  - While a subagent works, the lead does other work or ends its turn; the
+    report starts its next one.
+  - The agent knows a new worktree starts from the last commit, without
+    uncommitted changes, installed dependencies or build output.
 - **Finished subagents leave memory** `[v3.56.0]` — a subagent whose turn completed
   is unloaded 5 minutes after its report reached the lead; before, it stayed loaded
   until its lead was deleted. `team(action='list')` and the app still show it as

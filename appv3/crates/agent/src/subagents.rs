@@ -283,7 +283,8 @@ pub fn team_context(handle: &str, role: &str) -> String {
         "## Team Context\nYou are instance **{handle}** (role: {role}), working for the lead agent. You see only the task the lead sent, not its conversation.\n\
          - Return your final deliverable in your response text. The lead receives at most {} characters of it, so keep it well under that: lead with the answer, and cite `path:line` instead of pasting large blocks.\n\
          - If you are blocked by ambiguity or need a decision, use `ask_lead`.\n\
-         - You do not communicate with other members or the user.",
+         - You do not communicate with other members or the user.\n\
+         - Other agents may be changing this checkout while you work. Edit only what your task covers. When a build or test fails in code you did not touch, it may be their unfinished work: say so in your report instead of fixing it.",
         appv3_core::pystr::thousands(MAX_SUBAGENT_OUTPUT_CHARS)
     )
 }

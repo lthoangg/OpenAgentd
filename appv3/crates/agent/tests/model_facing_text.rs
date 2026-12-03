@@ -210,7 +210,16 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// Raised by 163 to the measured size: `browser`'s `orientation` argument
 /// (a device opened in portrait or landscape) added 172, and the app guide
 /// lost 9 when bare URLs became clickable. Neither change moved the number.
-const LEAD_ALWAYS_ON_CHARS: usize = 45_950;
+/// Raised by 369 for parallel work: `team` lists each profile's tools and
+/// says that subagents share the lead's files and what to do while one
+/// works, the Delegating rule says which parallel edits go to subagents and
+/// which to a worktree, and `workspace` says what a new worktree starts
+/// without. In 30 days of sessions, 23% of the reports from workers that ran
+/// side by side named another agent's unfinished work (3% for workers alone),
+/// explorers were handed `git show` with no shell, 23% of what a lead read
+/// while an explorer ran that explorer read too, and 70% of worktree
+/// sessions began with an install or a cold build.
+const LEAD_ALWAYS_ON_CHARS: usize = 46_319;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
@@ -272,6 +281,28 @@ async fn shell_and_team_text_steer_away_from_common_waste() {
         team.contains("To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief"),
         "{team}"
     );
+}
+
+/// What 30 days of sessions showed the text left out: explorers were handed
+/// `git show` with no shell (the list named no tools), workers that ran side
+/// by side tripped over each other's unfinished edits (nothing said they
+/// share the lead's files), leads re-read what a running explorer was
+/// reading (nothing said what to do meanwhile), and most worktree sessions
+/// began with an install or a cold build nobody had told the lead about.
+#[test]
+fn team_and_workspace_text_say_what_parallel_work_shares() {
+    root();
+    let team = appv3_agent::tools::team::delegate_description();
+    assert!(team.contains("- profile='explorer' (glob, grep, read): "), "{team}");
+    assert!(team.contains("- profile='researcher' (glob, grep, read, web_fetch, web_search): "), "{team}");
+    assert!(team.contains("works in the background, in this checkout"), "{team}");
+    assert!(team.contains("so do not poll: do work it is not doing, or end your turn"), "{team}");
+    assert!(team.contains("Subagents that edit share your files: give each its own, and tell it what the others are changing."), "{team}");
+    assert!(team.contains("it keeps its context"), "{team}");
+
+    let defined: Value = serde_json::from_str(TOOL_DEFINITIONS).unwrap();
+    let workspace = defined.pointer("/workspace/function/description").and_then(Value::as_str).unwrap();
+    assert!(workspace.contains("from the last commit, without your uncommitted changes, installed dependencies or build output"), "{workspace}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

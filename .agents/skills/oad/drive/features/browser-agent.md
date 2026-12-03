@@ -12,6 +12,8 @@ they can do (a password, 2FA, CAPTCHA, payment) and pauses the turn.
   shows the Mobile size.
 - `open` with `device: "phone", orientation: "landscape"` reads the page at
   844×390; the Browser tab shows Mobile with Rotate pressed.
+- The same on a public site (desktop app on a Mac): the site's tab shows
+  that size, and with no tab open the agent's snapshot is still at it.
 - `fill` and `click` answer with the page as it is afterwards.
 - `handoff` shows a card (Done, Can't do it, Open Browser tab) and a banner
   in the page with the field highlighted; Done resumes the agent.

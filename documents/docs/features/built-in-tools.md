@@ -128,6 +128,9 @@ MCP.
   `landscape`) with a `device`: the Browser tab turns the device with
   **Rotate** to match, and the agent reads the page at that size (a phone in
   landscape is 844×390).
+  Since `[v3.67.0]` `device` and `orientation` apply to public sites too:
+  the site's Browser tab switches to that size, and while no tab shows the
+  page, the agent's copy is laid out at it.
   For a step only you can do, such as
   typing your password, a 2FA code or a CAPTCHA, paying, or a choice that
   is yours, the agent hands the page over: the page shows what is asked and

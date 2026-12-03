@@ -190,8 +190,10 @@ one. `open` takes `device` (phone, tablet, desktop) and, with it,
 device's own way up): the Browser tab picks that preset and turns it with
 Rotate when needed, and the hidden frames that keep the page loaded (the
 web's `PreviewKeepAlive`, the desktop app's
-`agent-page.html?device=&orientation=`) lay it out at that size; sites
-keep the tab's size. `handoff` (only for
+`agent-page.html?device=&orientation=`) lay it out at that size. A site
+follows too: its Browser tab picks the preset, and the native view the
+agent uses out of sight is laid out at it (a `hidden` frame: placed and
+zoomed, never shown). `handoff` (only for
 steps the agent cannot do: the user's secrets, 2FA, CAPTCHA, payment,
 their own choices) shows a banner and highlights the field in the page,
 and pauses the turn on a `browser_handoff` card (Done, Can't do it, or a

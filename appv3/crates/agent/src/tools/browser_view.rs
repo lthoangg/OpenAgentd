@@ -43,6 +43,27 @@ pub(super) fn device_size(device: &str, orientation: Option<&str>) -> (u32, u32)
     }
 }
 
+/// How an `open` answer names the size it asked for: ` at phone size,
+/// landscape (844×390)`, or nothing without a device.
+pub(super) fn size_phrase(device: Option<&str>, orientation: Option<&str>) -> String {
+    let Some(d) = device else { return String::new() };
+    let (w, h) = device_size(d, orientation);
+    let way = orientation.map(|o| format!(", {o}")).unwrap_or_default();
+    format!(" at {d} size{way} ({w}×{h})")
+}
+
+/// The target an `open` records for the app: `target` with the device and
+/// orientation asked for, which the Browser tab and the hidden copy follow.
+pub(super) fn sized_target(mut target: Value, device: Option<&str>, orientation: Option<&str>) -> Value {
+    if let Some(d) = device {
+        target["device"] = json!(d);
+        if let Some(o) = orientation {
+            target["orientation"] = json!(o);
+        }
+    }
+    target
+}
+
 /// The path part of a served path (`/a?b#c` → `/a`).
 pub(super) fn bare_path(path: &str) -> &str {
     let end = path.find(['?', '#']).unwrap_or(path.len());

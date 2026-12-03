@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils'
 import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { DEVICE_PRESETS, type DevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
+import { DEVICE_PRESETS, type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { PreviewAddress } from './PreviewAddress'
 import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, feedbackMatchesTarget, restoreComments } from './preview-comments'
 import { PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
@@ -56,7 +56,8 @@ const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 export interface BrowserTabViewProps {
   workspace: string
   tabId: string
-  target: { kind: 'url'; url: string }
+  /** The site, at the device size (and way up) the agent asked for, if any. */
+  target: { kind: 'url'; url: string } & Pick<PreviewTarget, 'device' | 'orientation'>
   /** Grows when the tab is asked to show ``target`` again. */
   navKey: number
   /** Hands the comments to the composer as a design feedback chip. */
@@ -136,6 +137,13 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
   const [consoleOpen, setConsoleOpen] = useState(false)
   const [deviceId, setDeviceId] = useState<DevicePreset['id']>('responsive')
   const [rotated, setRotated] = useState(false)
+  // The agent asked for this page at a screen size: show it at that size, that way up.
+  useEffect(() => {
+    const asked = agentDevicePreset(target.device)
+    if (!asked) return
+    setDeviceId(asked.id)
+    setRotated(agentRotated(target.device, target.orientation))
+  }, [target.device, target.orientation, navKey])
   const [mode, setMode] = useState<InspectMode>('browse')
   const [comments, setComments] = useState<PreviewComment[]>([])
   const [draft, setDraft] = useState<ElementDescriptor | null>(null)
@@ -201,6 +209,17 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
     usePreviewKeepAliveStore.getState().showTab(shownToken, listenerKey, previewId)
   }, [shownToken, listenerKey, previewId])
   useEffect(() => () => usePreviewKeepAliveStore.getState().hideTab(shownToken), [shownToken])
+  // The agent opened this site at a screen size since the tab opened (the
+  // server's list says so, before its call ends): follow it.
+  const agentTarget = usePreviewKeepAliveStore((s) => Object.values(s.agent).find((e) => (previewId !== undefined && e.previewId === previewId) || e.key === listenerKey)?.target)
+  const agentDevice = agentTarget?.device
+  const agentOrientation = agentTarget?.orientation
+  useEffect(() => {
+    const asked = agentDevicePreset(agentDevice)
+    if (!asked) return
+    setDeviceId(asked.id)
+    setRotated(agentRotated(agentDevice, agentOrientation))
+  }, [agentDevice, agentOrientation])
 
   // ── Comments ─────────────────────────────────────────────────────────────
   const designDisabled = !state.ready

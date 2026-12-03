@@ -744,7 +744,7 @@
                   "desktop"
                 ],
                 "default": null,
-                "description": "[open] Screen size for a local page or file."
+                "description": "[open] Screen size to lay the page out at."
               },
               "orientation": {
                 "type": "string",
@@ -1998,7 +1998,7 @@
                   "desktop"
                 ],
                 "default": null,
-                "description": "[open] Screen size for a local page or file."
+                "description": "[open] Screen size to lay the page out at."
               },
               "orientation": {
                 "type": "string",

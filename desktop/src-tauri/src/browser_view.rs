@@ -73,6 +73,8 @@ pub fn is_browser_window(label: &str) -> bool {
 /// the page's zoom and the display's scale do not matter. `zoom` scales
 /// the page inside it (1 when absent): a device size larger than the tab
 /// is shown smaller, as a framed local preview is.
+/// `hidden` lays the page out there without showing it: the agent's page at
+/// a device size while no tab shows it.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 pub struct Frame {
     pub x: f64,
@@ -81,6 +83,13 @@ pub struct Frame {
     pub height: f64,
     #[serde(default)]
     pub zoom: Option<f64>,
+    #[serde(default)]
+    pub hidden: bool,
+}
+
+/// Whether a view placed at `frame` is in sight.
+fn shown(frame: Option<Frame>) -> bool {
+    frame.is_some_and(|f| !f.hidden)
 }
 
 impl Frame {
@@ -507,21 +516,18 @@ fn set_shown(app: &AppHandle, view: &WebviewWindow, shown: bool) {
     }
 }
 
-/// Apply `frame` (`None` hides the view). A hidden view that had the
-/// keyboard gives it back to its app window.
+/// Apply `frame` (`None` hides the view where it is; a `hidden` frame lays
+/// it out there, out of sight). A hidden view that had the keyboard gives
+/// it back to its app window.
 fn apply(app: &AppHandle, owner: &WebviewWindow, view: &WebviewWindow, frame: Option<Frame>) -> Result<(), String> {
-    match frame {
-        Some(frame) => {
-            place(owner, view, frame)?;
-            view.set_zoom(frame.zoom.unwrap_or(1.0)).map_err(err)?;
-            set_shown(app, view, true);
-        }
-        None => {
-            set_shown(app, view, false);
-            if view.is_focused().unwrap_or(false) {
-                let _ = owner.set_focus();
-            }
-        }
+    if let Some(frame) = frame {
+        place(owner, view, frame)?;
+        view.set_zoom(frame.zoom.unwrap_or(1.0)).map_err(err)?;
+    }
+    let in_sight = shown(frame);
+    set_shown(app, view, in_sight);
+    if !in_sight && view.is_focused().unwrap_or(false) {
+        let _ = owner.set_focus();
     }
     Ok(())
 }
@@ -558,7 +564,7 @@ fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url
     let scale = owner.scale_factor().map_err(err)?;
     let pos = owner.inner_position().map_err(err)?;
     let size = owner.inner_size().map_err(err)?;
-    let (x, y, width, height) = child_rect((pos.x, pos.y), (size.width, size.height), frame.unwrap_or(Frame { x: 0.0, y: 0.0, width: 1.0, height: 1.0, zoom: None }));
+    let (x, y, width, height) = child_rect((pos.x, pos.y), (size.width, size.height), frame.unwrap_or(Frame { x: 0.0, y: 0.0, width: 1.0, height: 1.0, zoom: None, hidden: true }));
     let new_window = (app.clone(), label.to_string(), reporter.clone());
     let loads = reporter.clone();
     let titles = reporter.clone();
@@ -626,16 +632,18 @@ fn build(app: &AppHandle, owner: &WebviewWindow, label: &str, id: &str, url: Url
     }
     // Hidden views are built transparent from their first frame.
     #[cfg(target_os = "macos")]
-    if frame.is_none() {
+    if !shown(frame) {
         builder = builder.transparent(true);
     }
     let view = builder.build().map_err(err)?;
     // Before the first page's response arrives (it waits on the network).
     #[cfg(target_os = "macos")]
     crate::webkit_extras::keep_native_dialogs(&view);
-    match frame {
-        Some(frame) => view.set_zoom(frame.zoom.unwrap_or(1.0)).map_err(err)?,
-        None => set_shown(app, &view, false),
+    if let Some(frame) = frame {
+        view.set_zoom(frame.zoom.unwrap_or(1.0)).map_err(err)?;
+    }
+    if !shown(frame) {
+        set_shown(app, &view, false);
     }
     collect(app.clone(), label.to_string(), reporter);
     Ok(view)
@@ -877,15 +885,27 @@ mod tests {
 
     #[test]
     fn a_frame_maps_to_the_app_windows_pixels() {
-        let frame = Frame { x: 0.5, y: 0.1, width: 0.5, height: 0.9, zoom: None };
+        let frame = Frame { x: 0.5, y: 0.1, width: 0.5, height: 0.9, zoom: None, hidden: false };
         assert_eq!(child_rect((100, 50), (2000, 1000), frame), (1100, 150, 1000, 900));
         // Never an empty window.
-        assert_eq!(child_rect((0, 0), (2000, 1000), Frame { x: 0.0, y: 0.0, width: 0.0, height: 0.0, zoom: None }), (0, 0, 1, 1));
+        assert_eq!(child_rect((0, 0), (2000, 1000), Frame { x: 0.0, y: 0.0, width: 0.0, height: 0.0, ..frame }), (0, 0, 1, 1));
         assert!(frame.checked().is_ok());
         assert!(Frame { zoom: Some(0.5), ..frame }.checked().is_ok());
         for bad in [Frame { x: -0.1, ..frame }, Frame { width: 1.5, ..frame }, Frame { y: f64::NAN, ..frame }, Frame { zoom: Some(0.0), ..frame }, Frame { zoom: Some(f64::INFINITY), ..frame }] {
             assert!(bad.checked().is_err());
         }
+    }
+
+    #[test]
+    fn a_frame_may_lay_the_page_out_out_of_sight() {
+        // The agent's page at a device size, with no tab showing it.
+        let frame: Frame = serde_json::from_value(serde_json::json!({"x": 0, "y": 0, "width": 0.3, "height": 0.8, "zoom": 0.9, "hidden": true})).unwrap();
+        assert!(frame.hidden && frame.checked().is_ok());
+        assert!(!shown(Some(frame)));
+        let placed: Frame = serde_json::from_value(serde_json::json!({"x": 0.5, "y": 0.1, "width": 0.5, "height": 0.9})).unwrap();
+        assert!(!placed.hidden);
+        assert!(shown(Some(placed)));
+        assert!(!shown(None));
     }
 
     #[cfg(target_os = "macos")]

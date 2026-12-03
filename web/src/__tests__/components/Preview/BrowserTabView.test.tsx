@@ -36,6 +36,7 @@ mock.module('@/lib/open-external', () => ({ openExternalUrl: openedOutside }))
 import { BrowserTabView, stageFrame } from '@/components/Preview/BrowserTabView'
 import { browserViewId } from '@/lib/browser-view'
 import type { DesignFeedback } from '@/lib/design-feedback'
+import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 
 const ORIGIN = 'https://shop.example'
 const originalFetch = globalThis.fetch
@@ -76,7 +77,7 @@ const emit = (id: string, event: Record<string, unknown>) => act(() => {
 })
 const pageSays = (id: string, message: Record<string, unknown>) => emit(id, { kind: 'page', url: `${ORIGIN}/cart`, messages: [{ ns: 'openagentd-preview', v: 1, ...message }] })
 
-function renderTab(over: { onOpenTarget?: (target: unknown) => void; onSendComments?: (feedback: DesignFeedback) => void; onRequestClose?: (id: string) => void } = {}) {
+function renderTab(over: { target?: { kind: 'url'; url: string; device?: 'phone' | 'tablet' | 'desktop'; orientation?: 'portrait' | 'landscape' }; onOpenTarget?: (target: unknown) => void; onSendComments?: (feedback: DesignFeedback) => void; onRequestClose?: (id: string) => void } = {}) {
   const workspace = `/code/browser-tab-${++workspaceCount}`
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
@@ -181,6 +182,21 @@ describe('BrowserTabView', () => {
     fireEvent.click(await screen.findByRole('option', { name: /^Mobile/ }))
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
     expect(screen.getByRole('button', { name: 'Rotate' })).toBeTruthy()
+  })
+
+  it('shows a site the agent opened at the device size and way up it asked for', async () => {
+    renderTab({ target: { kind: 'url', url: `${ORIGIN}/cart`, device: 'phone', orientation: 'landscape' } })
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('844 × 390'))
+    expect(screen.getByRole('button', { name: 'Rotate' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('follows a size the agent asks for while the tab is open', async () => {
+    usePreviewKeepAliveStore.getState().reset()
+    const { workspace } = renderTab()
+    expect(document.querySelector('[data-frame-caption]')).toBeNull()
+    act(() => usePreviewKeepAliveStore.getState().registerAgent(workspace, { kind: 'url', url: `${ORIGIN}/orders`, device: 'tablet' }))
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('768 × 1024'))
+    usePreviewKeepAliveStore.getState().reset()
   })
 
   it('collects comments on picked elements and hands them to the composer', async () => {

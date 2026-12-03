@@ -17,7 +17,9 @@
 
 use super::browser_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
 use super::browser_site::{self, site_of};
-use super::browser_view::{bare_path, device_size, navigated_path, page_view, returns_page_content, step_text, untrusted_note, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER};
+use super::browser_view::{
+    bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, untrusted_note, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER,
+};
 use super::invalid_args;
 use appv3_preview::agent::AgentError;
 use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry};
@@ -131,26 +133,23 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     if let Target::Url(u) = &target {
         if let Some((site, url)) = site_of(u) {
             let backend = Backend::Site(site.clone());
-            let mut text = match browser_site::open(ctx, ws, site, url.clone()).await? {
+            let text = match browser_site::open(ctx, ws, site, url.clone(), device, orientation).await? {
                 ToolOutput::Text(t) => t,
                 other => return Ok(other),
             };
-            if device.is_some() {
-                text.push_str(" The device size applies to local pages and workspace files only; a site shows at the Browser tab's size.");
-            }
             // This site's page (not `matching`: a local server's address is not the site's).
             let entry = agents_latest(&global().list(Some(ws)).into_iter().filter(|e| e.backend == backend).collect::<Vec<_>>());
             // Only the desktop app shows a site: a browser window cannot.
             if let Some(entry) = entry.filter(|e| appv3_core::auth::is_desktop_session() || e.agent.connected()) {
                 let site = browser_site::allowed_host(ctx, &entry).await.ok().flatten();
                 let path = url.split_once("://").map(|(_, rest)| bare_path(rest.find('/').map(|i| &rest[i..]).unwrap_or("/")));
-                let view = page_view(&entry, site.as_deref(), path, None, None, connect_wait).await;
+                let view = page_view(&entry, site.as_deref(), path, None, device.map(|d| device_size(d, orientation).0), connect_wait).await;
                 return Ok(ToolOutput::text(with_view(text, &entry, view, "")));
             }
             return Ok(ToolOutput::text(text));
         }
     }
-    let (backend, path, shown, mut wanted) = match target {
+    let (backend, path, shown, wanted) = match target {
         Target::Url(u) => {
             let (t, path) = parse_url_target(&u).map_err(ToolError::exec)?;
             let shown = format!("{}{path}", t.origin());
@@ -163,12 +162,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
             (static_backend(Path::new(ws)), url_path(&rel), rel, wanted)
         }
     };
-    if let Some(d) = device {
-        wanted["device"] = json!(d);
-    }
-    if let Some(o) = orientation {
-        wanted["orientation"] = json!(o);
-    }
+    let wanted = sized_target(wanted, device, orientation);
     let info = global().ensure(ws, backend, None).await.map_err(ToolError::exec)?;
     let entry = global().get(&info.id);
     if let Some(e) = &entry {
@@ -178,14 +172,9 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     // end or for its session to be on screen.
     crate::broadcaster::publish(AGENT_PAGES_EVENT, json!({"workspace": ws, "preview_id": info.id}));
     let errors = entry.map(|e| e.console_error_count()).unwrap_or(0);
-    let size = device.map(|d| {
-        let (w, h) = device_size(d, orientation);
-        let way = orientation.map(|o| format!(", {o}")).unwrap_or_default();
-        format!(" at {d} size{way} ({w}×{h})")
-    });
     let text = format!(
         "Opening {shown}{} in the user's Browser tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call browser with action 'logs' after it loads.",
-        size.unwrap_or_default(),
+        size_phrase(device, orientation),
         info.origin
     );
     let Some(entry) = global().get(&info.id).filter(|_| something_loads_pages()) else { return Ok(ToolOutput::text(text)) };
@@ -257,7 +246,7 @@ impl Tool for BrowserTool {
             "action": {"type": "string", "enum": ["open", "close", "logs", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect", "handoff"], "description": "See the tool description."},
             "url": {"type": "string", "default": null, "description": "Local dev server URL (localhost, 127.0.0.1, ::1) or a public http(s) URL. For other actions, picks the open page; defaults to the one you used last."},
             "path": {"type": "string", "default": null, "description": "Workspace-relative HTML file to open instead of a URL (or, for page actions, logs and close, to pick that file's page)."},
-            "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size for a local page or file."},
+            "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size to lay the page out at."},
             "orientation": {"type": "string", "enum": ["portrait", "landscape"], "default": null, "description": "[open, with device] Lay the device out tall or wide (default: its own way up)."},
             "level": {"type": "string", "enum": ["error", "all"], "default": "all", "description": "[logs] 'error' returns only errors."},
             "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[logs] Most entries to return per page."},

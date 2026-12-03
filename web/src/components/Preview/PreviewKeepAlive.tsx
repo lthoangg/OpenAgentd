@@ -41,8 +41,8 @@ import {
   isShownInTab,
   usePreviewKeepAliveStore,
 } from '@/stores/usePreviewKeepAliveStore'
-import { agentDevicePreset, agentRotated, frameSize } from './devices'
-import { sitePage } from './site-pages'
+import { agentFrameSize } from './devices'
+import { outOfSightFrame, sitePage } from './site-pages'
 
 /** How often unused previews are dropped. */
 const EXPIRE_CHECK_MS = 30_000
@@ -66,8 +66,7 @@ const HIDDEN_FRAME_STYLE = {
 
 /** The hidden frame's style: the size (and way up) the agent asked the page to be laid out at, else a real desktop size. */
 export function hiddenFrameStyle(device: string | undefined, orientation?: string) {
-  const preset = agentDevicePreset(device)
-  const size = preset && frameSize(preset, agentRotated(device, orientation))
+  const size = agentFrameSize(device, orientation)
   if (!size) return HIDDEN_FRAME_STYLE
   return { ...HIDDEN_FRAME_STYLE, left: 1 - size.width, width: size.width, height: size.height }
 }
@@ -209,6 +208,21 @@ function HiddenSitePage({ entry }: { entry: AgentPreview }) {
   const url = target.kind === 'url' ? target.url : ''
   const page = sitePage(workspace, url)
   useEffect(() => page?.retain('copy'), [page])
+  // Laid out at the size the agent asked for (else the whole window), as a
+  // local page's hidden frame is; set before the page loads, kept as the
+  // window changes size.
+  const { device, orientation } = target
+  useEffect(() => {
+    if (!page) return
+    const size = agentFrameSize(device, orientation)
+    const layOut = () => page.layOutOutOfSight(outOfSightFrame(size, { width: window.innerWidth, height: window.innerHeight }))
+    layOut()
+    window.addEventListener('resize', layOut)
+    return () => {
+      window.removeEventListener('resize', layOut)
+      page.layOutOutOfSight(null)
+    }
+  }, [page, device, orientation])
   // The first time, a page that is already loaded (a tab just closed) stays
   // as it is; a new agent open goes to its address.
   const loadedRef = useRef(false)

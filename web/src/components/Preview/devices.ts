@@ -37,6 +37,12 @@ export function agentRotated(device: string | undefined, orientation: string | u
   return (orientation === 'landscape') !== (preset.width > preset.height)
 }
 
+/** The size the agent asked a page to be laid out at (`device`, `orientation`), or null for none. */
+export function agentFrameSize(device: string | undefined, orientation: string | undefined): { width: number; height: number } | null {
+  const preset = agentDevicePreset(device)
+  return preset && frameSize(preset, agentRotated(device, orientation))
+}
+
 /** The frame size for ``preset``, swapped when ``rotated``. */
 export function frameSize(preset: DevicePreset, rotated: boolean): { width: number; height: number } | null {
   if (preset.width === null || preset.height === null) return null

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { agentDevicePreset, agentRotated, frameCaption } from '@/components/Preview/devices'
+import { agentDevicePreset, agentFrameSize, agentRotated, frameCaption } from '@/components/Preview/devices'
 import { hiddenFrameStyle } from '@/components/Preview/PreviewKeepAlive'
 
 describe('agentDevicePreset', () => {
@@ -26,6 +26,12 @@ describe('agentDevicePreset', () => {
     expect(agentRotated('desktop', 'portrait')).toBe(true)
     expect(agentRotated('tablet', undefined)).toBe(false)
     expect(agentRotated(undefined, 'landscape')).toBe(false)
+  })
+
+  it('gives the size the agent asked a page to be laid out at', () => {
+    expect(agentFrameSize('phone', 'landscape')).toEqual({ width: 844, height: 390 })
+    expect(agentFrameSize('desktop', undefined)).toEqual({ width: 1440, height: 900 })
+    expect(agentFrameSize(undefined, 'landscape')).toBeNull()
   })
 })
 

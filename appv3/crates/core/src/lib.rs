@@ -24,6 +24,7 @@ pub mod secret_mask;
 pub mod security;
 pub mod settings;
 pub mod slug;
+pub mod update_run;
 pub mod which;
 
 pub use error::{panic_message, AppError, AppResult};

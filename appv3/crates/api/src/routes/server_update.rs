@@ -26,6 +26,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::util::{json, json_code, Qs};
 use crate::AppState;
 use appv3_core::release::{self, InstallMethod};
+use appv3_core::update_run::{self, Actor, RunEvent, UpdateRun};
 use appv3_core::VERSION;
 use axum::response::Response;
 use axum::routing::get;
@@ -79,33 +80,15 @@ fn expire_overdue_request() {
     }
     state::apply(&mut update, UpdateEvent::Expire);
     drop(update);
-    if let Some(done) = last_upgrade().and_then(|last| not_collected(&last)) {
-        write_status(&done);
-    }
+    // Refused for a run the helper writes the outcome of.
+    let _ = update_run::record(RunEvent::NotCollected { at: now_rfc3339() });
     tracing::warn!("server_update_request_not_collected within_secs={}", state::PICKUP_WITHIN.as_secs());
 }
-
-/// The run a desktop request recorded, settled as never started.
-fn not_collected(last: &Value) -> Option<Value> {
-    if last["state"] != "running" || last["by"] != BY_DESKTOP_APP {
-        return None;
-    }
-    let mut done = last.clone();
-    done["state"] = j!("finished");
-    done["ok"] = j!(false);
-    done["message"] = j!(NOT_COLLECTED);
-    done["finished_at"] = j!(chrono::Utc::now().to_rfc3339());
-    Some(done)
-}
-
-const NOT_COLLECTED: &str = "Couldn't start the update: OpenAgentd on the computer didn't pick up the request. Check that the app is open there, then retry.";
 
 pub fn set_launch(launch: Launch) {
     if launch.desktop_sidecar {
         // The app started this server, so an update it was running is over.
-        if let Some(settled) = last_upgrade().and_then(|last| settled_after_restart(&last, VERSION)) {
-            write_status(&settled);
-        }
+        let _ = update_run::record(RunEvent::AppRestarted { version: VERSION.into(), at: now_rfc3339() });
     }
     let _ = LAUNCH.set(launch);
 }
@@ -177,34 +160,13 @@ async fn latest(refresh: bool) -> Result<String, String> {
 
 // ── status file ─────────────────────────────────────────────────────────────
 
-/// A helper that has not finished within this long is taken for dead.
-const RUNNING_FOR_AT_MOST: chrono::TimeDelta = chrono::TimeDelta::minutes(15);
-
-fn last_upgrade() -> Option<Value> {
-    let text = std::fs::read_to_string(release::upgrade_status_path()).ok()?;
-    serde_json::from_str::<Value>(&text).ok().filter(Value::is_object)
-}
-
-/// A helper (this server's or the one before it) is still working.
-fn helper_running(last: Option<&Value>) -> bool {
-    let Some(last) = last.filter(|l| l["state"] == "running") else { return false };
-    let started = last["started_at"].as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok());
-    started.is_some_and(|t| chrono::Utc::now().signed_duration_since(t) < RUNNING_FOR_AT_MOST)
-}
-
-fn write_status(v: &Value) {
-    let path = release::upgrade_status_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(&path, serde_json::to_vec_pretty(v).unwrap_or_default());
+fn now_rfc3339() -> String {
+    chrono::Utc::now().to_rfc3339()
 }
 
 // ── the desktop app's update ────────────────────────────────────────────────
 
 const BY_DESKTOP_APP: &str = "desktop_app";
-/// The longest outcome message kept from the app.
-const MESSAGE_MAX_CHARS: usize = 500;
 
 /// Hand the pending request (`{target, started_at}`) to the desktop app, once.
 pub fn take_desktop_request() -> Option<Value> {
@@ -218,35 +180,14 @@ pub fn take_desktop_request() -> Option<Value> {
 
 /// The desktop app says how its update went. It only ever reports a failure
 /// in practice: after an install the app restarts, and the next server
-/// settles the run ([`settled_after_restart`]).
+/// settles the run (`RunEvent::AppRestarted`). `false` when no desktop-app
+/// update is running.
 pub fn finish_desktop_update(ok: bool, message: &str) -> bool {
-    let Some(mut last) = last_upgrade().filter(|l| l["by"] == BY_DESKTOP_APP) else { return false };
-    last["state"] = j!("finished");
-    last["ok"] = j!(ok);
-    last["message"] = j!(message.chars().filter(|c| !c.is_control()).take(MESSAGE_MAX_CHARS).collect::<String>());
-    last["finished_at"] = j!(chrono::Utc::now().to_rfc3339());
-    write_status(&last);
+    if update_run::record(RunEvent::AppReported { ok, message: message.into(), at: now_rfc3339() }).is_err() {
+        return false;
+    }
     tracing::info!("server_update_desktop_finished ok={}", ok);
     true
-}
-
-/// A desktop-app update that was still `running` when the app started this
-/// server: it worked when this version is newer than the one it began on.
-fn settled_after_restart(last: &Value, version: &str) -> Option<Value> {
-    if last["state"] != "running" || last["by"] != BY_DESKTOP_APP {
-        return None;
-    }
-    let ok = last["from"].as_str().is_some_and(|from| release::is_newer(version, from));
-    let mut done = last.clone();
-    done["state"] = j!("finished");
-    done["ok"] = j!(ok);
-    done["finished_at"] = j!(chrono::Utc::now().to_rfc3339());
-    if ok {
-        done["to"] = j!(version);
-    } else {
-        done["message"] = j!("The app on the computer restarted without installing the update.");
-    }
-    Some(done)
 }
 
 // ── handlers ────────────────────────────────────────────────────────────────
@@ -261,11 +202,11 @@ fn method_name(launch: &Launch, method: InstallMethod) -> Option<&'static str> {
 
 /// `starting`: this server is starting an update (the POST runs, or the
 /// desktop app has not collected its request yet).
-fn body(launch: &Launch, method: InstallMethod, latest: &Result<String, String>, last: Option<Value>, starting: bool) -> Value {
+fn body(launch: &Launch, method: InstallMethod, latest: &Result<String, String>, last: &UpdateRun, starting: bool) -> Value {
     let reason = blocker(launch, method, release::target_triple());
     let latest_v = latest.as_ref().ok();
     let available = latest_v.is_some_and(|l| release::is_newer(l, VERSION));
-    let in_progress = starting || helper_running(last.as_ref());
+    let in_progress = starting || last.is_live(chrono::Utc::now());
     j!({
         "current": VERSION,
         "latest": latest_v,
@@ -279,7 +220,7 @@ fn body(launch: &Launch, method: InstallMethod, latest: &Result<String, String>,
         "in_progress": in_progress,
         "release_url": latest_v.map(|v| release::release_page(v)),
         "log": release::upgrade_log_path().display().to_string(),
-        "last": last,
+        "last": last.to_json(),
     })
 }
 
@@ -290,7 +231,7 @@ async fn status(q: Qs) -> ApiResult<Response> {
     let latest = latest(refresh).await;
     expire_overdue_request();
     let starting = *UPDATE.lock().unwrap() != UpdateState::Idle;
-    Ok(json(body(&launch, method, &latest, last_upgrade(), starting)))
+    Ok(json(body(&launch, method, &latest, &update_run::read(), starting)))
 }
 
 async fn start() -> ApiResult<Response> {
@@ -308,22 +249,21 @@ async fn start() -> ApiResult<Response> {
         return Err(ApiError::conflict("An update is already running."));
     }
     let _guard = StartGuard;
-    if helper_running(last_upgrade().as_ref()) {
+    let started_at = now_rfc3339();
+    let by = by_desktop_app(&launch).then_some(Actor::DesktopApp);
+    let begin = RunEvent::Begin { by, from: VERSION.into(), to: target.clone(), started_at: started_at.clone(), now: chrono::Utc::now() };
+    // A helper (this server's or the one before it) still working refuses it.
+    if update_run::record(begin).is_err() {
         return Err(ApiError::conflict("An update is already running."));
     }
-    let started_at = chrono::Utc::now().to_rfc3339();
-    if by_desktop_app(&launch) {
-        write_status(&j!({"state": "running", "by": BY_DESKTOP_APP, "from": VERSION, "to": target, "started_at": started_at}));
+    if by.is_some() {
         state::apply(&mut UPDATE.lock().unwrap(), UpdateEvent::Request { request: j!({"target": target, "started_at": started_at}), at: Instant::now() });
         tracing::info!("server_update_requested from={} to={} method={}", VERSION, target, BY_DESKTOP_APP);
         return Ok(json_code(202, j!({"status": "started", "from": VERSION, "target": target, "started_at": started_at, "method": BY_DESKTOP_APP})));
     }
-    write_status(&j!({"state": "running", "from": VERSION, "to": target, "started_at": started_at}));
     if let Err(e) = spawn_helper(&launch) {
         let message = format!("could not start the updater: {e}");
-        write_status(
-            &j!({"state": "finished", "ok": false, "from": VERSION, "to": target, "message": message, "started_at": started_at, "finished_at": chrono::Utc::now().to_rfc3339()}),
-        );
+        let _ = update_run::record(RunEvent::Outcome { ok: false, from: VERSION.into(), to: Some(target.clone()), message: message.clone(), at: now_rfc3339() });
         return Err(ApiError::internal(message));
     }
     tracing::info!("server_update_started from={} to={} method={}", VERSION, target, method.as_str());
@@ -360,6 +300,7 @@ fn spawn_helper(launch: &Launch) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use appv3_core::machine::Machine;
 
     fn daemon() -> Launch {
         Launch { cli_daemon: true, ..Default::default() }
@@ -386,69 +327,46 @@ mod tests {
         let by_hand = Launch { desktop_updates: true, ..daemon() };
         assert_eq!(blocker(&by_hand, InstallMethod::DesktopBundled, target), Some("desktop_sidecar"), "the app is not running it");
 
-        let v = body(&app(true), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), None, false);
+        let v = body(&app(true), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), &UpdateRun::NoRun, false);
         assert_eq!((v["can_upgrade"].as_bool(), v["method"].as_str(), v["reason"].is_null()), (Some(true), Some("desktop_app"), true));
         assert_eq!(v["confirm_on_computer"], cfg!(windows));
-        let v = body(&app(false), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), None, false);
+        let v = body(&app(false), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), &UpdateRun::NoRun, false);
         assert_eq!((v["can_upgrade"].as_bool(), v["method"].is_null(), v["confirm_on_computer"].as_bool()), (Some(false), true, Some(false)));
     }
 
     #[test]
-    fn an_app_restart_settles_the_update_it_was_running() {
-        let running = |from: &str| j!({"state": "running", "by": "desktop_app", "from": from, "to": "3.2.0", "started_at": "2026-01-01T00:00:00Z"});
-
-        let done = settled_after_restart(&running("3.1.0"), "3.2.0").expect("settled");
-        assert_eq!((done["state"].as_str(), done["ok"].as_bool(), done["to"].as_str()), (Some("finished"), Some(true), Some("3.2.0")));
-        assert_eq!(done["started_at"], "2026-01-01T00:00:00Z", "the device that asked recognises its run");
-
-        let done = settled_after_restart(&running("3.1.0"), "3.3.0").expect("settled");
-        assert_eq!((done["ok"].as_bool(), done["to"].as_str()), (Some(true), Some("3.3.0")), "the feed moved on meanwhile");
-
-        let done = settled_after_restart(&running("3.2.0"), "3.2.0").expect("settled");
-        assert_eq!(done["ok"], false, "same version: nothing was installed");
-        assert!(done["message"].as_str().unwrap().contains("without installing"));
-
-        let cli = j!({"state": "running", "from": "3.1.0", "to": "3.2.0"});
-        assert_eq!(settled_after_restart(&cli, "3.2.0"), None, "the CLI helper writes its own outcome");
-        let finished = j!({"state": "finished", "by": "desktop_app", "ok": false, "from": "3.1.0"});
-        assert_eq!(settled_after_restart(&finished, "3.2.0"), None);
-    }
-
-    #[test]
-    fn a_request_the_app_never_collects_settles_as_not_started() {
-        let running = j!({"state": "running", "by": "desktop_app", "from": "3.1.0", "to": "3.2.0", "started_at": "2026-01-01T00:00:00Z"});
-        let done = not_collected(&running).expect("settled");
-        assert_eq!((done["state"].as_str(), done["ok"].as_bool()), (Some("finished"), Some(false)));
-        assert!(done["message"].as_str().unwrap().starts_with("Couldn't start the update"));
-        assert_eq!(done["started_at"], "2026-01-01T00:00:00Z", "the device that asked recognises its run");
-        assert_eq!(not_collected(&j!({"state": "running", "from": "3.1.0"})), None, "the CLI helper writes its own outcome");
-
-        let v = body(&daemon(), InstallMethod::Release, &Ok("99.0.0".into()), Some(done), false);
+    fn a_request_the_app_never_collects_reads_as_not_in_progress() {
+        let run = UpdateRun::parse(&j!({"state": "running", "by": "desktop_app", "from": "3.1.0", "to": "3.2.0", "started_at": chrono::Utc::now().to_rfc3339()}).to_string());
+        let v = body(&daemon(), InstallMethod::Release, &Ok("99.0.0".into()), &run, false);
+        assert_eq!(v["in_progress"], true, "the app has until the pickup window ends");
+        let done = update_run::RunMachine::step(&run, &RunEvent::NotCollected { at: now_rfc3339() }).unwrap();
+        let v = body(&daemon(), InstallMethod::Release, &Ok("99.0.0".into()), &done, false);
         assert_eq!(v["in_progress"], false, "the client offers Retry, not Updating…");
+        assert_eq!(v["last"]["ok"], false);
     }
 
     #[test]
     fn status_says_what_is_available_and_why_not() {
-        let v = body(&daemon(), InstallMethod::Release, &Ok("99.0.0".into()), None, false);
+        let v = body(&daemon(), InstallMethod::Release, &Ok("99.0.0".into()), &UpdateRun::NoRun, false);
         assert_eq!((v["available"].as_bool(), v["can_upgrade"].as_bool(), v["reason"].is_null()), (Some(true), Some(true), true));
         assert_eq!(v["latest"], "99.0.0");
         assert_eq!(v["method"], "release");
         assert!(v["release_url"].as_str().unwrap().ends_with("/tag/v99.0.0"));
 
-        let v = body(&Launch::default(), InstallMethod::Brew, &Ok(VERSION.into()), None, false);
+        let v = body(&Launch::default(), InstallMethod::Brew, &Ok(VERSION.into()), &UpdateRun::NoRun, false);
         assert_eq!((v["available"].as_bool(), v["can_upgrade"].as_bool(), v["reason"].as_str()), (Some(false), Some(false), Some("foreground")));
 
-        let v = body(&daemon(), InstallMethod::Release, &Err("offline".into()), None, false);
+        let v = body(&daemon(), InstallMethod::Release, &Err("offline".into()), &UpdateRun::NoRun, false);
         assert_eq!((v["latest"].is_null(), v["available"].as_bool(), v["check_error"].as_str()), (true, Some(false), Some("offline")));
     }
 
     #[test]
-    fn a_running_helper_counts_until_it_is_stale() {
+    fn a_live_helper_counts_as_in_progress_until_it_is_stale() {
         let now = chrono::Utc::now();
-        let running = |at: chrono::DateTime<chrono::Utc>| j!({"state": "running", "started_at": at.to_rfc3339()});
-        assert!(helper_running(Some(&running(now))));
-        assert!(!helper_running(Some(&running(now - chrono::TimeDelta::minutes(20)))));
-        assert!(!helper_running(Some(&j!({"state": "finished", "started_at": now.to_rfc3339()}))));
-        assert!(!helper_running(None));
+        let running = |at: chrono::DateTime<chrono::Utc>| UpdateRun::parse(&j!({"state": "running", "started_at": at.to_rfc3339()}).to_string());
+        let in_progress = |run: &UpdateRun| body(&daemon(), InstallMethod::Release, &Ok("99.0.0".into()), run, false)["in_progress"].as_bool();
+        assert_eq!(in_progress(&running(now)), Some(true));
+        assert_eq!(in_progress(&running(now - chrono::TimeDelta::minutes(20))), Some(false));
+        assert_eq!(in_progress(&UpdateRun::NoRun), Some(false));
     }
 }

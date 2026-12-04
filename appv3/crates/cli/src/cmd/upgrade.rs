@@ -14,8 +14,8 @@ use crate::paths::find_pids;
 use crate::ui::{self, bold, dim};
 use anyhow::{Context, Result};
 use appv3_core::release::{self, InstallMethod};
+use appv3_core::update_run::{self, RunEvent};
 use appv3_core::which::which;
-use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
@@ -177,31 +177,11 @@ fn from_server() -> Result<ExitCode> {
     // Let the API's 202 reach the client before the server stops.
     std::thread::sleep(Duration::from_millis(1500));
     println!("── {} upgrade requested by the server (pid {}) ──", chrono::Utc::now().to_rfc3339(), std::process::id());
-    let started_at = read_status().and_then(|s| s["started_at"].as_str().map(String::from)).unwrap_or_else(|| chrono::Utc::now().to_rfc3339());
     let exe = release::current_exe();
     let report = run(&exe).unwrap_or_else(|e| Report { from: appv3_core::VERSION.into(), to: None, ok: false, message: format!("{e:#}") });
-    write_status(&json!({
-        "state": "finished",
-        "ok": report.ok,
-        "from": report.from,
-        "to": report.to,
-        "message": report.message,
-        "started_at": started_at,
-        "finished_at": chrono::Utc::now().to_rfc3339(),
-    }));
+    // The run the server recorded keeps its `started_at`, which the device that asked recognises it by.
+    let _ = update_run::record(RunEvent::Outcome { ok: report.ok, from: report.from, to: report.to, message: report.message, at: chrono::Utc::now().to_rfc3339() });
     Ok(if report.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
-}
-
-fn read_status() -> Option<serde_json::Value> {
-    serde_json::from_str(&std::fs::read_to_string(release::upgrade_status_path()).ok()?).ok()
-}
-
-fn write_status(v: &serde_json::Value) {
-    let path = release::upgrade_status_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(path, serde_json::to_vec_pretty(v).unwrap_or_default());
 }
 
 /// Start stage two in a session of its own (no parent the server's stop

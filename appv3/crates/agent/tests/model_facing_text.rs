@@ -229,7 +229,12 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// instead of an agent profile: the `fork` argument and the copy/fork text
 /// replaced the profile list and the `profile` and `model` arguments, and the
 /// memory rules became one text.
-const LEAD_ALWAYS_ON_CHARS: usize = 45_137;
+/// Lowered by 3,072 (45,120 measured before) to the measured size when the
+/// text caught up with copies: the Delegating rule left `fork`'s mechanics
+/// to `team`, `team` stated its actions once, and parameter descriptions
+/// that repeated their schema (defaults, ranges, enums) or the tool's own
+/// description were cut.
+const LEAD_ALWAYS_ON_CHARS: usize = 42_048;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
@@ -341,6 +346,10 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
         ("edit/patch", "there is no edit tool"),
         ("then read the file back", "patch reports failures; re-reading wastes a call"),
         ("`SKILL.md` back", "patch reports failures; re-reading wastes a call"),
+        ("code#", "handles are `agent#n`: every agent `team` starts is a copy of its sender"),
+        ("its lead", "an agent `team` starts is a copy of its sender: it works for the agent that started it"),
+        ("Your lead", "an agent `team` starts is a copy of its sender: it works for the agent that started it"),
+        ("subagent", "agents `team` starts are copies of their sender, not subagent profiles"),
     ];
     for (needle, why) in stale {
         let hits: Vec<String> = texts.iter().filter(|t| t.contains(needle)).map(|t| t.chars().take(120).collect()).collect();

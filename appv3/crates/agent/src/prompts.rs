@@ -108,13 +108,14 @@ mod key_tests {
     }
 
     /// Agents started with `team` share the checkout unless given a
-    /// worktree, so the Delegating rule says which parallel work goes where.
+    /// worktree, so the Delegating rule says which parallel work goes where;
+    /// `team`'s own description says that they share the files.
     #[test]
     fn the_lead_gives_parallel_edits_files_of_their_own() {
         let prompt = coding_prompt();
         assert!(prompt.contains("Run parts in parallel when none needs another's result."), "{prompt}");
         assert!(prompt.contains("parts that edit need files of their own"), "{prompt}");
-        assert!(prompt.contains("Agents you start work in this checkout unless given a worktree, so give them edits nobody else touches."), "{prompt}");
         assert!(prompt.contains("`team(worktree='<feature>', message=...)`"), "{prompt}");
+        assert!(!prompt.contains("read from the prompt cache"), "the fork's mechanics are `team`'s to state: {prompt}");
     }
 }

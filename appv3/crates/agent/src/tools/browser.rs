@@ -244,13 +244,13 @@ impl Tool for BrowserTool {
     fn definition(&self) -> Value {
         let mut properties = json!({
             "action": {"type": "string", "enum": ["open", "close", "logs", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect", "handoff"], "description": "See the tool description."},
-            "url": {"type": "string", "default": null, "description": "Local dev server URL (localhost, 127.0.0.1, ::1) or a public http(s) URL. For other actions, picks the open page; defaults to the one you used last."},
-            "path": {"type": "string", "default": null, "description": "Workspace-relative HTML file to open instead of a URL (or, for page actions, logs and close, to pick that file's page)."},
+            "url": {"type": "string", "default": null, "description": "A local dev server (localhost, 127.0.0.1, ::1) or public http(s) URL. For other actions, picks the open page (default: the last one used)."},
+            "path": {"type": "string", "default": null, "description": "Workspace HTML file to open instead of a URL; for other actions, picks that file's page."},
             "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size to lay the page out at."},
-            "orientation": {"type": "string", "enum": ["portrait", "landscape"], "default": null, "description": "[open, with device] Lay the device out tall or wide (default: its own way up)."},
+            "orientation": {"type": "string", "enum": ["portrait", "landscape"], "default": null, "description": "[open, with device] Default: the device's usual way up."},
             "level": {"type": "string", "enum": ["error", "all"], "default": "all", "description": "[logs] 'error' returns only errors."},
             "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[logs] Most entries to return per page."},
-            "clear": {"type": "boolean", "default": false, "description": "[logs] Clear the console after reading, so the next call shows only new entries."}
+            "clear": {"type": "boolean", "default": false, "description": "[logs] Clear the console after reading."}
         });
         if let Some(p) = properties.as_object_mut() {
             p.extend(page_action_props());
@@ -328,12 +328,12 @@ fn page_action_props() -> Map<String, Value> {
         "ref": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, handoff] Element ref from the latest snapshot, e.g. e3."},
         "selector": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, wait, snapshot, handoff] CSS selector instead of a ref. For snapshot, limits the outline to that element."},
         "value": {"type": "string", "default": null, "description": "[fill] Text for a field, an option's value or label for a select, or true/false for a checkbox."},
-        "key": {"type": "string", "default": null, "description": "[press] Key name, e.g. Enter, Escape, Tab, ArrowDown, or a character. Goes to ref/selector, else the focused element."},
+        "key": {"type": "string", "default": null, "description": "[press] Key name (Enter, Escape, Tab, ArrowDown) or a character; goes to ref/selector, else the focused element."},
         "to": {"type": "string", "default": null, "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."},
-        "dy": {"type": "number", "default": null, "description": "[scroll] Pixels to scroll down (negative scrolls up); defaults to most of a screen."},
+        "dy": {"type": "number", "default": null, "description": "[scroll] Pixels down (negative: up); default most of a screen."},
         "text": {"type": "string", "default": null, "description": "[wait] Text to wait for. [handoff] What the user should do."},
         "gone": {"type": "boolean", "default": false, "description": "[wait] Wait for the text or selector to disappear instead."},
-        "timeout_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": MAX_WAIT_MS, "description": "[wait] How long to wait; with neither text nor selector, simply waits this long."}
+        "timeout_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": MAX_WAIT_MS, "description": "[wait] How long to wait; with neither text nor selector, just waits."}
     });
     match props {
         Value::Object(m) => m,

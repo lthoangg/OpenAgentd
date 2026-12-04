@@ -282,21 +282,51 @@ async fn a_plugin_server_runs_live_and_the_mcp_tool_reaches_it_by_its_full_name(
     assert!(m.get_status("changelog-tools/github").is_none());
 }
 
+use appv3_core::machine::{check_table, Machine};
+use state::{ManagerEvent, ManagerMachine, ManagerState, RunnerEvent, RunnerMachine};
 use RunnerState::*;
+
+const RUNNER_STATES: [RunnerState; 8] = [Stopped, Starting, Ready, Error, AuthRequired, NeedsApproval, Stopping { keep_session: false }, Stopping { keep_session: true }];
+const RUNNER_EVENTS: [RunnerEvent; 6] =
+    [RunnerEvent::Ready, RunnerEvent::Failed, RunnerEvent::NeedsAuth, RunnerEvent::Stop { keep_session: false }, RunnerEvent::Stop { keep_session: true }, RunnerEvent::Finished];
 
 /// Every runner starts once: only `starting` settles, and only a ready
 /// server can still stop. A settled runner never changes again.
 #[test]
-fn runner_transitions_follow_the_lifecycle() {
-    let all = [Stopped, Starting, Ready, Error, AuthRequired];
-    let allowed = [(Starting, Ready), (Starting, Stopped), (Starting, Error), (Starting, AuthRequired), (Ready, Stopped)];
-    for from in all {
-        for to in all {
-            assert_eq!(from.can_become(to), allowed.contains(&(from, to)), "{from:?} -> {to:?}");
+fn runner_transitions_follow_the_table() {
+    check_table::<RunnerMachine>(&RUNNER_STATES, &RUNNER_EVENTS);
+    assert_eq!(RUNNER_STATES.map(RunnerState::as_str), ["stopped", "starting", "ready", "error", "auth_required", "needs_approval", "stopped", "stopped"]);
+    assert_eq!(RUNNER_STATES.map(RunnerState::settled), [true, false, true, true, true, true, false, false]);
+}
+
+#[test]
+fn a_settled_runner_refuses_every_event() {
+    for state in [Stopped, Error, AuthRequired, NeedsApproval] {
+        for event in RUNNER_EVENTS {
+            assert_eq!(RunnerMachine::step(&state, &event), None, "{state:?} / {event:?}");
         }
     }
-    assert_eq!(all.map(RunnerState::as_str), ["stopped", "starting", "ready", "error", "auth_required"]);
-    assert_eq!(all.map(RunnerState::settled), [true, false, true, true, true]);
+}
+
+#[test]
+fn a_stopping_runner_is_not_made_ready_and_a_ready_one_does_not_fail() {
+    assert_eq!(RunnerMachine::step(&Stopping { keep_session: false }, &RunnerEvent::Ready), None);
+    assert_eq!(RunnerMachine::step(&Ready, &RunnerEvent::Failed), None);
+    assert_eq!(RunnerMachine::step(&Starting, &RunnerEvent::Finished), None, "only a stop ends a start in `stopped`");
+}
+
+#[test]
+fn a_second_stop_keeps_the_session_if_either_asked_to() {
+    let first = RunnerMachine::step(&Ready, &RunnerEvent::Stop { keep_session: true }).unwrap();
+    assert_eq!(RunnerMachine::step(&first, &RunnerEvent::Stop { keep_session: false }), Some(Stopping { keep_session: true }));
+    let first = RunnerMachine::step(&Ready, &RunnerEvent::Stop { keep_session: false }).unwrap();
+    assert_eq!(RunnerMachine::step(&first, &RunnerEvent::Stop { keep_session: true }), Some(Stopping { keep_session: true }));
+}
+
+#[test]
+fn manager_transitions_follow_the_table() {
+    check_table::<ManagerMachine>(&[ManagerState::Idle, ManagerState::Running], &[ManagerEvent::Start, ManagerEvent::Reload, ManagerEvent::Stop]);
+    assert_eq!(ManagerMachine::step(&ManagerState::Running, &ManagerEvent::Start), None, "start is idempotent");
 }
 
 #[tokio::test]
@@ -304,11 +334,58 @@ async fn a_late_completion_does_not_overwrite_a_settled_runner() {
     let cfg = config::parse_config(&json!({"servers": {"s": {"command": "x"}}})).unwrap();
     let runner = Runner::new("s", &cfg.servers["s"], Starting, None);
     assert!(!runner.wait_settled(Duration::from_millis(10)).await, "starting is not settled");
-    assert!(runner.settle(Error, Some("boom".into())));
-    assert!(!runner.settle(Stopped, None), "a stale stop is ignored");
+    assert!(runner.settle(RunnerEvent::Failed, Some("boom".into())));
+    assert!(!runner.settle(RunnerEvent::Finished, None), "a stale stop is ignored");
     let st = runner.status();
     assert_eq!((st.state.as_str(), st.error.as_deref()), ("error", Some("boom")));
     assert!(runner.wait_settled(Duration::from_millis(10)).await);
+}
+
+/// A stop and a failed start can arrive together; whichever comes first,
+/// the runner ends in `error` with its reason, never in `stopped` with the
+/// reason lost, and a stop that came second is refused.
+#[test]
+fn a_stop_racing_a_failed_start_ends_in_error() {
+    let cfg = config::parse_config(&json!({"servers": {"s": {"command": "x"}}})).unwrap();
+    for _ in 0..200 {
+        let runner = Runner::new("s", &cfg.servers["s"], Starting, None);
+        let barrier = Arc::new(std::sync::Barrier::new(2));
+        let stopper = {
+            let (runner, barrier) = (runner.clone(), barrier.clone());
+            std::thread::spawn(move || {
+                barrier.wait();
+                runner.request_stop(false)
+            })
+        };
+        barrier.wait();
+        assert!(runner.settle(RunnerEvent::Failed, Some("boom".into())), "a start that fails settles from `starting` or `stopping`");
+        stopper.join().unwrap();
+        let st = runner.status();
+        assert_eq!((st.state.as_str(), st.error.as_deref()), ("error", Some("boom")));
+        assert!(!runner.request_stop(false), "a settled runner is not stopped again");
+    }
+}
+
+/// Two callers stop one runner at once; the process going down wins, in
+/// either order, and exactly one of them found it running.
+#[test]
+fn two_stops_at_once_join_and_keep_the_session_if_either_asked() {
+    let cfg = config::parse_config(&json!({"servers": {"s": {"command": "x"}}})).unwrap();
+    for _ in 0..200 {
+        let runner = Runner::new("s", &cfg.servers["s"], Ready, None);
+        let barrier = Arc::new(std::sync::Barrier::new(2));
+        let a = {
+            let (runner, barrier) = (runner.clone(), barrier.clone());
+            std::thread::spawn(move || {
+                barrier.wait();
+                runner.request_stop(true)
+            })
+        };
+        barrier.wait();
+        let b = runner.request_stop(false);
+        assert!(a.join().unwrap() && b, "the second stop joins the first");
+        assert_eq!(runner.state(), Stopping { keep_session: true });
+    }
 }
 
 /// A start attempt that fails has settled, but the server is not ready.

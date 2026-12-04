@@ -17,15 +17,19 @@ pub mod oauth;
 pub mod plugin;
 pub mod project;
 pub mod sessions;
+mod state;
 pub mod tool;
 
 pub use plugin::{plugin_config_body, PluginServers};
 
+use appv3_core::machine::Machine;
 use appv3_tools::ToolRef;
 use client::{McpClient, McpError};
 use config::{OAuthConfig, ServerConfig};
 use indexmap::IndexMap;
 use serde_json::{json, Value};
+pub(crate) use state::RunnerState;
+use state::{ManagerEvent, ManagerMachine, ManagerState, RunnerEvent, RunnerMachine};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Duration;
@@ -70,47 +74,6 @@ pub struct ServerStatus {
     pub project: Option<project::ProjectRef>,
 }
 
-/// Lifecycle of one runner, which starts at most once (a restart replaces
-/// the runner). `Starting` is the only unsettled state: the others end the
-/// start attempt, and only `Ready` means the server is usable. A ready
-/// server can still stop; every other settled state is final, so a late
-/// completion cannot overwrite it ([`RunnerState::can_become`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RunnerState {
-    Stopped,
-    Starting,
-    Ready,
-    Error,
-    AuthRequired,
-    /// A project's server the user has not approved (as it is now): it does
-    /// not run. Approving replaces the runner.
-    NeedsApproval,
-}
-
-impl RunnerState {
-    /// The `ServerStatus.state` string.
-    fn as_str(self) -> &'static str {
-        match self {
-            RunnerState::Stopped => "stopped",
-            RunnerState::Starting => "starting",
-            RunnerState::Ready => "ready",
-            RunnerState::Error => "error",
-            RunnerState::AuthRequired => "auth_required",
-            RunnerState::NeedsApproval => "needs_approval",
-        }
-    }
-
-    /// The start attempt is over (successfully or not).
-    fn settled(self) -> bool {
-        self != RunnerState::Starting
-    }
-
-    fn can_become(self, next: RunnerState) -> bool {
-        use RunnerState::*;
-        matches!((self, next), (Starting, Ready | Stopped | Error | AuthRequired) | (Ready, Stopped))
-    }
-}
-
 /// What a runner reports besides its state.
 #[derive(Default)]
 struct Details {
@@ -121,8 +84,10 @@ struct Details {
 
 struct Runner {
     name: String,
-    /// The authority on the runner's lifecycle; waiters watch it settle.
-    /// Changed only with `details` locked, so a status reads both together.
+    /// The authority on the runner's lifecycle; waiters watch it settle, and
+    /// the runner's task watches it for a stop. Moved only through
+    /// [`RunnerMachine`], with `details` locked, so a status reads both
+    /// together.
     state: watch::Sender<RunnerState>,
     details: Mutex<Details>,
     /// What this runner was started with: a plugin sync compares it with the
@@ -134,11 +99,7 @@ struct Runner {
     project: Option<project::ProjectRef>,
     tools: Mutex<Vec<Arc<McpTool>>>,
     client: Mutex<Option<Arc<McpClient>>>,
-    shutdown: watch::Sender<bool>,
     task: Mutex<Option<tokio::task::JoinHandle<()>>>,
-    /// Set when the whole process is stopping: the server's session is left
-    /// open for the next process instead of being ended.
-    keep_session: std::sync::atomic::AtomicBool,
 }
 
 impl SessionProvider for Runner {
@@ -169,9 +130,7 @@ impl Runner {
             project,
             tools: Mutex::new(vec![]),
             client: Mutex::new(None),
-            shutdown: watch::channel(matches!(state, RunnerState::Stopped | RunnerState::NeedsApproval)).0,
             task: Mutex::new(None),
-            keep_session: Default::default(),
         })
     }
     /// The name the agent knows the server by: a project's server's own
@@ -204,11 +163,26 @@ impl Runner {
             project: self.project.clone(),
         }
     }
+    /// Moves the runner by `event` when the table allows it, under `details`
+    /// (so check and move cannot be split by another caller); the state it
+    /// moved to, or `None` for a refusal, which is an ordinary answer here
+    /// (a stale completion, a second stop).
+    fn step_locked(&self, event: RunnerEvent) -> Option<RunnerState> {
+        let mut moved = None;
+        self.state.send_if_modified(|s| {
+            moved = RunnerMachine::step(s, &event);
+            if let Some(next) = moved {
+                *s = next;
+            }
+            moved.is_some()
+        });
+        moved
+    }
     /// `Starting` → `Ready` with the server's client and tools; `false` (and
     /// nothing kept) when the runner is no longer starting.
     fn become_ready(&self, client: Arc<McpClient>, tools: Vec<Arc<McpTool>>) -> bool {
         let mut d = self.details.lock().unwrap();
-        if !self.state().can_become(RunnerState::Ready) {
+        if RunnerMachine::step(&self.state(), &RunnerEvent::Ready).is_none() {
             return false;
         }
         d.tool_names = model_tool_names(&tools);
@@ -216,27 +190,34 @@ impl Runner {
         d.error = None;
         *self.client.lock().unwrap() = Some(client);
         *self.tools.lock().unwrap() = tools;
-        self.state.send_replace(RunnerState::Ready);
+        self.step_locked(RunnerEvent::Ready);
         drop(d);
         publish_status(&self.name, RunnerState::Ready.as_str());
         true
     }
-    /// Ends the runner in `state` (not `Ready`), dropping its client and
-    /// tools. `false` when the runner already settled for good: a stale
-    /// completion changes nothing.
-    fn settle(&self, state: RunnerState, error: Option<String>) -> bool {
-        debug_assert_ne!(state, RunnerState::Ready, "use become_ready");
+    /// Asks the runner's task to stop; `false` when it is not running (it
+    /// settled already, or a stop is under way: a `keep_session` is then
+    /// added to it).
+    fn request_stop(&self, keep_session: bool) -> bool {
+        let _d = self.details.lock().unwrap();
+        self.step_locked(RunnerEvent::Stop { keep_session }).is_some()
+    }
+    /// Ends the runner with `event` (`Failed`, `NeedsAuth` or `Finished`),
+    /// dropping its client and tools. `false` when the runner already
+    /// settled for good: a stale completion changes nothing.
+    fn settle(&self, event: RunnerEvent, error: Option<String>) -> bool {
+        debug_assert!(matches!(event, RunnerEvent::Failed | RunnerEvent::NeedsAuth | RunnerEvent::Finished), "{event:?} is not a way to settle");
         let mut d = self.details.lock().unwrap();
         let from = self.state();
-        if !from.can_become(state) {
-            tracing::debug!("mcp_runner_settle_ignored name={} state={} next={}", self.name, from.as_str(), state.as_str());
+        if RunnerMachine::step(&from, &event).is_none() {
+            tracing::debug!("mcp_runner_settle_ignored name={} state={} event={:?}", self.name, from.as_str(), event);
             return false;
         }
         *self.client.lock().unwrap() = None;
         self.tools.lock().unwrap().clear();
         d.error = error;
         d.tool_names.clear();
-        self.state.send_replace(state);
+        let Some(state) = self.step_locked(event) else { return false };
         drop(d);
         publish_status(&self.name, state.as_str());
         true
@@ -250,8 +231,9 @@ impl Runner {
     }
 }
 
-async fn wait_true(mut rx: watch::Receiver<bool>) {
-    let _ = rx.wait_for(|v| *v).await;
+/// Returns once a stop has been asked of the runner.
+async fn wait_stopping(mut rx: watch::Receiver<RunnerState>) {
+    let _ = rx.wait_for(|s| matches!(s, RunnerState::Stopping { .. })).await;
 }
 
 /// How long an app's tool call waits for a server that is still connecting.
@@ -260,7 +242,7 @@ const APP_CALL_WAITS_FOR_SERVER: Duration = Duration::from_secs(20);
 #[derive(Default)]
 pub struct McpManager {
     runners: RwLock<IndexMap<String, Arc<Runner>>>,
-    lock: tokio::sync::Mutex<bool>,
+    lock: tokio::sync::Mutex<ManagerState>,
     /// The HTTP servers' sessions, kept across restarts.
     sessions: Arc<sessions::SessionStore>,
     /// Where approvals of projects' servers are kept (tests set their own;
@@ -478,11 +460,11 @@ async fn close_session(client: &McpClient, name: &str, keep: bool, kept: &sessio
 }
 
 async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: Arc<sessions::SessionStore>) {
-    let keep = || runner.keep_session.load(std::sync::atomic::Ordering::SeqCst);
+    let keep = || runner.state().keeps_session();
     let res: Result<(), RunError> = async {
         let client = Arc::new(connect(&name, &cfg, runner.project.as_ref().map(|p| p.workspace.as_str())).await?);
         let setup = open_session(&client, &name, &cfg, &kept);
-        let shutdown = runner.shutdown.subscribe();
+        let stopping = runner.state.subscribe();
         let defs = tokio::select! {
             r = setup => match r {
                 Ok(d) => d,
@@ -494,7 +476,7 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
                     return Err(e.into());
                 }
             },
-            _ = wait_true(shutdown.clone()) => {
+            _ = wait_stopping(stopping.clone()) => {
                 close_session(&client, &name, keep(), &kept).await;
                 return Ok(());
             }
@@ -508,7 +490,7 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
             return Ok(());
         }
         tracing::info!("mcp_server_ready name={} transport={} tools={}", name, cfg.transport(), count);
-        wait_true(shutdown).await;
+        wait_stopping(stopping).await;
         *runner.client.lock().unwrap() = None;
         tracing::info!("mcp_server_stopping name={}", name);
         close_session(&client, &name, keep(), &kept).await;
@@ -517,16 +499,16 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
     .await;
     match res {
         Ok(()) => {
-            runner.settle(RunnerState::Stopped, None);
+            runner.settle(RunnerEvent::Finished, None);
         }
         Err(RunError::AuthRequired(m)) => {
             tracing::warn!("mcp_server_auth_required name={} transport={} err={}", name, cfg.transport(), m);
-            runner.settle(RunnerState::AuthRequired, Some(m));
+            runner.settle(RunnerEvent::NeedsAuth, Some(m));
         }
         Err(RunError::Failed(e)) => {
             if e.type_name() == "OAuthRequiredError" {
                 tracing::warn!("mcp_server_auth_required name={} transport={} err={}", name, cfg.transport(), e);
-                runner.settle(RunnerState::AuthRequired, Some(e.to_string()));
+                runner.settle(RunnerEvent::NeedsAuth, Some(e.to_string()));
                 return;
             }
             // Only a server with its own Authorization header gets here on a 401: the others sign in.
@@ -534,17 +516,17 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
             if matches!(&cfg, ServerConfig::Http { .. }) && !cfg.signs_in_with_oauth() && is_http_auth_failure(&e.to_string()) {
                 let m = format!("MCP server '{name}' did not accept its Authorization header ({e}). Update the header in Settings -> MCP.");
                 tracing::warn!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), m);
-                runner.settle(RunnerState::Error, Some(m));
+                runner.settle(RunnerEvent::Failed, Some(m));
                 return;
             }
             if is_oauth_registration_failure(&e) || unresolved_client_id(&cfg) {
                 let m = oauth_credentials_required_message(&name);
                 tracing::warn!("mcp_server_auth_required name={} transport={} err={}", name, cfg.transport(), m);
-                runner.settle(RunnerState::AuthRequired, Some(m));
+                runner.settle(RunnerEvent::NeedsAuth, Some(m));
                 return;
             }
             tracing::error!("mcp_server_failed name={} transport={} err={}", name, cfg.transport(), e);
-            runner.settle(RunnerState::Error, Some(e.formatted()));
+            runner.settle(RunnerEvent::Failed, Some(e.formatted()));
         }
     }
 }
@@ -596,45 +578,51 @@ impl McpManager {
 
     /// `start()` — idempotent.
     pub async fn start(&self) {
-        let mut started = self.lock.lock().await;
-        if *started {
-            return;
-        }
-        *started = true;
+        let mut life = self.lock.lock().await;
+        let Some(next) = ManagerMachine::step(&life, &ManagerEvent::Start) else { return };
+        *life = next;
         self.start_locked().await;
     }
 
-    async fn stop_runner(runner: &Arc<Runner>) {
-        let _ = runner.shutdown.send(true);
+    /// Stops `runner`, ending an HTTP server's session unless `keep_session`
+    /// (the whole process is stopping: the next one goes on with it).
+    async fn stop_runner_keeping(runner: &Arc<Runner>, keep_session: bool) {
+        runner.request_stop(keep_session);
         let task = runner.task.lock().unwrap().take();
         if let Some(mut h) = task {
             if tokio::time::timeout(Duration::from_secs(10), &mut h).await.is_err() {
                 h.abort();
                 let _ = h.await;
-                runner.settle(RunnerState::Stopped, None);
+                runner.settle(RunnerEvent::Finished, None);
             }
         }
     }
 
+    async fn stop_runner(runner: &Arc<Runner>) {
+        Self::stop_runner_keeping(runner, false).await;
+    }
+
+    #[cfg(test)]
     async fn stop_all(&self) {
+        self.stop_all_keeping(false).await;
+    }
+
+    async fn stop_all_keeping(&self, keep_session: bool) {
         let all: Vec<Arc<Runner>> = self.runners.read().unwrap().values().cloned().collect();
-        futures::future::join_all(all.iter().map(Self::stop_runner)).await;
+        futures::future::join_all(all.iter().map(|r| Self::stop_runner_keeping(r, keep_session))).await;
         self.runners.write().unwrap().clear();
     }
 
     pub async fn stop(&self) {
-        let mut started = self.lock.lock().await;
+        let mut life = self.lock.lock().await;
         // Nothing to stop when it never started and no plugin server runs.
-        if !*started && self.runners.read().unwrap().is_empty() {
+        if *life == ManagerState::Idle && self.runners.read().unwrap().is_empty() {
             return;
         }
         // The process is going down: the next one goes on with the HTTP
         // servers' sessions, and the state the servers keep for them.
-        for runner in self.runners.read().unwrap().values() {
-            runner.keep_session.store(true, std::sync::atomic::Ordering::SeqCst);
-        }
-        self.stop_all().await;
-        *started = false;
+        self.stop_all_keeping(true).await;
+        appv3_core::machine::apply::<ManagerMachine>(&mut life, &ManagerEvent::Stop).ok();
         tracing::info!("mcp_manager_stopped");
     }
 
@@ -654,9 +642,9 @@ impl McpManager {
     /// plugins' servers are not dropped: they keep running, as long as their
     /// plugins still provide them.
     pub async fn reload_from_config(&self) {
-        let mut started = self.lock.lock().await;
+        let mut life = self.lock.lock().await;
         self.stop_user_runners().await;
-        *started = true;
+        appv3_core::machine::apply::<ManagerMachine>(&mut life, &ManagerEvent::Reload).ok();
         self.start_locked().await;
     }
 

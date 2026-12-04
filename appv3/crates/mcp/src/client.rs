@@ -1,16 +1,19 @@
-// size-ceiling: 1207 — split the stdio transport from the HTTP transport
+// size-ceiling: 1099 — split the HTTP transport from the HTTP+SSE transport
 //! Minimal MCP client (JSON-RPC 2.0) over stdio and Streamable HTTP — the
 //! subset of the Python `mcp` SDK `ClientSession` that v2 uses.
 
 use crate::config::HttpKind;
 use appv3_core::otel::{self, Span, SpanKind};
+use connection::Connection;
 use futures::StreamExt;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+#[cfg(test)]
+use stdio::stdio_command;
+use stdio::{write_line, Stdio};
 use tokio::sync::oneshot;
 
 /// `LATEST_HANDSHAKE_VERSION` of the v2 SDK (mcp 2.2).
@@ -87,135 +90,6 @@ fn rpc_result(mut msg: Value) -> Result<Value, McpError> {
     Ok(msg.as_object_mut().and_then(|m| m.remove("result")).unwrap_or(json!({})))
 }
 
-// ── stdio ───────────────────────────────────────────────────────────────────
-
-struct Stdio {
-    stdin: Arc<tokio::sync::Mutex<Option<tokio::process::ChildStdin>>>,
-    child: tokio::sync::Mutex<tokio::process::Child>,
-    tree: appv3_core::proctree::ProcessTree,
-    pending: Pending,
-}
-
-/// `mcp.client.stdio.DEFAULT_INHERITED_ENV_VARS`.
-#[cfg(windows)]
-const INHERITED_ENV: &[&str] =
-    &["APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT", "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE"];
-#[cfg(not(windows))]
-const INHERITED_ENV: &[&str] = &["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
-
-/// `mcp.client.stdio.get_default_environment()`.
-fn default_environment() -> HashMap<String, String> {
-    INHERITED_ENV.iter().filter_map(|k| std::env::var(k).ok().filter(|v| !v.starts_with("()")).map(|v| (k.to_string(), v))).collect()
-}
-
-/// The server's child process: a clean environment plus `env`, piped stdin and
-/// stdout, and `cwd` as its working directory when given.
-fn stdio_command(command: &str, args: &[String], env: &[(String, String)], cwd: Option<&Path>) -> tokio::process::Command {
-    let mut cmd = tokio::process::Command::new(command);
-    cmd.args(args).env_clear().envs(default_environment()).envs(env.iter().cloned());
-    // An agent drives it: see `AGENT_MARKER_ENV`. Last, so a config cannot unset it.
-    cmd.env(appv3_core::auth::AGENT_MARKER_ENV, "1");
-    if let Some(dir) = cwd {
-        cmd.current_dir(dir);
-    }
-    cmd.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::inherit());
-    cmd.kill_on_drop(true);
-    appv3_core::proctree::configure(&mut cmd);
-    cmd
-}
-
-impl Stdio {
-    fn spawn(command: &str, args: &[String], env: &[(String, String)], cwd: Option<&Path>) -> Result<Self, McpError> {
-        // A bad working directory fails the spawn with the same errno as a
-        // missing command; name the directory, as Python's does.
-        if let Some(dir) = cwd.filter(|d| !d.is_dir()) {
-            let shown = crate::config::py_repr_str(&dir.display().to_string());
-            return Err(if dir.exists() {
-                McpError::Transport("NotADirectoryError", format!("[Errno 20] Not a directory: {shown}"))
-            } else {
-                McpError::Transport("FileNotFoundError", format!("[Errno 2] No such file or directory: {shown}"))
-            });
-        }
-        let mut cmd = stdio_command(command, args, env, cwd);
-        let mut child = cmd.spawn().map_err(|e| match e.kind() {
-            // v2 (anyio.open_process) surfaces the errno text without the filename.
-            std::io::ErrorKind::NotFound => McpError::Transport("FileNotFoundError", "[Errno 2] No such file or directory".into()),
-            std::io::ErrorKind::PermissionDenied => McpError::Transport("PermissionError", "[Errno 13] Permission denied".into()),
-            _ => McpError::Transport("OSError", e.to_string()),
-        })?;
-        let tree = appv3_core::proctree::ProcessTree::attach(&child);
-        let stdin = Arc::new(tokio::sync::Mutex::new(child.stdin.take()));
-        let stdout = child.stdout.take().expect("piped stdout");
-        let pending: Pending = Arc::default();
-        let p2 = pending.clone();
-        let w2 = stdin.clone();
-        tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                let Ok(msg) = serde_json::from_str::<Value>(&line) else {
-                    tracing::debug!("mcp_stdio_unparsed_line line={}", line.chars().take(200).collect::<String>());
-                    continue;
-                };
-                match (msg.get("id"), msg.get("method").and_then(|m| m.as_str())) {
-                    (Some(id), None) => {
-                        let tx = id.as_i64().and_then(|id| p2.lock().unwrap().map.remove(&id));
-                        if let Some(tx) = tx {
-                            let _ = tx.send(rpc_result(msg));
-                        }
-                    }
-                    // Server → client request: answer ping, reject the rest.
-                    (Some(id), Some(method)) => {
-                        let reply = if method == "ping" {
-                            json!({"jsonrpc": "2.0", "id": id, "result": {}})
-                        } else {
-                            json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Method not found"}})
-                        };
-                        let mut g = w2.lock().await;
-                        if let Some(w) = g.as_mut() {
-                            let mut line = reply.to_string();
-                            line.push('\n');
-                            let _ = w.write_all(line.as_bytes()).await;
-                            let _ = w.flush().await;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            let mut g = p2.lock().unwrap();
-            g.closed = true;
-            for (_, tx) in g.map.drain() {
-                let _ = tx.send(Err(McpError::Rpc("Connection closed".into())));
-            }
-        });
-        Ok(Stdio { stdin, child: tokio::sync::Mutex::new(child), tree, pending })
-    }
-
-    /// Write one message. The write runs in its own task, so a caller that is
-    /// dropped mid-write (a stopped turn, a timeout) never leaves half a line
-    /// on the pipe to corrupt every later message.
-    async fn write(&self, msg: &Value) -> Result<(), McpError> {
-        let mut line = serde_json::to_string(msg).unwrap_or_default();
-        line.push('\n');
-        tokio::spawn(write_line(self.stdin.clone(), line)).await.unwrap_or_else(|e| Err(McpError::Transport("BrokenResourceError", e.to_string())))
-    }
-
-    async fn close(&self) {
-        self.stdin.lock().await.take();
-        let mut child = self.child.lock().await;
-        // MCP shutdown: close stdin, wait, then kill the whole process tree.
-        if tokio::time::timeout(std::time::Duration::from_secs(2), child.wait()).await.is_err() {
-            self.tree.terminate(&mut child, std::time::Duration::from_secs(2)).await;
-        }
-    }
-}
-
-async fn write_line(stdin: Arc<tokio::sync::Mutex<Option<tokio::process::ChildStdin>>>, line: String) -> Result<(), McpError> {
-    let mut g = stdin.lock().await;
-    let Some(w) = g.as_mut() else { return Err(McpError::Rpc("Connection closed".into())) };
-    w.write_all(line.as_bytes()).await.map_err(|e| McpError::Transport("BrokenResourceError", e.to_string()))?;
-    w.flush().await.map_err(|e| McpError::Transport("BrokenResourceError", e.to_string()))
-}
-
 // ── Streamable HTTP ─────────────────────────────────────────────────────────
 //
 // Port of `mcp.client.streamable_http` (SDK 2.2): non-2xx replies become
@@ -235,17 +109,11 @@ struct Http {
     client: reqwest::Client,
     /// GET streams: follows any in-origin redirect.
     client_get: reqwest::Client,
-    session_id: Mutex<Option<String>>,
-    protocol: Mutex<Option<String>>,
+    /// The session, protocol, GET stream and fallback state of the connection.
+    conn: Connection,
     auth: Option<Arc<crate::oauth::OAuthProvider>>,
-    get_stream: Mutex<Option<tokio::task::JoinHandle<()>>>,
     /// In-flight replies to server requests (part of v2's transport task group).
     replies: Mutex<Vec<tokio::task::JoinHandle<()>>>,
-    /// May fall back to the legacy HTTP+SSE transport ([`HttpKind::Auto`]).
-    fallback: bool,
-    /// The status `initialize` was refused with, when that status is one the
-    /// MCP spec falls back to HTTP+SSE on (400, 404, 405).
-    init_refused: Mutex<Option<u16>>,
 }
 
 /// reqwest failure → httpx-style exception name.
@@ -416,13 +284,9 @@ impl Http {
             headers: headers.to_vec(),
             client: http_client(&hm, false)?,
             client_get: http_client(&hm, true)?,
-            session_id: Mutex::new(None),
-            protocol: Mutex::new(None),
+            conn: Connection::new(fallback),
             auth,
-            get_stream: Mutex::new(None),
             replies: Mutex::new(vec![]),
-            fallback,
-            init_refused: Mutex::new(None),
         })
     }
 
@@ -443,12 +307,17 @@ impl Http {
 
     /// Request builder with the standard headers — applied to every transport request.
     fn request(&self, method: reqwest::Method) -> reqwest::RequestBuilder {
+        let (session_id, protocol) = self.conn.headers();
+        self.request_in(method, session_id, protocol)
+    }
+
+    fn request_in(&self, method: reqwest::Method, session_id: Option<String>, protocol: Option<String>) -> reqwest::RequestBuilder {
         let client = if method == reqwest::Method::GET { &self.client_get } else { &self.client };
         let mut r = client.request(method, &self.url).header("accept", "application/json, text/event-stream").header("content-type", "application/json");
-        if let Some(sid) = self.session_id.lock().unwrap().clone() {
+        if let Some(sid) = session_id {
             r = r.header("mcp-session-id", sid);
         }
-        if let Some(v) = self.protocol.lock().unwrap().clone() {
+        if let Some(v) = protocol {
             r = r.header("mcp-protocol-version", v);
         }
         r
@@ -464,6 +333,9 @@ impl Http {
 
     /// POST one message. `want_id` is `None` for notifications and replies.
     async fn post(self: &Arc<Self>, msg: &Value, want_id: Option<i64>) -> Result<Option<Value>, McpError> {
+        if self.conn.is_closed() {
+            return Err(rpc_err("Connection closed"));
+        }
         let rb = self.request(reqwest::Method::POST).body(serde_json::to_vec(msg).unwrap_or_default());
         let resp = self.send(rb, false, None).await?;
         let status = resp.status().as_u16();
@@ -480,7 +352,7 @@ impl Http {
                 return Ok(None);
             }
             if matches!(status, 400 | 404 | 405) && msg.get("method").and_then(|m| m.as_str()) == Some("initialize") {
-                *self.init_refused.lock().unwrap() = Some(status);
+                self.conn.refused(status);
             }
             if content_type(&resp).starts_with("application/json") {
                 if let Ok(body) = resp.bytes().await {
@@ -491,14 +363,14 @@ impl Http {
                 tracing::debug!("Non-2xx body was not a JSON-RPC error; using fallback");
             }
             return Err(match status {
-                404 if self.session_id.lock().unwrap().is_none() => rpc_err("Not Found"),
+                404 if self.conn.session_id().is_none() => rpc_err("Not Found"),
                 404 => rpc_err("Session terminated"),
                 _ => status_err(status),
             });
         }
         if msg.get("method").and_then(|m| m.as_str()) == Some("initialize") {
             if let Some(sid) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()).filter(|s| !s.is_empty()) {
-                *self.session_id.lock().unwrap() = Some(sid.to_string());
+                self.conn.session_opened(sid.to_string());
             }
         }
         if !is_request {
@@ -615,7 +487,7 @@ impl Http {
         let mut last_event_id: Option<String> = None;
         let mut retry_ms: Option<u64> = None;
         while attempt < MAX_RECONNECTION_ATTEMPTS {
-            if self.session_id.lock().unwrap().is_none() {
+            if !self.conn.may_stream() {
                 return;
             }
             match self.send(self.sse_get(last_event_id.as_deref()), true, started.take()).await {
@@ -649,24 +521,29 @@ impl Http {
     async fn open_get_stream(self: &Arc<Self>) {
         let (tx, rx) = oneshot::channel();
         let task = tokio::spawn(self.clone().run_get_stream(Some(tx)));
-        if let Some(old) = self.get_stream.lock().unwrap().replace(task) {
-            old.abort();
-        }
+        self.conn.open_stream(task.abort_handle());
         let _ = tokio::time::timeout(std::time::Duration::from_secs(1), rx).await;
     }
 
-    async fn close(&self, terminate: bool) {
-        if let Some(h) = self.get_stream.lock().unwrap().take() {
-            h.abort();
-        }
+    /// Stops what runs beside the requests. With `terminate`, the replies in
+    /// flight get a moment to land first.
+    async fn stop_replies(&self, terminate: bool) {
         let replies: Vec<_> = std::mem::take(&mut *self.replies.lock().unwrap());
         if terminate {
             let _ = tokio::time::timeout(std::time::Duration::from_secs(2), futures::future::join_all(replies)).await;
         } else {
             replies.iter().for_each(|h| h.abort());
         }
-        if terminate && self.session_id.lock().unwrap().is_some() {
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), self.send(self.request(reqwest::Method::DELETE), false, None)).await;
+    }
+
+    async fn close(&self, terminate: bool) {
+        // Closed first: the stream and any later post stop with it. The
+        // `DELETE` is built from what the connection had, which it no longer holds.
+        let closing = self.conn.close();
+        self.stop_replies(terminate).await;
+        if let (true, Some(session_id)) = (terminate, closing.session_id) {
+            let rb = self.request_in(reqwest::Method::DELETE, Some(session_id), closing.protocol);
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), self.send(rb, false, None)).await;
         }
     }
 }
@@ -1091,7 +968,9 @@ impl McpClient {
             Transport::Sse(s) => s.post(&msg).await,
             Transport::Http(h) => {
                 let res = h.post(&msg, None).await.map(|_| ());
-                if method == "notifications/initialized" && res.is_ok() {
+                // The handshake ends with this notification; a connection that
+                // was closed meanwhile has no stream to open.
+                if method == "notifications/initialized" && res.is_ok() && h.conn.initialized() {
                     h.open_get_stream().await;
                 }
                 res
@@ -1103,9 +982,7 @@ impl McpClient {
     /// version it runs under: what another client needs to go on with it.
     pub fn http_session(&self) -> Option<(String, String)> {
         let Transport::Http(h) = self.transport() else { return None };
-        let session_id = h.session_id.lock().unwrap().clone()?;
-        let protocol = h.protocol.lock().unwrap().clone()?;
-        Some((session_id, protocol))
+        h.conn.resumable()
     }
 
     /// Go on with a session an earlier client opened, in place of
@@ -1113,8 +990,9 @@ impl McpClient {
     /// the next request. `false` for a transport that has no sessions.
     pub async fn resume_http_session(&self, session_id: &str, protocol: &str) -> bool {
         let Transport::Http(h) = self.transport() else { return false };
-        *h.session_id.lock().unwrap() = Some(session_id.to_string());
-        *h.protocol.lock().unwrap() = Some(protocol.to_string());
+        if !h.conn.resume(session_id, protocol) {
+            return false;
+        }
         h.open_get_stream().await;
         true
     }
@@ -1123,13 +1001,17 @@ impl McpClient {
     /// `initialize` opens a new one.
     pub async fn leave_http_session(&self) {
         if let Transport::Http(h) = self.transport() {
-            h.close(false).await;
-            *h.session_id.lock().unwrap() = None;
-            *h.protocol.lock().unwrap() = None;
+            h.conn.leave();
+            h.stop_replies(false).await;
         }
     }
 
     pub async fn initialize(&self) -> Result<Value, McpError> {
+        if let Transport::Http(h) = self.transport() {
+            if !h.conn.begin() {
+                return Err(McpError::Session("RuntimeError", "The connection is already initialized or closed".into()));
+            }
+        }
         let params = json!({"protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": {"name": "mcp", "version": "0.1.0"}});
         let res = match self.request("initialize", Some(params.clone())).await {
             Ok(res) => res,
@@ -1139,8 +1021,9 @@ impl McpClient {
         if !HANDSHAKE_PROTOCOL_VERSIONS.contains(&negotiated) {
             return Err(McpError::Session("RuntimeError", format!("Unsupported protocol version from the server: {negotiated}")));
         }
+        // Before the notification: it goes out under the negotiated version.
         if let Transport::Http(h) = self.transport() {
-            *h.protocol.lock().unwrap() = Some(negotiated.to_string());
+            h.conn.negotiated(negotiated.to_string());
         }
         self.notify("notifications/initialized").await?;
         Ok(res)
@@ -1152,15 +1035,22 @@ impl McpClient {
     /// when there is no fallback.
     async fn initialize_legacy(&self, params: Value, refused: McpError) -> Result<Value, McpError> {
         let Transport::Http(h) = self.transport() else { return Err(refused) };
-        let Some(status) = (*h.init_refused.lock().unwrap()).filter(|_| h.fallback) else { return Err(refused) };
+        let Some(status) = h.conn.fall_back() else { return Err(refused) };
         tracing::info!("mcp_http_legacy_fallback url={} status={}", crate::config::url_for_log(h.url.as_ref()), status);
-        let sse = Arc::new(Sse::new(&h.url, &h.headers, h.auth.clone())?);
+        let sse = match Sse::new(&h.url, &h.headers, h.auth.clone()) {
+            Ok(sse) => Arc::new(sse),
+            Err(e) => {
+                h.conn.legacy_failed();
+                return Err(e);
+            }
+        };
         *self.transport.lock().unwrap() = Transport::Sse(sse.clone());
         match self.request("initialize", Some(params)).await {
             Ok(res) => Ok(res),
             Err(e) => {
                 sse.close();
-                *self.transport.lock().unwrap() = Transport::Http(h);
+                *self.transport.lock().unwrap() = Transport::Http(h.clone());
+                h.conn.legacy_failed();
                 Err(rpc_err(format!("{refused}; HTTP+SSE did not work either: {e}")))
             }
         }
@@ -1203,5 +1093,7 @@ impl McpClient {
     }
 }
 
+mod connection;
+mod stdio;
 #[cfg(test)]
 mod tests;

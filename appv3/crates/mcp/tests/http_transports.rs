@@ -29,6 +29,9 @@ enum Mode {
     Legacy,
     /// Legacy, but the stream names an endpoint on another origin.
     LegacyElsewhere,
+    /// Streamable HTTP that opens a session and then names a protocol version
+    /// this client does not speak.
+    UnsupportedProtocol,
 }
 
 #[derive(Clone)]
@@ -61,6 +64,11 @@ async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: Header
         (Mode::NeedsOAuth, _, _) => {
             (StatusCode::UNAUTHORIZED, [("www-authenticate", r#"Bearer resource_metadata="http://127.0.0.1:1/.well-known/oauth-protected-resource/mcp""#)]).into_response()
         }
+        (Mode::UnsupportedProtocol, "POST", "/mcp") => {
+            let r = json!({"jsonrpc": "2.0", "id": msg["id"], "result": {"protocolVersion": "1999-01-01", "capabilities": {}, "serverInfo": {"name": "fake", "version": "1"}}});
+            ([("mcp-session-id", "s-1")], Json(r)).into_response()
+        }
+        (Mode::UnsupportedProtocol, "DELETE", "/mcp") => StatusCode::OK.into_response(),
         (Mode::Streamable, "POST", "/mcp") => match reply(&msg) {
             Some(r) => Json(r).into_response(),
             None => StatusCode::ACCEPTED.into_response(),
@@ -178,4 +186,34 @@ async fn an_sse_endpoint_on_another_origin_is_not_used() {
     let client = McpClient::http(&url, &[], None, HttpKind::Sse).unwrap();
     let e = client.initialize().await.unwrap_err();
     assert!(e.to_string().contains("is not on the server's origin"), "{e}");
+}
+
+/// An `initialize` that fails after the server opened a session leaves no
+/// session for another client to resume, and closing still ends the one the
+/// server opened.
+#[tokio::test]
+async fn a_failed_initialize_is_not_a_session_to_resume_and_close_still_ends_it() {
+    let (url, fake) = serve(Mode::UnsupportedProtocol).await;
+    let client = McpClient::http(&url, &[], None, HttpKind::Streamable).unwrap();
+    let e = client.initialize().await.unwrap_err();
+    assert!(e.to_string().contains("Unsupported protocol version"), "{e}");
+    assert_eq!(client.http_session(), None);
+    client.close().await;
+    assert_eq!(log(&fake), ["POST /mcp", "DELETE /mcp"]);
+    // Closed for good: a second initialize is refused, not sent.
+    assert!(client.initialize().await.is_err());
+    assert_eq!(log(&fake).len(), 2);
+}
+
+/// A client that was closed sends nothing more.
+#[tokio::test]
+async fn a_closed_client_refuses_requests() {
+    let (url, fake) = serve(Mode::Streamable).await;
+    let client = McpClient::http(&url, &[], None, HttpKind::Streamable).unwrap();
+    client.initialize().await.unwrap();
+    client.close().await;
+    let before = log(&fake).len();
+    let e = client.list_tools().await.unwrap_err();
+    assert!(e.to_string().contains("Connection closed"), "{e}");
+    assert_eq!(log(&fake).len(), before);
 }

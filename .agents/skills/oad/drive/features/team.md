@@ -1,19 +1,23 @@
 # Handing work to the team
 
-The agent hands a task to another agent with `team`: a profile such as
-`explorer` in the same checkout, a session on a new worktree, or a session in
-another workspace. Each one reports back as a message that starts the lead's
-next turn.
+The agent hands a task to a copy of itself with `team`: in the same checkout
+(a fork that starts with the lead's conversation so far), a session on a new
+worktree, or a session in another workspace. There is one agent, so the call
+takes no profile; new agents are `agent#1`, `agent#2`, … Each one reports back
+as a message that starts the lead's next turn.
 
 ## Sub-features
 
-- A delegated explorer reports back; the lead's next turn reads the report.
+- A delegated agent (`agent#1`) reports back; the lead's next turn reads the report.
 - A follow-up to the same agent (`target`) reports back again, with its context.
-- A session on a new worktree replies to the lead.
+- A fork on a new worktree replies to the lead. The model reads a hidden note
+  naming its own checkout (its system prompt stays the lead's); the
+  transcript never shows it.
 - The lead answers a plain message after its delegations.
-- The explorer's session is nested under the lead in the sidebar (and only
-  there), opens with a composer and a **Started by <lead>** strip, and the
-  strip opens the lead again.
+- The agent's session is nested under the lead in the sidebar (and only
+  there), opens with a **Forked from <lead> · N messages** divider over its
+  own task, a composer and a **Started by <lead>** strip, and the strip opens
+  the lead again.
 - A session the subagent engine saved (a `team` call with the old `task`
   argument and text result, then a `from_agent` report) still opens with its
   report and a composer, and no error screen. Its history is rewritten in
@@ -31,7 +35,7 @@ next turn.
   each report before checking the screen.
 - Prompt cache: run `cache_prefix.py <evidence>/model-requests.jsonl`. Every
   conversation should show `min 1.000`: each request extends the one before.
-  That was the baseline before the team merge, for the lead, the explorer and
+  That was the baseline before the team merge, for the lead, the fork and
   the worktree session alike.
 
 ## Gotchas
@@ -40,7 +44,14 @@ next turn.
   so the journey does not look for the tool row's text.
 - A delegate's prompt starts with a long model-only header, and the stub
   echoes only the first part of a prompt, so a reply never quotes the task.
-  The journey checks the task in the explorer's own history instead.
+  The journey checks the task in the agent's own history instead.
+- A fork's task goes out in one user message with the lead's last prompt,
+  which holds the lead's `drive:team`. The stub reads only the text after the
+  copy header, so a fork does not start agents of its own.
+- "Started by" and a composer also show on an empty session, so they prove
+  nothing about the transcript; the fork divider does. An earlier bug (a
+  fork's own `agent#1` named like the fork) rendered the session empty while
+  those two checks passed.
 - Every run leaves leads with the same "Expand 2 agents" toggle, so the
   journey expands its own lead with ArrowRight on that lead's row.
 - `model.jsonl` keeps every request since `up`, so a failed earlier run's

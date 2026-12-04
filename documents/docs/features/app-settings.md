@@ -95,9 +95,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - **Editors look and behave alike.** The default agent is listed and titled
     **Default agent** (**Main agent** before v3.67.0), not by its file name `code`. An agent opens its editor
     as a skill or a connector does, so Back, the phone's swipe back and the
-    sidebar highlight work the same for all three. Agent profiles, skills and
-    connectors each delete from one **Delete agent profile / skill / connector**
-    row at the bottom of the editor. In a connector's form, the first part is
+    sidebar highlight work the same for all three. Skills and connectors each
+    delete from one **Delete skill / connector** row at the bottom of the
+    editor; the default agent cannot be deleted, and the **Delete agent
+    profile** row is gone *(deprecated in v3.67.0: there is one agent)*. In a connector's form, the first part is
     **Connection**, and its on/off option is **Turned on**, so "Status" means only the
     running connection.
   - **Every search result lands on its setting.** Results scroll to text the

@@ -34,8 +34,10 @@ message:
   call with those arguments, e.g. ``{"pattern": "TODO", "context": 2}`` (only
   when the request offers ``grep``)
 - a user message holding ``drive:team <JSON arguments>``: one ``team`` tool
-  call with those arguments, e.g. ``{"profile": "explorer", "message": "…"}``
-  (only when the request offers ``team``)
+  call with those arguments, e.g. ``{"message": "…"}``
+  (only when the request offers ``team``). In a delegated copy's message only
+  the text after its ``[You are a fork/copy of …]`` header counts, so a fork
+  does not repeat its sender's directive.
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
   arguments, e.g. ``{"command": "echo $K", "secrets": ["K"]}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
@@ -73,6 +75,10 @@ JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team")
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
+# The header a delegated copy's task starts with. A fork's task follows the
+# sender's last prompt in one user message; the stub answers the task only,
+# so a copied `drive:team` does not start the fork's own agent.
+COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
 # How much of a user message a reply echoes (`--reply-chars`).
 REPLY_CHARS = 200
 # Each tool call gets its own id, so a session with several calls can read
@@ -119,6 +125,9 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
     after_tool, user, offered = read_request(protocol, body)
     if after_tool:
         return "text", f"Stub ({protocol}): the tool finished."
+    headers = list(COPY_HEADER.finditer(user))
+    if headers:
+        user = user[headers[-1].end() :]
     directive = DIRECTIVE.search(user)
     if directive and directive.group(1) in offered:
         return directive.group(1), directive.group(2).strip()

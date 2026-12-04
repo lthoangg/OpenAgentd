@@ -14,7 +14,7 @@ view; find code paths in the source when you need them.
 | [Key and account cooldowns](cooldown.md) | `cooldown` | A rate-limited key hands the turn to the next one; the picker and Settings show it cooling, then ready again when the cooldown ends, with no reload |
 | [Session sidebar](sidebar.md) | `sidebar` | Sessions are listed under their workspace, open on a click, and are found by search |
 | [Worktree list](worktrees.md) | `worktrees` | A worktree removed outside the app drops off while its session stays; a plain-git one is listed as external |
-| [Handing work to the team](team.md) | `team` | A delegated explorer and a session on a new worktree report back to the lead, follow-ups included; each conversation's requests extend the one before (prompt cache) |
+| [Handing work to the team](team.md) | `team` | A delegated agent and a session on a new worktree report back to the lead, follow-ups included; each conversation's requests extend the one before (prompt cache) |
 | [Review panel](review.md) | `review` | A file the agent changed shows in Git with its diff, and matches `git diff` on disk |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |

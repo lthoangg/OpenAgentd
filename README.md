@@ -109,10 +109,10 @@ agentd completions zsh > ~/.zfunc/_agentd
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/subagents-dark.webp">
-        <img src="documents/assets/readme/subagents-light.webp" alt="An agent summarising the report of the explorer it started">
+        <img src="documents/assets/readme/subagents-light.webp" alt="An agent summarising the report of the agent it started">
       </picture>
       <h3>Hand work to other agents</h3>
-      The agent hands focused jobs to other agents, such as <code>explorer#1</code> here, on a worktree of their own or in another repo. Each runs as its own session under yours in the sidebar, and its report folds into the conversation.
+      The agent hands focused jobs to copies of itself, here or on a worktree of their own or in another repo. Each runs as its own session under yours in the sidebar, and its report folds into the conversation.
     </td>
   </tr>
   <tr>

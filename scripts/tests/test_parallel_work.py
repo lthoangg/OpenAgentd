@@ -100,7 +100,7 @@ def test_it_counts_each_way_parallel_work_goes_wrong(tmp_path):
     assert "the profile lacked a tool the task needed: 1; the brief had unfilled placeholders: 0" in out
     assert "taken while a subagent worked: 1; while a reply from another workspace was owed: 1" in out
     assert "team list calls 1, within 6 steps of a summary 1; old workspace list calls 1, within 6 steps 1" in out
-    assert "files the lead read while an explorer ran: 1; that a running explorer read too: 1 (100%)" in out
+    assert "files the lead read while a read-only agent ran: 1; that a running read-only agent read too: 1 (100%)" in out
     assert "list calls (team or old workspace) while a reply was owed: 2" in out
     assert "turns a report started that could only wait for the rest: 1, $0.25" in out
     assert "installed dependencies or ran a cold build: 1 (100%)" in out
@@ -176,3 +176,69 @@ def test_it_reads_the_merged_team_tool(tmp_path):
     assert "list calls (team or old workspace) while a reply was owed: 1" in out
     assert "--- 5. Worktrees (1 sessions started in one) ---" in out
     assert "installed dependencies or ran a cold build: 1 (100%)" in out
+
+
+def _agent_db(path: Path) -> Path:
+    """v3.67+: no profiles. Every new agent is ``agent#N``; the calls carry only a message."""
+    con = sqlite3.connect(path)
+    con.executescript(
+        """
+        create table chat_sessions (id text primary key, parent_session_id text, agent_name text, workspace text,
+          sent_from_session_id text, created_at datetime);
+        create table session_messages (id text primary key, session_id text, role text, kind text default 'chat',
+          name text, content text, tool_calls json, tool_call_id text, extra json, created_at datetime, seq integer);
+        """
+    )
+    for sid, parent, agent in (("lead", None, None), ("a1", "lead", "agent#1"), ("a2", "lead", "agent#2"), ("a3", "lead", "agent#3")):
+        con.execute("insert into chat_sessions values (?, ?, ?, '/repo', null, datetime('now', '-2 hours'))", (sid, parent, agent))
+    seq = 0
+
+    def add(session, role, minute, content="", calls=None, call_id=None, name=None, extra=None):
+        nonlocal seq
+        seq += 1
+        con.execute(
+            "insert into session_messages values (?, ?, ?, 'chat', ?, ?, ?, ?, ?, datetime('now', '-2 hours', ?), ?)",
+            (f"m{seq}", session, role, name, content, json.dumps(calls) if calls else None, call_id, json.dumps(extra) if extra else None, f"+{minute} minutes", seq),
+        )
+
+    add("lead", "user", 0, "go")
+    spawns = [
+        ("s1", {"message": "Only edit a.rs. Report the files changed."}, "agent#1"),
+        ("s2", {"message": "Fix b.rs."}, "agent#2"),
+        ("s3", {"message": "Run git show v1:a.rs", "fork": False}, "agent#3"),
+    ]
+    add("lead", "assistant", 1, calls=[{"id": cid, "function": {"name": "team", "arguments": json.dumps(args)}} for cid, args, _ in spawns])
+    for cid, _, handle in spawns:
+        add("lead", "tool", 1, content=f"{handle} started in 'repo' (/repo), session 0aaaaaaa-0000-0000-0000-00000000000{handle[-1]}.", call_id=cid, name="team")
+    cid = "r1"
+    add("lead", "assistant", 3, calls=[{"id": cid, "function": {"name": "read", "arguments": json.dumps({"path": "a.rs"})}}])
+    add("lead", "tool", 3, content="[1-1/1]\nx", call_id=cid, name="read")
+    add("lead", "user", 9, "Changed a.rs. The build fails in b.rs, which is another agent's file.", extra={"from_agent": "agent#1"})
+    for agent, edited in (("a1", "a.rs"), ("a2", "b.rs")):
+        add(agent, "user", 1, "go")
+        cid = f"p-{agent}"
+        patch = f"*** Begin Patch\n*** Update File: {edited}\n@@\n-a\n+b\n*** End Patch"
+        add(agent, "assistant", 6, calls=[{"id": cid, "function": {"name": "patch", "arguments": json.dumps({"patch_text": patch})}}])
+        add(agent, "tool", 6, content="Patch applied successfully.", call_id=cid, name="patch")
+        add(agent, "assistant", 8, "done")
+    add("a3", "user", 1, "go")
+    add("a3", "assistant", 2, calls=[{"id": "r3", "function": {"name": "read", "arguments": json.dumps({"path": "a.rs"})}}])
+    add("a3", "tool", 2, content="[1-1/1]\nx", call_id="r3", name="read")
+    add("a3", "assistant", 8, "done")
+    con.commit()
+    con.close()
+    return path
+
+
+def test_it_tells_workers_from_readers_by_what_agent_handles_did(tmp_path):
+    db = _agent_db(tmp_path / "g.db")
+
+    out = subprocess.run([sys.executable, str(_SCRIPT), "--db", str(db), "--days", "1"], capture_output=True, text=True, check=True).stdout
+
+    assert "leads 1, subagents 3, messages to other workspaces 0, sessions they started 0" in out
+    assert "spawned: agent 3" in out
+    # agent#1 and agent#2 patched files, so they are workers; agent#3 only read.
+    assert "worker briefs 2: say what to report 1, say whose files are whose 1" in out
+    assert _line(out, "reports from workers that ran side by side").endswith("1 (100%)")
+    assert "pairs of workers running at once: 1 in 1 leads; patching the same file meanwhile: 0 pairs" in out
+    assert "files the lead read while a read-only agent ran: 1; that a running read-only agent read too: 1 (100%)" in out

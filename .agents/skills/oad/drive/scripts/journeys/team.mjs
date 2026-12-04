@@ -1,10 +1,10 @@
-// A lead hands work with `team` to an explorer in its checkout and to an
-// agent on a new worktree, follows both up, and each report comes back as a message. The
+// A lead hands work with `team` to a copy of itself in its checkout and to a
+// copy on a new worktree, follows both up, and each report comes back as a message. The
 // model requests double as the prompt-cache check: `cache_prefix.py` on the
 // run's model-requests.jsonl shows how much of each request extends the last.
 // Feature notes: ../../features/team.md
 
-export default async function team({ page, expect, step, api, history, run, newSessionInDemo, send, sessionId, phone, seedSession, open }) {
+export default async function team({ page, expect, step, api, history, run, newSessionInDemo, send, sessionId, phone, seedSession, open, modelRequests }) {
   /** Wait until `fn()` is truthy, polling the server: for preconditions the screen shows later. */
   const until = async (what, fn, ms = 30_000) => {
     for (let t = 0; t < ms; t += 250) {
@@ -18,35 +18,45 @@ export default async function team({ page, expect, step, api, history, run, newS
   const reports = async (id) => (await history(id)).messages.filter((m) => m.extra?.from_agent || m.extra?.reply_from).length
   let lead
 
-  await step("a delegated explorer reports back to the lead", async () => {
+  await step("a delegated agent reports back to the lead", async () => {
     await newSessionInDemo()
-    await send(`Team check ${run} drive:team {"profile": "explorer", "message": "Explore ${run}"}`)
+    await send(`Team check ${run} drive:team {"message": "Explore ${run}"}`)
     lead = await until("the new session's address", async () => sessionId())
-    await until("the explorer's report", async () => (await reports(lead)) >= 1)
+    await until("the agent's report", async () => (await reports(lead)) >= 1)
     await idle(lead)
-    // The call's row and the report both name the explorer, and it reads as
+    // The call's row and the report both name the new agent, and it reads as
     // done. A phone folds a short turn's rows (see Gotchas), so desktop only.
     if (!phone) {
-      await expect(page.getByRole("button", { name: "Open explorer#1 session, Done" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Open the replying session in demo" }).filter({ hasText: "explorer#1" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Open agent#1 session, Done" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Open the replying session in demo" }).filter({ hasText: "agent#1" })).toBeVisible()
     }
-    // Cross-check: the explorer's own session got the task and answered it.
+    // Cross-check: the new agent's own session got the task and answered it.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
-    const explorer = team.find((m) => m.handle === "explorer#1")
-    expect(explorer?.status).toBe("answered")
-    expect(JSON.stringify((await history(explorer.session_id)).messages)).toContain(`Explore ${run}`)
+    const agent = team.find((m) => m.handle === "agent#1")
+    expect(agent?.status).toBe("answered")
+    expect(JSON.stringify((await history(agent.session_id)).messages)).toContain(`Explore ${run}`)
   })
 
-  await step("a follow-up to the explorer reports back again", async () => {
-    await send(`Again ${run} drive:team {"target": "explorer#1", "message": "Look again ${run}"}`)
+  await step("a follow-up to the agent reports back again", async () => {
+    await send(`Again ${run} drive:team {"target": "agent#1", "message": "Look again ${run}"}`)
     await until("the second report", async () => (await reports(lead)) >= 2)
     await idle(lead)
   })
 
   await step("a session on a new worktree replies to the lead", async () => {
-    await send(`Worktree ${run} drive:team {"worktree": "team-${run}", "message": "Fix it on a branch ${run}"}`)
+    await send(`Worktree ${run} drive:team {"worktree": "team-${run}", "fork": true, "message": "Fix it on a branch ${run}"}`)
     await until("the worktree session's reply", async () => (await reports(lead)) >= 3)
     await idle(lead)
+    // Cross-check: a fork on another checkout keeps its sender's system
+    // prompt and starts with a hidden note naming its own workspace, which
+    // the model reads and the transcript does not show.
+    const { team } = await api("GET", `/agent/sessions/${lead}/team`)
+    const copy = team.find((m) => m.handle === "agent#2")
+    const shown = JSON.stringify((await history(copy.session_id)).messages)
+    expect(shown).toContain(`Fix it on a branch ${run}`)
+    expect(shown).not.toContain("[Your workspace is now")
+    const sent = modelRequests().map((r) => JSON.stringify(r.request))
+    expect(sent.some((r) => r.includes("[Your workspace is now") && r.includes(`team-${run}`) && r.includes(`Fix it on a branch ${run}`))).toBe(true)
   })
 
   await step("the lead answers a plain message after its delegations", async () => {
@@ -55,7 +65,7 @@ export default async function team({ page, expect, step, api, history, run, newS
     await idle(lead)
   })
 
-  await step("the explorer is nested under the lead in the sidebar and opens", async () => {
+  await step("the agent is nested under the lead in the sidebar and opens", async () => {
     if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     const list = page.getByRole("complementary").first()
     // Earlier runs leave leads with the same toggle label, so open this
@@ -63,14 +73,17 @@ export default async function team({ page, expect, step, api, history, run, newS
     const leadRow = list.getByRole("button", { name: new RegExp(`^Team check ${run}`) })
     await leadRow.focus()
     await leadRow.press("ArrowRight")
-    const explorerRow = list.getByRole("button", { name: /explorer#1/ })
-    await expect(explorerRow).toHaveCount(1)
-    await explorerRow.click()
-    await until("the explorer's session to open", async () => sessionId() && sessionId() !== lead)
-    // Cross-check: the open session is the lead's explorer#1.
+    const agentRow = list.getByRole("button", { name: /agent#1/ })
+    await expect(agentRow).toHaveCount(1)
+    await agentRow.click()
+    await until("the agent's session to open", async () => sessionId() && sessionId() !== lead)
+    // Cross-check: the open session is the lead's agent#1.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
-    expect(team.find((m) => m.handle === "explorer#1")?.session_id).toBe(sessionId())
+    expect(team.find((m) => m.handle === "agent#1")?.session_id).toBe(sessionId())
     await expect(page.getByRole("status").filter({ hasText: "Started by" })).toBeVisible()
+    // A fork shows its copy of the lead's conversation as one divider.
+    await expect(page.getByRole("note").filter({ hasText: "Forked from" })).toBeVisible()
+    await expect(page.getByRole("button", { name: new RegExp(`^Open the session this was forked from: Team check ${run}`) })).toBeVisible()
     await expect(page.getByRole("textbox").last()).toBeVisible()
   })
 
@@ -91,6 +104,7 @@ export default async function team({ page, expect, step, api, history, run, newS
       const rows = body.lead.messages ?? []
       for (const row of rows) {
         for (const call of row.tool_calls ?? []) {
+          // Old data: v3.66 and earlier named a profile (`explorer`) and its handle.
           if (call.function.name === "shell") Object.assign(call.function, { name: "team", arguments: JSON.stringify({ profile: "explorer", task: `Audit ${run}` }) })
         }
         if (row.role === "tool" && row.name === "shell") row.name = "team"

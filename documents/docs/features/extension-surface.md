@@ -148,7 +148,9 @@ Four orthogonal ways to add capability.
     **Cancel**, answered on the server, so only your **Apply** runs the
     change, at most once. Typing an answer instead cancels and passes your
     words to the agent. One change is confirmed at a time; in a scheduled or
-    goal turn nobody is there to confirm, so the change is refused.
+    goal turn nobody is there to confirm, so the change is refused. Answering
+    a confirm, site-access or secret card and dismissing it can no longer both
+    apply: whichever reaches the server first wins `[v3.67.0]`.
   - **`$VAR` / `${VAR}` expansion in stdio server env** `[v1.122.0]` — stdio MCP
     server `env` entries in `mcp.json` now resolve environment/`.env`-style
     references the same way header values already did, so secrets can be

@@ -1,4 +1,4 @@
-"""``round_trips.py`` splits lookup work by role: the main agent and each subagent profile."""
+"""``round_trips.py`` splits lookup work by role: the main agent and each subagent handle."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _db(path: Path) -> Path:
         """
     )
     con.execute("insert into chat_sessions values ('lead', null, null)")
-    con.execute("insert into chat_sessions values ('sub', 'lead', 'explorer#2')")
+    con.execute("insert into chat_sessions values ('sub', 'lead', 'agent#2')")
     seq = 0
 
     def add(session: str, role: str, content: str = "", calls: list | None = None, call_id: str | None = None, cost: float = 0.0):
@@ -48,24 +48,25 @@ def _db(path: Path) -> Path:
         read("lead", n, {"path": f"f{n}.rs"}, 0.1)
     add("lead", "assistant", "done")
     add("sub", "user", "map it")
-    for n in range(2):  # two windowed reads by an explorer
+    for n in range(2):  # two windowed reads by a subagent
         read("sub", n, {"path": "g.rs", "offset": 1 + 10 * n, "limit": 10}, 0.01)
     con.commit()
     con.close()
     return path
 
 
-def test_a_subagent_is_counted_under_its_profile():
+def test_a_subagent_is_counted_under_its_handle():
     assert round_trips.role_of(None, None) == "main agent"
-    assert round_trips.role_of("lead", "explorer#12") == "explorer"
+    assert round_trips.role_of("lead", "agent#12") == "agent"
+    assert round_trips.role_of("lead", "explorer#12") == "explorer"  # older data keeps its profile
     assert round_trips.role_of("lead", "") == "subagent"
 
 
 def test_the_role_table_splits_cost_rows_and_whole_file_reads(tmp_path):
     db = _db(tmp_path / "a.db")
     out = subprocess.run([sys.executable, str(_SCRIPT), "--db", str(db), "--days", "1"], capture_output=True, text=True, check=True).stdout
-    rows = {line.split()[0] + (" " + line.split()[1] if line.split()[0] == "main" else ""): line.split() for line in out.split("--- By role")[1].splitlines() if line.startswith("  main") or line.startswith("  explorer")}
-    main, explorer = rows["main agent"], rows["explorer"]
+    rows = {line.split()[0] + (" " + line.split()[1] if line.split()[0] == "main" else ""): line.split() for line in out.split("--- By role")[1].splitlines() if line.startswith("  main") or line.startswith("  agent")}
+    main, agent = rows["main agent"], rows["agent"]
     # role, steps, lookup %, $/lookup, $ lookup, $ all, in 5+ row, $ 5+ row, reads, whole %
     assert main[2:] == ["5", "100%", "0.100", "0", "0", "5", "0", "5", "100%"]
-    assert explorer[1:] == ["2", "100%", "0.010", "0", "0", "0", "0", "2", "0%"]
+    assert agent[1:] == ["2", "100%", "0.010", "0", "0", "0", "0", "2", "0%"]

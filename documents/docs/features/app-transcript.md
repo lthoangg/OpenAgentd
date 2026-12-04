@@ -140,7 +140,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     goal, Plan mode and running subagents make it wait, and since
     `[v3.34.0]` a goal keeps running across a server or app restart: its
     cut-off turn continues, and it pauses (reason "restart") only when that
-    turn cannot be continued. Approving another plan with
+    turn cannot be continued; a goal you cleared is not paused again by a
+    restart `[v3.67.0]`. Approving another plan with
     Keep going replaces the goal. A scheduled task that runs in the goal's
     session skips each run that comes due while the goal works (the scheduler
     skips busy sessions) and fires again at its next scheduled time. Undoing a
@@ -380,10 +381,16 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   another session handed work to with `team` has the composer, so you can
   chat in it, and a **Started by <parent title>** strip above it that
   opens the parent. The `team` call's row shows each session it reached by
-  handle (`explorer#1`) with its state (Running, Done, Needs you, Failed,
+  handle (`agent#1`) with its state (Running, Done, Needs you, Failed,
   Stopped) and opens it, in whichever workspace it runs. The sidebar nests
   it under its parent the same way, and **Waiting for…** lists it by
-  handle. Old sessions still render, `ask_lead` rows included.
+  handle. Old sessions still render, `ask_lead` rows and handles such as
+  `explorer#1` included.
+- **Forked sessions show where they began** `[v3.67.0]` — a session started
+  with `team` and `fork` true opens with a **Forked from <sender> · N
+  messages** divider in place of the N messages it copied from its sender, so
+  its transcript starts at its own task. The copied messages are not shown
+  again.
 - **Long prompts fold to six lines** `[v3.21.0]` — a sent prompt longer than
   eight lines on screen folds to its first six, with an expand button. Lines
   are counted as they wrap, so the fold follows the chat width: opening the
@@ -569,7 +576,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     A subagent's report that arrives while the lead works folds into the
     same row ("… 1 report") instead of splitting the turn, so the lead's
     answer after it reads as the turn's answer under one footer; while the
-    lead picks up after it, the row reads "Working · Report from explorer#1".
+    lead picks up after it, the row reads "Working · Report from agent#1".
   - A finished turn lists the files its `patch` calls changed, with line
     counts; each opens its git diff in the review dock. Since `[v3.1.0]` the list starts
     closed behind its "N files changed" header.

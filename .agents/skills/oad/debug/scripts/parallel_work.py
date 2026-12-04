@@ -34,6 +34,11 @@ Traps:
    failed call from a good one, not to read it.
 6. **The ``ask_lead`` section and the ``workspace list`` counter only see
    pre-v3.67 data**; ``team list`` counts every list call, old or new.
+7. **"Worker" and "explorer" are read from behaviour for new agents.** Profiles
+   are gone in v3.67.0 and every new agent is ``agent#N``: one that patched a
+   file counts as a worker, one that did not as a read-only agent, whatever it
+   was asked. Older ``worker#N`` and ``explorer#N`` keep their profile's word.
+   A call's ``profile`` and ``model`` are ignored now and read only from old rows.
 """
 
 from __future__ import annotations
@@ -100,6 +105,21 @@ class Sub:
     @property
     def profile(self) -> str:
         return re.sub(r"#\d+$", "", self.handle)
+
+    @property
+    def role(self) -> str:
+        """``worker`` edits, ``explorer`` only reads, anything else is ``other``.
+
+        Before v3.67.0 the profile in the handle said which (``worker#1``,
+        ``explorer#1``). Since then every new agent is ``agent#N``, a copy of
+        its sender, so what it did says which: one that patched a file is a
+        ``worker``, one that never did is an ``explorer`` (a read-only job).
+        """
+        if self.profile in ("worker", "explorer"):
+            return self.profile
+        if self.profile == "agent":
+            return "worker" if self.patches else "explorer"
+        return "other"
 
     def overlaps(self, other: "Sub") -> bool:
         return self.start < other.end and other.start < self.end
@@ -244,8 +264,8 @@ def main() -> None:
     for lead, rows in leads.items():
         results = {r.call_id: r.text for r in rows if r.role == "tool"}
         mine = {s.handle: s for s in subs.get(lead, [])}
-        workers = [s for s in mine.values() if s.profile == "worker"]
-        explorers = [s for s in mine.values() if s.profile == "explorer"]
+        workers = [s for s in mine.values() if s.role == "worker"]
+        explorers = [s for s in mine.values() if s.role == "explorer"]
         working: set[str] = set()  # handles that owe a report
         owed: set[str] = set()  # other-workspace sessions (32 hex) that owe a reply
         cross_sessions: set[str] = set()  # every session started or messaged in another workspace
@@ -296,19 +316,19 @@ def main() -> None:
                                     owed.add(found_id)
                         elif action == "spawn":
                             spawned += 1
-                            profile = str(args.get("profile") or ("code" if "message" in args else "?"))
+                            handle = DISPATCHED.match(result)
+                            named = handle.group(1) if handle else (started.group(1) if started else "")
+                            # Old calls name a profile; since v3.67.0 it is the new handle's prefix (``agent``).
+                            profile = str(args.get("profile") or re.sub(r"#\d+$", "", named) or ("agent" if "message" in args else "?"))
                             task = str(args.get("message") or args.get("task") or "")
                             profiles[profile] += 1
                             briefs[profile].append(len(task))
-                            if profile == "worker":
+                            if (mine[named].role if named in mine else profile) == "worker":
                                 worker_briefs["all"] += 1
                                 worker_briefs["say what to report"] += bool(REPORT_FORMAT.search(task))
                                 worker_briefs["say whose files are whose"] += bool(PEERS.search(task))
-                            handle = DISPATCHED.match(result)
-                            if handle:
-                                working.add(handle.group(1))
-                            elif started:
-                                working.add(started.group(1))
+                            if named:
+                                working.add(named)
                         elif cross and action in ("send", "interrupt", "stop"):
                             session = found_id or norm(target)
                             if action == "send":
@@ -379,7 +399,7 @@ def main() -> None:
                 elif row.from_agent in working:
                     arrived = True
                     working.discard(row.from_agent)
-                if row.from_agent in mine and mine[row.from_agent].profile == "worker" and reply not in cross_sessions:
+                if row.from_agent in mine and mine[row.from_agent].role == "worker" and reply not in cross_sessions:
                     me = mine[row.from_agent]
                     how = "side by side" if any(o is not me and o.overlaps(me) for o in workers) else "alone"
                     reports[how] += 1
@@ -401,7 +421,7 @@ def main() -> None:
     leads_with_same_file: set[str] = set()
     asked: list[str] = []
     for lead, members in subs.items():
-        workers = [s for s in members if s.profile == "worker"]
+        workers = [s for s in members if s.role == "worker"]
         for s in members:
             asked += s.questions
         for w in workers:
@@ -464,7 +484,7 @@ def main() -> None:
     print(f"  team list calls {team_lists:,}, within 6 steps of a summary {team_lists_after:,}; old workspace list calls {workspace_lists:,}, within 6 steps {workspace_lists_after:,}")
 
     print("\n--- 4. While the lead waits ---")
-    print(f"  files the lead read while an explorer ran: {lead_reads:,}; that a running explorer read too: {lead_reads_repeated:,} ({pct(lead_reads_repeated, lead_reads)})")
+    print(f"  files the lead read while a read-only agent ran: {lead_reads:,}; that a running read-only agent read too: {lead_reads_repeated:,} ({pct(lead_reads_repeated, lead_reads)})")
     print(f"  list calls (team or old workspace) while a reply was owed: {lists_while_owed:,}")
     print(f"  turns a report started that could only wait for the rest: {waiting_turns:,}, ${waiting_cost:,.2f}")
 

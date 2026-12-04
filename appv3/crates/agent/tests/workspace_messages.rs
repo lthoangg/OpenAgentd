@@ -251,14 +251,14 @@ async fn send_reply_retry_and_guards() {
     assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "a follow-up keeps the link");
     let e = wm::send(&pool, send("app", "x", Some(infra_sid.clone()), false, None)).await.unwrap_err();
     assert!(e.contains("belongs to workspace"), "{e}");
-    // A request that already crossed three workspaces goes no further.
+    // A request already handed on three times goes no further.
     let deep = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(deep), workspace: app_ws.clone(), ..Default::default() }).await.unwrap();
     let mut extra = serde_json::Map::new();
     extra.insert("sent_from".into(), json!({"session_id": "s", "hops": 3}));
     appv3_db::save_message(&pool, &deep.to_string(), appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::user("chain") }).await.unwrap();
     let e = wm::send(&pool, SendRequest { source_session_id: deep.to_string(), ..send("infra", "x", None, false, None) }).await.unwrap_err();
-    assert!(e.contains("Refused"), "{e}");
+    assert!(e.starts_with("Refused: this request has already been handed on 3 times"), "{e}");
     let listing = wm::list(&pool, &app_ws, None).await.unwrap();
     assert!(listing.contains("- Chat — ") && listing.contains(&format!("- app — {app_ws} (current)")) && listing.contains("- infra — "), "{listing}");
     assert!(listing.contains("Group 'acme' — app = orders service, infra = queues"), "{listing}");

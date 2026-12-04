@@ -204,7 +204,8 @@ pub struct SendRequest {
     pub model: Option<String>,
 }
 
-/// Delegated sessions one sender may have working for it at once.
+/// Delegated sessions one conversation may have working at once, counted
+/// over the whole tree of sessions its agents started.
 pub const MAX_WORKING_DELEGATES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -333,7 +334,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     };
     let hops = next_hops(db::latest_sent_from(pool, &req.source_session_id).await.map_err(err)?.as_ref());
     if hops > MAX_HOPS {
-        return Err(format!("Refused: this request has already passed through {MAX_HOPS} workspaces. Finish the work here or ask the user to take it further."));
+        return Err(format!("Refused: this request has already been handed on {MAX_HOPS} times, from agent to agent. Do the work here, or report back to the agent that sent it."));
     }
     // A checkout of the same repository is always reachable once the
     // repository is, so `worktree` needs no scope check of its own.
@@ -383,9 +384,11 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             (sid, true)
         }
         None if req.delegate => {
-            let working = delegation::waiting_on(pool, &req.source_session_id).await.len();
-            if working >= MAX_WORKING_DELEGATES {
-                return Err(format!("{working} delegated sessions already work for this session (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one."));
+            let working = db::count_waiting_delegations_in_tree(pool, &req.source_session_id).await.map_err(err)?;
+            if working >= MAX_WORKING_DELEGATES as i64 {
+                return Err(format!(
+                    "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with action='stop'."
+                ));
             }
             let name = req.profile.as_deref().map(str::trim).filter(|p| !p.is_empty()).unwrap_or(delegation::DEFAULT_PROFILE);
             let dir = delegation::engine::agents_dir();

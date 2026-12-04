@@ -125,6 +125,23 @@ pub async fn has_waiting_delegations(pool: &DbPool, sender: &str) -> Result<bool
     Ok(found.is_some())
 }
 
+/// Links still working ([`DELEGATION_WAITING`]) anywhere in the conversation
+/// `session` belongs to: the tree under its topmost `parent_session_id`.
+pub async fn count_waiting_delegations_in_tree(pool: &DbPool, session: &str) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "WITH RECURSIVE up(id, parent) AS ( \
+           SELECT id, parent_session_id FROM chat_sessions WHERE id = ? \
+           UNION SELECT c.id, c.parent_session_id FROM chat_sessions c JOIN up u ON c.id = u.parent), \
+         tree(id) AS ( \
+           SELECT id FROM up WHERE parent IS NULL \
+           UNION SELECT c.id FROM chat_sessions c JOIN tree t ON c.parent_session_id = t.id) \
+         SELECT COUNT(*) FROM delegations WHERE sender_session_id IN (SELECT id FROM tree) AND status IN ('working', 'stalled')",
+    )
+    .bind(db_id(session))
+    .fetch_one(pool)
+    .await?)
+}
+
 /// Every sender that waits on a link, as API ids.
 pub async fn senders_with_waiting_delegations(pool: &DbPool) -> Result<Vec<String>> {
     let rows: Vec<String> = sqlx::query_scalar("SELECT DISTINCT sender_session_id FROM delegations WHERE status IN ('working', 'stalled')").fetch_all(pool).await?;

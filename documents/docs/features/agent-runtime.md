@@ -42,8 +42,9 @@ executes tools, manages its task list, and inspects workspace repositories.
   - **Stop** on a session also stops every agent it started, down the chain.
   - In Plan mode the agents it starts are read-only too, and it cannot create a
     worktree or change groups.
-  - Limits: a chain is at most three agents deep, a session has at most 20
-    agents working at once, and a turn sends at most 20 messages.
+  - Limits: a chain is at most three agents deep, one conversation has at
+    most 20 agents working at once (counted over every agent its agents
+    started), and a turn sends at most 20 messages.
   - Settings → Agents treats every file as an agent profile; `role:` in older
     files is ignored.
 - **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` *(deprecated in v3.67.0: replaced by **One `team` tool hands out every job**)* — the lead coding agent can spawn,

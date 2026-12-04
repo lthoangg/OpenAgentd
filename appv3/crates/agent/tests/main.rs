@@ -64,6 +64,7 @@ mod subagent_stall;
 mod subagent_summarization;
 mod summarization_live_threshold;
 mod team;
+mod team_limits;
 mod thinking_duration;
 mod turn_claims;
 mod turn_panic;

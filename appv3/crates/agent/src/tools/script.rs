@@ -41,9 +41,8 @@ pub const MAX_CONCURRENT_NESTED: usize = 10;
 pub fn refused_in_script(name: &str, args: &Value) -> Option<&'static str> {
     match name {
         SCRIPT_TOOL => Some("a script cannot start another script"),
-        "ask_user" | "ask_lead" | "plan" | "update_goal" => Some("it waits on a person or changes the session; call it directly"),
+        "ask_user" | "plan" | "update_goal" => Some("it waits on a person or changes the session; call it directly"),
         "team" => Some("delegating runs for longer than a script may; call it directly"),
-        "workspace" if args.get("action").and_then(Value::as_str).unwrap_or("send") != "list" => Some("only its 'list' action works in a script; call it directly"),
         _ if crate::confirm::opens(name, &args.to_string()) => Some("it opens a confirmation card; call it directly"),
         _ => None,
     }
@@ -452,12 +451,9 @@ mod tests {
 
     #[test]
     fn refusals_cover_people_delegation_and_recursion() {
-        for (name, args) in
-            [("script", json!({})), ("ask_user", json!({})), ("plan", json!({})), ("team", json!({})), ("update_goal", json!({})), ("workspace", json!({"action": "send"}))]
-        {
+        for (name, args) in [("script", json!({})), ("ask_user", json!({})), ("plan", json!({})), ("team", json!({})), ("update_goal", json!({}))] {
             assert!(refused_in_script(name, &args).is_some(), "{name}");
         }
-        assert!(refused_in_script("workspace", &json!({"action": "list"})).is_none());
         assert!(refused_in_script("grep", &json!({})).is_none());
     }
 

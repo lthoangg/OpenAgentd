@@ -34,8 +34,6 @@ use std::path::Path;
 /// Workspaces a request may pass through before a send is refused.
 pub const MAX_HOPS: i64 = 3;
 pub const MAX_MESSAGE_CHARS: usize = 100_000;
-/// Sends one lead turn may make (runaway fan-out guard).
-pub const MAX_SENDS_PER_TURN: usize = 10;
 /// Reply budget in the sender's history.
 pub const MAX_REPLY_CHARS: usize = 32_000;
 const LIST_WORKSPACES_MAX: usize = 50;
@@ -99,7 +97,7 @@ pub fn can_reach(targets: &[Target], from: &str, to: &Target) -> bool {
 
 fn out_of_scope(t: &Target) -> String {
     format!(
-        "'{}' does not share a group with this workspace, so you cannot message it. If the user wants them to work together, propose a shared group with action='set_groups' (they confirm it).",
+        "'{}' does not share a group with this workspace, so you cannot message it. If the user wants them to work together, propose a shared group with team(action='set_groups') (they confirm it).",
         t.name
     )
 }
@@ -114,13 +112,13 @@ fn looks_like_path(q: &str) -> bool {
 pub fn resolve_in(targets: &[Target], from: &str, query: &str) -> Result<Target, String> {
     let q = query.trim();
     if q.is_empty() {
-        return Err("workspace is required. Call action='list' to see the workspaces you can message.".into());
+        return Err("workspace is required. Call team(action='list') to see the workspaces you can message.".into());
     }
     if looks_like_path(q) {
         let resolved = db::resolve_path(q);
         let t = targets.iter().find(|t| t.path == resolved || db::resolve_path(&t.path) == resolved).ok_or_else(|| {
             format!(
-                "Workspace '{resolved}' is not registered in OpenAgentd. Ask the user to open it in the app first, or call action='list' to see the workspaces you can message."
+                "Workspace '{resolved}' is not registered in OpenAgentd. Ask the user to open it in the app first, or call team(action='list') to see the workspaces you can message."
             )
         })?;
         return if can_reach(targets, from, t) { Ok(t.clone()) } else { Err(out_of_scope(t)) };
@@ -132,7 +130,7 @@ pub fn resolve_in(targets: &[Target], from: &str, query: &str) -> Result<Target,
         0 if !matches.is_empty() => Err(out_of_scope(matches[0])),
         0 => {
             let names: Vec<&str> = targets.iter().filter(|t| can_reach(targets, from, t)).map(|t| t.name.as_str()).collect();
-            Err(format!("No workspace you can message is named '{q}'. Available: {}. Call action='list' for paths.", names.join(", ")))
+            Err(format!("No workspace you can message is named '{q}'. Available: {}. Call team(action='list') for paths.", names.join(", ")))
         }
         _ => {
             let paths: Vec<&str> = reachable.iter().map(|t| t.path.as_str()).collect();
@@ -374,7 +372,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             }
             let sid = u.to_string();
             let Some(row) = db::get_session(pool, &sid).await.map_err(err)? else {
-                return Err(format!("Session {sid} not found. Call action='list' with workspace='{}' to see its sessions.", target.name));
+                return Err(format!("Session {sid} not found. Call team(action='list', workspace='{}') to see its sessions.", target.name));
             };
             // A delegated session takes work only from its own sender.
             if row.parent_session_id.as_deref().is_some_and(|p| codec::parse_uuid(p) != source_uuid) {
@@ -389,7 +387,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             let working = db::count_waiting_delegations_in_tree(pool, &req.source_session_id).await.map_err(err)?;
             if working >= MAX_WORKING_DELEGATES as i64 {
                 return Err(format!(
-                    "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with action='stop'."
+                    "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
                 ));
             }
             let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, &req.message, req.reply, req.fork).await.map_err(err)?;
@@ -590,7 +588,8 @@ pub fn render_workspace_list(targets: &[Target], groups: &[db::WorkspaceGroup], 
     }
     if !in_chat && src.is_none_or(|s| s.groups.is_empty()) {
         lines.push(
-            "This workspace is in no group, so it can message only Chat and its own worktrees. To work with another repo, propose a shared group with action='set_groups'.".into(),
+            "This workspace is in no group, so it can message only Chat and its own worktrees. To work with another repo, propose a shared group with team(action='set_groups')."
+                .into(),
         );
     }
     lines.join("\n")
@@ -796,7 +795,7 @@ mod tests {
         let from_solo = render_workspace_list(&ts, &gs, "/nonexistent/solo");
         assert!(!from_solo.contains("Group '"), "{from_solo}");
         assert!(from_solo.contains("This repository:\n- solo — /nonexistent/solo (current)\n- solo-1 — /nonexistent/wt/solo-1 (worktree of solo)"), "{from_solo}");
-        assert!(from_solo.ends_with("propose a shared group with action='set_groups'."), "{from_solo}");
+        assert!(from_solo.ends_with("propose a shared group with team(action='set_groups')."), "{from_solo}");
 
         let from_chat = render_workspace_list(&ts, &gs, "/nonexistent/chat");
         assert!(from_chat.contains("Group 'acme'") && from_chat.contains("Group 'shared'"), "{from_chat}");

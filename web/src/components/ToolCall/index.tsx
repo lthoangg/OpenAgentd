@@ -32,11 +32,11 @@ import { AskUser, useShowsConfirmationCard } from '../AskUser'
 import { PlanReviewCard } from '../PlanReview/PlanReviewCard'
 import { isBrowserTool, isPreviewOpenSuccess, previewTargetFromArgs, requestOpenPreview } from '../Preview/preview-events'
 import { parseTeamResult } from '@/utils/team-results'
-import { tokenizeCode } from '@/utils/code-highlight'
 import { PINNED_HEADER, useCloseInPlace } from '@/hooks/useStickyFold'
 import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
 import { getToolDisplay } from './display'
+import { ShellCommand } from './ShellCommand'
 import { DiffView } from './DiffView'
 import { ReadView } from './ReadView'
 import { parseScriptResult, scriptRunSummary } from './scriptTrace'
@@ -155,32 +155,6 @@ function clampLiveOutput(output: string | undefined): string | undefined {
   if (lines.length <= MAX_LIVE_LINES) return output
   return `… [${lines.length - MAX_LIVE_LINES} earlier lines hidden while streaming]\n` + lines.slice(-MAX_LIVE_LINES).join('\n')
 }
-
-/**
- * Syntax-highlights a shell command string.
- *
- * Rendered inline inside the `<pre>` terminal block — sits right after the
- * `$ ` prompt. Commands are short, so tokens are rendered as React elements
- * rather than injected HTML — the text is escaped by React, and the element
- * count stays trivial.
- */
-const ShellCommand = memo(function ShellCommand({ command }: { command: string }) {
-  const highlighted = useMemo(
-    () =>
-      tokenizeCode(command, 'shell').map((token, index) =>
-        token.className ? (
-          <span key={index} className={`th-token th-${token.className}`}>
-            {token.value}
-          </span>
-        ) : (
-          token.value
-        ),
-      ),
-    [command],
-  )
-
-  return <code>{highlighted}</code>
-})
 
 export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, result: inlineResult, resultBytes, scriptRun: sentScriptRun, argsBytes, durationMs, startedAt, toolCallId }: ToolCallProps) {
   // Hooks must be called unconditionally — before any early returns

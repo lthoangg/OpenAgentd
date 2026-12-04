@@ -34,6 +34,9 @@ agent against it.
   agents may not read, so a lead can read the worktree it sent work to.
   Worktrees made before stay where they are and are still managed and cleaned
   up.
+  Since `[v3.67.0]` a session may use its own repository's worktrees wherever
+  they are, including the older ones in the data folder, so a lead can check
+  the work an agent did in one.
   Since `[v3.1.0]` these actions live in the repository's checkout menu (see
   **Compact coding sidebar**), where **New worktree…**, **Rename** and
   **Remove** act on the worktree the list is narrowed to.

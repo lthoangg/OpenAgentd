@@ -86,6 +86,40 @@ fn relative_tokens_follow_cd_and_workdir() {
     assert_eq!(hit.token, "../../../x.db");
 }
 
+/// A lead hands work to a copy in a worktree, then checks its result there:
+/// the worktree is under the denied data dir, but it is the same repository.
+#[test]
+fn a_session_may_use_the_worktrees_of_its_own_repository() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path().join("data");
+    let roots = vec![data.join("worktrees")];
+    let repo = tmp.path().join("app");
+    std::fs::create_dir_all(&repo).unwrap();
+    let own = roots[0].join(crate::worktree_folder::repo_folder(&resolve(&repo)));
+    let sibling = own.join("shout");
+    let other = roots[0].join("other-0123456789").join("x");
+    for dir in [&sibling, &other] {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "x").unwrap();
+    }
+    std::fs::write(sibling.join(".env"), "x").unwrap();
+    let f = |dir: &Path, name: &str| dir.join(name).display().to_string();
+
+    let lead = DeniedPaths::build(&repo, None, Some(vec![data.clone()]), Some(vec!["**/.env".into()]), &roots);
+    assert!(lead.validate_read_path(&f(&sibling, "a.txt")).is_ok(), "the lead reads its delegate's worktree");
+    assert!(lead.validate_path(&sibling.display().to_string()).is_ok(), "and may run a command there");
+    assert!(lead.validate_read_path(&f(&other, "a.txt")).is_err(), "another repository's worktrees stay denied");
+    assert!(lead.validate_read_path(&f(&sibling, ".env")).is_err(), "denied patterns still apply");
+    assert!(lead.validate_read_path(&f(&data, "openagentd.db")).is_err(), "the rest of the data dir stays denied");
+
+    // A copy working in one worktree reaches its siblings and nothing else.
+    let copy = DeniedPaths::build(&sibling, None, Some(vec![data.clone()]), Some(vec![]), &roots);
+    let next = own.join("next");
+    std::fs::create_dir_all(&next).unwrap();
+    assert!(copy.validate_read_path(&f(&next, "a.txt")).is_ok());
+    assert!(copy.validate_read_path(&f(&other, "a.txt")).is_err());
+}
+
 #[test]
 fn windows_command_split_keeps_backslashes() {
     assert_eq!(split_windows(r#"type C:\data\x.db "C:\Program Files\a b" ''"#).unwrap(), vec!["type", r"C:\data\x.db", r"C:\Program Files\a b", ""]);

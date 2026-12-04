@@ -1,14 +1,15 @@
-//! The lead's messages to a member (the spawn task, a follow-up queued behind
-//! a running turn, a follow-up to an idle member) carry `extra.from_lead`, so
-//! the UI can link a member's transcript back to its lead. It is UI metadata
-//! only: the model never sees it, and the rows stay ordinary user prompts.
+//! The sender's messages to a delegate (the first task, a follow-up queued
+//! behind a running turn, a follow-up to an idle delegate) carry
+//! `extra.sent_from`, so the UI can link a delegate's transcript back to its
+//! sender and the model reads who wrote it (a header built from that extra
+//! when the history is rendered). The stored rows stay the plain message.
 //! The manager is process-wide, so this file is its own test binary.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
-use appv3_agent::tools::team::DelegateTool;
-use appv3_agent::{manager, subagents};
+use appv3_agent::manager;
+use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
 use appv3_tools::denied::DeniedPaths;
@@ -58,8 +59,8 @@ async fn rows_starting(pool: &appv3_db::DbPool, sid: &str, prefix: &str) -> Vec<
     rows.into_iter().filter(|r| r.role == "user" && r.content.as_deref().is_some_and(|c| c.starts_with(prefix))).collect()
 }
 
-fn from_lead(row: &appv3_db::SessionMessage) -> Option<Value> {
-    row.extra_json().and_then(|e| e.get("from_lead").cloned())
+fn sent_from(row: &appv3_db::SessionMessage) -> Option<Value> {
+    row.extra_json().and_then(|e| e.get("sent_from").cloned())
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -93,7 +94,6 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     let sid = id.to_string();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
     manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let delegate = DelegateTool { lead_session_id: sid.clone(), pool: pool.clone(), provider_factory: factory.clone() };
     let ctx = ToolContext {
         session_id: Some(sid.clone()),
         agent_name: "code".into(),
@@ -105,52 +105,65 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
         messages: None,
     };
     let call = |args: Value| {
-        let (delegate, ctx) = (&delegate, &ctx);
-        async move { text(delegate.run(ctx, args).await.expect("delegate ran")) }
+        let (pool, sid, ctx) = (pool.clone(), sid.clone(), &ctx);
+        async move { text(TeamTool::new(sid, pool).run(ctx, args).await.expect("team ran")) }
     };
     // The id the HTTP API gives as `parent_session_id`, which the web client navigates to.
     let lead_api_id = appv3_db::codec::api_uuid(&sid);
-    let want = json!({ "session_id": lead_api_id });
+    let tag = |row: &appv3_db::SessionMessage| {
+        let tag = sent_from(row).unwrap_or_else(|| panic!("no sent_from on {:?}", row.extra));
+        assert_eq!(tag["session_id"], json!(lead_api_id), "{tag}");
+        assert_eq!((&tag["workspace_name"], &tag["reply"], &tag["hops"], &tag["v"]), (&json!("project"), &json!(true), &json!(1), &json!(2)), "{tag}");
+        assert!(row.extra_json().is_some_and(|e| e.get("from_lead").is_none()), "the former tag is gone: {:?}", row.extra);
+    };
 
-    // The spawn task.
-    call(json!({"profile": "worker", "task": "check every crate"})).await;
-    let worker = subagents::with_instance(&sid, "worker#1", |i| i.session.clone()).unwrap();
-    let child = subagents::with_instance(&sid, "worker#1", |i| i.session_id.clone()).unwrap();
+    // The first task.
+    call(json!({"profile": "worker", "message": "check every crate"})).await;
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    let child = appv3_db::codec::api_uuid(&link.session_id);
+    let worker = manager::find_live_session_serving_session(&child).expect("the delegate is live");
     wait_until("the command to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
     tokio::time::sleep(Duration::from_millis(200)).await;
-    let tasks = rows_starting(&pool, &child, "[Task from Lead]: check every crate").await;
+    let tasks = rows_starting(&pool, &child, "check every crate").await;
     assert_eq!(tasks.len(), 1);
-    assert_eq!(from_lead(&tasks[0]), Some(want.clone()), "the spawn task row: {:?}", tasks[0].extra);
+    tag(&tasks[0]);
 
-    // A follow-up behind the running turn is tagged while it waits, and after it is promoted.
-    let queued = call(json!({"target": "worker#1", "task": "queued follow-up"})).await;
-    assert!(queued.contains("will read this when its current work ends"), "{queued}");
+    // A follow-up to the running turn is tagged while it waits, and after the
+    // turn reads it before its next step.
+    let queued = call(json!({"target": "worker#1", "message": "queued follow-up"})).await;
+    assert!(queued.starts_with("worker#1 is busy: it reads your message before its next step"), "{queued}");
     let waiting = appv3_db::list_queued_messages(&pool, &child).await.unwrap();
-    let waiting: Vec<_> = waiting.iter().filter(|r| r.content.as_deref() == Some("[Lead]: queued follow-up")).collect();
+    let waiting: Vec<_> = waiting.iter().filter(|r| r.content.as_deref() == Some("queued follow-up")).collect();
     assert_eq!(waiting.len(), 1);
-    assert_eq!(from_lead(waiting[0]), Some(want.clone()), "the queued row: {:?}", waiting[0].extra);
+    tag(waiting[0]);
     std::fs::write(&release, "").unwrap();
     wait_until("the turn to end", || worker.active_task_done() && !worker.is_busy()).await;
-    let promoted = rows_starting(&pool, &child, "[Lead]: queued follow-up").await;
-    assert_eq!(promoted.len(), 1);
-    assert_eq!(promoted[0].kind, "chat", "the follow-up was not read");
-    assert_eq!(from_lead(&promoted[0]), Some(want.clone()), "the promoted row: {:?}", promoted[0].extra);
+    let read = rows_starting(&pool, &child, "queued follow-up").await;
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].kind, "chat", "the follow-up was not promoted");
+    tag(&read[0]);
 
-    // A follow-up to an idle member.
-    let sent = call(json!({"target": "worker#1", "task": "idle follow-up"})).await;
-    assert!(!sent.contains("will read this when its current work ends"), "{sent}");
-    wait_until("the idle follow-up's turn to end", || worker.active_task_done() && !worker.is_busy() && worker_mock.calls.lock().unwrap().len() >= 4).await;
-    let idle = rows_starting(&pool, &child, "[Lead]: idle follow-up").await;
+    // A follow-up to an idle delegate.
+    let sent = call(json!({"target": "worker#1", "message": "idle follow-up"})).await;
+    assert!(sent.starts_with("Message delivered to worker#1; it is working on it."), "{sent}");
+    wait_until("the idle follow-up's turn to end", || worker.active_task_done() && !worker.is_busy() && worker_mock.calls.lock().unwrap().len() >= 3).await;
+    let idle = rows_starting(&pool, &child, "idle follow-up").await;
     assert_eq!(idle.len(), 1);
-    assert_eq!(from_lead(&idle[0]), Some(want.clone()), "the idle follow-up row: {:?}", idle[0].extra);
+    tag(&idle[0]);
 
-    // The model reads the plain text: no tag, and no lead id in any request.
+    // The model reads each message under a header that says who sent it, and
+    // never the stored tag.
+    let header = format!("[Message from the agent in workspace 'project' ({}), session {lead_api_id}.", ws);
+    let mut seen = 0;
     for (messages, _, _) in worker_mock.calls.lock().unwrap().iter() {
         for m in messages {
             if let ChatMessage::User { content: Some(c), .. } = m {
-                assert!(!c.contains(&lead_api_id) && !c.contains("from_lead"), "the tag reached the model: {c}");
-                assert!(!c.starts_with("[code]"), "the lead's rows became reports: {c}");
+                seen += 1;
+                assert!(c.starts_with(&header), "a message of the sender lacks its header: {c}");
+                assert!(!c.contains("sent_from") && !c.contains("from_lead"), "the tag reached the model: {c}");
+                assert!(!c.contains("[Task from Lead]") && !c.contains("[Lead]:"), "the former prefixes are back: {c}");
             }
         }
     }
+    assert!(seen >= 4, "{seen}");
 }

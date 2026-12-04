@@ -612,67 +612,56 @@
     "type": "function",
     "function": {
       "name": "team",
-      "description": "Replaced at runtime by a description that lists the member profiles on disk; see delegate_description in agent/src/tools/team.rs.",
+      "description": "Replaced at runtime by a description that lists the agent profiles on disk; see description() in agent/src/tools/team.rs.",
       "parameters": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
             "enum": [
-              "spawn",
               "send",
               "interrupt",
               "stop",
-              "list"
+              "list",
+              "set_groups"
             ],
+            "default": "send",
+            "description": "'send' (default): start an agent, or message one with target. 'interrupt' replaces its current step with message; 'stop' ends its work without a report; 'list' shows yours and the workspaces you can reach; 'set_groups' proposes a repository's groups."
+          },
+          "message": {
+            "type": "string",
             "default": null,
-            "description": "Defaults to 'send' with a target, else 'spawn'."
-          },
-          "profile": {
-            "description": "Subagent profile name (see available profiles in tool description). Required to spawn.",
-            "type": "string"
-          },
-          "task": {
-            "description": "Detailed, bounded task instructions with explicit expected deliverables. The subagent sees only this text, not this conversation. Specify target files, symbols, or questions, and the desired return format. When replying to a subagent's question, provide the concrete decision.",
-            "type": "string"
+            "description": "[send, interrupt] Self-contained task: the goal, context, files by path, constraints, and what to report back. The agent sees only this, not your conversation. To answer its question, give the concrete decision."
           },
           "target": {
             "type": "string",
             "default": null,
-            "description": "Live subagent handle (e.g. 'explorer#1'), required for send, interrupt and stop. Omit to spawn a new instance."
-          }
-        },
-        "required": []
-      }
-    }
-  },
-  "workspace": {
-    "type": "function",
-    "function": {
-      "name": "workspace",
-      "description": "Send a message to an agent session in another workspace that shares a group with this one (a related repo, a worktree of this repo, or Chat, which every workspace can reach). It arrives there as a user prompt and runs in the background. Use it for work owned by that repo's agent; for read-only lookups, read its files by absolute path instead, and point the other agent at files here by path rather than pasting them. With reply=true, its final answer comes back to you as a message; do not poll. A reply may be a question; answer it with a follow-up to that session_id. worktree picks a checkout of the target repo (default: this one): a worktree's name, 'main', or a new name, which creates one on branch oad/<name> from the last commit, without your uncommitted changes, installed dependencies or build output. Send a feature's follow-ups to its worktree. action='list' shows the workspaces you can message under their groups, with each group's brief describing its repos, or one workspace's recent sessions. When the user asks to group repos, action='set_groups' proposes groups for one registered repo to join or leave, and a group's brief; the user applies it on a card.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "description": "'send' (default), 'list' or 'set_groups'.",
-            "enum": [
-              "send",
-              "list",
-              "set_groups"
-            ],
+            "description": "[send, interrupt, stop] One of yours, by handle (e.g. 'explorer#1') or session id; omit to start a new agent. A session id from list(workspace=...) messages a session in another workspace."
+          },
+          "profile": {
             "type": "string",
-            "default": "send"
+            "default": null,
+            "description": "[new agent] Agent profile (listed above); default 'code'."
           },
           "workspace": {
             "type": "string",
             "default": null,
-            "description": "Target workspace name or absolute path (required for send unless worktree is set, and for set_groups); for send it must share a group with this workspace, or be Chat. With action='list', lists that workspace's recent sessions."
+            "description": "[new agent] Another workspace's name or absolute path (it must share a group with this one, or be Chat); default this one. [list] That workspace's recent sessions. [set_groups] The repository to group."
           },
           "worktree": {
             "type": "string",
             "default": null,
-            "description": "[send] Checkout of the target repo: a worktree's name, 'main', or a new name to create one."
+            "description": "[new agent] A checkout of the repository to work in: an existing worktree's name, 'main', or a new name, which creates one on branch oad/<name>."
+          },
+          "model": {
+            "type": "string",
+            "default": null,
+            "description": "[new agent] Model to run it on, e.g. 'openai:gpt-5'; default the profile's, else yours."
+          },
+          "reply": {
+            "type": "boolean",
+            "default": true,
+            "description": "[send] Deliver its final answer back here as a message (default). false hands the work off with no report."
           },
           "join": {
             "type": "array",
@@ -694,71 +683,9 @@
             "type": "string",
             "default": null,
             "description": "[set_groups, one name in join] That group's brief for its agents, e.g. 'api = Rust backend, web = Next.js'; '' clears it."
-          },
-          "message": {
-            "type": "string",
-            "default": null,
-            "description": "[send] Self-contained request: the goal, context, constraints, and what to report back."
-          },
-          "session_id": {
-            "type": "string",
-            "default": null,
-            "description": "[send] Continue this existing session in the target workspace (from list); omit to start a new session. A busy session is handled per `delivery`."
-          },
-          "delivery": {
-            "enum": [
-              "steer",
-              "queue",
-              "stop_and_send"
-            ],
-            "type": "string",
-            "default": null,
-            "description": "[send, with session_id] How a busy session gets it: 'steer' (default) read before its next step; 'queue' its own turn after the current one; 'stop_and_send' stops its running turn first (may be the user's own work: only if that work is wrong or obsolete)."
-          },
-          "reply": {
-            "type": "boolean",
-            "default": false,
-            "description": "[send] Deliver the target's final answer back here as a message."
-          },
-          "mode": {
-            "enum": [
-              "code",
-              "plan"
-            ],
-            "type": "string",
-            "default": null,
-            "description": "[send, new sessions only] 'plan' makes the target plan first and wait for the user's approval."
           }
         },
         "required": []
-      }
-    }
-  },
-  "ask_lead": {
-    "type": "function",
-    "function": {
-      "name": "ask_lead",
-      "description": "Ask the lead agent a clarifying question or request a decision when blocked by ambiguity. Pauses your turn until the lead responds.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "question": {
-            "description": "The specific decision, clarification, or guidance needed from the lead.",
-            "minLength": 1,
-            "type": "string"
-          },
-          "options": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "default": null,
-            "description": "Optional discrete choices for the lead to choose from."
-          }
-        },
-        "required": [
-          "question"
-        ]
       }
     }
   },

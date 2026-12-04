@@ -22,7 +22,7 @@ use bytes::Bytes;
 use history::{agent_history, tool_call_arguments, tool_result};
 use serde_json::{json, Value};
 use sessions::{
-    command_output, delete_session_route, list_sessions, resolve_session, save_run_settings, session_detail, session_subagents, session_waiting, stop_command, update_session,
+    command_output, delete_session_route, list_sessions, resolve_session, save_run_settings, session_detail, session_team, session_waiting, stop_command, update_session,
 };
 use std::path::{Path, PathBuf};
 use workspaces::{browse_workspace, register_session_workspace, relocate_workspace, update_visibility, validate_workspace, workspace_tree};
@@ -54,7 +54,7 @@ pub fn router() -> Router<AppState> {
         .route("/workspace/relocate", post(relocate_workspace))
         .route("/workspace/tree", get(workspace_tree))
         .route("/sessions/{session_id}", get(session_detail).patch(update_session).delete(delete_session_route))
-        .route("/sessions/{session_id}/subagents", get(session_subagents))
+        .route("/sessions/{session_id}/team", get(session_team))
         .route("/sessions/{session_id}/waiting", get(session_waiting))
         .route("/sessions/{session_id}/commands/{number}/stop", post(stop_command))
         .route("/sessions/{session_id}/commands/{number}/output", get(command_output))
@@ -563,7 +563,7 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
         }
     }
     for (n, d) in [
-        ("team".to_string(), appv3_agent::tools::team::delegate_description()),
+        ("team".to_string(), appv3_agent::tools::team::description()),
         ("ask_user".to_string(), "Ask the user 1-4 questions and pause the turn until they answer.".to_string()),
         ("plan".to_string(), "Write, edit, or submit this session's plan, which the user reviews in the Plan panel.".to_string()),
     ] {

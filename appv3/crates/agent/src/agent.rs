@@ -20,7 +20,6 @@ use std::time::{Duration, Instant};
 pub const MAX_AGENT_ITERATIONS: usize = 5000;
 pub const MAX_CONCURRENT_TOOLS: usize = 10;
 pub const ASK_USER: &str = "ask_user";
-pub const ASK_LEAD: &str = "ask_lead";
 pub const PLAN: &str = crate::tools::plan::PLAN_TOOL;
 pub const SCRIPT: &str = crate::tools::script::SCRIPT_TOOL;
 pub const ASK_MERGED_INTO_PRIMARY: &str = "Merged into your other ask_user call — the user sees a single card with every question.";
@@ -81,7 +80,7 @@ pub const TRUNCATED_REPLY_NOTICE: &str =
     "Error: Your response was cut off because you exceeded the maximum output token limit (max_tokens). Please continue your response from where you left off.";
 
 /// Tool names only the session injects; an agent config cannot claim them.
-const RESERVED_TOOLS: [&str; 4] = [ASK_USER, ASK_LEAD, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
+const RESERVED_TOOLS: [&str; 3] = [ASK_USER, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
 
 #[derive(Clone)]
 pub struct Agent {
@@ -144,7 +143,7 @@ pub struct RunOptions<'a> {
 #[derive(Debug, Default)]
 pub struct RunOutcome {
     pub messages: Vec<ChatMessage>,
-    /// Run metadata written by the loop (`question_suspended`, `lead_suspended`).
+    /// Run metadata written by the loop (`question_suspended`).
     pub metadata: Map<String, Value>,
 }
 
@@ -615,7 +614,7 @@ impl Agent {
             };
             state.metadata.lock().unwrap().insert(crate::site_access::SITE_ASK_META.into(), json!(site_asks.iter().collect::<Vec<_>>()));
             let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) =
-                tc_list.iter().cloned().partition(|tc| tc.function.name == ASK_LEAD || (!unattended && (waits_on_a_person(tc) || site_asks.contains(&tc.id))));
+                tc_list.iter().cloned().partition(|tc| !unattended && (waits_on_a_person(tc) || site_asks.contains(&tc.id)));
             let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_USER);
             let meta = state.metadata.clone();
             let mut base_ctx = base_ctx.clone();
@@ -764,11 +763,6 @@ impl Agent {
                         let s = json!({"question_id": question_id, "session_id": session_id, "tool_call_id": primary.id});
                         state.meta_set("question_suspended", s);
                         tracing::info!("question_suspended agent={} question_id={}", self.name, question_id);
-                        Dispatch::Suspended
-                    }
-                    Err(Suspension::Lead { question, options, tool_call_id }) => {
-                        let s = json!({"question": question, "options": options, "tool_call_id": tool_call_id.unwrap_or_else(|| primary.id.clone())});
-                        state.meta_set("lead_suspended", s);
                         Dispatch::Suspended
                     }
                     Ok(r) => {

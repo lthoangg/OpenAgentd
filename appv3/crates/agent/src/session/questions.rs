@@ -110,19 +110,14 @@ pub(super) enum Suspension {
     None,
     /// An `ask_user` question: `{question_id, session_id}`.
     Question(Value),
-    /// An `ask_lead` request (a member only).
-    Lead(Value),
 }
 
 impl Suspension {
-    /// Record what the run's metadata says it paused on; a question wins
-    /// over a lead request, and the first of each is kept.
-    pub(super) fn record(&mut self, question: Option<Value>, lead: Option<Value>) {
-        match (&*self, question, lead) {
-            (Suspension::Question(_), _, _) => {}
-            (_, Some(q), _) => *self = Suspension::Question(q),
-            (Suspension::None, None, Some(l)) => *self = Suspension::Lead(l),
-            _ => {}
+    /// Record the question the run's metadata says it paused on; the
+    /// first is kept.
+    pub(super) fn record(&mut self, question: Option<Value>) {
+        if let (Suspension::None, Some(q)) = (&*self, question) {
+            *self = Suspension::Question(q);
         }
     }
 

@@ -621,7 +621,7 @@ impl AgentSession {
             return Ok(false);
         }
         // Their reports start the next turn.
-        if crate::subagents::has_pending_work(session_id, pool).await {
+        if crate::delegation::has_pending_work(pool, session_id).await {
             return Ok(false);
         }
         if self.has_open_question().await {

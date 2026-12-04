@@ -31,16 +31,16 @@ tell the user to switch it in the model picker.
 - **`code.md`** always has `glob`, `grep`, `patch`, `read`, `shell`,
   `web_fetch`, `web_search`, plus the auto-injected `skill`, `todo`,
   `schedule`, `ask_user`, `team`, `plan`,
-  `workspace`, `browser` (formerly `preview`) and `mcp` (when MCP
-  servers are configured). Never list these. `workspace` (messaging
-  sessions in other workspaces) is turned off globally with
+  `browser` (formerly `preview`) and `mcp` (when MCP
+  servers are configured). Never list these. Handing work to sessions in
+  other workspaces through `team` is turned off globally with
   `workspace_messages: {enabled: false}` in `settings.yaml` (Settings →
   Automation), not through `tools:`. `tools:` adds extras — today `generate_image` and
   `generate_video`.
-- **Members:** `tools:` is the allowlist, limited to `read`, `glob`, `grep`,
+- **Other agent profiles:** `tools:` is the allowlist, limited to `read`, `glob`, `grep`,
   `patch`, `shell`, `web_search`, `web_fetch` and `todo` (a task list for
-  long multi-step jobs, kept in the member's own session). Every member also
-  gets `skill`, `script` and `ask_lead` without listing them.
+  long multi-step jobs, kept in its own session). Every profile also
+  gets `skill`, `script` and `team` without listing them.
 - MCP tools are not listed here — see `mcp.md`.
 - Unknown tool names are removed from the file automatically on the next load —
   don't guess names.

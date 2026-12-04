@@ -120,15 +120,15 @@ mod key_tests {
         assert!(prompt.contains("Read files yourself when you will edit them or need their exact text"), "{prompt}");
     }
 
-    /// Subagents share the lead's checkout and a worktree does not, so the
-    /// Delegating rule says which parallel work goes where.
+    /// Agents started with `team` share the checkout unless given a
+    /// worktree, so the Delegating rule says which parallel work goes where.
     #[test]
     fn the_lead_gives_parallel_edits_files_of_their_own() {
         let prompt = coding_prompt();
         assert!(prompt.contains("Run parts in parallel when none needs another's result."), "{prompt}");
         assert!(prompt.contains("parts that edit need files of their own"), "{prompt}");
-        assert!(prompt.contains("Subagents work in this checkout, so give them edits nobody else touches."), "{prompt}");
-        assert!(prompt.contains("`workspace(worktree='<feature>', reply=true, message=...)`"), "{prompt}");
+        assert!(prompt.contains("Agents you start work in this checkout unless given a worktree, so give them edits nobody else touches."), "{prompt}");
+        assert!(prompt.contains("`team(worktree='<feature>', message=...)`"), "{prompt}");
     }
 
     /// Whole-file reads fill an explorer's context call after call.

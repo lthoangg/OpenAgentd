@@ -114,9 +114,6 @@ pub async fn evict_idle_sessions(now: Option<Instant>) {
     // turn can run far longer than the cutoff without any lookup, and
     // evicting right after it ends would drop its idle-compaction timer.
     let idle = |k: &Key, s: &AgentSession, last: &HashMap<Key, Instant>| last.get(k).is_some_and(|t| now.saturating_duration_since((*t).max(s.last_turn_activity())) >= cutoff);
-    // A lead whose subagents are still working is not idle: stopping it
-    // would cancel them, and a cancelled member never reports back.
-    let idle = |k: &Key, s: &AgentSession, last: &HashMap<Key, Instant>| idle(k, s, last) && !crate::subagents::has_working_subagents(&s.session_id());
     let to_stop: Vec<Arc<AgentSession>> = {
         let _g = m.lock.lock().await;
         let mut sessions = m.sessions.lock().unwrap();
@@ -173,7 +170,7 @@ pub fn all_sessions() -> Vec<Arc<AgentSession>> {
 /// Live sessions whose workspace `under` accepts, split into the busy ones
 /// (working, waiting on the user, or holding work) and the idle ones.
 pub fn live_sessions_in(under: impl Fn(&str) -> bool) -> (Vec<Arc<AgentSession>>, Vec<Arc<AgentSession>>) {
-    all_sessions().into_iter().filter(|s| under(&s.workspace())).partition(|s| !evictable(s) || crate::subagents::has_working_subagents(&s.session_id()))
+    all_sessions().into_iter().filter(|s| under(&s.workspace())).partition(|s| !evictable(s))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -201,18 +198,27 @@ pub async fn get_or_start_agent_session(workspace: &str, session_id: Option<&str
     let _sg = start_lock.lock().await;
     let now = Instant::now();
     evict_idle_sessions(Some(now)).await;
-    crate::subagents::unload_finished(now).await;
     if let Some(s) = m.sessions.lock().unwrap().get(&key).cloned() {
         m.last_used.lock().unwrap().insert(key, now);
         return Ok(Some(s));
     }
-    let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
-        return Ok(None);
+    let row = match session_id.filter(|s| appv3_db::codec::parse_uuid(s).is_some()) {
+        Some(sid) => {
+            check_session_workspace(&m.pool, sid, &resolved).await?;
+            appv3_db::get_session(&m.pool, sid).await?
+        }
+        None => None,
     };
-    if let Some(sid) = session_id.filter(|s| appv3_db::codec::parse_uuid(s).is_some()) {
-        check_session_workspace(&m.pool, sid, &resolved).await?;
-    }
-    let session = AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), None);
+    // A delegated session runs its own profile, for its sender.
+    let session = match row.as_ref().filter(|r| r.parent_session_id.is_some()) {
+        Some(r) => crate::delegation::engine::session_for(r, &resolved, &m.pool, &m.factory).await.map_err(ManagerError::Profile)?,
+        None => {
+            let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
+                return Ok(None);
+            };
+            AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), None)
+        }
+    };
     if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
         session.attach_to_session(sid, None).await?;
     }

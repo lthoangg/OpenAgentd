@@ -1,17 +1,19 @@
-//! A member whose model call fails tells its lead why, and whether retrying
-//! can help.
+//! A delegate whose model call fails tells its sender why.
 //!
-//! The lead used to read "Subagent turn failed with error." for every cause:
-//! the turn's error was recorded on the member's session but never passed
-//! on, so the lead could not tell a rate limit from a revoked key. The
+//! The sender used to read "Subagent turn failed with error." for every
+//! cause: the turn's error was recorded on the delegate's session but never
+//! passed on, so the sender could not tell a rate limit from a revoked key. The
 //! manager is process-wide, so this file is its own test binary.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
-use appv3_agent::{manager, subagents};
+use appv3_agent::manager;
+use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::{ChatMessage, LlmProvider, ProviderError};
+use appv3_tools::denied::DeniedPaths;
+use appv3_tools::{Tool, ToolContext};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -50,7 +52,7 @@ fn lead_read(mock: &MockProvider, needle: &str) -> Option<String> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_member_whose_key_is_rejected_tells_the_lead_why_and_that_retrying_wont_help() {
+async fn a_delegate_whose_key_is_rejected_tells_its_sender_why() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     setup_roots(root);
@@ -70,14 +72,33 @@ async fn a_member_whose_key_is_rejected_tells_the_lead_why_and_that_retrying_won
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
     manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
 
-    subagents::spawn_subagent(&sid, "worker", "run the build", &ws, &pool, &factory).await.expect("member spawned");
+    let ctx = ToolContext {
+        session_id: Some(sid.clone()),
+        agent_name: "code".into(),
+        tool_call_id: "c1".into(),
+        denied: Arc::new(DeniedPaths::new(&dir, Some(sid.clone()))),
+        workspace: Some(ws.clone()),
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    let started = TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"profile": "worker", "message": "run the build"})).await.expect("team ran");
+    assert!(format!("{started:?}").contains("worker#1 started"), "{started:?}");
 
-    wait_until("the lead to read the member's failure", || lead_read(&lead_mock, "worker#1 failed").is_some()).await;
-    let report = lead_read(&lead_mock, "worker#1 failed").unwrap();
-    assert!(report.contains("worker#1 failed: Provider Authentication Failed: "), "{report}");
+    // The failure arrives as a status update that names the cause.
+    wait_until("the sender to read the delegate's failure", || lead_read(&lead_mock, "failed: ").is_some()).await;
+    let report = lead_read(&lead_mock, "failed: ").unwrap();
+    assert!(report.starts_with("[Status update from worker#1 in workspace 'project'"), "{report}");
+    assert!(report.contains("rejected the request"), "{report}");
+    assert!(report.contains("authentication failed (HTTP 401)"), "{report}");
     assert!(report.contains("Invalid API key"), "{report}");
-    assert!(report.contains("Retrying won't help until its model or provider is fixed."), "{report}");
+    assert!(report.contains("If it is retried there, its final answer will follow."), "{report}");
     assert!(!report.contains("Subagent turn failed with error"), "{report}");
-    let listed = subagents::describe_subagents(&sid, &pool).await;
-    assert!(listed.starts_with("- worker#1: failed: mock:worker rejected the request"), "{listed}");
+
+    // Its link and the team list carry the same reason.
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    assert_eq!(link.status, "notified", "{link:?}");
+    let listed = appv3_agent::tools::team::describe(&pool, &sid).await;
+    assert!(listed.contains("- worker#1 (worker) in 'project': failed: mock:worker rejected the request"), "{listed}");
+    assert!(listed.contains("(a message retries it)"), "{listed}");
 }

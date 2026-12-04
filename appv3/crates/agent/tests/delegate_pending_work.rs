@@ -1,7 +1,7 @@
-//! A lead that delegates during its turn stays busy until its subagents
-//! report, and each subagent's turn streams live under its own session id.
+//! A session that delegates during its turn stays busy until its delegates
+//! report, and each delegate's turn streams live under its own session id.
 //!
-//! The lead's turn usually ends seconds after `team`, while its members
+//! The sender's turn usually ends seconds after `team`, while its delegates
 //! still work for minutes. The active-sessions list (sidebar "Needs you",
 //! badge counts, the notch island) must keep listing the lead with
 //! `background_work` for that whole time. The manager is process-wide, so
@@ -12,7 +12,7 @@ use crate::common;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::UserMessage;
 use appv3_agent::stream_store::store;
-use appv3_agent::{manager, subagents};
+use appv3_agent::{delegation, manager};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
 use std::path::Path;
@@ -48,17 +48,17 @@ fn setup_roots(root: &Path) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_lead_that_delegated_mid_turn_stays_busy_until_its_subagent_reports() {
+async fn a_session_that_delegated_mid_turn_stays_busy_until_its_delegate_reports() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     setup_roots(root);
     let release = root.join("release");
     let build = common::wait_for_file(&release, "built");
     let build_args = serde_json::json!({ "command": build }).to_string();
-    let delegate_args = serde_json::json!({ "profile": "worker", "task": "run the build" }).to_string();
-    // The lead delegates, ends its turn, then reads the member's report.
+    let delegate_args = serde_json::json!({ "profile": "worker", "message": "run the build" }).to_string();
+    // The lead delegates, ends its turn, then reads the delegate's report.
     let lead_mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("call_d", "team", &delegate_args), MockProvider::text("delegated"), MockProvider::text("thanks")]));
-    // The member's build blocks until the test releases it.
+    // The delegate's build blocks until the test releases it.
     let worker_mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("call_w", "shell", &build_args), MockProvider::text("build finished")]));
     let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (lead_mock.clone(), worker_mock.clone());
     let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:worker") { worker_p.clone() } else { lead_p.clone() }));
@@ -77,24 +77,26 @@ async fn a_lead_that_delegated_mid_turn_stays_busy_until_its_subagent_reports() 
     tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("lead turn finishes");
     assert_eq!(lead_mock.calls.lock().unwrap().len(), 2, "the lead delegated, then ended its turn");
 
-    // The member asked for the build, which now blocks.
-    wait_until("the member's build to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
+    // The delegate asked for the build, which now blocks.
+    wait_until("the delegate's build to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
     let children = appv3_db::list_child_sessions(&pool, std::slice::from_ref(&sid)).await.unwrap();
-    assert_eq!(children.len(), 1, "one member session");
+    assert_eq!(children.len(), 1, "one delegated session");
     let child = appv3_db::codec::api_uuid(&children[0].id);
 
-    // The lead's turn is over, but its member still works for it.
+    // The lead's turn is over, but its delegate still works for it.
     assert_eq!(lead.state(), "idle");
     assert!(!store().is_running(&sid), "the lead's own turn is over");
-    assert!(subagents::has_working_subagents(&sid), "the member is still working");
-    assert!(subagents::sessions_with_pending_work(&pool).await.contains(&sid), "the active list drops a lead whose member still works");
-    assert_eq!(subagents::working_members(&sid), vec![("worker#1".to_string(), child.clone())], "the lead can say which member it waits for");
+    assert!(delegation::has_waiting(&pool, &sid).await, "the delegate is still working");
+    assert!(delegation::has_pending_work(&pool, &sid).await);
+    assert!(delegation::sessions_with_pending_work(&pool).await.contains(&sid), "the active list drops a session whose delegate still works");
+    let waiting: Vec<(String, String)> = delegation::waiting_on(&pool, &sid).await.into_iter().map(|l| (l.handle, appv3_db::codec::api_uuid(&l.session_id))).collect();
+    assert_eq!(waiting, vec![("worker#1".to_string(), child.clone())], "the sender can say which delegate it waits for");
 
-    // The member's turn streams under its own id, so its view can attach.
-    assert!(store().is_running(&child), "the member's turn is not streaming under {child}");
-    assert!(store().attach(&child).is_some(), "nothing to attach to for the running member");
+    // The delegate's turn streams under its own id, so its view can attach.
+    assert!(store().is_running(&child), "the delegate's turn is not streaming under {child}");
+    assert!(store().attach(&child).is_some(), "nothing to attach to for the running delegate");
 
-    // The member finishes; its report runs the lead again.
+    // The delegate finishes; its report runs the lead again.
     std::fs::write(&release, "").unwrap();
     let report_read = || {
         lead_mock
@@ -104,8 +106,8 @@ async fn a_lead_that_delegated_mid_turn_stays_busy_until_its_subagent_reports() 
             .iter()
             .any(|(messages, _, _)| messages.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))))
     };
-    wait_until("the lead to read the member's report", report_read).await;
+    wait_until("the lead to read the delegate's report", report_read).await;
     tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("lead turn on the report finishes");
-    assert!(!subagents::sessions_with_pending_work(&pool).await.contains(&sid));
-    assert!(subagents::working_members(&sid).is_empty());
+    assert!(!delegation::sessions_with_pending_work(&pool).await.contains(&sid));
+    assert!(delegation::waiting_on(&pool, &sid).await.is_empty());
 }

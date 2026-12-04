@@ -1796,7 +1796,7 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "waiting-infra", "workspace": "/r/waiting-infra", "state": "idle"}]}),
+        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "code#1", "workspace": "/r/waiting-infra", "state": "idle"}]}),
         "{v}"
     );
     // The list names it on the session row too, as before.
@@ -2051,10 +2051,10 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
         let repo = repos[0].clone();
         let csid = csid.clone();
         async move {
-            let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "workspace", "arguments": "{}"}}]);
+            let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "team", "arguments": "{\"action\": \"set_groups\"}"}}]);
             appv3_db::save_message(pool, &csid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
             let p = appv3_agent::workspace_groups::propose(pool, &repo, &["duo".into()], &[], None).await.unwrap().expect("a change");
-            let q = appv3_db::create_pending_question_with(pool, &csid, call, "workspace", &confirm::payload(&p)).await.unwrap();
+            let q = appv3_db::create_pending_question_with(pool, &csid, call, "team", &confirm::payload(&p)).await.unwrap();
             appv3_db::codec::api_uuid(&q.id)
         }
     };
@@ -2244,8 +2244,8 @@ async fn side_question_flow(c: &Client, pool: &appv3_db::DbPool, sid: &str) {
     assert_eq!(appv3_db::count_side_questions(pool, sid).await.unwrap(), 1);
 }
 
-/// The workspace pickers, `POST /sessions/resolve` and a session's
-/// subagent listing: their status codes and bodies as they are.
+/// The workspace pickers, `POST /sessions/resolve` and a session's team
+/// listing: their status codes and bodies as they are.
 async fn workspace_picker_and_resolve_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
     let ws = root.join("picker-ws");
     for d in ["Beta", "alpha", ".hidden"] {
@@ -2301,28 +2301,26 @@ async fn workspace_picker_and_resolve_flow(c: &Client, pool: &appv3_db::DbPool, 
     let (_, tree) = c.json("GET", "/api/agent/workspace/tree", None).await;
     assert!(tree["repositories"].as_array().unwrap().iter().any(|r| r["path"] == json!(canon)), "resolve registers the workspace: {tree}");
 
-    // A session's members, from its child rows.
+    // A session's team, from its delegation links.
     let lead = fresh["id"].as_str().unwrap().to_string();
     let lead_row = appv3_db::get_session(pool, &lead).await.unwrap().unwrap();
     let member = appv3_db::create_session(
         pool,
-        appv3_db::NewSession { workspace: canon.clone(), parent_session_id: Some(lead_row.id.clone()), agent_name: Some("explorer#1".into()), ..Default::default() },
+        appv3_db::NewSession { workspace: canon.clone(), parent_session_id: Some(lead_row.id.clone()), agent_name: Some("explorer".into()), ..Default::default() },
     )
     .await
     .unwrap();
-    let (st, v) = c.json("GET", &format!("/api/agent/sessions/{lead}/subagents"), None).await;
+    appv3_agent::delegation::state::open(pool, &lead_row.id, &member.id, "explorer#1", Some("explorer"), true).await.unwrap();
+    let (st, v) = c.json("GET", &format!("/api/agent/sessions/{lead}/team"), None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert!(v["available_profiles"].is_array(), "{v}");
-    assert_eq!(v["live_members"], v["subagents"], "{v}");
-    let m = &v["subagents"][0];
-    assert_eq!(v["subagents"].as_array().map(Vec::len), Some(1), "{v}");
+    let m = &v["team"][0];
+    assert_eq!(v["team"].as_array().map(Vec::len), Some(1), "{v}");
     assert_eq!(
-        (m["member_id"].clone(), m["profile"].clone(), m["session_id"].clone(), m["has_pending_question"].clone()),
-        (json!("explorer#1"), json!("explorer"), json!(appv3_db::codec::api_uuid(&member.id)), json!(false)),
+        (m["handle"].clone(), m["profile"].clone(), m["session_id"].clone(), m["status"].clone(), m["running"].clone(), m["workspace"].clone()),
+        (json!("explorer#1"), json!("explorer"), json!(appv3_db::codec::api_uuid(&member.id)), json!("working"), json!(false), json!(canon)),
         "{v}"
     );
-    assert!(m["status"].is_string(), "{v}");
-    let (st, _) = c.json("GET", "/api/agent/sessions/not-a-uuid/subagents", None).await;
+    let (st, _) = c.json("GET", "/api/agent/sessions/not-a-uuid/team", None).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
 
     for id in [first["id"].as_str().unwrap(), lead.as_str()] {

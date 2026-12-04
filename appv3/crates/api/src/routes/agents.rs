@@ -25,9 +25,7 @@ pub fn router() -> Router<AppState> {
         // Static segments shadow `/{name}` in axum; FastAPI falls through to
         // `/{name}` for the other methods, so forward them explicitly.
         .route("/registry", get(get_registry).put(|b: Bytes| update_by_name("registry".into(), b)).delete(|| delete_by_name("registry".into())))
-        .route("/members", get(list_members).post(create_member).put(|b: Bytes| update_by_name("members".into(), b)).delete(|| delete_by_name("members".into())))
         .route("/code", get(get_code).put(update_code).delete(|| delete_by_name("code".into())))
-        .route("/members/{name}", get(get_member).put(update_member).delete(delete_member))
         .route("/{name}", get(get_by_name).put(|AxPath(n): AxPath<String>, b: Bytes| update_by_name(n, b)).delete(|AxPath(n): AxPath<String>| delete_by_name(n)))
 }
 
@@ -480,10 +478,6 @@ async fn get_registry() -> ApiResult<Response> {
     Ok(json(json!({"tools": tools, "skills": skills, "providers": providers, "models": models, "member_profiles": members})))
 }
 
-async fn list_members() -> Response {
-    json(Value::Array(blocking(member_entries).await))
-}
-
 // ── CRUD ────────────────────────────────────────────────────────────────────
 
 async fn get_code() -> ApiResult<Response> {
@@ -510,17 +504,6 @@ fn do_update_code(bname: String, content: String) -> ApiResult<Response> {
     Ok(json(detail(&record, Some(cfg.dump_exclude_none()), None)))
 }
 
-async fn get_member(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    let r = read_agent(&name).map_err(FsError::api)?;
-    check_escaping(&r.content)?;
-    Ok(json(read_detail(&r, Some(&name))))
-}
-
-async fn update_member(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
-    let (bname, content) = write_body(&raw)?;
-    do_update_member(&name, bname, content)
-}
-
 fn do_update_member(name: &str, bname: String, content: String) -> ApiResult<Response> {
     if bname != name {
         return Err(ApiError::unprocessable(format!("URL name '{name}' does not match body name '{bname}'.")));
@@ -534,11 +517,6 @@ fn do_update_member(name: &str, bname: String, content: String) -> ApiResult<Res
     Ok(json(detail(&record, Some(cfg.dump_exclude_none()), None)))
 }
 
-async fn create_member(raw: Bytes) -> ApiResult<Response> {
-    let (bname, content) = write_body(&raw)?;
-    do_create_member(bname, content)
-}
-
 fn do_create_member(bname: String, content: String) -> ApiResult<Response> {
     let name = py_strip(&bname);
     check_escaping(&content)?;
@@ -547,10 +525,6 @@ fn do_create_member(bname: String, content: String) -> ApiResult<Response> {
     validate_or_restore(Some(&name), None)?;
     loader::clear_member_profiles_cache();
     Ok(json_code(201, detail(&record, Some(effective_config(&cfg).dump_exclude_none()), None)))
-}
-
-async fn delete_member(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    do_delete_member(&name)
 }
 
 fn do_delete_member(name: &str) -> ApiResult<Response> {

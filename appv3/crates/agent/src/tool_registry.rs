@@ -36,7 +36,7 @@ pub struct ToolEntry {
     /// themselves: `mcp` allows search, its server list and calls to
     /// read-only tools, `patch` writes only plan attachments under
     /// `.agents/plans/<folder>/`, `browser` only looks (no click, fill or
-    /// press), and `workspace` only lists.
+    /// press), and `team` creates no worktree.
     pub plan_mode: bool,
     pub offer: Offer,
 }
@@ -98,16 +98,9 @@ pub static TOOLS: &[ToolEntry] = &[
             some(crate::tools::ask_user::AskUserTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })
         }),
     },
-    ToolEntry {
-        name: "team",
-        plan_mode: true,
-        offer: Offer::Session(|s| {
-            if !s.is_lead() {
-                return None;
-            }
-            some(crate::tools::team::DelegateTool { lead_session_id: s.sid.to_string(), pool: s.pool.clone(), provider_factory: s.provider_factory.clone() })
-        }),
-    },
+    // Every session, a delegated one too: its own delegations count toward
+    // the hop limit (`workspace_messages::MAX_HOPS`).
+    ToolEntry { name: "team", plan_mode: true, offer: Offer::Session(|s| some(crate::tools::team::TeamTool::new(s.sid.to_string(), s.pool.clone()))) },
     // Sessions without a user workspace keep the plan in the data dir.
     ToolEntry {
         name: "plan",
@@ -121,21 +114,6 @@ pub static TOOLS: &[ToolEntry] = &[
     },
     // Chat gets it too: a public site is as useful there as in a project.
     ToolEntry { name: "browser", plan_mode: true, offer: Offer::Session(|s| if s.is_lead() && !s.workspace.is_empty() { some(crate::tools::browser::BrowserTool) } else { None }) },
-    ToolEntry {
-        name: "ask_lead",
-        plan_mode: false,
-        offer: Offer::Session(|s| s.lead.and_then(|lead| some(crate::tools::team::AskLeadTool { lead_session_id: lead.to_string(), member_handle: s.agent_name.to_string() }))),
-    },
-    ToolEntry {
-        name: "workspace",
-        plan_mode: true,
-        offer: Offer::Session(|s| {
-            if !(s.is_lead() && appv3_core::runtime_settings::workspace_messages_enabled()) {
-                return None;
-            }
-            some(crate::tools::workspace::WorkspaceTool::new(s.sid.to_string(), s.pool.clone()))
-        }),
-    },
     // Last, so the cached tools block before it keeps its order.
     ToolEntry {
         name: "secret",
@@ -243,7 +221,7 @@ mod tests {
     fn plan_mode_allows_the_tools_it_always_allowed() {
         let mut allowed: Vec<&str> = plan_mode_tools().collect();
         allowed.sort();
-        assert_eq!(allowed, ["ask_user", "browser", "glob", "grep", "mcp", "patch", "plan", "read", "script", "shell", "skill", "team", "web_fetch", "web_search", "workspace"]);
+        assert_eq!(allowed, ["ask_user", "browser", "glob", "grep", "mcp", "patch", "plan", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
         assert!(!allowed_in_plan_mode("todo") && !allowed_in_plan_mode("some_custom_tool"));
     }
 
@@ -274,7 +252,7 @@ mod tests {
 
     #[test]
     fn an_agent_file_may_name_the_tools_the_runtime_gives_without_pruning() {
-        for name in ["skill", "todo", "schedule", "script", "mcp", "ask_user", "plan", "workspace"] {
+        for name in ["skill", "todo", "schedule", "script", "mcp", "ask_user", "plan", "team"] {
             assert!(given_without_listing(name), "{name}");
         }
         assert!(!given_without_listing("read"));

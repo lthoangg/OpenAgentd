@@ -40,7 +40,6 @@ pub mod snapshot;
 mod snapshot_gix;
 pub mod stream_store;
 pub mod streaming;
-pub mod subagents;
 mod tool_mask;
 pub mod tool_registry;
 pub mod tools;

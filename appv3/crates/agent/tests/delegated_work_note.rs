@@ -1,15 +1,19 @@
-//! A lead whose context is summarised while a subagent still works is told
+//! A lead whose context is summarised while a delegate still works is told
 //! so by the runtime. The summary holds what the agent wrote down; only the
 //! runtime knows what has not come back, and without the note a lead handed
-//! the work out again or listed its subagents to find out.
+//! the work out again or listed its team to find out.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
+use appv3_agent::manager;
 use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::{manager, subagents};
+use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::LlmProvider;
+use appv3_tools::denied::DeniedPaths;
+use appv3_tools::{Tool, ToolContext, ToolOutput};
+use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +22,6 @@ use common::wait_until;
 
 struct Lead {
     pool: appv3_db::DbPool,
-    factory: ProviderFactory,
     ws: String,
     sid: String,
     session: Arc<AgentSession>,
@@ -42,7 +45,25 @@ async fn lead_after_its_first_turn(root: &Path, member: Arc<MockProvider>) -> Le
     let session = manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
     session.handle_user_message(UserMessage { content: "build it".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("lead turn finishes");
-    Lead { pool, factory, ws, sid, session }
+    Lead { pool, ws, sid, session }
+}
+
+/// What the lead's `team` tool answers to `args`.
+async fn team(lead: &Lead, args: serde_json::Value) -> String {
+    let ctx = ToolContext {
+        session_id: Some(lead.sid.clone()),
+        agent_name: "code".into(),
+        tool_call_id: "c1".into(),
+        denied: Arc::new(DeniedPaths::new(Path::new(&lead.ws), Some(lead.sid.clone()))),
+        workspace: Some(lead.ws.clone()),
+        output: None,
+        metadata: Arc::new(std::sync::Mutex::new(serde_json::Map::new())),
+        messages: None,
+    };
+    match TeamTool::new(lead.sid.clone(), lead.pool.clone()).run(&ctx, args).await.expect("team ran") {
+        ToolOutput::Text(t) => t,
+        other => panic!("expected text, got {other:?}"),
+    }
 }
 
 async fn compact(lead: &Lead) {
@@ -60,11 +81,12 @@ async fn rows(lead: &Lead, prefix: Option<&str>) -> Vec<(String, String, Option<
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_lead_summarised_while_a_subagent_works_is_told_who_still_works_for_it() {
+async fn a_lead_summarised_while_a_delegate_works_is_told_who_still_works_for_it() {
     let tmp = tempfile::tempdir().unwrap();
     let member = Arc::new(MockProvider::new(vec![MockProvider::hang()]));
     let lead = lead_after_its_first_turn(tmp.path(), member.clone()).await;
-    subagents::spawn_subagent(&lead.sid, "worker", "Port the parser to the new API.\nKeep the tests green.", &lead.ws, &lead.pool, &lead.factory).await.expect("member spawned");
+    let started = team(&lead, json!({"profile": "worker", "message": "Port the parser to the new API.\nKeep the tests green."})).await;
+    assert!(started.starts_with("worker#1 started"), "{started}");
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
 
     compact(&lead).await;
@@ -77,11 +99,13 @@ async fn a_lead_summarised_while_a_subagent_works_is_told_who_still_works_for_it
     let extra: serde_json::Value = serde_json::from_str(extra.as_deref().unwrap_or("{}")).unwrap();
     assert_eq!((kind.as_str(), &extra["hidden_from_user"], &extra["delegated_work"]), ("note", &serde_json::json!(true), &serde_json::json!(true)));
     assert!(*seq > summaries[0].3, "the note is read after the summary");
-    assert!(content.contains("\n- worker#1, working for ") && content.contains(": Port the parser to the new API.\n"), "{content}");
+    let child = appv3_db::get_delegation_by_handle(&lead.pool, &lead.sid, "worker#1").await.unwrap().expect("a link").session_id;
+    let line = format!("\n- worker#1 in 'project' ({}), session {}, report owed: Port the parser to the new API.\n", lead.ws, appv3_db::codec::api_uuid(&child));
+    assert!(content.contains(&line), "{content}");
     assert!(!content.contains("Keep the tests green"), "only the first line of the task: {content}");
     assert!(content.ends_with("Do not hand this work out again or do it yourself.\n</delegated_work>"), "{content}");
 
-    subagents::stop_subagent(&lead.sid, "worker#1", &lead.pool).await.unwrap();
+    team(&lead, json!({"action": "stop", "target": "worker#1"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -147,7 +171,8 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
     };
 
     say("build it").await;
-    subagents::spawn_subagent(&sid, "worker", "Port the parser.", &ws, &pool, &factory).await.expect("member spawned");
+    let lead = Lead { pool: pool.clone(), ws: ws.clone(), sid: sid.clone(), session: session.clone() };
+    team(&lead, json!({"profile": "worker", "message": "Port the parser."})).await;
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
     // Enough replies that chat mode keeps its last three after the summary.
     say("one").await;
@@ -167,7 +192,7 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
     // Chat mode keeps its last replies after the summary; coding keeps none.
     assert_eq!(after_summary.iter().any(|m| m.ends_with(": Answer two.")), chat, "{after_summary:#?}");
     assert_eq!(next[..after_summary.len().min(next.len())], after_summary[..], "the next turn does not start with the request before it");
-    subagents::stop_subagent(&sid, "worker#1", &pool).await.unwrap();
+    team(&lead, json!({"action": "stop", "target": "worker#1"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

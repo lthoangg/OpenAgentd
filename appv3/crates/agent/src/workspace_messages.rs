@@ -1,10 +1,12 @@
-//! Cross-workspace messages (v3 only): a lead sends a user prompt to a
-//! session in another registered workspace (`workspace`) and, when
-//! it asks for one, gets that session's final answer back as a report.
+//! Handing work to another session (v3 only), the send path behind `team`:
+//! a session sends a user prompt to a session it starts or already started,
+//! in this workspace or another registered one, and, when it asks for one,
+//! gets that session's final answer back as a report.
 //!
-//! The request row in the target carries `extra.sent_from`; the reply link
-//! lives there too (`reply`, `replied_at`, `error_notified_at`), so a target
-//! paused on a question still replies after a restart.
+//! The request row in the target carries `extra.sent_from`, display data
+//! only (who sent it, from where). What the target still owes its sender is
+//! the link row in `delegations`, moved only by `delegation::state`, so a
+//! target paused on a question still replies after a restart.
 //!
 //! Workspace groups scope who may message whom ([`can_reach`]): Chat reaches
 //! and is reached by every workspace, a repository and its worktrees reach
@@ -192,7 +194,18 @@ pub struct SendRequest {
     /// A checkout of the target's repository: an existing worktree's name,
     /// `main` (the repository itself), or a new name to create a worktree.
     pub worktree: Option<String>,
+    /// Delegate: a new session is the sender's own (`parent_session_id`),
+    /// runs `profile` and works for it (`delegation::engine`); an empty
+    /// `workspace` is the sender's own folder, registered or not.
+    pub delegate: bool,
+    /// The agent profile a new delegated session runs (default `code`).
+    pub profile: Option<String>,
+    /// The model a new delegated session runs (default: the profile's, else the sender's).
+    pub model: Option<String>,
 }
+
+/// Delegated sessions one sender may have working for it at once.
+pub const MAX_WORKING_DELEGATES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Delivery {
@@ -216,6 +229,8 @@ pub struct Sent {
     pub delivery: Delivery,
     /// Set when the send created a worktree: its branch.
     pub created_worktree: Option<CreatedWorktree>,
+    /// The sender's name for the session (`explorer#1`).
+    pub handle: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -224,7 +239,8 @@ pub struct CreatedWorktree {
     pub branch: Option<String>,
 }
 
-fn same_path(a: &str, b: &str) -> bool {
+/// Whether two workspace paths name the same folder.
+pub fn same_path(a: &str, b: &str) -> bool {
     a == b || db::resolve_path(a) == db::resolve_path(b)
 }
 
@@ -308,7 +324,13 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         return Err(format!("message is longer than {MAX_MESSAGE_CHARS} characters. Point the other agent at files by absolute path instead of pasting them."));
     }
     let targets = registered_workspaces(pool).await.map_err(err)?;
-    let target = resolve_in(&targets, &req.source_workspace, &req.workspace)?;
+    let target = if req.delegate && req.workspace.trim().is_empty() {
+        // Work in the sender's own folder needs no group.
+        let here = targets.iter().find(|t| same_path(&t.path, &req.source_workspace)).cloned();
+        here.unwrap_or_else(|| Target { path: req.source_workspace.clone(), name: basename(&req.source_workspace), kind: "folder".into(), source_path: None, groups: vec![] })
+    } else {
+        resolve_in(&targets, &req.source_workspace, &req.workspace)?
+    };
     let hops = next_hops(db::latest_sent_from(pool, &req.source_session_id).await.map_err(err)?.as_ref());
     if hops > MAX_HOPS {
         return Err(format!("Refused: this request has already passed through {MAX_HOPS} workspaces. Finish the work here or ask the user to take it further."));
@@ -351,13 +373,27 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             let Some(row) = db::get_session(pool, &sid).await.map_err(err)? else {
                 return Err(format!("Session {sid} not found. Call action='list' with workspace='{}' to see its sessions.", target.name));
             };
-            if row.parent_session_id.is_some() {
-                return Err(format!("Session {sid} is a subagent session. Message its lead session instead."));
+            // A delegated session takes work only from its own sender.
+            if row.parent_session_id.as_deref().is_some_and(|p| codec::parse_uuid(p) != source_uuid) {
+                return Err(format!("Session {sid} works for another session. Message that session instead."));
             }
             if !same_path(&row.workspace, &ws) {
                 return Err(format!("Session {sid} belongs to workspace '{}', not '{}'.", row.workspace, target.name));
             }
             (sid, true)
+        }
+        None if req.delegate => {
+            let working = delegation::waiting_on(pool, &req.source_session_id).await.len();
+            if working >= MAX_WORKING_DELEGATES {
+                return Err(format!("{working} delegated sessions already work for this session (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one."));
+            }
+            let name = req.profile.as_deref().map(str::trim).filter(|p| !p.is_empty()).unwrap_or(delegation::DEFAULT_PROFILE);
+            let dir = delegation::engine::agents_dir();
+            let Some(cfg) = crate::loader::load_profile(&dir, name) else {
+                return Err(format!("Profile '{name}' not found. Available profiles: {}.", crate::loader::profile_names(&dir).join(", ")));
+            };
+            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, &cfg, req.model.as_deref(), &req.message, req.reply).await.map_err(err)?;
+            (sid, false)
         }
         None => (uuid::Uuid::now_v7().to_string(), false),
     };
@@ -367,7 +403,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         Ok(None) => return Err("No agent is configured, so the other workspace cannot run a session.".into()),
         Err(e) => return Err(e.to_string()),
     };
-    if !existing {
+    if !existing && !req.delegate {
         // The sidebar lists the new session under the one that sent it.
         db::set_sent_from_session(pool, &sid, &req.source_session_id).await.map_err(err)?;
         if let Some(mode) = req.mode.as_deref().filter(|m| *m == "plan") {
@@ -380,6 +416,8 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     // model-visible header is never rewritten.
     let mut stopped = false;
     if existing && req.delivery == DeliveryMode::StopAndSend && (agent.has_active_user_turn() || agent.is_awaiting_question_answer()) {
+        // Stopped first, so the turn it cuts off sends the sender nothing.
+        delegation::stop_link(pool, &req.source_session_id, &sid).await;
         crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
         stopped = true;
         if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
@@ -388,7 +426,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     }
     // The link is on before the message runs, so a turn that ends at once
     // still finds whom it answers.
-    delegation::link(pool, &req.source_session_id, &sid, None, req.reply).await.map_err(err)?;
+    let link = delegation::link(pool, &req.source_session_id, &sid, req.profile.as_deref().filter(|_| !existing), req.reply).await.map_err(err)?;
     let hold = req.delivery == DeliveryMode::Queue;
     let delivered: Result<Delivery, String> = async {
         let _g = agent.user_message_lock.lock().await;
@@ -448,7 +486,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         req.reply,
         hops
     );
-    Ok(Sent { target, session_id: sid, delivery, created_worktree })
+    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle })
 }
 
 // ── list ─────────────────────────────────────────────────────────────────────
@@ -630,7 +668,7 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, status: &str, cance
     let target_ws = db::get_session(pool, session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
     let target_name = workspace_name(pool, &target_ws).await;
     let sid = codec::api_uuid(session_id);
-    let own_work = crate::subagents::has_working_subagents(session_id) || delegation::has_waiting(pool, session_id).await;
+    let own_work = delegation::has_waiting(pool, session_id).await;
     let error = last_error.map(str::trim).filter(|e| !e.is_empty()).map(String::from);
     let mut delivered = false;
     for row in links {
@@ -643,8 +681,8 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, status: &str, cance
             AfterTurn::Done
         };
         let event = DelegationEvent::TurnEnded { outcome: turn, then, error: error.clone() };
-        let effect = match delegation::state::transition(pool, &row, &event).await {
-            Ok(Moved::To(_, effect)) => effect,
+        let (row, effect) = match delegation::state::transition(pool, &row, &event).await {
+            Ok(Moved::To(row, effect)) => (row, effect),
             Ok(Moved::Refused(_) | Moved::Lost) => continue,
             Err(e) => {
                 tracing::warn!("delegation_move_failed sender={} session={} error={}", source, sid, e);
@@ -660,9 +698,9 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, status: &str, cance
             Effect::None | Effect::NotifyStall => continue,
         };
         let mut extra = Map::new();
-        extra.insert("from_agent".into(), json!(target_name));
-        extra.insert("reply_from".into(), json!({"session_id": sid, "workspace": target_ws, "workspace_name": target_name, "status": outcome}));
-        if let Err(e) = crate::subagents::report::deliver_agent_message(&source, &content, extra, pool).await {
+        extra.insert("from_agent".into(), json!(row.handle));
+        extra.insert("reply_from".into(), json!({"session_id": sid, "handle": row.handle, "workspace": target_ws, "workspace_name": target_name, "status": outcome}));
+        if let Err(e) = delegation::report::deliver_agent_message(&source, &content, extra, pool).await {
             tracing::warn!("workspace_message_reply_failed source_session_id={} target_session_id={} error={}", source, sid, e);
             continue;
         }

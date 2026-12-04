@@ -125,8 +125,10 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
             awaits_answer
                 || (text.starts_with("Error: MCP server '") && (first.contains(appv3_core::MCP_SIGN_IN_NOTE) || first.contains(appv3_core::MCP_SIGN_IN_NOTE_BEFORE_RENAME)))
         }
-        // `teamMemberFromResult`: the subagent row under the call.
-        "team" | "delegate" => names_subagent(first),
+        // `teamMemberFromResult`: the row of the agent the call reached, and
+        // the `set_groups` card while it waits. Rows stored before the merge
+        // into `team` name a "subagent '…'".
+        "team" | "delegate" => names_delegate(first) || names_subagent(first) || awaits_answer,
         t if t.starts_with("team_") => names_subagent(first),
         // `isFailedResult`: a failed patch shows no diff stats and no changed files.
         "patch" => {
@@ -139,7 +141,16 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
     }
 }
 
-/// A team answer's first line names the subagent it reached (not an error or a roster).
+/// A `team` answer's first line starts with the handle (`<profile>#<n>`) of
+/// the agent it reached, or "Message delivered to <handle>"; errors and the
+/// roster do not.
+fn names_delegate(first: &str) -> bool {
+    let rest = first.strip_prefix("Message delivered to ").unwrap_or(first);
+    let word = rest.split([' ', ';', '.']).next().unwrap_or_default();
+    word.split_once('#').is_some_and(|(name, n)| !name.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// A former team answer's first line names the subagent it reached (not an error or a roster).
 fn names_subagent(first: &str) -> bool {
     let lower = first.to_ascii_lowercase();
     !lower.starts_with("error") && !lower.starts_with('{') && !lower.starts_with('[') && lower.contains("subagent '")
@@ -654,6 +665,12 @@ mod tests {
             ("team", "Subagent 'explorer#1' dispatched. Its deliverable arrives as a message."),
             ("team_send", "Message delivered to subagent 'worker#4'. It is working."),
             ("delegate", "Subagent 'researcher#2' dispatched with task: Research X"),
+            ("team", "explorer#1 started in 'web' (/r/web), session 01a00000-0000-7000-8000-000000000001. Its answer arrives as a message."),
+            ("team", "Message delivered to code#2; it is working on it."),
+            ("team", "Message delivered to code#2 (session 01a00000-0000-7000-8000-000000000001)."),
+            ("team", "worker#3 is busy: it reads your message before its next step."),
+            ("team", "worker#3 stopped. It sends no report."),
+            ("team", crate::queries::questions::PLACEHOLDER_RESULT),
             ("patch", "Error: Could not find scope in src/a.rs"),
             (
                 "shell",
@@ -674,6 +691,10 @@ mod tests {
             ("mcp", "2 tools (run one with action='call', server, tool and arguments):\n{}\nNot ready: slack (needs sign-in: connect it in Settings \u{2192} Connectors)."),
             ("team", "- explorer#1: done (report delivered)\n- explorer#2: working"),
             ("team", "Error delegating to subagent: Member 'worker#8' not found"),
+            ("team", "Your team (handle (profile) in workspace: status):\n- explorer#1 (explorer) in 'web': working; session 01a0"),
+            ("team", "No agent works for this session yet.\n\nWorkspaces you can reach:\n- Chat"),
+            ("team", "Error: No agent called 'worker#9' works for this session. team(action='list') shows yours."),
+            ("team", "The user applied the change. 'openagentd' is now in group x."),
             ("patch", "@@ openagentd-diff-meta {\"files\":[]}\nPatch applied successfully. Updated paths:\na.rs"),
             ("todo", "Created task_1"),
             ("schedule", "Scheduled tasks (2):"),

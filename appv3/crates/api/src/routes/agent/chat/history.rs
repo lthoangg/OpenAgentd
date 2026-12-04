@@ -39,7 +39,9 @@ pub(super) async fn tool_call_arguments(State(st): State<AppState>, AxPath((raw,
 }
 
 async fn ensure_agent_ready(root: &db::ChatSession) -> ApiResult<()> {
-    if !root.workspace.is_empty() && root.parent_session_id.is_none() {
+    // A delegated session starts like any other (its own profile), so the
+    // user can open it and write in it.
+    if !root.workspace.is_empty() {
         // A session whose folder was moved or deleted stays readable: its
         // history lives in the database, only a new turn needs the folder.
         if manager::validate_workspace(&root.workspace, false).is_ok_and(|p| !std::path::Path::new(&p).is_dir()) {

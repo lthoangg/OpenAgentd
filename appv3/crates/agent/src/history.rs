@@ -235,7 +235,12 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
     if let Some(Value::Object(r)) = extra.get("reply_from") {
         let status = s(r, "status");
         let what = if status == "completed" { "Reply" } else { "Status update" };
-        return Some(format!("[{what} from the agent in workspace '{}' ({}), session {}, status {status}]:", s(r, "workspace_name"), s(r, "workspace"), s(r, "session_id")));
+        // Replies saved since the team merge name the delegate by its handle.
+        let who = match s(r, "handle") {
+            h if h.is_empty() => "the agent".to_string(),
+            h => h,
+        };
+        return Some(format!("[{what} from {who} in workspace '{}' ({}), session {}, status {status}]:", s(r, "workspace_name"), s(r, "workspace"), s(r, "session_id")));
     }
     let Some(Value::Object(f)) = extra.get("sent_from") else { return None };
     let reply = f.get("reply").is_some_and(crate::util::truthy);
@@ -244,7 +249,7 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
     let asks_sender = f.get("v").and_then(Value::as_i64).is_some_and(|v| v >= 2);
     let tail = match (reply, asks_sender) {
         (true, false) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.",
-        (true, true) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `workspace` to reply.",
+        (true, true) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply.",
         (false, false) => "No reply is expected.",
         (false, true) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
     };

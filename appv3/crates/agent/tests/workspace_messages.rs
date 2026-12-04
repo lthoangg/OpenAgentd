@@ -7,7 +7,7 @@
 use appv3_agent::delegation;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
-use appv3_agent::tools::workspace::WorkspaceTool;
+use appv3_agent::tools::team::TeamTool;
 use appv3_agent::workspace_messages::{self as wm, Delivery, SendRequest};
 use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::{LlmProvider, ProviderError};
@@ -57,6 +57,14 @@ async fn user_rows(pool: &appv3_db::DbPool, sid: &str) -> Vec<(String, String, V
     rows.into_iter().map(|(k, c, e)| (k, c.unwrap_or_default(), e.and_then(|e| serde_json::from_str(&e).ok()).unwrap_or(Value::Null))).collect()
 }
 
+/// The tool's text. Not `{:?}`: Debug doubles the backslashes of Windows paths.
+fn text(out: appv3_tools::ToolOutput) -> String {
+    match out {
+        appv3_tools::ToolOutput::Text(s) => s,
+        other => panic!("expected text output, got {other:?}"),
+    }
+}
+
 async fn wait_turn(ws: &str, sid: &str) {
     let s = manager::find_live_session(ws, Some(sid)).expect("live session");
     tokio::time::timeout(Duration::from_secs(20), s.wait_turn_finished()).await.expect("turn finishes");
@@ -88,8 +96,9 @@ async fn send_reply_retry_and_guards() {
         MockProvider::text("Follow-up done."),
         // 4b. a message to a session the user started in infra.
         MockProvider::text("Own session answered."),
-        // 5. a turn with the switch off.
+        // 5. a turn with the switch off, then a local delegate.
         MockProvider::text("No tool."),
+        MockProvider::text("Checked."),
     ]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
@@ -120,6 +129,7 @@ async fn send_reply_retry_and_guards() {
         mode: mode.map(String::from),
         delivery: Default::default(),
         worktree: None,
+        ..Default::default()
     };
 
     // ── 0. groups scope the sends ───────────────────────────────────────
@@ -158,7 +168,8 @@ async fn send_reply_retry_and_guards() {
     };
     assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "the session the send started lists under the sender");
     assert_eq!(link(app_sid.clone()).await, None);
-    assert!(tool_names(&mock, 0).contains(&"workspace".to_string()), "leads get the tool");
+    let names = tool_names(&mock, 0);
+    assert!(names.contains(&"team".to_string()) && !names.contains(&"workspace".to_string()), "every session gets team, and no workspace tool exists: {names:?}");
     {
         let calls = mock.calls.lock().unwrap();
         let seen = format!("{:?}", calls[0].0);
@@ -170,9 +181,15 @@ async fn send_reply_retry_and_guards() {
     let reply = app_rows.iter().find(|r| r.2.get("reply_from").is_some()).expect("reply row");
     assert_eq!(reply.0, "chat");
     assert_eq!(reply.1, "Queue URL is sqs://orders.");
-    assert_eq!(reply.2["from_agent"], "infra");
+    assert_eq!(reply.2["from_agent"], "code#1", "a send without a profile is the sender's first `code` agent");
     assert_eq!(reply.2["reply_from"]["status"], "completed");
     assert_eq!(reply.2["reply_from"]["session_id"], infra_sid.as_str());
+    assert_eq!((reply.2["reply_from"]["handle"].as_str(), reply.2["reply_from"]["workspace_name"].as_str()), (Some("code#1"), Some("infra")));
+    {
+        let calls = mock.calls.lock().unwrap();
+        let seen = format!("{:?}", calls[1].0);
+        assert!(seen.contains(&format!("[Reply from code#1 in workspace 'infra' ({infra_ws}), session {infra_sid}, status completed]:")), "{seen}");
+    }
     assert!(!delegation::has_waiting(&pool, &app_sid).await);
     assert_eq!(link_status(&pool, &app_sid, &infra_sid).await, "answered");
     assert_eq!(mock.calls.lock().unwrap().len(), 2);
@@ -212,10 +229,10 @@ async fn send_reply_retry_and_guards() {
     let e = wm::send(&pool, send("infra", "x", Some(uuid::Uuid::now_v7().to_string()), false, None)).await.unwrap_err();
     assert!(e.contains("not found"), "{e}");
     // A follow-up through the tool, with the arguments a GPT model sends:
-    // it fills every enum, so `mode` comes along with `session_id`. The
-    // session keeps its mode and the call goes through instead of looping on
-    // a rejection.
-    let tool = WorkspaceTool::new(app_sid.clone(), pool.clone());
+    // it fills every field, the new-agent ones (`profile`, `worktree`,
+    // `model`) along with `target`. The session keeps its mode and the call
+    // goes through instead of looping on a rejection.
+    let tool = TeamTool::new(app_sid.clone(), pool.clone());
     let c = ToolContext {
         session_id: Some(app_sid.clone()),
         agent_name: "code".into(),
@@ -226,10 +243,9 @@ async fn send_reply_retry_and_guards() {
         metadata: Default::default(),
         messages: None,
     };
-    let args = json!({"action": "send", "workspace": "infra", "message": "And a dead-letter queue.", "session_id": infra_sid, "reply": false, "mode": "code"});
-    let out = format!("{:?}", tool.run(&c, args).await.expect("a follow-up with mode set is accepted"));
-    assert!(out.contains(&format!("delivered to session {infra_sid}")), "{out}");
-    assert!(out.contains("mode applies to new sessions only"), "the result says the mode was not changed: {out}");
+    let args = json!({"action": "send", "workspace": "infra", "message": "And a dead-letter queue.", "target": infra_sid, "reply": false, "profile": "code", "worktree": null, "model": null});
+    let out = text(tool.run(&c, args).await.expect("a follow-up with every field set is accepted"));
+    assert_eq!(out, "Message delivered to code#1; it is working on it. No report will come back (reply=false).");
     wait_turn(&infra_ws, &infra_sid).await;
     assert_eq!(appv3_db::get_session(&pool, &infra_sid).await.unwrap().unwrap().interaction_mode, "code");
     assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "a follow-up keeps the link");
@@ -274,14 +290,24 @@ async fn send_reply_retry_and_guards() {
     wait_turn(&infra_ws, &own.to_string()).await;
     assert_eq!(link(own.to_string()).await, None);
 
-    // ── 5. the switch removes the tool ──────────────────────────────────
+    // ── 5. the switch stops sends to other workspaces, not the tool ─────
     write_settings(root, false);
     let calls_before = mock.calls.lock().unwrap().len();
     let s = manager::find_live_session(&infra_ws, Some(&infra_sid)).unwrap();
     s.handle_continue(&infra_sid, Some(&infra_ws), None, None).await.unwrap();
     wait_turn(&infra_ws, &infra_sid).await;
     let names = tool_names(&mock, calls_before);
-    assert!(!names.is_empty() && !names.contains(&"workspace".to_string()), "{names:?}");
+    assert!(names.contains(&"team".to_string()), "team is always offered: {names:?}");
+    let out = text(tool.run(&c, json!({"workspace": "infra", "message": "One more thing."})).await.unwrap());
+    assert!(out.starts_with("Error: sending to other workspaces is turned off in settings (workspace_messages)"), "{out}");
+    let out = text(tool.run(&c, json!({"target": infra_sid, "message": "And this."})).await.unwrap());
+    assert!(out.starts_with("Error: sending to other workspaces is turned off"), "a follow-up crosses workspaces too: {out}");
+    // Work in this workspace is not a send to another one.
+    let out = text(tool.run(&c, json!({"message": "Check the orders table.", "reply": false})).await.unwrap());
+    let handle = out.split(" started in 'app'").next().unwrap().to_string();
+    assert!(out.contains(" started in 'app'") && out.contains("No report will come back"), "{out}");
+    let local = appv3_db::get_delegation_by_handle(&pool, &app_sid, &handle).await.unwrap().expect("a link").session_id;
+    wait_turn(&app_ws, &appv3_db::codec::api_uuid(&local)).await;
 
     // ── 6. what is owed lives in the database ───────────────────────────
     // A server that just started reads the same answer: nothing is in memory.
@@ -289,7 +315,7 @@ async fn send_reply_retry_and_guards() {
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(owed), workspace: infra_ws.clone(), ..Default::default() }).await.unwrap();
     delegation::link(&pool, &app_sid, &owed.to_string(), None, true).await.unwrap();
     assert_eq!(waits_on(&pool, &app_sid).await, vec![owed.to_string()]);
-    assert!(appv3_agent::subagents::has_pending_work(&app_sid, &pool).await);
+    assert!(delegation::has_pending_work(&pool, &app_sid).await);
     assert!(delegation::waiting_senders(&pool).await.contains(&app_sid));
     // Deleting the session it waits on leaves nothing owed.
     appv3_db::delete_session_rows(&pool, &owed.to_string()).await.unwrap();

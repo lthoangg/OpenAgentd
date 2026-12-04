@@ -352,6 +352,26 @@ pub fn member_model_is_configured(model: Option<&str>) -> bool {
     matches!(model.map(str::trim), Some(m) if !m.is_empty() && m != DEFAULT_NEW_USER_MODEL)
 }
 
+/// The agent profile named `name` (case-insensitive): `code` (its
+/// `code.md`) or any other profile in `agents_dir`, built-ins included.
+pub fn load_profile(agents_dir: &Path, name: &str) -> Option<AgentConfig> {
+    let name = name.trim();
+    if name.eq_ignore_ascii_case("code") {
+        let dir = appv3_tools::denied::resolve(agents_dir);
+        return validate_canonical_code_profile(&dir.join("code.md")).ok();
+    }
+    load_member_profiles(agents_dir).into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| c)
+}
+
+/// Every profile name `team` can start, `code` first, then the rest sorted.
+pub fn profile_names(agents_dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = load_member_profiles(agents_dir).into_iter().map(|(n, _)| n).collect();
+    names.sort();
+    names.retain(|n| n != "code");
+    names.insert(0, "code".into());
+    names
+}
+
 /// Models that mean "not chosen yet": the placeholder and the free OpenCode
 /// models older installs seeded. Only these are ever replaced automatically.
 const UNCONFIGURED_MODELS: [&str; 4] = [DEFAULT_NEW_USER_MODEL, "__PROVIDER_MODEL__", "opencode:big-pickle", "opencode:deepseek-v4-flash-free"];
@@ -426,7 +446,7 @@ pub fn detect_drift(stamp: &ConfigStamp) -> Vec<PathBuf> {
 /// Former names of injected tools, and `lsp`, which no agent gets any more.
 /// Agent files written before the renames still list them; they are skipped
 /// like the injected tools, never pruned from the user's file.
-pub(crate) const FORMER_TOOL_NAMES: &[&str] = &["todo_manage", "schedule_task", "send_to_workspace", "delegate", "submit_plan", "preview", "lsp"];
+pub(crate) const FORMER_TOOL_NAMES: &[&str] = &["todo_manage", "schedule_task", "send_to_workspace", "workspace", "delegate", "submit_plan", "preview", "lsp", "ask_lead"];
 
 /// Default tool registry: the tools an agent file can name
 /// (`tool_registry::TOOLS`). MCP tools are reached through the `mcp` tool,

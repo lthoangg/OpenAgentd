@@ -1,264 +1,324 @@
-//! `team` (lead) and `ask_lead` (member).
+//! `team` — hand work to another agent and talk to the ones this session
+//! started: an agent profile in this checkout, a session on a worktree, or
+//! one in another workspace. Every delegated session is an ordinary session
+//! whose sender is its parent; what it still owes back is its link
+//! (`crate::delegation`). Also proposes a repository's workspace groups for
+//! the user to confirm (`crate::workspace_groups`).
 
 use super::invalid_args;
-use crate::loader::{self, ProviderFactory};
-use crate::subagents;
-use appv3_db::DbPool;
-use appv3_tools::{Suspension, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
+use crate::delegation::{self, state::DelegationState};
+use crate::workspace_messages::{self as wm, Delivery, DeliveryMode, SendRequest};
+use appv3_db::{self as db, DbPool, Delegation};
+use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{Map, Value};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-fn alias<'a>(o: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
-    keys.iter().find_map(|k| o.get(*k))
-}
+/// Sends one turn may make (runaway fan-out guard).
+pub const MAX_SENDS_PER_TURN: usize = 20;
 
-fn req_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> String {
-    match alias(o, keys) {
-        None => {
-            errs.push(format!("{}: Field required", keys[0]));
-            String::new()
-        }
-        Some(Value::String(s)) => s.clone(),
-        Some(_) => {
-            errs.push(format!("{}: Input should be a valid string", keys[0]));
-            String::new()
-        }
-    }
-}
-
-/// Description text of the `team` delegate tool. Each profile is listed with
-/// the tools its file gives it: a lead that cannot see them hands a task to a
-/// profile that cannot do it (an explorer asked to run `git show`).
-pub fn delegate_description() -> String {
-    let mut profiles = loader::load_member_profiles(&subagents::agents_dir());
-    profiles.sort_by(|a, b| a.0.cmp(&b.0));
-    let doc = if profiles.is_empty() {
-        "\n\n".to_string()
-    } else {
-        let bullets: Vec<String> = profiles
-            .iter()
-            .map(|(n, p)| {
-                let tools = if p.tools.is_empty() { String::new() } else { format!(" ({})", p.tools.join(", ")) };
-                match p.description.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
-                    Some(d) => format!("- profile='{n}'{tools}: {d}"),
-                    None => format!("- profile='{n}'{tools}"),
-                }
-            })
-            .collect();
-        format!("\n\nSubagent profiles and their tools:\n{}\n\n", bullets.join("\n"))
-    };
+/// The description of `team`: the fixed rules, then each profile with the
+/// tools its file gives it (a sender that cannot see them hands a task to a
+/// profile that cannot do it). Only the profiles change it, so the cached
+/// tools block stays put between turns.
+pub fn description() -> String {
+    let dir = delegation::engine::agents_dir();
+    let bullets: Vec<String> = crate::loader::profile_names(&dir)
+        .iter()
+        .filter_map(|n| match crate::loader::load_profile(&dir, n) {
+            Some(p) => Some((n.clone(), p.tools, p.description)),
+            // `code` is listed even before its file exists: it is the default.
+            None if n == delegation::DEFAULT_PROFILE => Some((n.clone(), vec![], None)),
+            None => None,
+        })
+        .map(|(n, tools, description)| {
+            let tools = if tools.is_empty() { String::new() } else { format!(" ({})", tools.join(", ")) };
+            let what = if n == delegation::DEFAULT_PROFILE { "an agent set up like you".to_string() } else { description.unwrap_or_default() };
+            match what.trim() {
+                "" => format!("- profile='{n}'{tools}"),
+                d => format!("- profile='{n}'{tools}: {d}"),
+            }
+        })
+        .collect();
     format!(
-        "Delegate a focused task to a subagent that works in the background, in this checkout. Its report arrives as a message and starts your next turn, so do not poll: do work it is not doing, or end your turn.{doc}To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief. Subagents that edit share your files: give each its own, and tell it what the others are changing. To answer a subagent or send it a follow-up, pass target='<handle>' (e.g. 'explorer#1'); it keeps its context. action='interrupt' redirects one at once, dropping its current step; action='stop' ends its work without a report (a later task resumes it); action='list' shows their status. A subagent that fails or stalls messages you why: retry it, use another profile, or do it yourself."
+        "Hand work to another agent that runs in the background, and talk to the ones you started. Without target, message starts a new session: profile picks the agent (default 'code'), in this checkout unless workspace names another workspace or worktree a checkout of this repo ('main', an existing worktree, or a new name that creates branch oad/<name> from the last commit, without uncommitted changes, installed dependencies or build output). Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. reply=false hands the work off with no report. A delegate that needs a decision ends with a question: answer with target='<handle>' (e.g. 'explorer#1'), which keeps its context. action='interrupt' replaces its current step with your message; action='stop' ends its work without a report (a later message resumes it); action='list' shows yours with their status and the workspaces you can reach (with workspace='<name>', that workspace's recent sessions). When the user asks to group repositories, action='set_groups' proposes groups for one repository (join, leave, brief); the user applies it on a card.\n\nProfiles and their tools:\n{}",
+        bullets.join("\n")
     )
 }
 
-/// What a `team` call asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DelegateAction {
-    Spawn,
+pub enum Action {
     Send,
     Interrupt,
     Stop,
     List,
+    SetGroups,
 }
 
 /// A validated `team` call.
-#[derive(Debug, PartialEq, Eq)]
-pub struct DelegateCall {
-    pub action: DelegateAction,
-    pub profile: String,
-    pub target: String,
-    pub task: String,
+#[derive(Debug, Default, PartialEq)]
+pub struct Call {
+    pub action: Option<Action>,
+    pub message: String,
+    pub target: Option<String>,
+    pub profile: Option<String>,
+    pub workspace: Option<String>,
+    pub worktree: Option<String>,
+    pub model: Option<String>,
+    pub reply: bool,
 }
 
-fn opt_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> String {
-    match alias(o, keys) {
-        None | Some(Value::Null) => String::new(),
-        Some(Value::String(s)) => s.trim().to_string(),
+fn field<'a>(o: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
+    keys.iter().find_map(|k| o.get(*k).filter(|v| !v.is_null()))
+}
+
+fn opt_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> Option<String> {
+    match field(o, keys) {
+        None => None,
+        Some(Value::String(s)) => Some(s.trim().to_string()).filter(|s| !s.is_empty()),
         Some(_) => {
             errs.push(format!("{}: Input should be a valid string", keys[0]));
-            String::new()
-        }
-    }
-}
-
-/// Parse and validate `team` arguments. Without `action`, a call with a
-/// `target` sends to that subagent and one without spawns a new subagent.
-pub fn parse_delegate(args: &Value) -> Result<DelegateCall, Vec<String>> {
-    let o = args.as_object().cloned().unwrap_or_default();
-    let mut errs = vec![];
-    let target = opt_str(&mut errs, &o, &["target", "member_id", "to"]);
-    let action = match alias(&o, &["action"]) {
-        None | Some(Value::Null) => Some(if target.is_empty() { DelegateAction::Spawn } else { DelegateAction::Send }),
-        Some(Value::String(s)) => match s.trim() {
-            "" => Some(if target.is_empty() { DelegateAction::Spawn } else { DelegateAction::Send }),
-            "spawn" => Some(DelegateAction::Spawn),
-            "send" => Some(DelegateAction::Send),
-            "interrupt" => Some(DelegateAction::Interrupt),
-            "stop" => Some(DelegateAction::Stop),
-            "list" => Some(DelegateAction::List),
-            other => {
-                errs.push(format!("action: Input should be 'spawn', 'send', 'interrupt', 'stop' or 'list', got '{other}'"));
-                None
-            }
-        },
-        Some(_) => {
-            errs.push("action: Input should be a valid string".into());
             None
         }
-    };
-    let (profile, task) = match action {
-        Some(DelegateAction::Spawn) => {
-            let profile = req_str(&mut errs, &o, &["profile", "agent", "member", "role"]);
-            let task = req_str(&mut errs, &o, &["task", "message", "instruction", "query"]);
-            if errs.is_empty() {
-                if profile.trim().is_empty() {
-                    errs.push("profile: Value error, Field must not be blank".into());
-                }
-                if task.trim().is_empty() {
-                    errs.push("task: Value error, Field must not be blank".into());
-                }
-            }
-            (profile.trim().to_string(), task.trim().to_string())
-        }
-        Some(DelegateAction::Send | DelegateAction::Interrupt) => {
-            let task = req_str(&mut errs, &o, &["task", "message", "instruction", "query"]);
-            if errs.is_empty() && task.trim().is_empty() {
-                errs.push("task: Value error, Field must not be blank".into());
-            }
-            (opt_str(&mut errs, &o, &["profile", "agent", "member", "role"]), task.trim().to_string())
-        }
-        _ => (String::new(), String::new()),
-    };
-    if matches!(action, Some(DelegateAction::Send | DelegateAction::Interrupt | DelegateAction::Stop)) && target.is_empty() && !errs.iter().any(|e| e.starts_with("target")) {
-        errs.push("target: Field required for this action (the subagent's handle, e.g. 'explorer#1')".into());
-    }
-    match action {
-        Some(action) if errs.is_empty() => Ok(DelegateCall { action, profile, target, task }),
-        _ => Err(errs),
     }
 }
 
-pub struct DelegateTool {
-    pub lead_session_id: String,
+/// Parse and validate `team` arguments. Former names of the fields
+/// (`task`, `session_id`, ...) still read, so a model trained on the old
+/// tools does not loop on a rejection.
+pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
+    let o = args.as_object().cloned().unwrap_or_default();
+    let mut errs = vec![];
+    let action = match opt_str(&mut errs, &o, &["action"]).as_deref() {
+        None | Some("send" | "spawn") => Action::Send,
+        Some("interrupt") => Action::Interrupt,
+        Some("stop") => Action::Stop,
+        Some("list") => Action::List,
+        Some("set_groups") => Action::SetGroups,
+        Some(other) => {
+            errs.push(format!("action: Input should be 'send', 'interrupt', 'stop', 'list' or 'set_groups'; got '{other}'"));
+            Action::Send
+        }
+    };
+    let reply = match field(&o, &["reply"]) {
+        None => true,
+        Some(v) => super::lax_bool(v).unwrap_or_else(|| {
+            errs.push("reply: Input should be a valid boolean".into());
+            true
+        }),
+    };
+    let call = Call {
+        action: Some(action),
+        message: opt_str(&mut errs, &o, &["message", "task", "instruction", "query"]).unwrap_or_default(),
+        target: opt_str(&mut errs, &o, &["target", "session_id", "member_id", "to"]),
+        profile: opt_str(&mut errs, &o, &["profile", "agent"]),
+        workspace: opt_str(&mut errs, &o, &["workspace"]),
+        worktree: opt_str(&mut errs, &o, &["worktree"]),
+        model: opt_str(&mut errs, &o, &["model"]),
+        reply,
+    };
+    if matches!(action, Action::Send | Action::Interrupt) && call.message.is_empty() && errs.is_empty() {
+        errs.push("message: Field required: what the agent should do".into());
+    }
+    if matches!(action, Action::Interrupt | Action::Stop) && call.target.is_none() && errs.is_empty() {
+        errs.push("target: Field required for this action (a handle such as 'explorer#1', or a session id)".into());
+    }
+    if errs.is_empty() {
+        Ok(call)
+    } else {
+        Err(errs)
+    }
+}
+
+/// Built per turn, so `sends` counts this turn's sends.
+pub struct TeamTool {
+    pub session_id: String,
     pub pool: DbPool,
-    pub provider_factory: ProviderFactory,
+    pub sends: AtomicUsize,
+}
+
+impl TeamTool {
+    pub fn new(session_id: String, pool: DbPool) -> Self {
+        Self { session_id, pool, sends: AtomicUsize::new(0) }
+    }
+
+    /// The session `target` names: a handle or id of one this session
+    /// started, or the id of another session it may message.
+    async fn resolve(&self, target: &str) -> Result<(String, Option<Delegation>), String> {
+        if let Some(link) = delegation::find(&self.pool, &self.session_id, target).await {
+            return Ok((db::codec::api_uuid(&link.session_id), Some(link)));
+        }
+        let Some(u) = db::codec::parse_uuid(target) else {
+            return Err(format!("No agent called '{target}' works for this session. team(action='list') shows yours."));
+        };
+        let me = db::get_session(&self.pool, &self.session_id).await.ok().flatten();
+        if me.and_then(|r| r.parent_session_id).and_then(|p| db::codec::parse_uuid(&p)) == Some(u) {
+            return Err("That is the session you work for: end your turn with your answer, or with your question, instead.".into());
+        }
+        Ok((u.to_string(), None))
+    }
+}
+
+fn status_line(link: &Delegation, workspace: &str) -> String {
+    let sid = db::codec::api_uuid(&link.session_id);
+    let profile = link.profile.as_deref().unwrap_or(delegation::DEFAULT_PROFILE);
+    let status = match DelegationState::of(link) {
+        DelegationState::Working => "working".to_string(),
+        DelegationState::Stalled { reason } => format!("stalled: {reason}"),
+        DelegationState::Notified { error } => format!("failed: {} (a message retries it)", error.as_deref().unwrap_or("unknown error")),
+        DelegationState::Answered => "done (report delivered)".to_string(),
+        DelegationState::Stopped => "stopped (a message resumes it)".to_string(),
+        DelegationState::HandedOff => "handed off (no report)".to_string(),
+    };
+    format!("- {} ({profile}) in '{workspace}': {status}; session {sid}", link.handle)
+}
+
+/// One line per session `sender` started, oldest first.
+pub async fn describe(pool: &DbPool, sender: &str) -> String {
+    let links = db::delegations_from(pool, sender).await.unwrap_or_default();
+    if links.is_empty() {
+        return "No agent works for this session yet.".into();
+    }
+    let mut lines = vec!["Your team (handle (profile) in workspace: status):".to_string()];
+    for link in &links {
+        let ws = db::get_session(pool, &link.session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
+        lines.push(status_line(link, &wm::workspace_name(pool, &ws).await));
+    }
+    lines.join("\n")
+}
+
+fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool) -> String {
+    let h = &sent.handle;
+    let mut text = match sent.delivery {
+        Delivery::Started => format!("{h} started in '{}' ({}), session {}.", sent.target.name, sent.target.path, sent.session_id),
+        Delivery::Delivered if follow_up => format!("Message delivered to {h}; it is working on it."),
+        Delivery::Delivered => format!("Message delivered to {h} (session {}).", sent.session_id),
+        Delivery::Queued | Delivery::Held => format!("{h} is busy: it reads your message before its next step. To redirect it now, use action='interrupt'."),
+        Delivery::Stopped => format!("{h} was interrupted and is now working on your message; the step it was on sends no report."),
+    };
+    if let Some(created) = &sent.created_worktree {
+        match &created.branch {
+            Some(b) => text.push_str(&format!(" Created worktree '{}' on branch {b}.", created.name)),
+            None => text.push_str(&format!(" Created worktree '{}'.", created.name)),
+        }
+    }
+    if call.reply {
+        text.push_str(" Its answer arrives as a message and starts your next turn; do not poll.");
+    } else {
+        text.push_str(" No report will come back (reply=false).");
+    }
+    text
 }
 
 #[async_trait]
-impl Tool for DelegateTool {
+impl Tool for TeamTool {
     fn name(&self) -> &str {
         "team"
     }
     fn definition(&self) -> Value {
         // The JSON holds the parameters only: the description lists the
-        // member profiles on disk, so it is built here.
+        // profiles on disk, so it is built here.
         let mut d = appv3_tools::contract_definition("team").unwrap_or_default();
         if let Some(x) = d.pointer_mut("/function/description") {
-            *x = Value::String(delegate_description());
+            *x = Value::String(description());
         }
         d
     }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
-        let call = parse_delegate(&args).map_err(|errs| invalid_args("team", &errs))?;
-        let DelegateCall { action, profile, target, task } = call;
-        let workspace = ctx.workspace.clone().unwrap_or_default();
-        let lead = self.lead_session_id.as_str();
-        let res = match action {
-            DelegateAction::List => return Ok(ToolOutput::text(subagents::describe_subagents(lead, &self.pool).await)),
-            DelegateAction::Spawn => subagents::spawn_subagent(lead, &profile, &task, &workspace, &self.pool, &self.provider_factory).await,
-            DelegateAction::Send => subagents::send_subagent_message(lead, &target, &task, &self.pool).await,
-            DelegateAction::Interrupt => subagents::interrupt_subagent(lead, &target, &task, &self.pool).await,
-            DelegateAction::Stop => subagents::stop_subagent(lead, &target, &self.pool).await,
-        };
-        Ok(ToolOutput::text(match res {
-            Err(e) => format!("Error delegating to subagent: {e}"),
-            Ok(r) => delegate_result_text(action, &r, if target.is_empty() { &profile } else { &target }),
-        }))
-    }
-}
-
-/// What the lead reads after a successful `team` call.
-pub fn delegate_result_text(action: DelegateAction, r: &Value, fallback: &str) -> String {
-    let mid = r.get("member_id").and_then(|v| v.as_str()).unwrap_or(fallback);
-    let flag = |k: &str| r.get(k).and_then(Value::as_bool).unwrap_or(false);
-    match action {
-        // The task is already in this call's arguments; repeating it only costs tokens.
-        DelegateAction::Spawn => format!("Subagent '{mid}' dispatched. Its deliverable will arrive as a message when it finishes."),
-        DelegateAction::Send if flag("queued") => format!(
-            "Message queued for subagent '{mid}'. It is still working and will read this when its current work ends, then reply as a message. To redirect it now, use action='interrupt'."
-        ),
-        DelegateAction::Send => format!("Message delivered to subagent '{mid}'. It is running in the background and will deliver its response as a message to you once finished."),
-        DelegateAction::Interrupt if flag("interrupted") => {
-            format!("Subagent '{mid}' was interrupted and is now working on your message. Its interrupted step sends no report; its reply will arrive as a message.")
-        }
-        DelegateAction::Interrupt => format!("Subagent '{mid}' was not mid-step; your message started its next turn. Its reply will arrive as a message."),
-        DelegateAction::Stop if flag("was_running") => format!("Subagent '{mid}' stopped. It sends no report. Its work so far is kept: send it a task to resume with its context."),
-        DelegateAction::Stop => {
-            let status = r.get("status").and_then(Value::as_str).unwrap_or("idle");
-            format!("Subagent '{mid}' was not running (status: {status}); nothing to stop.")
-        }
-        DelegateAction::List => String::new(),
-    }
-}
-
-pub struct AskLeadTool {
-    pub lead_session_id: String,
-    pub member_handle: String,
-}
-
-#[async_trait]
-impl Tool for AskLeadTool {
-    fn name(&self) -> &str {
-        "ask_lead"
-    }
-    async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
-        let o = args.as_object().cloned().unwrap_or_default();
-        let mut errs = vec![];
-        let question = match o.get("question") {
-            None => {
-                errs.push("question: Field required".into());
-                String::new()
+        let call = parse(&args).map_err(|errs| invalid_args("team", &errs))?;
+        let current = ctx.workspace.clone().unwrap_or_default();
+        let plan = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
+        let err = |e: String| Ok(ToolOutput::text(format!("Error: {e}")));
+        match call.action.unwrap_or(Action::Send) {
+            Action::SetGroups => {
+                let o = args.as_object().cloned().unwrap_or_default();
+                let join = crate::workspace_groups::parse_group_names("join", o.get("join")).map_err(|e| invalid_args("team", &[e]))?;
+                let leave = crate::workspace_groups::parse_group_names("leave", o.get("leave")).map_err(|e| invalid_args("team", &[e]))?;
+                let brief = match o.get("brief") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(s)) => Some(s.clone()),
+                    Some(_) => return Err(invalid_args("team", &["brief: Input should be a valid string".into()])),
+                };
+                let target = call.workspace.clone().unwrap_or_default();
+                match crate::workspace_groups::propose(&self.pool, &target, &join, &leave, brief.as_deref()).await {
+                    Err(e) => err(e),
+                    Ok(None) => Ok(ToolOutput::text("No change: the repository is already in those groups, not in the ones to leave, and the brief is the same.")),
+                    Ok(Some(p)) => crate::confirm::ask(ctx, Some(&self.pool), "team", p).await,
+                }
             }
-            Some(Value::String(s)) if s.is_empty() => {
-                errs.push("question: String should have at least 1 character".into());
-                String::new()
+            Action::List => {
+                let reach = wm::list(&self.pool, &current, call.workspace.as_deref()).await.unwrap_or_else(|e| format!("Error: {e}"));
+                if call.workspace.is_some() {
+                    return Ok(ToolOutput::text(reach));
+                }
+                Ok(ToolOutput::text(format!("{}\n\n{reach}", describe(&self.pool, &self.session_id).await)))
             }
-            Some(Value::String(s)) if s.trim().is_empty() => {
-                errs.push("question: Value error, question must not be blank".into());
-                String::new()
+            Action::Stop => {
+                let (sid, link) = match self.resolve(call.target.as_deref().unwrap_or_default()).await {
+                    Ok(r) => r,
+                    Err(e) => return err(e),
+                };
+                let Some(link) = link else { return err(format!("Session {sid} does not work for this session, so it cannot be stopped from here.")) };
+                let stopped = delegation::stop_link(&self.pool, &self.session_id, &sid).await;
+                let running = crate::manager::find_live_session_serving_session(&sid);
+                if let Some(agent) = running.filter(|a| a.has_active_user_turn() || a.is_awaiting_question_answer()) {
+                    crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
+                }
+                Ok(ToolOutput::text(if stopped {
+                    format!("{} stopped. It sends no report. Its work so far is kept: send it a message to resume with its context.", link.handle)
+                } else {
+                    format!("{} owed you nothing, so there was nothing to stop ({}).", link.handle, status_line(&link, "").trim_start_matches("- "))
+                }))
             }
-            Some(Value::String(s)) => s.clone(),
-            Some(_) => {
-                errs.push("question: Input should be a valid string".into());
-                String::new()
-            }
-        };
-        let options: Option<Vec<String>> = match o.get("options") {
-            None | Some(Value::Null) => None,
-            Some(Value::Array(a)) => {
-                let mut v = vec![];
-                for (i, x) in a.iter().enumerate() {
-                    match x {
-                        Value::String(s) => v.push(s.clone()),
-                        _ => errs.push(format!("options.{i}: Input should be a valid string")),
+            action @ (Action::Send | Action::Interrupt) => {
+                if plan && call.worktree.is_some() {
+                    return err("a worktree cannot be created or used in Plan mode; delegate read-only work in this checkout, or describe the work in the plan.".into());
+                }
+                if self.sends.fetch_add(1, Ordering::SeqCst) >= MAX_SENDS_PER_TURN {
+                    return err(format!("this turn already sent {MAX_SENDS_PER_TURN} messages. Wait for the reports, or finish the turn."));
+                }
+                let (session_id, follow_up) = match call.target.as_deref() {
+                    Some(t) => match self.resolve(t).await {
+                        Ok((sid, _)) => (Some(sid), true),
+                        Err(e) => {
+                            self.sends.fetch_sub(1, Ordering::SeqCst);
+                            return err(e);
+                        }
+                    },
+                    None => (None, false),
+                };
+                // A follow-up goes to the workspace its session runs in.
+                let workspace = match &session_id {
+                    Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
+                    None => call.workspace.clone().unwrap_or_default(),
+                };
+                if !workspace.is_empty() && !wm::same_path(&workspace, &current) && !appv3_core::runtime_settings::workspace_messages_enabled() {
+                    self.sends.fetch_sub(1, Ordering::SeqCst);
+                    return err("sending to other workspaces is turned off in settings (workspace_messages). Work in this workspace instead.".into());
+                }
+                let req = SendRequest {
+                    source_session_id: self.session_id.clone(),
+                    source_workspace: current,
+                    workspace,
+                    message: call.message.clone(),
+                    session_id,
+                    reply: call.reply,
+                    delivery: if action == Action::Interrupt { DeliveryMode::StopAndSend } else { DeliveryMode::Steer },
+                    worktree: call.worktree.clone(),
+                    delegate: true,
+                    profile: call.profile.clone(),
+                    model: call.model.clone(),
+                    ..Default::default()
+                };
+                match wm::send(&self.pool, req).await {
+                    Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up))),
+                    Err(e) => {
+                        self.sends.fetch_sub(1, Ordering::SeqCst);
+                        err(e)
                     }
                 }
-                Some(v)
             }
-            Some(_) => {
-                errs.push("options: Input should be a valid list".into());
-                None
-            }
-        };
-        if !errs.is_empty() {
-            return Err(invalid_args("ask_lead", &errs));
         }
-        let tcid = if ctx.tool_call_id.is_empty() { None } else { Some(ctx.tool_call_id.clone()) };
-        subagents::with_instance(&self.lead_session_id, &self.member_handle, |i| {
-            i.wait_on_lead(serde_json::json!({"question": question, "options": options.clone().unwrap_or_default()}), tcid.clone());
-        });
-        Err(ToolError::Suspended(Suspension::Lead { question, options: options.unwrap_or_default(), tool_call_id: tcid }))
     }
 }
 
@@ -267,45 +327,37 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn call(action: DelegateAction, profile: &str, target: &str, task: &str) -> DelegateCall {
-        DelegateCall { action, profile: profile.into(), target: target.into(), task: task.into() }
+    #[test]
+    fn a_message_without_a_target_starts_a_new_session() {
+        let c = parse(&json!({"profile": "explorer", "message": " map it "})).unwrap();
+        assert_eq!((c.action, c.profile.as_deref(), c.message.as_str(), c.reply), (Some(Action::Send), Some("explorer"), "map it", true));
+        assert_eq!(c.target, None);
     }
 
-    /// Calls written before `action` existed mean what they meant then.
+    /// Calls written for the former `team` and `workspace` tools mean what they meant.
     #[test]
-    fn a_call_without_an_action_spawns_or_sends_as_before() {
-        assert_eq!(parse_delegate(&json!({"profile": "explorer", "task": " map it "})), Ok(call(DelegateAction::Spawn, "explorer", "", "map it")));
-        assert_eq!(parse_delegate(&json!({"profile": "explorer", "target": "explorer#1", "task": "go on"})), Ok(call(DelegateAction::Send, "explorer", "explorer#1", "go on")));
-        assert_eq!(parse_delegate(&json!({"target": "explorer#1", "task": "go on", "action": null})), Ok(call(DelegateAction::Send, "", "explorer#1", "go on")));
-        assert_eq!(parse_delegate(&json!({"task": "map it"})), Err(vec!["profile: Field required".to_string()]));
+    fn the_former_field_names_still_read() {
+        let c = parse(&json!({"action": "spawn", "profile": "explorer", "task": "map it"})).unwrap();
+        assert_eq!((c.action, c.message.as_str()), (Some(Action::Send), "map it"));
+        let c = parse(&json!({"session_id": "0198-x", "message": "go on", "reply": "false"})).unwrap();
+        assert_eq!((c.target.as_deref(), c.reply), (Some("0198-x"), false));
     }
 
     #[test]
     fn each_action_asks_only_for_what_it_needs() {
-        assert_eq!(parse_delegate(&json!({"action": "list"})), Ok(call(DelegateAction::List, "", "", "")));
-        assert_eq!(parse_delegate(&json!({"action": "stop", "target": "worker#2"})), Ok(call(DelegateAction::Stop, "", "worker#2", "")));
-        assert_eq!(
-            parse_delegate(&json!({"action": "interrupt", "target": "worker#2", "task": "only the API crate"})),
-            Ok(call(DelegateAction::Interrupt, "", "worker#2", "only the API crate"))
-        );
-        assert_eq!(parse_delegate(&json!({"action": "stop"})), Err(vec!["target: Field required for this action (the subagent's handle, e.g. 'explorer#1')".to_string()]));
-        assert_eq!(parse_delegate(&json!({"action": "interrupt", "target": "worker#2"})), Err(vec!["task: Field required".to_string()]));
-        assert_eq!(
-            parse_delegate(&json!({"action": "pause", "target": "worker#2"})),
-            Err(vec!["action: Input should be 'spawn', 'send', 'interrupt', 'stop' or 'list', got 'pause'".to_string()])
-        );
+        assert_eq!(parse(&json!({"action": "list"})).unwrap().action, Some(Action::List));
+        assert_eq!(parse(&json!({"action": "stop", "target": "worker#2"})).unwrap().target.as_deref(), Some("worker#2"));
+        assert!(parse(&json!({"action": "stop"})).unwrap_err()[0].starts_with("target: Field required"));
+        assert!(parse(&json!({"action": "interrupt", "target": "w#1"})).unwrap_err()[0].starts_with("message: Field required"));
+        assert!(parse(&json!({"profile": "explorer"})).unwrap_err()[0].starts_with("message: Field required"));
+        assert!(parse(&json!({"action": "pause"})).unwrap_err()[0].contains("got 'pause'"));
+        assert_eq!(parse(&json!({"action": "set_groups", "workspace": "api"})).unwrap().action, Some(Action::SetGroups));
     }
 
     #[test]
-    fn the_result_says_what_happened_to_the_subagent() {
-        let r = |v: Value| v;
-        assert!(delegate_result_text(DelegateAction::Send, &r(json!({"member_id": "w#1", "queued": true})), "w#1").contains("will read this when its current work ends"));
-        assert!(delegate_result_text(DelegateAction::Send, &r(json!({"member_id": "w#1"})), "w#1").starts_with("Message delivered to subagent 'w#1'."));
-        assert!(delegate_result_text(DelegateAction::Interrupt, &r(json!({"member_id": "w#1", "interrupted": true})), "w#1").contains("was interrupted"));
-        assert!(delegate_result_text(DelegateAction::Stop, &r(json!({"member_id": "w#1", "was_running": true})), "w#1").starts_with("Subagent 'w#1' stopped."));
-        assert_eq!(
-            delegate_result_text(DelegateAction::Stop, &r(json!({"member_id": "w#1", "status": "completed", "was_running": false})), "w#1"),
-            "Subagent 'w#1' was not running (status: completed); nothing to stop."
-        );
+    fn the_description_lists_code_first_and_no_former_tool() {
+        let d = description();
+        assert!(d.contains("Profiles and their tools:\n- profile='code'"), "{d}");
+        assert!(!d.contains("ask_lead") && !d.contains("workspace("), "{d}");
     }
 }

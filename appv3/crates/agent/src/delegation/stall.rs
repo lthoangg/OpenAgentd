@@ -1,26 +1,27 @@
-//! A member that cannot reach its model: [`StallWatch`] tracks its failed
-//! calls, and [`MemberStallHook`] tells its lead once per stall, so the lead
-//! can go on without it instead of waiting in silence.
+//! A delegated session that cannot reach its model: [`StallWatch`] tracks
+//! its failed calls, and [`StallHook`] moves its links by `Stall` and
+//! `Progress`, so each sender hears once per stall and can go on without it
+//! instead of waiting in silence.
 
-use super::report::deliver_message_to_lead;
-use super::with_instance;
+use super::state::{DelegationEvent, Effect, Moved};
 use crate::events::ProviderStatus;
 use crate::hooks::{AgentState, Hook, RunContext};
-use appv3_db::DbPool;
+use appv3_db::{self as db, DbPool};
 use appv3_providers::AssistantMessage;
 use async_trait::async_trait;
+use serde_json::{json, Map};
 use std::sync::Mutex;
 use std::time::Duration;
 
 /// A member that has failed to reach its model for this long tells its lead
 /// once, so the lead can go on without it instead of waiting in silence.
-pub(super) const STALL_NOTICE_AFTER: Duration = Duration::from_secs(120);
+pub(crate) const STALL_NOTICE_AFTER: Duration = Duration::from_secs(120);
 
 /// Tracks one member turn's failed model calls, and says when its lead
 /// should hear about it: once per stall, at its first quota wait or once
 /// retries have gone on for [`STALL_NOTICE_AFTER`].
 #[derive(Default)]
-pub(super) struct StallWatch {
+pub(crate) struct StallWatch {
     since: Option<tokio::time::Instant>,
     notified: bool,
 }
@@ -63,42 +64,53 @@ impl StallWatch {
     }
 }
 
-/// The notice a stalled member sends its lead.
-pub(super) fn stall_notice(handle: &str, reason: &str) -> String {
+/// The notice a stalled delegated session sends its sender.
+pub fn stall_notice(handle: &str, reason: &str) -> String {
     format!(
         "{handle} is stalled: {reason}. It keeps trying on its own, and its report will follow if it recovers. To go on without it, stop it with team(action='stop', target='{handle}')."
     )
 }
 
-/// Watches a member's model calls and tells its lead when it stalls.
-pub(crate) struct MemberStallHook {
-    pub lead: String,
-    pub handle: String,
-    pub pool: DbPool,
+/// Watches a delegated session's model calls and moves its links.
+pub(crate) struct StallHook {
+    session_id: String,
+    pool: DbPool,
     watch: Mutex<StallWatch>,
 }
 
-impl MemberStallHook {
-    pub fn new(lead: &str, handle: &str, pool: DbPool) -> Self {
-        Self { lead: lead.into(), handle: handle.into(), pool, watch: Mutex::default() }
+impl StallHook {
+    pub fn new(session_id: &str, pool: DbPool) -> Self {
+        Self { session_id: session_id.into(), pool, watch: Mutex::default() }
+    }
+
+    async fn move_links(&self, event: DelegationEvent) {
+        let links = db::delegations_to(&self.pool, &self.session_id).await.unwrap_or_default();
+        for link in links {
+            let Ok(Moved::To(row, Effect::NotifyStall)) = super::state::transition(&self.pool, &link, &event).await else { continue };
+            let DelegationEvent::Stall { reason } = &event else { continue };
+            let sender = db::codec::api_uuid(&row.sender_session_id);
+            tracing::warn!("delegate_stalled sender={} handle={} reason={}", sender, row.handle, reason);
+            let mut extra = Map::new();
+            extra.insert("from_agent".into(), json!(row.handle));
+            if let Err(e) = super::report::deliver_agent_message(&sender, &stall_notice(&row.handle, reason), extra, &self.pool).await {
+                tracing::warn!("delegate_stall_notice_failed sender={} error={}", sender, e);
+            }
+        }
     }
 }
 
 #[async_trait]
-impl Hook for MemberStallHook {
+impl Hook for StallHook {
     async fn on_provider_retry(&self, _ctx: &RunContext, info: &ProviderStatus) {
         let now = tokio::time::Instant::now();
         let Some(reason) = self.watch.lock().unwrap().on_retry(info, now) else { return };
-        with_instance(&self.lead, &self.handle, |i| i.stall = Some(reason.clone()));
-        tracing::warn!("subagent_stalled lead={} handle={} reason={}", self.lead, self.handle, reason);
-        if let Err(e) = deliver_message_to_lead(&self.lead, &self.handle, &stall_notice(&self.handle, &reason), &self.pool).await {
-            tracing::warn!("Failed to deliver subagent stall notice to lead: {}", e);
-        }
+        self.move_links(DelegationEvent::Stall { reason }).await;
     }
 
     async fn after_model(&self, _ctx: &RunContext, _state: &mut AgentState, _resp: &mut AssistantMessage) {
-        if self.watch.lock().unwrap().on_progress() {
-            with_instance(&self.lead, &self.handle, |i| i.stall = None);
+        let recovered = self.watch.lock().unwrap().on_progress();
+        if recovered {
+            self.move_links(DelegationEvent::Progress).await;
         }
     }
 }

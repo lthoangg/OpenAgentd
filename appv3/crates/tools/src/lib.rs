@@ -122,7 +122,6 @@ impl ToolOutput {
 #[derive(Debug, Clone)]
 pub enum Suspension {
     Question { question_id: String, session_id: String },
-    Lead { question: String, options: Vec<String>, tool_call_id: Option<String> },
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -323,7 +322,8 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("load_skill", "skill"),
     ("todo_manage", "todo"),
     ("schedule_task", "schedule"),
-    ("send_to_workspace", "workspace"),
+    ("send_to_workspace", "team"),
+    ("workspace", "team"),
     ("delegate", "team"),
     ("submit_plan", "plan"),
     ("preview", "browser"),
@@ -551,13 +551,19 @@ mod tests {
     /// history; the error points it to the new one.
     #[tokio::test]
     async fn a_former_tool_name_points_to_its_new_name() {
-        let set = named(&["todo", "schedule", "workspace", "team", "plan", "browser"]);
+        let set = named(&["todo", "schedule", "team", "plan", "browser"]);
         let d = tempfile::tempdir().unwrap();
-        for (old, new) in
-            [("todo_manage", "todo"), ("schedule_task", "schedule"), ("send_to_workspace", "workspace"), ("delegate", "team"), ("submit_plan", "plan"), ("preview", "browser")]
-        {
+        for (old, new) in [
+            ("todo_manage", "todo"),
+            ("schedule_task", "schedule"),
+            ("send_to_workspace", "team"),
+            ("workspace", "team"),
+            ("delegate", "team"),
+            ("submit_plan", "plan"),
+            ("preview", "browser"),
+        ] {
             let text = execute(&set, &ctx(d.path()), old, "{}").await.unwrap().text;
-            assert_eq!(text, format!("Error: Tool '{old}' not found. Did you mean '{new}'? Available tools: todo, schedule, workspace, team, plan, browser."));
+            assert_eq!(text, format!("Error: Tool '{old}' not found. Did you mean '{new}'? Available tools: todo, schedule, team, plan, browser."));
         }
     }
 

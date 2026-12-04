@@ -6,16 +6,12 @@
 //! SIGKILL cut off, so the rows left at the next start are the turns that
 //! were running. [`resume_after_restart`] then:
 //!
-//! - continues each lead session's turn once: cut-off tool calls get a
+//! - continues each session's turn once, a delegated session's too (its
+//!   link then answers its sender as after any turn): cut-off tool calls get a
 //!   result saying a restart stopped them, and a note (`extra.restart_resume`)
 //!   tells the agent and the transcript what happened. A turn that a restart
 //!   already continued is not continued again, so a turn that brings the
 //!   server down cannot restart it forever;
-//! - tells each lead whose member (subagent) was cut off, so the lead is
-//!   not left waiting for a report that never comes (members are tracked in
-//!   memory only, so they are not restarted themselves). Each such member is
-//!   listed again as stopped, so a message from its lead resumes it with
-//!   its transcript (see [`crate::subagents::rehydrate_member`]);
 //! - keeps active goals running (see [`crate::goal::continue_after_restart`]).
 //!
 //! A turn the user stopped clears its row like any other ending, so it is
@@ -58,8 +54,6 @@ pub struct Report {
     /// Lead sessions whose turn stays stopped (continued once already, or
     /// no agent could run it).
     pub not_continued: Vec<String>,
-    /// Members whose lead was told they were stopped.
-    pub members_reported: Vec<String>,
 }
 
 enum Outcome {
@@ -108,7 +102,6 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
         }
     };
     let mut report = Report::default();
-    let mut members = vec![];
     let mut spaced = false;
     for row in rows {
         let sid = db::codec::api_uuid(&row.session_id);
@@ -123,10 +116,6 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
                 continue;
             }
         };
-        if let Some(lead) = session.parent_session_id.clone() {
-            members.push((sid, db::codec::api_uuid(&lead), session.agent_name.clone()));
-            continue;
-        }
         if spaced {
             tokio::time::sleep(RESUME_SPACING).await;
         }
@@ -137,55 +126,11 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
             Outcome::Parked | Outcome::Answered => {}
         }
     }
-    // After the leads: a report to a lead that is running again joins its turn.
-    for (sid, lead, handle) in members {
-        clear(pool, &sid).await;
-        if let Err(e) = crate::history::heal_orphaned_tool_calls_with(pool, &sid, RESTART_TOOL_RESULT).await {
-            tracing::warn!("restart_resume_heal_failed session_id={} error={}", sid, e);
-        }
-        let handle = handle.filter(|h| !h.is_empty()).unwrap_or_else(|| format!("subagent-{}", crate::util::head_chars(&sid, 8)));
-        let resumable = match crate::manager::try_provider_factory() {
-            Some(factory) => match crate::subagents::rehydrate_member(&lead, &handle, pool, &factory, true).await {
-                Ok(_) => true,
-                Err(e) => {
-                    tracing::warn!("restart_member_rehydrate_failed lead={} handle={} error={}", lead, handle, e);
-                    false
-                }
-            },
-            None => false,
-        };
-        let notice = if resumable { member_notice(&handle) } else { member_lost_notice(&handle) };
-        match crate::subagents::report::deliver_message_to_lead(&lead, &handle, &notice, pool).await {
-            Ok(()) => {
-                tracing::info!("restart_member_reported lead={} handle={} session_id={}", lead, handle, sid);
-                report.members_reported.push(sid);
-            }
-            Err(e) => tracing::warn!("restart_member_report_failed lead={} handle={} error={}", lead, handle, e),
-        }
-    }
     crate::goal::continue_after_restart(pool, &report.continued, &report.not_continued).await;
-    if !report.continued.is_empty() || !report.not_continued.is_empty() || !report.members_reported.is_empty() {
-        tracing::info!("restart_resume_done continued={} not_continued={} members_reported={}", report.continued.len(), report.not_continued.len(), report.members_reported.len());
+    if !report.continued.is_empty() || !report.not_continued.is_empty() {
+        tracing::info!("restart_resume_done continued={} not_continued={}", report.continued.len(), report.not_continued.len());
     }
     report
-}
-
-/// The report a lead gets for a member a restart stopped: messaging it
-/// resumes it.
-pub fn member_notice(handle: &str) -> String {
-    format!(
-        "{handle} was stopped by a server restart before it finished its task. Its work so far is kept. \
-To continue, send it a message: team(target='{handle}', task='continue')."
-    )
-}
-
-/// The report for a stopped member that cannot be resumed (its profile is
-/// gone, say).
-pub fn member_lost_notice(handle: &str) -> String {
-    format!(
-        "{handle} was stopped by a server restart before it finished its task, and it cannot be resumed. Its session and work so far are kept. \
-To finish its task, delegate it again (a new member starts)."
-    )
 }
 
 async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, resumes: i64) -> Outcome {

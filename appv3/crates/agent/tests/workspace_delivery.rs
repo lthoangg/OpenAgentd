@@ -149,6 +149,7 @@ async fn steer_queue_and_stop_and_send_reach_a_busy_session() {
         mode: None,
         delivery,
         worktree: None,
+        ..Default::default()
     };
     let calls = || mock.calls.lock().unwrap().len();
 

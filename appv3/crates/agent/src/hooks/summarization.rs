@@ -790,10 +790,10 @@ impl SummarizationHook {
         state.messages.insert(first_kept, ChatMessage::User { content: Some(text.clone()), parts: None, meta });
         let plan_carried = carry_plan(state, first_kept, plan_note);
         let delegated = match ctx.session_id.as_deref() {
-            Some(sid) => crate::subagents::carry::note(sid).await,
+            Some(sid) => crate::delegation::carry::note(sid).await,
             None => None,
         };
-        carry_after_summary(state, delegated, crate::subagents::carry::KEY);
+        carry_after_summary(state, delegated, crate::delegation::carry::KEY);
         carry_after_summary(state, ctx.session_id.as_deref().and_then(crate::background_commands::carry_note), BACKGROUND_COMMANDS_KEY);
         *self.at_last_summary.lock().unwrap() = state.messages.len();
         span.set_attr("summarization.summary_length", text.chars().count());

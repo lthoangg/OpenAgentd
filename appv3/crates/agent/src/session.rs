@@ -162,7 +162,7 @@ pub struct AgentSession {
     turn_generation: tokio::sync::watch::Sender<u64>,
     config_dirty: AtomicBool,
     /// What the running turn will pause on when it ends, from its run
-    /// metadata (an `ask_user` question wins over an `ask_lead` request).
+    /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
     turn_suspension: Mutex<Suspension>,
     /// Held while a turn that asked a question decides how it ends, and
@@ -173,9 +173,6 @@ pub struct AgentSession {
     /// The question (on-disk id) whose answer the turn that asked it already
     /// continued with; that answer's own resume call must start nothing.
     continued_question: Mutex<Option<String>>,
-    /// A member's turn already reported to its lead before a queued follow-up
-    /// that then did not start; its close must not report it again.
-    reported_to_lead: AtomicBool,
     last_error: Mutex<Option<String>>,
     /// The last failed turn's `format_agent_error` (message, title, code,
     /// category), which a member's failure report hands to its lead.
@@ -266,7 +263,6 @@ impl AgentSession {
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
             continued_question: Mutex::new(None),
-            reported_to_lead: AtomicBool::new(false),
             last_error: Mutex::new(None),
             last_error_info: Mutex::new(None),
             pending_interaction_mode: Mutex::new(None),
@@ -407,33 +403,11 @@ impl AgentSession {
         self.transition(Transition::Abandon);
     }
 
-    /// Put the session in a status directly (tests only), as a session
-    /// that got there by its own moves would be, without a turn task.
-    #[cfg(test)]
-    pub(crate) fn set_state(&self, s: &str) {
-        let status = match s {
-            "idle" => SessionStatus::Idle,
-            "working" => SessionStatus::Working,
-            "waiting_input" => SessionStatus::WaitingInput { question: Value::Null },
-            "waiting_lead" => SessionStatus::WaitingLead { lead: Value::Null },
-            "error" => SessionStatus::Error,
-            "offline" => SessionStatus::Offline,
-            _ => panic!("unknown test session state: {s}"),
-        };
-        *self.control.lock().unwrap() = ControlState::forced(status, false);
-    }
     pub fn last_error(&self) -> Option<String> {
         self.last_error.lock().unwrap().clone()
     }
     pub fn last_error_info(&self) -> Option<Value> {
         self.last_error_info.lock().unwrap().clone()
-    }
-    /// The request a member waiting on its lead sent it.
-    pub fn lead_suspended(&self) -> Option<Value> {
-        match self.control.lock().unwrap().status() {
-            SessionStatus::WaitingLead { lead } => Some(lead.clone()),
-            _ => None,
-        }
     }
     pub fn is_busy(&self) -> bool {
         self.control.lock().unwrap().is_busy()
@@ -565,9 +539,6 @@ impl AgentSession {
                     h.abort();
                 }
             }
-        }
-        if self.parent_session_id.is_none() {
-            crate::subagents::stop_subagents(&self.session_id(), cause).await;
         }
         self.transition(Transition::GoOffline);
         tracing::info!("agent_session_stopped session_id={}", self.session_id());
@@ -832,8 +803,8 @@ impl AgentSession {
         self.handle_stop_with(true).await
     }
 
-    /// Stop the turn because the server shuts down (a member, from
-    /// `stop_all_members`): as [`Self::handle_stop`], with the shutdown token.
+    /// Stop the turn because the server shuts down: as [`Self::handle_stop`],
+    /// with the shutdown token.
     pub async fn handle_stop_for_shutdown(&self) -> bool {
         self.shutdown.set();
         self.handle_stop_with(false).await
@@ -847,7 +818,7 @@ impl AgentSession {
             // No turn runs, but a background command the session waits for
             // would start one when it ends: Stop ends it, and pauses the
             // goal that waited for it.
-            if self.parent_session_id.is_some() || crate::background_commands::stop_waited(&sid).await == 0 {
+            if crate::background_commands::stop_waited(&sid).await == 0 {
                 return false;
             }
             if !keep_goal {
@@ -857,19 +828,18 @@ impl AgentSession {
         }
         self.cancel.set();
         self.hard_cancel.set();
-        if self.parent_session_id.is_none() {
-            Box::pin(crate::subagents::stop_all_subagents(&sid)).await;
-            // Their results would start the turn the user just stopped.
-            // Commands the session does not wait for (servers) keep running.
-            crate::background_commands::stop_waited(&sid).await;
-            if keep_goal {
-                self.drop_goal_reminders_on_stop(&sid).await;
-            } else {
-                self.pause_goal_on_stop(&sid).await;
-            }
+        // Whoever this session handed work to stops too, down the tree.
+        Box::pin(crate::delegation::stop_all(&self.pool, &sid)).await;
+        // Their results would start the turn the user just stopped.
+        // Commands the session does not wait for (servers) keep running.
+        crate::background_commands::stop_waited(&sid).await;
+        if keep_goal {
+            self.drop_goal_reminders_on_stop(&sid).await;
+        } else {
+            self.pause_goal_on_stop(&sid).await;
         }
         self.dismiss_pending_question("dismissed", None).await;
-        // A stopped member no longer waits on its lead: Stop leaves it idle.
+        // Stop leaves the session idle, whatever it waited for.
         self.try_transition(Transition::RequestStop);
         self.emit("agent_status", Some("idle"), None);
         true
@@ -917,7 +887,7 @@ impl AgentSession {
             return Err(SessionError::precondition(format!("Cannot {verb} while agent is busy.")));
         }
         if self.parent_session_id.is_none() {
-            crate::subagents::stop_all_subagents(session_id).await;
+            crate::delegation::stop_all(&self.pool, session_id).await;
         }
         let _g = self.command_lock.lock().await;
         let shift = op(self.pool.clone(), session_id.to_string()).await?;

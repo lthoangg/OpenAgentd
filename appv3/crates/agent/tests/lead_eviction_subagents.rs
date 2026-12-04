@@ -1,24 +1,28 @@
-//! Idle eviction must not stop a lead whose subagents are still working.
+//! Idle eviction must not stop a session's delegates, and the report of one
+//! still reaches an evicted sender.
 //!
-//! A lead's turn ends right after it delegates, so the lead sits `idle`
-//! while its members run. Eviction once looked only at the lead's own state:
-//! 30 minutes into a long member job, any lookup evicted the lead, and
-//! stopping it cancelled every member. A cancelled member skips its report,
-//! so the lead never heard back. The manager is process-wide, so this file
+//! A sender's turn ends right after it delegates, so it sits `idle` while
+//! its delegates run. Eviction once stopped the sender's members with it, and
+//! a cancelled member skips its report, so the sender never heard back. A
+//! delegate is now a session of its own and what it owes is a database row:
+//! the sender may leave memory, and the report loads it again from its row. The manager is process-wide, so this file
 //! is its own test binary.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::UserMessage;
-use appv3_agent::{manager, subagents};
+use appv3_agent::tools::team::TeamTool;
+use appv3_agent::{delegation, manager};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_tools::denied::DeniedPaths;
+use appv3_tools::{Tool, ToolContext};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use common::wait_until;
+use common::{wait_until, wait_until_async};
 
 fn setup_roots(root: &Path) {
     for (k, d) in [
@@ -47,14 +51,14 @@ fn setup_roots(root: &Path) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_lead_with_a_working_subagent_is_not_evicted() {
+async fn an_evicted_lead_still_hears_from_its_working_delegate() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     setup_roots(root);
     let release = root.join("release");
     let build = common::wait_for_file(&release, "built");
     let args = serde_json::json!({ "command": build }).to_string();
-    // Lead turn, member tool call, member report, then the lead's turn on that report.
+    // Lead turn, delegate tool call, delegate report, then the lead's turn on that report.
     let mock = Arc::new(MockProvider::new(vec![
         MockProvider::text("delegated"),
         MockProvider::tool_call("call_1", "shell", &args),
@@ -77,33 +81,51 @@ async fn a_lead_with_a_working_subagent_is_not_evicted() {
     lead.handle_user_message(UserMessage { content: "build it".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("lead turn finishes");
 
-    subagents::spawn_subagent(&sid, "worker", "run the build", &ws, &pool, &factory).await.expect("member spawned");
-    // The member's first model call asked for the build, which now blocks.
-    wait_until("the member's build to start", || mock.calls.lock().unwrap().len() >= 2).await;
+    let ctx = ToolContext {
+        session_id: Some(sid.clone()),
+        agent_name: "code".into(),
+        tool_call_id: "c1".into(),
+        denied: Arc::new(DeniedPaths::new(&dir, Some(sid.clone()))),
+        workspace: Some(ws.clone()),
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"profile": "worker", "message": "run the build"})).await.expect("delegated");
+    // The delegate's first model call asked for the build, which now blocks.
+    wait_until("the delegate's build to start", || mock.calls.lock().unwrap().len() >= 2).await;
     assert_eq!(lead.state(), "idle");
-    assert!(subagents::has_working_subagents(&sid));
+    assert!(delegation::has_waiting(&pool, &sid).await);
     // The active-sessions list (and the notch) keep the idle lead as busy.
-    assert!(subagents::has_pending_work(&sid, &pool).await);
-    assert!(subagents::sessions_with_pending_work(&pool).await.contains(&sid));
+    assert!(delegation::has_pending_work(&pool, &sid).await);
+    assert!(delegation::sessions_with_pending_work(&pool).await.contains(&sid));
 
-    // Idle for the full cutoff while the member is still building.
+    // Idle for the full cutoff while the delegate is still building. The idle
+    // lead leaves memory, but its delegate is its own session: evicting the
+    // lead must not stop it, and the link (in the database) still owes the
+    // lead its report.
     let cutoff = Duration::from_secs(manager::SESSION_IDLE_SECONDS);
     manager::evict_idle_sessions(Some(Instant::now() + cutoff)).await;
-    let live = manager::find_live_session(&ws, Some(&sid)).expect("a lead with a working subagent was evicted");
-    assert!(Arc::ptr_eq(&live, &lead), "the lead was replaced");
-    assert!(subagents::has_working_subagents(&sid), "eviction stopped the working member");
+    assert!(manager::find_live_session(&ws, Some(&sid)).is_none(), "an idle lead was kept");
+    assert!(delegation::has_waiting(&pool, &sid).await, "eviction stopped the working delegate");
+    assert!(delegation::sessions_with_pending_work(&pool).await.contains(&sid), "the active list lost a lead whose delegate still works");
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    let delegate = manager::find_live_session_serving_session(&appv3_db::codec::api_uuid(&link.session_id)).expect("the delegate was evicted");
+    assert!(delegate.is_busy(), "eviction cut off the delegate's turn");
+    drop(lead);
 
-    // The member finishes; its report runs the lead again.
+    // The delegate finishes; its report rebuilds the lead from its row and runs it again.
     std::fs::write(&release, "").unwrap();
     let report_read = || {
         mock.calls.lock().unwrap().iter().any(|(messages, _, _)| messages.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))))
     };
-    wait_until("the lead to read the member's report", report_read).await;
-    tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("lead turn on the report finishes");
-    assert!(!subagents::has_working_subagents(&sid));
-    assert!(!subagents::sessions_with_pending_work(&pool).await.contains(&sid));
+    wait_until("the lead to read the delegate's report", report_read).await;
+    let rebuilt = manager::find_live_session(&ws, Some(&sid)).expect("the report did not bring the lead back");
+    tokio::time::timeout(Duration::from_secs(20), rebuilt.wait_turn_finished()).await.expect("lead turn on the report finishes");
+    wait_until_async("the link to answer", async || !delegation::has_waiting(&pool, &sid).await).await;
+    assert!(!delegation::sessions_with_pending_work(&pool).await.contains(&sid));
 
-    // With no member working, an idle lead is evicted as before.
+    // With no delegate working, the idle lead is evicted again.
     manager::evict_idle_sessions(Some(Instant::now() + cutoff)).await;
     assert!(manager::find_live_session(&ws, Some(&sid)).is_none(), "an idle lead was kept");
 }

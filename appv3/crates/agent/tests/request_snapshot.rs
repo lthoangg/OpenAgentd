@@ -10,7 +10,7 @@
 
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::tools::team::DelegateTool;
+use appv3_agent::tools::team::TeamTool;
 use appv3_agent::{manager, store};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
@@ -103,7 +103,7 @@ async fn member_request() -> Value {
     let sid = id.to_string();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
     manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let delegate = DelegateTool { lead_session_id: sid.clone(), pool: pool.clone(), provider_factory: factory.clone() };
+    let delegate = TeamTool::new(sid.clone(), pool.clone());
     let ctx = ToolContext {
         session_id: Some(sid.clone()),
         agent_name: "code".into(),
@@ -114,7 +114,7 @@ async fn member_request() -> Value {
         metadata: Default::default(),
         messages: None,
     };
-    delegate.run(&ctx, json!({"profile": "explorer", "task": "map the code"})).await.expect("delegated");
+    delegate.run(&ctx, json!({"profile": "explorer", "message": "map the code"})).await.expect("delegated");
     let deadline = Instant::now() + Duration::from_secs(20);
     while member_mock.calls.lock().unwrap().is_empty() {
         assert!(Instant::now() < deadline, "the member never called the model");

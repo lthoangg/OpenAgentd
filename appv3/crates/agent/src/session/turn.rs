@@ -153,10 +153,9 @@ impl AgentSession {
         // still running (and is read below) or finds it paused (and resumes it).
         let _gate = self.question_gate.lock().await;
         let suspension = self.turn_suspension.lock().unwrap().clone();
-        let (mut qs, ls): (Option<Value>, Option<Value>) = match suspension {
-            Suspension::Question(q) => (Some(q), None),
-            Suspension::Lead(l) => (None, Some(l)),
-            Suspension::None => (None, None),
+        let mut qs: Option<Value> = match suspension {
+            Suspension::Question(q) => Some(q),
+            Suspension::None => None,
         };
         // The question opened before the reply's other tool calls finished,
         // so it may be closed already: answered (the turn continues with the
@@ -174,7 +173,7 @@ impl AgentSession {
                 }
             }
         }
-        let exit = TurnExit::decide(status == SessionStatus::Error, qs, ls);
+        let exit = TurnExit::decide(status == SessionStatus::Error, qs);
         // A turn that continues with an early answer is accounted like one
         // that paused and resumed.
         let continues = matches!(exit, TurnExit::Ready) && answered_question.is_some() && !self.cancel.is_set();
@@ -211,13 +210,6 @@ impl AgentSession {
                 e.insert("question_id".into(), json!(crate::pystr::py_str(&q["question_id"])));
                 self.emit("agent_status", Some("waiting_input"), Some(e));
             }
-            TurnExit::Lead(data) => {
-                self.transition(Transition::WaitForLead(data.clone()));
-                self.emit("agent_status", Some("waiting_lead"), data.as_object().cloned());
-                if let Some(lead) = &self.parent_session_id {
-                    crate::subagents::report::on_subagent_question_asked(lead, &sid, data, &self.pool).await;
-                }
-            }
             TurnExit::Ready => {
                 if continues {
                     // The answer's own resume call may still be on its way.
@@ -226,11 +218,8 @@ impl AgentSession {
                     self.spawn_turn(TurnOptions { question_resume: true, ..Default::default() });
                     activated = true;
                 } else if exit.may_activate_queue(self.cancel.is_set(), !sid.is_empty()) {
-                    let reported = self.report_before_follow_up(&sid).await;
+                    self.answer_before_queued(&sid).await;
                     activated = self.activate_queued_user_messages(&sid).await;
-                    if reported && !activated {
-                        self.reported_to_lead.store(true, std::sync::atomic::Ordering::SeqCst);
-                    }
                 }
                 if !activated {
                     self.transition(Transition::Finish);
@@ -331,35 +320,37 @@ impl AgentSession {
             Arc::new(RuntimeProtocolHook { lead: is_lead }),
             Arc::new(MemoryContextHook { content: memory, lead: is_lead }),
         ];
-        if is_lead {
-            let me = self.me.clone();
-            let agent_for_switch = agent.clone();
-            let resolve: crate::hooks::basic::ResolveModel = Arc::new(move |model, thinking, credential| {
-                let me = me.upgrade().ok_or_else(|| "session gone".to_string())?;
-                let rp = me.resolve_runtime_provider(&agent_for_switch, model, thinking, credential).map_err(|e| e.to_string())?;
-                Ok(crate::hooks::ModelSwitch { provider: rp.provider(&agent_for_switch), model_id: rp.effective_model, thinking_level: rp.thinking_level })
-            });
-            hooks.push(Arc::new(QueuedInjectionHook {
-                session_id: sid.clone(),
-                agent_name: name.clone(),
-                pool: self.pool.clone(),
-                support_interrupt: provider_for_hooks.support_interrupt(),
-                switch: Some(crate::hooks::basic::SteerSwitch {
-                    resolve,
-                    current: std::sync::Mutex::new(crate::hooks::basic::RunChoice {
-                        model: runtime_model.clone().filter(|m| !m.is_empty()),
-                        thinking_level: runtime_thinking.clone().filter(|t| !t.is_empty()),
-                        credential: credential.clone(),
-                    }),
+        // Every session reads a steered message before its next step: the
+        // user's, or its sender's follow-up to a delegated session.
+        let me = self.me.clone();
+        let agent_for_switch = agent.clone();
+        let resolve: crate::hooks::basic::ResolveModel = Arc::new(move |model, thinking, credential| {
+            let me = me.upgrade().ok_or_else(|| "session gone".to_string())?;
+            let rp = me.resolve_runtime_provider(&agent_for_switch, model, thinking, credential).map_err(|e| e.to_string())?;
+            Ok(crate::hooks::ModelSwitch { provider: rp.provider(&agent_for_switch), model_id: rp.effective_model, thinking_level: rp.thinking_level })
+        });
+        hooks.push(Arc::new(QueuedInjectionHook {
+            session_id: sid.clone(),
+            agent_name: name.clone(),
+            pool: self.pool.clone(),
+            support_interrupt: provider_for_hooks.support_interrupt(),
+            switch: Some(crate::hooks::basic::SteerSwitch {
+                resolve,
+                current: std::sync::Mutex::new(crate::hooks::basic::RunChoice {
+                    model: runtime_model.clone().filter(|m| !m.is_empty()),
+                    thinking_level: runtime_thinking.clone().filter(|t| !t.is_empty()),
+                    credential: credential.clone(),
                 }),
-            }));
+            }),
+        }));
+        if is_lead {
             if let Some(t) = build_title_generation_hook(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
                 hooks.push(Arc::new(t));
             }
             // Outside the result offload, so a long result keeps the note in view.
             hooks.push(Arc::new(crate::hooks::reading::DelegateReadingHook::default()));
-        } else if let Some(lead) = &self.parent_session_id {
-            hooks.push(Arc::new(crate::subagents::stall::MemberStallHook::new(lead, &name, self.pool.clone())));
+        } else {
+            hooks.push(Arc::new(crate::delegation::stall::StallHook::new(&sid, self.pool.clone())));
         }
         hooks.push(Arc::new(WorkspaceInstructionsHook::new(Some(&workspace), agent_mode == "coding")));
         if let Some(g) = &goal {
@@ -453,8 +444,7 @@ impl AgentSession {
                     Some(Value::Object(q)) => Some(json!({"question_id": q.get("question_id"), "session_id": q.get("session_id")})),
                     _ => None,
                 };
-                let lead = out.metadata.get("lead_suspended").filter(|l| l.is_object()).cloned();
-                self.turn_suspension.lock().unwrap().record(question, lead);
+                self.turn_suspension.lock().unwrap().record(question);
             }
             Err(AgentError::Cancelled) => {}
             Err(e) => return Err(e),
@@ -466,17 +456,24 @@ impl AgentSession {
         }
         Ok(())
     }
-    /// A member whose lead queued a follow-up while it worked reports this
-    /// turn's answer before the follow-up's turn starts. That turn starts in
-    /// place of this one's close, which is where a member reports, so the
-    /// lead used to get only the reply to its follow-up. True when it reported.
-    async fn report_before_follow_up(&self, session_id: &str) -> bool {
-        let Some(lead) = &self.parent_session_id else { return false };
-        if !db::has_queued_user_messages(&self.pool, session_id).await.unwrap_or(false) {
+    /// A turn that ends with messages queued goes straight on to them, with
+    /// no close: the links it works for are moved here first, so this
+    /// turn's answer reaches a sender whose follow-up waits in the queue
+    /// (`AfterTurn::Queued`) instead of only the follow-up's.
+    async fn answer_before_queued(&self, session_id: &str) {
+        if !self.stopped_for_shutdown() && db::has_queued_user_messages(&self.pool, session_id).await.unwrap_or(false) {
+            crate::workspace_messages::on_turn_closed(&self.pool, session_id, "completed", self.cancel.is_set(), None).await;
+        }
+    }
+
+    /// Move the links this session works for by the turn that ended. A turn
+    /// the server's shutdown stopped moves nothing: the restart continues it
+    /// (`restart_resume`), and its answer then goes out as usual.
+    async fn close_links(&self, session_id: &str, status: &str, last_error: Option<&str>) -> bool {
+        if self.stopped_for_shutdown() {
             return false;
         }
-        crate::subagents::report::on_subagent_turn_completed(lead, session_id, "completed", &self.workspace(), &self.name(), &self.pool, self.cancel.is_set(), None).await;
-        true
+        crate::workspace_messages::on_turn_closed(&self.pool, session_id, status, self.cancel.is_set(), last_error).await
     }
 
     /// `idle_compaction` marks a background compaction turn on the event, so
@@ -493,7 +490,7 @@ impl AgentSession {
                 // Requests from other workspaces get their answer first; a
                 // final answer wakes the sender, whose turn notifies instead.
                 let last_error = self.last_error();
-                let replied = crate::workspace_messages::on_turn_closed(&self.pool, session_id, status, self.cancel.is_set(), last_error.as_deref()).await;
+                let replied = self.close_links(session_id, status, last_error.as_deref()).await;
                 let label = if notify && !replied && !quiet { self.notification_status(session_id, status).await } else { None };
                 // A goal's last turn says what became of the goal instead of "Done".
                 let goal = match (label, goal_id) {
@@ -509,21 +506,12 @@ impl AgentSession {
                     broadcaster::publish("desktop_notification", payload);
                 }
             }
-            Some(lead) => {
+            // A delegated session answers its sender through its link.
+            Some(_) => {
                 // An idle compaction is housekeeping, not an answer to report.
-                if !self.reported_to_lead.swap(false, std::sync::atomic::Ordering::SeqCst) && !idle_compaction {
-                    let error = if status == "error" { self.last_error_info() } else { None };
-                    crate::subagents::report::on_subagent_turn_completed(
-                        lead,
-                        session_id,
-                        status,
-                        &self.workspace(),
-                        &self.name(),
-                        &self.pool,
-                        self.cancel.is_set(),
-                        error.as_ref(),
-                    )
-                    .await;
+                if !idle_compaction {
+                    let last_error = self.last_error();
+                    self.close_links(session_id, status, last_error.as_deref()).await;
                 }
             }
         }
@@ -568,7 +556,7 @@ impl AgentSession {
             return None;
         }
         match status {
-            "completed" if crate::subagents::has_pending_work(session_id, &self.pool).await => None,
+            "completed" if crate::delegation::has_pending_work(&self.pool, session_id).await => None,
             "completed" => Some("Done"),
             "error" => Some("Failed"),
             _ => None,

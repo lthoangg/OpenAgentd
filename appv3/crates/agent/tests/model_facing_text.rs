@@ -219,7 +219,11 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// explorers were handed `git show` with no shell, 23% of what a lead read
 /// while an explorer ran that explorer read too, and 70% of worktree
 /// sessions began with an install or a cold build.
-const LEAD_ALWAYS_ON_CHARS: usize = 46_319;
+/// Lowered by 1,219 to the measured size when `workspace` and `team` merged
+/// into one `team` tool: the `workspace` definition and its `delivery` and
+/// `mode` arguments are gone, the shared parts are stated once, and the
+/// Delegating rule names `team(worktree=…)` for a worktree.
+const LEAD_ALWAYS_ON_CHARS: usize = 45_100;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
@@ -276,9 +280,9 @@ async fn shell_and_team_text_steer_away_from_common_waste() {
     assert!(script.contains("shell with background=true and wait=true"), "{script}");
     let schedule = describe("schedule").expect("a lead gets schedule");
     assert!(schedule.contains("To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true"), "{schedule}");
-    let team = describe("team").unwrap_or_else(appv3_agent::tools::team::delegate_description);
+    let team = describe("team").unwrap_or_else(appv3_agent::tools::team::description);
     assert!(
-        team.contains("To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief"),
+        team.contains("To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message"),
         "{team}"
     );
 }
@@ -290,19 +294,17 @@ async fn shell_and_team_text_steer_away_from_common_waste() {
 /// reading (nothing said what to do meanwhile), and most worktree sessions
 /// began with an install or a cold build nobody had told the lead about.
 #[test]
-fn team_and_workspace_text_say_what_parallel_work_shares() {
+fn team_text_says_what_parallel_work_shares() {
     root();
-    let team = appv3_agent::tools::team::delegate_description();
+    let team = appv3_agent::tools::team::description();
     assert!(team.contains("- profile='explorer' (glob, grep, read): "), "{team}");
     assert!(team.contains("- profile='researcher' (glob, grep, read, web_fetch, web_search): "), "{team}");
-    assert!(team.contains("works in the background, in this checkout"), "{team}");
-    assert!(team.contains("so do not poll: do work it is not doing, or end your turn"), "{team}");
-    assert!(team.contains("Subagents that edit share your files: give each its own, and tell it what the others are changing."), "{team}");
-    assert!(team.contains("it keeps its context"), "{team}");
-
-    let defined: Value = serde_json::from_str(TOOL_DEFINITIONS).unwrap();
-    let workspace = defined.pointer("/workspace/function/description").and_then(Value::as_str).unwrap();
-    assert!(workspace.contains("from the last commit, without your uncommitted changes, installed dependencies or build output"), "{workspace}");
+    assert!(team.starts_with("Hand work to another agent that runs in the background"), "{team}");
+    assert!(team.contains("in this checkout unless workspace names another workspace or worktree a checkout of this repo"), "{team}");
+    assert!(team.contains("so do not poll: do other work or end your turn"), "{team}");
+    assert!(team.contains("Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing."), "{team}");
+    assert!(team.contains("which keeps its context"), "{team}");
+    assert!(team.contains("from the last commit, without uncommitted changes, installed dependencies or build output"), "{team}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -326,6 +328,8 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
         ("send_to_lead", "never registered; members answer in their final reply"),
         ("`lsp`", "the lsp tool is not registered"),
         ("skill-installer", "removed skill"),
+        ("ask_lead", "removed tool; a delegate asks by ending its turn with a question, which is its report"),
+        ("workspace(", "removed tool; its actions are `team` calls"),
         ("edit/patch", "there is no edit tool"),
         ("then read the file back", "patch reports failures; re-reading wastes a call"),
         ("`SKILL.md` back", "patch reports failures; re-reading wastes a call"),

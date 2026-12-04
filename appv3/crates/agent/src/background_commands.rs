@@ -7,7 +7,7 @@
 //! wait for (a server) never starts a turn: a running turn reads the report
 //! before its next step, an idle session at the start of its next turn.
 
-use crate::subagents::report::deliver_agent_message;
+use crate::delegation::report::deliver_agent_message;
 use appv3_db::{self as db, DbPool};
 use appv3_tools::jobs::{self, End, Ended, Event, Job};
 use serde_json::{json, Map, Value};

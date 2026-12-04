@@ -4,10 +4,9 @@
 //! The state is two things that move together: the display status the API
 //! and `agent_status` report, and whether a turn task owns the session.
 //! They stay separate on purpose: Stop shows idle before the task has
-//! drained, a suspended question keeps the session busy after its task
-//! ends, and a member waiting on its lead does not. What a session waits on
-//! (the question, the lead's request) lives inside that status, so it
-//! cannot outlive it.
+//! drained, and a suspended question keeps the session busy after its task
+//! ends. What a session waits on (the question) lives inside that status,
+//! so it cannot outlive it.
 //!
 //! [`Control::TRANSITIONS`] is the table, recorded from the moves the test
 //! suites make and checked against [`Control::step`] by `check_table`.
@@ -26,10 +25,6 @@ pub(super) enum SessionStatus {
     WaitingInput {
         question: Value,
     },
-    /// A member suspended on `ask_lead`: the request it sent its lead.
-    WaitingLead {
-        lead: Value,
-    },
     Error,
     Offline,
 }
@@ -37,15 +32,13 @@ pub(super) enum SessionStatus {
 impl SessionStatus {
     /// Every status, in `data/session_states.json` order.
     #[cfg(test)]
-    pub(super) const ALL: [Self; 6] =
-        [Self::Idle, Self::Working, Self::WaitingInput { question: Value::Null }, Self::WaitingLead { lead: Value::Null }, Self::Error, Self::Offline];
+    pub(super) const ALL: [Self; 5] = [Self::Idle, Self::Working, Self::WaitingInput { question: Value::Null }, Self::Error, Self::Offline];
 
     pub(super) fn as_str(&self) -> &'static str {
         match self {
             Self::Idle => "idle",
             Self::Working => "working",
             Self::WaitingInput { .. } => "waiting_input",
-            Self::WaitingLead { .. } => "waiting_lead",
             Self::Error => "error",
             Self::Offline => "offline",
         }
@@ -58,8 +51,8 @@ pub(super) enum Transition {
     /// A caller outside any turn starts one (a message, compact, continue,
     /// idle compaction). Refused while the session is busy.
     Begin,
-    /// The answer to what the session waits on (its question, or the lead's
-    /// reply to a member) starts its turn again. Also from a free idle
+    /// The answer to what the session waits on (its question) starts its
+    /// turn again. Also from a free idle
     /// session: a stored question answered after a restart.
     Resume,
     /// Queued messages start a turn: from a free session, or handed off by
@@ -69,7 +62,6 @@ pub(super) enum Transition {
     TurnStarted,
     RequestStop,
     WaitForQuestion(Value),
-    WaitForLead(Value),
     FailTurn,
     /// The turn ended with nothing to wait on.
     Finish,
@@ -95,12 +87,6 @@ pub(super) struct ControlState {
 }
 
 impl ControlState {
-    /// A state reached without its moves (tests only: `AgentSession::set_state`).
-    #[cfg(test)]
-    pub(super) fn forced(status: SessionStatus, owned: bool) -> Self {
-        Self { status, owned }
-    }
-
     pub(super) fn status(&self) -> &SessionStatus {
         &self.status
     }
@@ -127,30 +113,23 @@ impl Machine for Control {
     const TRANSITIONS: &'static [(&'static str, &'static str, &'static str)] = &[
         ("idle+released", "begin", "working+owned"),
         ("error+released", "begin", "working+owned"),
-        ("waiting_lead+released", "begin", "working+owned"),
         ("waiting_input+released", "resume", "working+owned"),
-        ("waiting_lead+released", "resume", "working+owned"),
         // A stored question answered after a restart: the fresh session is idle.
         ("idle+released", "resume", "working+owned"),
         ("error+released", "resume", "working+owned"),
         ("idle+released", "claim", "idle+owned"),
         ("error+released", "claim", "error+owned"),
-        ("waiting_lead+released", "claim", "waiting_lead+owned"),
         ("idle+owned", "claim", "idle+owned"),
         ("working+owned", "claim", "working+owned"),
         ("idle+owned", "turn_started", "working+owned"),
         ("working+owned", "turn_started", "working+owned"),
         ("error+owned", "turn_started", "working+owned"),
-        ("waiting_lead+owned", "turn_started", "working+owned"),
         ("working+owned", "request_stop", "idle+owned"),
         ("idle+owned", "request_stop", "idle+owned"),
         ("error+owned", "request_stop", "idle+owned"),
         ("waiting_input+owned", "request_stop", "idle+owned"),
         ("waiting_input+released", "request_stop", "idle+released"),
-        ("waiting_lead+owned", "request_stop", "idle+owned"),
-        ("waiting_lead+released", "request_stop", "idle+released"),
         ("working+owned", "wait_for_question", "waiting_input+owned"),
-        ("working+owned", "wait_for_lead", "waiting_lead+owned"),
         ("working+owned", "fail_turn", "error+owned"),
         ("idle+owned", "fail_turn", "error+owned"),
         ("working+owned", "finish", "idle+owned"),
@@ -161,20 +140,16 @@ impl Machine for Control {
         ("idle+owned", "release_turn", "idle+released"),
         ("error+owned", "release_turn", "error+released"),
         ("waiting_input+owned", "release_turn", "waiting_input+released"),
-        ("waiting_lead+owned", "release_turn", "waiting_lead+released"),
         // Cleanup runs again on a session already released: nothing to do.
         ("idle+released", "release_turn", "idle+released"),
         ("error+released", "release_turn", "error+released"),
         ("waiting_input+released", "release_turn", "waiting_input+released"),
-        ("waiting_lead+released", "release_turn", "waiting_lead+released"),
         ("idle+released", "go_offline", "offline+released"),
         ("idle+owned", "go_offline", "offline+released"),
         ("working+released", "go_offline", "offline+released"),
         ("working+owned", "go_offline", "offline+released"),
         ("waiting_input+released", "go_offline", "offline+released"),
         ("waiting_input+owned", "go_offline", "offline+released"),
-        ("waiting_lead+released", "go_offline", "offline+released"),
-        ("waiting_lead+owned", "go_offline", "offline+released"),
         ("error+released", "go_offline", "offline+released"),
         ("error+owned", "go_offline", "offline+released"),
         ("offline+released", "go_offline", "offline+released"),
@@ -192,8 +167,6 @@ impl Machine for Control {
             (S::Working, true) => "working+owned",
             (S::WaitingInput { .. }, false) => "waiting_input+released",
             (S::WaitingInput { .. }, true) => "waiting_input+owned",
-            (S::WaitingLead { .. }, false) => "waiting_lead+released",
-            (S::WaitingLead { .. }, true) => "waiting_lead+owned",
             (S::Error, false) => "error+released",
             (S::Error, true) => "error+owned",
             (S::Offline, false) => "offline+released",
@@ -209,7 +182,6 @@ impl Machine for Control {
             Transition::TurnStarted => "turn_started",
             Transition::RequestStop => "request_stop",
             Transition::WaitForQuestion(_) => "wait_for_question",
-            Transition::WaitForLead(_) => "wait_for_lead",
             Transition::FailTurn => "fail_turn",
             Transition::Finish => "finish",
             Transition::DismissQuestion => "dismiss_question",
@@ -223,19 +195,19 @@ impl Machine for Control {
         use SessionStatus as S;
         let to = |status: SessionStatus, owned: bool| Some(ControlState { status, owned });
         match (e, &s.status, s.owned) {
-            (Transition::Begin, S::Idle | S::Error | S::WaitingLead { .. }, false) => to(S::Working, true),
-            (Transition::Resume, S::WaitingInput { .. } | S::WaitingLead { .. } | S::Idle | S::Error, false) => to(S::Working, true),
-            (Transition::Claim, S::Idle | S::Error | S::WaitingLead { .. }, false) | (Transition::Claim, S::Idle | S::Working, true) => to(s.status.clone(), true),
-            (Transition::TurnStarted, S::Idle | S::Working | S::Error | S::WaitingLead { .. }, true) => to(S::Working, true),
-            (Transition::RequestStop, S::Working | S::Idle | S::Error | S::WaitingInput { .. } | S::WaitingLead { .. }, true)
-            | (Transition::RequestStop, S::WaitingInput { .. } | S::WaitingLead { .. }, false) => to(S::Idle, s.owned),
+            (Transition::Begin, S::Idle | S::Error, false) => to(S::Working, true),
+            (Transition::Resume, S::WaitingInput { .. } | S::Idle | S::Error, false) => to(S::Working, true),
+            (Transition::Claim, S::Idle | S::Error, false) | (Transition::Claim, S::Idle | S::Working, true) => to(s.status.clone(), true),
+            (Transition::TurnStarted, S::Idle | S::Working | S::Error, true) => to(S::Working, true),
+            (Transition::RequestStop, S::Working | S::Idle | S::Error | S::WaitingInput { .. }, true) | (Transition::RequestStop, S::WaitingInput { .. }, false) => {
+                to(S::Idle, s.owned)
+            }
             (Transition::WaitForQuestion(q), S::Working, true) => to(S::WaitingInput { question: q.clone() }, true),
-            (Transition::WaitForLead(l), S::Working, true) => to(S::WaitingLead { lead: l.clone() }, true),
             (Transition::FailTurn, S::Working | S::Idle, true) => to(S::Error, true),
             (Transition::Finish, S::Working | S::Idle, true) => to(S::Idle, true),
             (Transition::DismissQuestion, S::WaitingInput { .. }, owned) => to(S::Idle, owned),
             (Transition::Abandon, S::Working, true) => to(S::Idle, false),
-            (Transition::ReleaseTurn, S::Idle | S::Error | S::WaitingInput { .. } | S::WaitingLead { .. }, _) => to(s.status.clone(), false),
+            (Transition::ReleaseTurn, S::Idle | S::Error | S::WaitingInput { .. }, _) => to(s.status.clone(), false),
             (Transition::GoOffline, _, _) => to(S::Offline, false),
             _ => None,
         }
@@ -248,22 +220,20 @@ impl Machine for Control {
 pub(super) enum TurnExit<T> {
     Failed,
     Question(T),
-    Lead(T),
     Ready,
 }
 
 impl<T> TurnExit<T> {
-    pub(super) fn decide(failed: bool, question: Option<T>, lead: Option<T>) -> Self {
-        match (failed, question, lead) {
-            (true, _, _) => Self::Failed,
-            (false, Some(question), _) => Self::Question(question),
-            (false, None, Some(lead)) => Self::Lead(lead),
-            (false, None, None) => Self::Ready,
+    pub(super) fn decide(failed: bool, question: Option<T>) -> Self {
+        match (failed, question) {
+            (true, _) => Self::Failed,
+            (false, Some(question)) => Self::Question(question),
+            (false, None) => Self::Ready,
         }
     }
 
     pub(super) fn is_suspended(&self) -> bool {
-        matches!(self, Self::Question(_) | Self::Lead(_))
+        matches!(self, Self::Question(_))
     }
 
     pub(super) fn may_activate_queue(&self, cancelled: bool, has_session: bool) -> bool {
@@ -321,7 +291,6 @@ mod tests {
             T::TurnStarted,
             T::RequestStop,
             T::WaitForQuestion(json!({"question_id": "q"})),
-            T::WaitForLead(json!({"tool_call_id": "c"})),
             T::FailTurn,
             T::Finish,
             T::DismissQuestion,
@@ -340,12 +309,7 @@ mod tests {
         // `ALL` is every variant: a new one must be added there (and to the contract).
         for status in SessionStatus::ALL {
             match status {
-                SessionStatus::Idle
-                | SessionStatus::Working
-                | SessionStatus::WaitingInput { .. }
-                | SessionStatus::WaitingLead { .. }
-                | SessionStatus::Error
-                | SessionStatus::Offline => {}
+                SessionStatus::Idle | SessionStatus::Working | SessionStatus::WaitingInput { .. } | SessionStatus::Error | SessionStatus::Offline => {}
             }
         }
     }
@@ -385,8 +349,9 @@ mod tests {
     #[test]
     fn what_the_session_waits_on_lives_in_its_status() {
         let mut s = state(SessionStatus::Working, true);
-        apply::<Control>(&mut s, &Transition::WaitForLead(json!({"tool_call_id": "c1"}))).unwrap();
-        assert_eq!(s.status(), &SessionStatus::WaitingLead { lead: json!({"tool_call_id": "c1"}) });
+        apply::<Control>(&mut s, &Transition::WaitForQuestion(json!({"question_id": "q1"}))).unwrap();
+        assert_eq!(s.status(), &SessionStatus::WaitingInput { question: json!({"question_id": "q1"}) });
+        apply::<Control>(&mut s, &Transition::DismissQuestion).unwrap();
         apply::<Control>(&mut s, &Transition::ReleaseTurn).unwrap();
         apply::<Control>(&mut s, &Transition::Begin).unwrap();
         assert_eq!(s.status(), &SessionStatus::Working, "a new turn leaves nothing to wait on");
@@ -424,26 +389,22 @@ mod tests {
     }
 
     #[test]
-    fn finalization_prioritizes_failure_then_question_then_lead() {
+    fn finalization_prioritizes_failure_then_question() {
         for failed in [false, true] {
             for question in [false, true] {
-                for lead in [false, true] {
-                    let exit = TurnExit::decide(failed, question.then_some(()), lead.then_some(()));
-                    let expected = if failed {
-                        TurnExit::Failed
-                    } else if question {
-                        TurnExit::Question(())
-                    } else if lead {
-                        TurnExit::Lead(())
-                    } else {
-                        TurnExit::Ready
-                    };
-                    assert_eq!(exit, expected);
-                    assert_eq!(exit.is_suspended(), !failed && (question || lead));
-                    for cancelled in [false, true] {
-                        for has_session in [false, true] {
-                            assert_eq!(exit.may_activate_queue(cancelled, has_session), !failed && !question && !lead && !cancelled && has_session);
-                        }
+                let exit = TurnExit::decide(failed, question.then_some(()));
+                let expected = if failed {
+                    TurnExit::Failed
+                } else if question {
+                    TurnExit::Question(())
+                } else {
+                    TurnExit::Ready
+                };
+                assert_eq!(exit, expected);
+                assert_eq!(exit.is_suspended(), !failed && question);
+                for cancelled in [false, true] {
+                    for has_session in [false, true] {
+                        assert_eq!(exit.may_activate_queue(cancelled, has_session), !failed && !question && !cancelled && has_session);
                     }
                 }
             }

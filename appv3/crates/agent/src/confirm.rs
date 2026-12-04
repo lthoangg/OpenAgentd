@@ -64,7 +64,7 @@ pub fn opens(name: &str, arguments: &str) -> bool {
     let action = serde_json::from_str::<Value>(arguments).ok().and_then(|a| a.get("action").and_then(Value::as_str).map(|s| s.trim().to_string())).unwrap_or_default();
     match name {
         "mcp" => matches!(action.as_str(), "save" | "remove"),
-        "workspace" => action == "set_groups",
+        "team" => action == "set_groups",
         // Not a change to apply, but a card that pauses the turn the same way.
         crate::tools::secret::SECRET_TOOL => action == "request",
         _ => false,
@@ -220,7 +220,7 @@ mod tests {
         assert!(opens("mcp", r#"{"action": "remove"}"#));
         assert!(!opens("mcp", r#"{"action": "servers"}"#));
         assert!(!opens("mcp", r#"{"action": "call"}"#));
-        assert!(opens("workspace", r#"{"action": "set_groups"}"#));
+        assert!(opens("team", r#"{"action": "set_groups"}"#));
         assert!(!opens("workspace", r#"{"action": "list"}"#));
         assert!(!opens("workspace", "not json"));
         assert!(!opens("shell", r#"{"action": "save"}"#));

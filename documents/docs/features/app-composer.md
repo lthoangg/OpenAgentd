@@ -199,6 +199,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     message waits until the question is answered or dismissed.
   - A steer sent with another model or thinking level switches the running
     turn to it from the step that reads the steer `[v3.48.0]`.
+  - Gemini models (`googlegenai`, `vertexai`, and OpenCode's Gemini models)
+    steer the same way: before, a steer waited for the turn to end, Stop
+    let the current reply finish, and compaction waited for the next
+    message `[v3.67.0]`.
   - Stop, or a turn that fails, returns what the agent has not read yet to
     the composer: unread steers, then held messages `[v3.4.0]`. A steer the
     agent read first stays in the transcript. A steer with files sent from

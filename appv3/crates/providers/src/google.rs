@@ -359,9 +359,6 @@ impl LlmProvider for GoogleGenAiProvider {
     fn provider_name(&self) -> Option<&str> {
         self.provider_name.as_deref()
     }
-    fn support_interrupt(&self) -> bool {
-        false
-    }
     fn base_kwargs(&self) -> &Kwargs {
         &self.base_kwargs
     }
@@ -499,6 +496,38 @@ mod tests {
         assert_eq!(g.url("x"), "https://aiplatform.googleapis.com/v1/projects/p1/locations/global/publishers/google/models/gemini-3:x");
         let r = GoogleGenAiProvider::vertex("k", "gemini-3", Some("p1"), "us-central1", Kwargs::new()).unwrap();
         assert_eq!(r.url("x"), "https://us-central1-aiplatform.googleapis.com/v1/projects/p1/locations/us-central1/publishers/google/models/gemini-3:x");
+    }
+
+    /// Current Gemini models accept a transcript edited mid-turn, so a steer
+    /// is read before the next step and Stop cuts the reply off.
+    #[test]
+    fn gemini_providers_can_be_steered() {
+        let g = GoogleGenAiProvider::new("k", "gemini-3.1-flash", API_BASE_URL, Kwargs::new()).unwrap();
+        assert!(g.support_interrupt());
+        let v = GoogleGenAiProvider::vertex("k", "gemini-3.1-flash", None, "global", Kwargs::new()).unwrap();
+        assert!(v.support_interrupt());
+    }
+
+    /// A steer read right after a tool result: turns still alternate, the
+    /// function call keeps its thought signature, and the steer is the last
+    /// user turn.
+    #[test]
+    fn steer_after_tool_result_keeps_alternation_and_signature() {
+        let mut tc = ToolCall::new("fc-1", "read", "{\"path\":\"a\"}");
+        tc.function.thought_signature = Some("sig-1".into());
+        let msgs = vec![
+            ChatMessage::user("start"),
+            ChatMessage::Assistant(AssistantMessage { tool_calls: Some(vec![tc]), ..Default::default() }),
+            ChatMessage::tool("fc-1", Some("read".into()), "file text"),
+            ChatMessage::user("also check b"),
+        ];
+        let (c, _) = convert_messages(&msgs);
+        let roles: Vec<&str> = c.iter().map(|x| x["role"].as_str().unwrap()).collect();
+        assert_eq!(roles, vec!["user", "model", "user", "model", "user"]);
+        assert_eq!(c[1]["parts"][0]["thoughtSignature"], "sig-1");
+        assert_eq!(c[1]["parts"][0]["functionCall"]["id"], "fc-1");
+        assert_eq!(c[2]["parts"][0]["functionResponse"]["id"], "fc-1");
+        assert_eq!(c[4]["parts"][0]["text"], "also check b");
     }
 
     #[test]

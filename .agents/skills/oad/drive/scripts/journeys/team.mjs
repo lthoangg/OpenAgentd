@@ -59,6 +59,31 @@ export default async function team({ page, expect, step, api, history, run, newS
     expect(sent.some((r) => r.includes("[Your workspace is now") && r.includes(`team-${run}`) && r.includes(`Fix it on a branch ${run}`))).toBe(true)
   })
 
+  await step("an agent's reply waits for the command it waits for", async () => {
+    // The copy starts a waited background command and ends its turn ("the
+    // tool finished"). That turn must not reply: the command's result starts
+    // its next turn, and that turn's answer is the one reply the lead gets.
+    const shell = JSON.stringify({ command: `sleep 4; echo built-${run}`, background: true, wait: true })
+    await send(`Build ${run} drive:team ${JSON.stringify({ message: `drive:shell ${shell}`, fork: false })}`)
+    const agent3 = async () => (await api("GET", `/agent/sessions/${lead}/team`)).team.find((m) => m.handle === "agent#3")
+    const copy = (await until("agent#3", agent3)).session_id
+    const repliesFrom = async () => (await history(lead)).messages.filter((m) => m.extra?.reply_from?.handle === "agent#3")
+    // The copy's first turn ends while its command still runs: no reply yet.
+    await until("the copy's first turn", async () => JSON.stringify((await history(copy)).messages).includes("the tool finished"))
+    await idle(copy)
+    expect(await repliesFrom()).toHaveLength(0)
+    expect((await agent3()).status).toBe("working")
+    // The command ends; the copy reads its result and that answer is the reply.
+    await until("the copy's reply", async () => (await repliesFrom()).length >= 1, 60_000)
+    await idle(lead)
+    await idle(copy)
+    const replies = await repliesFrom()
+    expect(replies).toHaveLength(1)
+    expect(replies[0].content).toContain("Background command 1 succeeded")
+    expect(replies[0].content).not.toContain("the tool finished")
+    if (!phone) await expect(page.getByText(`built-${run}`).last()).toBeVisible()
+  })
+
   await step("the lead answers a plain message after its delegations", async () => {
     await send(`Thanks ${run}`)
     await expect(page.getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()

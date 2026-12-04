@@ -13,6 +13,9 @@ as a message that starts the lead's next turn.
 - A fork on a new worktree replies to the lead. The model reads a hidden note
   naming its own checkout (its system prompt stays the lead's); the
   transcript never shows it.
+- An agent's reply waits for the background command it waits for: its turn
+  that starts `wait=true` work and ends sends nothing (the link stays
+  `working`); the turn the command's result starts sends the one reply.
 - The lead answers a plain message after its delegations.
 - The agent's session is nested under the lead in the sidebar (and only
   there), opens with a **Forked from <lead> · N messages** divider over its

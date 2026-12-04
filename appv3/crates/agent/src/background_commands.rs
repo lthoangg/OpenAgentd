@@ -11,7 +11,8 @@ use crate::delegation::report::deliver_agent_message;
 use appv3_db::{self as db, DbPool};
 use appv3_tools::jobs::{self, End, Ended, Event, Job, Progress};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Mutex, OnceLock};
 
 /// The sender of an end report (`extra.from_agent`).
 pub const SENDER: &str = "shell";
@@ -31,6 +32,37 @@ pub fn install() {
     jobs::set_event_handler(on_event);
 }
 
+/// End reports of waited commands not saved yet, by [`jobs::key`]: the
+/// command has left the registry, but the row whose turn reads its result
+/// is not queued yet, so the session still waits for it.
+fn in_flight() -> &'static Mutex<HashMap<String, usize>> {
+    static M: OnceLock<Mutex<HashMap<String, usize>>> = OnceLock::new();
+    M.get_or_init(Default::default)
+}
+
+/// Counts one report of `session_id` in flight until dropped.
+struct InFlight(String);
+
+impl InFlight {
+    fn new(session_id: &str) -> InFlight {
+        let key = jobs::key(session_id);
+        *in_flight().lock().unwrap().entry(key.clone()).or_default() += 1;
+        InFlight(key)
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        let mut m = in_flight().lock().unwrap();
+        if let Some(n) = m.get_mut(&self.0) {
+            *n -= 1;
+            if *n == 0 {
+                m.remove(&self.0);
+            }
+        }
+    }
+}
+
 /// The live session of `session_id` follows what it waits for.
 fn sync_session(session_id: &str) {
     if let Some(session) = crate::manager::find_live_session_serving_session(session_id) {
@@ -45,7 +77,7 @@ fn on_event(event: Event) {
             publish_status(&job.session_id, false)
         }
         Event::StillRunning(progress) => {
-            // Only a lead waits for a command; it decides what to do with one that runs long.
+            // The session that waits for a command decides what to do with one that runs long.
             let Some(pool) = crate::manager::try_pool().filter(|_| progress.job.reports && progress.job.wait) else { return };
             tokio::spawn(async move {
                 let content = crate::tool_mask::masked(still_running_text(&progress));
@@ -55,13 +87,20 @@ fn on_event(event: Event) {
             });
         }
         Event::Ended(ended) => {
-            sync_session(&ended.job.session_id);
             let pool = crate::manager::try_pool().filter(|_| ended.job.reports && ended.end.tells_agent());
-            let Some(pool) = pool else { return publish_status(&ended.job.session_id, true) };
+            let Some(pool) = pool else {
+                sync_session(&ended.job.session_id);
+                return publish_status(&ended.job.session_id, true);
+            };
+            // Before the registry's change is seen: until its report is
+            // queued, the session still waits for this one.
+            let held = ended.job.wait.then(|| InFlight::new(&ended.job.session_id));
+            sync_session(&ended.job.session_id);
             tokio::spawn(async move {
                 if let Err(e) = report(&pool, &ended).await {
                     tracing::warn!("background_command_report_failed session_id={} number={} error={}", ended.job.session_id, ended.job.number, e);
                 }
+                drop(held);
                 // After the report is saved: a client that reads the
                 // session on this event finds the report's row.
                 publish_status(&ended.job.session_id, true);
@@ -83,9 +122,10 @@ pub fn running(session_id: &str) -> Vec<Job> {
 }
 
 /// Whether `session_id` waits for a command still running: its result
-/// starts the session's next turn, so the session is not finished.
+/// starts the session's next turn, so the session is not finished. A
+/// command that just ended counts until its report is queued.
 pub fn has_waited(session_id: &str) -> bool {
-    jobs::has_waited(session_id)
+    jobs::has_waited(session_id) || in_flight().lock().unwrap().contains_key(&jobs::key(session_id))
 }
 
 /// Every session that [`has_waited`], as API ids.

@@ -216,8 +216,10 @@ executes tools, manages its task list, and inspects workspace repositories.
   - The goal check's record shows how a background command ended ("background
     command 3 ended: failed, exit code 101"), a goal's reminder lists the
     commands still running, and so does a note after compaction.
-  - A subagent's background command gets the number and the log, but no
-    message: a subagent's turn end is its report.
+  - A subagent, or a session another workspace's message started, waits for
+    its commands like any session `[updated v3.67.0]`: a waited command's
+    result starts its next turn, and its report to the sender waits for it
+    (see **Cross-workspace messages**).
   - **Watch a command's output in a tab** `[v3.66.0, updated v3.67.0]` — click a command in the
     waiting list, **Open output** on its tool card, or the open button on its
     end report, and the Review panel opens a tab with the command, whether it
@@ -247,8 +249,12 @@ executes tools, manages its task list, and inspects workspace repositories.
   `reply: true`, the other session's final answer comes back as a **Workspace
   reply** report that starts the sender's next turn and links to the replying
   session:
-  - The answer waits until that session's subagents finish, and until any
-    question or plan review it raises is answered.
+  - The answer waits until that session's subagents finish, until the
+    background commands it waits for (`wait=true`) end `[v3.67.0]`, and until
+    any question or plan review it raises is answered. A turn that ends with
+    "the build is running" sends nothing; the turn the build's result starts
+    sends the answer. **Stop** on that session while it only waits for a
+    command sends the sender the interim "stopped" notice.
   - A failed or stopped run sends one interim notice, and the answer still
     follows if it is retried.
   - You get one completion notification, from the sender, instead of one from

@@ -831,6 +831,11 @@ impl AgentSession {
             if crate::background_commands::stop_waited(&sid).await == 0 {
                 return false;
             }
+            // Its turn already ended waiting for them: no turn will end
+            // now, so the senders it works for hear here that it stopped.
+            if cause == StopCause::User {
+                crate::workspace_messages::on_turn_closed(&self.pool, &sid, crate::delegation::state::TurnOutcome::Stopped, None).await;
+            }
             if !keep_goal {
                 self.pause_goal_on_stop(&sid).await;
             }

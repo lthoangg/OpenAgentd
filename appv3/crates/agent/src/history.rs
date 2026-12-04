@@ -244,14 +244,16 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
     }
     let Some(Value::Object(f)) = extra.get("sent_from") else { return None };
     let reply = f.get("reply").is_some_and(crate::util::truthy);
-    // Requests saved since v3.50.0 (`v: 2`) also say how to get a decision;
-    // older rows keep their text, so their sessions keep their prompt cache.
-    let asks_sender = f.get("v").and_then(Value::as_i64).is_some_and(|v| v >= 2);
-    let tail = match (reply, asks_sender) {
-        (true, false) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.",
-        (true, true) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply.",
-        (false, false) => "No reply is expected.",
-        (false, true) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
+    // Requests saved since v3.50.0 (`v: 2`) also say how to get a decision,
+    // and since `v: 3` when the reply goes out; older rows keep their text,
+    // so their sessions keep their prompt cache.
+    let v = f.get("v").and_then(Value::as_i64).unwrap_or(1);
+    let tail = match (reply, v) {
+        (true, ..=1) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.",
+        (true, 2) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply.",
+        (true, _) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply. It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started): you may end a turn while one runs, and the turn its result starts answers.",
+        (false, ..=1) => "No reply is expected.",
+        (false, _) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
     };
     // The request that started a copy of its sender (`team`) says what the
     // copy is; the copy's prompt is its sender's, so this is the only place.
@@ -592,6 +594,18 @@ mod tests {
         assert!(c.contains("The user is not following this session") && c.contains("end with the question as your final answer"), "{c}");
         let c = new(false);
         assert!(c.contains("No reply is expected.") && c.contains("decide on reasonable assumptions and state them"), "{c}");
+        assert!(!new(true).contains("nothing you wait for"), "a v2 request changed its text");
+    }
+
+    /// A request saved since `v: 3` says its reply waits for what the
+    /// session waits for; a request without a reply is as in `v: 2`.
+    #[test]
+    fn a_v3_request_says_the_reply_waits_for_running_work() {
+        let with = |reply: bool, v: i64| user_with(json!({"sent_from": {"session_id": "s1", "workspace": "/r/app", "workspace_name": "app", "reply": reply, "v": v}}));
+        let c = with(true, 3);
+        assert!(c.contains("end with the question as your final answer"), "{c}");
+        assert!(c.contains("It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started)"), "{c}");
+        assert_eq!(with(false, 3), with(false, 2));
     }
 
     /// A request's header is fixed when it is saved: fields stamped later

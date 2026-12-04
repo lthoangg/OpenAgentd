@@ -2,7 +2,7 @@
 //! file in its session's `commands/` folder, and stays in the session's
 //! list until it ends. The agent crate installs a handler
 //! ([`set_event_handler`]) that turns a start, a check-in or an end into an
-//! event and, for a lead's command, a message to the session.
+//! event and, for a session that is told ([`REPORTS_META`]), a message to it.
 
 mod state;
 
@@ -22,7 +22,9 @@ use tokio::sync::{mpsc, watch};
 /// The folder under a session's artifacts that holds `<n>.log` and `<n>.json`.
 pub const DIR: &str = "commands";
 /// Turn metadata: `true` in a turn whose session is told when its commands
-/// end (a lead's). A subagent's turn end is its report, so it is not told.
+/// end. The agent crate sets it for every session: a delegated session's
+/// reply waits for the commands it waits for, so their result starts the
+/// turn that answers.
 pub const REPORTS_META: &str = "command_reports";
 /// How often the session hears that a command it waits for still runs. The
 /// command is never ended for running long: the agent decides what to do.

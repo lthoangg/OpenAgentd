@@ -38,8 +38,9 @@ pub enum AfterTurn {
     /// A message of the sender's waits in its queue: this turn's answer goes
     /// out, and the queued message's turn answers again.
     Queued,
-    /// Its own delegations are still out: their reports start the turn whose
-    /// answer is the real one, so this turn sends nothing.
+    /// Its own work is still out: a delegation, a background command it
+    /// waits for, or the report of either still queued. Their reports start
+    /// the turn whose answer is the real one, so this turn sends nothing.
     OwnWorkOut,
 }
 

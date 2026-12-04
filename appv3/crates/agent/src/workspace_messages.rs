@@ -356,9 +356,10 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     sent_from.insert("session_title".into(), json!(source_row.as_ref().and_then(|r| r.title.clone())));
     sent_from.insert("reply".into(), json!(req.reply));
     sent_from.insert("hops".into(), json!(hops));
-    // `v: 2`: the request's header says to ask this agent, not the user
+    // `v: 3`: the request's header says to ask this agent, not the user,
+    // and that the reply waits for what the session waits for
     // (`history::workspace_message_header`).
-    sent_from.insert("v".into(), json!(2));
+    sent_from.insert("v".into(), json!(3));
     let mut extra = Map::new();
     extra.insert("sent_from".into(), Value::Object(sent_from));
 
@@ -634,9 +635,10 @@ pub fn interim_notice(status: &str, workspace_name: &str, error: Option<&str>) -
 /// "Done" notification; the sender's next turn notifies instead).
 ///
 /// A completed turn while this session's own delegations are still out is
-/// not the last one: the link stays owed and the turn their reports start
-/// answers. One with a message of the sender's still queued answers now and
-/// stays owed for that message.
+/// not the last one, nor is one while a background command it waits for
+/// still runs, or while the report of either waits in its queue: the link
+/// stays owed and the turn their reports start answers. One with a message
+/// of the sender's still queued answers now and stays owed for that message.
 pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, last_error: Option<&str>) -> bool {
     let links = match db::delegations_to(pool, session_id).await {
         Ok(l) if !l.is_empty() => l,
@@ -650,7 +652,7 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
     let target_ws = db::get_session(pool, session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
     let target_name = workspace_name(pool, &target_ws).await;
     let sid = codec::api_uuid(session_id);
-    let own_work = delegation::has_waiting(pool, session_id).await;
+    let own_work = delegation::has_pending_work(pool, session_id).await || delegation::has_queued_own_report(pool, session_id).await;
     let error = last_error.map(str::trim).filter(|e| !e.is_empty()).map(String::from);
     let mut delivered = false;
     for row in links {

@@ -106,7 +106,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     let tag = |row: &appv3_db::SessionMessage| {
         let tag = sent_from(row).unwrap_or_else(|| panic!("no sent_from on {:?}", row.extra));
         assert_eq!(tag["session_id"], json!(lead_api_id), "{tag}");
-        assert_eq!((&tag["workspace_name"], &tag["reply"], &tag["hops"], &tag["v"]), (&json!("project"), &json!(true), &json!(1), &json!(2)), "{tag}");
+        assert_eq!((&tag["workspace_name"], &tag["reply"], &tag["hops"], &tag["v"]), (&json!("project"), &json!(true), &json!(1), &json!(3)), "{tag}");
         assert!(row.extra_json().is_some_and(|e| e.get("from_lead").is_none()), "the former tag is gone: {:?}", row.extra);
     };
 

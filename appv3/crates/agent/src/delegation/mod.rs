@@ -126,6 +126,25 @@ pub async fn has_pending_work(pool: &DbPool, session: &str) -> bool {
     crate::background_commands::has_waited(session) || has_waiting(pool, session).await
 }
 
+/// Whether `session` holds, still queued, a report of work it started: a
+/// background command's end, a restart's note on its commands, or a reply
+/// from a session it handed work to. The turn that reads it comes next,
+/// so the turn ending now is not its last.
+pub async fn has_queued_own_report(pool: &DbPool, session: &str) -> bool {
+    use crate::background_commands::{CUT_OFF_KEY, EXIT_KEY};
+    let rows = db::list_queued_messages(pool, session).await.unwrap_or_default();
+    let extras: Vec<_> = rows.iter().filter_map(|r| r.extra_json()).collect();
+    if extras.iter().any(|e| e.get(EXIT_KEY).is_some() || e.get(CUT_OFF_KEY).is_some()) {
+        return true;
+    }
+    let replies: Vec<&str> = extras.iter().filter_map(|e| e.get("reply_from")?.get("session_id")?.as_str()).collect();
+    if replies.is_empty() {
+        return false;
+    }
+    let mine = db::delegations_from(pool, session).await.unwrap_or_default();
+    mine.iter().map(|d| db::codec::api_uuid(&d.session_id)).any(|id| replies.contains(&id.as_str()))
+}
+
 /// Every session that [`has_pending_work`], as API ids.
 pub async fn sessions_with_pending_work(pool: &DbPool) -> std::collections::HashSet<String> {
     let mut ids: std::collections::HashSet<String> = waiting_senders(pool).await.into_iter().collect();

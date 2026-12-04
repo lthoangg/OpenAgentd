@@ -85,37 +85,37 @@ describe('WorkspaceSessionList — first load', () => {
   })
 })
 
-describe('WorkspaceSessionList — subagent sessions', () => {
-  /** A delegated session as the session list carries it (a child row of its sender). */
-  const childRow = (id: string, parent: string, handle: string, title: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
-    id,
-    parent_session_id: parent,
-    title,
-    workspace: '/test/workspace',
-    interaction_mode: 'code',
-    created_at: new Date().toISOString(),
-    updated_at: null,
-    agent_name: handle,
-    ...extra,
-  })
-  /** The team roster entry for it (`GET /sessions/{id}/team`). */
-  const member = (id: string, sender: string, handle: string, status = 'answered', extra: Record<string, unknown> = {}) => ({
-    id: `link-${id}`,
-    sender_session_id: sender,
-    session_id: id,
-    handle,
-    profile: handle.split('#')[0],
-    status,
-    detail: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    running: false,
-    title: null,
-    workspace: '/test/workspace',
-    workspace_name: 'workspace',
-    ...extra,
-  })
+/** A delegated session as the session list carries it (a child row of its sender). */
+const childRow = (id: string, parent: string, handle: string, title: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
+  id,
+  parent_session_id: parent,
+  title,
+  workspace: '/test/workspace',
+  interaction_mode: 'code',
+  created_at: new Date().toISOString(),
+  updated_at: null,
+  agent_name: handle,
+  ...extra,
+})
+/** The team roster entry for it (`GET /sessions/{id}/team`). */
+const member = (id: string, sender: string, handle: string, status = 'answered', extra: Record<string, unknown> = {}) => ({
+  id: `link-${id}`,
+  sender_session_id: sender,
+  session_id: id,
+  handle,
+  profile: handle.split('#')[0],
+  status,
+  detail: null,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+  running: false,
+  title: null,
+  workspace: '/test/workspace',
+  workspace_name: 'workspace',
+  ...extra,
+})
 
+describe('WorkspaceSessionList — subagent sessions', () => {
   it('renders subagent sessions directly indented under parent session and selects them on click', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -495,6 +495,63 @@ describe('WorkspaceSessionList — the open session', () => {
 
     expect(await screen.findByText('Opened from a link')).toBeTruthy()
     expect(screen.getByText('Recent one')).toBeTruthy()
+  })
+
+  it('lists an open delegated session only under its parent, not again at the top level', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const parent: SessionResponse = { ...session('lead-1', 'Port the router'), subagents: [childRow('child-1', 'lead-1', 'explorer#1', 'Read the routes')] }
+    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
+      pages: [{ data: [parent], has_more: true, next_cursor: 'c1' }],
+      pageParams: [null],
+    })
+    queryClient.setQueryData(queryKeys.session.team('lead-1'), { team: [member('child-1', 'lead-1', 'explorer#1')] })
+    queryClient.setQueryData(queryKeys.session.sessions.detail('child-1'), {
+      ...session('child-1', 'explorer#1: Read the routes'),
+      parent_session_id: 'lead-1',
+      messages: [],
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceSessionList
+          path="/test/workspace"
+          currentSessionId="child-1"
+          onSessionSelect={() => {}}
+          onSessionDelete={() => {}}
+          onSessionEdit={() => {}}
+          onSessionLongPress={() => {}}
+          onSessionContextActions={() => {}}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Read the routes')).toBeTruthy()
+    expect(screen.queryByText('explorer#1: Read the routes')).toBeNull()
+  })
+
+  it('does not list a running delegated session at the top level', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
+      pages: [{ data: [session('lead-2', 'Port the router')], has_more: false, next_cursor: null }],
+      pageParams: [null],
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceSessionList
+          path="/test/workspace"
+          runningSessions={[{ ...session('child-2', 'explorer#1: Scan'), parent_session_id: 'lead-2', running: true }]}
+          onSessionSelect={() => {}}
+          onSessionDelete={() => {}}
+          onSessionEdit={() => {}}
+          onSessionLongPress={() => {}}
+          onSessionContextActions={() => {}}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Port the router')).toBeTruthy()
+    expect(screen.queryByText('explorer#1: Scan')).toBeNull()
   })
 
   it('puts an open session beyond the loaded page first when it has the newest activity', async () => {

@@ -79,8 +79,9 @@ export function WorkspaceSessionList({
   // An older server ignores the multi-checkout filter and sends every
   // workspace's sessions, so keep only the listed checkouts.
   const listed = (session: SessionResponse) => !multiCheckout || paths.includes(session.workspace ?? '')
-  // Collapsed, only working sessions show; pinned ones already sit in Pinned.
-  const working = (runningSessions ?? []).filter((session) => !session.pinned_at)
+  // Collapsed, only working sessions show; pinned ones already sit in Pinned,
+  // and a delegated session sits under its parent.
+  const working = (runningSessions ?? []).filter((session) => !session.pinned_at && !session.parent_session_id)
   const workingIds = new Set(working.map((session) => session.id))
   // The loaded list stays (its cache outlives the fold), so collapsing folds
   // the idle rows away one by one around the working ones, and expanding
@@ -102,7 +103,8 @@ export function WorkspaceSessionList({
     retry: false,
   })
   const currentWorkspace = current.data?.workspace ?? null
-  const extraCurrent = needCurrent && current.data && currentWorkspace
+  // A delegated session is listed under its parent's row, never on its own.
+  const extraCurrent = needCurrent && current.data && currentWorkspace && !current.data.parent_session_id
     && (multiCheckout ? paths.includes(currentWorkspace) : currentWorkspace === path)
     ? current.data
     : null

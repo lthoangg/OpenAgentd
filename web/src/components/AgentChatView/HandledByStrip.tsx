@@ -39,21 +39,21 @@ function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: strin
   return (
     <div role="status" data-handled-by={parentSessionId} className={STRIP_CLASS}>
       <Bot size={13} aria-hidden="true" className="shrink-0" />
-      <span className="min-w-0 truncate">
-        Started by{' '}
-        {onOpenParent ? (
-          <button
-            type="button"
-            onClick={onOpenParent}
-            aria-label={title ? `Open the session that started this: ${title}` : 'Open the session that started this'}
-            className={LINK_CLASS}
-          >
-            {label}
-          </button>
-        ) : (
-          <span className="font-semibold text-(--color-text)">{label}</span>
-        )}
-      </span>
+      {/* The title gives way, not "Started by": a button does not truncate inside a truncating span. */}
+      <span className="shrink-0">Started by</span>{' '}
+      {onOpenParent ? (
+        <button
+          type="button"
+          onClick={onOpenParent}
+          aria-label={title ? `Open the session that started this: ${title}` : 'Open the session that started this'}
+          title={title ?? undefined}
+          className={`${LINK_CLASS} min-w-0 truncate`}
+        >
+          {label}
+        </button>
+      ) : (
+        <span className="min-w-0 truncate font-semibold text-(--color-text)">{label}</span>
+      )}
     </div>
   )
 }

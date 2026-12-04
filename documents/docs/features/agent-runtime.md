@@ -35,10 +35,11 @@ executes tools, manages its task list, and inspects workspace repositories.
     messages do not count toward the fork's cost, and its transcript shows a
     **Forked from <sender> · N messages** divider in place of them.
   - A copy on a worktree of the same repository keeps its sender's system
-    prompt (the workspace path and `AGENTS.md` as the sender saw them), so the
-    prompt cache still hits; a hidden pinned note tells it that its workspace
-    is now the worktree's path. A copy in another repository's workspace uses
-    its own prompt.
+    prompt (`AGENTS.md` as the sender saw it), so the prompt cache still hits.
+    The workspace path is not in the system prompt: every session learns it
+    from a hidden `<workspace>` note, and a copy on another folder gets a note
+    naming its own path. A copy in another repository's workspace uses its own
+    prompt.
   - `target` (its handle, such as `agent#1`, or its session id) sends a
     follow-up, which a working agent reads before its next step; `interrupt`
     replaces its current step, `stop` ends its work without a report, `list`

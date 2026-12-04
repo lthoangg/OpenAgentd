@@ -214,13 +214,15 @@ executes tools, manages its task list, and inspects workspace repositories.
     commands still running, and so does a note after compaction.
   - A subagent's background command gets the number and the log, but no
     message: a subagent's turn end is its report.
-  - **Watch a command's output in a tab** `[v3.66.0]` — click a command in the
+  - **Watch a command's output in a tab** `[v3.66.0, updated v3.67.0]` — click a command in the
     waiting list, **Open output** on its tool card, or the open button on its
     end report, and the Review panel opens a tab with the command, whether it
     is running or how it ended, its clock, **Stop**, and its log, which
     updates every second while it runs. Progress lines that redraw in place
     show their last state, and stored secrets are masked. Needs a session in
-    a workspace.
+    a workspace. From `[v3.67.0]` the tab reads like a shell: the command, in
+    full and highlighted, is the first line of the log after a `$ `, and the
+    tab's bar names only what the agent called it.
 - **Cross-workspace messages** `[v3.9.0, updated v3.35.0]` *(deprecated in v3.67.0: `team` with `workspace` replaces the `workspace` tool, without `delivery` or `mode`)* — the lead agent's `send_to_workspace`
   tool sends a request to an agent session in another workspace you have opened
   that shares a workspace group (see **Workspace groups** below) with its own (a related

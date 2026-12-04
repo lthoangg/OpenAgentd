@@ -9,9 +9,11 @@ is doing without asking the agent.
 - Three ways in, all to the same tab (one per command): a row in the
   running-commands / "Waiting for" list, **Open output** on the call's row,
   and the end report's open button.
-- The tab: what the agent called the command (else the command), its number
-  and clock (or how long it ran), `Running` or how it ended (`exit N`,
-  `stopped`, `timed out`), Copy, and Stop while it runs.
+- The tab reads like a shell: the command on a `$ ` line (highlighted, as in
+  the chat's terminal block) opens the output, and the toolbar names what the
+  agent called it (only if it did), its number and clock (or how long it
+  ran), `Running` or how it ended (`exit N`, `stopped`, `timed out`), Copy
+  (the output alone), and Stop while it runs.
 - The output follows its end until the reader scrolls up. Only the last
   256 KB of a long log loads, with "Earlier output not shown."
 
@@ -29,7 +31,9 @@ is doing without asking the agent.
   row button is `Open output of command <n>`; the report's is `Open full
   output of command <n>`.
 - The tab's body is `[data-command-tab]` and its output `[data-command-output]`
-  (a log has no role of its own). Its Stop is `Stop command <n>`.
+  (a log has no role of its own); the `$ ` line inside it is
+  `[data-command-line]`, so the output's text starts with `$ <command>`. Its
+  Stop is `Stop command <n>`.
 - Cross-check: `GET /agent/sessions/<id>/commands/<n>/output` (`running`,
   `outcome.end`, `output.text`) and the empty waiting list.
 

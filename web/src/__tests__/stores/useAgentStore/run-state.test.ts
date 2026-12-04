@@ -176,7 +176,6 @@ describe("session run machine: stop", () => {
 describe("reconcileSnapshot", () => {
   const base: SnapshotInput = {
     leadRunning: false,
-    memberRunning: false,
     awaitingAnswer: false,
     leadKeepsLive: false,
     believedRunning: false,

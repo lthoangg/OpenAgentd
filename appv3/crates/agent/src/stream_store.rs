@@ -623,13 +623,6 @@ impl StreamStore {
         self.turns.lock().unwrap().get(session_id).map(|s| s.life.is_streaming()).unwrap_or(false)
     }
 
-    pub fn get_agent_statuses(&self, session_id: &str) -> Vec<(String, String)> {
-        match self.turns.lock().unwrap().get(session_id) {
-            Some(s) if s.life.is_streaming() => s.agent_statuses.clone(),
-            _ => Vec::new(),
-        }
-    }
-
     /// Expiry pass (replaces v2's per-turn `call_later` timers).
     pub fn sweep(&self, now: Instant) {
         let mut turns = self.turns.lock().unwrap();

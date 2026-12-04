@@ -1137,7 +1137,7 @@ describe("loadSession", () => {
     expect(allBlocks.some((b) => b.type === "tool" && b.toolCallId === "call_1")).toBe(true)
     expect(allBlocks.some((b) => b.type === "text" && b.content === "Running tests...")).toBe(true)
   })
-  it("restores running state for members on loadSession and keeps isAgentWorking=true", async () => {
+  it("shows a running member as working, without a live run for the idle lead", async () => {
     mockSessionHistory.mockResolvedValueOnce({
       lead: {
         id: "sess-running",
@@ -1161,7 +1161,8 @@ describe("loadSession", () => {
     await useAgentStore.getState().loadSession("sess-running")
 
     const state = useAgentStore.getState()
-    expect(isRunLive(state.sessionRun)).toBe(true)
+    // The member works in a session of its own; this one has no turn to stop.
+    expect(isRunLive(state.sessionRun)).toBe(false)
     expect(state.agentStreams.worker?.status).toBe("working")
   })
 })

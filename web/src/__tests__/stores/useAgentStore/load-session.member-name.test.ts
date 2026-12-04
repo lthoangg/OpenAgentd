@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach } from "bun:test"
 import { mockAgentStatus, mockSessionHistory, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { memberStreamKey } from "@/stores/useAgentStore/helpers"
+import { isRunLive } from "@/stores/useAgentStore/run-state"
 
 beforeEach(() => {
   resetAsyncStore()
@@ -76,5 +77,18 @@ describe("a member named like the session itself", () => {
     const { agentStreams } = useAgentStore.getState()
     expect(agentStreams["agent#1"].blocks.map((b) => b.content)).toEqual(["l1", "l2"])
     expect(agentStreams[memberStreamKey("agent#1", "agent#1")].blocks.map((b) => b.content)).toEqual(["m1", "m2"])
+  })
+
+  it("a member that works while the session is idle shows working without making the session's run live", async () => {
+    const page = history(["l1"], [])
+    page.members[0].running = true
+    mockSessionHistory.mockImplementation(() => Promise.resolve(page))
+    await useAgentStore.getState().loadSession("sess-1")
+
+    const s = useAgentStore.getState()
+    // The member runs in its own session: the lead's composer has no turn to stop.
+    expect(isRunLive(s.sessionRun)).toBe(false)
+    expect(s.agentStreams["agent#1"].status).toBe("idle")
+    expect(s.agentStreams[memberStreamKey("agent#1", "agent#1")].status).toBe("working")
   })
 })

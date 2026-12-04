@@ -250,7 +250,6 @@ async function loadSessionImpl(
       // the durable half, so it wins (``reconcileSnapshot``).
       const verdict = reconcileSnapshot({
         leadRunning: turnStillRunning,
-        memberRunning: history.members.some((m) => m.running === true),
         awaitingAnswer,
         leadKeepsLive: leadHadNewerActivity,
         believedRunning,

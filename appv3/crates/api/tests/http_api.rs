@@ -554,6 +554,7 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::NO_CONTENT);
 
     history_paging_flow(&c, &pool, &ws).await;
+    history_member_running_flow(&c, &pool, &ws).await;
     history_missing_folder_flow(&c, &pool, root.path()).await;
     history_first_page_flow(&c, &pool, &ws).await;
     history_etag_flow(&c, &pool, &ws).await;
@@ -1338,6 +1339,34 @@ async fn history_missing_folder_flow(c: &Client, pool: &appv3_db::DbPool, root: 
 
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{lid}"), None).await;
     assert!(st == StatusCode::NO_CONTENT || st == StatusCode::NOT_FOUND, "{st}");
+}
+
+/// A member's `running` is its own session's turn. A copy started by `team`
+/// carries its lead's agent name, so the lead's working status must not
+/// mark it running, and the member works on while its lead is idle.
+async fn history_member_running_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::Path) {
+    let workspace = ws.display().to_string();
+    let lead = appv3_db::create_session(pool, appv3_db::NewSession { workspace: workspace.clone(), agent_name: Some("code".into()), ..Default::default() }).await.unwrap();
+    let member =
+        appv3_db::create_session(pool, appv3_db::NewSession { workspace, parent_session_id: Some(lead.id.clone()), agent_name: Some("code".into()), ..Default::default() })
+            .await
+            .unwrap();
+    let (lid, mid) = (appv3_db::codec::api_uuid(&lead.id), appv3_db::codec::api_uuid(&member.id));
+    let store = appv3_agent::store();
+    let running = |page: &Value| (page["lead"]["running"].clone(), page["members"][0]["running"].clone());
+
+    store.init_turn(&lid, false);
+    store.push_event(&lid, &appv3_agent::events::agent_status("code", "working", None), false);
+    let (st, page) = c.json("GET", &format!("/api/agent/{lid}/history"), None).await;
+    assert_eq!(st, StatusCode::OK, "{page}");
+    assert_eq!(running(&page), (json!(true), json!(false)), "the lead works, its idle copy does not: {page}");
+    store.clear(&lid);
+
+    store.init_turn(&mid, false);
+    let (st, page) = c.json("GET", &format!("/api/agent/{lid}/history"), None).await;
+    assert_eq!(st, StatusCode::OK, "{page}");
+    assert_eq!(running(&page), (json!(false), json!(true)), "the copy works while its lead is idle: {page}");
+    store.clear(&mid);
 }
 
 /// History pages for a lead with a member: the newest page and the delta

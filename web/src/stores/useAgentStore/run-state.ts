@@ -216,8 +216,6 @@ export function reportAgents(draft: Pick<AgentStore, 'sessionRun' | 'agentStream
 export interface SnapshotInput {
   /** The server says the lead's turn runs (``history.lead.running``). */
   leadRunning: boolean
-  /** The server says a member's turn runs. */
-  memberRunning: boolean
   /** A question is open after this page (restored or live). */
   awaitingAnswer: boolean
   /** The lead's live stream holds content newer than the page, so it stays. */
@@ -249,12 +247,14 @@ export interface SnapshotVerdict {
  * - Otherwise the page decides. A durable open question keeps the turn live
  *   and the lead waiting, even when the stream store forgot the turn after a
  *   daemon restart.
+ * - A member does not keep the run live: it works in a session of its own,
+ *   so this session has no turn to show or stop while only a member works.
  * - The sidebar row follows: marked running when the turn runs, cleared when
  *   the client believed it ran and the page says it ended. A session waiting
  *   on an answer is left alone, or the patch would clear its needs-input mark.
  */
 export function reconcileSnapshot(input: SnapshotInput): SnapshotVerdict {
-  const { leadRunning, memberRunning, awaitingAnswer, leadKeepsLive, believedRunning, leadStatus } = input
+  const { leadRunning, awaitingAnswer, leadKeepsLive, believedRunning, leadStatus } = input
   const row: SnapshotVerdict['row'] = awaitingAnswer
     ? null
     : leadRunning
@@ -265,7 +265,7 @@ export function reconcileSnapshot(input: SnapshotInput): SnapshotVerdict {
     return { run: null, leadStatus: resumes ? 'working' : null, row }
   }
   return {
-    run: { type: 'snapshot', live: leadRunning || memberRunning || awaitingAnswer },
+    run: { type: 'snapshot', live: leadRunning || awaitingAnswer },
     leadStatus: awaitingAnswer ? 'waiting_input' : leadRunning ? 'working' : 'idle',
     row,
   }

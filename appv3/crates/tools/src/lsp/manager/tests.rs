@@ -196,3 +196,26 @@ async fn real_typescript_server_reports_errors_and_skips_the_wait_when_clean() {
     }
     std::fs::write(&file, &clean).unwrap();
 }
+
+/// Two stops at once take turns: neither finds the manager already
+/// stopping (an illegal move, a panic in debug builds), and it takes work again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_concurrent_stops_take_turns_and_leave_the_manager_usable() {
+    let m = Arc::new(LspManager::new());
+    let (a, b) = (m.clone(), m.clone());
+    let (a, b) = tokio::join!(tokio::spawn(async move { a.stop().await }), tokio::spawn(async move { b.stop().await }));
+    a.unwrap();
+    b.unwrap();
+    assert!(m.life.accepts_work());
+    assert!(m.get_clients(Path::new("/no/such/ws"), "no-such-language", false).await.is_empty());
+}
+
+/// While a stop runs, the manager starts no server.
+#[tokio::test]
+async fn a_manager_that_is_stopping_starts_no_server() {
+    let m = LspManager::new();
+    let stopping = m.life.begin_stop();
+    assert!(m.get_clients(Path::new("/w"), "python", false).await.is_empty());
+    assert!(!m.is_unsupported("python"), "refused for the stop, not for the language");
+    drop(stopping);
+}

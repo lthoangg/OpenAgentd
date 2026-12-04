@@ -43,8 +43,7 @@ import type {
   GitRevertResponse,
   SessionInteractionMode,
   SessionSort,
-  MemberProfile,
-  SubagentsResponse,
+  TeamResponse,
   SideQuestionEvent,
   SideQuestionListResponse,
   SessionGoal,
@@ -633,20 +632,12 @@ export async function setSessionPinned(id: string, pinned: boolean): Promise<Ses
 }
 
 /**
- * List available member profiles and live subagent instances for a session.
+ * The sessions this session handed work to with `team`, oldest first, each
+ * with what it still owes (`GET /agent/sessions/{id}/team`).
  */
-export async function listSubagents(sessionId: string): Promise<SubagentsResponse> {
-  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/subagents`)
-  if (!res.ok) await parseDetailOrThrow(res, 'listSubagents')
-  return res.json()
-}
-
-/**
- * List available member profiles (*.md with role: member).
- */
-export async function listMemberProfiles(): Promise<MemberProfile[]> {
-  const res = await fetch(`${apiBaseUrl()}/agents/members`)
-  if (!res.ok) await parseDetailOrThrow(res, 'listMemberProfiles')
+export async function listTeam(sessionId: string): Promise<TeamResponse> {
+  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/team`)
+  if (!res.ok) await parseDetailOrThrow(res, 'listTeam')
   return res.json()
 }
 

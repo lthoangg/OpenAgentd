@@ -1,8 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import { ArrowUpRight, Bot, CornerLeftUp, GitBranch, MoreHorizontal, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react'
-import { useSessionSubagentsQuery } from '@/queries/useSessionsQuery'
-import type { SessionResponse } from '@/api/types'
+import { useSessionTeamQuery } from '@/queries/useSessionsQuery'
+import type { SessionResponse, TeamMember } from '@/api/types'
+import { teamStatusView } from '@/components/ToolCall/teamStatus'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { formatRelativeDate } from '@/utils/format'
 import { workspaceLabel } from '@/utils/workspace'
@@ -24,6 +25,59 @@ import { useSidebarPage } from './SidebarPageContext'
 
 function isModifiedPrimaryClick(event: React.MouseEvent): boolean {
   return event.button === 0 && (event.metaKey || event.ctrlKey)
+}
+
+/** One session a row handed work to, as the sidebar lists it. */
+interface ChildRow {
+  session: SessionResponse
+  /** ``<profile>#<n>``: the name the sender's ``team`` calls use. */
+  handle: string
+  title: string
+  workspace: string
+  /** The state mark, from the link's state and the session's own turn. */
+  mark: 'needs_input' | 'running' | 'failed' | 'idle'
+  /** The state in words, for the row's tooltip and the mark's label. */
+  word: string | null
+}
+
+/**
+ * The rows under a session: the sessions it handed work to (child session
+ * rows, which may run in other workspaces), enriched with the team roster
+ * (handle, link state) when that is loaded. A roster entry the list does not
+ * carry yet (a send the list has not refetched) still gets its row.
+ */
+function childRows(session: SessionResponse, team: readonly TeamMember[] | undefined): ChildRow[] {
+  const bySession = new Map((team ?? []).map((member) => [member.session_id, member]))
+  const rows = (session.subagents ?? []).map((child): ChildRow => build(session, child, bySession.get(child.id)))
+  const listed = new Set(rows.map((row) => row.session.id))
+  for (const member of team ?? []) {
+    if (listed.has(member.session_id)) continue
+    const child: SessionResponse = {
+      id: member.session_id,
+      parent_session_id: session.id,
+      title: member.title,
+      workspace: member.workspace,
+      interaction_mode: 'code',
+      running: member.running,
+      created_at: member.created_at,
+      agent_name: member.handle,
+      updated_at: member.updated_at,
+    }
+    rows.push(build(session, child, member))
+  }
+  return rows
+}
+
+function build(parent: SessionResponse, child: SessionResponse, member: TeamMember | undefined): ChildRow {
+  const handle = member?.handle || child.agent_name || child.id
+  const workspace = child.workspace || member?.workspace || parent.workspace || ''
+  const view = teamStatusView(member?.status, { running: child.running ?? member?.running, needsInput: child.needs_input === true })
+  const rawTitle = child.title || member?.title || ''
+  // Older titles carry the handle as a prefix (``explorer#1: Map the code``);
+  // a title that merely has a colon in it is kept whole.
+  const title = rawTitle.replace(/^[\w.-]+#\d+:\s*/, '') || handle
+  const mark = view?.waiting ? 'needs_input' : view?.running ? 'running' : view?.tone === 'error' ? 'failed' : 'idle'
+  return { session: { ...child, parent_session_id: parent.id, workspace, title: rawTitle || null }, handle, title, workspace, mark, word: view?.label ?? null }
 }
 
 /** Where a session's context menu opens: the pointer, or the row for keys. */
@@ -219,34 +273,17 @@ function SessionRowView({
     currentSessionId && session.subagents?.some((s) => s.id === currentSessionId)
   )
   const isTargetSession = isCurrent || currentSessionId === session.id || isChildSessionCurrent
-  const { data: subagentsData } = useSessionSubagentsQuery(session.id, isTargetSession)
-  const liveMembers = subagentsData?.live_members ?? subagentsData?.subagents
-  const subagentRows = (isTargetSession && liveMembers !== undefined)
-    ? liveMembers
-    : (session.subagents && session.subagents.length > 0
-        ? session.subagents.map((s) => ({
-            session_id: s.id,
-            member_id: s.agent_name || s.id,
-            profile: s.agent_name || 'member',
-            title: s.title || s.agent_name || s.id,
-            // Waiting first: a subagent asking its lead keeps its turn open,
-            // so it reports `running` as well.
-            status: s.needs_input ? 'waiting_lead' : s.running ? 'working' : 'completed',
-            created_at: s.created_at,
-            has_pending_question: s.needs_input === true,
-          }))
-        : (liveMembers ?? []))
+  const { data: teamData } = useSessionTeamQuery(session.id, isTargetSession)
+  const team = teamData?.team
+  const subagentRows = childRows(session, team)
   // Newest update on top: the list row's last message when the session list
-  // carries it, else when the subagent started.
-  const subagentActivity = new Map((session.subagents ?? []).map((s) => [s.id, sessionActivityTime(s)]))
-  const subagents = newestFirst(subagentRows, (sub) => subagentActivity.get(sub.session_id) ?? sub.created_at)
+  // carries it, else when the agent started.
+  const subagents = newestFirst(subagentRows, (sub) => sessionActivityTime(sub.session))
 
   const hasSubagents = subagents.length > 0
-  const isChildActive = subagents.some((sub) => sub.session_id === currentSessionId)
-  const hasWaitingSubagent = subagents.some(
-    (sub) => sub.status === 'waiting_lead' || sub.has_pending_question
-  )
-  const hasWorkingSubagent = subagents.some((sub) => sub.status === 'working')
+  const isChildActive = subagents.some((sub) => sub.session.id === currentSessionId)
+  const hasWaitingSubagent = subagents.some((sub) => sub.mark === 'needs_input')
+  const hasWorkingSubagent = subagents.some((sub) => sub.mark === 'running')
   const hasActiveWork = hasWaitingSubagent || hasWorkingSubagent
 
   // Subagents start folded behind the count pill (its dot still shows
@@ -258,7 +295,9 @@ function SessionRowView({
   // Sessions other workspaces ran for this one fold behind their own count
   // pill; opening one of them keeps the group open. Newest update on top
   // (the server sends them oldest first).
-  const linked = newestFirst(session.linked_sessions ?? [], sessionActivityTime)
+  // A child another workspace runs is also in ``subagents``: list it once.
+  const childIds = new Set(subagents.map((sub) => sub.session.id))
+  const linked = newestFirst((session.linked_sessions ?? []).filter((s) => !childIds.has(s.id)), sessionActivityTime)
   const hasLinked = linked.length > 0
   const isLinkedCurrent = Boolean(currentSessionId) && linked.some((s) => s.id === currentSessionId)
   const [linkedOverride, setLinkedOverride] = useState<boolean | null>(null)
@@ -363,7 +402,7 @@ function SessionRowView({
             mark={!isExpanded && hasActiveWork ? (
               <SessionStatusMark
                 status={hasWaitingSubagent ? 'needs_input' : 'running'}
-                label={hasWaitingSubagent ? 'Subagent waiting for the main agent' : 'Subagent working'}
+                label={hasWaitingSubagent ? 'A subagent needs you' : 'Subagent working'}
               />
             ) : undefined}
             onClick={(e) => {
@@ -500,60 +539,45 @@ function SessionRowView({
       <Collapsible open={hasSubagents && isExpanded}>
         <div className="space-y-px py-0.5" style={{ paddingLeft: TREE_INDENT_PX }}>
           {subagents.map((sub) => {
-            const isSubCurrent = sub.session_id === currentSessionId
-            const subTitle = sub.title ? sub.title.replace(/^[^:]+:\s*/, '') : sub.member_id
-            const isSubWorking = sub.status === 'working'
-            const isSubWaiting = sub.status === 'waiting_lead' || sub.has_pending_question
-            const subSessionPayload: SessionResponse = {
-              id: sub.session_id,
-              parent_session_id: session.id,
-              title: `${sub.member_id}: ${subTitle}`,
-              workspace: session.workspace,
-              interaction_mode: 'code',
-              running: isSubWorking,
-              needs_input: isSubWaiting,
-              created_at: sub.created_at ?? null,
-              agent_name: sub.member_id,
-              updated_at: null,
-            }
+            const subId = sub.session.id
+            const isSubCurrent = subId === currentSessionId
             return (
-              <div key={sub.session_id} className={`group/sub flex h-(--spacing-list-row) items-center rounded-sm pr-1 ${listRowSurface(isSubCurrent)}`}>
+              <div key={subId} className={`group/sub flex h-(--spacing-list-row) items-center rounded-sm pr-1 ${listRowSurface(isSubCurrent)}`}>
                     <button
                       type="button"
-                      title={`${sub.member_id}: ${subTitle} · ${
-                        isSubWaiting ? 'Waiting for main agent' : isSubWorking ? 'Working' : 'Completed'
-                      }`}
+                      title={[`${sub.handle}: ${sub.title}`, sub.word].filter(Boolean).join(' · ')}
                       data-sidebar-session=""
                       aria-current={isSubCurrent ? 'page' : undefined}
-                      {...(isSubCurrent ? {} : sessionPrefetchProps(sub.session_id, session.workspace))}
+                      {...(isSubCurrent ? {} : sessionPrefetchProps(subId, sub.workspace))}
                       onClick={(e) => {
-                        onSessionSelect(subSessionPayload, path, e)
+                        // It may run in another workspace than its sender.
+                        onSessionSelect(sub.session, sub.workspace || path, e)
                       }}
                       onContextMenu={(e) => {
                         if (mobileLongPressActions) return
                         e.preventDefault()
-                        onSessionContextActions(subSessionPayload, e)
+                        onSessionContextActions(sub.session, e)
                       }}
                       className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowText(isSubCurrent)}`}
                     >
                       <SessionStatusMark
-                        status={isSubWaiting ? 'needs_input' : isSubWorking ? 'running' : 'idle'}
-                        label={isSubWaiting ? 'Subagent waiting for the main agent' : 'Subagent working'}
+                        status={sub.mark}
+                        label={sub.mark === 'needs_input' ? 'Subagent needs you' : sub.mark === 'failed' ? 'Subagent ended with an error' : 'Subagent working'}
                       />
                       {/* Capped: a handle can fall back to the session id. */}
                       <span className="max-w-[45%] shrink-0 truncate font-mono font-medium text-(--color-text)">
-                        {sub.member_id}
+                        {sub.handle}
                       </span>
                       <span className="min-w-0 flex-1 truncate">
-                        {subTitle}
+                        {sub.title}
                       </span>
                     </button>
               <button
                 type="button"
-                onClick={(e) => onSessionContextActions(subSessionPayload, menuBelow(e.currentTarget))}
+                onClick={(e) => onSessionContextActions(sub.session, menuBelow(e.currentTarget))}
                 className={`${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('sub')}`}
                 aria-haspopup="menu"
-                aria-label={`More actions for subagent ${sub.member_id}`}
+                aria-label={`More actions for subagent ${sub.handle}`}
                 title="More"
               >
                 <MoreHorizontal size={12} aria-hidden="true" />

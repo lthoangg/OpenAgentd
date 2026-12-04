@@ -6,7 +6,8 @@
 const FORMER_TOOL_NAMES: Record<string, string> = {
   todo_manage: 'todo',
   schedule_task: 'schedule',
-  send_to_workspace: 'workspace',
+  workspace: 'team',
+  send_to_workspace: 'team',
   delegate: 'team',
   preview: 'browser',
 }
@@ -31,12 +32,12 @@ export function isPlanSubmission(name: string | undefined, args: string | undefi
 /** Actions that change OpenAgentd's setup, per tool (``appv3_agent::confirm::opens``). */
 const CONFIRMING_ACTIONS: Record<string, readonly string[]> = {
   mcp: ['save', 'remove'],
-  workspace: ['set_groups'],
+  team: ['set_groups'],
 }
 
 /**
  * Whether a tool call asks the user to confirm a change on a card (an MCP
- * server, a repository's workspace groups) instead of applying it. Only the
+ * server, a repository's workspace groups: ``team`` with ``set_groups``) instead of applying it. Only the
  * top-level ``action`` counts; arguments still streaming count once it has
  * arrived.
  */

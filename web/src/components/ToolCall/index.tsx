@@ -31,7 +31,7 @@ import { workspaceRelativePath } from '@/utils/file-refs'
 import { AskUser, useShowsConfirmationCard } from '../AskUser'
 import { PlanReviewCard } from '../PlanReview/PlanReviewCard'
 import { isBrowserTool, isPreviewOpenSuccess, previewTargetFromArgs, requestOpenPreview } from '../Preview/preview-events'
-import { parseSendResult, requestOpenSession } from '@/utils/workspace-messages'
+import { parseTeamResult } from '@/utils/team-results'
 import { tokenizeCode } from '@/utils/code-highlight'
 import { PINNED_HEADER, useCloseInPlace } from '@/hooks/useStickyFold'
 import { cn } from '@/lib/utils'
@@ -48,8 +48,7 @@ import { CopyButton } from './CopyButton'
 import { SectionHeader } from './SectionHeader'
 import { ToolRow } from './ToolRow'
 import { subscribeLiveClock } from './liveClock'
-import { RowLinkButton, RowLinkChip, TeamMemberButton, TeamMemberChip } from './RowLink'
-import { teamMemberFromResult } from './subagentStatus'
+import { TeamMemberButton, TeamMemberChip } from './RowLink'
 import { mcpSignInServer } from './mcpSignIn'
 import { McpSignInChips } from './McpSignInChips'
 import { getDiffStats } from './diffUtils'
@@ -72,7 +71,6 @@ const ScriptView = lazySurface(() => import('./ScriptView'), 'ScriptView')
 const ASK_USER = 'ask_user'
 /** Matches ``appv3_agent::tools::plan::PLAN_TOOL``. */
 const PLAN_TOOL = 'plan'
-const WORKSPACE_TOOL = 'workspace'
 const TEAM_TOOL = 'team'
 const SCRIPT_TOOL = 'script'
 
@@ -262,20 +260,13 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
     () => (isBrowserTool(name) && done && isPreviewOpenSuccess(result) && previewsAvailable() ? previewTargetFromArgs(args) : null),
     [name, done, result, args],
   )
-  // The session a workspace message reached, so the user can switch to it.
-  const sentSession = useMemo(
-    () => (canonicalToolName(name) === WORKSPACE_TOOL && done ? parseSendResult(result) : null),
-    [name, done, result],
-  )
-  const openSentSession = () => {
-    if (sentSession) requestOpenSession({ sessionId: sentSession.sessionId, workspace: sentSession.workspace })
-  }
   // A saved plan opens in the Plan tab.
   const planLink = name === PLAN_TOOL && done && !isFailedResult(result) ? 'Open plan' : null
-  // The subagent a team call started or messaged: its state sits in the
-  // call's row, and a tap on it opens the session (``RowLink``).
-  const teamMember = useMemo(
-    () => (canonicalToolName(name) === TEAM_TOOL && done ? teamMemberFromResult(result) : null),
+  // The agent a team call started or messaged (here or in another workspace):
+  // its state sits in the call's row, and a tap on it opens the session
+  // (``RowLink``).
+  const teamTarget = useMemo(
+    () => (canonicalToolName(name) === TEAM_TOOL && done ? parseTeamResult(result) : null),
     [name, done, result],
   )
   // An image the agent read opens in the dock.
@@ -467,16 +458,10 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             <span className="oa-shimmer shrink-0">running…</span>
           ) : null}
           {shellStarted && <span className="shrink-0 text-(--color-text-muted)">started · command {shellStarted.number}</span>}
-          {teamMember && <TeamMemberChip handle={teamMember} />}
-          {sentSession && (
-            <RowLinkChip onOpen={openSentSession} title={`Switch to the session in ${sentSession.workspace}`}>
-              Open
-            </RowLinkChip>
-          )}
+          {teamTarget && <TeamMemberChip result={teamTarget} />}
         </ToolRow>
-        {teamMember && <TeamMemberButton handle={teamMember} />}
-        {sentSession && <RowLinkButton label={`Open in ${sentSession.workspaceName}`} onOpen={openSentSession} />}
-        {(previewTarget || planLink || imageRead || sentSession?.createdWorktree || signInServer || commandOutputNumber !== null) && (
+        {teamTarget && <TeamMemberButton result={teamTarget} />}
+        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || commandOutputNumber !== null) && (
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
         {commandOutputNumber !== null && openCommand && (
           <button
@@ -511,15 +496,15 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         )}
         {imageRead && <ImageViewChip path={imageRead.path} />}
         {signInServer && <McpSignInChips server={signInServer} />}
-        {sentSession?.createdWorktree && (
+        {teamTarget?.createdWorktree && (
           <span
             className="inline-flex max-w-[60%] items-center gap-1 align-middle text-meta text-(--color-text-muted)"
             data-created-worktree=""
           >
             <GitBranch size={12} aria-hidden="true" className="shrink-0 text-(--accent-orange-text)" />
             <span className="truncate">
-              Created worktree <span className="font-mono">{sentSession.createdWorktree.name}</span>
-              {sentSession.createdWorktree.branch && <> on <span className="font-mono">{sentSession.createdWorktree.branch}</span></>}
+              Created worktree <span className="font-mono">{teamTarget.createdWorktree.name}</span>
+              {teamTarget.createdWorktree.branch && <> on <span className="font-mono">{teamTarget.createdWorktree.branch}</span></>}
             </span>
           </span>
         )}

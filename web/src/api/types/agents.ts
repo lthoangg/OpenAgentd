@@ -50,12 +50,6 @@ export interface AgentStatusAgent {
   state: string
 }
 
-export interface MemberProfile {
-  name: string
-  description?: string | null
-  tools: string[]
-  model?: string | null
-}
 
 export interface AgentSummary {
   name: string
@@ -71,21 +65,38 @@ export interface AgentListResponse {
   agents: AgentSummary[]
 }
 
-export interface LiveSubagent {
-  member_id: string
-  profile: string
-  title?: string
-  status: string
+/**
+ * What a delegated session still owes the session that handed it work
+ * (`delegations.status`, `appv3_agent::delegation::state`): `working` and
+ * `stalled` will report back; `notified` failed and its sender was told;
+ * `answered` reported; `stopped` was stopped; `handed_off` owes no report.
+ */
+export type TeamStatus = 'working' | 'stalled' | 'notified' | 'answered' | 'stopped' | 'handed_off'
+
+/** One session this session handed work to (`GET /agent/sessions/{id}/team`). */
+export interface TeamMember {
+  /** The link's id. */
+  id: string
+  sender_session_id: string
   session_id: string
-  created_at?: string | null
-  last_error?: string | null
-  has_pending_question: boolean
+  /** `<profile>#<n>`, the name the sender's `team` calls use (`explorer#1`). */
+  handle: string
+  profile: string | null
+  status: TeamStatus | string
+  /** Why it stalled, or the error its sender was told. */
+  detail: string | null
+  created_at: string
+  updated_at: string
+  /** A turn runs in it now. */
+  running: boolean
+  title: string | null
+  /** Where it runs; the sender's own workspace unless it was sent elsewhere. */
+  workspace: string
+  workspace_name: string
 }
 
-export interface SubagentsResponse {
-  available_profiles: MemberProfile[]
-  live_members: LiveSubagent[]
-  subagents?: LiveSubagent[]
+export interface TeamResponse {
+  team: TeamMember[]
 }
 
 /**
@@ -94,17 +105,17 @@ export interface SubagentsResponse {
  */
 export interface WaitingItem {
   /**
-   * A subagent of the session, a session in another workspace that owes it
-   * a reply, or a background `shell` command of the session still running.
+   * A session this one handed work to that still owes it a report, or a
+   * background `shell` command of the session still running.
    */
-  kind: 'subagent' | 'session' | 'command'
+  kind: 'session' | 'command'
   /** A command: the session it belongs to. */
   session_id: string
   /** A command: its description, when the agent gave one. */
   title: string | null
-  /** A subagent's handle (`worker#1`), the name of the workspace the session runs in, or the command. */
+  /** A session's handle (`worker#1`), or the command. */
   label: string
-  /** Empty for a subagent or a command: it runs in the session's own workspace. */
+  /** Where a session runs; empty for a command, which runs in the session's own workspace. */
   workspace: string
   /** `needs_input`: stopped on a question or a plan review. `idle`: not running. A command is always `working`. */
   state: 'working' | 'needs_input' | 'idle'

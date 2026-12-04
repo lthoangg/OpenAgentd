@@ -63,7 +63,7 @@ export function FormFields({
   defaultPrompt?: string
   updateFromForm: (next: AgentFrontmatter, nextBody: string) => void
 }) {
-  const isLead = fm.name === 'code' || fm.role === 'lead'
+  const isLead = fm.name === 'code'
   const hasBuiltInProfile = isLead
 
   // Per-field errors computed fresh from zod on render. For the scalar

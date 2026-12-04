@@ -17,7 +17,7 @@ import type { StreamLink } from './link-state'
  * ``appv3/crates/agent/data/session_states.json`` (held to it by
  * ``__tests__/api/session-states-contract.test.ts``).
  */
-export const SESSION_STATUSES = ['idle', 'working', 'waiting_input', 'waiting_lead', 'error', 'offline'] as const
+export const SESSION_STATUSES = ['idle', 'working', 'waiting_input', 'error', 'offline'] as const
 export type SessionStatus = (typeof SESSION_STATUSES)[number]
 
 export interface AgentError {
@@ -55,7 +55,8 @@ export type CacheInvalidation =
   | { kind: 'todos'; sessionId: string }
   /** The session plan may have changed (``plan`` tool, closed plan review). */
   | { kind: 'plan'; sessionId: string }
-  | { kind: 'subagents'; sessionId: string }
+  /** The session handed work to another agent (``team`` tool): its roster, waiting list, and the session list changed. */
+  | { kind: 'team'; sessionId: string }
   /**
    * A turn started or finished for ``sessionId``. Patches that row's
    * ``running`` flag in place instead of refetching the whole (infinite,
@@ -96,8 +97,7 @@ export interface AgentStream {
    * ``waiting_input`` mirrors the backend's ``waiting_input`` member state: the
    * agent is suspended on an ``ask_user`` call. It is *live* (the turn
    * has not ended) but not *working* (no tokens are coming), so spinners should
-   * treat it as busy while progress indicators should not. ``waiting_lead``
-   * is a member whose turn ended on a question to its lead: not working.
+   * treat it as busy while progress indicators should not.
    */
   status: SessionStatus
   usage: AgentUsage

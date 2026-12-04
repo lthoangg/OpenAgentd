@@ -16,14 +16,16 @@ import { useUnreadStore } from '@/stores/useUnreadStore'
 import { formatRelativeDate } from '@/utils/format'
 import { useFakeTimers } from '../../fake-timers'
 
+let teamRoster: { team: unknown[] } | undefined
 mock.module('@/queries/useSessionsQuery', () => ({
-  useSessionSubagentsQuery: () => ({ data: undefined }),
+  useSessionTeamQuery: () => ({ data: teamRoster }),
 }))
 
 const { DraftSessionRow, SessionRow } = await import('@/components/Sidebar/SessionRow')
 const { TREE_INDENT_PX } = await import('@/components/Sidebar/tree-indent')
 
 beforeEach(() => {
+  teamRoster = undefined
   useUnreadStore.setState({ ids: [], failed: [] })
 })
 
@@ -465,6 +467,101 @@ describe('SessionRow count pills and child rows', () => {
     const subagentRows = screen.getByLabelText('More actions for subagent explorer#1').closest('.space-y-px') as HTMLElement
     expect(subagentRows.style.paddingLeft).toBe(`${TREE_INDENT_PX}px`)
     expect((container.querySelector('[data-linked-sessions]') as HTMLElement).style.paddingLeft).toBe(`${TREE_INDENT_PX}px`)
+  })
+})
+
+describe('SessionRow delegated sessions and the team roster', () => {
+  const child = (extra: Partial<SessionResponse> = {}): SessionResponse => ({ ...lead.subagents![0], running: false, ...extra })
+  const parentOf = (children: SessionResponse[], extra: Partial<SessionResponse> = {}): SessionResponse => ({ ...lead, subagents: children, ...extra })
+  const member = (extra: Record<string, unknown> = {}) => ({
+    id: 'link-1',
+    sender_session_id: 'lead',
+    session_id: 'child',
+    handle: 'explorer#1',
+    profile: 'explorer',
+    status: 'answered',
+    detail: null,
+    created_at: '2026-09-01T10:00:00Z',
+    updated_at: '2026-09-01T10:05:00Z',
+    running: false,
+    title: null,
+    workspace: '/repo',
+    workspace_name: 'repo',
+    ...extra,
+  })
+  const open = (session: SessionResponse, props: Partial<ComponentProps<typeof SessionRow>> = {}) => {
+    const view = render(row(() => {}, session, { currentSessionId: 'other', isCurrent: false, ...props }))
+    fireEvent.click(screen.getByLabelText(/^Expand \d+ subagents$/))
+    return view
+  }
+
+  /** The open child row's button (its tooltip carries the state word). */
+  const childButton = () => screen.getByText('explorer#1').closest('button') as HTMLElement
+
+  it('marks a stalled delegated session as needing you, and says so on the folded pill', () => {
+    teamRoster = { team: [member({ status: 'stalled', detail: 'No progress for 10 minutes' })] }
+    render(row(() => {}, parentOf([child()]), { currentSessionId: 'other', isCurrent: false }))
+    expect(screen.getByRole('img', { name: 'A subagent needs you' })).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
+    expect(screen.getByRole('img', { name: 'Subagent needs you' })).toBeTruthy()
+    expect(childButton().getAttribute('title')).toContain('Stalled')
+  })
+
+  it('marks a delegated session whose failure its sender was told of as failed', () => {
+    teamRoster = { team: [member({ status: 'notified' })] }
+    open(parentOf([child()]))
+    expect(screen.getByRole('img', { name: 'Subagent ended with an error' })).toBeTruthy()
+  })
+
+  it('draws no mark for one that answered, but reads Running when the user chats in it again', () => {
+    teamRoster = { team: [member({ status: 'answered' })] }
+    const { rerender } = open(parentOf([child()]))
+    expect(screen.queryByRole('img', { name: /Subagent/ })).toBeNull()
+    expect(childButton().getAttribute('title')).toContain('Done')
+
+    rerender(row(() => {}, parentOf([child({ running: true })]), { currentSessionId: 'other', isCurrent: false }))
+    expect(screen.getByRole('img', { name: 'Subagent working' })).toBeTruthy()
+  })
+
+  it('reads a question the delegated session asks the user as needing them', () => {
+    teamRoster = { team: [member({ status: 'working', running: true })] }
+    open(parentOf([child({ running: true, needs_input: true })]))
+    expect(screen.getByRole('img', { name: 'Subagent needs you' })).toBeTruthy()
+  })
+
+  it('takes the handle from the roster when the list row has none', () => {
+    teamRoster = { team: [member({ handle: 'worker#3' })] }
+    open(parentOf([child({ agent_name: null, title: 'Port the tests' })]))
+    expect(screen.getByLabelText('More actions for subagent worker#3')).toBeTruthy()
+    expect(screen.getByText('Port the tests')).toBeTruthy()
+  })
+
+  it('lists a roster entry the session list does not carry yet, and opens it where it runs', () => {
+    teamRoster = { team: [member({ session_id: 'new-child', handle: 'code#2', title: 'Wire the queue', workspace: '/other/infra' })] }
+    const calls: [SessionResponse, string][] = []
+    open(parentOf([]), { onSessionSelect: (selected, path) => { calls.push([selected, path]) } })
+    fireEvent.click(screen.getByText('Wire the queue'))
+    expect(calls[0][0]).toMatchObject({ id: 'new-child', parent_session_id: 'lead' })
+    expect(calls[0][1]).toBe('/other/infra')
+  })
+
+  it('keeps the title a session was given, and drops only the handle prefix older titles carry', () => {
+    open(parentOf([child({ title: 'Fix: the flaky test' }), child({ id: 'c2', agent_name: 'explorer#2', title: 'explorer#2: Map the code' })]))
+    expect(screen.getByText('Fix: the flaky test')).toBeTruthy()
+    expect(screen.getByText('Map the code')).toBeTruthy()
+  })
+
+  it('shows an unknown link state as its own word instead of failing', () => {
+    teamRoster = { team: [member({ status: 'hibernating' })] }
+    open(parentOf([child()]))
+    expect(childButton().getAttribute('title')).toContain('hibernating')
+  })
+
+  it('lists a child another workspace runs once, not again under the ↗ pill', () => {
+    const far = child({ id: 'far', agent_name: 'code#1', workspace: '/r/infra', title: 'Add the queue' })
+    render(row(() => {}, parentOf([far], { linked_sessions: [far] }), { currentSessionId: 'other', isCurrent: false }))
+    expect(screen.getByLabelText('Expand 1 subagents')).toBeTruthy()
+    expect(document.querySelector('[data-linked-toggle]')).toBeNull()
   })
 })
 

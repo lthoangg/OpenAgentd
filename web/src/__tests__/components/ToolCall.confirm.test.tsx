@@ -1,5 +1,5 @@
 /**
- * A call that changes OpenAgentd's setup (``mcp`` save/remove, ``workspace``
+ * A call that changes OpenAgentd's setup (``mcp`` save/remove, ``team``
  * set_groups) does not apply itself: the server opens a ``confirm_change``
  * question on its tool call and waits. Its card must be the question card,
  * with **Apply** and **Cancel**, or the user has nothing to press and the
@@ -63,9 +63,9 @@ describe('confirming tool calls', () => {
     expect(answerQuestion.mock.calls[0]).toEqual(expect.arrayContaining(['s-1', 'q-confirm']))
   })
 
-  it('shows the card for workspace set_groups and mcp remove too', () => {
+  it('shows the card for team set_groups and mcp remove too', () => {
     useAgentStore.setState({ questionCard: questionCardOf({ ...CONFIRM, toolCallId: 'call-groups' }) })
-    render(<ToolCall name="workspace" args='{"action":"set_groups","workspace":"api","join":["x"]}' result={PLACEHOLDER} done toolCallId="call-groups" />)
+    render(<ToolCall name="team" args='{"action":"set_groups","workspace":"api","join":["x"]}' result={PLACEHOLDER} done toolCallId="call-groups" />)
     expect(screen.getByRole('radio', { name: /Apply/ })).toBeInTheDocument()
     cleanup()
 

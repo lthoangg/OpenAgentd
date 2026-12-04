@@ -62,24 +62,10 @@ describe("agent_not_configured", () => {
   })
 })
 
-describe("subagent_spawned and subagent_status", () => {
-  it("refreshes the subagents of the lead session the event names", () => {
+describe("the retired subagent events", () => {
+  it("are ignored: no cache refresh is asked for", () => {
     useAgentStore.getState()._handleSSEEvent("subagent_spawned", { lead_session_id: "lead-9" })
     useAgentStore.getState()._handleSSEEvent("subagent_status", { lead_session_id: "lead-9" })
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([
-      { kind: "subagents", sessionId: "lead-9" },
-      { kind: "subagents", sessionId: "lead-9" },
-    ])
-  })
-
-  it("falls back to the open session", () => {
-    useAgentStore.getState()._handleSSEEvent("subagent_status", {})
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "subagents", sessionId: "sid-1" }])
-  })
-
-  it("does nothing with no session to refresh", () => {
-    useAgentStore.setState({ sessionId: null })
-    useAgentStore.getState()._handleSSEEvent("subagent_spawned", {})
     expect(useAgentStore.getState().cacheInvalidations).toEqual([])
   })
 })

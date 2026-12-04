@@ -16,7 +16,7 @@ describe('WaitingForLine on a phone', () => {
   it('opens the list in a sheet', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(queryKeys.session.waiting('lead-1'), {
-      items: [{ kind: 'subagent', session_id: 'sub-1', title: 'Port the settings tests', label: 'worker#1', workspace: '', state: 'working' }],
+      items: [{ kind: 'session', session_id: 'sub-1', title: 'Port the settings tests', label: 'worker#1', workspace: '/repo', state: 'working' }],
     })
     render(<QueryClientProvider client={client}><WaitingForLine sessionId="lead-1" /></QueryClientProvider>)
     expect(document.querySelector('[data-waiting-sheet]')).toBeNull()

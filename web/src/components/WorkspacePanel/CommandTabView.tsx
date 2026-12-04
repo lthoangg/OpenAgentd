@@ -9,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Check, Copy } from 'lucide-react'
 
 import { LinkifiedText, FileRefContext, type FileRefOpener } from '@/components/FileRefLink'
-import { useElapsedClock } from '@/components/ToolCall/SubagentRow'
+import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
 import { Button } from '@/components/ui/button'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'

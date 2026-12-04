@@ -367,9 +367,9 @@ export function AgentView({
   // The sessions this one still waits for, at the live end of the transcript,
   // while the turn runs and after it closes. One slot after every turn, so
   // the line is the same element throughout: the footer appears above it
-  // when the turn closes, and an open list stays open. A subagent's own
-  // session waits for nothing.
-  const waitingLine = useMemo(() => (leadSessionId ? undefined : <WaitingForLine sessionId={sessionId} />), [leadSessionId, sessionId])
+  // when the turn closes, and an open list stays open. A delegated session
+  // is a session like any other: it may hand work on, and wait for it.
+  const waitingLine = useMemo(() => <WaitingForLine sessionId={sessionId} />, [sessionId])
 
   const lastBlock = liveTail.length > 0 ? liveTail[liveTail.length - 1] : blocks[blocks.length - 1]
   // A change key for auto-follow, not the content itself: the streamed fields

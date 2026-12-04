@@ -8,7 +8,7 @@ export function parseFormState(raw: string): {
   error: string | null
 } {
   const { fm: fmText, body } = splitFrontmatter(raw)
-  const fm: AgentFrontmatter = { name: 'code', role: 'lead' }
+  const fm: AgentFrontmatter = { name: 'code' }
 
   if (!fmText.trim()) {
     return { fm, body, error: 'Missing YAML frontmatter (needs --- … --- header).' }
@@ -17,7 +17,6 @@ export function parseFormState(raw: string): {
   try {
     const parsed = parseSimpleYaml(fmText)
     if (typeof parsed.name === 'string' && parsed.name.trim()) fm.name = parsed.name.trim()
-    if (parsed.role === 'lead' || parsed.role === 'member') fm.role = parsed.role
     if (typeof parsed.description === 'string') fm.description = parsed.description
     if (typeof parsed.model === 'string') fm.model = parsed.model
     if (typeof parsed.thinking_level === 'string') fm.thinking_level = parsed.thinking_level

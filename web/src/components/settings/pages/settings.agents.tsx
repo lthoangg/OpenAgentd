@@ -36,7 +36,7 @@ export function AgentsListPage({ selectedName = null, onSelect }: AgentsListPage
   const rows = useMemo<ListViewRow[]>(() => {
     const agents = data?.agents ?? []
     return agents.map((a): ListViewRow => {
-      const isLead = a.name === 'code' || a.role === 'lead'
+      const isLead = a.name === 'code'
       return {
         key: a.name,
         active: selectedName === a.name,
@@ -74,7 +74,6 @@ export function AgentsListPage({ selectedName = null, onSelect }: AgentsListPage
     }
     const template = `---
 name: ${cleanName}
-role: member
 description: Specialized subagent.
 tools:
   - read

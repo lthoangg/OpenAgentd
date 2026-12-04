@@ -61,7 +61,7 @@ export function AgentForm({
   // Seed form state from the initial raw content. Subsequent edits update
   // `raw` via `updateFromForm` / `updateFromRaw` — never from `initial`.
   const seed = useMemo(() => parseFormState(initial), [initial])
-  const isLead = (agentName ? agentName === 'code' : seed.fm.name === 'code') || seed.fm.role === 'lead'
+  const isLead = agentName ? agentName === 'code' : seed.fm.name === 'code'
   const initialFm = useMemo(() => {
     const f = { ...seed.fm }
     if (!isLead && f.tools === undefined && effectiveTools && effectiveTools.length > 0) {
@@ -82,7 +82,7 @@ export function AgentForm({
   const [lastInitial, setLastInitial] = useState(initial)
   if (initial !== lastInitial) {
     const freshSeed = parseFormState(initial)
-    const freshIsLead = (agentName ? agentName === 'code' : freshSeed.fm.name === 'code') || freshSeed.fm.role === 'lead'
+    const freshIsLead = agentName ? agentName === 'code' : freshSeed.fm.name === 'code'
     if (!freshIsLead && freshSeed.fm.tools === undefined && effectiveTools && effectiveTools.length > 0) {
       freshSeed.fm.tools = [...effectiveTools]
     }

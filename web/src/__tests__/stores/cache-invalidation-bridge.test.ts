@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, mock } from 'bun:test'
 import { QueryClient, type InfiniteData } from '@tanstack/react-query'
-import { appendSubagent, bumpSessionActivity, removeSubagent, applyCacheInvalidations, patchSessionRunning, patchSessionTitle, prependSession, prependWorkspaceSession } from '@/stores/cache-invalidation-bridge'
+import { bumpSessionActivity, removeSubagent, applyCacheInvalidations, patchSessionRunning, patchSessionTitle, prependSession, prependWorkspaceSession } from '@/stores/cache-invalidation-bridge'
 import { queryKeys } from '@/queries'
 import type { CacheInvalidation } from '@/stores/useAgentStore'
 import type { SessionPageResponse, SessionResponse } from '@/api/types'
@@ -77,15 +77,18 @@ describe('applyCacheInvalidations', () => {
     })
   })
 
-  it('maps `subagents` event to subagents(sessionId) and what the session waits for', () => {
+  it('maps `team` event to the roster, what the session waits for, and the session list (a new child row)', () => {
     const client = makeMockClient()
-    applyCacheInvalidations(client, [{ kind: 'subagents', sessionId: 'lead-123' }])
-    expect(client.invalidateQueries).toHaveBeenCalledTimes(2)
+    applyCacheInvalidations(client, [{ kind: 'team', sessionId: 'lead-123' }])
+    expect(client.invalidateQueries).toHaveBeenCalledTimes(3)
     expect(client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: queryKeys.session.subagents('lead-123'),
+      queryKey: queryKeys.session.team('lead-123'),
     })
     expect(client.invalidateQueries).toHaveBeenCalledWith({
       queryKey: queryKeys.session.waiting('lead-123'),
+    })
+    expect(client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: queryKeys.session.sessions.all(),
     })
   })
 
@@ -654,39 +657,6 @@ describe('patchSessionTitle — sessions another workspace runs', () => {
   })
 })
 
-describe('appendSubagent', () => {
-  it('appends a new subagent to session.subagents in cached pages', () => {
-    const client = new QueryClient()
-    const lead = {
-      ...makeSession('lead-1', 'Lead'),
-      subagents: [],
-    }
-    seedInfinite(client, [[lead]])
-    client.setQueryData(queryKeys.session.subagents('lead-1'), { live_members: [] })
-
-    appendSubagent(client, 'lead-1', {
-      id: 'child-1',
-      title: 'explorer#1: investigate',
-      agent_name: 'explorer#1',
-      workspace: '/workspace',
-      running: true,
-    })
-
-    const after = readInfinite(client)!
-    const subagents = after.pages[0].data[0].subagents
-    expect(subagents).toHaveLength(1)
-    expect(subagents?.[0].id).toBe('child-1')
-    expect(subagents?.[0].agent_name).toBe('explorer#1')
-    expect(subagents?.[0].running).toBe(true)
-
-    const subagentsCache = client.getQueryData<{ live_members: { member_id: string }[] }>(
-      queryKeys.session.subagents('lead-1'),
-    )
-    expect(subagentsCache?.live_members).toHaveLength(1)
-    expect(subagentsCache?.live_members[0].member_id).toBe('explorer#1')
-  })
-})
-
 /**
  * Real cache for the patch (so containment is genuinely exercised) with a spy
  * on ``invalidateQueries`` to prove whether the fallback fired.
@@ -730,7 +700,7 @@ describe('applyCacheInvalidations — session_running', () => {
 })
 
 describe('removeSubagent', () => {
-  it('removes subagent from infinite session pages and subagents query data', () => {
+  it('removes a child from the session list rows and the team roster', () => {
     const client = new QueryClient()
     const parentSession = {
       ...makeSession('lead-1', 'Lead Session'),
@@ -740,22 +710,21 @@ describe('removeSubagent', () => {
       ],
     }
     seedInfinite(client, [[parentSession]])
-    client.setQueryData(queryKeys.session.subagents('lead-1'), {
-      live_members: [
-        { session_id: 'sub-1', member_id: 'explorer#1' },
-        { session_id: 'sub-2', member_id: 'explorer#2' },
+    client.setQueryData(queryKeys.session.team('lead-1'), {
+      team: [
+        { session_id: 'sub-1', handle: 'explorer#1' },
+        { session_id: 'sub-2', handle: 'explorer#2' },
       ],
-      subagents: [],
     })
 
     removeSubagent(client, 'sub-1', 'lead-1')
 
     const after = readInfinite(client)!
     expect(after.pages[0].data[0].subagents?.map((s) => s.id)).toEqual(['sub-2'])
-    const subagentsCache = client.getQueryData<{ live_members: { session_id: string }[] }>(
-      queryKeys.session.subagents('lead-1'),
+    const teamCache = client.getQueryData<{ team: { session_id: string }[] }>(
+      queryKeys.session.team('lead-1'),
     )
-    expect(subagentsCache?.live_members.map((m) => m.session_id)).toEqual(['sub-2'])
+    expect(teamCache?.team.map((m) => m.session_id)).toEqual(['sub-2'])
   })
 })
 

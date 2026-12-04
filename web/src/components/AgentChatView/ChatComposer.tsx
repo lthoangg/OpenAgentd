@@ -68,6 +68,10 @@ interface ChatComposerProps {
   hasVisibleBlocks: boolean
   hasLiveBlocks: boolean
   sentFrom: AgentStoreState['sessionSentFrom']
+  /** The session that handed this one its work, when it is a delegated session. */
+  parentSessionId?: string | null
+  /** Opens ``parentSessionId`` (in whatever workspace it runs). */
+  onOpenLead?: () => void
   onOpenSession: (sessionId: string, workspace: string) => void
   onOpenSideQuestions: (sessionId: string) => void
   /** Desktop with a workspace: side questions live in the dock's BTW tab. */
@@ -116,6 +120,8 @@ export function ChatComposer({
   hasVisibleBlocks,
   hasLiveBlocks,
   sentFrom,
+  parentSessionId,
+  onOpenLead,
   onOpenSession,
   onOpenSideQuestions,
   sideQuestionsInDock,
@@ -281,8 +287,8 @@ export function ChatComposer({
       ) : null}
       aboveComposer={(
         <>
-          {/* Another workspace's agent is driving this session. */}
-          <HandledByStrip sentFrom={sentFrom} onOpenSession={onOpenSession} />
+          {/* Another session handed this one its work and is waiting on it. */}
+          <HandledByStrip sentFrom={sentFrom} parentSessionId={parentSessionId ?? null} onOpenSession={onOpenSession} onOpenParent={onOpenLead} />
           {/* What the run waits on, pinned so it cannot scroll away. */}
           <PinnedQuestion />
           <PinnedPlanReview />

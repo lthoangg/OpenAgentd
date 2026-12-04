@@ -12,7 +12,7 @@ export function needsYouSessions(data: InfiniteData<SessionPageResponse> | undef
 
 /**
  * Sessions at work, from ``useActiveSessionsQuery`` data: a turn running, or
- * a lead whose subagents still work. One waiting on the user is in Needs you.
+ * a session whose delegated sessions still work. One waiting on the user is in Needs you.
  * One an agent started from another workspace stays under the session that
  * sent it (its ↗ list), so Running lists only the user's own sessions.
  */
@@ -33,10 +33,10 @@ function topLevelSessions(data: InfiniteData<SessionPageResponse> | undefined): 
 }
 
 /**
- * Whether `session` is working: its own turn, or a subagent's. A lead's turn
- * ends right after it delegates, so the lead row alone reads idle while its
- * subagents work and their reports are still to run it again. A subagent
- * waiting on its lead (`needs_input`) is not working.
+ * Whether `session` is working: its own turn, or a delegated session's. A
+ * sender's turn ends right after it hands work over, so its row alone reads
+ * idle while the sessions it started work and their replies are still to run
+ * it again. One stopped on a question (`needs_input`) is not working.
  */
 export function sessionWorking(session: SessionResponse): boolean {
   return session.running === true || (session.subagents ?? []).some(spending)

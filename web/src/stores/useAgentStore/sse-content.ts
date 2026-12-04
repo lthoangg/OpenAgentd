@@ -303,9 +303,9 @@ function queueToolEndInvalidations(
     // Starting a new plan drops the finished tasks from the board.
     if (sid && typeof result === 'string' && result.startsWith('Started a new plan')) events.push({ kind: 'todos', sessionId: sid })
   }
-  if (tool === 'team' || tool.startsWith('team_')) {
+  if (tool === 'team') {
     const sid = get().sessionId
-    if (sid) events.push({ kind: 'subagents', sessionId: sid })
+    if (sid) events.push({ kind: 'team', sessionId: sid })
   }
   if (events.length > 0) {
     set((draft) => { draft.cacheInvalidations.push(...events) })

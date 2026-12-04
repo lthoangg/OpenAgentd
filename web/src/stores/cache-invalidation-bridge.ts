@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import type { CacheInvalidation } from '@/stores/useAgentStore'
-import type { LiveSubagent, SessionPageResponse, SessionResponse, SubagentsResponse } from '@/api/types'
+import type { SessionPageResponse, SessionResponse, TeamResponse } from '@/api/types'
 // The keys module, not the ``@/queries`` barrel: the barrel re-exports hooks
 // that import this bridge, which would make an import cycle.
 import { queryKeys } from '@/queries/keys'
@@ -51,10 +51,12 @@ export function applyCacheInvalidations(
       case 'plan':
         invalidate(queryKeys.plan(event.sessionId))
         break
-      case 'subagents':
-        invalidate(queryKeys.session.subagents(event.sessionId))
-        // A subagent starting or ending changes what its lead waits for.
+      case 'team':
+        invalidate(queryKeys.session.team(event.sessionId))
+        // Handing work to an agent changes what the sender waits for, and
+        // adds a child session row to the list.
         invalidate(queryKeys.session.waiting(event.sessionId))
+        invalidate(queryKeys.session.sessions.all())
         break
       case 'session_running':
         // Patch in place; only fall back to a refetch when the session is not
@@ -417,81 +419,6 @@ export function prependWorkspaceSession(
   )
 }
 
-export function appendSubagent(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
-  leadSessionId: string,
-  subagent: {
-    id: string
-    title: string
-    agent_name?: string | null
-    workspace?: string | null
-    running?: boolean
-    needs_input?: boolean
-    created_at?: string | null
-  },
-): void {
-  const childSession: SessionResponse = {
-    id: subagent.id,
-    parent_session_id: leadSessionId,
-    title: subagent.title,
-    workspace: subagent.workspace ?? '',
-    interaction_mode: 'code',
-    running: subagent.running ?? true,
-    needs_input: subagent.needs_input ?? false,
-    created_at: subagent.created_at ?? new Date().toISOString(),
-    agent_name: subagent.agent_name ?? null,
-    updated_at: null,
-  }
-
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      let changed = false
-      const pages = old.pages.map((page) => {
-        let pageChanged = false
-        const data = page.data.map((session) => {
-          if (session.id !== leadSessionId) return session
-          const existing = session.subagents ?? []
-          if (existing.some((s) => s.id === childSession.id)) return session
-          pageChanged = true
-          return {
-            ...session,
-            subagents: [...existing, childSession],
-          }
-        })
-        if (!pageChanged) return page
-        changed = true
-        return { ...page, data }
-      })
-      return changed ? { ...old, pages } : old
-    },
-  )
-
-  queryClient.setQueryData<SubagentsResponse>(
-    queryKeys.session.subagents(leadSessionId),
-    (old) => {
-      if (!old) return old
-      const existing = old.live_members ?? old.subagents ?? []
-      if (existing.some((m) => m.session_id === childSession.id)) return old
-      const newMember: LiveSubagent = {
-        member_id: childSession.agent_name || childSession.id,
-        profile: childSession.agent_name?.split('#')[0] || 'member',
-        title: childSession.title ?? undefined,
-        status: childSession.running ? 'working' : 'completed',
-        session_id: childSession.id,
-        created_at: childSession.created_at ?? undefined,
-        last_error: undefined,
-        has_pending_question: childSession.needs_input === true,
-      }
-      return {
-        ...old,
-        live_members: [...existing, newMember],
-      }
-    },
-  )
-}
-
 export function removeSubagent(
   queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
   childSessionId: string,
@@ -523,19 +450,11 @@ export function removeSubagent(
   )
 
   if (parentSessionId) {
-    queryClient.setQueryData<SubagentsResponse>(
-      queryKeys.session.subagents(parentSessionId),
+    queryClient.setQueryData<TeamResponse>(
+      queryKeys.session.team(parentSessionId),
       (old) => {
         if (!old) return old
-        const existingLive = old.live_members ?? []
-        const existingSub = old.subagents ?? []
-        const newLive = existingLive.filter((m) => m.session_id !== childSessionId)
-        const newSub = existingSub.filter((m) => m.session_id !== childSessionId)
-        return {
-          ...old,
-          live_members: newLive,
-          subagents: newSub,
-        }
+        return { ...old, team: old.team.filter((m) => m.session_id !== childSessionId) }
       },
     )
   }

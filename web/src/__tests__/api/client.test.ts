@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import {
   cancelQueuedMessage, createAgent, createWorktree, deleteAgent, getAgent,
-  listAgentFiles, listMemberProfiles, listSubagents, listWaiting, postAgentChat,
+  listAgentFiles, listTeam, listWaiting, postAgentChat,
   resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateAgent,
   submitOAuthCallback, updateSessionTitle, workspaceMediaUrl,
 } from '@/api/client'
@@ -359,21 +359,19 @@ describe('updateSessionTitle', () => {
   })
 })
 
-describe('subagents API', () => {
-  it('fetches subagents for a session', async () => {
+describe('team API', () => {
+  it('fetches the sessions a session handed work to', async () => {
     let url = ''
     globalThis.fetch = mock((input) => {
       url = String(input)
       return Promise.resolve(new Response(JSON.stringify({
-        available_profiles: [{ name: 'explorer', tools: ['read'] }],
-        live_members: [{ member_id: 'explorer#1', status: 'working' }],
+        team: [{ session_id: 'c1', handle: 'explorer#1', status: 'working' }],
       })))
     }) as typeof fetch
 
-    const res = await listSubagents('session-123')
-    expect(url).toBe('/api/agent/sessions/session-123/subagents')
-    expect(res.available_profiles.length).toBe(1)
-    expect(res.live_members[0].member_id).toBe('explorer#1')
+    const res = await listTeam('session-123')
+    expect(url).toBe('/api/agent/sessions/session-123/team')
+    expect(res.team[0].handle).toBe('explorer#1')
   })
 
   it('fetches what a session still waits for', async () => {
@@ -381,7 +379,7 @@ describe('subagents API', () => {
     globalThis.fetch = mock((input) => {
       url = String(input)
       return Promise.resolve(new Response(JSON.stringify({
-        items: [{ kind: 'subagent', session_id: 'c1', title: 'Map the code', label: 'explorer#1', workspace: '', state: 'working' }],
+        items: [{ kind: 'session', session_id: 'c1', title: 'Map the code', label: 'explorer#1', workspace: '/repo', state: 'working' }],
       })))
     }) as typeof fetch
 
@@ -402,22 +400,6 @@ describe('subagents API', () => {
     expect(calls).toEqual([['/api/agent/sessions/session-123/commands/3/stop', 'POST']])
     status = 404
     expect(await stopCommand('session-123', 3)).toBe(false)
-  })
-
-  it('fetches member profiles from /agents/members', async () => {
-    let url = ''
-    globalThis.fetch = mock((input) => {
-      url = String(input)
-      return Promise.resolve(new Response(JSON.stringify([
-        { name: 'explorer', tools: ['glob', 'read'] },
-        { name: 'researcher', tools: ['web_search'] },
-      ])))
-    }) as typeof fetch
-
-    const res = await listMemberProfiles()
-    expect(url).toBe('/api/agents/members')
-    expect(res.length).toBe(2)
-    expect(res[0].name).toBe('explorer')
   })
 
   it('lists agent files via /agents', async () => {

@@ -34,18 +34,18 @@ describe("_handleSSEEvent: error", () => {
   })
 })
 
-describe("_handleSSEEvent: agent_status waiting_lead", () => {
-  it("a member session waiting on its lead reads waiting_lead, not working", () => {
+describe("_handleSSEEvent: agent_status with a state this client does not know", () => {
+  // An older server may still send waiting_lead: it must not crash or move the run.
+  it("leaves the stream and the run as they were", () => {
     useAgentStore.setState({ leadName: "scout", sessionRun: runOf(true), agentStreams: { scout: makeStream({ status: "working" as const }) } })
     useAgentStore.getState()._handleSSEEvent("agent_status", { agent: "scout", status: "waiting_lead" })
-    expect(useAgentStore.getState().agentStreams["scout"].status).toBe("waiting_lead")
-    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(false)
+    expect(useAgentStore.getState().agentStreams["scout"].status).toBe("working")
+    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
   })
 
-  it("in the lead's session, a member waiting on the lead leaves the lead working", () => {
-    useAgentStore.setState({ leadName: "lead", sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) } })
-    useAgentStore.getState()._handleSSEEvent("agent_status", { agent: "scout", status: "waiting_lead" })
-    expect(useAgentStore.getState().agentStreams["scout"].status).toBe("waiting_lead")
-    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
+  it("still reads a session suspended on a question as waiting_input", () => {
+    useAgentStore.setState({ leadName: "scout", sessionRun: runOf(true), agentStreams: { scout: makeStream({ status: "working" as const }) } })
+    useAgentStore.getState()._handleSSEEvent("agent_status", { agent: "scout", status: "waiting_input" })
+    expect(useAgentStore.getState().agentStreams["scout"].status).toBe("waiting_input")
   })
 })

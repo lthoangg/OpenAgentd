@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { getToolDisplay } from '@/components/ToolCall/display'
 
-describe('ToolCall team tools display', () => {
+describe('ToolCall team display', () => {
   /** Tools the app no longer has get the ordinary card: name, then the call as JSON. */
-  it('shows a retired team tool as an ordinary tool card', () => {
+  it('shows a retired tool as an ordinary tool card', () => {
     const calls: [string, Record<string, unknown>][] = [
       ['team_spawn', { profile: 'explorer', task: 'Find all auth files' }],
       ['team_send', { member_id: 'explorer#1', message: 'Please focus on JWT only' }],
@@ -21,48 +21,67 @@ describe('ToolCall team tools display', () => {
     expect(getToolDisplay('team_list', '{}').formattedArgs).toBeNull()
   })
 
-  it('formats ask_lead with question', () => {
-    const display = getToolDisplay(
-      'ask_lead',
-      JSON.stringify({ question: 'Which auth method should I audit?', options: ['jwt', 'cookie'] })
-    )
+  /** `ask_lead` is retired but listed in tools.json `retired`, so old sessions still show its question. */
+  it('still shows the question of a retired ask_lead call', () => {
+    const display = getToolDisplay('ask_lead', JSON.stringify({ question: 'Which auth method should I audit?' }))
     expect(display.headerTitle).toBe('Question for the main agent: Which auth method should I audit?')
     expect(display.formattedArgs).toBe('Which auth method should I audit?')
   })
 
-  it('formats delegate tool with profile or target handle', () => {
-    const spawnDisplay = getToolDisplay('delegate', JSON.stringify({ profile: 'explorer', task: 'Scan API files' }))
-    expect(spawnDisplay.headerTitle).toBe('spawn explorer')
-    expect(spawnDisplay.formattedArgs).toBe('Scan API files')
+  it('names the profile, or the target handle, and shows the message', () => {
+    const profile = getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'Scan API files' }))
+    expect(profile.headerTitle).toBe('send explorer')
+    expect(profile.formattedArgs).toBe('Scan API files')
 
-    const replyDisplay = getToolDisplay('delegate', JSON.stringify({ profile: 'explorer', target: 'explorer#1', task: 'Use JWT' }))
-    expect(replyDisplay.headerTitle).toBe('send explorer#1')
-    expect(replyDisplay.formattedArgs).toBe('Use JWT')
+    const byDefault = getToolDisplay('team', JSON.stringify({ message: 'Scan API files' }))
+    expect(byDefault.headerTitle).toBe('send code')
+
+    const target = getToolDisplay('team', JSON.stringify({ target: 'explorer#1', message: 'Use JWT' }))
+    expect(target.headerTitle).toBe('send explorer#1')
+    expect(target.formattedArgs).toBe('Use JWT')
   })
 
-  it('formats delegate interrupt, stop, and list actions', () => {
-    const interrupt = getToolDisplay('delegate', JSON.stringify({ action: 'interrupt', target: 'explorer#1', task: 'Only the API crate' }))
+  it('reads the message from its old name, task', () => {
+    const display = getToolDisplay('team', JSON.stringify({ profile: 'explorer', task: 'Scan API files' }))
+    expect(display.formattedArgs).toBe('Scan API files')
+  })
+
+  it('names the interrupt, stop, list and set_groups actions', () => {
+    const interrupt = getToolDisplay('team', JSON.stringify({ action: 'interrupt', target: 'explorer#1', message: 'Only the API crate' }))
     expect(interrupt.headerTitle).toBe('interrupt explorer#1')
     expect(interrupt.formattedArgs).toBe('Only the API crate')
 
-    const stop = getToolDisplay('delegate', JSON.stringify({ action: 'stop', target: 'explorer#1' }))
+    const stop = getToolDisplay('team', JSON.stringify({ action: 'stop', target: 'explorer#1' }))
     expect(stop.headerTitle).toBe('stop explorer#1')
     expect(stop.formattedArgs).toBeNull()
 
-    const list = getToolDisplay('delegate', JSON.stringify({ action: 'list' }))
+    const list = getToolDisplay('team', JSON.stringify({ action: 'list' }))
     expect(list.headerTitle).toBe('list')
     expect(list.formattedArgs).toBeNull()
 
-    const send = getToolDisplay('delegate', JSON.stringify({ action: 'send', target: 'explorer#1', task: 'Use JWT' }))
-    expect(send.headerTitle).toBe('send explorer#1')
+    const groups = getToolDisplay('team', JSON.stringify({ action: 'set_groups', workspace: '/r/api', join: ['web'] }))
+    expect(groups.headerTitle).toBe('set_groups · in api')
+    expect(JSON.parse(groups.formattedArgs ?? '')).toEqual({ join: ['web'] })
   })
 
-  /** Old transcripts keep the former names; both render the same card. */
+  it('names the workspace and worktree a send goes to, and a reply that is not wanted', () => {
+    expect(getToolDisplay('team', JSON.stringify({ workspace: 'infra', message: 'x' })).headerTitle).toBe('send code · in infra')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: '/Users/me/src/infra', message: 'x' })).headerTitle).toBe('send code · in infra')
+    expect(getToolDisplay('team', JSON.stringify({ worktree: 'auth', message: 'x' })).headerTitle).toBe('send code · worktree auth')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: 'app', worktree: 'main', message: 'x' })).headerTitle).toBe('send code · in app · main workspace')
+    expect(getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'x', reply: false })).headerTitle).toBe('send explorer · no reply')
+    expect(getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'x', reply: true })).headerTitle).toBe('send explorer')
+  })
+
+  /** Old transcripts keep the former names; each renders as the current tool does. */
   it('renders renamed tools the same under their former and current names', () => {
     const pairs: [string, string, Record<string, unknown>][] = [
       ['delegate', 'team', { profile: 'explorer', task: 'Scan API files' }],
       ['delegate', 'team', { action: 'stop', target: 'explorer#1' }],
-      ['send_to_workspace', 'workspace', { workspace: 'infra', message: 'Add a queue', reply: true }],
+      ['delegate', 'team', { action: 'list' }],
+      ['send_to_workspace', 'team', { workspace: 'infra', message: 'Add a queue', reply: true }],
+      ['workspace', 'team', { worktree: 'auth', message: 'Add a queue' }],
+      ['workspace', 'team', { action: 'list', workspace: 'infra' }],
       ['schedule_task', 'schedule', { action: 'list' }],
       ['todo_manage', 'todo', { actions: [{ action: 'create', content: 'Ship it' }] }],
     ]

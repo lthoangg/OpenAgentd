@@ -1,7 +1,7 @@
 /**
  * Where the "Waiting for N sessions" line sits in a transcript: under the
- * last answer, while its turn runs and after it closes, in a main session
- * only, and as one element throughout.
+ * last answer, while its turn runs and after it closes, in any session (a
+ * delegated one included), and as one element throughout.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -22,7 +22,7 @@ const BLOCKS: ContentBlock[] = [
 function renderView(props: Partial<React.ComponentProps<typeof AgentView>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.session.waiting('s1'), {
-    items: [{ kind: 'subagent', session_id: 'c1', title: 'Port the tests', label: 'worker#1', workspace: '', state: 'working' }],
+    items: [{ kind: 'session', session_id: 'c1', title: 'Port the tests', label: 'worker#1', workspace: '/repo', state: 'working' }],
   })
   const view = (extra: Partial<React.ComponentProps<typeof AgentView>>) => (
     <QueryClientProvider client={client}>
@@ -70,22 +70,22 @@ describe('AgentView: what a finished answer waits for', () => {
     expect(copy && copy.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('updates the count mid-run as subagents start and finish', async () => {
+  it('updates the count mid-run as delegated sessions start and finish', async () => {
     const { client } = renderView({ isWorking: true })
     act(() => client.setQueryData(queryKeys.session.waiting('s1'), {
       items: [
-        { kind: 'subagent', session_id: 'c1', title: 'Port the tests', label: 'worker#1', workspace: '', state: 'idle' },
-        { kind: 'subagent', session_id: 'c2', title: 'Map the code', label: 'explorer#1', workspace: '', state: 'working' },
-        { kind: 'subagent', session_id: 'c3', title: 'Check the docs', label: 'explorer#2', workspace: '', state: 'working' },
+        { kind: 'session', session_id: 'c1', title: 'Port the tests', label: 'worker#1', workspace: '/repo', state: 'idle' },
+        { kind: 'session', session_id: 'c2', title: 'Map the code', label: 'explorer#1', workspace: '/repo', state: 'working' },
+        { kind: 'session', session_id: 'c3', title: 'Check the docs', label: 'explorer#2', workspace: '/repo', state: 'working' },
       ],
     }))
     await waitFor(() => expect(line()?.textContent).toBe('Waiting for 2 sessions'))
   })
 
-  it("leaves it out of a subagent's own session", () => {
+  it("shows it in a delegated session too: it may hand work on and wait for it", () => {
     useAgentStore.setState({ parentSessionId: 'lead-1' })
     renderView()
-    expect(line()).toBeNull()
+    expect(line()?.textContent).toBe('Waiting for 1 session')
   })
 
   it('keeps it when the transcript ends on a report instead of an answer', () => {

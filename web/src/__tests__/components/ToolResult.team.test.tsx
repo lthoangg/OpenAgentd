@@ -1,9 +1,7 @@
 /**
- * Subagent rows in a team tool result: each opens the subagent's session,
- * reads its state in words, and runs a live elapsed timer while it works.
- * A subagent's question has no answer route for the user (the main agent
- * answers, and the subagent's session has no composer), so its card lists the
- * options as plain text, says who answers, and links to the session to read.
+ * Agent rows in a team tool result: each opens the agent's session (in its
+ * own workspace), reads its state in words from the live roster over the
+ * call's snapshot, and runs a live elapsed timer while it works.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -23,7 +21,7 @@ const { ToolResult } = await import('@/components/ToolResult')
 const { useAgentStore } = await import('@/stores/useAgentStore')
 const { queryKeys } = await import('@/queries/keys')
 const { OPEN_SESSION_EVENT } = await import('@/utils/workspace-messages')
-const { formatClock, subagentStatusView, parseStartedAt } = await import('@/components/ToolCall/subagentStatus')
+const { formatClock, teamStatusView, parseStartedAt } = await import('@/components/ToolCall/teamStatus')
 
 const SUB = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
 const opened: unknown[] = []
@@ -43,26 +41,43 @@ afterEach(() => {
 const isoAgo = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString()
 const tick = (offsetSeconds: number) => act(() => { listeners.forEach((listener) => listener(Date.now() + offsetSeconds * 1000)) })
 
+function member(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'link-1',
+    sender_session_id: 'lead-1',
+    session_id: SUB,
+    handle: 'researcher#1',
+    profile: 'researcher',
+    status: 'working',
+    detail: null,
+    created_at: isoAgo(30),
+    updated_at: isoAgo(0),
+    running: true,
+    title: null,
+    workspace: '/r/infra',
+    workspace_name: 'infra',
+    ...overrides,
+  }
+}
 function roster(client: QueryClient, lead: string, members: Array<Record<string, unknown>>) {
-  client.setQueryData(queryKeys.session.subagents(lead), { available_profiles: [], live_members: members })
+  client.setQueryData(queryKeys.session.team(lead), { team: members })
 }
 function withClient(client: QueryClient, ui: ReactNode) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 }
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
 describe('status words and clock', () => {
-  it('says Running, Done, Failed and Needs you, and keeps an unknown state as it is', () => {
-    expect(subagentStatusView('working')?.label).toBe('Running')
-    expect(subagentStatusView('spawned')?.label).toBe('Running')
-    expect(subagentStatusView('completed')?.label).toBe('Done')
-    expect(subagentStatusView('error')?.label).toBe('Failed')
-    expect(subagentStatusView('waiting_lead')?.label).toBe('Needs you')
-    expect(subagentStatusView('working', true)?.label).toBe('Needs you')
-    expect(subagentStatusView('stopped')?.label).toBe('Stopped')
-    expect(subagentStatusView('hibernating')).toMatchObject({ label: 'hibernating', tone: 'neutral', running: false })
-    expect(subagentStatusView(null)).toBeNull()
-    expect(subagentStatusView('working')?.running).toBe(true)
-    expect(subagentStatusView('waiting_lead')?.running).toBe(false)
+  it('says Running, Done, Failed, Stalled and Stopped for the link states, and keeps an unknown state as it is', () => {
+    expect(teamStatusView('working')?.label).toBe('Running')
+    expect(teamStatusView('answered')?.label).toBe('Done')
+    expect(teamStatusView('notified')?.label).toBe('Failed')
+    expect(teamStatusView('stalled')?.label).toBe('Stalled')
+    expect(teamStatusView('stopped')?.label).toBe('Stopped')
+    expect(teamStatusView('hibernating')).toMatchObject({ label: 'hibernating', tone: 'neutral', running: false })
+    expect(teamStatusView(null)).toBeNull()
+    expect(teamStatusView('answered', { running: true })?.label).toBe('Running')
+    expect(teamStatusView('working', { needsInput: true })?.label).toBe('Needs you')
   })
 
   it('formats mm:ss, with hours past the hour, and never negative', () => {
@@ -78,220 +93,67 @@ describe('status words and clock', () => {
   })
 })
 
-describe('subagent rows', () => {
-  const roster1 = (extra: Record<string, unknown> = {}) =>
-    JSON.stringify({
-      live_members: [{ member_id: 'explorer#1', status: 'working', session_id: SUB, created_at: isoAgo(65), ...extra }],
-    })
-
-  it('open the subagent session from the row, in one step', () => {
-    render(<ToolResult toolName="team" result={roster1()} />)
-    const row = screen.getByRole('button', { name: 'Open explorer#1 session, Running' })
-    expect(row.tagName).toBe('BUTTON')
-    fireEvent.click(row)
-    expect(opened).toEqual([{ sessionId: SUB, workspace: '' }])
-  })
-
-  it('are 28px rows (36px on touch) with a visible keyboard focus', () => {
-    render(<ToolResult toolName="team" result={roster1()} />)
-    const row = screen.getByRole('button', { name: /Open explorer#1 session/ })
-    expect(row.className).toContain('h-(--spacing-list-row)')
-    expect(row.className).toContain('focus-visible:outline-2')
-    expect(row.className).not.toMatch(/(?<![\w-])border(?![\w-])/)
-    expect(row.getAttribute('title')).toBeNull()
-  })
-
-  it('show the state in words and a tabular elapsed timer while it runs', () => {
-    render(<ToolResult toolName="team" result={roster1()} />)
-    const row = screen.getByRole('button', { name: /Open explorer#1 session/ })
-    expect(row.querySelector('[data-slot="chip"]')?.textContent).toBe('Running')
-    const clock = row.querySelector('[data-subagent-elapsed]') as HTMLElement
-    expect(clock.textContent).toBe('01:05')
-    expect(clock.className).toContain('tabular-nums')
-
-    tick(5)
-    expect(clock.textContent).toBe('01:10')
-    tick(60)
-    expect(clock.textContent).toBe('02:05')
-  })
-
-  it('tick only while running, and let go of the clock when they stop or unmount', () => {
-    const done = JSON.stringify({ live_members: [{ member_id: 'explorer#1', status: 'completed', session_id: SUB, created_at: isoAgo(65) }] })
-    const { unmount } = render(<ToolResult toolName="team" result={done} />)
-    expect(screen.getByText('Done')).toBeTruthy()
-    expect(document.querySelector('[data-subagent-elapsed]')).toBeNull()
-    expect(listeners.size).toBe(0)
-    unmount()
-
-    const running = render(<ToolResult toolName="team" result={roster1()} />)
-    expect(listeners.size).toBe(1)
-    running.rerender(<ToolResult toolName="team" result={done} />)
-    expect(document.querySelector('[data-subagent-elapsed]')).toBeNull()
-    expect(listeners.size).toBe(0)
-
-    running.rerender(<ToolResult toolName="team" result={roster1()} />)
-    expect(listeners.size).toBe(1)
-    running.unmount()
-    expect(listeners.size).toBe(0)
-  })
-
-  it('show no timer when nothing says when the member started', () => {
-    render(<ToolResult toolName="team" result={JSON.stringify({ live_members: [{ member_id: 'explorer#1', status: 'working', session_id: SUB }] })} />)
-    expect(screen.getByText('Running')).toBeTruthy()
-    expect(document.querySelector('[data-subagent-elapsed]')).toBeNull()
-    expect(listeners.size).toBe(0)
-  })
-
-  it('read Failed and Needs you, and Needs you whatever the state says when a question is open', () => {
-    const res = JSON.stringify({
-      live_members: [
-        { member_id: 'a#1', status: 'error', session_id: SUB },
-        { member_id: 'b#1', status: 'waiting_lead', session_id: SUB },
-        { member_id: 'c#1', status: 'working', has_pending_question: true, session_id: SUB },
-      ],
-    })
-    render(<ToolResult toolName="team" result={res} />)
-    expect(screen.getByText('Failed').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('error')
-    expect(screen.getAllByText('Needs you')).toHaveLength(2)
-    // A waiting member shows its dot but runs no clock.
-    expect(document.querySelector('[data-subagent-elapsed]')).toBeNull()
-  })
-
-  it('are plain rows, not buttons, where no session is known', () => {
-    render(<ToolResult toolName="team" result={JSON.stringify({ live_members: [{ member_id: 'explorer#1', status: 'working' }] })} />)
-    expect(screen.queryByRole('button')).toBeNull()
-    expect(screen.getByText('explorer#1').closest('[data-subagent-row]')?.tagName).toBe('DIV')
-  })
-
-  it('open from a single member result and from a result with several members too', () => {
-    const spawn = JSON.stringify({ status: 'spawned', member_id: 'explorer#3', session_id: SUB })
-    const { unmount } = render(<ToolResult toolName="team" result={spawn} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open explorer#3 session, Running' }))
-    unmount()
-
-    const wait = JSON.stringify({ status: 'completed', results: { 'researcher#1': { status: 'completed', output: 'Fetched docs', session_id: SUB } } })
-    render(<ToolResult toolName="team" result={wait} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open researcher#1 session, Done' }))
-    expect(opened).toEqual([{ sessionId: SUB, workspace: '' }, { sessionId: SUB, workspace: '' }])
-    expect(screen.getByText(/Fetched docs/)).toBeTruthy()
-  })
-
-  // Phones: the transcript scrolls, so a member's output gets no scroller of its own.
-  it('gives member output no scroller of its own on phones', () => {
-    const wait = JSON.stringify({ status: 'completed', results: { 'researcher#1': { status: 'completed', output: 'Fetched docs' } } })
-    const { container } = render(<ToolResult toolName="team" result={wait} />)
-    expect(container.querySelector('[data-team-member-output]')?.className).toBe('text-xs md:max-h-48 md:scroll-y')
-  })
-})
-
-describe('a retired team tool', () => {
-  it('shows its result as plain text, with no subagent row', () => {
-    const result = JSON.stringify({ member_id: 'explorer#1', status: 'working', session_id: SUB })
-    const { container } = render(<ToolResult toolName="team_spawn" result={result} />)
-    expect(container.querySelector('pre')?.textContent).toBe(JSON.stringify(JSON.parse(result), null, 2))
-    expect(screen.queryByText('Running')).toBeNull()
-  })
-})
-
-describe('subagent rows with the live roster', () => {
-  const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-  it('learn a member\'s session and current state from the roster, over the call\'s snapshot', () => {
-    const qc = client()
+describe('agent rows with the live roster', () => {
+  it("learn an agent's session, workspace and current state from the roster, over the call's snapshot", () => {
+    const qc = newClient()
     useAgentStore.setState({ sessionId: 'lead-1' })
-    roster(qc, 'lead-1', [{ member_id: 'researcher#1', status: 'working', session_id: SUB, created_at: isoAgo(30), has_pending_question: false }])
-    // The call said completed (when it ran); the roster says it was set going again.
-    const wait = JSON.stringify({ status: 'completed', results: { 'researcher#1': { status: 'completed', output: 'Fetched docs' } } })
-    withClient(qc, <ToolResult toolName="team" result={wait} />)
+    roster(qc, 'lead-1', [member()])
+    // The result said stopped (when the call ran); the roster says it works again.
+    withClient(qc, <ToolResult toolName="team" result="researcher#1 stopped. It sends no report." />)
 
     const row = screen.getByRole('button', { name: 'Open researcher#1 session, Running' })
     expect(row.querySelector('[data-subagent-elapsed]')?.textContent).toBe('00:30')
     fireEvent.click(row)
-    expect(opened).toEqual([{ sessionId: SUB, workspace: '' }])
+    // Its own workspace, which may not be the open session's.
+    expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
   })
 
-  it('fall back to the snapshot without a roster', () => {
-    const qc = client()
+  it('count up while running and stop counting once it is done', () => {
+    const qc = newClient()
+    useAgentStore.setState({ sessionId: 'lead-1' })
+    roster(qc, 'lead-1', [member()])
+    withClient(qc, <ToolResult toolName="team" result="Message delivered to researcher#1; it is working on it." />)
+    tick(5)
+    expect(document.querySelector('[data-subagent-elapsed]')?.textContent).toBe('00:35')
+    cleanup()
+
+    const done = newClient()
+    roster(done, 'lead-1', [member({ status: 'answered', running: false })])
+    withClient(done, <ToolResult toolName="team" result="Message delivered to researcher#1; it is working on it." />)
+    expect(screen.getByRole('button', { name: 'Open researcher#1 session, Done' })).toBeTruthy()
+    expect(document.querySelector('[data-subagent-elapsed]')).toBeNull()
+  })
+
+  it('find the agent by the session the result names, and show the handle the roster knows it by', () => {
+    const qc = newClient()
+    useAgentStore.setState({ sessionId: 'lead-1' })
+    roster(qc, 'lead-1', [member({ handle: 'researcher#2', status: 'stalled', running: false })])
+    withClient(qc, <ToolResult toolName="team" result={`Message delivered to researcher#1 (session ${SUB}).`} />)
+    expect(screen.getByRole('button', { name: 'Open researcher#2 session, Stalled' })).toBeTruthy()
+  })
+
+  it('fall back to the call\'s own words without a roster', () => {
+    const qc = newClient()
     useAgentStore.setState({ sessionId: 'lead-with-no-roster' })
-    const wait = JSON.stringify({ results: { 'researcher#1': { status: 'completed', output: 'Fetched docs' } } })
-    withClient(qc, <ToolResult toolName="team" result={wait} />)
-    expect(screen.getByText('Done')).toBeTruthy()
+    withClient(qc, <ToolResult toolName="team" result={`researcher#1 started in 'infra' (/r/infra), session ${SUB}. Its answer arrives as a message…`} />)
+    expect(screen.getByText('Running')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Open researcher#1/ }))
+    expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
+  })
+
+  it('show a row without a link where nothing knows the session', () => {
+    render(<ToolResult toolName="team" result="researcher#1 stopped. It sends no report." />)
+    expect(screen.getByText('Stopped')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Open researcher#1/ })).toBeNull()
   })
-})
 
-describe('a subagent\'s question', () => {
-  const asked = (extra: Record<string, unknown> = {}) =>
-    JSON.stringify({
-      status: 'waiting_lead',
-      member_id: 'explorer#2',
-      session_id: SUB,
-      pending_question: { question: 'Should I include OAuth routes?', options: ['yes', 'no'] },
-      ...extra,
-    })
-
-  it('lists the options as plain text, says who answers, and links to the session to read', () => {
-    render(<ToolResult toolName="team" result={asked()} />)
-    expect(screen.getByText('Question for the main agent')).toBeTruthy()
-    // Not buttons or chips: the options are a plain list with nothing to press.
-    const options = screen.getByRole('list', { name: 'Options' })
-    expect(options.querySelector('button')).toBeNull()
-    expect(options.querySelector('[role="button"], a, input, [data-slot="chip"], [tabindex]')).toBeNull()
-    expect(Array.from(options.querySelectorAll('li')).map((item) => item.textContent)).toEqual(['yes', 'no'])
-    for (const item of options.querySelectorAll('li')) {
-      expect(item.className).not.toMatch(/cursor-pointer|hover:|border|rounded|bg-/)
-    }
-    // A muted caption in content size (12px), not meta.
-    const caption = screen.getByText('The main agent answers subagent questions.')
-    expect(caption.className).toContain('text-xs')
-    expect(caption.className).toContain('text-(--color-text-muted)')
-    expect(caption.className).not.toContain('text-meta')
-    // The one control opens the session; it no longer promises an answer there.
-    expect(screen.queryByRole('button', { name: /Answer in subagent session/ })).toBeNull()
-    const link = screen.getByRole('button', { name: /Open subagent session/ })
-    expect(link.getAttribute('data-slot')).toBe('button')
-    expect(link.className).not.toMatch(/(?<![\w-])border(?![\w-])/)
-    fireEvent.click(link)
-    expect(opened).toEqual([{ sessionId: SUB, workspace: '' }])
-  })
-
-  it('keeps the caption and the options where no session link is shown', () => {
-    render(<ToolResult toolName="team" result={asked({ session_id: undefined })} />)
-    expect(screen.getByRole('list', { name: 'Options' })).toBeTruthy()
-    expect(screen.getByText('The main agent answers subagent questions.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Open subagent session/ })).toBeNull()
-  })
-
-  it('says who answers even for a question with no options', () => {
-    render(<ToolResult toolName="team" result={asked({ pending_question: { question: 'Which branch?' } })} />)
-    expect(screen.getByText('Which branch?')).toBeTruthy()
-    expect(screen.queryByRole('list', { name: 'Options' })).toBeNull()
-    expect(screen.getByText('The main agent answers subagent questions.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Open subagent session/ })).toBeTruthy()
-  })
-
-  it('has no link where the member\'s session is not known', () => {
-    render(<ToolResult toolName="team" result={asked({ session_id: undefined })} />)
-    expect(screen.getByText('Should I include OAuth routes?')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Open subagent session/ })).toBeNull()
-  })
-
-  it('drops the link once the roster shows the member moved on', () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  it('show a list row per agent, each with its live state and its link', () => {
+    const qc = newClient()
     useAgentStore.setState({ sessionId: 'lead-1' })
-    roster(qc, 'lead-1', [{ member_id: 'explorer#2', status: 'working', session_id: SUB, has_pending_question: false }])
-    withClient(qc, <ToolResult toolName="team" result={asked()} />)
-    expect(screen.getByText('Should I include OAuth routes?')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Open subagent session/ })).toBeNull()
-    // The row reads the live state, not the stale one.
-    expect(screen.getByText('Running')).toBeTruthy()
-  })
-
-  it('keeps the link while the roster still shows it waiting', () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    useAgentStore.setState({ sessionId: 'lead-1' })
-    roster(qc, 'lead-1', [{ member_id: 'explorer#2', status: 'waiting_lead', session_id: SUB, has_pending_question: true }])
-    withClient(qc, <ToolResult toolName="team" result={asked({ session_id: undefined })} />)
-    expect(screen.getByRole('button', { name: /Open subagent session/ })).toBeTruthy()
+    roster(qc, 'lead-1', [member({ status: 'answered', running: false })])
+    const list = `Your team (handle (profile) in workspace: status):\n- researcher#1 (researcher) in 'infra': working; session ${SUB}`
+    withClient(qc, <ToolResult toolName="team" result={list} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open researcher#1 session, Done' }))
+    expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
   })
 })

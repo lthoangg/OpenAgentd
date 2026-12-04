@@ -113,7 +113,40 @@ describe("AgentView — workspace messages", () => {
   })
 })
 
-describe("AgentView — the lead's messages in a subagent", () => {
+describe("AgentView — work a parent session handed to a delegated session", () => {
+  const fromParent: ContentBlock = {
+    id: "from-parent",
+    type: "user",
+    content: "Find the flaky test.",
+    extra: { sent_from: { session_id: "parent-session", workspace: "/r/app", workspace_name: "app", session_title: "Fix CI", reply: true } },
+    timestamp: new Date(),
+  }
+
+  it("chips the row with its sender, opens the parent in its workspace, and offers no Edit", async () => {
+    useAgentStore.setState({ parentSessionId: "parent-session" })
+    const onOpenSession = mock(() => {})
+    render(<AgentView blocks={[fromParent]} currentBlocks={[]} isWorking={false} onOpenSession={onOpenSession} />)
+
+    expect(screen.getByText("Find the flaky test.")).toBeTruthy()
+    const chip = screen.getByRole("button", { name: "Open the sending session in app" })
+    expect(chip).toHaveTextContent("· Fix CI")
+    await userEvent.setup().click(chip)
+    expect(onOpenSession).toHaveBeenCalledWith("parent-session", "/r/app")
+    expect(screen.queryByRole("button", { name: "Edit prompt" })).toBeNull()
+    // No legacy lead chip beside it.
+    expect(screen.queryByRole("button", { name: "Open the main agent" })).toBeNull()
+  })
+
+  it("lets the user rewind and resend their own prompt in a delegated session", () => {
+    useAgentStore.setState({ parentSessionId: "parent-session" })
+    const own: ContentBlock = { id: "own", type: "user", content: "Try the other test too.", timestamp: new Date() }
+    render(<AgentView blocks={[fromParent, own]} currentBlocks={[]} isWorking={false} onOpenSession={() => {}} />)
+    // One Edit: the user's own prompt; the parent's is not theirs to rewind.
+    expect(screen.getAllByRole("button", { name: /Edit prompt/ })).toHaveLength(1)
+  })
+})
+
+describe("AgentView — old sessions: the lead's messages in a subagent", () => {
   const answer: ContentBlock = { id: "ans", type: "text", content: "On it.", timestamp: new Date() }
   const tagged: ContentBlock = {
     id: "lead-1",

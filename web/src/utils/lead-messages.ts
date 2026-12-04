@@ -1,10 +1,12 @@
 /**
- * The lead agent's messages in a subagent's transcript. The lead writes them
- * as plain user rows prefixed ``[Task from Lead]: `` (the first task) or
- * ``[Lead]: `` (follow-ups). The backend tags newer rows with
- * ``extra.from_lead = { session_id }``; older rows carry only the prefix, and
- * only a subagent session (one with a parent) can tell them from a user's own
- * text.
+ * Legacy only: the lead agent's messages in an old subagent's transcript.
+ * Old sessions hold them as plain user rows prefixed ``[Task from Lead]: ``
+ * (the first task) or ``[Lead]: `` (follow-ups), tagged
+ * ``extra.from_lead = { session_id }`` on newer ones; the oldest carry only the
+ * prefix, and only a delegated session (one with a parent) can tell them from a
+ * user's own text. Nothing writes these any more: work handed over now arrives
+ * as a row with ``extra.sent_from`` (see ``workspace-messages.ts``). This stays
+ * so old sessions still render.
  */
 
 const LEAD_PREFIX_RE = /^\[(?:Task from Lead|Lead)\]: /

@@ -40,11 +40,6 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       // Suspended on ask_user: still live, but no tokens are coming.
       setAgentStatus(draft.agentStreams[agent], 'waiting_input')
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
-    } else if (status === 'waiting_lead') {
-      // A member whose turn ended on a question to its lead: live, not busy.
-      // Viewed as its own session (it is this view's lead), nothing runs.
-      setAgentStatus(draft.agentStreams[agent], 'waiting_lead')
-      if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
     } else if (status === 'idle') {
       setAgentStatus(draft.agentStreams[agent], 'idle')
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'bun:test'
 import {
   agentNameSchema,
   modelSchema,
-  roleSchema,
   thinkingLevelSchema,
   validateAgentName,
   validateModel,
@@ -70,19 +69,6 @@ describe('modelSchema', () => {
   )
 })
 
-// ── roleSchema ──────────────────────────────────────────────────────────────
-
-describe('roleSchema', () => {
-  it('accepts lead and member roles', () => {
-    expect(roleSchema.safeParse('lead').success).toBe(true)
-    expect(roleSchema.safeParse('member').success).toBe(true)
-  })
-  it('rejects anything else', () => {
-    expect(roleSchema.safeParse('admin').success).toBe(false)
-    expect(roleSchema.safeParse('').success).toBe(false)
-  })
-})
-
 // ── UX helpers ──────────────────────────────────────────────────────────────
 
 describe('validateAgentName', () => {
@@ -130,17 +116,23 @@ describe('validateDescription', () => {
 // ── Full-form validators ────────────────────────────────────────────────────
 
 describe('validateAgentForm', () => {
+  it('does not require role, and ignores one from an old file', () => {
+    expect(validateAgentForm({ name: 'reviewer', model: 'openai:gpt-5.4' })).toBeNull()
+    expect(
+      validateAgentForm({ name: 'reviewer', role: 'whatever', model: 'openai:gpt-5.4' }),
+    ).toBeNull()
+  })
+
   it('accepts a minimal valid form', () => {
     const res = validateAgentForm({
       name: 'code',
-      role: 'lead',
       model: 'openai:gpt-5.4',
     })
     expect(res).toBeNull()
   })
 
   it('flags missing model', () => {
-    const res = validateAgentForm({ name: 'code', role: 'lead' })
+    const res = validateAgentForm({ name: 'code' })
     expect(res).not.toBeNull()
     expect(res?.model).toBeDefined()
   })
@@ -148,7 +140,6 @@ describe('validateAgentForm', () => {
   it('flags bad name', () => {
     const res = validateAgentForm({
       name: '.bad',
-      role: 'lead',
       model: 'openai:gpt-5.4',
     })
     expect(res?.name).toBeTruthy()
@@ -159,7 +150,6 @@ describe('validateAgentForm', () => {
     // carry it must not fail to validate.
     const res = validateAgentForm({
       name: 'code',
-      role: 'lead',
       model: 'openai:gpt-5.4',
       temperature: 99,
     })

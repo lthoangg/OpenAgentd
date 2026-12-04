@@ -31,14 +31,18 @@ describe('splitFrontmatter', () => {
 
 describe('buildFrontmatter', () => {
   it('emits required fields', () => {
-    const out = buildFrontmatter({ name: 'code', role: 'lead' })
-    expect(out).toBe('name: code\nrole: lead')
+    const out = buildFrontmatter({ name: 'code' })
+    expect(out).toBe('name: code')
+  })
+
+  it('never emits role, even for an object read from an old file', () => {
+    const legacy = { name: 'reviewer', role: 'member' } as Parameters<typeof buildFrontmatter>[0]
+    expect(buildFrontmatter(legacy)).toBe('name: reviewer')
   })
 
   it('omits unset optional fields', () => {
     const out = buildFrontmatter({
       name: 'alpha',
-      role: 'lead',
       description: null,
       model: null,
     })
@@ -49,7 +53,6 @@ describe('buildFrontmatter', () => {
   it('emits tools as a bullet list', () => {
     const out = buildFrontmatter({
       name: 'a',
-      role: 'member',
       tools: ['date', 'read'],
     })
     expect(out).toContain('tools:\n  - date\n  - read')
@@ -58,7 +61,6 @@ describe('buildFrontmatter', () => {
   it('sorts tools alphabetically — order is not semantic', () => {
     const out = buildFrontmatter({
       name: 'a',
-      role: 'member',
       tools: ['shell', 'date', 'read'],
     })
     // Sorted alphabetically regardless of input order.
@@ -68,12 +70,10 @@ describe('buildFrontmatter', () => {
   it('produces identical output for reordered input', () => {
     const a = buildFrontmatter({
       name: 'x',
-      role: 'member',
       tools: ['shell', 'date', 'read'],
     })
     const b = buildFrontmatter({
       name: 'x',
-      role: 'member',
       tools: ['read', 'shell', 'date'],
     })
     expect(a).toBe(b)
@@ -82,7 +82,6 @@ describe('buildFrontmatter', () => {
   it('quotes descriptions with colons', () => {
     const out = buildFrontmatter({
       name: 'a',
-      role: 'member',
       description: 'Handles auth: logins and signups',
     })
     expect(out).toContain('description: "Handles auth: logins and signups"')
@@ -91,7 +90,6 @@ describe('buildFrontmatter', () => {
   it('quotes reserved YAML scalars', () => {
     const out = buildFrontmatter({
       name: 'a',
-      role: 'member',
       description: 'true',
     })
     expect(out).toContain('description: "true"')
@@ -100,15 +98,15 @@ describe('buildFrontmatter', () => {
 
 describe('combine', () => {
   it('produces a full .md file', () => {
-    const file = combine({ name: 'code', role: 'lead' }, 'You are code.')
+    const file = combine({ name: 'code' }, 'You are code.')
     expect(file.startsWith('---\n')).toBe(true)
     expect(file).toContain('name: code')
-    expect(file).toContain('role: lead')
+    expect(file).not.toContain('role:')
     expect(file.endsWith('You are code.\n')).toBe(true)
   })
 
   it('trims extra whitespace in body', () => {
-    const file = combine({ name: 'a', role: 'member' }, '\n\n  body  \n\n')
+    const file = combine({ name: 'a' }, '\n\n  body  \n\n')
     expect(file).toContain('\n\nbody\n')
   })
 })

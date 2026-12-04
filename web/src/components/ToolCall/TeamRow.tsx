@@ -1,57 +1,54 @@
-import { useEffect, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 
+import type { TeamMember } from '@/api/types'
 import { Chip } from '@/components/ui/chip'
 import { listRowClass } from '@/components/ui/list-row'
 import { cn } from '@/lib/utils'
 import { requestOpenSession } from '@/utils/workspace-messages'
-import { subscribeLiveClock } from './liveClock'
-import { formatClock, subagentStatusView } from './subagentStatus'
+import { parseStartedAt, teamStatusView } from './teamStatus'
+import { useElapsedClock } from './useElapsedClock'
 
-/**
- * ``mm:ss`` since ``startedAt``, ticking once a second on the shared clock
- * while ``running``; ``null`` otherwise. The subscription ends when the row
- * stops running or unmounts, so a finished row costs no timer.
- */
-export function useElapsedClock(startedAt: number | null, running: boolean): string | null {
-  const [now, setNow] = useState(() => Date.now())
-  const ticking = running && startedAt !== null
-  useEffect(() => {
-    if (!ticking) return
-    setNow(Date.now())
-    return subscribeLiveClock(setNow)
-  }, [ticking])
-  return ticking ? formatClock(now - startedAt) : null
-}
-
-export interface SubagentRowProps {
-  /** The member's handle, e.g. ``explorer#1``. */
+export interface TeamRowProps {
+  /** The agent's handle, e.g. ``explorer#1``. */
   handle: string
-  /** Raw state from the tool result or the live roster. */
+  /** Raw state from the roster or the call's result. */
   status?: string | null
+  /** A turn runs in it now: the row reads Running whatever its state says. */
+  running?: boolean
   /** Its own session, when known: the row then opens it. */
   sessionId?: string | null
+  /** Where it runs. Empty or absent: the open session's own workspace. */
+  workspace?: string | null
   /** When it started (epoch ms); with a running state, a live timer shows. */
   startedAt?: number | null
-  /** An open question makes the row read "Needs you". */
-  hasPendingQuestion?: boolean
   className?: string
 }
 
-/** Opens a subagent's session in the app, from anywhere in the transcript. */
-export function openSubagentSession(sessionId: string): void {
-  // Subagents live in their lead's workspace: no workspace switch.
-  requestOpenSession({ sessionId, workspace: '' })
+/** The row props for a roster member. */
+export function teamRowProps(member: TeamMember): TeamRowProps {
+  return {
+    handle: member.handle,
+    status: member.status,
+    running: member.running,
+    sessionId: member.session_id,
+    workspace: member.workspace,
+    startedAt: parseStartedAt(member.created_at),
+  }
+}
+
+/** Opens a team member's session in the app, from anywhere in the transcript; it may run in another workspace. */
+export function openTeamSession(sessionId: string, workspace?: string | null): void {
+  requestOpenSession({ sessionId, workspace: workspace ?? '' })
 }
 
 /**
- * One subagent in a team tool result: handle, state in words (a chip), a live
+ * One agent a ``team`` call reached: handle, state in words (a chip), a live
  * elapsed timer while it runs. With a session id the whole row is a button
- * that opens the subagent's session (28px, 36px on touch, like a sidebar row);
+ * that opens the agent's session (28px, 36px on touch, like a sidebar row);
  * without one it is the same row, plain.
  */
-export function SubagentRow({ handle, status, sessionId, startedAt = null, hasPendingQuestion = false, className }: SubagentRowProps) {
-  const view = subagentStatusView(status, hasPendingQuestion)
+export function TeamRow({ handle, status, running = false, sessionId, workspace, startedAt = null, className }: TeamRowProps) {
+  const view = teamStatusView(status, { running })
   const elapsed = useElapsedClock(startedAt, view?.running === true)
 
   const body = (
@@ -86,7 +83,7 @@ export function SubagentRow({ handle, status, sessionId, startedAt = null, hasPe
       type="button"
       data-subagent-row=""
       aria-label={`Open ${handle} session${view ? `, ${view.label}` : ''}`}
-      onClick={() => openSubagentSession(sessionId)}
+      onClick={() => openTeamSession(sessionId, workspace)}
       className={cn(listRowClass(), 'cursor-pointer focus-visible:outline-2 focus-visible:outline-(--focus-ring)', className)}
     >
       {body}

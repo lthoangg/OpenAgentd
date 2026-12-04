@@ -664,50 +664,6 @@ describe('handleGlobalEvent', () => {
     expect(isFreshAutoTitle('current', 'New')).toBe(true)
   })
 
-  it('patches subagent running state and invalidates subagents on subagent_status', async () => {
-    const client = new QueryClient()
-    client.setQueryData(queryKeys.session.subagents('lead-1'), { live_members: [] })
-    client.setQueryData(queryKeys.session.waiting('lead-1'), { items: [] })
-    client.setQueryData(queryKeys.session.sessions.infinite(), {
-      pages: [{
-        data: [{
-          id: 'lead-1',
-          title: 'Lead',
-          agent_name: 'code',
-          created_at: null,
-          updated_at: null,
-          running: false,
-          subagents: [{
-            id: 'child-1',
-            title: 'Child',
-            agent_name: 'explorer#1',
-            created_at: null,
-            updated_at: null,
-            running: true,
-          }],
-        }],
-        next_cursor: null,
-        has_more: false,
-      }],
-      pageParams: [null],
-    })
-
-    await handleGlobalEvent(client, 'subagent_status', {
-      lead_session_id: 'lead-1',
-      session_id: 'child-1',
-      handle: 'explorer#1',
-      status: 'completed',
-      workspace: '/workspace',
-    }, 1, () => 1)
-
-    const data = client.getQueryData(queryKeys.session.sessions.infinite()) as {
-      pages: { data: { subagents?: { running?: boolean }[] }[] }[]
-    }
-    expect(data.pages[0].data[0].subagents?.[0].running).toBe(false)
-    expect(client.getQueryState(queryKeys.session.subagents('lead-1'))?.isInvalidated).toBe(true)
-    expect(client.getQueryState(queryKeys.session.waiting('lead-1'))?.isInvalidated).toBe(true)
-  })
-
   it('rereads what a session waits for when any session starts or ends a turn', async () => {
     // The session it waits for runs in another workspace: only its turn
     // events say that it started, stopped or finished.
@@ -749,42 +705,18 @@ describe('handleGlobalEvent', () => {
     }
   })
 
-  it('appends subagent and invalidates queries on subagent_spawned', async () => {
+  it('ignores the retired subagent events: nothing is patched or refetched for them', async () => {
     const client = new QueryClient()
-    client.setQueryData(queryKeys.session.subagents('lead-1'), { live_members: [] })
-    client.setQueryData(queryKeys.session.sessions.infinite(), {
-      pages: [{
-        data: [{
-          id: 'lead-1',
-          title: 'Lead',
-          agent_name: 'code',
-          created_at: null,
-          updated_at: null,
-          running: true,
-          subagents: [],
-        }],
-        next_cursor: null,
-        has_more: false,
-      }],
-      pageParams: [null],
-    })
-
-    await handleGlobalEvent(client, 'subagent_spawned', {
-      lead_session_id: 'lead-1',
-      session_id: 'child-1',
-      handle: 'explorer#1',
-      profile: 'explorer',
-      title: 'explorer#1: explore files',
-      workspace: '/workspace',
-    }, 1, () => 1)
-
-    const data = client.getQueryData(queryKeys.session.sessions.infinite()) as {
-      pages: { data: { subagents?: { id: string; agent_name?: string; running?: boolean }[] }[] }[]
+    client.setQueryData(queryKeys.session.team('lead-1'), { team: [] })
+    client.setQueryData(queryKeys.session.sessions.infinite(), { pages: [], pageParams: [null] })
+    for (const type of ['subagent_spawned', 'subagent_status']) {
+      const handled = await handleGlobalEvent(client, type, {
+        lead_session_id: 'lead-1', session_id: 'child-1', handle: 'explorer#1', status: 'working',
+      }, 1, () => 1)
+      expect(handled).toBe(false)
     }
-    expect(data.pages[0].data[0].subagents).toHaveLength(1)
-    expect(data.pages[0].data[0].subagents?.[0].id).toBe('child-1')
-    expect(data.pages[0].data[0].subagents?.[0].running).toBe(true)
-    expect(client.getQueryState(queryKeys.session.subagents('lead-1'))?.isInvalidated).toBe(true)
+    expect(client.getQueryState(queryKeys.session.team('lead-1'))?.isInvalidated).toBe(false)
+    expect(client.getQueryState(queryKeys.session.sessions.infinite())?.isInvalidated).toBe(false)
   })
 
   // Membership changes (a session starts, stops, or asks) are not patchable in
@@ -947,9 +879,9 @@ describe('handleGlobalEvent', () => {
     expect(useUnreadStore.getState().ids).toEqual(['spawned'])
   })
 
-  it('invalidates parent subagents on session_turn_completed with parent_session_id', async () => {
+  it('invalidates the parent team roster on session_turn_completed with parent_session_id', async () => {
     const client = new QueryClient()
-    client.setQueryData(queryKeys.session.subagents('lead-parent'), { live_members: [] })
+    client.setQueryData(queryKeys.session.team('lead-parent'), { team: [] })
 
     await handleGlobalEvent(client, 'session_turn_completed', {
       session_id: 'child-sess',
@@ -957,47 +889,22 @@ describe('handleGlobalEvent', () => {
       status: 'completed',
     }, 1, () => 1)
 
-    expect(client.getQueryState(queryKeys.session.subagents('lead-parent'))?.isInvalidated).toBe(true)
+    expect(client.getQueryState(queryKeys.session.team('lead-parent'))?.isInvalidated).toBe(true)
   })
 
-  // The lead row lists its subagents from this query when that session (or
-  // one of its subagents) is on screen; a follow-up turn must not read "done".
-  it('invalidates parent subagents on session_turn_started with parent_session_id', async () => {
+  // The sender's row reads its team from this query when that session (or
+  // one of its delegated sessions) is on screen; a follow-up turn must not read "done".
+  it('invalidates the parent team roster on session_turn_started with parent_session_id', async () => {
     const client = new QueryClient()
     useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
-    client.setQueryData(queryKeys.session.subagents('lead-parent'), { live_members: [] })
+    client.setQueryData(queryKeys.session.team('lead-parent'), { team: [] })
 
     await handleGlobalEvent(client, 'session_turn_started', {
       session_id: 'child-sess',
       parent_session_id: 'lead-parent',
     }, 1, () => 1)
 
-    expect(client.getQueryState(queryKeys.session.subagents('lead-parent'))?.isInvalidated).toBe(true)
-  })
-
-  it('marks a subagent waiting on its lead as waiting, not working', async () => {
-    const client = new QueryClient()
-    client.setQueryData(queryKeys.session.subagents('lead-1'), { live_members: [] })
-    client.setQueryData(queryKeys.session.sessions.infinite(), {
-      pages: [{
-        data: [{
-          id: 'lead-1', title: 'Lead', agent_name: 'code', created_at: null, updated_at: null, running: true,
-          subagents: [{ id: 'child-1', title: 'Child', agent_name: 'explorer#1', created_at: null, updated_at: null, running: true }],
-        }],
-        next_cursor: null,
-        has_more: false,
-      }],
-      pageParams: [null],
-    })
-
-    await handleGlobalEvent(client, 'subagent_status', {
-      lead_session_id: 'lead-1', session_id: 'child-1', handle: 'explorer#1', status: 'waiting_lead',
-    }, 1, () => 1)
-
-    const data = client.getQueryData(queryKeys.session.sessions.infinite()) as {
-      pages: { data: { subagents?: { running?: boolean; needs_input?: boolean }[] }[] }[]
-    }
-    expect(data.pages[0].data[0].subagents?.[0]).toMatchObject({ running: false, needs_input: true })
+    expect(client.getQueryState(queryKeys.session.team('lead-parent'))?.isInvalidated).toBe(true)
   })
 
   it('invalidates coding and session file queries on workspace_files_changed', async () => {

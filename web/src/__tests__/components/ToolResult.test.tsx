@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "bun:test"
-import { render, screen, cleanup, within } from "@testing-library/react"
+import { render, screen, cleanup } from "@testing-library/react"
 import { ToolResult } from "@/components/ToolResult"
 
 afterEach(cleanup)
@@ -583,88 +583,64 @@ describe("ToolResult — todo_manage", () => {
 })
 
 // ---------------------------------------------------------------------------
-// Team tools renderer
+// Team tool renderer
 // ---------------------------------------------------------------------------
 
-describe("ToolResult — team tools", () => {
-  it("renders completed subagent output with handle and status", () => {
-    const res = JSON.stringify({
-      status: "completed",
-      member_id: "explorer#1",
-      output: "Audit finished: 5 endpoints found.",
-    })
+describe("ToolResult — team tool", () => {
+  const SID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+
+  it("shows the agent a send started as a row with its state", () => {
+    const res = `explorer#1 started in 'app' (/r/app), session ${SID}. Its answer arrives as a message when it finishes.`
     render(<ToolResult toolName="team" result={res} />)
-    // The member is a row: its handle in mono, its state in words as a quiet chip
+    // The agent is a row: its handle in mono, its state in words as a quiet chip.
     const row = screen.getByText("explorer#1").closest("[data-subagent-row]")
     expect(row).toBeTruthy()
     expect(screen.getByText("explorer#1").className).toContain("font-mono")
-    expect(screen.getByText("Done").closest('[data-slot="chip"]')?.getAttribute("data-tone")).toBe("neutral")
-    expect(screen.queryByText("completed")).toBeNull()
-    expect(screen.getByText(/Audit finished: 5 endpoints found\./)).toBeTruthy()
+    expect(screen.getByText("Running").closest('[data-slot="chip"]')?.getAttribute("data-tone")).toBe("info")
+    expect(screen.getByText(/Its answer arrives as a message/)).toBeTruthy()
   })
 
-  it("labels a spawned subagent as running", () => {
-    const res = JSON.stringify({ status: "spawned", member_id: "explorer#3" })
-    render(<ToolResult toolName="team" result={res} />)
-    const status = screen.getByText("Running").closest('[data-slot="chip"]')
-    expect(status?.getAttribute("data-tone")).toBe("info")
-    expect(screen.queryByText("spawned")).toBeNull()
+  it("shows a stopped agent as Stopped", () => {
+    render(<ToolResult toolName="team" result="explorer#1 stopped. It sends no report." />)
+    expect(screen.getByText("Stopped")).toBeTruthy()
   })
 
-  it("renders waiting_lead pending question and lists its options without dead buttons", () => {
-    const res = JSON.stringify({
-      status: "waiting_lead",
-      member_id: "explorer#2",
-      pending_question: {
-        question: "Should I include OAuth routes?",
-        options: ["yes", "no"],
-      },
-    })
-    render(<ToolResult toolName="team" result={res} />)
-    expect(screen.getByText("explorer#2")).toBeTruthy()
-    const status = screen.getByText("Needs you").closest('[data-slot="chip"]')
-    expect(status?.getAttribute("data-tone")).toBe("warning")
-    expect(screen.queryByText("waiting for main agent")).toBeNull()
-    expect(screen.queryByText("waiting for lead decision")).toBeNull()
-    expect(screen.getByText("Question for the main agent")).toBeTruthy()
-    expect(screen.queryByText("Clarification needed from lead:")).toBeNull()
-    expect(screen.getByText("Should I include OAuth routes?")).toBeTruthy()
-    // The options are a plain list: nothing here can be pressed, so nothing looks pressable.
-    const options = screen.getByRole("list", { name: "Options" })
-    expect(within(options).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["yes", "no"])
-    expect(screen.queryByRole("button")).toBeNull()
+  it("shows an error as an error", () => {
+    const { container } = render(<ToolResult toolName="team" result="Error: no agent named 'x#1' works for this session." />)
+    const alert = container.querySelector("[data-team-error]")
+    expect(alert?.textContent).toBe("Error: no agent named 'x#1' works for this session.")
+    expect(alert?.className).toContain("text-(--color-error)")
+    expect(container.querySelector("[data-subagent-row]")).toBeNull()
   })
 
-  it("renders a result with several members", () => {
-    const res = JSON.stringify({
-      status: "completed",
-      results: {
-        "explorer#1": { status: "completed", output: "Found 3 files" },
-        "researcher#1": { status: "completed", output: "Fetched docs" },
-      },
-    })
-    render(<ToolResult toolName="team" result={res} />)
+  it("shows the team a list gave as rows", () => {
+    const res = [
+      "Your team (handle (profile) in workspace: status):",
+      `- explorer#1 (explorer) in 'app': working; session ${SID}`,
+      "- researcher#1 (researcher) in 'app': answered; session 0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c",
+    ].join("\n")
+    const { container } = render(<ToolResult toolName="team" result={res} />)
+    expect(container.querySelectorAll("[data-subagent-row]")).toHaveLength(2)
     expect(screen.getByText("explorer#1")).toBeTruthy()
     expect(screen.getByText("researcher#1")).toBeTruthy()
-    expect(screen.getByText(/Found 3 files/)).toBeTruthy()
-    expect(screen.getByText(/Fetched docs/)).toBeTruthy()
-  })
-
-  it("renders the roster list", () => {
-    const res = JSON.stringify({
-      available_profiles: [{ name: "explorer" }],
-      live_members: [
-        { member_id: "explorer#1", status: "working" },
-        { member_id: "researcher#1", status: "completed" },
-      ],
-    })
-    render(<ToolResult toolName="team" result={res} />)
-    expect(screen.getByText("Subagents")).toBeTruthy()
-    expect(screen.queryByText("Subagent Roster")).toBeNull()
-    expect(screen.getByText("explorer#1")).toBeTruthy()
-    // Roster statuses are chips; an unknown status keeps its raw text
     expect(screen.getByText("Running").closest('[data-slot="chip"]')?.getAttribute("data-tone")).toBe("info")
     expect(screen.getByText("Done").closest('[data-slot="chip"]')?.getAttribute("data-tone")).toBe("neutral")
-    expect(screen.getByText("researcher#1")).toBeTruthy()
+    expect(screen.getByText("Your team (handle (profile) in workspace: status):")).toBeTruthy()
+  })
+
+  it("shows an empty list and the workspaces it can reach as text", () => {
+    const res = "No agent works for this session yet.\nWorkspaces you can reach:\n- infra (/r/infra)"
+    const { container } = render(<ToolResult toolName="team" result={res} />)
+    expect(container.querySelector("[data-subagent-row]")).toBeNull()
+    expect(container.textContent).toContain("No agent works for this session yet.")
+    expect(container.textContent).toContain("- infra (/r/infra)")
+  })
+
+  it("renders results saved by the former tools without crashing", () => {
+    const { container } = render(<ToolResult toolName="delegate" result={JSON.stringify({ member_id: "explorer#1", status: "working" })} />)
+    expect(container.querySelector("pre")?.textContent).toContain("explorer#1")
+    cleanup()
+    render(<ToolResult toolName="send_to_workspace" result={`Sent to 'infra' (/r/infra) — new session ${SID} started.`} />)
+    expect(screen.getByText("infra")).toBeTruthy()
   })
 })

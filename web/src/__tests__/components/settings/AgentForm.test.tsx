@@ -133,19 +133,18 @@ You are code.`
     expect(written).toContain('tools:\n  - read')
   })
 
-  it('preserves name and role for member agent profiles', () => {
+  it('writes the name of a non-code profile and no role', () => {
     const fm: AgentFrontmatter = {
       name: 'explorer',
-      role: 'member',
       description: 'Explores code',
       model: 'openai:gpt-4o',
     }
     const yaml = buildFrontmatter(fm)
     expect(yaml).toContain('name: explorer')
-    expect(yaml).toContain('role: member')
+    expect(yaml).not.toContain('role')
   })
 
-  it('parses name and role from member profile markdown', () => {
+  it('parses an old profile that still carries role, and drops it on write', () => {
     const raw = `---
 name: researcher
 role: member
@@ -155,15 +154,15 @@ description: Research agent
 Prompt body`
     const { fm, body } = parseFormState(raw)
     expect(fm.name).toBe('researcher')
-    expect(fm.role).toBe('member')
+    expect('role' in fm).toBe(false)
     expect(body).toBe('Prompt body')
+    expect(combine(fm, body)).not.toContain('role')
   })
 
   it('survives a combine → split round-trip', () => {
     const raw = combine(
       {
         name: 'code',
-        role: 'lead',
         model: 'openai:gpt-5.4',
         tools: ['read'],
       },

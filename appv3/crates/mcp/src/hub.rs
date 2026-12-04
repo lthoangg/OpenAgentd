@@ -33,7 +33,7 @@ const MAX_LIMIT: usize = 20;
 /// Longest tool description a search result carries (characters).
 const RESULT_DESCRIPTION_MAX: usize = 800;
 
-const DESCRIPTION: &str = "Use tools from the user's MCP servers. action='search' finds tools by keywords (or, with an empty query and a server, lists that server's tools) and returns each tool's input_schema. action='call' runs one tool: server, tool (its name as search returned it) and arguments matching its input_schema. Search before calling a tool whose schema you have not seen. In Plan mode only tools marked read_only can be called. action='servers' shows each server's state, errors and config, and ready-made connectors the user can turn on; action='save' (server, config) adds or replaces one and action='remove' deletes one, after the user applies it on a card.";
+const DESCRIPTION: &str = "Use tools from the user's MCP servers. action='search' finds tools by keywords (or, with an empty query and a server, lists that server's tools) and returns each tool's input_schema. action='call' runs one tool: server, tool (its name as search returned it) and arguments matching its input_schema. Search before calling a tool whose schema you have not seen. In Plan mode only tools marked read_only can be called. action='servers' shows the added servers' state, errors and config (status=['available'] lists the ready-made connectors the user can turn on); action='save' (server, config) adds or replaces one and action='remove' deletes one, after the user applies it on a card.";
 /// Freezes the description for a session (see [`crate::McpHubTool::definition_for`]).
 const FROZEN_KEY: &str = "mcp_tool_description";
 
@@ -166,7 +166,7 @@ pub fn describe_servers(statuses: &[ServerStatus], plugins: &[String]) -> String
 }
 
 /// The fields of this tool itself; anything else in a call is not its own.
-const OWN_FIELDS: [&str; 7] = ["action", "query", "server", "tool", "arguments", "config", "limit"];
+const OWN_FIELDS: [&str; 8] = ["action", "query", "server", "tool", "arguments", "config", "limit", "status"];
 
 /// The model-facing definition, with `servers` (see [`describe_servers`]).
 pub fn definition(servers: &str) -> Value {
@@ -182,7 +182,8 @@ pub fn definition(servers: &str) -> Value {
                 "tool": {"type": "string", "default": null, "description": "[call] The tool name exactly as search returned it (required)."},
                 "arguments": {"type": "object", "default": null, "description": "[call] Arguments matching the tool's input_schema."},
                 "config": {"type": "object", "default": null, "description": "[save] The mcp.json entry: {command, args, env} (stdio) or {url, headers, oauth} (http), plus enabled. Never put a secret here; keep ******** values as servers showed them."},
-                "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[search] Most tools to return (defaults to 8)."}
+                "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[search] Most tools to return (defaults to 8)."},
+                "status": {"type": "array", "items": {"type": "string", "enum": crate::admin::ServersView::STATUSES}, "default": ["active", "disabled"], "description": "[servers] What to list: 'active' (enabled servers, whatever their state), 'disabled', 'available' (ready-made connectors not added yet). Defaults to ['active', 'disabled']."}
             },
             "required": ["action"]
         }
@@ -428,17 +429,21 @@ impl McpHubTool {
         t.run(ctx, args).await
     }
 
-    fn servers(&self, workspace: Option<&str>) -> String {
-        let text = crate::admin::servers_text(&self.manager);
-        let text = match workspace.map(|ws| crate::admin::project_servers_text(&self.manager, ws)).filter(|t| !t.is_empty()) {
-            Some(p) => format!("{text}\n{p}"),
-            None => text,
-        };
+    fn servers(&self, workspace: Option<&str>, view: crate::admin::ServersView) -> String {
+        let mut parts = vec![crate::admin::servers_text(&self.manager, view)];
+        if let Some(ws) = workspace {
+            parts.push(crate::admin::project_servers_text(&self.manager, ws, view));
+        }
         let plugin_tools = self.plugin_tools();
-        if plugin_tools.is_empty() {
-            text
+        if view.active && !plugin_tools.is_empty() {
+            parts.push(plugin_tools_text(&plugin_tools));
+        }
+        parts.extend(crate::admin::gallery_text(view));
+        parts.retain(|p| !p.is_empty());
+        if parts.is_empty() {
+            "Nothing to list.".into()
         } else {
-            format!("{text}\n{}", plugin_tools_text(&plugin_tools))
+            parts.join("\n")
         }
     }
 }
@@ -477,7 +482,9 @@ impl Tool for McpHubTool {
         let server = a.opt_str(&["server"]).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
         let tool = a.opt_str(&["tool"]).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
         let limit = a.opt_int(&["limit"], Some(1), Some(MAX_LIMIT as i64));
+        let view = if action == "servers" { crate::admin::ServersView::parse(a.raw(&["status"])) } else { Ok(Default::default()) };
         a.finish()?;
+        let view = view.map_err(ToolError::Argument)?;
         // Picks up edits to the workspace's .agents/mcp.json and approvals.
         if let Some(ws) = ctx.workspace.as_deref().filter(|w| !w.is_empty()) {
             self.manager.sync_project(ws).await;
@@ -490,7 +497,7 @@ impl Tool for McpHubTool {
                 };
                 self.call(ctx, &server, &tool, &args).await
             }
-            "servers" => Ok(ToolOutput::Text(self.servers(ctx.workspace.as_deref()))),
+            "servers" => Ok(ToolOutput::Text(self.servers(ctx.workspace.as_deref(), view))),
             "save" | "remove" => {
                 let Some(server) = server else { return Err(ToolError::Argument(format!("action='{action}' needs server (the server's name)."))) };
                 if self.manager.runner_in(&server, ctx.workspace.as_deref()).is_some_and(|r| r.project.is_some()) {

@@ -166,4 +166,39 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     assert_eq!(v["source"], "bundled", "{v}");
     assert!(entry(&v, "notion").is_some() && entry(&v, "context7").is_some(), "{v}");
+
+    // ── the agent's `mcp servers`: added servers by default, the gallery on request
+    let hub = appv3_mcp::hub::McpHubTool::new(appv3_mcp::mcp_manager());
+    let servers = |status: Value| {
+        let hub = &hub;
+        async move {
+            use appv3_tools::Tool;
+            let ctx = appv3_tools::ToolContext {
+                session_id: None,
+                agent_name: "t".into(),
+                tool_call_id: "c".into(),
+                denied: Arc::new(appv3_tools::DeniedPaths::new(&std::env::temp_dir(), None)),
+                workspace: None,
+                output: None,
+                metadata: Arc::new(Mutex::new(serde_json::Map::new())),
+                messages: None,
+            };
+            match hub.run(&ctx, json!({"action": "servers", "status": status})).await {
+                Ok(appv3_tools::ToolOutput::Text(t)) => Ok(t),
+                Ok(other) => Ok(format!("{other:?}")),
+                Err(e) => Err(e.to_string()),
+            }
+        }
+    };
+    let default = servers(Value::Null).await.unwrap();
+    assert!(default.contains("- docs (http, ready)") && default.contains("- keyed (http,"), "{default}");
+    assert!(!default.contains("- Notion (notion)"), "the gallery is not listed unasked: {default}");
+    assert!(default.trim_end().ends_with("ready-made connectors are not added yet (Settings → Connectors shows them too): list them with status=['available']."), "{default}");
+    let available = servers(json!("available")).await.unwrap();
+    assert!(available.starts_with("Ready-made connectors the user can turn on") && available.contains("- Notion (notion) — signs in"), "{available}");
+    assert!(!available.contains("- docs (http"), "{available}");
+    assert_eq!(servers(json!(["disabled"])).await.unwrap().lines().next(), Some("No disabled MCP servers in mcp.json."));
+    let both = servers(json!(["active", "available"])).await.unwrap();
+    assert!(both.contains("- docs (http, ready)") && both.contains("- Notion (notion)"), "{both}");
+    assert!(servers(json!(["all"])).await.unwrap_err().contains("unknown value 'all'"));
 }

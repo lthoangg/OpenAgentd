@@ -11,10 +11,17 @@ Connectors and in the message box's "+" menu. Use that word with the user.
 
 ## See what is configured
 
-`mcp(action='servers')` lists every server with its state (`ready`,
+`mcp(action='servers')` lists every added server with its state (`ready`,
 `starting`, `error`, `auth_required`, disabled), its error, its tools, and its
 config. Secrets show as `********`. It works in Plan mode too. Use it instead
 of reading `mcp.json` or calling the API; the file tools cannot open `mcp.json`.
+
+`status` narrows it: `['active']` (enabled servers, whatever their state),
+`['disabled']`, or `['available']`: the ready-made connectors from the gallery
+not added yet, each with how to add it. Combine them, e.g.
+`['active', 'available']`. Without `status` it lists active and disabled
+servers, and the gallery is one line with a count. When the user asks for a
+known service ("connect Notion"), check `status=['available']` first.
 
 ## Add, change or remove a server
 

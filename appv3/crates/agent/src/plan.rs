@@ -649,17 +649,21 @@ pub async fn resolve_review(
     let in_plan = session.interaction_mode == "plan";
     let keep_going = keep_going && *decision == ReviewDecision::Approve;
     let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), in_plan, keep_going);
-    if db::resolve_pending_question_with(pool, &question.id, "answered", Some(answers), Some(&text)).await?.is_none() {
+    // Held from the check to the close, and the mode switches before the
+    // review closes: a switch that fails leaves the review open to answer
+    // again, instead of an approved review on a session still in Plan mode.
+    let hold = db::hold_question(&question.id).await;
+    if !db::get_question(pool, &question.id).await?.is_some_and(|q| q.status == "pending") {
+        return Ok(None);
+    }
+    let approved = *decision == ReviewDecision::Approve;
+    let mode_changed = if approved { crate::interaction_mode::set_mode(pool, session_id, "code").await?.1 } else { false };
+    if db::resolve_held_question(pool, &hold, "answered", Some(answers), Some(&text)).await?.is_none() {
         return Ok(None);
     }
     if let Some(d) = &doc {
         mark_seen(&dir, d.revision);
-    }
-    let approved = *decision == ReviewDecision::Approve;
-    let mut mode_changed = false;
-    if approved {
-        mode_changed = crate::interaction_mode::set_mode(pool, session_id, "code").await?.1;
-        if let Some(d) = &doc {
+        if approved {
             mark_approved(&dir, d.revision);
         }
     }

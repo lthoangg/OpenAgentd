@@ -89,6 +89,41 @@ pub async fn resolve_pending_question(pool: &DbPool, question_id: &str, status: 
     resolve_pending_question_with(pool, question_id, status, answers, None).await
 }
 
+/// A question's resolution in progress: while one is held, nothing else
+/// resolves that question. An answer that changes something (a confirmed
+/// change, a saved site rule, a stored key) holds it from its check that
+/// the question is still open, through the change, to the resolve
+/// ([`resolve_held_question`]), so a Stop or a new message cannot close the
+/// card in between and leave a change applied that the agent is told never
+/// happened.
+pub struct QuestionHold {
+    id: String,
+    _guard: tokio::sync::OwnedMutexGuard<()>,
+}
+
+fn question_locks() -> &'static std::sync::Mutex<std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>> {
+    static LOCKS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>> = std::sync::OnceLock::new();
+    LOCKS.get_or_init(Default::default)
+}
+
+/// Hold the resolution of `question_id` (waits for another holder).
+pub async fn hold_question(question_id: &str) -> QuestionHold {
+    let id = db_id(question_id);
+    let lock = {
+        let mut map = question_locks().lock().unwrap();
+        map.retain(|_, w| w.strong_count() > 0);
+        match map.get(&id).and_then(std::sync::Weak::upgrade) {
+            Some(l) => l,
+            None => {
+                let l = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+                map.insert(id.clone(), std::sync::Arc::downgrade(&l));
+                l
+            }
+        }
+    };
+    QuestionHold { id, _guard: lock.lock_owned().await }
+}
+
 /// [`resolve_pending_question`] with the tool result an answer writes:
 /// `answered_content` replaces the default answer summary (other statuses
 /// keep their standard sentence).
@@ -99,7 +134,15 @@ pub async fn resolve_pending_question_with(
     answers: Option<&Value>,
     answered_content: Option<&str>,
 ) -> Result<Option<PendingQuestion>> {
-    let qid = db_id(question_id);
+    let hold = hold_question(question_id).await;
+    resolve_held_question(pool, &hold, status, answers, answered_content).await
+}
+
+/// [`resolve_pending_question_with`] for the question `hold` holds. The
+/// only write of `pending_questions.status` after the insert: `pending` to
+/// a closed status, once.
+pub async fn resolve_held_question(pool: &DbPool, hold: &QuestionHold, status: &str, answers: Option<&Value>, answered_content: Option<&str>) -> Result<Option<PendingQuestion>> {
+    let qid = hold.id.clone();
     let answers_v = answers.filter(|a| a.as_array().map(|x| !x.is_empty()).unwrap_or(false));
     let updated = sqlx::query("UPDATE pending_questions SET status = ?, answers = ?, answered_at = ? WHERE id = ? AND status = 'pending'")
         .bind(status)
@@ -133,4 +176,23 @@ pub async fn resolve_pending_question_with(
         bump_history_revision(pool, &row.session_id, true).await?;
     }
     Ok(Some(row))
+}
+
+#[cfg(test)]
+mod hold_tests {
+    use super::*;
+
+    /// A resolve waits for the holder: a dismissal that comes while an
+    /// answer applies its change lands after it, on a closed question.
+    #[tokio::test]
+    async fn a_held_question_is_resolved_only_by_its_holder() {
+        let hold = hold_question("q1").await;
+        let other = tokio::spawn(async { hold_question("q1").await.id.clone() });
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        assert!(!other.is_finished(), "a second holder waits");
+        let unrelated = tokio::time::timeout(std::time::Duration::from_secs(1), hold_question("q2")).await;
+        assert!(unrelated.is_ok(), "other questions are not held");
+        drop(hold);
+        assert_eq!(other.await.unwrap(), "q1");
+    }
 }

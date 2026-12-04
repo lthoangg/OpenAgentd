@@ -47,8 +47,8 @@ impl Client {
     }
 }
 
-fn agent(name: &str, role: &str, model: &str) -> String {
-    format!("---\nname: {name}\nrole: {role}\ndescription: {name} agent\nmodel: {model}\n---\nYou are {name}.\n")
+fn agent(name: &str, model: &str) -> String {
+    format!("---\nname: {name}\ndescription: {name} agent\nmodel: {model}\n---\nYou are {name}.\n")
 }
 
 fn model_of(path: &std::path::Path) -> String {
@@ -85,9 +85,9 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     let code = s.agents_dir.join("code.md");
     let explorer = s.agents_dir.join("explorer.md");
     let mine = s.agents_dir.join("mine.md");
-    std::fs::write(&code, agent("code", "lead", "__PROVIDER_MODEL__")).unwrap();
-    std::fs::write(&explorer, agent("explorer", "member", "__PROVIDER_MODEL__")).unwrap();
-    std::fs::write(&mine, agent("mine", "member", "openai:gpt-5.5")).unwrap();
+    std::fs::write(&code, agent("code", "__PROVIDER_MODEL__")).unwrap();
+    std::fs::write(&explorer, agent("explorer", "__PROVIDER_MODEL__")).unwrap();
+    std::fs::write(&mine, agent("mine", "openai:gpt-5.5")).unwrap();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
     appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_agent::manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
@@ -105,9 +105,10 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     let (st, v) = c.json("PUT", "/api/settings/providers/keyonly", json!({"api_key": FIRST_KEY})).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["default_model"], json!("keyonly:model-a"), "{v}");
-    assert_eq!(v["agents_updated"], json!(["code.md", "explorer.md"]), "{v}");
+    assert_eq!(v["agents_updated"], json!(["code.md"]), "{v}");
     assert_eq!(model_of(&code), "keyonly:model-a");
-    assert_eq!(model_of(&explorer), "keyonly:model-a");
+    // Only `code.md` is an agent: other files in the folder are left alone.
+    assert_eq!(model_of(&explorer), "__PROVIDER_MODEL__");
     assert_eq!(model_of(&mine), "openai:gpt-5.5", "a model the user chose is kept");
     // The idle session picks the change up without waiting for a turn.
     let (_, v) = c.json("GET", &registry, Value::Null).await;
@@ -120,7 +121,7 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     assert_eq!(model_of(&code), "keyonly:model-a");
 
     // ── "Use" for a detected provider: the server picks the model ────────
-    std::fs::write(&code, agent("code", "lead", "__PROVIDER_MODEL__")).unwrap();
+    std::fs::write(&code, agent("code", "__PROVIDER_MODEL__")).unwrap();
     let (st, v) = c.json("POST", "/api/settings/default-model", json!({"provider": "keyonly"})).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!((v["provider_model"].clone(), v["agents_updated"].clone()), (json!("keyonly:model-a"), json!(["code.md"])), "{v}");

@@ -92,10 +92,16 @@ impl SideQuestion {
 
 /// Record a new side question as `streaming`.
 pub async fn insert_side_question(pool: &DbPool, session_id: &str, question: &str) -> Result<SideQuestion> {
+    insert_side_question_as(pool, &new_id(), session_id, question).await
+}
+
+/// [`insert_side_question`] under the id `id` (database form), so the
+/// caller can register its stream before the row exists.
+pub async fn insert_side_question_as(pool: &DbPool, id: &str, session_id: &str, question: &str) -> Result<SideQuestion> {
     let now = now_db();
     let row = SideQuestion {
         session_id: db_id(session_id),
-        id: new_id(),
+        id: db_id(id),
         question: question.to_string(),
         answer: String::new(),
         status: SIDE_STREAMING.into(),

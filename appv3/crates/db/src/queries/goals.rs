@@ -109,8 +109,11 @@ pub async fn get_session_goal(pool: &DbPool, session_id: &str, id: &str) -> Resu
     Ok(sqlx::query_as::<_, SessionGoal>("SELECT * FROM session_goals WHERE session_id = ? AND id = ?").bind(db_id(session_id)).bind(db_id(id)).fetch_optional(pool).await?)
 }
 
-/// Write every mutable field of `goal` (and move `updated_at`). Returns the
-/// stored row, or `None` when it no longer exists.
+/// Write every mutable field of `goal` (and move `updated_at`), only while
+/// the stored row is still the one `goal` was read as (its `updated_at`):
+/// a write made meanwhile (a Clear, a pause) is never overwritten by a
+/// stale copy. Returns the stored row, or `None` when it no longer exists
+/// or changed since it was read.
 pub async fn save_session_goal(pool: &DbPool, goal: &SessionGoal) -> Result<Option<SessionGoal>> {
     save_goal_where(pool, goal, None).await
 }
@@ -125,7 +128,7 @@ async fn save_goal_where(pool: &DbPool, goal: &SessionGoal, expected: Option<&st
     Ok(sqlx::query_as::<_, SessionGoal>(
         "UPDATE session_goals SET status = ?, pause_reason = ?, detail = ?, max_turns = ?, turns_used = ?, \
          tokens_used = ?, active_seconds = ?, rejected_claims = ?, idle_turns = ?, updated_at = ?, ended_at = ? \
-         WHERE session_id = ? AND id = ? AND (? IS NULL OR status = ?) RETURNING *",
+         WHERE session_id = ? AND id = ? AND updated_at = ? AND (? IS NULL OR status = ?) RETURNING *",
     )
     .bind(&goal.status)
     .bind(&goal.pause_reason)
@@ -140,22 +143,11 @@ async fn save_goal_where(pool: &DbPool, goal: &SessionGoal, expected: Option<&st
     .bind(&goal.ended_at)
     .bind(db_id(&goal.session_id))
     .bind(db_id(&goal.id))
+    .bind(&goal.updated_at)
     .bind(expected)
     .bind(expected)
     .fetch_optional(pool)
     .await?)
-}
-
-/// Pause every active goal with `reason` (server startup: no turn survives
-/// a restart). Returns the paused goals.
-pub async fn pause_active_session_goals(pool: &DbPool, reason: &str) -> Result<Vec<SessionGoal>> {
-    Ok(sqlx::query_as::<_, SessionGoal>("UPDATE session_goals SET status = ?, pause_reason = ?, updated_at = ? WHERE status = ? RETURNING *")
-        .bind(GOAL_PAUSED)
-        .bind(reason)
-        .bind(now_db())
-        .bind(GOAL_ACTIVE)
-        .fetch_all(pool)
-        .await?)
 }
 
 /// Every active goal, across sessions.
@@ -289,8 +281,24 @@ mod tests {
         assert_eq!(live_session_goal(&pool, SID).await.unwrap().unwrap().status, GOAL_PAUSED);
     }
 
+    /// A copy read before another write cannot overwrite it.
     #[tokio::test]
-    async fn startup_pauses_active_goals_only() {
+    async fn a_stale_copy_does_not_overwrite_a_newer_write() {
+        let (_d, pool) = pool().await;
+        let read = insert_session_goal(&pool, SID, "a", 50).await.unwrap();
+        let mut cleared = read.clone();
+        cleared.status = GOAL_CLEARED.into();
+        cleared.ended_at = Some(now_db());
+        let cleared = save_session_goal(&pool, &cleared).await.unwrap().expect("first write lands");
+        let mut stale = read;
+        stale.status = GOAL_PAUSED.into();
+        stale.pause_reason = Some("restart".into());
+        assert_eq!(save_session_goal(&pool, &stale).await.unwrap(), None, "the restart's pause is refused");
+        assert_eq!(get_session_goal(&pool, SID, &cleared.id).await.unwrap().unwrap().status, GOAL_CLEARED);
+    }
+
+    #[tokio::test]
+    async fn live_goal_summaries_cover_active_and_paused_goals() {
         let (_d, pool) = pool().await;
         insert_session_goal(&pool, SID, "a", 50).await.unwrap();
         let mut b = insert_session_goal(&pool, OTHER, "b", 50).await.unwrap();
@@ -298,13 +306,9 @@ mod tests {
         b.pause_reason = Some("user".into());
         save_session_goal(&pool, &b).await.unwrap();
 
-        let paused = pause_active_session_goals(&pool, "restart").await.unwrap();
-        assert_eq!(paused.len(), 1);
-        assert_eq!(live_session_goal(&pool, SID).await.unwrap().unwrap().pause_reason.as_deref(), Some("restart"));
-        assert_eq!(live_session_goal(&pool, OTHER).await.unwrap().unwrap().pause_reason.as_deref(), Some("user"));
-
         let goals = live_goal_summaries(&pool, &[SID.to_string(), OTHER.to_string()]).await.unwrap();
-        assert_eq!(goals.get(&db_id(SID)), Some(&LiveGoalSummary { status: GOAL_PAUSED.into(), turns_used: 0, max_turns: 50 }));
+        assert_eq!(goals.get(&db_id(SID)), Some(&LiveGoalSummary { status: GOAL_ACTIVE.into(), turns_used: 0, max_turns: 50 }));
+        assert_eq!(goals.get(&db_id(OTHER)), Some(&LiveGoalSummary { status: GOAL_PAUSED.into(), turns_used: 0, max_turns: 50 }));
         assert_eq!(goals.len(), 2);
     }
 

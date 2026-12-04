@@ -11,7 +11,7 @@ use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
 use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::ChatMessage;
 use appv3_tools::denied::DeniedPaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::{json, Value};
@@ -42,8 +42,7 @@ fn setup_roots(root: &Path) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
-    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:worker\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
 }
 
 fn text(out: ToolOutput) -> String {
@@ -77,13 +76,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
         MockProvider::text("second report"),
         MockProvider::text("third report"),
     ]));
-    let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (lead_mock.clone(), worker_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| {
-        Ok(match model {
-            Some("mock:worker") => worker_p.clone(),
-            _ => lead_p.clone(),
-        })
-    });
+    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
 
@@ -118,8 +111,8 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     };
 
     // The first task.
-    call(json!({"profile": "worker", "message": "check every crate"})).await;
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    call(json!({"message": "check every crate"})).await;
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
     let child = appv3_db::codec::api_uuid(&link.session_id);
     let worker = manager::find_live_session_serving_session(&child).expect("the delegate is live");
     wait_until("the command to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
@@ -130,8 +123,8 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
 
     // A follow-up to the running turn is tagged while it waits, and after the
     // turn reads it before its next step.
-    let queued = call(json!({"target": "worker#1", "message": "queued follow-up"})).await;
-    assert!(queued.starts_with("worker#1 is busy: it reads your message before its next step"), "{queued}");
+    let queued = call(json!({"target": "agent#1", "message": "queued follow-up"})).await;
+    assert!(queued.starts_with("agent#1 is busy: it reads your message before its next step"), "{queued}");
     let waiting = appv3_db::list_queued_messages(&pool, &child).await.unwrap();
     let waiting: Vec<_> = waiting.iter().filter(|r| r.content.as_deref() == Some("queued follow-up")).collect();
     assert_eq!(waiting.len(), 1);
@@ -144,8 +137,8 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     tag(&read[0]);
 
     // A follow-up to an idle delegate.
-    let sent = call(json!({"target": "worker#1", "message": "idle follow-up"})).await;
-    assert!(sent.starts_with("Message delivered to worker#1; it is working on it."), "{sent}");
+    let sent = call(json!({"target": "agent#1", "message": "idle follow-up"})).await;
+    assert!(sent.starts_with("Message delivered to agent#1; it is working on it."), "{sent}");
     wait_until("the idle follow-up's turn to end", || worker.active_task_done() && !worker.is_busy() && worker_mock.calls.lock().unwrap().len() >= 3).await;
     let idle = rows_starting(&pool, &child, "idle follow-up").await;
     assert_eq!(idle.len(), 1);
@@ -159,7 +152,10 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
         for m in messages {
             if let ChatMessage::User { content: Some(c), .. } = m {
                 seen += 1;
-                assert!(c.starts_with(&header), "a message of the sender lacks its header: {c}");
+                // The request that starts a copy says so (and names the sender);
+                // every later one says who sent it.
+                let start = format!("[You are a fork of the conversation above: the agent in session {lead_api_id}");
+                assert!(c.starts_with(&header) || c.starts_with(&start), "a message of the sender lacks its header: {c}");
                 assert!(!c.contains("sent_from") && !c.contains("from_lead"), "the tag reached the model: {c}");
                 assert!(!c.contains("[Task from Lead]") && !c.contains("[Lead]:"), "the former prefixes are back: {c}");
             }

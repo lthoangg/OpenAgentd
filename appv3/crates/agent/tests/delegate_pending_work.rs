@@ -14,7 +14,7 @@ use appv3_agent::session::UserMessage;
 use appv3_agent::stream_store::store;
 use appv3_agent::{delegation, manager};
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::ChatMessage;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -43,8 +43,7 @@ fn setup_roots(root: &Path) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
-    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:worker\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -55,13 +54,12 @@ async fn a_session_that_delegated_mid_turn_stays_busy_until_its_delegate_reports
     let release = root.join("release");
     let build = common::wait_for_file(&release, "built");
     let build_args = serde_json::json!({ "command": build }).to_string();
-    let delegate_args = serde_json::json!({ "profile": "worker", "message": "run the build" }).to_string();
+    let delegate_args = serde_json::json!({ "message": "run the build" }).to_string();
     // The lead delegates, ends its turn, then reads the delegate's report.
     let lead_mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("call_d", "team", &delegate_args), MockProvider::text("delegated"), MockProvider::text("thanks")]));
     // The delegate's build blocks until the test releases it.
     let worker_mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("call_w", "shell", &build_args), MockProvider::text("build finished")]));
-    let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (lead_mock.clone(), worker_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:worker") { worker_p.clone() } else { lead_p.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
 
@@ -90,7 +88,7 @@ async fn a_session_that_delegated_mid_turn_stays_busy_until_its_delegate_reports
     assert!(delegation::has_pending_work(&pool, &sid).await);
     assert!(delegation::sessions_with_pending_work(&pool).await.contains(&sid), "the active list drops a session whose delegate still works");
     let waiting: Vec<(String, String)> = delegation::waiting_on(&pool, &sid).await.into_iter().map(|l| (l.handle, appv3_db::codec::api_uuid(&l.session_id))).collect();
-    assert_eq!(waiting, vec![("worker#1".to_string(), child.clone())], "the sender can say which delegate it waits for");
+    assert_eq!(waiting, vec![("agent#1".to_string(), child.clone())], "the sender can say which delegate it waits for");
 
     // The delegate's turn streams under its own id, so its view can attach.
     assert!(store().is_running(&child), "the delegate's turn is not streaming under {child}");

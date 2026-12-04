@@ -10,7 +10,6 @@ use appv3_agent::manager;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
-use appv3_providers::LlmProvider;
 use appv3_tools::denied::DeniedPaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::json;
@@ -27,13 +26,10 @@ struct Lead {
     session: Arc<AgentSession>,
 }
 
-/// A lead whose first turn has ended, and a `worker` profile on `member`.
+/// A lead whose first turn has ended; its copies run on `member`.
 async fn lead_after_its_first_turn(root: &Path, member: Arc<MockProvider>) -> Lead {
     common::setup_roots(root);
-    let agents = appv3_core::settings::settings().agents_dir.clone();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Edits.\nmodel: mock:member\ntools:\n  - read\n---\nYou edit.\n").unwrap();
-    let (m, l): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (member, Arc::new(MockProvider::new(vec![MockProvider::text("delegated")])));
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model.is_some_and(|m| m.ends_with("member")) { m.clone() } else { l.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(Arc::new(MockProvider::new(vec![MockProvider::text("delegated")])), member);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
     let dir = root.join("project");
@@ -85,8 +81,8 @@ async fn a_lead_summarised_while_a_delegate_works_is_told_who_still_works_for_it
     let tmp = tempfile::tempdir().unwrap();
     let member = Arc::new(MockProvider::new(vec![MockProvider::hang()]));
     let lead = lead_after_its_first_turn(tmp.path(), member.clone()).await;
-    let started = team(&lead, json!({"profile": "worker", "message": "Port the parser to the new API.\nKeep the tests green."})).await;
-    assert!(started.starts_with("worker#1 started"), "{started}");
+    let started = team(&lead, json!({"message": "Port the parser to the new API.\nKeep the tests green."})).await;
+    assert!(started.starts_with("agent#1 started"), "{started}");
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
 
     compact(&lead).await;
@@ -99,13 +95,13 @@ async fn a_lead_summarised_while_a_delegate_works_is_told_who_still_works_for_it
     let extra: serde_json::Value = serde_json::from_str(extra.as_deref().unwrap_or("{}")).unwrap();
     assert_eq!((kind.as_str(), &extra["hidden_from_user"], &extra["delegated_work"]), ("note", &serde_json::json!(true), &serde_json::json!(true)));
     assert!(*seq > summaries[0].3, "the note is read after the summary");
-    let child = appv3_db::get_delegation_by_handle(&lead.pool, &lead.sid, "worker#1").await.unwrap().expect("a link").session_id;
-    let line = format!("\n- worker#1 in 'project' ({}), session {}, report owed: Port the parser to the new API.\n", lead.ws, appv3_db::codec::api_uuid(&child));
+    let child = appv3_db::get_delegation_by_handle(&lead.pool, &lead.sid, "agent#1").await.unwrap().expect("a link").session_id;
+    let line = format!("\n- agent#1 in 'project' ({}), session {}, report owed: Port the parser to the new API.\n", lead.ws, appv3_db::codec::api_uuid(&child));
     assert!(content.contains(&line), "{content}");
     assert!(!content.contains("Keep the tests green"), "only the first line of the task: {content}");
     assert!(content.ends_with("Do not hand this work out again or do it yourself.\n</delegated_work>"), "{content}");
 
-    team(&lead, json!({"action": "stop", "target": "worker#1"})).await;
+    team(&lead, json!({"action": "stop", "target": "agent#1"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -140,8 +136,6 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
     let root = tmp.path();
     common::setup_roots(root);
     set_threshold(1_000_000);
-    let agents = appv3_core::settings::settings().agents_dir.clone();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Edits.\nmodel: mock:member\ntools:\n  - read\n---\nYou edit.\n").unwrap();
     let member = Arc::new(MockProvider::new(vec![MockProvider::hang()]));
     let todo = serde_json::json!({ "actions": [{ "action": "read" }] }).to_string();
     let lead_mock = Arc::new(MockProvider::new(vec![
@@ -153,8 +147,7 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
         MockProvider::text("Still waiting."),
         MockProvider::text("Next answer."),
     ]));
-    let (m, l): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (member.clone(), lead_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model.is_some_and(|m| m.ends_with("member")) { m.clone() } else { l.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), member.clone());
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
     let dir = if chat { appv3_core::settings::settings().chat_workspace_root() } else { root.join("project") };
@@ -172,7 +165,7 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
 
     say("build it").await;
     let lead = Lead { pool: pool.clone(), ws: ws.clone(), sid: sid.clone(), session: session.clone() };
-    team(&lead, json!({"profile": "worker", "message": "Port the parser."})).await;
+    team(&lead, json!({"message": "Port the parser."})).await;
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
     // Enough replies that chat mode keeps its last three after the summary.
     say("one").await;
@@ -192,7 +185,7 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
     // Chat mode keeps its last replies after the summary; coding keeps none.
     assert_eq!(after_summary.iter().any(|m| m.ends_with(": Answer two.")), chat, "{after_summary:#?}");
     assert_eq!(next[..after_summary.len().min(next.len())], after_summary[..], "the next turn does not start with the request before it");
-    team(&lead, json!({"action": "stop", "target": "worker#1"})).await;
+    team(&lead, json!({"action": "stop", "target": "agent#1"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

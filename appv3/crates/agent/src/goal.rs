@@ -432,8 +432,11 @@ fn turn_extra(goal: &SessionGoal, turn: i64, resumed: bool, check_failed: bool) 
     v
 }
 
+/// Write `goal` as moved from the row it was read as; refused (an error)
+/// when the row changed meanwhile, so a stale copy never undoes a newer
+/// move (a restart's pause over the user's Clear).
 async fn save(pool: &DbPool, goal: &SessionGoal) -> Result<SessionGoal> {
-    db::save_session_goal(pool, goal).await?.ok_or_else(|| anyhow!("goal {} disappeared", goal.id))
+    db::save_session_goal(pool, goal).await?.ok_or_else(|| anyhow!("goal {} changed meanwhile or is gone", goal.id))
 }
 
 /// End the live goal when an undo takes back `target`, a message from

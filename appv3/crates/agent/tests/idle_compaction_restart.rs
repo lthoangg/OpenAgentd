@@ -39,7 +39,6 @@ fn setup_roots(root: &Path) {
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
     std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:mock\ntools: []\n---\nYou run builds.\n").unwrap();
 }
 
 fn ago(secs: i64) -> String {
@@ -120,7 +119,7 @@ async fn startup_resumes_the_countdown_only_for_turns_inside_the_cache_ttl() {
     // A delegated session is an ordinary session: with or without a handle
     // it resumes like a lead.
     let child = past_session(&pool, &ws, Some(stale.clone()), 280, Ending::Completed).await;
-    let member = past_member(&pool, &ws, Some(stale.clone()), Some("worker#1"), 280, Ending::Completed).await;
+    let member = past_member(&pool, &ws, Some(stale.clone()), Some("agent#1"), 280, Ending::Completed).await;
 
     let resumed = appv3_agent::idle_compaction::resume_after_restart(&pool).await;
     assert_eq!(resumed, 3, "only the lead and the delegated sessions with a completed turn inside the TTL resume");

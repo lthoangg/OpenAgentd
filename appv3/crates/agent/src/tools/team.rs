@@ -1,9 +1,10 @@
-//! `team` — hand work to another agent and talk to the ones this session
-//! started: an agent profile in this checkout, a session on a worktree, or
-//! one in another workspace. Every delegated session is an ordinary session
-//! whose sender is its parent; what it still owes back is its link
-//! (`crate::delegation`). Also proposes a repository's workspace groups for
-//! the user to confirm (`crate::workspace_groups`).
+//! `team` — start copies of this agent and talk to the ones this session
+//! started: in this checkout, on a worktree, or in another workspace. A copy
+//! runs this agent's prompt, tools and model (`crate::delegation::engine`);
+//! a fork also starts with this conversation. Every delegated session is an
+//! ordinary session whose sender is its parent; what it still owes back is
+//! its link (`crate::delegation`). Also proposes a repository's workspace
+//! groups for the user to confirm (`crate::workspace_groups`).
 
 use super::invalid_args;
 use crate::delegation::{self, state::DelegationState};
@@ -17,33 +18,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// Sends one turn may make (runaway fan-out guard).
 pub const MAX_SENDS_PER_TURN: usize = 20;
 
-/// The description of `team`: the fixed rules, then each profile with the
-/// tools its file gives it (a sender that cannot see them hands a task to a
-/// profile that cannot do it). Only the profiles change it, so the cached
-/// tools block stays put between turns.
+/// The tool's description (`tool_definitions.json`): fixed text, so the
+/// cached tools block never changes.
 pub fn description() -> String {
-    let dir = delegation::engine::agents_dir();
-    let bullets: Vec<String> = crate::loader::profile_names(&dir)
-        .iter()
-        .filter_map(|n| match crate::loader::load_profile(&dir, n) {
-            Some(p) => Some((n.clone(), p.tools, p.description)),
-            // `code` is listed even before its file exists: it is the default.
-            None if n == delegation::DEFAULT_PROFILE => Some((n.clone(), vec![], None)),
-            None => None,
-        })
-        .map(|(n, tools, description)| {
-            let tools = if tools.is_empty() { String::new() } else { format!(" ({})", tools.join(", ")) };
-            let what = if n == delegation::DEFAULT_PROFILE { "an agent set up like you".to_string() } else { description.unwrap_or_default() };
-            match what.trim() {
-                "" => format!("- profile='{n}'{tools}"),
-                d => format!("- profile='{n}'{tools}: {d}"),
-            }
-        })
-        .collect();
-    format!(
-        "Hand work to another agent that runs in the background, and talk to the ones you started. Pass only the fields you need: team(profile='explorer', message='...') is a whole call. Without target, message starts a new session: profile picks the agent (default 'code'), in this checkout unless workspace names another workspace or worktree a checkout of this repo ('main', an existing worktree, or a new name that creates branch oad/<name> from the last commit, without uncommitted changes, installed dependencies or build output). Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. A delegate that needs a decision ends with a question: answer with target='<handle>' (e.g. 'explorer#1'), which keeps its context. action='interrupt' replaces its current step with your message; action='stop' ends its work without a report (a later message resumes it); action='list' shows yours with their status and the workspaces you can reach (with workspace='<name>', that workspace's recent sessions). When the user asks to group repositories, action='set_groups' proposes groups for one repository (join, leave, brief); the user applies it on a card.\n\nProfiles and their tools:\n{}",
-        bullets.join("\n")
-    )
+    appv3_tools::contract_definition("team").and_then(|d| d.pointer("/function/description").and_then(Value::as_str).map(String::from)).unwrap_or_default()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,11 +39,11 @@ pub struct Call {
     pub action: Option<Action>,
     pub message: String,
     pub target: Option<String>,
-    pub profile: Option<String>,
     pub workspace: Option<String>,
     pub worktree: Option<String>,
-    pub model: Option<String>,
     pub reply: bool,
+    /// `None`: a fork in this checkout, a fresh copy elsewhere.
+    pub fork: Option<bool>,
 }
 
 fn field<'a>(o: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
@@ -85,7 +63,8 @@ fn opt_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> Opt
 
 /// Parse and validate `team` arguments. Former names of the fields
 /// (`task`, `session_id`, ...) still read, so a model trained on the old
-/// tools does not loop on a rejection.
+/// tools does not loop on a rejection; fields that are gone (`profile`,
+/// `model`) are ignored.
 pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
     let o = args.as_object().cloned().unwrap_or_default();
     let mut errs = vec![];
@@ -107,21 +86,27 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
             true
         }),
     };
+    let fork = match field(&o, &["fork"]) {
+        None => None,
+        Some(v) => super::lax_bool(v).or_else(|| {
+            errs.push("fork: Input should be a valid boolean".into());
+            None
+        }),
+    };
     let call = Call {
         action: Some(action),
         message: opt_str(&mut errs, &o, &["message", "task", "instruction", "query"]).unwrap_or_default(),
         target: opt_str(&mut errs, &o, &["target", "session_id", "member_id", "to"]),
-        profile: opt_str(&mut errs, &o, &["profile", "agent"]),
         workspace: opt_str(&mut errs, &o, &["workspace"]),
         worktree: opt_str(&mut errs, &o, &["worktree"]),
-        model: opt_str(&mut errs, &o, &["model"]),
         reply,
+        fork,
     };
     if matches!(action, Action::Send | Action::Interrupt) && call.message.is_empty() && errs.is_empty() {
         errs.push("message: Field required: what the agent should do".into());
     }
     if matches!(action, Action::Interrupt | Action::Stop) && call.target.is_none() && errs.is_empty() {
-        errs.push("target: Field required for this action (a handle such as 'explorer#1', or a session id)".into());
+        errs.push("target: Field required for this action (a handle such as 'agent#1', or a session id)".into());
     }
     if errs.is_empty() {
         Ok(call)
@@ -197,20 +182,6 @@ impl TeamTool {
         row.agent_name.filter(|h| !h.is_empty())
     }
 
-    /// A `model` no configured provider runs would fail every turn of the
-    /// new session (its row keeps the model), so it is dropped and the
-    /// session runs on its profile's model. The note keeps only the first
-    /// sentence of the reason: the rest names example models to copy.
-    fn drop_unusable_model(call: &mut Call) -> Option<String> {
-        let model = call.model.clone()?;
-        let factory = crate::manager::try_provider_factory()?;
-        let e = factory(Some(&model), appv3_providers::Kwargs::new()).err()?;
-        call.model = None;
-        let e = e.to_string();
-        let reason = e.split_inclusive(". ").next().unwrap_or(&e).trim();
-        Some(format!("model '{model}' was not used ({reason}), so it runs on its profile's model."))
-    }
-
     /// The session `target` names: a handle or id of one this session
     /// started, or the id of another session it may message.
     async fn resolve(&self, target: &str) -> Result<(String, Option<Delegation>), String> {
@@ -235,7 +206,6 @@ impl TeamTool {
 
 fn status_line(link: &Delegation, workspace: &str) -> String {
     let sid = db::codec::api_uuid(&link.session_id);
-    let profile = link.profile.as_deref().unwrap_or(delegation::DEFAULT_PROFILE);
     let status = match DelegationState::of(link) {
         DelegationState::Working => "working".to_string(),
         DelegationState::Stalled { reason } => format!("stalled: {reason}"),
@@ -244,7 +214,7 @@ fn status_line(link: &Delegation, workspace: &str) -> String {
         DelegationState::Stopped => "stopped (a message resumes it)".to_string(),
         DelegationState::HandedOff => "handed off (no report)".to_string(),
     };
-    format!("- {} ({profile}) in '{workspace}': {status}; session {sid}", link.handle)
+    format!("- {} in '{workspace}': {status}; session {sid}", link.handle)
 }
 
 /// One line per session `sender` started, oldest first.
@@ -253,7 +223,7 @@ pub async fn describe(pool: &DbPool, sender: &str) -> String {
     if links.is_empty() {
         return "No agent works for this session yet.".into();
     }
-    let mut lines = vec!["Your team (handle (profile) in workspace: status):".to_string()];
+    let mut lines = vec!["Your team (handle in workspace: status):".to_string()];
     for link in &links {
         let ws = db::get_session(pool, &link.session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
         lines.push(status_line(link, &wm::workspace_name(pool, &ws).await));
@@ -294,13 +264,7 @@ impl Tool for TeamTool {
         "team"
     }
     fn definition(&self) -> Value {
-        // The JSON holds the parameters only: the description lists the
-        // profiles on disk, so it is built here.
-        let mut d = appv3_tools::contract_definition("team").unwrap_or_default();
-        if let Some(x) = d.pointer_mut("/function/description") {
-            *x = Value::String(description());
-        }
-        d
+        appv3_tools::contract_definition("team").unwrap_or_default()
     }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let mut call = parse(&args).map_err(|errs| invalid_args("team", &errs))?;
@@ -374,9 +338,10 @@ impl Tool for TeamTool {
                     },
                     None => (None, false),
                 };
-                if session_id.is_none() {
-                    notes.extend(Self::drop_unusable_model(&mut call));
-                }
+                // A fork reads this conversation from the prompt cache: worth
+                // it here, where it shares the files this conversation read.
+                let here = call.workspace.is_none() && call.worktree.is_none();
+                let fork = session_id.is_none() && call.fork.unwrap_or(here);
                 // A follow-up goes to the workspace its session runs in.
                 let workspace = match &session_id {
                     Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
@@ -392,8 +357,7 @@ impl Tool for TeamTool {
                     delivery: if action == Action::Interrupt { DeliveryMode::StopAndSend } else { DeliveryMode::Steer },
                     worktree: call.worktree.clone(),
                     delegate: true,
-                    profile: call.profile.clone(),
-                    model: call.model.clone(),
+                    fork,
                     ..Default::default()
                 };
                 match wm::send(&self.pool, req).await {
@@ -415,9 +379,17 @@ mod tests {
 
     #[test]
     fn a_message_without_a_target_starts_a_new_session() {
-        let c = parse(&json!({"profile": "explorer", "message": " map it "})).unwrap();
-        assert_eq!((c.action, c.profile.as_deref(), c.message.as_str(), c.reply), (Some(Action::Send), Some("explorer"), "map it", true));
+        let c = parse(&json!({"message": " map it "})).unwrap();
+        assert_eq!((c.action, c.message.as_str(), c.reply, c.fork), (Some(Action::Send), "map it", true, None));
         assert_eq!(c.target, None);
+    }
+
+    /// Calls written while agent profiles existed still start an agent.
+    #[test]
+    fn the_fields_that_are_gone_are_ignored() {
+        let c = parse(&json!({"profile": "explorer", "model": "openai:gpt-5", "message": "map it", "fork": "false"})).unwrap();
+        assert_eq!((c.message.as_str(), c.fork), ("map it", Some(false)));
+        assert!(parse(&json!({"message": "m", "fork": "maybe"})).unwrap_err()[0].starts_with("fork:"));
     }
 
     /// Calls written for the former `team` and `workspace` tools mean what they meant.
@@ -435,15 +407,15 @@ mod tests {
         assert_eq!(parse(&json!({"action": "stop", "target": "worker#2"})).unwrap().target.as_deref(), Some("worker#2"));
         assert!(parse(&json!({"action": "stop"})).unwrap_err()[0].starts_with("target: Field required"));
         assert!(parse(&json!({"action": "interrupt", "target": "w#1"})).unwrap_err()[0].starts_with("message: Field required"));
-        assert!(parse(&json!({"profile": "explorer"})).unwrap_err()[0].starts_with("message: Field required"));
+        assert!(parse(&json!({"fork": true})).unwrap_err()[0].starts_with("message: Field required"));
         assert!(parse(&json!({"action": "pause"})).unwrap_err()[0].contains("got 'pause'"));
         assert_eq!(parse(&json!({"action": "set_groups", "workspace": "api"})).unwrap().action, Some(Action::SetGroups));
     }
 
     #[test]
-    fn the_description_lists_code_first_and_no_former_tool() {
+    fn the_description_names_no_profile_and_no_former_tool() {
         let d = description();
-        assert!(d.contains("Profiles and their tools:\n- profile='code'"), "{d}");
-        assert!(!d.contains("ask_lead") && !d.contains("workspace("), "{d}");
+        assert!(d.contains("Start a copy of yourself") && d.contains("fork=false"), "{d}");
+        assert!(!d.contains("profile") && !d.contains("ask_lead") && !d.contains("workspace("), "{d}");
     }
 }

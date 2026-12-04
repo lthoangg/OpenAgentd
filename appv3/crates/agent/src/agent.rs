@@ -36,6 +36,8 @@ pub const UNATTENDED_META: &str = "unattended";
 pub const UNATTENDED_REASON_META: &str = "unattended_reason";
 pub const UNATTENDED_GOAL: &str = "goal";
 pub const UNATTENDED_RUN: &str = "run";
+/// A delegated session: its sender, not a person, reads it.
+pub const UNATTENDED_DELEGATE: &str = "delegate";
 /// Key of a user message's `extra`: `agentd run` sent it through a running
 /// server, so its turn is unattended as an in-process run's is (see
 /// [`mark_one_shot_run`]).
@@ -70,6 +72,9 @@ fn opens_confirm(call: &ToolCall) -> bool {
 fn unattended_refusal(tool: &str, reason: Option<&str>) -> String {
     if reason == Some(UNATTENDED_GOAL) {
         return crate::prompts::s("goal_unattended_refusal").replace("{tool}", tool);
+    }
+    if reason == Some(UNATTENDED_DELEGATE) {
+        return format!("Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer.");
     }
     let why = if reason == Some(UNATTENDED_RUN) { "this is a one-shot run" } else { "a scheduled task started this turn" };
     format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply.")

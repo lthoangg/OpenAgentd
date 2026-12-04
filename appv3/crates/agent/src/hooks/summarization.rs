@@ -271,7 +271,7 @@ pub struct SummarizationHook {
     /// Session artifacts directory holding `plan.md`; see [`crate::plan`].
     plan_dir: Option<PathBuf>,
     on_summary: Option<OnSummary>,
-    /// A member keeps its task brief (its first message) verbatim.
+    /// A delegated session keeps its task brief verbatim.
     keep_brief: bool,
 }
 
@@ -485,8 +485,8 @@ impl SummarizationHook {
         self
     }
 
-    /// For a member: its brief from the lead stays in context, verbatim,
-    /// through every summary.
+    /// For a delegated session: the task its sender gave it stays in
+    /// context, verbatim, through every summary.
     pub fn keeping_brief(mut self) -> Self {
         self.keep_brief = true;
         self
@@ -676,10 +676,14 @@ impl SummarizationHook {
         let to_ids = expand_tool_pairs(&state.messages, &eligible, seed);
         let mut retained = skill_tool_pairs(&state.messages, &eligible);
         if self.keep_brief {
-            // The lead's task message: the first chat message the member got.
-            let brief = eligible.iter().copied().find(
-                |&i| matches!(&state.messages[i], ChatMessage::User { meta, .. } if meta.kind == appv3_db::kind::CHAT && !extra_truthy(&state.messages[i], "hidden_from_user")),
-            );
+            // The sender's task: the first chat message the session got
+            // itself. A fork's copied rows come before it and are not it.
+            let brief = eligible.iter().copied().find(|&i| {
+                let m = &state.messages[i];
+                matches!(m, ChatMessage::User { meta, .. } if meta.kind == appv3_db::kind::CHAT)
+                    && !extra_truthy(m, "hidden_from_user")
+                    && m.meta().extra.as_ref().is_none_or(|e| !e.contains_key(crate::delegation::engine::FORKED_FROM))
+            });
             retained.extend(brief.filter(|i| to_ids.contains(i)));
         }
         // A mode note already in the kept window stays where it is; retaining

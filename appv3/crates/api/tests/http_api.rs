@@ -152,13 +152,11 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::OK);
     assert!(plugins["plugins"].is_array() && plugins["unported"].is_array(), "{plugins}");
 
-    // ── first-run workspace: builtin agents ──────────────────────────────
+    // ── first-run workspace: the one builtin agent ───────────────────────
     let (st, v) = c.json("GET", "/api/agents", None).await;
     assert_eq!(st, StatusCode::OK);
     let names: Vec<&str> = v["agents"].as_array().unwrap().iter().map(|a| a["name"].as_str().unwrap()).collect();
-    for n in ["code", "explorer", "researcher"] {
-        assert!(names.contains(&n), "{names:?}");
-    }
+    assert_eq!(names, ["code"], "agent profiles are gone: only `code` is listed");
 
     // ── validation envelopes (pydantic shape) ────────────────────────────
     let (st, v) = c.json("PUT", "/api/settings/denied-paths", Some(json!({"x": 1}))).await;
@@ -1783,12 +1781,12 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     let mut extra = serde_json::Map::new();
     extra.insert("sent_from".into(), json!({"session_id": id(&lead), "reply": true, "hops": 1}));
     appv3_db::save_message(pool, &target.id, appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::user("Create the table.") }).await.unwrap();
-    appv3_agent::delegation::link(pool, &lead.id, &target.id, None, true).await.unwrap();
+    appv3_agent::delegation::link(pool, &lead.id, &target.id, true).await.unwrap();
     let (st, v) = c.json("GET", &uri, None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "code#1", "workspace": "/r/waiting-infra", "state": "idle"}]}),
+        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "agent#1", "workspace": "/r/waiting-infra", "state": "idle"}]}),
         "{v}"
     );
     // The list names it on the session row too, as before.
@@ -2301,18 +2299,19 @@ async fn workspace_picker_and_resolve_flow(c: &Client, pool: &appv3_db::DbPool, 
     let lead_row = appv3_db::get_session(pool, &lead).await.unwrap().unwrap();
     let member = appv3_db::create_session(
         pool,
-        appv3_db::NewSession { workspace: canon.clone(), parent_session_id: Some(lead_row.id.clone()), agent_name: Some("explorer".into()), ..Default::default() },
+        appv3_db::NewSession { workspace: canon.clone(), parent_session_id: Some(lead_row.id.clone()), agent_name: Some("agent#1".into()), ..Default::default() },
     )
     .await
     .unwrap();
-    appv3_agent::delegation::state::open(pool, &lead_row.id, &member.id, "explorer#1", Some("explorer"), true).await.unwrap();
+    appv3_agent::delegation::state::open(pool, &lead_row.id, &member.id, "agent#1", true).await.unwrap();
     let (st, v) = c.json("GET", &format!("/api/agent/sessions/{lead}/team"), None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     let m = &v["team"][0];
     assert_eq!(v["team"].as_array().map(Vec::len), Some(1), "{v}");
+    assert!(m.get("profile").is_none(), "agent profiles are gone: {v}");
     assert_eq!(
-        (m["handle"].clone(), m["profile"].clone(), m["session_id"].clone(), m["status"].clone(), m["running"].clone(), m["workspace"].clone()),
-        (json!("explorer#1"), json!("explorer"), json!(appv3_db::codec::api_uuid(&member.id)), json!("working"), json!(false), json!(canon)),
+        (m["handle"].clone(), m["session_id"].clone(), m["status"].clone(), m["running"].clone(), m["workspace"].clone()),
+        (json!("agent#1"), json!(appv3_db::codec::api_uuid(&member.id)), json!("working"), json!(false), json!(canon)),
         "{v}"
     );
     let (st, _) = c.json("GET", "/api/agent/sessions/not-a-uuid/team", None).await;

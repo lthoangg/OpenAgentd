@@ -33,22 +33,15 @@ async fn session(pool: &appv3_db::DbPool, ws: &str, parent: Option<&str>) -> Str
 /// A delegate of `sender` that is working on a request.
 async fn working(pool: &appv3_db::DbPool, ws: &str, sender: &str) -> String {
     let sid = session(pool, ws, Some(sender)).await;
-    delegation::link(pool, sender, &sid, Some("worker"), true).await.unwrap();
+    delegation::link(pool, sender, &sid, true).await.unwrap();
     sid
 }
 
-/// Send to a profile that does not exist: the cap is checked first, so the
-/// error says which check stopped it without starting any agent.
+/// Send a delegated request in a process with no agent manager: the cap is
+/// checked first, so the error says which check stopped it, and a request
+/// under the cap fails later, at starting the agent.
 async fn try_start(pool: &appv3_db::DbPool, ws: &str, from: &str) -> String {
-    let req = SendRequest {
-        source_session_id: from.into(),
-        source_workspace: ws.into(),
-        message: "Check it.".into(),
-        reply: true,
-        delegate: true,
-        profile: Some("nope".into()),
-        ..Default::default()
-    };
+    let req = SendRequest { source_session_id: from.into(), source_workspace: ws.into(), message: "Check it.".into(), reply: true, delegate: true, ..Default::default() };
     wm::send(pool, req).await.unwrap_err()
 }
 
@@ -58,6 +51,9 @@ async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
     let root = tmp.path();
     setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    // A request under the cap creates its session, then cannot start the
+    // agent: the factory has no provider, so none is configured.
+    appv3_agent::manager::init(pool.clone(), std::sync::Arc::new(|_, _| Err(appv3_providers::ProviderError::Unconfigured("no provider".into()))));
     let dir = root.join("project");
     std::fs::create_dir_all(&dir).unwrap();
     let ws = dir.display().to_string();
@@ -77,10 +73,10 @@ async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
         last = working(&pool, &ws, &lead).await;
     }
     let e = try_start(&pool, &ws, &b).await;
-    assert!(e.starts_with("Profile 'nope' not found"), "19 working agents leave room for one more: {e}");
+    assert!(e.contains("No agent is configured"), "19 working agents leave room for one more: {e}");
 
-    // The 20th, started deep in the chain, fills the conversation for all.
-    working(&pool, &ws, &b).await;
+    // The 20th, started deep in the chain (its session is linked before the
+    // agent starts, so it holds the slot), fills the conversation for all.
     for from in [&lead, &a, &b] {
         let e = try_start(&pool, &ws, from).await;
         assert!(e.contains("20 agents already work in this conversation (at most 20)"), "{e}");
@@ -89,5 +85,5 @@ async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
     // A stopped agent no longer counts.
     assert!(delegation::stop_link(&pool, &lead, &last).await);
     let e = try_start(&pool, &ws, &lead).await;
-    assert!(e.starts_with("Profile 'nope' not found"), "{e}");
+    assert!(e.contains("No agent is configured"), "{e}");
 }

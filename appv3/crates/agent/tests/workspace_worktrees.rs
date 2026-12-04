@@ -155,7 +155,7 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
     for (feature, reply) in [("auth", "Auth done."), ("billing", "Billing done.")] {
         let out = text(tool.run(&c, json!({"worktree": feature, "message": format!("Build {feature}."), "reply": true})).await.unwrap());
         assert!(out.contains(&format!("Created worktree '{feature}' on branch oad/{feature}")), "{out}");
-        assert!(out.starts_with(&format!("code#{} started in '{feature}'", sessions.len() + 1)), "{out}");
+        assert!(out.starts_with(&format!("agent#{} started in '{feature}'", sessions.len() + 1)), "{out}");
         let dir = appv3_db::list_visible_coding_workspaces(&pool).await.unwrap().into_iter().find(|r| r.name.as_deref() == Some(feature)).expect("registered");
         assert_eq!((dir.kind.as_str(), dir.source_path.as_deref(), dir.managed), ("worktree", Some(app_ws.as_str()), true));
         assert_eq!(git(Path::new(&dir.path), &["rev-parse", "--abbrev-ref", "HEAD"]), format!("oad/{feature}"));
@@ -209,8 +209,8 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
     // ── a worktree session reaches the main checkout ────────────────────
     let wt_tool = TeamTool::new(fix_sid.clone(), pool.clone());
     let out = text(wt_tool.run(&ctx(&fix_ws, &fix_sid), json!({"worktree": "main", "message": "Merge fix."})).await.unwrap());
-    assert!(out.starts_with("code#1 started in 'app'") && out.contains(&format!("({app_ws})")) && !out.contains("Created worktree"), "{out}");
-    let main_sid = appv3_db::codec::api_uuid(&appv3_db::get_delegation_by_handle(&pool, &fix_sid, "code#1").await.unwrap().expect("a link").session_id);
+    assert!(out.starts_with("agent#1 started in 'app'") && out.contains(&format!("({app_ws})")) && !out.contains("Created worktree"), "{out}");
+    let main_sid = appv3_db::codec::api_uuid(&appv3_db::get_delegation_by_handle(&pool, &fix_sid, "agent#1").await.unwrap().expect("a link").session_id);
     assert_eq!(appv3_db::get_session(&pool, &main_sid).await.unwrap().unwrap().workspace, app_ws, "a new session on the main checkout");
     wait_turn(&app_ws, &main_sid).await;
 
@@ -225,20 +225,20 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
     // ── a call with every field filled in, as models write them ─────────
     // Naming this workspace and its own checkout ('main') means here.
     let app_tool = TeamTool::new(app_sid.clone(), pool.clone());
-    let filled = json!({"action": "send", "message": "Map the callers.", "target": "", "profile": "", "workspace": app_ws, "worktree": "main", "model": "", "reply": true, "join": [], "leave": [], "brief": ""});
+    let filled = json!({"action": "send", "message": "Map the callers.", "target": "", "profile": "explorer", "workspace": app_ws, "worktree": "main", "model": "", "reply": true, "join": [], "leave": [], "brief": ""});
     let out = text(app_tool.run(&ctx(&app_ws, &app_sid), filled).await.unwrap());
-    assert!(out.starts_with("code#") && out.contains(&format!("started in 'app' ({app_ws})")) && !out.contains("Created worktree"), "{out}");
+    assert!(out.starts_with("agent#") && out.contains(&format!("started in 'app' ({app_ws})")) && !out.contains("Created worktree"), "{out}");
     let here_sid = out.split("session ").nth(1).unwrap().split('.').next().unwrap().to_string();
     wait_turn(&app_ws, &here_sid).await;
     // 'main' in a folder that is no repository also means that folder.
     let out = text(notes_tool.run(&ctx(&notes_ws, &notes_sid), json!({"workspace": "notes", "worktree": "main", "message": "Read the notes."})).await.unwrap());
-    assert!(out.starts_with("code#1 started in 'notes'"), "{out}");
+    assert!(out.starts_with("agent#1 started in 'notes'"), "{out}");
     let notes_child = out.split("session ").nth(1).unwrap().split('.').next().unwrap().to_string();
     wait_turn(&notes_ws, &notes_child).await;
     // `list` naming this workspace shows the team, not this folder's sessions.
     let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"action": "list", "workspace": app_ws, "worktree": "main"})).await.unwrap());
-    assert!(out.starts_with("Your team") && out.contains("- code#"), "{out}");
+    assert!(out.starts_with("Your team") && out.contains("- agent#"), "{out}");
     // A handle it never had says how to start one.
-    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"target": "explorer#1", "profile": "explorer", "message": "Map it."})).await.unwrap());
-    assert!(out.contains("No agent called 'explorer#1' works for this session (yours: code#") && out.contains("To start a new agent, call team again without target."), "{out}");
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"target": "explorer#1", "message": "Map it."})).await.unwrap());
+    assert!(out.contains("No agent called 'explorer#1' works for this session (yours: agent#") && out.contains("To start a new agent, call team again without target."), "{out}");
 }

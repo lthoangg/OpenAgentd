@@ -46,8 +46,7 @@ fn setup_roots(root: &Path) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
-    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:mock\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -91,7 +90,7 @@ async fn an_evicted_lead_still_hears_from_its_working_delegate() {
         metadata: Default::default(),
         messages: None,
     };
-    TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"profile": "worker", "message": "run the build"})).await.expect("delegated");
+    TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"message": "run the build"})).await.expect("delegated");
     // The delegate's first model call asked for the build, which now blocks.
     wait_until("the delegate's build to start", || mock.calls.lock().unwrap().len() >= 2).await;
     assert_eq!(lead.state(), "idle");
@@ -109,7 +108,7 @@ async fn an_evicted_lead_still_hears_from_its_working_delegate() {
     assert!(manager::find_live_session(&ws, Some(&sid)).is_none(), "an idle lead was kept");
     assert!(delegation::has_waiting(&pool, &sid).await, "eviction stopped the working delegate");
     assert!(delegation::sessions_with_pending_work(&pool).await.contains(&sid), "the active list lost a lead whose delegate still works");
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
     let delegate = manager::find_live_session_serving_session(&appv3_db::codec::api_uuid(&link.session_id)).expect("the delegate was evicted");
     assert!(delegate.is_busy(), "eviction cut off the delegate's turn");
     drop(lead);

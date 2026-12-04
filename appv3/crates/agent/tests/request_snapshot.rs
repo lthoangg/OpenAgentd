@@ -1,4 +1,4 @@
-//! The first request a lead turn, a member turn and a goal turn send to the
+//! The first request a lead turn, a copy's turn and a goal turn send to the
 //! model, compared byte for byte with a stored snapshot.
 //!
 //! The tool definitions and the system prompt open the cached prompt
@@ -7,6 +7,8 @@
 //! root, ids, the shell's environment line) is normalised first. After a
 //! deliberate prompt or tool change, rewrite the snapshot with
 //! `UPDATE_REQUEST_SNAPSHOT=1 cargo test -p appv3-agent --test integration request_snapshot::`.
+
+use crate::common;
 
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -79,22 +81,18 @@ async fn lead_request(name: &str, agent_md: &str, goal: bool) -> Value {
     render(calls.first().expect("the model was called"))
 }
 
-/// The first model call of a member the lead delegates to through `team`,
-/// built the way a real delegation builds it (profile, tools, team context).
-async fn member_request() -> Value {
+/// The first model call of a copy the lead starts through `team`, built the
+/// way a real delegation builds it (the lead's agent, tools and prompt, then
+/// the request that says it is a copy).
+async fn copy_request() -> Value {
     let root = root();
-    let pool = appv3_db::create_pool(root.join("member.db")).await.unwrap();
+    let pool = appv3_db::create_pool(root.join("copy.db")).await.unwrap();
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
-    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: []\n---\nYou lead.\n").unwrap();
-    std::fs::write(
-        agents.join("explorer.md"),
-        "---\nname: explorer\nrole: member\ndescription: Explores the codebase.\nmodel: mock:member\ntools: [read, grep, glob, shell, web_fetch, todo, team]\n---\nYou explore.\n",
-    )
-    .unwrap();
-    let (lead_mock, member_mock) = (Arc::new(MockProvider::new(vec![])), Arc::new(MockProvider::new(vec![MockProvider::text("Mapped.")])));
-    let (lead_p, member_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (lead_mock, member_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:member") { member_p.clone() } else { lead_p.clone() }));
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: [read, grep, glob, shell, web_fetch, todo, team]\n---\nYou lead.\n").unwrap();
+    // Every copy runs its sender's model: one provider answers the copy.
+    let (lead_mock, copy_mock) = (Arc::new(MockProvider::new(vec![])), Arc::new(MockProvider::new(vec![MockProvider::text("Mapped.")])));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock, copy_mock.clone());
     manager::init(pool.clone(), factory.clone());
     let dir = root.join("project");
     std::fs::create_dir_all(&dir).unwrap();
@@ -114,13 +112,13 @@ async fn member_request() -> Value {
         metadata: Default::default(),
         messages: None,
     };
-    delegate.run(&ctx, json!({"profile": "explorer", "message": "map the code"})).await.expect("delegated");
+    delegate.run(&ctx, json!({"message": "map the code", "fork": false})).await.expect("delegated");
     let deadline = Instant::now() + Duration::from_secs(20);
-    while member_mock.calls.lock().unwrap().is_empty() {
-        assert!(Instant::now() < deadline, "the member never called the model");
+    while copy_mock.calls.lock().unwrap().is_empty() {
+        assert!(Instant::now() < deadline, "the copy never called the model");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    let calls = member_mock.calls.lock().unwrap();
+    let calls = copy_mock.calls.lock().unwrap();
     render(&calls[0])
 }
 
@@ -171,9 +169,9 @@ fn normalize(v: Value) -> Value {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn requests_match_the_snapshot() {
     let lead = lead_request("code", "---\nname: code\nmodel: mock:mock\n---\n", false).await;
-    let member = member_request().await;
+    let copy = copy_request().await;
     let goal = lead_request("goal", "---\nname: goal\nmodel: mock:mock\ntools: [read, shell, generate_image]\n---\nYou work toward goals.\n", true).await;
-    let got = serde_json::to_string_pretty(&json!({"lead": lead, "member": member, "goal": goal})).unwrap() + "\n";
+    let got = serde_json::to_string_pretty(&json!({"lead": lead, "copy": copy, "goal": goal})).unwrap() + "\n";
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT);
     if std::env::var_os("UPDATE_REQUEST_SNAPSHOT").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

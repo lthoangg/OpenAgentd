@@ -10,7 +10,7 @@ use appv3_agent::manager;
 use appv3_agent::tools::team::TeamTool;
 use appv3_core::runtime_settings::{load_runtime_settings, save_runtime_settings};
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::ChatMessage;
 use appv3_tools::denied::DeniedPaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use std::path::Path;
@@ -22,7 +22,7 @@ use common::{wait_until, wait_until_async};
 fn setup_roots(root: &Path) {
     common::setup_roots(root);
     let agents = appv3_core::settings::settings().agents_dir.clone();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:member\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
 }
 
 /// The mock reports 10 prompt tokens per call.
@@ -62,8 +62,7 @@ struct Team {
 }
 
 async fn start_lead(root: &Path, member: Arc<MockProvider>, lead: Arc<MockProvider>) -> Team {
-    let (m, l): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (member, lead);
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model.is_some_and(|m| m.ends_with("member")) { m.clone() } else { l.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead, member);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
     let dir = root.join("project");
@@ -77,7 +76,7 @@ async fn start_lead(root: &Path, member: Arc<MockProvider>, lead: Arc<MockProvid
 }
 
 impl Team {
-    /// The sender hands `message` to a new `worker`; returns the delegate's session id.
+    /// The sender hands `message` to a new copy of itself; returns the delegate's session id.
     async fn delegate(&self, message: &str) -> String {
         let ctx = ToolContext {
             session_id: Some(self.sid.clone()),
@@ -89,9 +88,9 @@ impl Team {
             metadata: Default::default(),
             messages: None,
         };
-        let out = TeamTool::new(self.sid.clone(), self.pool.clone()).run(&ctx, serde_json::json!({"profile": "worker", "message": message})).await.expect("team ran");
-        assert!(matches!(&out, ToolOutput::Text(t) if t.starts_with("worker#1 started")), "{out:?}");
-        let link = appv3_db::get_delegation_by_handle(&self.pool, &self.sid, "worker#1").await.unwrap().expect("a link");
+        let out = TeamTool::new(self.sid.clone(), self.pool.clone()).run(&ctx, serde_json::json!({"message": message})).await.expect("team ran");
+        assert!(matches!(&out, ToolOutput::Text(t) if t.starts_with("agent#1 started")), "{out:?}");
+        let link = appv3_db::get_delegation_by_handle(&self.pool, &self.sid, "agent#1").await.unwrap().expect("a link");
         appv3_db::codec::api_uuid(&link.session_id)
     }
 }

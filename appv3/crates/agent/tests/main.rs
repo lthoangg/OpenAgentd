@@ -65,6 +65,7 @@ mod subagent_summarization;
 mod summarization_live_threshold;
 mod team;
 mod team_filled_fields;
+mod team_fork;
 mod team_limits;
 mod thinking_duration;
 mod turn_claims;

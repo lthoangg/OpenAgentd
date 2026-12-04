@@ -184,40 +184,33 @@ fn same_file(a: &Path, b: &Path) -> bool {
 
 /// Appends the runtime protocol (instruction sources, secrets, workspace and
 /// git safety) to every agent. It lives here, not in the built-in prompt,
-/// because an agent file's own prompt replaces that prompt entirely.
-///
-/// A lead also gets the app guide, since the user reads its replies in the
-/// app; a delegated agent writes for its lead.
-pub struct RuntimeProtocolHook {
-    pub lead: bool,
-}
+/// because an agent file's own prompt replaces that prompt entirely. Then
+/// the app guide. A delegated session gets the same text as its sender (it
+/// is a copy of it), which keeps the cached prompt prefix shared.
+pub struct RuntimeProtocolHook;
 
 #[async_trait]
 impl Hook for RuntimeProtocolHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
         append_block(&mut state.system_prompt, prompts::runtime_protocol());
-        if self.lead {
-            append_block(&mut state.system_prompt, prompts::app_guide());
-        }
+        append_block(&mut state.system_prompt, prompts::app_guide());
     }
 }
 
 // ── MemoryContextHook ────────────────────────────────────────────────────────
 
 /// Appends the memory rules and the rendered `<openagentd_memory>` block
-/// (computed by the session). The lead saves memory; delegated agents only
-/// read it, since their "user" is the lead rather than the person.
+/// (computed by the session).
 pub struct MemoryContextHook {
     pub content: String,
-    pub lead: bool,
 }
 
 #[async_trait]
 impl Hook for MemoryContextHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
-        // The rules are unconditional: with no pages yet the lead still has
+        // The rules are unconditional: with no pages yet the agent still has
         // to learn it may create the first one.
-        append_block(&mut state.system_prompt, prompts::memory_protocol(self.lead));
+        append_block(&mut state.system_prompt, prompts::memory_protocol());
         if !self.content.is_empty() {
             append_block(&mut state.system_prompt, &self.content);
         }

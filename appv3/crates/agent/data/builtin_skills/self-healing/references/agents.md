@@ -1,19 +1,18 @@
 # Agents
 
-Every file in `<AGENTS_DIR>` is an agent profile: one prompt, tool list and
-model. `team(profile='<name>', …)` starts an agent from any of them.
-
-| Profile | File |
-|-------|------|
-| `code`, the agent the user chats with and the default for `team` | `<AGENTS_DIR>/code.md` — must keep `name: code` |
-| Others — built-ins: `explorer`, `researcher` | `<AGENTS_DIR>/<name>.md` |
+There is one agent: `<AGENTS_DIR>/code.md` — it must keep `name: code`. It is
+the agent the user chats with, and the `team` tool starts a copy of whichever
+agent calls it (same prompt, tools, skills, model and thinking level), so
+editing `code.md` changes the copies too. There are no other agent profiles:
+`team` takes no `profile` and no `model`, and other `.md` files left in
+`<AGENTS_DIR>` from earlier releases are ignored — don't create or edit them.
 
 ## Frontmatter fields
 
 | Field | Values |
 |-------|--------|
 | `name` | Agent name. `code.md` must say `name: code`. |
-| `description` | One line shown in `team`'s list of profiles. |
+| `description` | One line describing the agent. |
 | `model` | `provider:model` — must contain `:`. Provider ids: `anthropic`, `openai`, `googlegenai`, `openrouter`, `vertexai`, `bedrock`, `copilot`, `codex`, `local`, `deepseek`, `xai`, `zai`, … plus provider plugins. The provider must already be configured. |
 | `thinking_level` | `none`, `low`, `medium`, `high`; some models also accept `xhigh` / `max`. |
 | `tools` | Extra tool names (see below). |
@@ -30,17 +29,13 @@ tell the user to switch it in the model picker.
 
 ## Tools
 
-- **`code.md`** always has `glob`, `grep`, `patch`, `read`, `shell`,
+- `code.md` always has `glob`, `grep`, `patch`, `read`, `shell`,
   `web_fetch`, `web_search`, plus the auto-injected `skill`, `todo`,
   `schedule`, `ask_user`, `team`, `plan`,
   `browser` (formerly `preview`) and `mcp` (when MCP
   servers are configured). Never list these. Which other workspaces `team`
   reaches is decided by workspace groups, not through `tools:`. `tools:` adds extras — today `generate_image` and
-  `generate_video`.
-- **Other agent profiles:** `tools:` is the allowlist, limited to `read`, `glob`, `grep`,
-  `patch`, `shell`, `web_search`, `web_fetch` and `todo` (a task list for
-  long multi-step jobs, kept in its own session). Every profile also
-  gets `skill`, `script` and `team` without listing them.
+  `generate_video`. A copy started by `team` has the same tools.
 - MCP tools are not listed here — see `mcp.md`.
 - Unknown tool names are removed from the file automatically on the next load —
   don't guess names.
@@ -63,7 +58,7 @@ tell the user to switch it in the model picker.
 | Change | Takes effect |
 |--------|-------------|
 | `code.md` edited | Next turn. An invalid edit keeps the previous config and logs `agent_config_refresh_failed`. |
-| Another profile added or edited | Next `team` call — no restart. |
+| Copies already running | Keep the config they started with; a new `team` copy uses the edited `code.md`. |
 | `code.md` deleted | Recreated with defaults on the next startup. |
 
 ## Failure modes

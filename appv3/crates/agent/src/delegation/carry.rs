@@ -85,11 +85,11 @@ mod tests {
         db::save_message(&pool, &infra.id, request(&other.id, "Someone else's request.")).await.unwrap();
         db::save_message(&pool, &infra.id, request(&me.id, "Create the orders queue.\nUse the staging account.")).await.unwrap();
         let target = db::codec::api_uuid(&infra.id);
-        super::super::link(&pool, &me.id, &infra.id, None, true).await.unwrap();
-        super::super::link(&pool, &me.id, &done.id, None, false).await.unwrap();
+        super::super::link(&pool, &me.id, &infra.id, true).await.unwrap();
+        super::super::link(&pool, &me.id, &done.id, false).await.unwrap();
 
         let lines = owed_lines(&pool, &me.id).await;
 
-        assert_eq!(lines, [format!("- code#1 in 'infra' (/r/infra), session {target}, report owed: Create the orders queue.")], "a handed-off delegate owes nothing");
+        assert_eq!(lines, [format!("- agent#1 in 'infra' (/r/infra), session {target}, report owed: Create the orders queue.")], "a handed-off delegate owes nothing");
     }
 }

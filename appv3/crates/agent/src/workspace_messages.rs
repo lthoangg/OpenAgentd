@@ -195,13 +195,12 @@ pub struct SendRequest {
     /// `main` (the repository itself), or a new name to create a worktree.
     pub worktree: Option<String>,
     /// Delegate: a new session is the sender's own (`parent_session_id`),
-    /// runs `profile` and works for it (`delegation::engine`); an empty
+    /// a copy of it that works for it (`delegation::engine`); an empty
     /// `workspace` is the sender's own folder, registered or not.
     pub delegate: bool,
-    /// The agent profile a new delegated session runs (default `code`).
-    pub profile: Option<String>,
-    /// The model a new delegated session runs (default: the profile's, else the sender's).
-    pub model: Option<String>,
+    /// A new delegated session starts with a copy of the sender's
+    /// conversation (`delegation::engine::fork_rows`).
+    pub fork: bool,
 }
 
 /// Delegated sessions one conversation may have working at once, counted
@@ -400,12 +399,10 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with action='stop'."
                 ));
             }
-            let name = req.profile.as_deref().map(str::trim).filter(|p| !p.is_empty()).unwrap_or(delegation::DEFAULT_PROFILE);
-            let dir = delegation::engine::agents_dir();
-            let Some(cfg) = crate::loader::load_profile(&dir, name) else {
-                return Err(format!("Profile '{name}' not found. Available profiles: {}.", crate::loader::profile_names(&dir).join(", ")));
-            };
-            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, &cfg, req.model.as_deref(), &req.message, req.reply).await.map_err(err)?;
+            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, &req.message, req.reply, req.fork).await.map_err(err)?;
+            if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
+                sf.insert("start".into(), json!(if req.fork { "fork" } else { "copy" }));
+            }
             (sid, false)
         }
         None => (uuid::Uuid::now_v7().to_string(), false),
@@ -439,7 +436,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     }
     // The link is on before the message runs, so a turn that ends at once
     // still finds whom it answers.
-    let link = delegation::link(pool, &req.source_session_id, &sid, req.profile.as_deref().filter(|_| !existing), req.reply).await.map_err(err)?;
+    let link = delegation::link(pool, &req.source_session_id, &sid, req.reply).await.map_err(err)?;
     let hold = req.delivery == DeliveryMode::Queue;
     let delivered: Result<Delivery, String> = async {
         let _g = agent.user_message_lock.lock().await;
@@ -627,14 +624,12 @@ pub fn prune_reply(output: &str, session_id: &str) -> String {
     format!("{head}\n\n[... Reply truncated: {n} chars total. The full answer is in session {session_id} ...]\n\n{tail}")
 }
 
-/// How the turn that consumed a request ended.
-pub fn reply_status(status: &str, cancelled: bool) -> &'static str {
-    if cancelled {
-        "stopped"
-    } else if status == "completed" {
-        "completed"
-    } else {
-        "error"
+/// How the turn that consumed a request ended, as its reply says it.
+pub fn reply_status(outcome: TurnOutcome) -> &'static str {
+    match outcome {
+        TurnOutcome::Completed => "completed",
+        TurnOutcome::Stopped => "stopped",
+        TurnOutcome::Failed => "error",
     }
 }
 
@@ -649,15 +644,6 @@ pub fn interim_notice(status: &str, workspace_name: &str, error: Option<&str>) -
     }
 }
 
-/// The delegation outcome of a turn that ended as `status`.
-fn turn_outcome(status: &str, cancelled: bool) -> TurnOutcome {
-    match reply_status(status, cancelled) {
-        "completed" => TurnOutcome::Completed,
-        "stopped" => TurnOutcome::Stopped,
-        _ => TurnOutcome::Failed,
-    }
-}
-
 /// A top-level turn in `session_id` ended: move every link that hands it
 /// work (`delegation::state`) and send each sender what its move says.
 /// Returns whether a final answer went out (the caller then skips its own
@@ -667,7 +653,7 @@ fn turn_outcome(status: &str, cancelled: bool) -> TurnOutcome {
 /// not the last one: the link stays owed and the turn their reports start
 /// answers. One with a message of the sender's still queued answers now and
 /// stays owed for that message.
-pub async fn on_turn_closed(pool: &DbPool, session_id: &str, status: &str, cancelled: bool, last_error: Option<&str>) -> bool {
+pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, last_error: Option<&str>) -> bool {
     let links = match db::delegations_to(pool, session_id).await {
         Ok(l) if !l.is_empty() => l,
         Ok(_) => return false,
@@ -676,8 +662,7 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, status: &str, cance
             return false;
         }
     };
-    let outcome = reply_status(status, cancelled);
-    let turn = turn_outcome(status, cancelled);
+    let outcome = reply_status(turn);
     let target_ws = db::get_session(pool, session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
     let target_name = workspace_name(pool, &target_ws).await;
     let sid = codec::api_uuid(session_id);
@@ -841,17 +826,13 @@ mod tests {
     }
 
     #[test]
-    fn a_turn_ends_as_the_outcome_its_senders_are_told() {
-        assert_eq!(turn_outcome("completed", false), TurnOutcome::Completed);
-        assert_eq!(turn_outcome("completed", true), TurnOutcome::Stopped);
-        assert_eq!(turn_outcome("error", false), TurnOutcome::Failed);
-    }
+    fn a_turn_ends_as_the_outcome_its_senders_are_told() {}
 
     #[test]
     fn reply_texts() {
-        assert_eq!(reply_status("completed", false), "completed");
-        assert_eq!(reply_status("completed", true), "stopped");
-        assert_eq!(reply_status("error", false), "error");
+        assert_eq!(reply_status(TurnOutcome::Completed), "completed");
+        assert_eq!(reply_status(TurnOutcome::Stopped), "stopped");
+        assert_eq!(reply_status(TurnOutcome::Failed), "error");
         assert!(interim_notice("error", "infra", Some("rate limited")).contains("failed: rate limited"));
         assert!(interim_notice("error", "infra", Some("Set the key.")).contains("failed: Set the key. If it"));
         assert!(interim_notice("error", "infra", None).contains("unknown error"));

@@ -4,6 +4,7 @@
 pub mod delegations;
 pub mod goals;
 pub mod inflight;
+pub mod message_copies;
 pub mod messages;
 pub mod questions;
 pub mod sessions;
@@ -15,6 +16,7 @@ pub mod workspaces;
 pub use delegations::*;
 pub use goals::*;
 pub use inflight::*;
+pub use message_copies::*;
 pub use messages::*;
 pub use questions::*;
 pub use sessions::*;

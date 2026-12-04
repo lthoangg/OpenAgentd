@@ -8,13 +8,43 @@
 //! ends. What a session waits on (the question) lives inside that status,
 //! so it cannot outlive it.
 //!
+//! A Stop lives here too ([`Stop`]): requested on an owned session, it
+//! stays until a new claim, and a turn that is ending cannot hand the
+//! session to queued messages (`Claim`) while it is pending, so a Stop that
+//! lands while the turn winds down is never cleared by the next turn. The
+//! `cancel` signals the running turn waits on are set from it
+//! ([`ControlState::stop`]), never on their own.
+//!
 //! [`Control::TRANSITIONS`] is the table, recorded from the moves the test
 //! suites make and checked against [`Control::step`] by `check_table`.
 //! `Begin` is how a caller outside a turn starts one: the busy check and the
 //! claim are one step, so two callers can never both start a turn.
 
+use super::StopCause;
 use appv3_core::machine::Machine;
 use serde_json::Value;
+
+/// Whether a Stop is pending, and why.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Stop {
+    #[default]
+    Live,
+    Requested(StopCause),
+}
+
+impl Stop {
+    fn requested(self) -> bool {
+        matches!(self, Self::Requested(_))
+    }
+    /// A second Stop keeps the first, except that the server's shutdown
+    /// wins: its turn is continued after the restart.
+    fn and(self, cause: StopCause) -> Self {
+        match self {
+            Self::Requested(StopCause::Shutdown) => self,
+            _ => Self::Requested(cause),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) enum SessionStatus {
@@ -60,7 +90,9 @@ pub(super) enum Transition {
     Claim,
     /// The turn task itself has started.
     TurnStarted,
-    RequestStop,
+    /// Stop the turn (`StopCause`): the session reads idle at once and stays
+    /// owned until its task drains.
+    RequestStop(StopCause),
     WaitForQuestion(Value),
     FailTurn,
     /// The turn ended with nothing to wait on.
@@ -84,6 +116,7 @@ impl Transition {
 pub(super) struct ControlState {
     status: SessionStatus,
     owned: bool,
+    stop: Stop,
 }
 
 impl ControlState {
@@ -99,8 +132,14 @@ impl ControlState {
         self.owned || matches!(self.status, SessionStatus::Working | SessionStatus::WaitingInput { .. })
     }
 
-    pub(super) fn is_stopping(&self, cancelled: bool) -> bool {
-        cancelled && self.owned
+    /// A Stop is pending on the turn that owns the session.
+    pub(super) fn is_stopping(&self) -> bool {
+        self.owned && self.stop.requested()
+    }
+
+    /// The last Stop, kept after its turn drained until a new claim.
+    pub(super) fn stop(&self) -> Stop {
+        self.stop
     }
 }
 
@@ -121,56 +160,91 @@ impl Machine for Control {
         ("error+released", "claim", "error+owned"),
         ("idle+owned", "claim", "idle+owned"),
         ("working+owned", "claim", "working+owned"),
+        // No claim while a Stop is pending: the stopped turn hands nothing on.
         ("idle+owned", "turn_started", "working+owned"),
         ("working+owned", "turn_started", "working+owned"),
         ("error+owned", "turn_started", "working+owned"),
-        ("working+owned", "request_stop", "idle+owned"),
-        ("idle+owned", "request_stop", "idle+owned"),
-        ("error+owned", "request_stop", "idle+owned"),
-        ("waiting_input+owned", "request_stop", "idle+owned"),
+        // Stopped before its task got going: it starts stopped.
+        ("idle+owned+stopping", "turn_started", "idle+owned+stopping"),
+        ("working+owned+stopping", "turn_started", "working+owned+stopping"),
+        ("error+owned+stopping", "turn_started", "error+owned+stopping"),
+        ("working+owned", "request_stop", "idle+owned+stopping"),
+        ("idle+owned", "request_stop", "idle+owned+stopping"),
+        ("error+owned", "request_stop", "idle+owned+stopping"),
+        ("waiting_input+owned", "request_stop", "idle+owned+stopping"),
+        ("idle+owned+stopping", "request_stop", "idle+owned+stopping"),
+        ("working+owned+stopping", "request_stop", "idle+owned+stopping"),
+        ("error+owned+stopping", "request_stop", "idle+owned+stopping"),
+        ("waiting_input+owned+stopping", "request_stop", "idle+owned+stopping"),
+        // No turn runs: what it waited on is dropped; the Stop is kept for
+        // a task still finishing, until the next claim.
         ("waiting_input+released", "request_stop", "idle+released"),
+        ("idle+released", "request_stop", "idle+released"),
+        ("error+released", "request_stop", "error+released"),
         ("working+owned", "wait_for_question", "waiting_input+owned"),
+        ("working+owned+stopping", "wait_for_question", "waiting_input+owned+stopping"),
         ("working+owned", "fail_turn", "error+owned"),
         ("idle+owned", "fail_turn", "error+owned"),
+        ("working+owned+stopping", "fail_turn", "error+owned+stopping"),
+        ("idle+owned+stopping", "fail_turn", "error+owned+stopping"),
         ("working+owned", "finish", "idle+owned"),
         ("idle+owned", "finish", "idle+owned"),
+        ("working+owned+stopping", "finish", "idle+owned+stopping"),
+        ("idle+owned+stopping", "finish", "idle+owned+stopping"),
         ("waiting_input+owned", "dismiss_question", "idle+owned"),
         ("waiting_input+released", "dismiss_question", "idle+released"),
+        ("waiting_input+owned+stopping", "dismiss_question", "idle+owned+stopping"),
         ("working+owned", "abandon", "idle+released"),
+        ("working+owned+stopping", "abandon", "idle+released"),
+        // Stopped while its setup ran (the Stop made it idle).
+        ("idle+owned+stopping", "abandon", "idle+released"),
         ("idle+owned", "release_turn", "idle+released"),
         ("error+owned", "release_turn", "error+released"),
         ("waiting_input+owned", "release_turn", "waiting_input+released"),
+        ("idle+owned+stopping", "release_turn", "idle+released"),
+        ("error+owned+stopping", "release_turn", "error+released"),
+        ("waiting_input+owned+stopping", "release_turn", "waiting_input+released"),
         // Cleanup runs again on a session already released: nothing to do.
         ("idle+released", "release_turn", "idle+released"),
         ("error+released", "release_turn", "error+released"),
         ("waiting_input+released", "release_turn", "waiting_input+released"),
         ("idle+released", "go_offline", "offline+released"),
         ("idle+owned", "go_offline", "offline+released"),
+        ("idle+owned+stopping", "go_offline", "offline+released"),
         ("working+released", "go_offline", "offline+released"),
         ("working+owned", "go_offline", "offline+released"),
+        ("working+owned+stopping", "go_offline", "offline+released"),
         ("waiting_input+released", "go_offline", "offline+released"),
         ("waiting_input+owned", "go_offline", "offline+released"),
+        ("waiting_input+owned+stopping", "go_offline", "offline+released"),
         ("error+released", "go_offline", "offline+released"),
         ("error+owned", "go_offline", "offline+released"),
+        ("error+owned+stopping", "go_offline", "offline+released"),
         ("offline+released", "go_offline", "offline+released"),
         ("offline+owned", "go_offline", "offline+released"),
+        ("offline+owned+stopping", "go_offline", "offline+released"),
     ];
     type State = ControlState;
     type Event = Transition;
 
     fn state_kind(s: &ControlState) -> &'static str {
         use SessionStatus as S;
-        match (&s.status, s.owned) {
-            (S::Idle, false) => "idle+released",
-            (S::Idle, true) => "idle+owned",
-            (S::Working, false) => "working+released",
-            (S::Working, true) => "working+owned",
-            (S::WaitingInput { .. }, false) => "waiting_input+released",
-            (S::WaitingInput { .. }, true) => "waiting_input+owned",
-            (S::Error, false) => "error+released",
-            (S::Error, true) => "error+owned",
-            (S::Offline, false) => "offline+released",
-            (S::Offline, true) => "offline+owned",
+        match (&s.status, s.owned, s.is_stopping()) {
+            (S::Idle, false, _) => "idle+released",
+            (S::Idle, true, false) => "idle+owned",
+            (S::Idle, true, true) => "idle+owned+stopping",
+            (S::Working, false, _) => "working+released",
+            (S::Working, true, false) => "working+owned",
+            (S::Working, true, true) => "working+owned+stopping",
+            (S::WaitingInput { .. }, false, _) => "waiting_input+released",
+            (S::WaitingInput { .. }, true, false) => "waiting_input+owned",
+            (S::WaitingInput { .. }, true, true) => "waiting_input+owned+stopping",
+            (S::Error, false, _) => "error+released",
+            (S::Error, true, false) => "error+owned",
+            (S::Error, true, true) => "error+owned+stopping",
+            (S::Offline, false, _) => "offline+released",
+            (S::Offline, true, false) => "offline+owned",
+            (S::Offline, true, true) => "offline+owned+stopping",
         }
     }
 
@@ -180,7 +254,7 @@ impl Machine for Control {
             Transition::Resume => "resume",
             Transition::Claim => "claim",
             Transition::TurnStarted => "turn_started",
-            Transition::RequestStop => "request_stop",
+            Transition::RequestStop(_) => "request_stop",
             Transition::WaitForQuestion(_) => "wait_for_question",
             Transition::FailTurn => "fail_turn",
             Transition::Finish => "finish",
@@ -193,22 +267,28 @@ impl Machine for Control {
 
     fn step(s: &ControlState, e: &Transition) -> Option<ControlState> {
         use SessionStatus as S;
-        let to = |status: SessionStatus, owned: bool| Some(ControlState { status, owned });
+        let stopping = s.is_stopping();
+        let to = |status: SessionStatus, owned: bool, stop: Stop| Some(ControlState { status, owned, stop });
         match (e, &s.status, s.owned) {
-            (Transition::Begin, S::Idle | S::Error, false) => to(S::Working, true),
-            (Transition::Resume, S::WaitingInput { .. } | S::Idle | S::Error, false) => to(S::Working, true),
-            (Transition::Claim, S::Idle | S::Error, false) | (Transition::Claim, S::Idle | S::Working, true) => to(s.status.clone(), true),
-            (Transition::TurnStarted, S::Idle | S::Working | S::Error, true) => to(S::Working, true),
-            (Transition::RequestStop, S::Working | S::Idle | S::Error | S::WaitingInput { .. }, true) | (Transition::RequestStop, S::WaitingInput { .. }, false) => {
-                to(S::Idle, s.owned)
-            }
-            (Transition::WaitForQuestion(q), S::Working, true) => to(S::WaitingInput { question: q.clone() }, true),
-            (Transition::FailTurn, S::Working | S::Idle, true) => to(S::Error, true),
-            (Transition::Finish, S::Working | S::Idle, true) => to(S::Idle, true),
-            (Transition::DismissQuestion, S::WaitingInput { .. }, owned) => to(S::Idle, owned),
-            (Transition::Abandon, S::Working, true) => to(S::Idle, false),
-            (Transition::ReleaseTurn, S::Idle | S::Error | S::WaitingInput { .. }, _) => to(s.status.clone(), false),
-            (Transition::GoOffline, _, _) => to(S::Offline, false),
+            // A new claim starts with no Stop pending.
+            (Transition::Begin, S::Idle | S::Error, false) => to(S::Working, true, Stop::Live),
+            (Transition::Resume, S::WaitingInput { .. } | S::Idle | S::Error, false) => to(S::Working, true, Stop::Live),
+            (Transition::Claim, S::Idle | S::Error, false) => to(s.status.clone(), true, Stop::Live),
+            (Transition::Claim, S::Idle | S::Working, true) if !stopping => Some(s.clone()),
+            (Transition::TurnStarted, S::Idle | S::Working | S::Error, true) if stopping => Some(s.clone()),
+            (Transition::TurnStarted, S::Idle | S::Working | S::Error, true) => to(S::Working, true, s.stop),
+            (Transition::RequestStop(_), S::Offline, _) | (Transition::RequestStop(_), S::Working, false) => None,
+            (Transition::RequestStop(c), S::WaitingInput { .. }, false) => to(S::Idle, false, s.stop.and(*c)),
+            (Transition::RequestStop(c), _, false) => to(s.status.clone(), false, s.stop.and(*c)),
+            (Transition::RequestStop(c), _, true) => to(S::Idle, true, s.stop.and(*c)),
+            (Transition::WaitForQuestion(q), S::Working, true) => to(S::WaitingInput { question: q.clone() }, true, s.stop),
+            (Transition::FailTurn, S::Working | S::Idle, true) => to(S::Error, true, s.stop),
+            (Transition::Finish, S::Working | S::Idle, true) => to(S::Idle, true, s.stop),
+            (Transition::DismissQuestion, S::WaitingInput { .. }, owned) => to(S::Idle, owned, s.stop),
+            (Transition::Abandon, S::Working, true) => to(S::Idle, false, s.stop),
+            (Transition::Abandon, S::Idle, true) if stopping => to(S::Idle, false, s.stop),
+            (Transition::ReleaseTurn, S::Idle | S::Error | S::WaitingInput { .. }, _) => to(s.status.clone(), false, s.stop),
+            (Transition::GoOffline, _, _) => to(S::Offline, false, s.stop),
             _ => None,
         }
     }
@@ -275,11 +355,26 @@ mod tests {
     use serde_json::json;
 
     fn state(status: SessionStatus, owned: bool) -> ControlState {
-        ControlState { status, owned }
+        ControlState { status, owned, stop: Stop::Live }
+    }
+
+    fn stopping(status: SessionStatus, owned: bool, cause: StopCause) -> ControlState {
+        ControlState { status, owned, stop: Stop::Requested(cause) }
     }
 
     fn every_state() -> Vec<ControlState> {
-        SessionStatus::ALL.into_iter().flat_map(|s| [state(s.clone(), false), state(s, true)]).collect()
+        SessionStatus::ALL
+            .into_iter()
+            .flat_map(|s| {
+                [
+                    state(s.clone(), false),
+                    state(s.clone(), true),
+                    stopping(s.clone(), false, StopCause::User),
+                    stopping(s.clone(), true, StopCause::User),
+                    stopping(s, true, StopCause::Shutdown),
+                ]
+            })
+            .collect()
     }
 
     fn every_event() -> Vec<Transition> {
@@ -289,7 +384,8 @@ mod tests {
             T::Resume,
             T::Claim,
             T::TurnStarted,
-            T::RequestStop,
+            T::RequestStop(StopCause::User),
+            T::RequestStop(StopCause::Shutdown),
             T::WaitForQuestion(json!({"question_id": "q"})),
             T::FailTurn,
             T::Finish,
@@ -362,22 +458,47 @@ mod tests {
         for s in every_state() {
             let status_busy = matches!(s.status, SessionStatus::Working | SessionStatus::WaitingInput { .. });
             assert_eq!(s.is_busy(), status_busy || s.owned);
-            assert!(!s.is_stopping(false));
-            assert_eq!(s.is_stopping(true), s.owned);
+            assert_eq!(s.is_stopping(), s.owned && s.stop != Stop::Live);
         }
     }
 
     #[test]
     fn stop_retains_ownership_until_cleanup_and_then_allows_a_new_begin() {
         let mut s = state(SessionStatus::Idle, false);
-        for event in [Transition::Begin, Transition::TurnStarted, Transition::RequestStop] {
+        for event in [Transition::Begin, Transition::TurnStarted, Transition::RequestStop(StopCause::User)] {
             apply::<Control>(&mut s, &event).unwrap();
         }
-        assert_eq!((s.status(), s.is_busy(), s.is_stopping(true)), (&SessionStatus::Idle, true, true));
+        assert_eq!((s.status(), s.is_busy(), s.is_stopping()), (&SessionStatus::Idle, true, true));
         apply::<Control>(&mut s, &Transition::ReleaseTurn).unwrap();
-        assert!(!s.is_busy() && !s.is_stopping(true));
+        assert!(!s.is_busy() && !s.is_stopping());
+        assert_eq!(s.stop(), Stop::Requested(StopCause::User), "kept for a task still finishing");
         apply::<Control>(&mut s, &Transition::Begin).unwrap();
         assert!(s.is_busy());
+        assert_eq!(s.stop(), Stop::Live, "a new turn starts with no Stop pending");
+    }
+
+    /// The Stop/claim race: a Stop that lands while the ending turn is on
+    /// its way to hand the session to queued messages wins. The claim is
+    /// refused, so the Stop is not cleared and no new turn runs.
+    #[test]
+    fn a_turn_being_stopped_cannot_hand_the_session_on() {
+        let mut s = state(SessionStatus::Working, true);
+        apply::<Control>(&mut s, &Transition::RequestStop(StopCause::User)).unwrap();
+        assert_eq!(Control::step(&s, &Transition::Claim), None);
+        assert_eq!(Control::step(&s, &Transition::TurnStarted), Some(s.clone()), "a stopped turn does not read as working again");
+        apply::<Control>(&mut s, &Transition::Finish).unwrap();
+        apply::<Control>(&mut s, &Transition::ReleaseTurn).unwrap();
+        assert_eq!(Control::step(&s, &Transition::Claim).map(|n| n.stop()), Some(Stop::Live), "a free session takes queued messages again");
+    }
+
+    /// The server's shutdown wins over a user's Stop, so its turn is
+    /// continued after the restart.
+    #[test]
+    fn a_shutdown_stop_is_not_downgraded() {
+        let mut s = state(SessionStatus::Working, true);
+        apply::<Control>(&mut s, &Transition::RequestStop(StopCause::Shutdown)).unwrap();
+        apply::<Control>(&mut s, &Transition::RequestStop(StopCause::User)).unwrap();
+        assert_eq!(s.stop(), Stop::Requested(StopCause::Shutdown));
     }
 
     #[test]

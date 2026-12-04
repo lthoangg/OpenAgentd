@@ -253,6 +253,23 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
         (false, false) => "No reply is expected.",
         (false, true) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
     };
+    // The request that started a copy of its sender (`team`) says what the
+    // copy is; the copy's prompt is its sender's, so this is the only place.
+    if let Some(start) = f.get("start").and_then(Value::as_str) {
+        let who = match start {
+            "fork" => format!("You are a fork of the conversation above: the agent in session {} started you to do one task, the message below, while it goes on with its own work. From here on, work only on that task.", s(f, "session_id")),
+            _ => format!(
+                "You are a copy of the agent in workspace '{}' ({}), session {}, started to do one task for it: the message below. You did not see its conversation, so this message is all you know.",
+                s(f, "workspace_name"),
+                s(f, "workspace"),
+                s(f, "session_id")
+            ),
+        };
+        return Some(format!(
+            "[{who} {tail} Lead with the result and cite path:line instead of pasting large blocks: it receives at most {} characters. Other agents may be changing this checkout: edit only what your task covers, and when a build or test fails in code you did not touch, say so instead of fixing it.]",
+            appv3_core::pystr::thousands(crate::delegation::engine::MAX_REPORT_CHARS)
+        ));
+    }
     // Written once when the request is saved, so a row renders the same forever.
     let stopped = if f.get("stopped_turn").is_some_and(crate::util::truthy) { " It stopped your previous turn to send this." } else { "" };
     Some(format!(

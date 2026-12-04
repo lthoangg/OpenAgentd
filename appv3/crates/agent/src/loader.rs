@@ -9,7 +9,7 @@ use appv3_tools::ToolRef;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 pub const DEFAULT_NEW_USER_MODEL: &str = UNCONFIGURED_TOKEN;
 
@@ -48,7 +48,6 @@ pub fn mcp_source() -> Option<Arc<dyn McpSource>> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AgentConfig {
     pub name: String,
-    pub role: String,
     pub description: Option<String>,
     pub system_prompt: String,
     pub tools: Vec<String>,
@@ -127,9 +126,7 @@ pub fn config_from_meta_errors(meta: &Map<String, Value>) -> Result<AgentConfig,
             String::new()
         }
     };
-    // `role:` from earlier releases is ignored: every file is an agent
-    // profile, and `code` is the default one the user chats with.
-    let role = if name.eq_ignore_ascii_case("code") { "lead" } else { "member" }.to_string();
+    // `role:` from earlier releases is ignored.
     let system_prompt = match meta.get("system_prompt") {
         None => String::new(),
         Some(Value::String(s)) => s.clone(),
@@ -140,7 +137,6 @@ pub fn config_from_meta_errors(meta: &Map<String, Value>) -> Result<AgentConfig,
     };
     let cfg = AgentConfig {
         name,
-        role,
         description: opt_string(meta.get("description"), "description", &mut errs),
         system_prompt,
         tools: str_list(meta.get("tools"), "tools", &mut errs),
@@ -166,7 +162,6 @@ impl AgentConfig {
     pub fn dump_exclude_none(&self) -> Value {
         let mut m = Map::new();
         m.insert("name".into(), json!(self.name));
-        m.insert("role".into(), json!(self.role));
         if let Some(d) = &self.description {
             m.insert("description".into(), json!(d));
         }
@@ -236,34 +231,9 @@ pub fn ensure_builtin_code_agent(agents_dir: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
-/// `ensure_builtin_member_agents`.
-pub fn ensure_builtin_member_agents(agents_dir: &Path) -> std::io::Result<Vec<String>> {
-    std::fs::create_dir_all(agents_dir)?;
-    let mut written = vec![];
-    if let Some(md) = prompts::contract()["member_md"].as_object() {
-        for name in prompts::member_profiles().keys() {
-            let target = agents_dir.join(format!("{name}.md"));
-            if target.exists() {
-                continue;
-            }
-            if let Some(text) = md.get(name).and_then(|v| v.as_str()) {
-                appv3_core::secret_files::write_atomic(&target, text)?;
-                written.push(format!("{name}.md"));
-                tracing::info!("builtin_member_agent_materialized name={} path={}", name, target.display());
-            }
-        }
-    }
-    Ok(written)
-}
-
-fn profile_str(bp: &Value, k: &str) -> String {
-    bp.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
-}
-fn profile_tools(bp: &Value) -> Vec<String> {
-    bp.get("tools").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default()
-}
-
-type MemberCache = HashMap<PathBuf, (Vec<(String, Option<i128>)>, Vec<(String, AgentConfig)>)>;
+/// Models that mean "not chosen yet": the placeholder and the free OpenCode
+/// models older installs seeded. Only these are ever replaced automatically.
+const UNCONFIGURED_MODELS: [&str; 4] = [DEFAULT_NEW_USER_MODEL, "__PROVIDER_MODEL__", "opencode:big-pickle", "opencode:deepseek-v4-flash-free"];
 
 fn mtime_ns(path: &Path) -> Option<i128> {
     let m = std::fs::metadata(path).ok()?.modified().ok()?;
@@ -271,128 +241,11 @@ fn mtime_ns(path: &Path) -> Option<i128> {
     Some(d.as_nanos() as i128)
 }
 
-fn md_files(dir: &Path) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> =
-        std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().map(|e| e == "md").unwrap_or(false) && p.is_file()).collect()).unwrap_or_default();
-    v.sort();
-    v
-}
-
-fn member_cache() -> &'static Mutex<MemberCache> {
-    static CACHE: OnceLock<Mutex<MemberCache>> = OnceLock::new();
-    CACHE.get_or_init(Default::default)
-}
-
-/// `clear_member_profiles_cache`.
-pub fn clear_member_profiles_cache() {
-    member_cache().lock().unwrap().clear();
-}
-
-/// `load_member_profiles` (sorted by name like the dict built from sorted files, then builtins).
-pub fn load_member_profiles(agents_dir: &Path) -> Vec<(String, AgentConfig)> {
-    let files = md_files(agents_dir);
-    let mut sig: Vec<(String, Option<i128>)> = vec![("<dir>".into(), mtime_ns(agents_dir))];
-    sig.extend(files.iter().map(|p| (file_name(p), mtime_ns(p))));
-    let cache = member_cache();
-    if let Some((s, profiles)) = cache.lock().unwrap().get(agents_dir) {
-        if *s == sig {
-            return profiles.clone();
-        }
-    }
-    let builtins = prompts::member_profiles();
-    let mut profiles: Vec<(String, AgentConfig)> = vec![];
-    for path in &files {
-        match parse_agent_md(path) {
-            Ok(mut cfg) if !cfg.name.eq_ignore_ascii_case("code") => {
-                if let Some(bp) = builtins.get(&cfg.name) {
-                    if cfg.tools.is_empty() {
-                        cfg.tools = profile_tools(bp);
-                    }
-                    if cfg.system_prompt.trim().is_empty() || prompts::is_shipped_member_prompt(&cfg.name, &cfg.system_prompt) {
-                        cfg.system_prompt = profile_str(bp, "prompt");
-                    }
-                }
-                if let Some(e) = profiles.iter_mut().find(|(n, _)| *n == cfg.name) {
-                    e.1 = cfg;
-                } else {
-                    profiles.push((cfg.name.clone(), cfg));
-                }
-            }
-            Ok(_) => {}
-            Err(e) => tracing::warn!("failed_to_parse_member_md file={} error={}", path.display(), e),
-        }
-    }
-    for (name, bp) in builtins {
-        if !profiles.iter().any(|(n, _)| n == name) {
-            profiles.push((
-                name.clone(),
-                AgentConfig {
-                    name: profile_str(bp, "name"),
-                    role: "member".into(),
-                    description: Some(profile_str(bp, "description")),
-                    system_prompt: profile_str(bp, "prompt"),
-                    tools: profile_tools(bp),
-                    model: Some(DEFAULT_NEW_USER_MODEL.into()),
-                    thinking_level: None,
-                },
-            ));
-        }
-    }
-    cache.lock().unwrap().insert(agents_dir.to_path_buf(), (sig, profiles.clone()));
-    profiles
-}
-
-/// `member_model_is_configured`.
-pub fn member_model_is_configured(model: Option<&str>) -> bool {
-    matches!(model.map(str::trim), Some(m) if !m.is_empty() && m != DEFAULT_NEW_USER_MODEL)
-}
-
-/// The agent profile named `name` (case-insensitive): `code` (its
-/// `code.md`) or any other profile in `agents_dir`, built-ins included.
-pub fn load_profile(agents_dir: &Path, name: &str) -> Option<AgentConfig> {
-    let name = name.trim();
-    if name.eq_ignore_ascii_case("code") {
-        let dir = appv3_tools::denied::resolve(agents_dir);
-        return validate_canonical_code_profile(&dir.join("code.md")).ok().map(|mut cfg| {
-            apply_code_defaults(&mut cfg);
-            cfg
-        });
-    }
-    load_member_profiles(agents_dir).into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| c)
-}
-
-/// Every profile name `team` can start, `code` first, then the rest sorted.
-pub fn profile_names(agents_dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = load_member_profiles(agents_dir).into_iter().map(|(n, _)| n).collect();
-    names.sort();
-    names.retain(|n| n != "code");
-    names.insert(0, "code".into());
-    names
-}
-
-/// Models that mean "not chosen yet": the placeholder and the free OpenCode
-/// models older installs seeded. Only these are ever replaced automatically.
-const UNCONFIGURED_MODELS: [&str; 4] = [DEFAULT_NEW_USER_MODEL, "__PROVIDER_MODEL__", "opencode:big-pickle", "opencode:deepseek-v4-flash-free"];
-
-/// Agent files under `agents_dir` whose model is still unconfigured, with
-/// their text and that model.
+/// The agent file (`code.md`) when its model is still unconfigured, with
+/// its text and that model. Other files in `agents_dir` are former agent
+/// profiles nothing reads any more, so they are left as they are.
 fn unconfigured_agent_files(agents_dir: &Path) -> Vec<(PathBuf, String, String)> {
-    let mut files = vec![];
-    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
-        if let Ok(rd) = std::fs::read_dir(d) {
-            for e in rd.flatten() {
-                let p = e.path();
-                if p.is_dir() {
-                    walk(&p, out);
-                } else if p.extension().map(|e| e == "md").unwrap_or(false) {
-                    out.push(p);
-                }
-            }
-        }
-    }
-    walk(agents_dir, &mut files);
-    files.sort();
-    files
+    [agents_dir.join("code.md")]
         .into_iter()
         .filter_map(|path| {
             let text = std::fs::read_to_string(&path).ok()?;
@@ -641,9 +494,14 @@ mod tests {
     /// coding agent's tools and prompt, as a delegate exactly as a lead.
     #[test]
     fn the_code_profile_comes_with_the_coding_tools_and_prompt() {
+        fn code_config(dir: &Path) -> AgentConfig {
+            let mut cfg = validate_canonical_code_profile(&dir.join("code.md")).unwrap();
+            apply_code_defaults(&mut cfg);
+            cfg
+        }
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: openai:gpt-5\n---\n").unwrap();
-        let cfg = load_profile(d.path(), "code").unwrap();
+        let cfg = code_config(d.path());
         for want in ["read", "shell", "patch"] {
             assert!(cfg.tools.iter().any(|t| t == want), "{want} missing from {:?}", cfg.tools);
         }
@@ -651,7 +509,7 @@ mod tests {
         assert_eq!(cfg.description.as_deref(), Some(prompts::coding_description()));
         // Tools the file adds come on top, once.
         std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: openai:gpt-5\ntools: [read, browser]\n---\n\nMine.\n").unwrap();
-        let cfg = load_profile(d.path(), "code").unwrap();
+        let cfg = code_config(d.path());
         assert_eq!(cfg.tools.iter().filter(|t| *t == "read").count(), 1, "{:?}", cfg.tools);
         assert!(cfg.tools.iter().any(|t| t == "browser") && cfg.system_prompt == "Mine.", "{cfg:?}");
     }
@@ -706,74 +564,22 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert!(ensure_builtin_code_agent(d.path()).unwrap());
         assert!(!ensure_builtin_code_agent(d.path()).unwrap());
-        let w = ensure_builtin_member_agents(d.path()).unwrap();
-        assert_eq!(w, vec!["explorer.md", "researcher.md"]);
         let c = validate_canonical_code_profile(&d.path().join("code.md")).unwrap();
         assert_eq!(c.model.as_deref(), Some("__PROVIDER_MODEL__"));
-        let members = load_member_profiles(d.path());
-        assert_eq!(members.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), vec!["explorer", "researcher"]);
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1, "only code.md is written");
     }
 
-    /// Every file in `agents/` is a profile `team` can start; `role:` is
-    /// ignored, so a file Settings created (no `role:`) or an older one
-    /// that says `role: lead` is listed too. `code` stays the default.
+    /// Files left from agent profiles are not the agent's: choosing a model
+    /// configures `code.md` only.
     #[test]
-    fn every_agent_file_is_a_profile_whatever_its_role() {
+    fn choosing_a_model_configures_only_the_agent_file() {
         let d = tempfile::tempdir().unwrap();
         ensure_builtin_code_agent(d.path()).unwrap();
-        std::fs::write(d.path().join("reviewer.md"), "---\nname: reviewer\ndescription: Reviews.\ntools:\n  - read\n---\n\nYou review.\n").unwrap();
-        std::fs::write(d.path().join("old.md"), "---\nname: old\nrole: lead\n---\n\nOld.\n").unwrap();
-        std::fs::write(d.path().join("odd.md"), "---\nname: odd\nrole: boss\n---\n\nOdd.\n").unwrap();
-
-        assert_eq!(profile_names(d.path()), vec!["code", "explorer", "odd", "old", "researcher", "reviewer"]);
-        assert_eq!(load_profile(d.path(), "reviewer").map(|c| c.system_prompt), Some("You review.".into()));
-    }
-
-    /// `explorer.md` as an earlier release wrote it, with the user's model.
-    const OLD_EXPLORER_MD: &str = "---\nname: explorer\nrole: member\ndescription: Explores the codebase.\nmodel: claude:claude-haiku-5-5\ntools:\n  - glob\n  - grep\n  - read\n---\n\nYou are **explorer**.\n\nYour job is to inspect the codebase and return verified facts to the lead agent.\n\n## Workflow\n\n- Use `glob` and `grep` to locate relevant files, symbols, definitions, and call sites.\n- Use `read` to inspect actual file contents before making claims.\n- Verify paths, signatures, and logic rather than guessing.\n- Focus strictly on the assigned task: do not drift into unrelated components.\n- When your inspection is complete, summarize your findings concisely with exact file paths and line numbers.\n\n## Communication\n\n- Return your findings and deliverables directly in your response text.\n- If you encounter blocking ambiguity or require a decision from the lead, use `ask_lead`.\n- You communicate strictly with the lead agent. You never prompt the human user directly.\n- You do not modify any files.\n";
-
-    fn explorer(dir: &Path) -> AgentConfig {
-        load_member_profiles(dir).into_iter().find(|(n, _)| n == "explorer").unwrap().1
-    }
-
-    /// A member file still holding a prompt OpenAgentd wrote follows the
-    /// built-in prompt, so prompt updates reach existing installs.
-    #[test]
-    fn an_unedited_shipped_member_prompt_follows_the_built_in_one() {
-        let d = tempfile::tempdir().unwrap();
-        std::fs::write(d.path().join("explorer.md"), OLD_EXPLORER_MD.replace('\n', "\r\n")).unwrap();
-
-        let cfg = explorer(d.path());
-
-        assert_eq!(cfg.system_prompt, profile_str(&prompts::member_profiles()["explorer"], "prompt"));
-        assert_eq!(cfg.model.as_deref(), Some("claude:claude-haiku-5-5"), "the user's frontmatter still applies");
-    }
-
-    #[test]
-    fn an_edited_member_prompt_is_kept() {
-        let d = tempfile::tempdir().unwrap();
-        let edited = OLD_EXPLORER_MD.replace("- You do not modify any files.\n", "- You do not modify any files.\n- Answer in French.\n");
-        std::fs::write(d.path().join("explorer.md"), edited).unwrap();
-
-        let cfg = explorer(d.path());
-
-        assert!(cfg.system_prompt.ends_with("- Answer in French."), "{}", cfg.system_prompt);
-    }
-
-    /// New installs get no prompt body at all, and a description on one line
-    /// (a wrapped YAML scalar lost its second line in an older editor).
-    #[test]
-    fn new_member_files_have_an_empty_body_and_a_one_line_description() {
-        let d = tempfile::tempdir().unwrap();
-        ensure_builtin_member_agents(d.path()).unwrap();
-        for name in ["explorer", "researcher"] {
-            let text = std::fs::read_to_string(d.path().join(format!("{name}.md"))).unwrap();
-            let (fm, body, _) = split_frontmatter(&text).unwrap();
-            assert!(body.trim().is_empty(), "{name}.md has a body: {body:?}");
-            let desc = fm.lines().find(|l| l.starts_with("description: ")).unwrap_or_else(|| panic!("{name}.md: {fm}"));
-            assert!(desc.ends_with('.'), "{name}.md wraps its description: {fm}");
-        }
-        assert_eq!(explorer(d.path()).system_prompt, profile_str(&prompts::member_profiles()["explorer"], "prompt"));
+        let old = "---\nname: explorer\nmodel: __PROVIDER_MODEL__\n---\n";
+        std::fs::write(d.path().join("explorer.md"), old).unwrap();
+        assert_eq!(configure_unconfigured_agent_models(d.path(), "openai:gpt-5"), vec!["code.md"]);
+        assert_eq!(std::fs::read_to_string(d.path().join("explorer.md")).unwrap(), old);
+        assert!(!has_unconfigured_agent_models(d.path()));
     }
 
     #[tokio::test]

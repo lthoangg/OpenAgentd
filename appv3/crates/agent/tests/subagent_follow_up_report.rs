@@ -17,7 +17,7 @@ use appv3_agent::manager;
 use appv3_agent::tools::team::TeamTool;
 use appv3_agent::workspace_messages::{self as wm, Delivery, DeliveryMode, SendRequest};
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::ChatMessage;
 use appv3_tools::denied::DeniedPaths;
 use appv3_tools::{Tool, ToolContext};
 use std::path::Path;
@@ -28,7 +28,7 @@ use common::{wait_until, wait_until_async};
 fn setup_roots(root: &Path) {
     common::setup_roots(root);
     let agents = appv3_core::settings::settings().agents_dir.clone();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:member\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
 }
 
 /// Every user message text the provider was sent, call by call.
@@ -65,8 +65,7 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
     ]));
     // The sender answers "mock" to everything it reads.
     let lead_model = Arc::new(MockProvider::new(vec![]));
-    let (m, l): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (member.clone(), lead_model.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model.is_some_and(|m| m.ends_with("member")) { m.clone() } else { l.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead_model.clone(), member.clone());
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
 
@@ -87,9 +86,9 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
         metadata: Default::default(),
         messages: None,
     };
-    TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"profile": "worker", "message": "run the build"})).await.expect("delegated");
+    TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"message": "run the build"})).await.expect("delegated");
     wait_until("the delegate's build to start", || !member.calls.lock().unwrap().is_empty()).await;
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
 
     // The sender follows up while the delegate is still building, held
     // until the turn ends.
@@ -108,7 +107,7 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
     )
     .await
     .expect("follow-up accepted");
-    assert_eq!((sent.delivery, sent.handle.as_str()), (Delivery::Held, "worker#1"));
+    assert_eq!((sent.delivery, sent.handle.as_str()), (Delivery::Held, "agent#1"));
     std::fs::write(&release, "").unwrap();
 
     wait_until("the sender to hear the follow-up's reply", || user_texts(&lead_model).iter().any(|t| t.contains("REPLY-TO-THE-FOLLOW-UP"))).await;
@@ -123,7 +122,7 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
     let report = lead_saw.find("REPORT-OF-THE-TASK").expect("the task's report never reached the sender");
     let reply = lead_saw.find("REPLY-TO-THE-FOLLOW-UP").unwrap();
     assert!(report < reply, "{lead_saw}");
-    assert!(lead_saw.contains("[Reply from worker#1 in workspace 'project'"), "{lead_saw}");
+    assert!(lead_saw.contains("[Reply from agent#1 in workspace 'project'"), "{lead_saw}");
     wait_until_async("the link to settle", async || !appv3_agent::delegation::has_waiting(&pool, &sid).await).await;
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().unwrap().status, "answered");
+    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "answered");
 }

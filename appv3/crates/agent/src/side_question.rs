@@ -90,9 +90,8 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     let agent_mode = settings().workspace_mode(ws.as_deref().map(Path::new));
     let ctx = RunContext { session_id: Some(sid.to_string()), run_id: "side_question".into(), agent_name: agent.name.clone(), workspace: ws.clone() };
     let mut state = AgentState::new(vec![], agent.system_prompt.clone());
-    let lead = session.parent_session_id.is_none();
-    RuntimeProtocolHook { lead }.before_agent(&ctx, &mut state).await;
-    MemoryContextHook { content: session.memory_context().await, lead }.before_agent(&ctx, &mut state).await;
+    RuntimeProtocolHook.before_agent(&ctx, &mut state).await;
+    MemoryContextHook { content: session.memory_context().await }.before_agent(&ctx, &mut state).await;
     let mut prompt = state.system_prompt.clone();
     prompt = CurrentDateHook.wrap_system_prompt(&ctx, &state, prompt).await;
     prompt = WorkspaceInstructionsHook::new(Some(workspace), agent_mode == "coding").wrap_system_prompt(&ctx, &state, prompt).await;
@@ -238,12 +237,21 @@ impl AgentSession {
         let prior = db::recent_done_side_questions(&pool, &sid, THREAD_LEN).await?;
         let messages = build_messages(&frame.system_prompt, history, &prior, question);
 
-        let rec = db::insert_side_question(&pool, &sid, question).await?;
+        // Registered before its `streaming` row exists, so `list` never takes
+        // a question that is starting for one a gone process left behind.
+        let row_id = db::codec::db_id(&uuid::Uuid::now_v7().to_string());
+        let cancel = Event::new();
+        running().lock().unwrap().insert(row_id.clone(), Running { session_id: db::codec::db_id(&sid), cancel: cancel.clone() });
+        let rec = match db::insert_side_question_as(&pool, &row_id, &sid, question).await {
+            Ok(rec) => rec,
+            Err(e) => {
+                running().lock().unwrap().remove(&row_id);
+                return Err(e.into());
+            }
+        };
         if let Err(e) = db::prune_side_questions(&pool, &sid, KEEP_PER_SESSION).await {
             tracing::warn!("side_question_prune_failed session_id={} error={}", sid, e);
         }
-        let cancel = Event::new();
-        running().lock().unwrap().insert(rec.id.clone(), Running { session_id: rec.session_id.clone(), cancel: cancel.clone() });
         let (tx, rx) = mpsc::unbounded_channel();
         let id = db::codec::api_uuid(&rec.id);
         let _ = tx.send(events::btw_start(&id, question));
@@ -341,8 +349,12 @@ impl Job {
         };
         span.end();
         let out = SideOutcome { status, answer: &text, error: answer.error.as_deref(), model: self.model.as_deref(), usage: usage.as_ref() };
-        if let Err(e) = db::finish_side_question(&self.pool, &self.session_id, &self.id, out).await {
-            tracing::warn!("side_question_save_failed session_id={} id={} error={}", self.session_id, self.id, e);
+        match db::finish_side_question(&self.pool, &self.session_id, &self.id, out).await {
+            Ok(true) => {}
+            // Cleared meanwhile; anything else finishing a registered
+            // stream's row would be a bug, so it is logged.
+            Ok(false) => tracing::warn!("side_question_row_gone session_id={} id={} status={}", self.session_id, self.id, status),
+            Err(e) => tracing::warn!("side_question_save_failed session_id={} id={} error={}", self.session_id, self.id, e),
         }
         running().lock().unwrap().remove(&db::codec::db_id(&self.id));
         let _ = self.tx.send(event);

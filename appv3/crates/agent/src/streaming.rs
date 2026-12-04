@@ -661,6 +661,9 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
         if let Some(sid) = &a.ctx.session_id {
             kwargs.insert("session_id".into(), json!(sid));
         }
+        if let Some(root) = a.state.metadata.lock().unwrap().get("cache_root").cloned() {
+            kwargs.insert("prompt_cache_key".into(), root);
+        }
     }
     // The loop below races the interrupt and hard-cancel, so Stop always
     // ends a call that is waiting for the network to come back.

@@ -2,7 +2,7 @@
 name: self-healing
 description: >-
   Change the agent's own OpenAgentd setup on request — model or thinking
-  level, tools, agent profiles, MCP servers, skills (install from a
+  level, tools, the default agent's prompt, MCP servers, skills (install from a
   URL or write one), slash commands, workspace groups, plugins, and
   image/video generation. Use for requests like "switch your model to X",
   "install this skill", "add the GitHub MCP", "make a /review command",
@@ -19,7 +19,7 @@ one holds the file formats, recipes, and when changes take effect.
 
 | Topic | Read | Covers |
 |-------|------|--------|
-| Agents | `{SKILL_DIR}/references/agents.md` | `code.md` and other agent profiles: model, thinking level, tools, system prompt |
+| Agents | `{SKILL_DIR}/references/agents.md` | `code.md`, the one agent file: model, thinking level, tools, system prompt |
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
 | Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |

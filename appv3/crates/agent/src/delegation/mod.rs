@@ -12,26 +12,45 @@ pub mod state;
 use appv3_db::{self as db, DbPool, Delegation};
 use state::{DelegationEvent, Moved};
 
-/// The handle prefix of a link opened without a profile.
-pub const DEFAULT_PROFILE: &str = "code";
+/// The prefix of a new link's handle (`agent#1`). Links opened before agent
+/// profiles went keep the handle they had (`explorer#2`).
+pub const HANDLE_PREFIX: &str = "agent";
+
+/// The session at the top of `session`'s chain of senders (itself when
+/// nobody sent it), as an API id: the conversation tree it belongs to.
+pub async fn root_session(pool: &DbPool, session: &str) -> String {
+    let mut at = db::codec::api_uuid(session);
+    // Bounded: hops are capped well below this, and a corrupt cycle must
+    // not hang a turn.
+    for _ in 0..32 {
+        match db::get_session(pool, &at).await.ok().flatten().and_then(|r| r.parent_session_id) {
+            Some(p) => at = db::codec::api_uuid(&p),
+            None => break,
+        }
+    }
+    at
+}
 
 /// Open the link from `sender` to `session`, or move the existing one by a
-/// follow-up: either way the work just sent is on it. `profile` names the
-/// agent doing it; the handle is `<profile>#<n>`, counted per sender.
-pub async fn link(pool: &DbPool, sender: &str, session: &str, profile: Option<&str>, reply: bool) -> anyhow::Result<Delegation> {
+/// follow-up: either way the work just sent is on it. A new link's handle
+/// is `agent#<n>`, counted per sender.
+pub async fn link(pool: &DbPool, sender: &str, session: &str, reply: bool) -> anyhow::Result<Delegation> {
     if let Some(row) = db::get_delegation(pool, sender, session).await? {
         return Ok(match state::transition(pool, &row, &DelegationEvent::FollowUp { reply }).await? {
             Moved::To(r, _) | Moved::Refused(r) => r,
             Moved::Lost => db::get_delegation(pool, sender, session).await?.unwrap_or(row),
         });
     }
-    let prefix = profile.filter(|p| !p.trim().is_empty()).unwrap_or(DEFAULT_PROFILE).trim();
     // Two sends at once may pick the same number; the unique index refuses
     // the second, which takes the next.
+    // A delegated sender is itself `agent#k` to its own sender; its links
+    // skip that number, since clients tell the agents a session shows
+    // apart by name (its own, then its links').
+    let own = db::get_session(pool, sender).await?.and_then(|r| r.agent_name).and_then(|name| own_handle_number(&name));
     let mut last = None;
     for _ in 0..3 {
-        let n = db::count_delegation_handles(pool, sender, prefix).await? + 1;
-        match state::open(pool, sender, session, &format!("{prefix}#{n}"), profile, reply).await {
+        let n = next_handle_number(db::count_delegation_handles(pool, sender, HANDLE_PREFIX).await?, own);
+        match state::open(pool, sender, session, &format!("{HANDLE_PREFIX}#{n}"), reply).await {
             Ok(row) => return Ok(row),
             Err(e) => {
                 if let Some(row) = db::get_delegation(pool, sender, session).await? {
@@ -42,6 +61,21 @@ pub async fn link(pool: &DbPool, sender: &str, session: &str, profile: Option<&s
         }
     }
     Err(last.unwrap_or_else(|| anyhow::anyhow!("could not open the delegation")))
+}
+
+/// `k` of an `agent#k` handle.
+fn own_handle_number(name: &str) -> Option<i64> {
+    name.strip_prefix(HANDLE_PREFIX)?.strip_prefix('#')?.parse().ok()
+}
+
+/// The number of a sender's next handle after `opened` links, skipping
+/// `own`: handles are given in order, so the ones taken are 1..=opened with
+/// `own` left out.
+fn next_handle_number(opened: i64, own: Option<i64>) -> i64 {
+    match own {
+        Some(k) if opened + 1 >= k => opened + 2,
+        _ => opened + 1,
+    }
 }
 
 /// The work just sent on the link never reached a turn (`error` says why).
@@ -108,5 +142,25 @@ pub async fn stop_all(pool: &DbPool, sender: &str) {
         if let Some(agent) = crate::manager::find_live_session_serving_session(&sid).filter(|a| a.has_active_user_turn() || a.is_awaiting_question_answer()) {
             Box::pin(crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid))).await;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_delegated_sender_never_hands_out_its_own_name() {
+        let given = |own: Option<i64>| (0..4).map(|opened| next_handle_number(opened, own)).collect::<Vec<_>>();
+        assert_eq!(given(None), [1, 2, 3, 4], "a lead counts from one");
+        assert_eq!(given(Some(1)), [2, 3, 4, 5], "agent#1's first link is agent#2");
+        assert_eq!(given(Some(3)), [1, 2, 4, 5], "agent#3 skips 3");
+    }
+
+    #[test]
+    fn only_a_current_handle_has_a_number() {
+        assert_eq!(own_handle_number("agent#12"), Some(12));
+        assert_eq!(own_handle_number("code"), None);
+        assert_eq!(own_handle_number("explorer#1"), None, "old handles are counted under their own prefix");
     }
 }

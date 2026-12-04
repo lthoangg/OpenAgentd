@@ -11,6 +11,7 @@ use super::{agent_only_since, session_workspace_dir, AgentSession, RuntimeProvid
 use crate::agent::RunOptions;
 use crate::broadcaster;
 use crate::checkpointer::Checkpointer;
+use crate::delegation::state::TurnOutcome;
 use crate::errors::{format_agent_error, AgentError};
 use crate::events::{self, Envelope};
 use crate::hooks::basic::{CurrentDateHook, MemoryContextHook, QueuedInjectionHook, RuntimeProtocolHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
@@ -60,7 +61,11 @@ impl AgentSession {
         }
         self.transition(Transition::TurnStarted);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
-        self.emit("agent_status", Some("working"), None);
+        // A failure belongs to the turn it ended: the next turn's close must
+        // not report it again.
+        *self.last_error.lock().unwrap() = None;
+        *self.last_error_info.lock().unwrap() = None;
+        self.emit_status(None);
         if !sid.is_empty() {
             let mut p = json!({"session_id": sid, "started_at": db::codec::py_isoformat(&chrono::Utc::now())});
             if opts.queued_activation_event.is_some() {
@@ -141,7 +146,7 @@ impl AgentSession {
                 }
                 let mut with_meta = data.clone();
                 with_meta.insert("metadata".into(), Value::Object(data.clone()));
-                self.emit("agent_status", Some("error"), Some(with_meta));
+                self.emit_status(Some(with_meta));
                 self.emit("error", None, Some(data));
             }
         }
@@ -174,15 +179,25 @@ impl AgentSession {
             }
         }
         let exit = TurnExit::decide(status == SessionStatus::Error, qs);
+        // Read once: goal accounting, the senders' replies and the
+        // notification all say the same of this turn. A Stop that lands
+        // after this is still honoured: the machine refuses the claim that
+        // would hand the session on.
+        let stopped = self.is_cancelled();
         // A turn that continues with an early answer is accounted like one
         // that paused and resumed.
-        let continues = matches!(exit, TurnExit::Ready) && answered_question.is_some() && !self.cancel.is_set();
+        let continues = matches!(exit, TurnExit::Ready) && answered_question.is_some() && !stopped;
         let suspended = exit.is_suspended() || continues;
         if !suspended {
             self.apply_pending_interaction_mode().await;
         }
         let sid = self.session_id();
         let errored = matches!(&exit, TurnExit::Failed);
+        let outcome = match (errored, stopped) {
+            (true, _) => TurnOutcome::Failed,
+            (false, true) => TurnOutcome::Stopped,
+            (false, false) => TurnOutcome::Completed,
+        };
         // A background compaction was not asked for, so it never notifies.
         let notify = work.should_notify();
         let mut completed = false;
@@ -196,7 +211,7 @@ impl AgentSession {
                 TurnEnd::Failed(self.last_error())
             } else if suspended {
                 TurnEnd::Suspended
-            } else if self.cancel.is_set() {
+            } else if stopped {
                 TurnEnd::Stopped
             } else {
                 TurnEnd::Completed
@@ -208,28 +223,28 @@ impl AgentSession {
                 self.transition(Transition::WaitForQuestion(q.clone()));
                 let mut e = Map::new();
                 e.insert("question_id".into(), json!(crate::pystr::py_str(&q["question_id"])));
-                self.emit("agent_status", Some("waiting_input"), Some(e));
+                self.emit_status(Some(e));
             }
             TurnExit::Ready => {
-                if continues {
+                // A Stop landing meanwhile refuses the claim: the turn ends.
+                if continues && self.try_transition(Transition::Claim) {
                     // The answer's own resume call may still be on its way.
                     *self.continued_question.lock().unwrap() = answered_question.take();
-                    self.transition(Transition::Claim);
                     self.spawn_turn(TurnOptions { question_resume: true, ..Default::default() });
                     activated = true;
-                } else if exit.may_activate_queue(self.cancel.is_set(), !sid.is_empty()) {
+                } else if exit.may_activate_queue(stopped, !sid.is_empty()) {
                     self.answer_before_queued(&sid).await;
                     activated = self.activate_queued_user_messages(&sid).await;
                 }
                 if !activated {
                     self.transition(Transition::Finish);
-                    self.emit("agent_status", Some("idle"), None);
-                    self.close_turn(&sid, "completed", notify, opts.idle_compaction, goal_id.as_deref()).await;
+                    self.emit_status(None);
+                    self.close_turn(&sid, outcome, notify, opts.idle_compaction, goal_id.as_deref()).await;
                     completed = true;
                 }
             }
             TurnExit::Failed => {
-                self.close_turn(&sid, "error", notify, opts.idle_compaction, goal_id.as_deref()).await;
+                self.close_turn(&sid, outcome, notify, opts.idle_compaction, goal_id.as_deref()).await;
             }
         }
         if !activated {
@@ -248,7 +263,7 @@ impl AgentSession {
             // row waits for the next message (a member's report delivered as
             // its lead's turn closed sat queued for good).
             let _senders = self.user_message_lock.lock().await;
-            let may_continue = exit.may_activate_queue(self.cancel.is_set(), !sid.is_empty());
+            let may_continue = exit.may_activate_queue(self.is_cancelled(), !sid.is_empty());
             if may_continue && self.activate_queued_user_messages(&sid).await {
                 // The late row's turn is now the active one.
                 completed = false;
@@ -257,7 +272,7 @@ impl AgentSession {
             }
         }
         // Members too: a lead's follow-up then starts from a short context.
-        if completed && !opts.force_compaction && !sid.is_empty() && !self.cancel.is_set() {
+        if completed && !opts.force_compaction && !sid.is_empty() && !self.is_cancelled() {
             self.arm_idle_compaction();
         }
         self.detect_config_drift();
@@ -275,8 +290,12 @@ impl AgentSession {
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
         let mut runtime_thinking = opts.runtime_thinking_level.clone().filter(|m| !m.is_empty());
         let mut credential = None;
+        let mut prompt_workspace = workspace.clone();
         db::cleanup_reverted_tail(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
+            if self.parent_session_id.is_some() {
+                prompt_workspace = crate::delegation::engine::prompt_workspace(&self.pool, &row).await;
+            }
             interaction = interaction_mode::normalize(&row.interaction_mode).to_string();
             if interaction == "plan" {
                 interaction_mode::ensure_prompt(&self.pool, &sid, &interaction).await.map_err(dberr)?;
@@ -317,8 +336,8 @@ impl AgentSession {
             Arc::new(StreamPublisherHook::new(&sid, &name, true)),
             Arc::new(otel_hook),
             Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", denied: denied.clone() }),
-            Arc::new(RuntimeProtocolHook { lead: is_lead }),
-            Arc::new(MemoryContextHook { content: memory, lead: is_lead }),
+            Arc::new(RuntimeProtocolHook),
+            Arc::new(MemoryContextHook { content: memory }),
         ];
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.
@@ -347,12 +366,12 @@ impl AgentSession {
             if let Some(t) = build_title_generation_hook(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
                 hooks.push(Arc::new(t));
             }
-            // Outside the result offload, so a long result keeps the note in view.
-            hooks.push(Arc::new(crate::hooks::reading::DelegateReadingHook::default()));
         } else {
             hooks.push(Arc::new(crate::delegation::stall::StallHook::new(&sid, self.pool.clone())));
         }
-        hooks.push(Arc::new(WorkspaceInstructionsHook::new(Some(&workspace), agent_mode == "coding")));
+        // A copy on another checkout shows its sender's workspace here (see
+        // `delegation::engine::prompt_workspace`); its tools run in its own.
+        hooks.push(Arc::new(WorkspaceInstructionsHook::new(Some(&prompt_workspace), agent_mode == "coding")));
         if let Some(g) = &goal {
             let counters = Arc::new(crate::goal::TurnCounters::default());
             hooks.push(Arc::new(crate::goal::GoalTurnHook { counters: counters.clone() }));
@@ -386,6 +405,13 @@ impl AgentSession {
 
         let mut meta = Map::new();
         meta.insert("session_id".into(), json!(sid));
+        // One prompt cache key per conversation tree, as codex-rs keys its
+        // sub-agents: copies share their sender's prefix, and the cache is
+        // content-addressed, so siblings read it without overwriting each
+        // other. The session keeps its own id for everything else.
+        if !is_lead {
+            meta.insert("cache_root".into(), json!(crate::delegation::root_session(&self.pool, &sid).await));
+        }
         meta.insert("interaction_mode".into(), json!(interaction));
         // A lead is told when its background commands end; a member's turn
         // end is its report, so its commands only keep a log.
@@ -411,6 +437,9 @@ impl AgentSession {
             // Nobody watches a goal by default: questions and plan reviews refuse.
             meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
             meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_GOAL));
+        } else if !is_lead {
+            meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
+            meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_DELEGATE));
         }
         if opts.force_compaction {
             meta.insert("force_summarization".into(), json!(true));
@@ -449,7 +478,7 @@ impl AgentSession {
             Err(AgentError::Cancelled) => {}
             Err(e) => return Err(e),
         }
-        if self.cancel.is_set() || cancelled_hard {
+        if self.is_cancelled() || cancelled_hard {
             if let Err(e) = db::mark_last_assistant_interrupted(&self.pool, &sid).await {
                 tracing::warn!("mark_interrupted_failed session_id={} error={}", sid, e);
             }
@@ -462,25 +491,28 @@ impl AgentSession {
     /// (`AfterTurn::Queued`) instead of only the follow-up's.
     async fn answer_before_queued(&self, session_id: &str) {
         if !self.stopped_for_shutdown() && db::has_queued_user_messages(&self.pool, session_id).await.unwrap_or(false) {
-            crate::workspace_messages::on_turn_closed(&self.pool, session_id, "completed", self.cancel.is_set(), None).await;
+            crate::workspace_messages::on_turn_closed(&self.pool, session_id, TurnOutcome::Completed, None).await;
         }
     }
 
     /// Move the links this session works for by the turn that ended. A turn
     /// the server's shutdown stopped moves nothing: the restart continues it
     /// (`restart_resume`), and its answer then goes out as usual.
-    async fn close_links(&self, session_id: &str, status: &str, last_error: Option<&str>) -> bool {
+    async fn close_links(&self, session_id: &str, outcome: TurnOutcome, last_error: Option<&str>) -> bool {
         if self.stopped_for_shutdown() {
             return false;
         }
-        crate::workspace_messages::on_turn_closed(&self.pool, session_id, status, self.cancel.is_set(), last_error).await
+        crate::workspace_messages::on_turn_closed(&self.pool, session_id, outcome, last_error).await
     }
 
     /// `idle_compaction` marks a background compaction turn on the event, so
     /// clients do not flag the session as having something new to read.
     /// `goal_id`: the turn worked on that goal, so its notification names
     /// what became of the goal.
-    async fn close_turn(&self, session_id: &str, status: &str, notify: bool, idle_compaction: bool, goal_id: Option<&str>) {
+    async fn close_turn(&self, session_id: &str, outcome: TurnOutcome, notify: bool, idle_compaction: bool, goal_id: Option<&str>) {
+        // The status the `done` payload and notifications carry: a stopped
+        // turn closes as completed (its replies say "stopped").
+        let status = if outcome == TurnOutcome::Failed { "error" } else { "completed" };
         store().push_event(session_id, &events::done(Some(json!({"session_id": session_id}))), true);
         store().mark_done(session_id);
         let floor = self.turn_floor.lock().unwrap().take();
@@ -490,7 +522,7 @@ impl AgentSession {
                 // Requests from other workspaces get their answer first; a
                 // final answer wakes the sender, whose turn notifies instead.
                 let last_error = self.last_error();
-                let replied = self.close_links(session_id, status, last_error.as_deref()).await;
+                let replied = self.close_links(session_id, outcome, last_error.as_deref()).await;
                 let label = if notify && !replied && !quiet { self.notification_status(session_id, status).await } else { None };
                 // A goal's last turn says what became of the goal instead of "Done".
                 let goal = match (label, goal_id) {
@@ -511,7 +543,7 @@ impl AgentSession {
                 // An idle compaction is housekeeping, not an answer to report.
                 if !idle_compaction {
                     let last_error = self.last_error();
-                    self.close_links(session_id, status, last_error.as_deref()).await;
+                    self.close_links(session_id, outcome, last_error.as_deref()).await;
                 }
             }
         }
@@ -552,7 +584,7 @@ impl AgentSession {
     /// working and their reports will run the lead again (that last turn
     /// notifies instead). A failed turn notifies: the user may be away.
     async fn notification_status(&self, session_id: &str, status: &str) -> Option<&'static str> {
-        if self.cancel.is_set() {
+        if self.is_cancelled() {
             return None;
         }
         match status {

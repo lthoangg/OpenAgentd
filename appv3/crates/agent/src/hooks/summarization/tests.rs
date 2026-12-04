@@ -609,6 +609,35 @@ fn reply_with_usage(content: &str, prompt_tokens: i64) -> ChatMessage {
     m
 }
 
+/// A fork's first chat message is a row copied from its sender, not the
+/// task: summarising must keep the task, which carries the fork header.
+#[tokio::test]
+async fn a_fork_keeps_its_task_not_the_first_copied_prompt() {
+    let with_extra = |text: &str, key: &str, value: Value| {
+        let mut m = ChatMessage::user(text);
+        let mut extra = Map::new();
+        extra.insert(key.into(), value);
+        m.meta_mut().extra = Some(extra);
+        m
+    };
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
+    let hook = hook_with(provider, 0).keeping_brief();
+    let state = compact_with(
+        &hook,
+        vec![
+            with_extra("Build it.", crate::delegation::engine::FORKED_FROM, json!("lead")),
+            ChatMessage::assistant("Planning."),
+            with_extra("Run the build.", "sent_from", json!({"session_id": "lead", "reply": true, "start": "fork"})),
+            ChatMessage::assistant("Running."),
+            ChatMessage::assistant("Still running."),
+        ],
+    )
+    .await;
+
+    assert!(visible(&state, "Run the build."), "the task was summarised away");
+    assert!(!visible(&state, "Build it."), "a copied prompt was kept as the brief");
+}
+
 fn sent_max_tokens(provider: &MockProvider, call: usize) -> Option<i64> {
     provider.calls.lock().unwrap()[call].2.get("max_tokens").and_then(|v| v.as_i64())
 }

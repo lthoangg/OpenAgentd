@@ -85,6 +85,7 @@ fn unattended_submit(ctx: &ToolContext) -> Option<String> {
     Some(match meta.get(crate::agent::UNATTENDED_REASON_META).and_then(Value::as_str) {
         Some(crate::agent::UNATTENDED_GOAL) => crate::prompts::s("goal_unattended_submit").to_string(),
         Some(crate::agent::UNATTENDED_RUN) => ONE_SHOT_RUN_SUBMIT.to_string(),
+        Some(crate::agent::UNATTENDED_DELEGATE) => "Not submitted for review: you work for the agent that sent your task. Put the plan in your final answer.".to_string(),
         _ => UNATTENDED_SUBMIT.to_string(),
     })
 }

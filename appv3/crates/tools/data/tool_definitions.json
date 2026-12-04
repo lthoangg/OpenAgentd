@@ -612,7 +612,7 @@
     "type": "function",
     "function": {
       "name": "team",
-      "description": "Replaced at runtime by a description that lists the agent profiles on disk; see description() in agent/src/tools/team.rs.",
+      "description": "Start a copy of yourself (same tools, skills and model) that works in the background, and talk to the ones you started. Pass only the fields you need: team(message='...') is a whole call. Without target, message starts a new agent: in this checkout unless workspace names another workspace or worktree a checkout of this repo ('main', an existing worktree, or a new name that creates branch oad/<name> from the last commit, without uncommitted changes, installed dependencies or build output). A fork (the default in this checkout) starts with this conversation so far, so the message needs only its task; with fork=false (the default elsewhere) it sees only your message. Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. One that needs a decision ends with a question: answer with target='<handle>' (e.g. 'agent#1'), which keeps its context. action='interrupt' replaces its current step with your message; action='stop' ends its work without a report (a later message resumes it); action='list' shows yours with their status and the workspaces you can reach (with workspace='<name>', that workspace's recent sessions). When the user asks to group repositories, action='set_groups' proposes groups for one repository (join, leave, brief); the user applies it on a card.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -631,17 +631,17 @@
           "message": {
             "type": "string",
             "default": null,
-            "description": "[send, interrupt] Self-contained task: the goal, context, files by path, constraints, and what to report back. The agent sees only this, not your conversation. To answer its question, give the concrete decision."
+            "description": "[send, interrupt] The task: the goal, constraints, and what to report back. Without fork, also the context, files by path, and what you already found: it sees only this. To answer its question, give the concrete decision."
           },
           "target": {
             "type": "string",
             "default": null,
-            "description": "[send, interrupt, stop] One of yours, by handle (e.g. 'explorer#1') or session id; omit to start a new agent. A session id from list(workspace=...) messages a session in another workspace."
+            "description": "[send, interrupt, stop] One of yours, by handle (e.g. 'code#1') or session id; omit to start a new agent. A session id from list(workspace=...) messages a session in another workspace."
           },
-          "profile": {
-            "type": "string",
+          "fork": {
+            "type": "boolean",
             "default": null,
-            "description": "[new agent] Agent profile (listed above); default 'code'."
+            "description": "[new agent] true: it starts with a copy of this conversation so far (read from the prompt cache), so it already knows what you read and decided, and the message only says its task. false: it starts with only your message. Default: true in this checkout, false in a worktree or another workspace."
           },
           "workspace": {
             "type": "string",
@@ -652,11 +652,6 @@
             "type": "string",
             "default": null,
             "description": "[new agent] A checkout of the repository to work in: an existing worktree's name, 'main', or a new name, which creates one on branch oad/<name>."
-          },
-          "model": {
-            "type": "string",
-            "default": null,
-            "description": "[new agent] Only if the user names one; default the profile's, else yours. Follow-ups keep it."
           },
           "reply": {
             "type": "boolean",

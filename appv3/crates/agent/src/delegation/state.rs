@@ -209,9 +209,9 @@ pub fn effect(from: &DelegationState, event: &DelegationEvent, to: &DelegationSt
 
 /// Open the link from `sender` to `session` in the state a first send puts
 /// it in. The only insert into `delegations`.
-pub async fn open(pool: &DbPool, sender: &str, session: &str, handle: &str, profile: Option<&str>, reply: bool) -> anyhow::Result<Delegation> {
+pub async fn open(pool: &DbPool, sender: &str, session: &str, handle: &str, reply: bool) -> anyhow::Result<Delegation> {
     let state = if reply { DelegationState::Working } else { DelegationState::HandedOff };
-    db::insert_delegation(pool, sender, session, handle, profile, DelegationMachine::state_kind(&state)).await
+    db::insert_delegation(pool, sender, session, handle, DelegationMachine::state_kind(&state)).await
 }
 
 /// The result of [`transition`].
@@ -251,6 +251,15 @@ mod tests {
 
     fn states() -> Vec<S> {
         vec![S::Working, S::Stalled { reason: "quota".into() }, S::Notified { error: Some("boom".into()) }, S::Answered, S::Stopped, S::HandedOff]
+    }
+
+    /// The queries that find senders still waiting (`db::has_waiting_delegations`,
+    /// the working-agent limit) select `db::DELEGATION_WAITING`: the states
+    /// in which a report is still on its way.
+    #[test]
+    fn the_database_waits_on_the_states_that_wait() {
+        let waiting: Vec<&str> = states().iter().filter(|s| s.waiting()).map(DelegationMachine::state_kind).collect();
+        assert_eq!(waiting, appv3_db::DELEGATION_WAITING);
     }
 
     fn events() -> Vec<E> {

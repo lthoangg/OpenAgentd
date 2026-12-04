@@ -48,9 +48,7 @@ fn setup_env() -> &'static Path {
         appv3_core::settings::install(appv3_core::settings::Settings::from_env());
         let agents = appv3_core::settings::settings().agents_dir.clone();
         std::fs::create_dir_all(&agents).unwrap();
-        std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-        std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:worker\ntools:\n  - shell\n---\nYou run builds.\n")
-            .unwrap();
+        std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
         tmp
     })
     .path()
@@ -246,7 +244,9 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     let release = root.join("release");
     let build = common::wait_for_file(&release, "built");
     let build_args = serde_json::json!({ "command": build }).to_string();
-    let delegate_args = serde_json::json!({ "profile": "worker", "message": "run the build" }).to_string();
+    // A fork: its brief is the task after the copied rows, which the summary
+    // keeps (with its fork header) so the copy still routes as the copy.
+    let delegate_args = serde_json::json!({ "message": "run the build", "fork": true }).to_string();
     // The lead delegates and ends its turn (calls 0-1), summarises when idle
     // (call 2, held), then reads the member's report (call 3).
     let lead_mock = Arc::new(MockProvider::new(vec![
@@ -263,8 +263,7 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
         MockProvider::text("build finished"),
     ]));
     let gate = Arc::new(Gated { inner: lead_mock.clone(), hold_call: 2, streams: AtomicUsize::new(0), entered: AtomicBool::new(false), release: tokio::sync::Semaphore::new(0) });
-    let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (gate.clone(), worker_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:worker") { worker_p.clone() } else { lead_p.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(gate.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad_subagents.db")).await.unwrap();
     manager::init(pool.clone(), factory);
     configure(true, 12, None);

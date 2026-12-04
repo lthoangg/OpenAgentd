@@ -84,7 +84,7 @@ impl AgentSession {
             tracing::info!("question_resume_skipped session_id={} state={}", self.session_id(), self.state());
             return;
         }
-        self.emit("agent_status", Some("working"), None);
+        self.emit_status(None);
         self.spawn_turn(TurnOptions { question_resume: true, ..Default::default() });
     }
 
@@ -97,7 +97,7 @@ impl AgentSession {
         // while the turn's other tools still run is left to that turn, which
         // reads the closed question when it ends.
         if self.try_transition(Transition::DismissQuestion) {
-            self.emit("agent_status", Some("idle"), None);
+            self.emit_status(None);
         }
         Ok(())
     }

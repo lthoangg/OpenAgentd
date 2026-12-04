@@ -12,7 +12,7 @@ use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
 use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::{MockProvider, MockTurn};
-use appv3_providers::{ChatMessage, LlmProvider, ProviderError};
+use appv3_providers::{ChatMessage, ProviderError};
 use appv3_tools::denied::DeniedPaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use std::path::Path;
@@ -43,7 +43,6 @@ fn setup_roots(root: &Path) {
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
     std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:worker\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
 }
 
 /// A 429 whose reset is an hour away: the retry loop parks in the quota wait.
@@ -76,8 +75,7 @@ async fn a_delegate_out_of_quota_alerts_its_sender_and_can_be_stopped_and_resume
     setup_roots(root);
     let lead_mock = Arc::new(MockProvider::new(vec![]));
     let worker_mock = Arc::new(MockProvider::new(vec![quota_429(), MockProvider::text("resumed report")]));
-    let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (lead_mock.clone(), worker_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:worker") { worker_p.clone() } else { lead_p.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
 
@@ -108,41 +106,41 @@ async fn a_delegate_out_of_quota_alerts_its_sender_and_can_be_stopped_and_resume
         }
     };
 
-    let started = call(serde_json::json!({"profile": "worker", "message": "run the build"})).await;
-    assert!(started.starts_with("worker#1 started"), "{started}");
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().expect("a link");
+    let started = call(serde_json::json!({"message": "run the build"})).await;
+    assert!(started.starts_with("agent#1 started"), "{started}");
+    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
     let child = appv3_db::codec::api_uuid(&link.session_id);
     let member = manager::find_live_session_serving_session(&child).expect("the delegate is live");
 
     // The delegate parks in the quota wait; the sender hears about it at once.
-    let notified = || user_texts(&lead_mock).iter().any(|t| t.contains("worker#1 is stalled"));
+    let notified = || user_texts(&lead_mock).iter().any(|t| t.contains("agent#1 is stalled"));
     wait_until("the sender to read the stall notice", notified).await;
-    let notice = user_texts(&lead_mock).into_iter().find(|t| t.contains("worker#1 is stalled")).unwrap();
-    assert!(notice.contains("mock:worker is out of quota, and it is waiting 1h 00m for the reset"), "{notice}");
-    assert!(notice.contains("team(action='stop', target='worker#1')"), "{notice}");
+    let notice = user_texts(&lead_mock).into_iter().find(|t| t.contains("agent#1 is stalled")).unwrap();
+    assert!(notice.contains("mock:lead is out of quota, and it is waiting 1h 00m for the reset"), "{notice}");
+    assert!(notice.contains("team(action='stop', target='agent#1')"), "{notice}");
     assert!(member.is_busy(), "the delegate keeps waiting for the reset");
     assert!(appv3_agent::delegation::has_waiting(&pool, &sid).await, "a stalled delegate still works for its sender");
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().unwrap().status, "stalled");
+    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "stalled");
     let listed = call(serde_json::json!({"action": "list"})).await;
-    assert!(listed.contains("- worker#1 (worker) in 'project': stalled: mock:worker is out of quota"), "{listed}");
+    assert!(listed.contains("- agent#1 in 'project': stalled: mock:lead is out of quota"), "{listed}");
     tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("the sender's turn on the notice ends");
 
     // The sender stops it: no report follows, and it no longer holds the sender.
-    let stopped = call(serde_json::json!({"action": "stop", "target": "worker#1"})).await;
-    assert!(stopped.starts_with("worker#1 stopped. It sends no report."), "{stopped}");
+    let stopped = call(serde_json::json!({"action": "stop", "target": "agent#1"})).await;
+    assert!(stopped.starts_with("agent#1 stopped. It sends no report."), "{stopped}");
     wait_until("the delegate's turn to end", || member.active_task_done() && !member.is_busy()).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!appv3_agent::delegation::has_waiting(&pool, &sid).await);
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "worker#1").await.unwrap().unwrap().status, "stopped");
+    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "stopped");
     let listed = call(serde_json::json!({"action": "list"})).await;
-    assert!(listed.contains("- worker#1 (worker) in 'project': stopped (a message resumes it)"), "{listed}");
+    assert!(listed.contains("- agent#1 in 'project': stopped (a message resumes it)"), "{listed}");
     let reports =
-        user_texts(&lead_mock).into_iter().filter(|t| t.contains("Reply from worker#1") || t.contains("Status update from worker#1") || t.contains("no text answer")).count();
+        user_texts(&lead_mock).into_iter().filter(|t| t.contains("Reply from agent#1") || t.contains("Status update from agent#1") || t.contains("no text answer")).count();
     assert_eq!(reports, 0, "a stopped delegate reported to its sender");
 
     // A later message resumes it with its earlier context, and its report arrives.
-    let resumed = call(serde_json::json!({"target": "worker#1", "message": "try again"})).await;
-    assert!(resumed.starts_with("Message delivered to worker#1"), "{resumed}");
+    let resumed = call(serde_json::json!({"target": "agent#1", "message": "try again"})).await;
+    assert!(resumed.starts_with("Message delivered to agent#1"), "{resumed}");
     wait_until("the sender to read the resumed report", || user_texts(&lead_mock).iter().any(|t| t.contains("resumed report"))).await;
     let resumed_call = worker_mock.calls.lock().unwrap().last().unwrap().0.clone();
     let seen: Vec<String> = resumed_call

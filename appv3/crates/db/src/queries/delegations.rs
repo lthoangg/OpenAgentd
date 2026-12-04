@@ -16,12 +16,18 @@ use serde_json::{json, Value};
 /// a report will come back and start the sender's next turn.
 pub const DELEGATION_WAITING: [&str; 2] = ["working", "stalled"];
 
+/// [`DELEGATION_WAITING`] as the SQL condition, written exactly as the
+/// partial index `ix_delegations_waiting` says it, so SQLite uses the index.
+const WAITING_SQL: &str = "status IN ('working', 'stalled')";
+
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub struct Delegation {
     pub id: String,
     pub sender_session_id: String,
     pub session_id: String,
     pub handle: String,
+    /// The agent profile old links ran (agent profiles are gone; new links
+    /// leave it empty).
     pub profile: Option<String>,
     pub status: String,
     /// The state's data: why it stalled, or the error the sender was told.
@@ -38,7 +44,6 @@ impl Delegation {
             "sender_session_id": api_uuid(&self.sender_session_id),
             "session_id": api_uuid(&self.session_id),
             "handle": self.handle,
-            "profile": self.profile,
             "status": self.status,
             "detail": self.detail,
             "created_at": api_dt(&self.created_at),
@@ -49,17 +54,16 @@ impl Delegation {
 
 /// Insert a new link. `handle` must be free for the sender (unique index).
 /// Only `agent::delegation::state::open` calls this.
-pub async fn insert_delegation(pool: &DbPool, sender: &str, session: &str, handle: &str, profile: Option<&str>, status: &str) -> Result<Delegation> {
+pub async fn insert_delegation(pool: &DbPool, sender: &str, session: &str, handle: &str, status: &str) -> Result<Delegation> {
     let now = now_db();
     Ok(sqlx::query_as::<_, Delegation>(
         "INSERT INTO delegations (id, sender_session_id, session_id, handle, profile, status, detail, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?) RETURNING *",
+         VALUES (?, ?, ?, ?, NULL, ?, NULL, ?, ?) RETURNING *",
     )
     .bind(new_id())
     .bind(db_id(sender))
     .bind(db_id(session))
     .bind(handle)
-    .bind(profile)
     .bind(status)
     .bind(&now)
     .bind(&now)
@@ -120,23 +124,25 @@ pub async fn count_delegation_handles(pool: &DbPool, sender: &str, prefix: &str)
 
 /// Whether `sender` waits on a link ([`DELEGATION_WAITING`]).
 pub async fn has_waiting_delegations(pool: &DbPool, sender: &str) -> Result<bool> {
-    let found: Option<i64> =
-        sqlx::query_scalar("SELECT 1 FROM delegations WHERE sender_session_id = ? AND status IN ('working', 'stalled') LIMIT 1").bind(db_id(sender)).fetch_optional(pool).await?;
+    let found: Option<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT 1 FROM delegations WHERE sender_session_id = ? AND {WAITING_SQL} LIMIT 1")))
+        .bind(db_id(sender))
+        .fetch_optional(pool)
+        .await?;
     Ok(found.is_some())
 }
 
 /// Links still working ([`DELEGATION_WAITING`]) anywhere in the conversation
 /// `session` belongs to: the tree under its topmost `parent_session_id`.
 pub async fn count_waiting_delegations_in_tree(pool: &DbPool, session: &str) -> Result<i64> {
-    Ok(sqlx::query_scalar(
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "WITH RECURSIVE up(id, parent) AS ( \
            SELECT id, parent_session_id FROM chat_sessions WHERE id = ? \
            UNION SELECT c.id, c.parent_session_id FROM chat_sessions c JOIN up u ON c.id = u.parent), \
          tree(id) AS ( \
            SELECT id FROM up WHERE parent IS NULL \
            UNION SELECT c.id FROM chat_sessions c JOIN tree t ON c.parent_session_id = t.id) \
-         SELECT COUNT(*) FROM delegations WHERE sender_session_id IN (SELECT id FROM tree) AND status IN ('working', 'stalled')",
-    )
+         SELECT COUNT(*) FROM delegations WHERE sender_session_id IN (SELECT id FROM tree) AND {WAITING_SQL}"
+    )))
     .bind(db_id(session))
     .fetch_one(pool)
     .await?)
@@ -144,7 +150,7 @@ pub async fn count_waiting_delegations_in_tree(pool: &DbPool, session: &str) -> 
 
 /// Every sender that waits on a link, as API ids.
 pub async fn senders_with_waiting_delegations(pool: &DbPool) -> Result<Vec<String>> {
-    let rows: Vec<String> = sqlx::query_scalar("SELECT DISTINCT sender_session_id FROM delegations WHERE status IN ('working', 'stalled')").fetch_all(pool).await?;
+    let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT DISTINCT sender_session_id FROM delegations WHERE {WAITING_SQL}"))).fetch_all(pool).await?;
     Ok(rows.iter().map(|s| api_uuid(s)).collect())
 }
 
@@ -152,6 +158,15 @@ pub async fn senders_with_waiting_delegations(pool: &DbPool) -> Result<Vec<Strin
 mod tests {
     use super::*;
     use crate::{create_pool, create_session, NewSession};
+
+    /// The SQL says the same set as the constant, and as the index does.
+    #[test]
+    fn the_waiting_condition_is_the_waiting_set() {
+        let listed = DELEGATION_WAITING.map(|s| format!("'{s}'")).join(", ");
+        assert_eq!(WAITING_SQL, format!("status IN ({listed})"));
+        let migration = include_str!("../../resources/migrations/00000035.sql");
+        assert!(migration.contains(&format!("ix_delegations_waiting ON delegations (sender_session_id) WHERE {WAITING_SQL}")), "{migration}");
+    }
 
     async fn session(pool: &DbPool) -> String {
         let id = uuid::Uuid::now_v7();
@@ -164,10 +179,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let pool = create_pool(dir.path().join("d.db")).await.unwrap();
         let (lead, child, other) = (session(&pool).await, session(&pool).await, session(&pool).await);
-        let d = insert_delegation(&pool, &lead, &child, "explorer#1", Some("explorer"), "working").await.unwrap();
-        assert!(insert_delegation(&pool, &lead, &other, "EXPLORER#1", None, "working").await.is_err(), "a handle is the sender's, in any case");
-        insert_delegation(&pool, &lead, &other, "code#1", None, "handed_off").await.unwrap();
-        assert!(insert_delegation(&pool, &lead, &child, "explorer#2", None, "working").await.is_err(), "one link per pair");
+        let d = insert_delegation(&pool, &lead, &child, "explorer#1", "working").await.unwrap();
+        assert!(insert_delegation(&pool, &lead, &other, "EXPLORER#1", "working").await.is_err(), "a handle is the sender's, in any case");
+        insert_delegation(&pool, &lead, &other, "code#1", "handed_off").await.unwrap();
+        assert!(insert_delegation(&pool, &lead, &child, "explorer#2", "working").await.is_err(), "one link per pair");
         assert_eq!(count_delegation_handles(&pool, &lead, "explorer").await.unwrap(), 1);
         assert_eq!(get_delegation_by_handle(&pool, &lead, "Explorer#1").await.unwrap().unwrap().id, d.id);
         assert!(has_waiting_delegations(&pool, &lead).await.unwrap());

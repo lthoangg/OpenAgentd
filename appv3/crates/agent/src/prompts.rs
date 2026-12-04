@@ -32,30 +32,15 @@ pub fn coding_tools() -> Vec<String> {
 pub fn runtime_protocol() -> &'static str {
     s("runtime_protocol")
 }
-/// What the app renders and makes clickable in a reply, for lead agents.
+/// What the app renders and makes clickable in a reply.
 /// The only place this is stated: tool descriptions and other prompts must
 /// not repeat any of it.
 pub fn app_guide() -> &'static str {
     s("app_guide")
 }
-/// How to use `<openagentd_memory>`: the lead saves, delegated agents only read.
-pub fn memory_protocol(lead: bool) -> &'static str {
-    s(if lead { "memory_protocol_lead" } else { "memory_protocol_member" })
-}
-/// `BUILTIN_MEMBER_PROFILES` (insertion order: explorer, researcher).
-pub fn member_profiles() -> &'static serde_json::Map<String, Value> {
-    contract()["members"].as_object().expect("members")
-}
-
-/// Whether `body` is a member prompt an earlier release wrote into the
-/// user's agent file. Such a file follows the built-in prompt, so prompt
-/// updates reach installs whose member files were never edited. (New
-/// installs get an empty body, which means the same thing.)
-pub fn is_shipped_member_prompt(name: &str, body: &str) -> bool {
-    use sha2::{Digest, Sha256};
-    let normalized = body.replace("\r\n", "\n");
-    let digest: String = Sha256::digest(normalized.trim().as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
-    contract()["member_prompt_history_sha256"][name].as_array().is_some_and(|known| known.iter().any(|h| h.as_str() == Some(digest.as_str())))
+/// How to use `<openagentd_memory>`.
+pub fn memory_protocol() -> &'static str {
+    s("memory_protocol")
 }
 
 #[cfg(test)]
@@ -110,14 +95,16 @@ mod key_tests {
         assert!(checked >= 25, "the scan found only {checked} keys: it no longer matches how prompts::s is called");
     }
 
-    /// The lead's own reading costs many times an explorer's per model call,
-    /// so the Delegating rule names when to hand reading off and when not.
+    /// A copy of the agent forks this conversation by default, so the
+    /// Delegating rule says what its message then needs, and what to keep.
     #[test]
-    fn the_lead_hands_reading_it_will_not_edit_to_an_explorer() {
+    fn the_agent_knows_a_copy_forks_this_conversation() {
         let prompt = coding_prompt();
-        assert!(prompt.contains("more than about five files you will not edit"), "{prompt}");
-        assert!(prompt.contains("send an explorer one precise question and the answer format"), "{prompt}");
+        assert!(prompt.contains("`team` starts a copy of you"), "{prompt}");
+        assert!(prompt.contains("its message only needs the task and the answer format"), "{prompt}");
+        assert!(prompt.contains("With `fork=false`"), "{prompt}");
         assert!(prompt.contains("Read files yourself when you will edit them or need their exact text"), "{prompt}");
+        assert!(!prompt.contains("explorer") && !prompt.contains("researcher"), "{prompt}");
     }
 
     /// Agents started with `team` share the checkout unless given a
@@ -129,13 +116,5 @@ mod key_tests {
         assert!(prompt.contains("parts that edit need files of their own"), "{prompt}");
         assert!(prompt.contains("Agents you start work in this checkout unless given a worktree, so give them edits nobody else touches."), "{prompt}");
         assert!(prompt.contains("`team(worktree='<feature>', message=...)`"), "{prompt}");
-    }
-
-    /// Whole-file reads fill an explorer's context call after call.
-    #[test]
-    fn an_explorer_reads_the_lines_it_needs() {
-        let explorer = member_profiles()["explorer"]["prompt"].as_str().unwrap();
-        assert!(explorer.contains("`grep` with `context`, or `read` with `offset` and `limit` around a match"), "{explorer}");
-        assert!(explorer.contains("Read a whole file only when the question is about all of it."), "{explorer}");
     }
 }

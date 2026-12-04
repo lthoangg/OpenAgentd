@@ -181,14 +181,14 @@ async fn send_reply_retry_and_guards() {
     let reply = app_rows.iter().find(|r| r.2.get("reply_from").is_some()).expect("reply row");
     assert_eq!(reply.0, "chat");
     assert_eq!(reply.1, "Queue URL is sqs://orders.");
-    assert_eq!(reply.2["from_agent"], "code#1", "a send without a profile is the sender's first `code` agent");
+    assert_eq!(reply.2["from_agent"], "agent#1", "the first agent the sender hears from is agent#1");
     assert_eq!(reply.2["reply_from"]["status"], "completed");
     assert_eq!(reply.2["reply_from"]["session_id"], infra_sid.as_str());
-    assert_eq!((reply.2["reply_from"]["handle"].as_str(), reply.2["reply_from"]["workspace_name"].as_str()), (Some("code#1"), Some("infra")));
+    assert_eq!((reply.2["reply_from"]["handle"].as_str(), reply.2["reply_from"]["workspace_name"].as_str()), (Some("agent#1"), Some("infra")));
     {
         let calls = mock.calls.lock().unwrap();
         let seen = format!("{:?}", calls[1].0);
-        assert!(seen.contains(&format!("[Reply from code#1 in workspace 'infra' ({infra_ws}), session {infra_sid}, status completed]:")), "{seen}");
+        assert!(seen.contains(&format!("[Reply from agent#1 in workspace 'infra' ({infra_ws}), session {infra_sid}, status completed]:")), "{seen}");
     }
     assert!(!delegation::has_waiting(&pool, &app_sid).await);
     assert_eq!(link_status(&pool, &app_sid, &infra_sid).await, "answered");
@@ -245,7 +245,7 @@ async fn send_reply_retry_and_guards() {
     };
     let args = json!({"action": "send", "workspace": "infra", "message": "And a dead-letter queue.", "target": infra_sid, "reply": false, "profile": "code", "worktree": null, "model": null});
     let out = text(tool.run(&c, args).await.expect("a follow-up with every field set is accepted"));
-    assert_eq!(out, "Message delivered to code#1; it is working on it. No report will come back (reply=false).");
+    assert_eq!(out, "Message delivered to agent#1; it is working on it. No report will come back (reply=false).");
     wait_turn(&infra_ws, &infra_sid).await;
     assert_eq!(appv3_db::get_session(&pool, &infra_sid).await.unwrap().unwrap().interaction_mode, "code");
     assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "a follow-up keeps the link");
@@ -306,7 +306,7 @@ async fn send_reply_retry_and_guards() {
     // A server that just started reads the same answer: nothing is in memory.
     let owed = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(owed), workspace: infra_ws.clone(), ..Default::default() }).await.unwrap();
-    delegation::link(&pool, &app_sid, &owed.to_string(), None, true).await.unwrap();
+    delegation::link(&pool, &app_sid, &owed.to_string(), true).await.unwrap();
     assert_eq!(waits_on(&pool, &app_sid).await, vec![owed.to_string()]);
     assert!(delegation::has_pending_work(&pool, &app_sid).await);
     assert!(delegation::waiting_senders(&pool).await.contains(&app_sid));

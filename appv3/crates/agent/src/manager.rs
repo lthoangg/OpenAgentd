@@ -101,9 +101,9 @@ pub fn validate_agents_dir(dir: Option<&Path>) -> Result<bool, String> {
     Ok(true)
 }
 
+/// `is_busy` covers working and waiting on a question.
 fn evictable(s: &AgentSession) -> bool {
-    let st = s.state();
-    st != "working" && st != "waiting_input" && !s.is_busy()
+    !s.is_busy()
 }
 
 pub async fn evict_idle_sessions(now: Option<Instant>) {
@@ -209,15 +209,14 @@ pub async fn get_or_start_agent_session(workspace: &str, session_id: Option<&str
         }
         None => None,
     };
-    // A delegated session runs its own profile, for its sender.
-    let session = match row.as_ref().filter(|r| r.parent_session_id.is_some()) {
-        Some(r) => crate::delegation::engine::session_for(r, &resolved, &m.pool, &m.factory).await.map_err(ManagerError::Profile)?,
-        None => {
-            let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
-                return Ok(None);
-            };
-            AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), None)
-        }
+    // A delegated session is a copy of its sender: the same agent, tools and
+    // prompt; only its parent link differs.
+    let parent = row.as_ref().and_then(|r| r.parent_session_id.clone());
+    let session = {
+        let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
+            return Ok(None);
+        };
+        AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), parent)
     };
     if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
         session.attach_to_session(sid, None).await?;

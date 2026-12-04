@@ -41,7 +41,6 @@ fn setup_roots(root: &Path) {
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
     std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\nmodel: mock:mock\ntools: []\n---\nYou run builds.\n").unwrap();
 }
 
 /// A session an earlier process saved: a prompt, then a tool call with no
@@ -93,9 +92,9 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
     let lead = cut_off_session(&pool, &ws, None, None).await;
     appv3_db::save_message(&pool, &lead, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
     appv3_db::save_message(&pool, &lead, NewMessage::assistant(Some("Delegated.".into()))).await.unwrap();
-    let member = cut_off_session(&pool, &ws, Some(appv3_db::codec::db_id(&lead)), Some("worker#1")).await;
+    let member = cut_off_session(&pool, &ws, Some(appv3_db::codec::db_id(&lead)), Some("agent#1")).await;
     appv3_db::mark_turn_in_flight(&pool, &member, false).await.unwrap();
-    appv3_agent::delegation::link(&pool, &lead, &member, Some("worker"), true).await.unwrap();
+    appv3_agent::delegation::link(&pool, &lead, &member, true).await.unwrap();
     // An active goal between turns: it goes on.
     let between = cut_off_session(&pool, &ws, None, None).await;
     appv3_db::save_message(&pool, &between, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
@@ -145,11 +144,11 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
     let member_tool = member_rows.iter().find(|r| r.role == "tool").expect("member's cut-off call healed");
     assert_eq!(member_tool.content.as_deref(), Some(RESTART_TOOL_RESULT));
     assert!(member_rows.iter().any(|r| r.extra_json().is_some_and(|e| e[NOTE_KEY]["continued"] == Value::Bool(true))), "the member was not told to continue");
-    let report_row = rows(&pool, &lead).await.into_iter().find(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "worker#1")).expect("member report");
+    let report_row = rows(&pool, &lead).await.into_iter().find(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "agent#1")).expect("member report");
     assert_eq!(report_row.content.as_deref(), Some("mock"), "the member's answer");
     let reply = &report_row.extra_json().unwrap()["reply_from"];
-    assert_eq!((reply["handle"].as_str(), reply["status"].as_str()), (Some("worker#1"), Some("completed")), "{reply}");
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &lead, "worker#1").await.unwrap().unwrap().status, "answered");
+    assert_eq!((reply["handle"].as_str(), reply["status"].as_str()), (Some("agent#1"), Some("completed")), "{reply}");
+    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &lead, "agent#1").await.unwrap().unwrap().status, "answered");
 
     // Between turns: the goal took its next turn instead of pausing.
     wait_until_async("the goal's next turn", async || appv3_db::latest_session_goal(&pool, &between).await.unwrap().unwrap().turns_used >= 1).await;

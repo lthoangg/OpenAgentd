@@ -169,16 +169,21 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
             }
             let mut rate_limit = None;
             let retry_after = if status == 429 {
-                if is_spend_limit_429(status, body) {
-                    tracing::warn!("llm_provider_spend_limit model={} body={}", label, crate::util::head_chars(body, 300));
-                    return Plan::fail(
-                        AgentError::RateLimit(format!("{label} reached the account's spend limit. Raise the limit in the provider's console, or switch to another model.")).into(),
-                    );
-                }
-                let mut reset = parse_retry_after(err);
                 // Every credential is cooling down: wait for the first one to
                 // recover, not necessarily the one that failed.
                 let every_account = every_account();
+                if is_spend_limit_429(status, body) {
+                    // The cap stays, but another account resets in time (the
+                    // pool leaves capped accounts out of this): wait for it.
+                    if let Some(next) = every_account.filter(|n| *n <= MAX_QUOTA_WAIT_SECONDS as f64 && spent.quota_waits < MAX_QUOTA_WAITS) {
+                        let reset = next.ceil().max(1.0) as i64;
+                        let wait = reset as f64 + CLOCK_SKEW_BUFFER_SECONDS;
+                        return Plan { rate_limit: None, recovery: Recovery::Wait(Wait::Quota { status, reset, wait, every_account: true }) };
+                    }
+                    tracing::warn!("llm_provider_spend_limit model={} body={}", label, crate::util::head_chars(body, 300));
+                    return Plan::fail(AgentError::RateLimit(account_cap_message(body, label)).into());
+                }
+                let mut reset = parse_retry_after(err);
                 if let Some(next) = every_account {
                     let next = next.ceil().max(1.0) as i64;
                     reset = if reset > 0 { reset.min(next) } else { next };
@@ -212,9 +217,6 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
                 let recovery =
                     Recovery::Exhausted { error_type: "HTTPStatusError".into(), status_code: Some(status as i64), max_attempts: MAX_RETRIES, error: final_error(err, label) };
                 return Plan { rate_limit, recovery };
-            }
-            if status == 429 && required_delay(spent.http, retry_after) >= MAX_DELAY {
-                return Plan { rate_limit, recovery: Recovery::Fail(final_error(err, label)) };
             }
             let delay = backoff_delay(spent.http, retry_after);
             Plan { rate_limit, recovery: Recovery::Wait(Wait::Http { status, retry_after, delay }) }

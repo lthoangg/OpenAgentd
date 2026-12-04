@@ -199,7 +199,8 @@ agnostic by design.
   the new first ready credential at once. Cooldowns are shared by every
   session and subagent, and title and summary calls skip cooling credentials.
   Only when every credential is cooling down does the agent wait for the
-  earliest reset. Keys in one organization often share limits, so extra keys
+  earliest reset; an account at its spend cap is left out of that wait, since
+  its cap does not lift with time `[v3.67.0]`. Keys in one organization often share limits, so extra keys
   don't always add quota. A key exported in the server's environment pins the
   provider and shows as a read-only "From environment" row. Bedrock and
   Vertex AI keep a single credential. Provider plugins keep one too, unless

@@ -215,11 +215,6 @@ pub fn backoff_delay(attempt: i64, retry_after: i64) -> f64 {
     base / 2.0 + rand::random::<f64>() * (base / 2.0)
 }
 
-pub fn required_delay(attempt: i64, retry_after: i64) -> f64 {
-    let r = if retry_after > 0 { retry_after as f64 } else { BASE_DELAY * 3f64.powi(attempt as i32) };
-    r.min(MAX_DELAY)
-}
-
 /// Wait before retrying a transport failure (see [`MAX_NETWORK_ATTEMPTS`]).
 pub fn network_retry_delay() -> f64 {
     NETWORK_RETRY_MIN_DELAY + rand::random::<f64>() * (NETWORK_RETRY_MAX_DELAY - NETWORK_RETRY_MIN_DELAY)
@@ -245,9 +240,22 @@ pub fn is_non_retryable_429(status: u16, body: &str) -> bool {
 }
 
 /// A 429 for a cap only the account owner can lift, such as Anthropic's
-/// "monthly spend limit". Waiting out the reset it advertises is pointless.
+/// "monthly spend limit", or a model the account must turn on usage
+/// credits for (`credits_required`). Waiting out the reset it advertises is
+/// pointless.
 pub fn is_spend_limit_429(status: u16, body: &str) -> bool {
-    status == 429 && body.to_lowercase().contains("spend limit")
+    let b = body.to_lowercase();
+    status == 429 && (b.contains("spend limit") || b.contains("credits_required"))
+}
+
+/// What the user is told when an account cap ([`is_spend_limit_429`]) ends
+/// the turn.
+pub fn account_cap_message(body: &str, label: &str) -> String {
+    if body.to_lowercase().contains("credits_required") {
+        format!("{label} needs usage credits on this account. Turn on usage credits in the provider's console, or switch to another model.")
+    } else {
+        format!("{label} reached the account's spend limit. Raise the limit in the provider's console, or switch to another model.")
+    }
 }
 
 /// Upper bound on credential switches within one model call.

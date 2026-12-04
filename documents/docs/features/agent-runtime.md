@@ -448,6 +448,13 @@ executes tools, manages its task list, and inspects workspace repositories.
   blank "Model error" card. An account spend cap (such as Anthropic's monthly
   spend limit) is not waited out: the turn fails at once and says to raise
   the limit or switch model `[v3.30.0]`.
+  Since `[v3.67.0]` that holds only when no other account will reset: when
+  the last account a turn tries is at its spend cap and another is just at
+  its usage limit, the turn waits for that reset like any quota wait instead
+  of stopping. A 429 that says to retry in exactly 60 s is waited out instead
+  of ending the turn, and "usage credits are required for this model" moves
+  to another account or fails at once with "needs usage credits on this
+  account".
   Since `[v3.54.0]` a provider that still fails after its retries ends in a
   "*model* is unavailable" card that says how often it failed and that your
   messages and changed files are kept, with the same Retry, Switch model and

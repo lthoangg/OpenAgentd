@@ -16,6 +16,10 @@ server).
 - The end report in the transcript: the command, `exit N` coloured by
   outcome (or `stopped`, `timed out`), how long it ran, and the end of its
   output.
+- A check-in on a waited command that still runs (every 30 minutes; 15 s on
+  the drive server through `OPENAGENTD_COMMAND_CHECK_IN_SECONDS`): the same
+  card marked `still running`, with the output so far. It starts a turn; the
+  command is never ended for running long. Journey: `command-check-in`.
 - A waited command's report starts a turn by itself. A server's end, or one
   the user stopped while the session is idle, adds the report without a turn.
 
@@ -45,6 +49,8 @@ server).
 
 - The waited command sleeps 8 s so the list can be opened while it runs; a
   slow machine that takes longer than that to open the list fails the step.
+  It must stay under the drive server's 15 s check-in, or a check-in turn
+  changes the request count.
 - Escape closes the popover and the sheet alike.
 - An instance with no sessions starts in Simple detail, and one with
   sessions in Full, so the first width of a fresh sandbox (the phone) sees a

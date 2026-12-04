@@ -9,7 +9,7 @@
 
 use crate::delegation::report::deliver_agent_message;
 use appv3_db::{self as db, DbPool};
-use appv3_tools::jobs::{self, End, Ended, Event, Job};
+use appv3_tools::jobs::{self, End, Ended, Event, Job, Progress};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 pub const SENDER: &str = "shell";
 /// `extra` key of an end report: the command and how it ended.
 pub const EXIT_KEY: &str = "command_exit";
+/// `extra` key of a check-in: a command the session waits for still runs.
+pub const RUNNING_KEY: &str = "command_running";
 /// `extra` key of the note a restart leaves: the numbers it cut off.
 pub const CUT_OFF_KEY: &str = "commands_cut_off";
 const COMMAND_CHARS: usize = 300;
@@ -41,6 +43,16 @@ fn on_event(event: Event) {
         Event::Started(job) => {
             sync_session(&job.session_id);
             publish_status(&job.session_id, false)
+        }
+        Event::StillRunning(progress) => {
+            // Only a lead waits for a command; it decides what to do with one that runs long.
+            let Some(pool) = crate::manager::try_pool().filter(|_| progress.job.reports && progress.job.wait) else { return };
+            tokio::spawn(async move {
+                let content = crate::tool_mask::masked(still_running_text(&progress));
+                if let Err(e) = deliver_agent_message(&progress.job.session_id, &content, still_running_extra(&progress), &pool).await {
+                    tracing::warn!("background_command_check_in_failed session_id={} number={} error={}", progress.job.session_id, progress.job.number, e);
+                }
+            });
         }
         Event::Ended(ended) => {
             sync_session(&ended.job.session_id);
@@ -214,11 +226,56 @@ pub fn report_text(e: &Ended) -> String {
 }
 
 fn shown_lines(e: &Ended) -> usize {
-    if e.tail.is_empty() {
+    tail_lines(&e.tail)
+}
+
+fn tail_lines(tail: &str) -> usize {
+    if tail.is_empty() {
         0
     } else {
-        e.tail.split('\n').count()
+        tail.split('\n').count()
     }
+}
+
+/// What the model reads when a command it waits for still runs at a
+/// check-in. Laid out as an end report (a head line, the command, a
+/// caption, the output) so clients draw both the same way.
+pub fn still_running_text(p: &Progress) -> String {
+    let n = p.job.number;
+    let ran = crate::retry::format_duration(p.ran.as_secs_f64());
+    let every = crate::retry::format_duration(jobs::check_in_every().as_secs_f64());
+    let head = format!(
+        "[Background command {n} is still running after {ran}, with no result yet. It keeps running: you hear again when it exits, or in {every}. If it is stuck or no longer needed, end it: {}]",
+        jobs::end_command(&p.job)
+    );
+    let log = p.job.log_path.display();
+    let quoted = tail_lines(&p.tail);
+    let output = if p.lines == 0 {
+        "No output yet.".to_string()
+    } else if quoted >= p.lines {
+        format!("Output so far ({} {}, also in {log}):\n{}", p.lines, if p.lines == 1 { "line" } else { "lines" }, p.tail)
+    } else {
+        format!("Last {quoted} of {} lines so far (full output: {log}):\n{}", appv3_core::pystr::thousands(p.lines), p.tail)
+    };
+    format!("{head}\n{}\n{output}", shown(&p.job.command))
+}
+
+fn still_running_extra(p: &Progress) -> Map<String, Value> {
+    let mut extra = Map::new();
+    extra.insert("from_agent".into(), json!(SENDER));
+    extra.insert(
+        RUNNING_KEY.into(),
+        json!({
+            "number": p.job.number,
+            "command": shown(&p.job.command),
+            "description": shown(&p.job.description),
+            "ran_seconds": p.ran.as_secs(),
+            "lines": p.lines,
+            "shown_lines": tail_lines(&p.tail),
+            "log_path": p.job.log_path.display().to_string(),
+        }),
+    );
+    extra
 }
 
 fn report_extra(e: &Ended) -> Map<String, Value> {
@@ -345,6 +402,30 @@ mod tests {
         assert!(report_text(&ended(End::Exited, Some(0), "", 0)).ends_with("\nNo output."));
         assert!(report_text(&ended(End::TimedOut, None, "", 0)).starts_with("[Background command 3 timed out: it was ended after 6m 12s, the limit"));
         assert!(report_text(&ended(End::StoppedByUser, None, "", 0)).starts_with("[Background command 3 was stopped by the user after 6m 12s]"));
+    }
+
+    #[test]
+    fn a_check_in_says_the_command_still_runs_how_to_end_it_and_its_output_so_far() {
+        let job = ended(End::Exited, None, "", 0).job;
+        let progress = |tail: &str, lines| Progress { job: job.clone(), ran: Duration::from_secs(1_800), tail: tail.into(), lines };
+        let text = still_running_text(&progress("step 9\nstep 10", 1_203));
+        assert_eq!(
+            text,
+            format!(
+                "[Background command 3 is still running after 30m, with no result yet. It keeps running: you hear again when it exits, or in 30m. If it is stuck or no longer needed, end it: {}]\nmake verify-v3 --all\nLast 2 of 1,203 lines so far (full output: /a/commands/3.log):\nstep 9\nstep 10",
+                jobs::end_command(&job)
+            )
+        );
+        assert!(still_running_text(&progress("", 0)).ends_with("\nNo output yet."));
+        assert!(still_running_text(&progress("only", 1)).ends_with("\nOutput so far (1 line, also in /a/commands/3.log):\nonly"));
+        let extra = still_running_extra(&progress("a\nb", 9));
+        assert_eq!(extra["from_agent"], json!("shell"));
+        assert!(extra.get(EXIT_KEY).is_none(), "a check-in is not an end report");
+        let running = &extra[RUNNING_KEY];
+        assert_eq!(
+            (running["number"].as_u64(), running["ran_seconds"].as_u64(), running["lines"].as_u64(), running["shown_lines"].as_u64(), running["command"].as_str()),
+            (Some(3), Some(1_800), Some(9), Some(2), Some("make verify-v3 --all"))
+        );
     }
 
     #[test]

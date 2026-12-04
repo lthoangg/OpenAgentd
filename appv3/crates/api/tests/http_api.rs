@@ -1873,7 +1873,7 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     let start = |command: &'static str, description: &'static str, wait: bool| {
         let mut cmd = tokio::process::Command::new("sh"); // posix-only: this flow is unix-only
         cmd.args(["-c", command]).stdin(std::process::Stdio::null()).process_group(0);
-        jobs::start(cmd, jobs::Start { session_id: &sid, dir: dir.clone(), command, description, wait, reports: true, limit: None }).unwrap()
+        jobs::start(cmd, jobs::Start { session_id: &sid, dir: dir.clone(), command, description, wait, reports: true, check_in: None }).unwrap()
     };
     let server = start("sleep 600", "", false);
     let build = start("sleep 601", "run the build", true);

@@ -4,7 +4,9 @@
  * over a card), and reads as a terminal does: the command (or what the
  * agent called it), its exit code coloured by outcome, how long it ran,
  * then the end of its output in mono. The row's own text is written for the
- * agent; this draws the same facts from `extra.command_exit`.
+ * agent; this draws the same facts from `extra.command_exit`. A check-in on
+ * a command that still runs (`extra.command_running`) draws the same card,
+ * marked as still running, with its output so far.
  */
 import { Check, Copy, SquareTerminal } from 'lucide-react'
 
@@ -54,12 +56,12 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
               <LinkifiedText text={output} />
             </pre>
           ) : (
-            <span className="text-xs text-(--color-text-muted)">No output</span>
+            <span className="text-xs text-(--color-text-muted)">{exit.end === 'running' ? 'No output yet' : 'No output'}</span>
           )}
         </div>
         {cut && (
           <span className="px-0.5 text-meta text-(--color-text-muted)">
-            Last {exit.shownLines} of {exit.lines.toLocaleString('en-US')} lines
+            Last {exit.shownLines} of {exit.lines.toLocaleString('en-US')} lines{exit.end === 'running' ? ' so far' : ''}
           </span>
         )}
       </div>

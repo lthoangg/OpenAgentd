@@ -96,7 +96,7 @@
         "type": "function",
         "function": {
           "name": "schedule",
-          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead; schedule waits only past 2 hours. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
+          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -388,7 +388,7 @@
               },
               "wait": {
                 "default": false,
-                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
+                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; a still-running message comes every 30 minutes. false for a server or watcher that keeps running.",
                 "type": "boolean"
               },
               "secrets": {
@@ -1034,7 +1034,7 @@
         "type": "function",
         "function": {
           "name": "schedule",
-          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead; schedule waits only past 2 hours. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
+          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1326,7 +1326,7 @@
               },
               "wait": {
                 "default": false,
-                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
+                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; a still-running message comes every 30 minutes. false for a server or watcher that keeps running.",
                 "type": "boolean"
               },
               "secrets": {
@@ -1972,7 +1972,7 @@
         "type": "function",
         "function": {
           "name": "schedule",
-          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead; schedule waits only past 2 hours. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
+          "description": "Schedule your own prompt for a clock time or recurring work (daily: cron, no session_id). To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true instead. A loop in this chat: session_id='current' and max_runs; it first runs after your turn, and a run is skipped while its session is busy. Use update to change a task in place.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -2164,7 +2164,7 @@
               },
               "wait": {
                 "default": false,
-                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; it is ended after 2 hours. false for a server or watcher that keeps running.",
+                "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; a still-running message comes every 30 minutes. false for a server or watcher that keeps running.",
                 "type": "boolean"
               },
               "secrets": {

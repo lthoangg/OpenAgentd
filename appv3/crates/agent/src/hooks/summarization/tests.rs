@@ -266,7 +266,7 @@ async fn compaction_lists_the_background_commands_still_running_after_the_summar
     let dir = tempfile::tempdir().unwrap();
     let mut cmd = tokio::process::Command::new("sleep");
     cmd.arg("30").stdin(std::process::Stdio::null()).process_group(0);
-    let spec = jobs::Start { session_id: "s-compact", dir: dir.path().join(jobs::DIR), command: "make dev", description: "", wait: false, reports: true, limit: None };
+    let spec = jobs::Start { session_id: "s-compact", dir: dir.path().join(jobs::DIR), command: "make dev", description: "", wait: false, reports: true, check_in: None };
     let job = jobs::start(cmd, spec).unwrap();
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
     let hook = hook_with(provider, 0);

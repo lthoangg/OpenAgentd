@@ -185,7 +185,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   From `[v3.63.0]` it counts the background commands the session waits for too
   ("Waiting for 2 sessions and 1 command"), and reads "1 command running" when
   only a server is left. Each command in the list has **Stop**.
-- **Background commands report back** `[v3.63.0]` — a `shell` command the agent
+- **Background commands report back** `[v3.63.0, updated v3.67.0]` — a `shell` command the agent
   starts in the background gets a number and a log of its output under the
   session's data (the newest 10 MB is kept). When it exits, the agent gets a
   message with its exit code, how long it ran and its last 40 lines, so it no
@@ -199,7 +199,11 @@ executes tools, manages its task list, and inspects workspace repositories.
     `wait`. The session then counts as working until it ends: an idle session
     starts its next turn on the result, a goal holds its next turn, the sidebar
     keeps the session on its active list, and "Done" is not sent before it. A
-    waited command still running after 2 hours is ended and reported as timed out.
+    waited command is never ended for running long: every 30 minutes it still
+    runs, the agent gets a message saying so with its output so far and how to
+    end it, which starts a turn on an idle session, so the agent decides whether
+    to keep waiting or end a stuck command. The transcript shows that message as
+    the command marked "still running".
   - A command without `wait` (a dev server) never starts a turn. If it exits
     while the agent works, the agent reads that before its next step; otherwise
     at the start of its next turn.

@@ -1,8 +1,8 @@
 //! Background `shell` commands. Each gets a number, a log file and a record
 //! file in its session's `commands/` folder, and stays in the session's
 //! list until it ends. The agent crate installs a handler
-//! ([`set_event_handler`]) that turns a start or an end into an event and,
-//! for a lead's command, a message to the session.
+//! ([`set_event_handler`]) that turns a start, a check-in or an end into an
+//! event and, for a lead's command, a message to the session.
 
 mod state;
 
@@ -24,8 +24,16 @@ pub const DIR: &str = "commands";
 /// Turn metadata: `true` in a turn whose session is told when its commands
 /// end (a lead's). A subagent's turn end is its report, so it is not told.
 pub const REPORTS_META: &str = "command_reports";
-/// How long a command the session waits for may run before it is ended.
-pub const WAIT_LIMIT: Duration = Duration::from_secs(2 * 60 * 60);
+/// How often the session hears that a command it waits for still runs. The
+/// command is never ended for running long: the agent decides what to do.
+/// Often enough that a stuck command does not hold the session for long.
+pub const CHECK_IN_EVERY: Duration = Duration::from_secs(30 * 60);
+
+/// [`CHECK_IN_EVERY`], or `OPENAGENTD_COMMAND_CHECK_IN_SECONDS` when that
+/// is a whole number above 0 (a test instance sees a check-in in seconds).
+pub fn check_in_every() -> Duration {
+    std::env::var("OPENAGENTD_COMMAND_CHECK_IN_SECONDS").ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|s| *s > 0).map_or(CHECK_IN_EVERY, Duration::from_secs)
+}
 /// The log keeps at least this much of the newest output.
 const LOG_KEEP_BYTES: u64 = 10 * 1024 * 1024;
 const TAIL_BYTES: usize = 64 * 1024;
@@ -59,7 +67,8 @@ pub struct Job {
 pub enum End {
     /// It ended by itself.
     Exited,
-    /// It ran into its limit ([`WAIT_LIMIT`]) and was ended.
+    /// It ran into the 2-hour limit an earlier version had and was ended.
+    /// Nothing ends a command this way any more; old records still read it.
     TimedOut,
     /// The user stopped this command from the session's list.
     StoppedByUser,
@@ -115,9 +124,23 @@ impl Ended {
     }
 }
 
+/// A command the session waits for that still runs, at a check-in
+/// ([`CHECK_IN_EVERY`]), with its output so far.
+#[derive(Clone, Debug)]
+pub struct Progress {
+    pub job: Job,
+    pub ran: Duration,
+    /// The last [`TAIL_LINES`] lines of output so far, ANSI codes removed.
+    pub tail: String,
+    /// Lines of output so far.
+    pub lines: usize,
+}
+
 #[derive(Clone, Debug)]
 pub enum Event {
     Started(Job),
+    /// It still runs: see [`Progress`].
+    StillRunning(Arc<Progress>),
     Ended(Arc<Ended>),
 }
 
@@ -203,13 +226,14 @@ pub struct Start<'a> {
     pub description: &'a str,
     pub wait: bool,
     pub reports: bool,
-    /// End it after this long ([`WAIT_LIMIT`] for a waited command).
-    pub limit: Option<Duration>,
+    /// Send [`Event::StillRunning`] this often while it runs
+    /// ([`CHECK_IN_EVERY`] for a waited command).
+    pub check_in: Option<Duration>,
 }
 
 /// Start `cmd` (program, arguments, directory and environment already set)
 /// as a background command: its output goes to a log, and it is ended with
-/// its process group when it is stopped or runs into its limit.
+/// its process group when it is stopped.
 pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Result<Job> {
     std::fs::create_dir_all(&spec.dir)?;
     let (reader, writer) = os_pipe::pipe()?;
@@ -252,7 +276,7 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
     tracing::info!("shell_background_started session_id={} number={} pid={} wait={} command={}", job.session_id, number, job.pid, job.wait, crate::shell::clip(&job.command));
     let log = Arc::new(Mutex::new(log));
     let reading = tokio::spawn(read_output(output, log.clone()));
-    tokio::spawn(supervise(Supervised { child, job: job.clone(), stop: stop_rx, limit: spec.limit, reading, log, done: done_tx, record }));
+    tokio::spawn(supervise(Supervised { child, job: job.clone(), stop: stop_rx, check_in: spec.check_in, reading, log, done: done_tx, record }));
     emit(Event::Started(job.clone()));
     Ok(job)
 }
@@ -260,14 +284,24 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
 /// What the model reads when its background call returns.
 pub fn started_text(job: &Job) -> String {
     let report = match (job.reports, job.wait) {
-        (true, true) => "Its result arrives as a message when it exits, so do not poll for it: go on with other work or end your turn. It is ended after 2 hours.",
+        (true, true) => {
+            "Its result arrives as a message when it exits, so do not poll for it: go on with other work or end your turn. While it runs, a message every 30 minutes says it still does."
+        }
         (true, false) => {
             "It keeps running after your turn. If it exits, a message says so: at once while you are working, otherwise when your next turn starts. Read the log to check on it."
         }
         (false, _) => "No message arrives when it exits; read the log to check on it.",
     };
-    let end = if cfg!(windows) { format!("taskkill /PID {} /T /F", job.pid) } else { format!("kill -- -{}", job.pid) };
-    format!("[Started in the background: command {}]\nOutput: {}\n{report} To end it early: {end}", job.number, job.log_path.display())
+    format!("[Started in the background: command {}]\nOutput: {}\n{report} To end it early: {}", job.number, job.log_path.display(), end_command(job))
+}
+
+/// The command that ends `job` with everything it started.
+pub fn end_command(job: &Job) -> String {
+    if cfg!(windows) {
+        format!("taskkill /PID {} /T /F", job.pid)
+    } else {
+        format!("kill -- -{}", job.pid)
+    }
 }
 
 /// The read end of the command's output. On Unix it is read without a
@@ -297,7 +331,7 @@ struct Supervised {
     child: tokio::process::Child,
     job: Job,
     stop: mpsc::UnboundedReceiver<End>,
-    limit: Option<Duration>,
+    check_in: Option<Duration>,
     reading: tokio::task::JoinHandle<()>,
     log: Arc<Mutex<Log>>,
     done: watch::Sender<Option<Arc<Ended>>>,
@@ -307,18 +341,32 @@ struct Supervised {
 /// Owns the child until it ends. Only this task signals it, and only before
 /// it is reaped, so a signal never reaches a process that reused its pid.
 async fn supervise(s: Supervised) {
-    let Supervised { mut child, job, mut stop, limit, mut reading, log, done, record } = s;
+    let Supervised { mut child, job, mut stop, check_in, mut reading, log, done, record } = s;
     let started = Instant::now();
-    let over_limit = async {
-        match limit {
-            Some(d) => tokio::time::sleep(d).await,
-            None => std::future::pending().await,
+    let mut ticks = check_in.map(|every| tokio::time::interval_at(tokio::time::Instant::now() + every, every));
+    let (status, end) = loop {
+        let tick = async {
+            match ticks.as_mut() {
+                Some(t) => {
+                    t.tick().await;
+                }
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            // An exit or a stop that is ready wins over a check-in.
+            biased;
+            st = child.wait() => break (st.ok(), End::Exited),
+            Some(end) = stop.recv() => break (terminate(job.pid, &mut child).await, end),
+            _ = tick => {
+                let (tail, lines) = {
+                    let l = log.lock().unwrap();
+                    (l.tail_text(), l.lines())
+                };
+                tracing::info!("shell_background_check_in session_id={} number={} ran_s={} lines={}", job.session_id, job.number, started.elapsed().as_secs(), lines);
+                emit(Event::StillRunning(Arc::new(Progress { job: job.clone(), ran: started.elapsed(), tail, lines })));
+            }
         }
-    };
-    let (status, end) = tokio::select! {
-        st = child.wait() => (st.ok(), End::Exited),
-        Some(end) = stop.recv() => (terminate(job.pid, &mut child).await, end),
-        _ = over_limit => (terminate(job.pid, &mut child).await, End::TimedOut),
     };
     if tokio::time::timeout(READER_GRACE, &mut reading).await.is_err() {
         reading.abort();
@@ -625,7 +673,7 @@ mod tests {
     }
 
     fn spec<'a>(session_id: &'a str, dir: &Path, command: &'a str) -> Start<'a> {
-        Start { session_id, dir: dir.join(DIR), command, description: "", wait: false, reports: true, limit: None }
+        Start { session_id, dir: dir.join(DIR), command, description: "", wait: false, reports: true, check_in: None }
     }
 
     async fn ended(job: &Job) -> Arc<Ended> {
@@ -762,13 +810,27 @@ mod tests {
         }
     }
 
+    /// A waited command that runs long is never ended for it: the session
+    /// hears that it still runs, with its output so far, until it exits.
     #[tokio::test]
-    async fn a_command_over_its_limit_is_ended_as_timed_out() {
+    async fn a_waited_command_checks_in_while_it_runs_and_is_never_ended_for_it() {
+        static SEEN: Mutex<Vec<(u64, usize, String)>> = Mutex::new(Vec::new());
+        set_event_handler(|event| {
+            if let Event::StillRunning(p) = event {
+                if p.job.session_id == "s-check-in" {
+                    SEEN.lock().unwrap().push((p.job.number, p.lines, p.tail.clone()));
+                }
+            }
+        });
         let d = tempfile::tempdir().unwrap();
-        let job = start(sh("echo started; sleep 60"), Start { wait: true, limit: Some(Duration::from_millis(300)), ..spec("s-limit", d.path(), "sleep 60") }).unwrap();
+        let script = "echo started; sleep 1.2; echo done";
+        let job = start(sh(script), Start { wait: true, check_in: Some(Duration::from_millis(250)), ..spec("s-check-in", d.path(), script) }).unwrap();
         let e = ended(&job).await;
-        assert_eq!((e.end, e.tail.as_str()), (End::TimedOut, "started"));
-        assert!(!has_waited("s-limit"));
+        assert_eq!((e.end, e.code, e.tail.as_str()), (End::Exited, Some(0), "started\ndone"), "the command ran to its end");
+        let seen = SEEN.lock().unwrap().clone();
+        assert!(seen.len() >= 2, "{seen:?}");
+        assert!(seen.iter().all(|s| *s == (job.number, 1, "started".to_string())), "{seen:?}");
+        assert!(!has_waited("s-check-in"));
     }
 
     #[tokio::test]
@@ -859,6 +921,7 @@ mod tests {
         let waited = started_text(&job(true, true));
         assert!(waited.starts_with("[Started in the background: command 3]\nOutput: /a/commands/3.log\n"), "{waited}");
         assert!(waited.contains("arrives as a message when it exits") && waited.ends_with("To end it early: kill -- -48211"), "{waited}");
+        assert!(waited.contains("a message every 30 minutes says it still does") && !waited.contains("ended after"), "{waited}");
         assert!(started_text(&job(false, true)).contains("If it exits, a message says so"));
         assert!(started_text(&job(true, false)).contains("No message arrives"));
     }

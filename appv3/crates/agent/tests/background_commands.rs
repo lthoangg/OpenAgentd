@@ -184,6 +184,49 @@ async fn a_command_not_waited_for_never_starts_a_turn_and_is_read_by_the_next() 
     assert!(sent[exit..].contains("is it still up?"), "{sent}");
 }
 
+/// A waited command that runs long is never ended for it: each check-in
+/// starts a turn that says it still runs, and the agent decides. Here it
+/// waits once, then ends the command with what the check-in told it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_long_waited_command_checks_in_and_the_lead_decides_to_end_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let never = tmp.path().join("never");
+    let l = lead(tmp.path(), vec![]).await;
+    // The shell tool starts a waited command checking in every 30 minutes;
+    // the same start here checks in every second.
+    let script = format!("echo building; {}", common::wait_for_file(&never, "built"));
+    let mut cmd = tokio::process::Command::new("sh"); // posix-only: this test is unix-only
+    cmd.args(["-c", &script]).stdin(std::process::Stdio::null()).process_group(0);
+    let dir = appv3_core::settings::settings().data_dir.join("sessions").join(&l.sid).join(jobs::DIR);
+    let spec = jobs::Start { session_id: &l.sid, dir, command: "make build", description: "", wait: true, reports: true, check_in: Some(Duration::from_secs(1)) };
+    let job = jobs::start(cmd, spec).unwrap();
+    l.script(MockProvider::text("Still building; I will keep waiting."));
+    l.script(MockProvider::tool_call("k1", "shell", &json!({"command": jobs::end_command(&job)}).to_string()));
+    l.script(MockProvider::text("I ended the stuck build."));
+    l.script(MockProvider::text("It is gone."));
+
+    // The first check-in starts a turn on the idle lead; the command runs on.
+    wait_until("the lead to read the first check-in", || l.read("[Background command 1 is still running after")).await;
+    l.turn_ends().await;
+    let check_in = l.sent(0).into_iter().find(|m| m.contains("is still running after")).unwrap();
+    assert!(check_in.contains("make build") && check_in.contains("building") && check_in.contains(&jobs::end_command(&job)), "{check_in}");
+    assert_eq!(background_commands::running(&l.sid).len(), 1, "a check-in ended the command");
+    assert!(jobs::has_waited(&l.sid) && delegation::has_pending_work(&l.pool, &l.sid).await, "the lead no longer waits for it");
+    let rows = appv3_db::llm_window_rows(&l.pool, &l.sid, false).await.unwrap();
+    let row = rows.iter().find(|r| r.extra_json().is_some_and(|e| e.get(background_commands::RUNNING_KEY).is_some())).expect("the check-in's row");
+    let running = &row.extra_json().unwrap()[background_commands::RUNNING_KEY];
+    assert_eq!((running["number"].as_u64(), running["lines"].as_u64()), (Some(1), Some(1)), "{running}");
+
+    // The next check-in: the lead ends the command, and hears how it ended.
+    wait_until("the lead to read that the command ended", || l.read("[Background command 1 failed")).await;
+    l.turn_ends().await;
+    wait_until("the command to leave the list", || background_commands::running(&l.sid).is_empty()).await;
+    assert!(!jobs::has_waited(&l.sid));
+    let record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(job.log_path.with_extension("json")).unwrap()).unwrap();
+    assert_eq!(record["end"].as_str(), Some("exited"), "the command was ended by the agent's kill, not by a limit");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_command_that_ends_while_the_lead_works_is_read_in_the_same_turn() {
     let tmp = tempfile::tempdir().unwrap();

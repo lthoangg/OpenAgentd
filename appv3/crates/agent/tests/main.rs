@@ -75,6 +75,7 @@ mod turn_snapshot;
 mod turn_thinking_level;
 mod workspace_delivery;
 mod workspace_messages;
+mod workspace_note;
 mod workspace_relocate;
 mod workspace_reply_waits;
 mod workspace_worktrees;

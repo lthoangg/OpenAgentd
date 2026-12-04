@@ -74,7 +74,7 @@ async fn turns_record_the_thinking_level_they_ran_with() {
     let model_deltas =
         turn(&session, UserMessage { model: Some("mock:other".into()), model_provided: true, thinking_level: None, thinking_level_provided: true, ..msg("three") }).await;
 
-    let rows = appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap();
+    let rows = crate::common::without_workspace_notes(appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap());
     let levels: Vec<Option<String>> =
         rows.iter().filter(|r| r.role == "assistant").map(|r| r.extra_json().unwrap().get("thinking_level").and_then(|v| v.as_str()).map(String::from)).collect();
     assert_eq!(levels, vec![Some("high".into()), Some("low".into()), None]);

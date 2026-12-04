@@ -142,6 +142,12 @@ def test_a_fork_answers_its_task_not_the_copied_directive(protocol: str) -> None
     assert stub.plan(protocol, body) == ("text", f"Stub reply ({protocol}): Explore it")
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_workspace_note_merged_into_a_prompt_is_not_echoed(protocol: str) -> None:
+    prompt = "<workspace>\nYour workspace root is `/repo`.\n</workspace>\n\nHello there"
+    assert stub.plan(protocol, user_turn(protocol, prompt)) == ("text", f"Stub reply ({protocol}): Hello there")
+
+
 TEAM_TOOL = {
     "chat": {"type": "function", "function": {"name": "team"}},
     "responses": {"type": "function", "name": "team"},

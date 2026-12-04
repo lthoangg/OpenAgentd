@@ -47,16 +47,20 @@ export default async function team({ page, expect, step, api, history, run, newS
     await send(`Worktree ${run} drive:team {"worktree": "team-${run}", "fork": true, "message": "Fix it on a branch ${run}"}`)
     await until("the worktree session's reply", async () => (await reports(lead)) >= 3)
     await idle(lead)
-    // Cross-check: a fork on another checkout keeps its sender's system
-    // prompt and starts with a hidden note naming its own workspace, which
-    // the model reads and the transcript does not show.
+    // Cross-check: no system prompt names a workspace. The fork reads its
+    // lead's `<workspace>` note in the copied conversation, then a hidden
+    // note saying it now works on another checkout; the transcript shows
+    // neither.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
     const copy = team.find((m) => m.handle === "agent#2")
     const shown = JSON.stringify((await history(copy.session_id)).messages)
     expect(shown).toContain(`Fix it on a branch ${run}`)
-    expect(shown).not.toContain("[Your workspace is now")
-    const sent = modelRequests().map((r) => JSON.stringify(r.request))
-    expect(sent.some((r) => r.includes("[Your workspace is now") && r.includes(`team-${run}`) && r.includes(`Fix it on a branch ${run}`))).toBe(true)
+    expect(shown).not.toContain("<workspace>")
+    const requests = modelRequests().map((r) => r.request).filter((r) => JSON.stringify(r).includes(`Fix it on a branch ${run}`))
+    const forkSent = requests.map((r) => JSON.stringify(r)).find((r) => r.includes("another checkout (git worktree)") && r.includes(`team-${run}`))
+    expect(forkSent).toBeTruthy()
+    expect(forkSent).not.toContain("still name")
+    for (const r of requests) expect(JSON.stringify(r.messages?.[0] ?? r.system ?? "")).not.toContain("/code/demo")
   })
 
   await step("an agent's reply waits for the command it waits for", async () => {

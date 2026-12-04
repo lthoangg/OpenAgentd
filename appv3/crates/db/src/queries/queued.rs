@@ -171,12 +171,18 @@ pub(crate) fn may_cancel(row: &SessionMessage) -> bool {
 }
 
 /// The undo is materialised: every row at or after the boundary that is not
-/// queued becomes `reverted` (queued rows survive). Returns how many moved.
+/// queued becomes `reverted` (queued rows survive, and so do `<workspace>`
+/// notes: an undo takes back what was said, not a move to another
+/// workspace; see [`crate::WORKSPACE_NOTE_KEY`]). Returns how many moved.
 pub(crate) async fn revert_tail(conn: &mut SqliteConnection, session_id: &str, seq: i64, id: &str) -> Result<u64> {
     let to = QueuedMachine::step(&QueuedState::Chat, &QueuedEvent::Revert).and_then(|s| s.kind()).expect("a chat row can be reverted");
     // The rows the table lets `Revert` move: every kind but the queue's and
     // `reverted` itself (so a note or summary goes with the chat rows).
-    let sql = format!("UPDATE session_messages SET kind = ? WHERE session_id = ? AND (seq, id) >= (?, ?) AND kind NOT IN {QUEUED_KINDS_SQL} AND kind != 'reverted'");
+    let sql = format!(
+        "UPDATE session_messages SET kind = ? WHERE session_id = ? AND (seq, id) >= (?, ?) AND kind NOT IN {QUEUED_KINDS_SQL} AND kind != 'reverted' \
+         AND (kind != 'note' OR json_extract(extra, '$.{}') IS NULL)",
+        crate::WORKSPACE_NOTE_KEY
+    );
     Ok(sqlx::query(sqlx::AssertSqlSafe(&*sql)).bind(to).bind(db_id(session_id)).bind(seq).bind(id).execute(&mut *conn).await?.rows_affected())
 }
 

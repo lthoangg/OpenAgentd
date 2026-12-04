@@ -109,7 +109,7 @@ async fn undo_and_redo_restore_the_boundaries_around_a_turns_edits() {
 
     // Undo and redo with files: the workspace follows the boundary.
     let f = Fixture::new(root.path(), "files", 1).await;
-    let rows = appv3_db::llm_window_rows(&f.pool, &f.sid, false).await.unwrap();
+    let rows = crate::common::without_workspace_notes(appv3_db::llm_window_rows(&f.pool, &f.sid, false).await.unwrap());
     assert!(rows[0].snapshot().is_some(), "the prompt owns its pre-edit snapshot");
     f.undo(false).await;
     assert_eq!(f.read(), "turn 0\n");

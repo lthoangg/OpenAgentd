@@ -11,7 +11,6 @@ use questions::Suspension;
 
 use self::control::{Control, ControlState, SessionStatus, Stop, Transition};
 pub use self::origin::{TurnOptions, TurnOrigin};
-use self::provider::TurnSettings;
 use crate::agent::Agent;
 use crate::events::{self, Envelope};
 use crate::hooks::HookRef;
@@ -713,33 +712,7 @@ impl AgentSession {
         // is saved and the turn starts, so no edit can land before the snapshot.
         let ws = self.workspace();
         let ws_dir = session_workspace_dir(&sid, Some(&ws));
-        let prepare = async {
-            crate::history::heal_orphaned_tool_calls(&self.pool, &sid).await?;
-            // A switch queued while the last turn was paused on a question
-            // (the review this message just superseded) applies to this turn,
-            // not after it. This call owns the session, so no other turn is
-            // winding down to apply its own.
-            self.apply_pending_interaction_mode().await;
-            let mut runtime = (m.model.clone().filter(|_| m.model_provided), m.thinking_level.clone().filter(|_| m.thinking_level_provided));
-            if let Some(row) = db::get_session(&self.pool, &sid).await? {
-                let mode = interaction_mode::follow_lead(&self.pool, &sid, &row).await?;
-                if mode == "plan" {
-                    interaction_mode::ensure_prompt(&self.pool, &sid, mode).await?;
-                }
-                let mut upd = db::SessionUpdate { workspace: Some(ws.clone()), ..Default::default() };
-                if m.model_provided {
-                    upd.model = Some(m.model.clone());
-                }
-                if m.thinking_level_provided {
-                    upd.thinking_level = Some(m.thinking_level.clone());
-                }
-                let row = db::update_session(&self.pool, &sid, upd).await?.unwrap_or(row);
-                runtime = (row.model, row.thinking_level);
-            }
-            db::cleanup_reverted_tail(&self.pool, &sid).await?;
-            Ok::<_, SessionError>(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
-        };
-        let (snapshot, prepared) = tokio::join!(crate::snapshot::track(&sid, &ws_dir), prepare);
+        let (snapshot, prepared) = tokio::join!(crate::snapshot::track(&sid, &ws_dir), self.prepare_user_turn(&sid, &ws, &m));
         let settings = prepared?;
 
         let mut extra = m.extra.clone().unwrap_or_default();

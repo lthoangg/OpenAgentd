@@ -8,6 +8,8 @@ use appv3_db::{self as db, DbPool, SessionMessage};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
+use crate::workspace_note::{self, AnnounceEvent};
+
 /// Most characters of a delegated session's answer its sender receives.
 pub const MAX_REPORT_CHARS: usize = crate::workspace_messages::MAX_REPLY_CHARS;
 
@@ -43,21 +45,14 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, task: 
         let copies = fork_rows(rows, &db::codec::api_uuid(sender));
         db::insert_message_copies(pool, &sid, &copies).await?;
         tracing::info!("delegation_forked session_id={} from={} rows={}", sid, sender, copies.len());
+        // The copied conversation holds its sender's `<workspace>` notes.
+        if let Some(path) = sender_row.as_ref().and_then(|r| r.announced_workspace.clone()) {
+            workspace_note::transition(pool, &sid, AnnounceEvent::Inherit { path }).await?;
+        }
     }
-    // A copy on another checkout of its sender's repository keeps its
-    // sender's prompt (and so its prompt cache); this note, pinned so a
-    // compaction keeps it, says where it works instead.
-    let prompt_ws = match &sender_row {
-        Some(r) => prompt_workspace_of(pool, workspace, r).await,
-        None => workspace.to_string(),
-    };
-    if !crate::workspace_messages::same_path(&prompt_ws, workspace) {
-        let mut note = db::NewMessage::user(moved_note(&prompt_ws, workspace, fork));
-        note.extra = Some(serde_json::Map::from_iter([("hidden_from_user".into(), json!(true)), ("hidden_from_summary".into(), json!(true))]));
-        note.kind = Some(db::kind::NOTE.into());
-        note.pinned = Some(true);
-        db::save_message(pool, &sid, note).await?;
-    }
+    // Before the task: a new copy is told where it works first, and a fork
+    // on another folder that it moved there.
+    workspace_note::transition(pool, &sid, AnnounceEvent::sync(workspace)).await?;
     let link = super::link(pool, sender, &sid, reply).await?;
     let clean = task.split_whitespace().collect::<Vec<_>>().join(" ");
     let title = format!("{}: {}", link.handle, clean.chars().take(60).collect::<String>());
@@ -65,19 +60,11 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, task: 
     Ok((sid, link.handle))
 }
 
-/// The note a copy that works on another checkout than its prompt names
-/// starts with.
-pub fn moved_note(prompt_ws: &str, workspace: &str, fork: bool) -> String {
-    let above = if fork { " and the conversation above" } else { "" };
-    format!(
-        "[Your workspace is now {workspace}, another checkout (git worktree) of the same repository. Your system prompt{above} still name {prompt_ws}, but your tools run in {workspace}: read, edit and run commands there, and leave {prompt_ws} to the agents working in it.]"
-    )
-}
-
-/// The workspace whose instructions and path a session's system prompt
-/// shows. A delegated session on another checkout of the repository its
-/// sender works in shows its sender's (recursively), so a copy's prompt
-/// stays its sender's byte for byte; everywhere else, its own.
+/// The workspace whose `AGENTS.md` a session's system prompt shows (the
+/// path itself is a `<workspace>` note, `crate::workspace_note`). A
+/// delegated session on another checkout of the repository its sender
+/// works in shows its sender's (recursively), so a copy's prompt stays its
+/// sender's byte for byte; everywhere else, its own.
 pub async fn prompt_workspace(pool: &DbPool, row: &db::ChatSession) -> String {
     let Some(parent) = row.parent_session_id.as_deref() else { return row.workspace.clone() };
     match db::get_session(pool, parent).await.ok().flatten() {
@@ -91,20 +78,10 @@ async fn prompt_workspace_of(pool: &DbPool, workspace: &str, sender: &db::ChatSe
     if crate::workspace_messages::same_path(workspace, &sender.workspace) {
         return Box::pin(prompt_workspace(pool, sender)).await;
     }
-    if workspace.is_empty() || sender.workspace.is_empty() || repo_of(workspace).await != repo_of(&sender.workspace).await {
+    if workspace.is_empty() || sender.workspace.is_empty() || workspace_note::repo_of(workspace).await != workspace_note::repo_of(&sender.workspace).await {
         return workspace.to_string();
     }
     Box::pin(prompt_workspace(pool, sender)).await
-}
-
-/// The main checkout a repository's checkout belongs to (a folder that is
-/// no checkout's top is its own).
-async fn repo_of(path: &str) -> std::path::PathBuf {
-    use crate::worktrees::{canonical, placement, Placement};
-    match placement(std::path::Path::new(path)).await {
-        Placement::Worktree { source, .. } => canonical(std::path::Path::new(&source)),
-        Placement::Repo | Placement::Folder { .. } => canonical(std::path::Path::new(path)),
-    }
 }
 
 /// The rows a fork of `from` starts with, from `from`'s LLM window:

@@ -47,6 +47,7 @@ pub mod tools;
 pub mod util;
 pub mod workspace_groups;
 pub mod workspace_messages;
+pub mod workspace_note;
 pub mod worktrees;
 
 pub use agent::{Agent, RunOptions, RunOutcome};

@@ -5,9 +5,9 @@
 //! workspace that sent the request, every client).
 
 use super::control::{SessionStatus, Transition, TurnExit};
-use super::provider::{forget_provider_credentials, forget_retired_model, provider_error_to_agent};
+use super::provider::{forget_provider_credentials, forget_retired_model, provider_error_to_agent, TurnSettings};
 use super::questions::Suspension;
-use super::{agent_only_since, session_workspace_dir, AgentSession, RuntimeProvider, TurnOptions, TurnOrigin, TURN_FLOOR_META};
+use super::{agent_only_since, session_workspace_dir, AgentSession, RuntimeProvider, SessionError, TurnOptions, TurnOrigin, UserMessage, TURN_FLOOR_META};
 use crate::agent::RunOptions;
 use crate::broadcaster;
 use crate::checkpointer::Checkpointer;
@@ -34,6 +34,39 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 impl AgentSession {
+    /// The database steps before a user message is saved (they run beside
+    /// the workspace snapshot, see `start_user_turn`); returns the model and
+    /// level the turn runs with.
+    pub(super) async fn prepare_user_turn(&self, sid: &str, ws: &str, m: &UserMessage) -> Result<TurnSettings, SessionError> {
+        crate::history::heal_orphaned_tool_calls(&self.pool, sid).await?;
+        // A switch queued while the last turn was paused on a question
+        // (the review this message just superseded) applies to this turn,
+        // not after it. This call owns the session, so no other turn is
+        // winding down to apply its own.
+        self.apply_pending_interaction_mode().await;
+        let mut runtime = (m.model.clone().filter(|_| m.model_provided), m.thinking_level.clone().filter(|_| m.thinking_level_provided));
+        if let Some(row) = db::get_session(&self.pool, sid).await? {
+            let mode = interaction_mode::follow_lead(&self.pool, sid, &row).await?;
+            if mode == "plan" {
+                interaction_mode::ensure_prompt(&self.pool, sid, mode).await?;
+            }
+            let mut upd = db::SessionUpdate { workspace: Some(ws.to_string()), ..Default::default() };
+            if m.model_provided {
+                upd.model = Some(m.model.clone());
+            }
+            if m.thinking_level_provided {
+                upd.thinking_level = Some(m.thinking_level.clone());
+            }
+            let row = db::update_session(&self.pool, sid, upd).await?.unwrap_or(row);
+            runtime = (row.model, row.thinking_level);
+        }
+        db::cleanup_reverted_tail(&self.pool, sid).await?;
+        // Before the message, so a new session's first `<workspace>` note
+        // precedes what the user said.
+        crate::workspace_note::transition(&self.pool, sid, crate::workspace_note::AnnounceEvent::sync(ws)).await?;
+        Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
+    }
+
     pub(super) async fn run_turn(self: Arc<Self>, opts: TurnOptions) {
         let sid = self.session_id();
         // The session this turn marked in flight. The AgentSession can be
@@ -319,6 +352,9 @@ impl AgentSession {
         let mut credential = None;
         let mut prompt_workspace = workspace.clone();
         db::cleanup_reverted_tail(&self.pool, &sid).await.map_err(dberr)?;
+        // A turn no user message started (a delegated task, a scheduled
+        // run, a restart) is told its workspace here.
+        crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if self.parent_session_id.is_some() {
                 prompt_workspace = crate::delegation::engine::prompt_workspace(&self.pool, &row).await;
@@ -396,8 +432,9 @@ impl AgentSession {
         } else {
             hooks.push(Arc::new(crate::delegation::stall::StallHook::new(&sid, self.pool.clone())));
         }
-        // A copy on another checkout shows its sender's workspace here (see
-        // `delegation::engine::prompt_workspace`); its tools run in its own.
+        // A copy on another checkout reads its sender's `AGENTS.md` here (see
+        // `delegation::engine::prompt_workspace`); its `<workspace>` note
+        // names its own folder.
         hooks.push(Arc::new(WorkspaceInstructionsHook::new(Some(&prompt_workspace), agent_mode == "coding")));
         if let Some(g) = &goal {
             let counters = Arc::new(crate::goal::TurnCounters::default());

@@ -47,6 +47,9 @@ message:
 - any other user message: ``Stub reply (<protocol>): <the message>``, streamed
   word by word; the first 200 characters of the message, or as many as
   ``--reply-chars`` says (a benchmark streams a long answer)
+- a ``<workspace>…</workspace>`` note never counts: the backend sends the
+  session's workspace as a hidden note merged into the user message after
+  it, and the stub answers what the user wrote
 - a request without ``stream``: the title request's own ``<message>`` text,
   cut to 40 characters, so each session is titled after its first prompt;
   ``Drive session`` for any other such request
@@ -79,6 +82,9 @@ TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
 # sender's last prompt in one user message; the stub answers the task only,
 # so a copied `drive:team` does not start the fork's own agent.
 COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
+# The hidden note naming the session's workspace. It goes out merged into the
+# next user message, so the stub drops it and answers what the user wrote.
+WORKSPACE_NOTE = re.compile(r"<workspace>.*?</workspace>\s*", re.S)
 # How much of a user message a reply echoes (`--reply-chars`).
 REPLY_CHARS = 200
 # Each tool call gets its own id, so a session with several calls can read
@@ -128,6 +134,7 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
     headers = list(COPY_HEADER.finditer(user))
     if headers:
         user = user[headers[-1].end() :]
+    user = WORKSPACE_NOTE.sub("", user)
     directive = DIRECTIVE.search(user)
     if directive and directive.group(1) in offered:
         return directive.group(1), directive.group(2).strip()

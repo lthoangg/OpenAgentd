@@ -5,6 +5,27 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+/// Whether `row` is a `<workspace>` note (`appv3_agent::workspace_note`):
+/// the hidden row before a session's first prompt that names its folder.
+pub fn is_workspace_note(row: &appv3_db::SessionMessage) -> bool {
+    row.extra_json().is_some_and(|e| e.get(appv3_db::WORKSPACE_NOTE_KEY).is_some())
+}
+
+/// `rows` without their `<workspace>` notes, for tests about other rows.
+pub fn without_workspace_notes(mut rows: Vec<appv3_db::SessionMessage>) -> Vec<appv3_db::SessionMessage> {
+    rows.retain(|r| !is_workspace_note(r));
+    rows
+}
+
+/// A user message's text after a leading `<workspace>` note it was merged
+/// with (consecutive user messages go out as one).
+pub fn after_workspace_note(text: &str) -> &str {
+    match text.strip_prefix("<workspace>\n") {
+        Some(rest) => rest.split_once("</workspace>").map(|(_, after)| after.trim_start()).unwrap_or(text),
+        None => text,
+    }
+}
+
 /// A shell command that waits until `file` exists, then prints `then`. The
 /// shell tool runs PowerShell on Windows, where the POSIX loop is a syntax
 /// error that ends at once, so the command differs there.

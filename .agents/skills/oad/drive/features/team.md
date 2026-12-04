@@ -10,9 +10,10 @@ as a message that starts the lead's next turn.
 
 - A delegated agent (`agent#1`) reports back; the lead's next turn reads the report.
 - A follow-up to the same agent (`target`) reports back again, with its context.
-- A fork on a new worktree replies to the lead. The model reads a hidden note
-  naming its own checkout (its system prompt stays the lead's); the
-  transcript never shows it.
+- A fork on a new worktree replies to the lead. No system prompt names a
+  workspace: the fork reads its lead's hidden `<workspace>` note in the copied
+  conversation, then one saying it now works on another checkout (git
+  worktree). The transcript never shows either.
 - An agent's reply waits for the background command it waits for: its turn
   that starts `wait=true` work and ends sends nothing (the link stays
   `working`); the turn the command's result starts sends the one reply.

@@ -313,8 +313,6 @@ async fn only_a_running_subagent_keeps_the_lead_working() {
     assert!(has_working_subagents(lead));
     assert!(!has_working_subagents("another-lead"));
     assert!(leads_with_working_subagents().contains(lead));
-    assert!(has_pending_work(lead));
-    assert!(sessions_with_pending_work().contains(lead));
 }
 
 /// The web refetches a lead's members as soon as `subagent_spawned`

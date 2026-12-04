@@ -65,23 +65,19 @@ fn basename(path: &str) -> String {
     std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string())
 }
 
-/// One line per session in `targets` that owes `me` a reply: where it runs
-/// and the request it has not answered. Without a database, its id only.
-async fn owed_lines(pool: Option<&DbPool>, me: &str, targets: &[String]) -> Vec<String> {
-    let me = db::codec::api_uuid(me);
+/// One line per session `me` waits on a report from: where it runs and what
+/// it was asked last. Without a database, nothing is known to be owed.
+async fn owed_lines(pool: Option<&DbPool>, me: &str) -> Vec<String> {
+    let Some(pool) = pool else { return vec![] };
+    let me_api = db::codec::api_uuid(me);
     let mut out = vec![];
-    for target in targets {
-        let (mut line, mut asked) = (format!("- session {target}"), String::new());
-        if let Some(pool) = pool {
-            if let Ok(Some(session)) = db::get_session(pool, target).await {
-                line = format!("- '{}' ({}), session {target}", basename(&session.workspace), session.workspace);
-            }
-            let from_me = |m: &db::SessionMessage| {
-                m.extra_json().and_then(|e| e.pointer("/sent_from/session_id").and_then(Value::as_str).map(db::codec::api_uuid)).as_deref() == Some(me.as_str())
-            };
-            let requests = db::pending_reply_requests(pool, target).await.unwrap_or_default();
-            asked = requests.iter().find(|m| from_me(m)).and_then(|m| m.content.as_deref()).map(one_line).unwrap_or_default();
+    for link in crate::delegation::waiting_on(pool, me).await {
+        let target = db::codec::api_uuid(&link.session_id);
+        let mut line = format!("- {} (session {target})", link.handle);
+        if let Ok(Some(session)) = db::get_session(pool, &target).await {
+            line = format!("- {} in '{}' ({}), session {target}", link.handle, basename(&session.workspace), session.workspace);
         }
+        let asked = db::latest_request_from(pool, &target, &me_api).await.ok().flatten().as_deref().map(one_line).unwrap_or_default();
         out.push(if asked.is_empty() { format!("{line}, reply owed") } else { format!("{line}, reply owed: {asked}") });
     }
     out
@@ -91,8 +87,7 @@ async fn owed_lines(pool: Option<&DbPool>, me: &str, targets: &[String]) -> Vec<
 /// work out; `None` when nothing is.
 pub async fn note(session_id: &str) -> Option<String> {
     let mut lines = member_lines(session_id);
-    let targets = crate::workspace_messages::outstanding_targets(session_id);
-    lines.extend(owed_lines(crate::manager::try_pool().as_ref(), session_id, &targets).await);
+    lines.extend(owed_lines(crate::manager::try_pool().as_ref(), session_id).await);
     (!lines.is_empty()).then(|| crate::prompts::s("delegated_work_note").replace("{work}", &crate::goal::fence(&lines.join("\n"), &TAGS)))
 }
 
@@ -165,10 +160,11 @@ mod tests {
         db::save_message(&pool, &infra.id, request(&other.id, "Someone else's request.")).await.unwrap();
         db::save_message(&pool, &infra.id, request(&me.id, "Create the orders queue.\nUse the staging account.")).await.unwrap();
         let target = db::codec::api_uuid(&infra.id);
+        crate::delegation::link(&pool, &me.id, &infra.id, None, true).await.unwrap();
 
-        let lines = owed_lines(Some(&pool), &me.id, std::slice::from_ref(&target)).await;
+        let lines = owed_lines(Some(&pool), &me.id).await;
 
-        assert_eq!(lines, [format!("- 'infra' (/r/infra), session {target}, reply owed: Create the orders queue.")]);
-        assert_eq!(owed_lines(None, &me.id, std::slice::from_ref(&target)).await, [format!("- session {target}, reply owed")]);
+        assert_eq!(lines, [format!("- code#1 in 'infra' (/r/infra), session {target}, reply owed: Create the orders queue.")]);
+        assert!(owed_lines(None, &me.id).await.is_empty(), "without a database nothing is known to be owed");
     }
 }

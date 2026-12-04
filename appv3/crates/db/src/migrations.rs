@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000034";
+pub const ALEMBIC_HEAD: &str = "00000035";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -92,7 +92,13 @@ pub const ALEMBIC_HEAD: &str = "00000034";
 ///   else. Triggers, not `CHECK`: SQLite adds a `CHECK` only by rebuilding
 ///   the table. The lists are [`STATUS_VALUES`], which each machine's tests
 ///   hold their states to.
-pub const MIGRATIONS: [(&str, &str); 34] = [
+/// - 00000035: `delegations`, one row per link from a session that handed
+///   work out to the session doing it, with the link's state
+///   (`agent::delegation::state`). It replaces the reply bookkeeping on
+///   `extra.sent_from` (`replied_at`, `error_notified_at`), so
+///   `ix_session_messages_reply_requests` goes. Both sessions' deletion
+///   removes the row.
+pub const MIGRATIONS: [(&str, &str); 35] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -127,16 +133,18 @@ pub const MIGRATIONS: [(&str, &str); 34] = [
     ("00000032", include_str!("../resources/migrations/00000032.sql")),
     ("00000033", include_str!("../resources/migrations/00000033.sql")),
     ("00000034", include_str!("../resources/migrations/00000034.sql")),
+    ("00000035", include_str!("../resources/migrations/00000035.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
 /// write them (`goal/state.rs`, `scheduler/state.rs`, the side-question and
 /// question code) test their states against these lists.
-pub const STATUS_VALUES: [(&str, &[&str]); 4] = [
+pub const STATUS_VALUES: [(&str, &[&str]); 5] = [
     ("pending_questions", &["pending", "answered", "dismissed", "superseded", "expired"]),
     ("side_questions", &["streaming", "done", "error", "stopped"]),
     ("session_goals", &["active", "paused", "achieved", "cleared"]),
     ("scheduled_task", &["pending", "running", "paused", "completed", "failed"]),
+    ("delegations", &["working", "stalled", "notified", "answered", "stopped", "handed_off"]),
 ];
 
 /// The values `table`'s status column may hold.
@@ -281,6 +289,10 @@ async fn migrate_19(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
 /// mapped to a safe value), then run the revision.
 async fn migrate_34(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
     for (table, values) in STATUS_VALUES {
+        // A table a later revision creates has no rows to map yet.
+        if !table_exists(conn, table).await? {
+            continue;
+        }
         let list = values.iter().map(|v| format!("'{v}'")).collect::<Vec<_>>().join(", ");
         // Both from STATUS_VALUES, constants of this file: no input reaches the SQL.
         let sql = format!("SELECT status, COUNT(*) FROM {table} WHERE status NOT IN ({list}) GROUP BY status");
@@ -533,7 +545,6 @@ CREATE UNIQUE INDEX ix_scheduled_task_name ON scheduled_task (name);
 CREATE INDEX ix_session_messages_usage ON session_messages (session_id, kind, json_extract(extra, '$.usage.cost.estimated_usd'), json_extract(extra, '$.usage.output'));
 CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind = 'queued';
 CREATE INDEX ix_session_messages_tool_call_id ON session_messages (tool_call_id) WHERE tool_call_id IS NOT NULL;
-CREATE INDEX ix_session_messages_reply_requests ON session_messages (session_id, seq, id) WHERE json_extract(extra, '$.sent_from.reply') = 1;
 CREATE TABLE side_questions (
 	session_id CHAR(32) NOT NULL,
 	id CHAR(32) NOT NULL,
@@ -598,6 +609,24 @@ CREATE TRIGGER ck_session_goals_status_insert BEFORE INSERT ON session_goals WHE
 CREATE TRIGGER ck_session_goals_status_update BEFORE UPDATE OF status ON session_goals WHEN NEW.status NOT IN ('active', 'paused', 'achieved', 'cleared') BEGIN SELECT RAISE(ABORT, 'session_goals.status must be active, paused, achieved or cleared'); END;
 CREATE TRIGGER ck_scheduled_task_status_insert BEFORE INSERT ON scheduled_task WHEN NEW.status NOT IN ('pending', 'running', 'paused', 'completed', 'failed') BEGIN SELECT RAISE(ABORT, 'scheduled_task.status must be pending, running, paused, completed or failed'); END;
 CREATE TRIGGER ck_scheduled_task_status_update BEFORE UPDATE OF status ON scheduled_task WHEN NEW.status NOT IN ('pending', 'running', 'paused', 'completed', 'failed') BEGIN SELECT RAISE(ABORT, 'scheduled_task.status must be pending, running, paused, completed or failed'); END;
+CREATE TABLE delegations (
+	id CHAR(32) NOT NULL,
+	sender_session_id CHAR(32) NOT NULL REFERENCES chat_sessions (id) ON DELETE CASCADE,
+	session_id CHAR(32) NOT NULL REFERENCES chat_sessions (id) ON DELETE CASCADE,
+	handle VARCHAR(100) NOT NULL,
+	profile VARCHAR(100),
+	status VARCHAR(16) NOT NULL,
+	detail TEXT,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL,
+	PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX uq_delegations_link ON delegations (sender_session_id, session_id);
+CREATE UNIQUE INDEX uq_delegations_handle ON delegations (sender_session_id, handle COLLATE NOCASE);
+CREATE INDEX ix_delegations_session ON delegations (session_id);
+CREATE INDEX ix_delegations_waiting ON delegations (sender_session_id) WHERE status IN ('working', 'stalled');
+CREATE TRIGGER ck_delegations_status_insert BEFORE INSERT ON delegations WHEN NEW.status NOT IN ('working', 'stalled', 'notified', 'answered', 'stopped', 'handed_off') BEGIN SELECT RAISE(ABORT, 'delegations.status must be working, stalled, notified, answered, stopped or handed_off'); END;
+CREATE TRIGGER ck_delegations_status_update BEFORE UPDATE OF status ON delegations WHEN NEW.status NOT IN ('working', 'stalled', 'notified', 'answered', 'stopped', 'handed_off') BEGIN SELECT RAISE(ABORT, 'delegations.status must be working, stalled, notified, answered, stopped or handed_off'); END;
 "#;
 
     async fn master(conn: &mut SqliteConnection) -> Vec<(String, String, String, Option<String>)> {
@@ -781,7 +810,8 @@ CREATE TRIGGER ck_scheduled_task_status_update BEFORE UPDATE OF status ON schedu
         let insert = format!("INSERT INTO session_goals (session_id, id, objective, status, max_turns, created_at, updated_at) VALUES ('t', 'h', 'o', 'won', 5, '{now}', '{now}')");
         assert!(exec(&mut conn, &insert).await.is_err());
         for (table, values) in STATUS_VALUES {
-            let sql = MIGRATIONS[33].1;
+            // 00000034 for the tables it found; a later table brings its own.
+            let sql: String = MIGRATIONS[33..].iter().map(|(_, s)| *s).collect();
             let list = values.iter().map(|v| format!("'{v}'")).collect::<Vec<_>>().join(", ");
             assert!(sql.contains(&format!("ON {table} WHEN NEW.status NOT IN ({list})")), "{table}: the triggers and STATUS_VALUES disagree");
         }

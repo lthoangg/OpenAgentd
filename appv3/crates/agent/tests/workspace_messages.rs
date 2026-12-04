@@ -4,6 +4,7 @@
 //! sender. The manager is process-wide, so one test runs every scenario on
 //! one scripted provider.
 
+use appv3_agent::delegation;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
 use appv3_agent::tools::workspace::WorkspaceTool;
@@ -139,8 +140,8 @@ async fn send_reply_retry_and_guards() {
     assert_eq!(sent.delivery, Delivery::Started);
     assert_eq!(sent.target.name, "infra");
     let infra_sid = sent.session_id.clone();
-    assert!(wm::has_outstanding_replies(&app_sid));
-    assert_eq!(wm::outstanding_targets(&app_sid), vec![infra_sid.clone()], "the sender knows which session it waits for");
+    assert!(delegation::has_waiting(&pool, &app_sid).await);
+    assert_eq!(waits_on(&pool, &app_sid).await, vec![infra_sid.clone()], "the sender knows which session it waits for");
     wait_turn(&infra_ws, &infra_sid).await;
     let rows = user_rows(&pool, &infra_sid).await;
     assert_eq!(rows[0].1, "Create the orders queue.", "the UI shows the plain message");
@@ -150,7 +151,7 @@ async fn send_reply_retry_and_guards() {
         (Some(app_sid.as_str()), Some("app"), Some(true), Some(1))
     );
     assert_eq!(from["session_title"], "Orders service");
-    assert!(from["replied_at"].is_string(), "{from}");
+    assert!(from.get("replied_at").is_none(), "the reply is the link's state, not the request's: {from}");
     let link = |sid: String| {
         let pool = pool.clone();
         async move { appv3_db::get_session(&pool, &sid).await.unwrap().unwrap().sent_from_session_id.map(|s| appv3_db::codec::api_uuid(&s)) }
@@ -172,8 +173,8 @@ async fn send_reply_retry_and_guards() {
     assert_eq!(reply.2["from_agent"], "infra");
     assert_eq!(reply.2["reply_from"]["status"], "completed");
     assert_eq!(reply.2["reply_from"]["session_id"], infra_sid.as_str());
-    assert!(!wm::has_outstanding_replies(&app_sid));
-    assert!(wm::outstanding_targets(&app_sid).is_empty());
+    assert!(!delegation::has_waiting(&pool, &app_sid).await);
+    assert_eq!(link_status(&pool, &app_sid, &infra_sid).await, "answered");
     assert_eq!(mock.calls.lock().unwrap().len(), 2);
     appv3_db::set_workspace_groups(&pool, &infra_ws, std::slice::from_ref(&acme.id)).await.unwrap();
 
@@ -186,7 +187,9 @@ async fn send_reply_retry_and_guards() {
     assert_eq!(notices.len(), 1);
     assert_eq!(notices[0].2["reply_from"]["status"], "error");
     assert!(notices[0].1.contains("failed: ") && notices[0].1.contains("its final answer will follow"), "{}", notices[0].1);
-    assert!(wm::has_outstanding_replies(&app_sid), "the request stays pending");
+    // Told it failed: nothing works on it now, but a retry still answers.
+    assert_eq!(link_status(&pool, &app_sid, &retry_sid).await, "notified");
+    assert!(!delegation::has_waiting(&pool, &app_sid).await);
     let infra_session = manager::find_live_session(&infra_ws, Some(&retry_sid)).unwrap();
     infra_session.handle_continue(&retry_sid, Some(&infra_ws), None, None).await.unwrap();
     wait_turn(&infra_ws, &retry_sid).await;
@@ -194,7 +197,7 @@ async fn send_reply_retry_and_guards() {
     let replies: Vec<_> = user_rows(&pool, &app_sid).await.into_iter().filter(|r| r.2["reply_from"]["session_id"] == retry_sid.as_str()).collect();
     assert_eq!(replies.len(), 2);
     assert_eq!((replies[1].1.as_str(), replies[1].2["reply_from"]["status"].as_str()), ("Retried: done.", Some("completed")));
-    assert!(!wm::has_outstanding_replies(&app_sid));
+    assert_eq!(link_status(&pool, &app_sid, &retry_sid).await, "answered");
 
     // ── 3. plan mode, fire-and-forget ───────────────────────────────────
     let sent = wm::send(&pool, send("infra", "Plan the migration.", None, false, Some("plan"))).await.unwrap();
@@ -280,22 +283,24 @@ async fn send_reply_retry_and_guards() {
     let names = tool_names(&mock, calls_before);
     assert!(!names.is_empty() && !names.contains(&"workspace".to_string()), "{names:?}");
 
-    // ── 6. a restart keeps what is still owed ───────────────────────────
-    // The list of replies owed lives in memory; a server that starts reads
-    // it back from the requests no session has answered yet.
+    // ── 6. what is owed lives in the database ───────────────────────────
+    // A server that just started reads the same answer: nothing is in memory.
     let owed = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(owed), workspace: infra_ws.clone(), ..Default::default() }).await.unwrap();
-    let mut extra = serde_json::Map::new();
-    extra.insert("sent_from".into(), json!({"session_id": app_sid, "reply": true, "hops": 1}));
-    let row = appv3_db::save_message(&pool, &owed.to_string(), appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::user("Still running.") }).await.unwrap();
-    assert!(!wm::has_outstanding_replies(&app_sid), "as after a restart: nothing in memory");
-    wm::restore_outstanding(&pool).await;
-    assert_eq!(wm::outstanding_targets(&app_sid), vec![owed.to_string()]);
-    assert!(appv3_agent::subagents::has_pending_work(&app_sid));
-    // Once it is answered, the next start owes nothing.
-    let mut answered = serde_json::Map::new();
-    answered.insert("sent_from".into(), json!({"session_id": app_sid, "reply": true, "replied_at": "2026-01-01T00:00:00", "hops": 1}));
-    appv3_db::update_message_content(&pool, &row.id, row.content.as_deref(), Some(&answered)).await.unwrap();
-    wm::restore_outstanding(&pool).await;
-    assert!(!wm::has_outstanding_replies(&app_sid));
+    delegation::link(&pool, &app_sid, &owed.to_string(), None, true).await.unwrap();
+    assert_eq!(waits_on(&pool, &app_sid).await, vec![owed.to_string()]);
+    assert!(appv3_agent::subagents::has_pending_work(&app_sid, &pool).await);
+    assert!(delegation::waiting_senders(&pool).await.contains(&app_sid));
+    // Deleting the session it waits on leaves nothing owed.
+    appv3_db::delete_session_rows(&pool, &owed.to_string()).await.unwrap();
+    assert!(!delegation::has_waiting(&pool, &app_sid).await);
+}
+
+/// The sessions `sender` waits on a report from, as API ids.
+async fn waits_on(pool: &appv3_db::DbPool, sender: &str) -> Vec<String> {
+    delegation::waiting_on(pool, sender).await.iter().map(|d| appv3_db::codec::api_uuid(&d.session_id)).collect()
+}
+
+async fn link_status(pool: &appv3_db::DbPool, sender: &str, session: &str) -> String {
+    appv3_db::get_delegation(pool, sender, session).await.unwrap().expect("a link").status
 }

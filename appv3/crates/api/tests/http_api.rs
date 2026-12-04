@@ -1791,7 +1791,7 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     let mut extra = serde_json::Map::new();
     extra.insert("sent_from".into(), json!({"session_id": id(&lead), "reply": true, "hops": 1}));
     appv3_db::save_message(pool, &target.id, appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::user("Create the table.") }).await.unwrap();
-    appv3_agent::workspace_messages::restore_outstanding(pool).await;
+    appv3_agent::delegation::link(pool, &lead.id, &target.id, None, true).await.unwrap();
     let (st, v) = c.json("GET", &uri, None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(

@@ -875,22 +875,6 @@ pub async fn transcript_ends_with_answer(pool: &DbPool, session_id: &str) -> Res
 
 // ── Workspace messages (`extra.sent_from`) ───────────────────────────────────
 
-/// Requests from another workspace that asked for a reply and have not had
-/// their final answer yet, in transcript order. Queued, reverted and
-/// summary rows are not pending.
-pub async fn pending_reply_requests(pool: &DbPool, session_id: &str) -> Result<Vec<SessionMessage>> {
-    Ok(sqlx::query_as::<_, SessionMessage>(
-        "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'chat' \
-         AND extra LIKE '%\"sent_from\"%' \
-         AND json_extract(extra, '$.sent_from.reply') = 1 \
-         AND json_extract(extra, '$.sent_from.replied_at') IS NULL \
-         ORDER BY seq ASC, id ASC",
-    )
-    .bind(db_id(session_id))
-    .fetch_all(pool)
-    .await?)
-}
-
 /// Only `extra` of rows that may carry a snapshot, in transcript order.
 pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra FROM session_messages WHERE session_id = ? AND extra LIKE '%\"snapshot\"%' ORDER BY seq ASC, id ASC";
 
@@ -900,24 +884,6 @@ pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra FROM session_messages 
 pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<String>> {
     let rows: Vec<(Option<String>,)> = sqlx::query_as(SNAPSHOT_MARKS_SQL).bind(db_session_id).fetch_all(pool).await?;
     Ok(rows.into_iter().filter_map(|(extra,)| crate::codec::json_col(extra.as_deref())?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string)).collect())
-}
-
-/// Reads `ix_session_messages_reply_requests` (only rows that asked for a
-/// reply); without it the server walked every message on each start.
-pub(crate) const REPLY_REQUESTS_IN_FLIGHT_SQL: &str = "SELECT session_id, json_extract(extra, '$.sent_from.session_id') FROM session_messages \
-     WHERE json_extract(extra, '$.sent_from.reply') = 1 \
-     AND role = 'user' AND kind IN ('chat', 'queued') \
-     AND json_extract(extra, '$.sent_from.replied_at') IS NULL \
-     AND json_extract(extra, '$.sent_from.error_notified_at') IS NULL \
-     ORDER BY session_id ASC, seq ASC, id ASC";
-
-/// Every request for a reply that has had neither its answer nor a failure
-/// notice, as `(target session, sender session)`, the target as an API id.
-/// What a server that just started is still owed; a request still queued
-/// counts, since it runs once the target is free.
-pub async fn reply_requests_in_flight(pool: &DbPool) -> Result<Vec<(String, String)>> {
-    let rows: Vec<(String, Option<String>)> = sqlx::query_as(REPLY_REQUESTS_IN_FLIGHT_SQL).fetch_all(pool).await?;
-    Ok(rows.into_iter().filter_map(|(target, source)| Some((crate::codec::api_uuid(&target), source?))).collect())
 }
 
 /// `extra.sent_from` of the newest user row that came from another
@@ -932,6 +898,34 @@ pub async fn latest_sent_from(pool: &DbPool, session_id: &str) -> Result<Option<
     .fetch_optional(pool)
     .await?;
     Ok(row.and_then(|r| r.0).and_then(|s| serde_json::from_str(&s).ok()))
+}
+
+/// The text of the newest message `sender` (an API id) sent `session_id`,
+/// queued ones included: what it asked the session last.
+pub async fn latest_request_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<Option<String>> {
+    let row: Option<(Option<String>,)> = sqlx::query_as(
+        "SELECT content FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('chat', 'queued') \
+         AND json_extract(extra, '$.sent_from.session_id') = ? ORDER BY seq DESC, id DESC LIMIT 1",
+    )
+    .bind(db_id(session_id))
+    .bind(sender)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.and_then(|r| r.0))
+}
+
+/// Whether `session_id` holds a queued message that `sender` (an API id)
+/// sent it: work for that sender a later turn of the session runs.
+pub async fn has_queued_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<bool> {
+    let found: Option<i64> = sqlx::query_scalar(
+        "SELECT 1 FROM session_messages WHERE session_id = ? AND kind = 'queued' AND role = 'user' \
+         AND json_extract(extra, '$.sent_from.session_id') = ? LIMIT 1",
+    )
+    .bind(db_id(session_id))
+    .bind(sender)
+    .fetch_optional(pool)
+    .await?;
+    Ok(found.is_some())
 }
 
 /// First `role='tool'` row for *tool_call_id* in a session (bound MCP app lookup).

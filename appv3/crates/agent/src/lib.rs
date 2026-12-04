@@ -8,6 +8,7 @@ pub mod broadcaster;
 pub mod browser_handoff;
 pub mod checkpointer;
 pub mod confirm;
+pub mod delegation;
 pub mod errors;
 pub mod events;
 pub mod goal;

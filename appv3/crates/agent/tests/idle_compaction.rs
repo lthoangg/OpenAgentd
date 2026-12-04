@@ -317,10 +317,14 @@ async fn idle_compaction_runs_while_a_subagent_works_and_its_report_follows() {
     wait_until("the lead to answer the report", || lead_mock.calls.lock().unwrap().len() >= 4).await;
     tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("lead turn on the report finishes");
     assert_eq!(summaries(&pool, &sid).await, 1, "the compaction completed");
-    let calls = lead_mock.calls.lock().unwrap();
-    assert_eq!(calls.len(), 4, "delegate, delegated, summary, report turn");
-    assert!(calls[3].0.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))), "the report turn did not read the member's report");
-    drop(calls);
+    {
+        let calls = lead_mock.calls.lock().unwrap();
+        assert_eq!(calls.len(), 4, "delegate, delegated, summary, report turn");
+        assert!(
+            calls[3].0.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))),
+            "the report turn did not read the member's report"
+        );
+    }
     assert_eq!(lead.state(), "idle");
-    assert!(!subagents::sessions_with_pending_work().contains(&sid));
+    assert!(!subagents::sessions_with_pending_work(&pool).await.contains(&sid));
 }

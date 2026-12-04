@@ -36,7 +36,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     let awaiting = db::sessions_awaiting_input(&st.pool).await?;
     // Leads whose turn ended while subagents (or another workspace) still
     // work for them: not finished, so the active list keeps them.
-    let pending = appv3_agent::subagents::sessions_with_pending_work();
+    let pending = appv3_agent::subagents::sessions_with_pending_work(&st.pool).await;
     let waiting_on_lead = appv3_agent::subagents::subagents_waiting_on_lead();
     // `sort` and `pinned` are v3 additions (the sidebar's view options); v2
     // ignores them. `sort=activity` orders by `last_message_at`; `pinned=true` is
@@ -377,8 +377,6 @@ pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult
         appv3_agent::background_commands::stop_for_deleted_session(sid).await;
         // Its browser pages stop running out of sight, unless another session uses them.
         appv3_agent::tools::browser::release_session(sid);
-        // A deleted session answers nobody: its senders stop waiting on it.
-        appv3_agent::workspace_messages::forget_outstanding_target(sid);
     }
     let pages = appv3_agent::mcp_apps::pages_of(pool, &ids.iter().cloned().collect::<Vec<_>>()).await;
     db::delete_session_rows(pool, session_id).await?;
@@ -454,7 +452,8 @@ pub(super) async fn session_subagents(State(st): State<AppState>, AxPath(raw): A
 pub(super) async fn session_waiting(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &raw)?;
     let members = appv3_agent::subagents::working_members(&sid);
-    let targets = appv3_agent::workspace_messages::outstanding_targets(&sid);
+    // A deleted session's links go with its row, so nobody waits on it.
+    let targets: Vec<String> = appv3_agent::delegation::waiting_on(&st.pool, &sid).await.iter().map(|d| db::codec::api_uuid(&d.session_id)).collect();
     let ids: Vec<String> = members.iter().map(|(_, id)| id.clone()).chain(targets.iter().cloned()).collect();
     let rows = db::get_sessions_by_ids(&st.pool, &ids).await?;
     let row = |id: &str| rows.iter().find(|r| db::codec::api_uuid(&r.id) == id);
@@ -470,7 +469,7 @@ pub(super) async fn session_waiting(State(st): State<AppState>, AxPath(raw): AxP
             let Some(r) = row(id) else { continue };
             let state = if awaiting.contains(&r.id) || awaiting.contains(id) {
                 "needs_input"
-            } else if running.contains(id) || appv3_agent::subagents::has_pending_work(id) {
+            } else if running.contains(id) || appv3_agent::subagents::has_pending_work(id, &st.pool).await {
                 "working"
             } else {
                 "idle"

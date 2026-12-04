@@ -240,11 +240,9 @@ const BUILTIN: &[Spec] = &[
                 tokio::spawn(async move { appv3_agent::worktrees::reclassify_workspaces(&p).await });
                 // Continue the turns the last server process left running,
                 // with their goals; a member it cut off reports that to its
-                // lead. First read back which sessions still wait on a reply
-                // from another workspace, before any of those turns can
-                // answer one.
+                // lead. Who waits on whom is read from `delegations` as
+                // each turn ends, so nothing is restored first.
                 tokio::spawn(async move {
-                    appv3_agent::workspace_messages::restore_outstanding(&pool).await;
                     appv3_agent::restart_resume::resume_after_restart(&pool).await;
                     // After the cut-off turns are continued, so a session
                     // reads the note in the turn that goes on.

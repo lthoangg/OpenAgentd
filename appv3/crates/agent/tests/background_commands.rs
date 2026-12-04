@@ -106,7 +106,7 @@ async fn a_waited_command_brings_the_lead_back_with_its_result() {
 
     // Its turn is over, and the session still counts as working.
     assert_eq!(l.session.state(), "idle");
-    assert!(subagents::has_pending_work(&l.sid) && subagents::sessions_with_pending_work().contains(&l.sid), "a waited command is work coming back");
+    assert!(subagents::has_pending_work(&l.sid, &l.pool).await && subagents::sessions_with_pending_work(&l.pool).await.contains(&l.sid), "a waited command is work coming back");
     assert_eq!(background_commands::running(&l.sid).len(), 1);
 
     // The command ends; nothing polled for it, and its result starts a turn.
@@ -116,7 +116,7 @@ async fn a_waited_command_brings_the_lead_back_with_its_result() {
     assert_eq!(l.calls(), 3, "one more call, started by the result");
     let report = l.sent(2).into_iter().find(|m| m.contains("[Background command 1 succeeded after")).unwrap();
     assert!(report.contains("built") && report.contains(&log.display().to_string()), "{report}");
-    assert!(!subagents::has_pending_work(&l.sid) && background_commands::running(&l.sid).is_empty());
+    assert!(!subagents::has_pending_work(&l.sid, &l.pool).await && background_commands::running(&l.sid).is_empty());
     assert_eq!(std::fs::read_to_string(&log).unwrap().trim(), "built");
 
     // The report is a row from `shell`, not a prompt the user wrote.
@@ -166,7 +166,7 @@ async fn a_command_not_waited_for_never_starts_a_turn_and_is_read_by_the_next() 
     l.send("start the server").await;
     l.turn_ends().await;
     assert!(l.sent(1).iter().any(|m| m.contains("If it exits, a message says so")), "{:?}", l.sent(1));
-    assert!(!subagents::has_pending_work(&l.sid), "a server does not hold the session as working");
+    assert!(!subagents::has_pending_work(&l.sid, &l.pool).await, "a server does not hold the session as working");
     assert_eq!(background_commands::running(&l.sid).len(), 1);
 
     std::fs::write(&release, "").unwrap();
@@ -245,7 +245,7 @@ async fn stop_ends_the_commands_the_session_waits_for_and_leaves_its_servers() {
     appv3_agent::service::interrupt_agent(&l.session, Some(&l.sid)).await;
     let left: Vec<u64> = background_commands::running(&l.sid).iter().map(|j| j.number).collect();
     assert_eq!(left, [1], "Stop left the waited command running, or ended the server");
-    assert!(!subagents::has_pending_work(&l.sid));
+    assert!(!subagents::has_pending_work(&l.sid, &l.pool).await);
     assert!(!appv3_db::has_queued_user_messages(&l.pool, &l.sid).await.unwrap(), "a stopped command reported back");
     assert_eq!((l.calls(), l.session.state().as_str()), (3, "idle"), "Stop started a turn");
 

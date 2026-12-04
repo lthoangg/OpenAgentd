@@ -260,14 +260,14 @@ pub fn working_members(lead: &str) -> Vec<(String, String)> {
 /// subagent still running, a reply another workspace still owes it, or a
 /// background command it waits for. Each starts another lead turn, so the
 /// lead is not finished yet.
-pub fn has_pending_work(lead: &str) -> bool {
-    has_working_subagents(lead) || crate::workspace_messages::has_outstanding_replies(lead) || crate::background_commands::has_waited(lead)
+pub async fn has_pending_work(lead: &str, pool: &DbPool) -> bool {
+    has_working_subagents(lead) || crate::background_commands::has_waited(lead) || crate::delegation::has_waiting(pool, lead).await
 }
 
 /// Every session [`has_pending_work`], as API ids.
-pub fn sessions_with_pending_work() -> HashSet<String> {
+pub async fn sessions_with_pending_work(pool: &DbPool) -> HashSet<String> {
     let mut ids = leads_with_working_subagents();
-    ids.extend(crate::workspace_messages::sessions_with_outstanding_replies());
+    ids.extend(crate::delegation::waiting_senders(pool).await);
     ids.extend(crate::background_commands::sessions_waiting());
     ids
 }

@@ -494,7 +494,7 @@ impl AgentSession {
                 // final answer wakes the sender, whose turn notifies instead.
                 let last_error = self.last_error();
                 let replied = crate::workspace_messages::on_turn_closed(&self.pool, session_id, status, self.cancel.is_set(), last_error.as_deref()).await;
-                let label = if notify && !replied && !quiet { self.notification_status(session_id, status) } else { None };
+                let label = if notify && !replied && !quiet { self.notification_status(session_id, status).await } else { None };
                 // A goal's last turn says what became of the goal instead of "Done".
                 let goal = match (label, goal_id) {
                     (Some("Done"), Some(id)) => self.goal_outcome(session_id, id).await,
@@ -563,12 +563,12 @@ impl AgentSession {
     /// when it should not notify: the user stopped it, or subagents are still
     /// working and their reports will run the lead again (that last turn
     /// notifies instead). A failed turn notifies: the user may be away.
-    fn notification_status(&self, session_id: &str, status: &str) -> Option<&'static str> {
+    async fn notification_status(&self, session_id: &str, status: &str) -> Option<&'static str> {
         if self.cancel.is_set() {
             return None;
         }
         match status {
-            "completed" if crate::subagents::has_pending_work(session_id) => None,
+            "completed" if crate::subagents::has_pending_work(session_id, &self.pool).await => None,
             "completed" => Some("Done"),
             "error" => Some("Failed"),
             _ => None,

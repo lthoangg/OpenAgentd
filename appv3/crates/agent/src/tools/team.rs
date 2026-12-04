@@ -382,10 +382,6 @@ impl Tool for TeamTool {
                     Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
                     None => call.workspace.clone().unwrap_or_default(),
                 };
-                if !workspace.is_empty() && !wm::same_path(&workspace, &current) && !appv3_core::runtime_settings::workspace_messages_enabled() {
-                    self.sends.fetch_sub(1, Ordering::SeqCst);
-                    return err("sending to other workspaces is turned off in settings (workspace_messages). Work in this workspace instead.".into());
-                }
                 let req = SendRequest {
                     source_session_id: self.session_id.clone(),
                     source_workspace: current,

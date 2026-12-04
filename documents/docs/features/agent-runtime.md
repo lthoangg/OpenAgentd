@@ -54,6 +54,10 @@ executes tools, manages its task list, and inspects workspace repositories.
     `code` agent whose file lists no tools or prompt gets the coding ones.
   - Settings → Agents treats every file as an agent profile; `role:` in older
     files is ignored.
+  - Messages between workspaces are always on: workspace groups alone decide
+    which workspaces reach each other. The **Let agents message other
+    workspaces** switch is gone, and `workspace_messages` left in
+    `settings.yaml` is ignored and dropped on the next save.
 - **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` *(deprecated in v3.67.0: replaced by **One `team` tool hands out every job**)* — the lead coding agent can spawn,
   coordinate, and supervise specialized subagents via the unified `delegate` tool
   loaded from markdown profiles (`agents/*.md`). Profiles and descriptions are dynamically
@@ -273,8 +277,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   the agent it can propose a shared group (see **Workspace groups** below)
   `[v3.35.0]`. Limits: a request can pass through at most
   three workspaces, a turn can make at most ten sends, and a reply is trimmed to
-  32,000 characters. **Settings → Workspaces → Messages** turns the
-  tool off for every agent; replies already on their way still arrive.
+  32,000 characters.
 
   **Worktrees from chat** `[v3.36.0]` — to run several features in one
   repository at once, the agent can send work to another checkout of the same

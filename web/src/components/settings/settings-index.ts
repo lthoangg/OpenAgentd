@@ -69,8 +69,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'sessions', label: 'Keep usage history forever', keywords: ['retention', 'delete', 'traces', 'privacy', 'keep forever'] },
   { section: 'sessions', label: 'Keep usage history for', keywords: ['retention', 'days', 'delete', 'privacy', 'traces', 'keep traces for'], anchor: 'History' },
   // Workspaces, blocked files, media
-  { section: 'workspaces', label: 'Let agents message other workspaces', keywords: ['cross workspace', 'send message', 'agents talk'] },
-  { section: 'workspaces', label: 'Groups', keywords: ['workspace group', 'notes for agents', 'repos', 'color'] },
+  { section: 'workspaces', label: 'Groups', keywords: ['workspace group', 'notes for agents', 'repos', 'color', 'cross workspace', 'send message', 'agents talk'] },
   { section: 'blocked_files', label: 'Blocked patterns', keywords: ['block', 'deny', 'denied patterns', 'gitignore', 'glob', 'files', 'folders', 'forbidden'], anchor: 'Blocked files' },
   { section: 'browser', label: 'Sites the agent may use', keywords: ['allow all sites', 'ask', 'approve', 'permission', 'websites', 'agent access'] },
   { section: 'browser', label: 'Allowed sites', keywords: ['allow', 'allowlist', 'trusted', 'domains', 'websites'] },

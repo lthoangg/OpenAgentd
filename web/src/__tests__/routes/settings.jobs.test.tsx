@@ -80,7 +80,6 @@ function baseHandlers(threshold: number | null = null) {
       HttpResponse.json({ prompt_token_threshold: threshold }),
     ),
     http.get('http://localhost/api/settings/multimodal', () => HttpResponse.json(MULTIMODAL)),
-    http.get('http://localhost/api/settings/workspace-messages', () => HttpResponse.json({ enabled: true })),
     http.get('http://localhost/api/agent/workspace/tree', () =>
       HttpResponse.json({
         repositories: [{ path: '/repo/web', name: 'web', worktrees: [], group_ids: ['g-acme'] }],
@@ -128,36 +127,15 @@ function renderPage(page: ReactNode) {
 }
 
 describe('WorkspacesSettingsPage', () => {
-  it('sets up workspace groups under the messages switch', async () => {
+  it('sets up workspace groups, with no switch for messages between workspaces', async () => {
     server.use(...baseHandlers())
     renderPage(<WorkspacesSettingsPage />)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Workspaces' })).toBeTruthy()
     expect(await screen.findByRole('list', { name: 'Members of acme' })).toBeTruthy()
     expect(screen.getByText('web = frontend')).toBeTruthy()
-    expect(screen.queryByText('Unsaved changes')).toBeNull()
-  })
-
-  it('turns workspace messages off the moment the switch turns, with no save bar', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      ...baseHandlers(null),
-      http.put('http://localhost/api/settings/workspace-messages', async ({ request }) => {
-        bodies.push(await request.json())
-        return HttpResponse.json({ enabled: false })
-      }),
-    )
-    renderPage(<WorkspacesSettingsPage />)
-
-    const toggle = await screen.findByRole('switch', { name: /let agents message other workspaces/i })
-    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
-    // The switch sits in a 56px settings row whose label also toggles it.
-    expect(toggle.closest('[class~="min-h-(--phone-control)"]')).not.toBeNull()
-    fireEvent.click(toggle)
-
-    await waitFor(() => expect(bodies).toEqual([{ enabled: false }]))
-    // Every control on Workspaces applies at once, as the groups do.
-    expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
+    // Groups alone decide which workspaces reach each other.
+    expect(screen.queryByRole('switch', { name: /let agents message other workspaces/i })).toBeNull()
     expect(screen.queryByText('Unsaved changes')).toBeNull()
   })
 })

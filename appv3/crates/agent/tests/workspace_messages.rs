@@ -96,8 +96,8 @@ async fn send_reply_retry_and_guards() {
         MockProvider::text("Follow-up done."),
         // 4b. a message to a session the user started in infra.
         MockProvider::text("Own session answered."),
-        // 5. a turn with the switch off, then a local delegate.
-        MockProvider::text("No tool."),
+        // 5. a follow-up with an old switch in the file, then a local delegate.
+        MockProvider::text("Still reachable."),
         MockProvider::text("Checked."),
     ]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
@@ -290,19 +290,12 @@ async fn send_reply_retry_and_guards() {
     wait_turn(&infra_ws, &own.to_string()).await;
     assert_eq!(link(own.to_string()).await, None);
 
-    // ── 5. the switch stops sends to other workspaces, not the tool ─────
+    // ── 5. an old switch left in settings.yaml stops nothing ────────────
+    // Messages between workspaces are always on: groups decide who reaches whom.
     write_settings(root, false);
-    let calls_before = mock.calls.lock().unwrap().len();
-    let s = manager::find_live_session(&infra_ws, Some(&infra_sid)).unwrap();
-    s.handle_continue(&infra_sid, Some(&infra_ws), None, None).await.unwrap();
+    let out = text(tool.run(&c, json!({"target": infra_sid, "message": "And this.", "reply": false})).await.unwrap());
+    assert!(!out.starts_with("Error"), "a follow-up to another workspace still goes: {out}");
     wait_turn(&infra_ws, &infra_sid).await;
-    let names = tool_names(&mock, calls_before);
-    assert!(names.contains(&"team".to_string()), "team is always offered: {names:?}");
-    let out = text(tool.run(&c, json!({"workspace": "infra", "message": "One more thing."})).await.unwrap());
-    assert!(out.starts_with("Error: sending to other workspaces is turned off in settings (workspace_messages)"), "{out}");
-    let out = text(tool.run(&c, json!({"target": infra_sid, "message": "And this."})).await.unwrap());
-    assert!(out.starts_with("Error: sending to other workspaces is turned off"), "a follow-up crosses workspaces too: {out}");
-    // Work in this workspace is not a send to another one.
     let out = text(tool.run(&c, json!({"message": "Check the orders table.", "reply": false})).await.unwrap());
     let handle = out.split(" started in 'app'").next().unwrap().to_string();
     assert!(out.contains(" started in 'app'") && out.contains("No report will come back"), "{out}");

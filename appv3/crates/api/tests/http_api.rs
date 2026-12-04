@@ -217,17 +217,9 @@ async fn http_api_end_to_end() {
     let (_, v) = c.json("GET", titles, None).await;
     assert!(v.get("wait_timeout_seconds").is_none(), "{v}");
 
-    // ── workspace messages switch (v3 only) ──────────────────────────────
-    let (st, v) = c.json("GET", "/api/settings/workspace-messages", None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"enabled": true})));
-    let (st, v) = c.json("PUT", "/api/settings/workspace-messages", Some(json!({}))).await;
-    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    let (st, v) = c.json("PUT", "/api/settings/workspace-messages", Some(json!({"enabled": false}))).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"enabled": false})));
-    let (_, v) = c.json("GET", "/api/settings/workspace-messages", None).await;
-    assert_eq!(v, json!({"enabled": false}));
-    let (st, _) = c.json("PUT", "/api/settings/workspace-messages", Some(json!({"enabled": true}))).await;
-    assert_eq!(st, StatusCode::OK);
+    // ── messages between workspaces have no switch ───────────────────────
+    let (st, _) = c.json("GET", "/api/settings/workspace-messages", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
 
     // ── telemetry retention (v3 only) ────────────────────────────────────
     let tel = "/api/settings/telemetry";

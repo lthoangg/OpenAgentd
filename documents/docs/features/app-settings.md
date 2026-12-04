@@ -80,8 +80,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     applies each change right away (General, Desktop, Workspaces, Plugins).
     A page with anything typed, like a field or an editor, saves everything on it from the
     save bar (Sessions, Blocked files, Image and video, Memory and the
-    editors). The **Let agents message other workspaces** switch now applies
-    right away, like the groups below it. **Memory** uses the save bar, with
+    editors). **Memory** uses the save bar, with
     **Discard…** and ⌘S, instead of its own Save button.
   - Since `[v3.62.0]` Memory's **Delete page** and **Create** send one
     request however fast they are pressed (a double click used to end in an

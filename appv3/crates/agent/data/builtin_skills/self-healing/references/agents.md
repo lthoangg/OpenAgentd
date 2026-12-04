@@ -34,10 +34,8 @@ tell the user to switch it in the model picker.
   `web_fetch`, `web_search`, plus the auto-injected `skill`, `todo`,
   `schedule`, `ask_user`, `team`, `plan`,
   `browser` (formerly `preview`) and `mcp` (when MCP
-  servers are configured). Never list these. Handing work to sessions in
-  other workspaces through `team` is turned off globally with
-  `workspace_messages: {enabled: false}` in `settings.yaml` (Settings →
-  Workspaces → Messages), not through `tools:`. `tools:` adds extras — today `generate_image` and
+  servers are configured). Never list these. Which other workspaces `team`
+  reaches is decided by workspace groups, not through `tools:`. `tools:` adds extras — today `generate_image` and
   `generate_video`.
 - **Other agent profiles:** `tools:` is the allowlist, limited to `read`, `glob`, `grep`,
   `patch`, `shell`, `web_search`, `web_fetch` and `todo` (a task list for

@@ -356,9 +356,7 @@ impl Tool for TeamTool {
                     reply: call.reply,
                     delivery: if action == Action::Interrupt { DeliveryMode::StopAndSend } else { DeliveryMode::Steer },
                     worktree: call.worktree.clone(),
-                    delegate: true,
                     fork,
-                    ..Default::default()
                 };
                 match wm::send(&self.pool, req).await {
                     Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up, &notes))),

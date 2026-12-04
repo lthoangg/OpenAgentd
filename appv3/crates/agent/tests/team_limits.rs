@@ -41,7 +41,7 @@ async fn working(pool: &appv3_db::DbPool, ws: &str, sender: &str) -> String {
 /// checked first, so the error says which check stopped it, and a request
 /// under the cap fails later, at starting the agent.
 async fn try_start(pool: &appv3_db::DbPool, ws: &str, from: &str) -> String {
-    let req = SendRequest { source_session_id: from.into(), source_workspace: ws.into(), message: "Check it.".into(), reply: true, delegate: true, ..Default::default() };
+    let req = SendRequest { source_session_id: from.into(), source_workspace: ws.into(), message: "Check it.".into(), reply: true, ..Default::default() };
     wm::send(pool, req).await.unwrap_err()
 }
 

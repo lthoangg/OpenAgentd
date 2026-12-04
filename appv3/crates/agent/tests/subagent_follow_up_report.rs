@@ -101,7 +101,6 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
             session_id: Some(appv3_db::codec::api_uuid(&link.session_id)),
             reply: true,
             delivery: DeliveryMode::Queue,
-            delegate: true,
             ..Default::default()
         },
     )

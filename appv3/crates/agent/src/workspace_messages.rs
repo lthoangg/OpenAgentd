@@ -1,7 +1,8 @@
 //! Handing work to another session (v3 only), the send path behind `team`:
-//! a session sends a user prompt to a session it starts or already started,
-//! in this workspace or another registered one, and, when it asks for one,
-//! gets that session's final answer back as a report.
+//! a session sends a user prompt to a session it starts (always a delegate:
+//! its own copy, `delegation::engine`) or to an existing one, in this
+//! workspace or another registered one, and, when it asks for one, gets
+//! that session's final answer back as a report.
 //!
 //! The request row in the target carries `extra.sent_from`, display data
 //! only (who sent it, from where). What the target still owes its sender is
@@ -187,17 +188,11 @@ pub struct SendRequest {
     /// Continue this top-level session instead of starting one.
     pub session_id: Option<String>,
     pub reply: bool,
-    /// `code` | `plan` (new sessions only).
-    pub mode: Option<String>,
     /// How it reaches a busy session (existing sessions only).
     pub delivery: DeliveryMode,
     /// A checkout of the target's repository: an existing worktree's name,
     /// `main` (the repository itself), or a new name to create a worktree.
     pub worktree: Option<String>,
-    /// Delegate: a new session is the sender's own (`parent_session_id`),
-    /// a copy of it that works for it (`delegation::engine`); an empty
-    /// `workspace` is the sender's own folder, registered or not.
-    pub delegate: bool,
     /// A new delegated session starts with a copy of the sender's
     /// conversation (`delegation::engine::fork_rows`).
     pub fork: bool,
@@ -324,7 +319,8 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         return Err(format!("message is longer than {MAX_MESSAGE_CHARS} characters. Point the other agent at files by absolute path instead of pasting them."));
     }
     let targets = registered_workspaces(pool).await.map_err(err)?;
-    let target = if req.delegate && req.workspace.trim().is_empty() {
+    // An empty `workspace` is the sender's own folder, registered or not.
+    let target = if req.workspace.trim().is_empty() {
         // Work in the sender's own folder needs no group.
         let here = targets.iter().find(|t| same_path(&t.path, &req.source_workspace)).cloned();
         here.unwrap_or_else(|| Target { path: req.source_workspace.clone(), name: basename(&req.source_workspace), kind: "folder".into(), source_path: None, groups: vec![] })
@@ -338,9 +334,9 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     // A checkout of the same repository is always reachable once the
     // repository is, so `worktree` needs no scope check of its own.
     let mut worktree = req.worktree.as_deref().map(str::trim).filter(|w| !w.is_empty());
-    // Models fill in every field: for a delegate, 'main' where there is no
-    // repository means that folder itself.
-    if req.delegate && worktree.is_some_and(|w| w.eq_ignore_ascii_case(MAIN_CHECKOUT)) {
+    // Models fill in every field: 'main' where there is no repository means
+    // that folder itself.
+    if worktree.is_some_and(|w| w.eq_ignore_ascii_case(MAIN_CHECKOUT)) {
         let no_repo = target.kind == "chat" || crate::worktrees::require_git_repo(Path::new(target.repo())).await.is_err();
         if no_repo {
             worktree = None;
@@ -350,10 +346,6 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         Some(name) => resolve_checkout(pool, &target, &req.source_workspace, name).await?,
         None => (target, None),
     };
-    // A delegate sent to its sender's own checkout simply works here.
-    if !req.delegate && same_path(&target.path, &req.source_workspace) && req.session_id.is_none() && created_worktree.is_none() && worktree.is_some() {
-        return Err(format!("'{}' is this checkout. Pick another worktree, or omit worktree.", target.name));
-    }
     let ws = manager::validate_workspace(&target.path, true)?;
     let source_row = db::get_session(pool, &req.source_session_id).await.map_err(err)?;
     let source_name = targets.iter().find(|t| same_path(&t.path, &req.source_workspace)).map(|t| t.name.clone()).unwrap_or_else(|| basename(&req.source_workspace));
@@ -392,7 +384,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             }
             (sid, true)
         }
-        None if req.delegate => {
+        None => {
             let working = db::count_waiting_delegations_in_tree(pool, &req.source_session_id).await.map_err(err)?;
             if working >= MAX_WORKING_DELEGATES as i64 {
                 return Err(format!(
@@ -405,7 +397,6 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             }
             (sid, false)
         }
-        None => (uuid::Uuid::now_v7().to_string(), false),
     };
 
     let agent = match manager::get_or_start_agent_session(&ws, Some(&sid)).await {
@@ -413,13 +404,6 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         Ok(None) => return Err("No agent is configured, so the other workspace cannot run a session.".into()),
         Err(e) => return Err(e.to_string()),
     };
-    if !existing && !req.delegate {
-        // The sidebar lists the new session under the one that sent it.
-        db::set_sent_from_session(pool, &sid, &req.source_session_id).await.map_err(err)?;
-        if let Some(mode) = req.mode.as_deref().filter(|m| *m == "plan") {
-            crate::interaction_mode::set_mode(pool, &sid, mode).await.map_err(err)?;
-        }
-    }
     // Stop & send: stop the running turn first, outside the lock (as the chat
     // route does), so nothing blocks on the turn winding down. Whether it
     // stopped anything is recorded on the request now, once; the row's

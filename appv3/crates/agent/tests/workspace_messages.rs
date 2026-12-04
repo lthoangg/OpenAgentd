@@ -1,8 +1,8 @@
-//! Cross-workspace messages end to end: a lead in one workspace sends a
-//! prompt to another workspace's session, that session runs as if the user
-//! typed it, and its final answer comes back as a report that wakes the
-//! sender. The manager is process-wide, so one test runs every scenario on
-//! one scripted provider.
+//! Cross-workspace messages end to end: a lead in one workspace starts a
+//! copy of itself in another workspace (or messages a session there), that
+//! session runs the prompt as if the user typed it, and its final answer
+//! comes back as a report that wakes the sender. The manager is
+//! process-wide, so one test runs every scenario on one scripted provider.
 
 use appv3_agent::delegation;
 use appv3_agent::loader::ProviderFactory;
@@ -90,8 +90,6 @@ async fn send_reply_retry_and_guards() {
         MockProvider::text("Noted, waiting."),
         MockProvider::text("Retried: done."),
         MockProvider::text("Thanks."),
-        // 3. a plan-mode session.
-        MockProvider::text("Plan drafted."),
         // 4. a follow-up in the first infra session.
         MockProvider::text("Follow-up done."),
         // 4b. a message to a session the user started in infra.
@@ -119,21 +117,20 @@ async fn send_reply_retry_and_guards() {
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(app_id), title: Some("Orders service".into()), workspace: app_ws.clone(), ..Default::default() })
         .await
         .unwrap();
-    let send = |workspace: &str, message: &str, session_id: Option<String>, reply: bool, mode: Option<&str>| SendRequest {
+    let send = |workspace: &str, message: &str, session_id: Option<String>, reply: bool| SendRequest {
         source_session_id: app_sid.clone(),
         source_workspace: app_ws.clone(),
         workspace: workspace.into(),
         message: message.into(),
         session_id,
         reply,
-        mode: mode.map(String::from),
         delivery: Default::default(),
         worktree: None,
         ..Default::default()
     };
 
     // ── 0. groups scope the sends ───────────────────────────────────────
-    let e = wm::send(&pool, send("infra", "x", None, false, None)).await.unwrap_err();
+    let e = wm::send(&pool, send("infra", "x", None, false)).await.unwrap_err();
     assert!(e.contains("does not share a group"), "ungrouped repositories cannot message each other: {e}");
     let listing = wm::list(&pool, &app_ws, None).await.unwrap();
     assert!(listing.contains("in no group") && !listing.contains("- infra — "), "{listing}");
@@ -143,7 +140,7 @@ async fn send_reply_retry_and_guards() {
     }
 
     // ── 1. new session + reply ──────────────────────────────────────────
-    let sent = wm::send(&pool, send("INFRA", "Create the orders queue.", None, true, None)).await.unwrap();
+    let sent = wm::send(&pool, send("INFRA", "Create the orders queue.", None, true)).await.unwrap();
     // A reply answers a request that was allowed when sent: untagging the
     // target mid-flight does not stop it.
     appv3_db::set_workspace_groups(&pool, &infra_ws, &[]).await.unwrap();
@@ -164,16 +161,16 @@ async fn send_reply_retry_and_guards() {
     assert!(from.get("replied_at").is_none(), "the reply is the link's state, not the request's: {from}");
     let link = |sid: String| {
         let pool = pool.clone();
-        async move { appv3_db::get_session(&pool, &sid).await.unwrap().unwrap().sent_from_session_id.map(|s| appv3_db::codec::api_uuid(&s)) }
+        async move { appv3_db::get_session(&pool, &sid).await.unwrap().unwrap().parent_session_id.map(|s| appv3_db::codec::api_uuid(&s)) }
     };
-    assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "the session the send started lists under the sender");
+    assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "the session the send started is the sender's delegate");
     assert_eq!(link(app_sid.clone()).await, None);
     let names = tool_names(&mock, 0);
     assert!(names.contains(&"team".to_string()) && !names.contains(&"workspace".to_string()), "every session gets team, and no workspace tool exists: {names:?}");
     {
         let calls = mock.calls.lock().unwrap();
         let seen = format!("{:?}", calls[0].0);
-        assert!(seen.contains("[Message from the agent in workspace 'app'"), "model sees the header");
+        assert!(seen.contains("[You are a copy of the agent in workspace 'app'"), "model sees the header: {seen}");
     }
     // The reply woke the app session.
     wait_turn(&app_ws, &app_sid).await;
@@ -196,7 +193,7 @@ async fn send_reply_retry_and_guards() {
     appv3_db::set_workspace_groups(&pool, &infra_ws, std::slice::from_ref(&acme.id)).await.unwrap();
 
     // ── 2. error notice, then the retried answer ────────────────────────
-    let sent = wm::send(&pool, send(&infra_ws, "Rotate the key.", None, true, None)).await.unwrap();
+    let sent = wm::send(&pool, send(&infra_ws, "Rotate the key.", None, true)).await.unwrap();
     let retry_sid = sent.session_id.clone();
     wait_turn(&infra_ws, &retry_sid).await;
     wait_turn(&app_ws, &app_sid).await;
@@ -216,17 +213,10 @@ async fn send_reply_retry_and_guards() {
     assert_eq!((replies[1].1.as_str(), replies[1].2["reply_from"]["status"].as_str()), ("Retried: done.", Some("completed")));
     assert_eq!(link_status(&pool, &app_sid, &retry_sid).await, "answered");
 
-    // ── 3. plan mode, fire-and-forget ───────────────────────────────────
-    let sent = wm::send(&pool, send("infra", "Plan the migration.", None, false, Some("plan"))).await.unwrap();
-    wait_turn(&infra_ws, &sent.session_id).await;
-    let row = appv3_db::get_session(&pool, &sent.session_id).await.unwrap().unwrap();
-    assert_eq!(row.interaction_mode, "plan");
-    assert!(user_rows(&pool, &app_sid).await.iter().all(|r| r.2["reply_from"]["session_id"] != sent.session_id.as_str()), "no reply was asked for");
-
     // ── 4. guards ───────────────────────────────────────────────────────
-    let e = wm::send(&pool, send("infra", "x", Some(app_sid.clone()), false, None)).await.unwrap_err();
+    let e = wm::send(&pool, send("infra", "x", Some(app_sid.clone()), false)).await.unwrap_err();
     assert!(e.contains("is this session"), "{e}");
-    let e = wm::send(&pool, send("infra", "x", Some(uuid::Uuid::now_v7().to_string()), false, None)).await.unwrap_err();
+    let e = wm::send(&pool, send("infra", "x", Some(uuid::Uuid::now_v7().to_string()), false)).await.unwrap_err();
     assert!(e.contains("not found"), "{e}");
     // A follow-up through the tool, with the arguments a GPT model sends:
     // it fills every field, the new-agent ones (`profile`, `worktree`,
@@ -249,7 +239,7 @@ async fn send_reply_retry_and_guards() {
     wait_turn(&infra_ws, &infra_sid).await;
     assert_eq!(appv3_db::get_session(&pool, &infra_sid).await.unwrap().unwrap().interaction_mode, "code");
     assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "a follow-up keeps the link");
-    let e = wm::send(&pool, send("app", "x", Some(infra_sid.clone()), false, None)).await.unwrap_err();
+    let e = wm::send(&pool, send("app", "x", Some(infra_sid.clone()), false)).await.unwrap_err();
     assert!(e.contains("belongs to workspace"), "{e}");
     // A request already handed on three times goes no further.
     let deep = uuid::Uuid::now_v7();
@@ -257,7 +247,7 @@ async fn send_reply_retry_and_guards() {
     let mut extra = serde_json::Map::new();
     extra.insert("sent_from".into(), json!({"session_id": "s", "hops": 3}));
     appv3_db::save_message(&pool, &deep.to_string(), appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::user("chain") }).await.unwrap();
-    let e = wm::send(&pool, SendRequest { source_session_id: deep.to_string(), ..send("infra", "x", None, false, None) }).await.unwrap_err();
+    let e = wm::send(&pool, SendRequest { source_session_id: deep.to_string(), ..send("infra", "x", None, false) }).await.unwrap_err();
     assert!(e.starts_with("Refused: this request has already been handed on 3 times"), "{e}");
     let listing = wm::list(&pool, &app_ws, None).await.unwrap();
     assert!(listing.contains("- Chat — ") && listing.contains(&format!("- app — {app_ws} (current)")) && listing.contains("- infra — "), "{listing}");
@@ -268,27 +258,31 @@ async fn send_reply_retry_and_guards() {
     let billing_ws = manager::validate_workspace(&billing.display().to_string(), true).unwrap();
     appv3_db::upsert_coding_workspace(&pool, &billing_ws, "repo", None, None, false, false).await.unwrap();
     for target in ["billing", billing_ws.as_str()] {
-        let e = wm::send(&pool, send(target, "x", None, false, None)).await.unwrap_err();
+        let e = wm::send(&pool, send(target, "x", None, false)).await.unwrap_err();
         assert!(e.contains("does not share a group"), "{e}");
     }
     assert!(wm::list(&pool, &app_ws, Some("billing")).await.unwrap_err().contains("does not share a group"));
     assert!(!wm::list(&pool, &app_ws, None).await.unwrap().contains("billing"));
-    let sessions = wm::list(&pool, &app_ws, Some("infra")).await.unwrap();
-    assert!(sessions.contains(&infra_sid) && sessions.contains("Create the orders queue."), "{sessions}");
-    // Most recently active first, like the sidebar: the first infra session
-    // was created first but had the latest follow-up.
-    let first = sessions.lines().nth(1).unwrap_or_default();
-    assert!(first.starts_with(&format!("- {infra_sid} | ")), "{sessions}");
-    assert!(sessions.lines().next().unwrap().contains("most recently active first (id | title | last active | state)"), "{sessions}");
 
     // ── 4b. a session the user started stays theirs ─────────────────────
     // Another workspace messaging it does not list it under the sender.
     let own = uuid::Uuid::now_v7();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(own), workspace: infra_ws.clone(), ..Default::default() }).await.unwrap();
-    let sent = wm::send(&pool, send("infra", "Check this too.", Some(own.to_string()), false, None)).await.unwrap();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(own), workspace: infra_ws.clone(), title: Some("Orders table".into()), ..Default::default() }).await.unwrap();
+    let newer = uuid::Uuid::now_v7();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(newer), workspace: infra_ws.clone(), title: Some("Billing".into()), ..Default::default() }).await.unwrap();
+    let sent = wm::send(&pool, send("infra", "Check this too.", Some(own.to_string()), false)).await.unwrap();
     assert_eq!(sent.delivery, Delivery::Delivered);
     wait_turn(&infra_ws, &own.to_string()).await;
     assert_eq!(link(own.to_string()).await, None);
+    // The list shows the sessions the user started, not the delegates, most
+    // recently active first like the sidebar: `own` was created first but
+    // had the latest message.
+    let sessions = wm::list(&pool, &app_ws, Some("infra")).await.unwrap();
+    assert!(!sessions.contains(&infra_sid), "a delegate is not listed: {sessions}");
+    let first = sessions.lines().nth(1).unwrap_or_default();
+    assert!(first.starts_with(&format!("- {own} | Orders table | ")), "{sessions}");
+    assert!(sessions.contains(&format!("- {newer} | Billing | ")), "{sessions}");
+    assert!(sessions.lines().next().unwrap().contains("most recently active first (id | title | last active | state)"), "{sessions}");
 
     // ── 5. an old switch left in settings.yaml stops nothing ────────────
     // Messages between workspaces are always on: groups decide who reaches whom.

@@ -127,14 +127,9 @@ pub fn config_from_meta_errors(meta: &Map<String, Value>) -> Result<AgentConfig,
             String::new()
         }
     };
-    let role = match meta.get("role") {
-        None => "lead".to_string(),
-        Some(Value::String(s)) if s == "lead" || s == "member" => s.clone(),
-        Some(_) => {
-            errs.push(("role".into(), "Input should be 'lead' or 'member'".into()));
-            "lead".into()
-        }
-    };
+    // `role:` from earlier releases is ignored: every file is an agent
+    // profile, and `code` is the default one the user chats with.
+    let role = if name.eq_ignore_ascii_case("code") { "lead" } else { "member" }.to_string();
     let system_prompt = match meta.get("system_prompt") {
         None => String::new(),
         Some(Value::String(s)) => s.clone(),
@@ -308,7 +303,7 @@ pub fn load_member_profiles(agents_dir: &Path) -> Vec<(String, AgentConfig)> {
     let mut profiles: Vec<(String, AgentConfig)> = vec![];
     for path in &files {
         match parse_agent_md(path) {
-            Ok(mut cfg) if cfg.role == "member" => {
+            Ok(mut cfg) if !cfg.name.eq_ignore_ascii_case("code") => {
                 if let Some(bp) = builtins.get(&cfg.name) {
                     if cfg.tools.is_empty() {
                         cfg.tools = profile_tools(bp);
@@ -684,6 +679,21 @@ mod tests {
         assert_eq!(c.model.as_deref(), Some("__PROVIDER_MODEL__"));
         let members = load_member_profiles(d.path());
         assert_eq!(members.iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), vec!["explorer", "researcher"]);
+    }
+
+    /// Every file in `agents/` is a profile `team` can start; `role:` is
+    /// ignored, so a file Settings created (no `role:`) or an older one
+    /// that says `role: lead` is listed too. `code` stays the default.
+    #[test]
+    fn every_agent_file_is_a_profile_whatever_its_role() {
+        let d = tempfile::tempdir().unwrap();
+        ensure_builtin_code_agent(d.path()).unwrap();
+        std::fs::write(d.path().join("reviewer.md"), "---\nname: reviewer\ndescription: Reviews.\ntools:\n  - read\n---\n\nYou review.\n").unwrap();
+        std::fs::write(d.path().join("old.md"), "---\nname: old\nrole: lead\n---\n\nOld.\n").unwrap();
+        std::fs::write(d.path().join("odd.md"), "---\nname: odd\nrole: boss\n---\n\nOdd.\n").unwrap();
+
+        assert_eq!(profile_names(d.path()), vec!["code", "explorer", "odd", "old", "researcher", "reviewer"]);
+        assert_eq!(load_profile(d.path(), "reviewer").map(|c| c.system_prompt), Some("You review.".into()));
     }
 
     /// `explorer.md` as an earlier release wrote it, with the user's model.

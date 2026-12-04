@@ -634,13 +634,21 @@ mod tests {
     }
 
     #[test]
-    fn effective_lead_tools() {
-        let c = parse_content("---\nname: other\ntools: [read, skill]\n---\nx", None).unwrap();
+    fn a_file_other_than_code_is_a_profile_whatever_its_role() {
+        let c = parse_content("---\nname: other\nrole: lead\ntools: [read, skill]\n---\nx", None).unwrap();
         let e = effective_config(&c);
-        assert_eq!(e.tools, vec!["skill", "todo", "schedule", "note", "read"]);
+        assert_eq!((e.role.as_str(), e.tools.clone()), ("member", vec!["read".to_string(), "skill".to_string()]));
         let dump = e.dump_exclude_none();
         let keys: Vec<&String> = dump.as_object().unwrap().keys().collect();
         assert_eq!(keys, vec!["name", "role", "system_prompt", "tools"]);
+    }
+
+    #[test]
+    fn effective_lead_tools() {
+        let c = parse_content("---\nname: code\ntools: [read, skill]\n---\nx", None).unwrap();
+        let e = effective_config(&c);
+        assert_eq!(e.role, "lead");
+        assert!(["skill", "todo", "schedule", "note", "read"].iter().all(|t| e.tools.iter().any(|x| x == t)), "{:?}", e.tools);
     }
 
     /// `mcp` and `responses_api` were frontmatter fields nothing used. A file

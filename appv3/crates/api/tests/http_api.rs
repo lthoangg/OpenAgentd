@@ -703,6 +703,7 @@ async fn http_api_end_to_end() {
     site_preview_routes(&c, root.path()).await;
     preview_tunnel(&c, &pool, root.path()).await;
     first_chat_mode_flow(&c, root.path()).await;
+    concurrent_first_chat_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
     provider_credentials_flow(&c, &pool, root.path()).await;
     goal_flow(&c, &pool, root.path()).await;
@@ -1035,6 +1036,29 @@ async fn first_chat_mode_flow(c: &Client, root: &std::path::Path) {
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(v["interaction_mode"], "plan", "{v}");
     wait_idle(&sid).await;
+}
+
+/// Two first messages at once into a folder the sidebar has not seen: both
+/// register it, and both must start a session. The second registration used
+/// to fail on the unique workspace path and answer 500.
+async fn concurrent_first_chat_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
+    let ws = root.join("concurrent-first-chat-ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let wss = ws.display().to_string();
+    assert!(appv3_db::get_workspace_by_path(pool, &appv3_db::resolve_path(&wss)).await.unwrap().is_none(), "the folder must start unregistered");
+    let wss = &wss;
+    let send = async |message: &'static str| c.form("/api/agent/chat", &[("message", message), ("workspace", wss)]).await;
+    let ((st_a, a), (st_b, b)) = tokio::join!(send("first"), send("second"));
+    assert_eq!((st_a, st_b), (StatusCode::ACCEPTED, StatusCode::ACCEPTED), "{a} / {b}");
+    let (sid_a, sid_b) = (a["session_id"].as_str().unwrap().to_string(), b["session_id"].as_str().unwrap().to_string());
+    assert_ne!(sid_a, sid_b, "each first message starts its own session");
+    for sid in [&sid_a, &sid_b] {
+        let (st, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        wait_idle(sid).await;
+    }
+    let row = appv3_db::get_workspace_by_path(pool, &appv3_db::resolve_path(wss)).await.unwrap().expect("registered");
+    assert_eq!(row.state(), appv3_db::WorkspaceState::Live);
 }
 
 async fn preview_routes(c: &Client, root: &std::path::Path) {
@@ -1994,7 +2018,8 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     // ── a Code-mode approval keeps a mode switch queued during the review ─
     let qid = open_review(pool, &psid, "call-plan-code", 2, false).await;
     let live = appv3_agent::manager::find_live_session_serving_session(&psid).expect("the resumed session is live");
-    live.queue_interaction_mode("plan");
+    live.suspend_on_question(&qid);
+    assert!(live.queue_interaction_mode("plan"), "the paused review keeps the session busy");
     let (st, v) = c.json("POST", &format!("/api/agent/{psid}/question/{qid}/answer"), Some(json!({"answers": [["Approve"]]}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     let result = tool_result(pool, &psid, "call-plan-code").await;

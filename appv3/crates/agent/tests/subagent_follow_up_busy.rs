@@ -126,9 +126,9 @@ async fn a_follow_up_to_a_working_delegate_joins_its_running_turn() {
     assert!(read_mid_turn, "the delegate's running turn did not read the steered follow-up");
     // Stop reaches the only turn there is.
     appv3_agent::delegation::stop_all(&pool, &sid).await;
-    wait_until("the delegate's turn to end", || member.active_task_done() && !member.is_busy()).await;
+    wait_until("the delegate's turn to end", || !member.is_busy()).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert!(member.active_task_done(), "a turn kept running after Stop");
+    assert!(!member.is_busy(), "a turn kept running after Stop");
     assert_eq!(worker_mock.calls.lock().unwrap().len(), 2, "a stopped delegate went on to another model call");
     let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap();
     assert_eq!(link.status, "stopped");

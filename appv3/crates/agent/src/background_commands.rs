@@ -29,10 +29,21 @@ pub fn install() {
     jobs::set_event_handler(on_event);
 }
 
+/// The live session of `session_id` follows what it waits for.
+fn sync_session(session_id: &str) {
+    if let Some(session) = crate::manager::find_live_session_serving_session(session_id) {
+        session.sync_jobs();
+    }
+}
+
 fn on_event(event: Event) {
     match event {
-        Event::Started(job) => publish_status(&job.session_id, false),
+        Event::Started(job) => {
+            sync_session(&job.session_id);
+            publish_status(&job.session_id, false)
+        }
         Event::Ended(ended) => {
+            sync_session(&ended.job.session_id);
             let pool = crate::manager::try_pool().filter(|_| ended.job.reports && ended.end.tells_agent());
             let Some(pool) = pool else { return publish_status(&ended.job.session_id, true) };
             tokio::spawn(async move {
@@ -101,10 +112,12 @@ pub fn output(session_id: &str, number: u64, from: Option<u64>) -> Option<Value>
         None => (text("command"), text("description"), field("started_at"), field("wait").as_bool().unwrap_or(false)),
     };
     // A record that still reads running belongs to an earlier server run.
-    let outcome = match (&live, text("state").as_str()) {
+    let outcome = match (&live, record.as_ref().map(jobs::JobState::of_record)) {
         (Some(_), _) => Value::Null,
-        (None, "running" | "") => json!({"end": "cut_off", "exit_code": null, "signal": null, "ran_seconds": null}),
-        (None, end) => json!({"end": end, "exit_code": field("exit_code"), "signal": field("signal"), "ran_seconds": field("ran_seconds")}),
+        (None, Some(jobs::JobState::Ended { end })) => {
+            json!({"end": end.as_str(), "exit_code": field("exit_code"), "signal": field("signal"), "ran_seconds": field("ran_seconds")})
+        }
+        (None, _) => json!({"end": "cut_off", "exit_code": null, "signal": null, "ran_seconds": null}),
     };
     let piece = jobs::read_log(&dir.join(format!("{number}.log")), from, jobs::READ_MAX, live.is_some()).ok();
     let output =

@@ -10,6 +10,9 @@
 //! ones that follow within [`DELTA_FLUSH_WINDOW`] are held and sent as one
 //! frame. The replay blob still takes every chunk, so replay is unchanged.
 
+mod state;
+
+use self::state::{Lifecycle, StreamEvent, Summ, SummEvent};
 use crate::events::{self, Envelope, WireEvent};
 use crate::queue::SubQueue;
 use crate::util::truthy;
@@ -98,9 +101,9 @@ struct DeltaStats {
     sent: u64,
 }
 
-#[derive(Default)]
 struct TurnState {
-    is_streaming: bool,
+    /// Where the turn is: streaming, or finished with its error.
+    life: Lifecycle,
     // IndexMap-like ordering: v2 dicts keep insertion order.
     content: Vec<(String, String)>,
     thinking: Vec<(String, String)>,
@@ -109,7 +112,6 @@ struct TurnState {
     agent_errors: HashMap<String, Value>,
     summarization: Vec<(String, Summ)>,
     usage: Option<Map<String, Value>>,
-    error: Option<String>,
     agent_not_configured: Option<Map<String, Value>>,
     queued_turns: Vec<Map<String, Value>>,
     /// The turn's open `question_asked` (question id, frame), replayed last on
@@ -123,17 +125,6 @@ struct TurnState {
     /// window sends its next piece at once.
     last_sent: Vec<(DeltaKey, tokio::time::Instant)>,
     delta_stats: DeltaStats,
-    created_at: Option<Instant>,
-    deadline: Option<Instant>,
-}
-
-#[derive(Clone, Default)]
-struct Summ {
-    text: String,
-    done: bool,
-    error: bool,
-    /// A `/compact` or idle compaction; see [`events::summarization_start`].
-    forced: bool,
 }
 
 fn entry<'a, T: Default>(v: &'a mut Vec<(String, T)>, key: &str) -> &'a mut T {
@@ -150,10 +141,28 @@ fn remove<T>(v: &mut Vec<(String, T)>, key: &str) -> Option<T> {
 
 impl TurnState {
     fn fresh(now: Instant) -> Self {
-        Self { is_streaming: true, created_at: Some(now), deadline: Some(now + STREAM_TTL), ..Default::default() }
+        let mut life = Lifecycle::absent();
+        life.apply(StreamEvent::Begin(now));
+        Self {
+            life,
+            content: Vec::new(),
+            thinking: Vec::new(),
+            tool_calls: Vec::new(),
+            agent_statuses: Vec::new(),
+            agent_errors: HashMap::new(),
+            summarization: Vec::new(),
+            usage: None,
+            agent_not_configured: None,
+            queued_turns: Vec::new(),
+            open_question: None,
+            subscribers: Vec::new(),
+            pending: Vec::new(),
+            last_sent: Vec::new(),
+            delta_stats: DeltaStats::default(),
+        }
     }
-    fn reset_for_next_turn(&mut self) {
-        self.is_streaming = true;
+    fn reset_for_next_turn(&mut self, now: Instant) {
+        self.life.apply(StreamEvent::Begin(now));
         self.content.clear();
         self.thinking.clear();
         self.tool_calls.clear();
@@ -161,7 +170,6 @@ impl TurnState {
         self.agent_errors.clear();
         self.summarization.clear();
         self.usage = None;
-        self.error = None;
         self.agent_not_configured = None;
         self.queued_turns.clear();
         self.open_question = None;
@@ -174,7 +182,6 @@ impl TurnState {
         self.tool_calls.clear();
         self.summarization.clear();
         self.usage = None;
-        self.error = None;
         self.agent_not_configured = None;
         self.queued_turns.clear();
     }
@@ -354,9 +361,7 @@ impl StreamStore {
         if let Some(old) = turns.get_mut(session_id) {
             old.flush_pending(session_id);
             if keep_subscribers {
-                old.reset_for_next_turn();
-                old.created_at = Some(now);
-                old.deadline = Some(now + STREAM_TTL);
+                old.reset_for_next_turn(now);
                 return;
             }
             for q in &old.subscribers {
@@ -426,8 +431,12 @@ impl StreamStore {
                 match_tool_end(&mut state.tool_calls, get_str("tool_call_id"), get_str("name").unwrap_or(""), data.get("result").cloned().unwrap_or(Value::Null), omitted, agent)
             }
             "usage" => state.usage = Some(data.clone()),
-            "error" => state.error = Some(get_str("message").unwrap_or("error").to_string()),
-            "done" => state.is_streaming = false,
+            "error" => {
+                state.life.try_apply(StreamEvent::Fail(get_str("message").unwrap_or("error").to_string()));
+            }
+            "done" => {
+                state.life.try_apply(StreamEvent::Finish(now));
+            }
             "agent_not_configured" => state.agent_not_configured = Some(data.clone()),
             "queued_turn_start" => state.queued_turns.push(data.clone()),
             "question_asked" => {
@@ -464,12 +473,16 @@ impl StreamStore {
             }
             "summarization_start" if !agent.is_empty() => {
                 let forced = data.get("metadata").and_then(|m| m.get("forced")).map(truthy).unwrap_or(false);
-                *entry(&mut state.summarization, agent) = Summ { forced, ..Summ::default() };
+                let summary = entry(&mut state.summarization, agent);
+                *summary = Summ::default();
+                summary.apply(SummEvent::Start { forced });
             }
             "summarization_content" => {
                 let text = get_str("text").unwrap_or("");
                 if !agent.is_empty() && !text.is_empty() {
-                    entry(&mut state.summarization, agent).text.push_str(text);
+                    let summary = entry(&mut state.summarization, agent);
+                    summary.text.push_str(text);
+                    summary.apply(SummEvent::Content);
                 }
             }
             "summarization_end" if !agent.is_empty() => {
@@ -477,17 +490,13 @@ impl StreamStore {
                 if let Some(s) = get_str("summary").filter(|s| !s.is_empty()) {
                     e.text = s.to_string();
                 }
-                e.done = true;
-                let err = data.get("metadata").and_then(|m| m.get("error"));
-                if err.map(truthy).unwrap_or(false) {
-                    e.error = true;
-                }
+                let failed = data.get("metadata").and_then(|m| m.get("error")).map(truthy).unwrap_or(false);
+                e.apply(SummEvent::End { failed });
             }
             _ => {}
         }
-        // Sliding TTL, capped at the hard lifetime.
-        let created = state.created_at.unwrap_or(now);
-        state.deadline = Some((now + STREAM_TTL).min(created + MAX_TURN_LIFETIME));
+        // Sliding TTL, capped at the hard lifetime (a finished turn keeps its own).
+        state.life.try_apply(StreamEvent::Touch(now));
 
         if state.subscribers.is_empty() {
             state.pending.clear();
@@ -559,7 +568,7 @@ impl StreamStore {
         remove(&mut state.thinking, agent);
         if let Some(i) = state.summarization.iter().position(|(k, _)| k == agent) {
             let s = &state.summarization[i].1;
-            if s.done && !s.error {
+            if s.is_done() && !s.failed() {
                 state.summarization.remove(i);
             }
         }
@@ -577,8 +586,7 @@ impl StreamStore {
         if s.received > 0 {
             tracing::info!("stream_deltas session_id={} received={} sent={}", session_id, s.received, s.sent);
         }
-        state.is_streaming = false;
-        state.deadline = Some(Instant::now() + FINISHED_TURN_TTL);
+        state.life.apply(StreamEvent::Finish(Instant::now()));
         for q in &state.subscribers {
             q.terminate();
         }
@@ -587,6 +595,7 @@ impl StreamStore {
     /// `clear`.
     pub fn clear(&self, session_id: &str) {
         if let Some(mut state) = self.turns.lock().unwrap().remove(session_id) {
+            state.life.apply(StreamEvent::Clear);
             state.flush_pending(session_id);
             for q in &state.subscribers {
                 q.terminate();
@@ -597,6 +606,7 @@ impl StreamStore {
     pub fn close_all(&self) {
         let mut turns = self.turns.lock().unwrap();
         for (sid, state) in turns.iter_mut() {
+            state.life.apply(StreamEvent::Clear);
             state.flush_pending(sid);
             for q in &state.subscribers {
                 q.terminate();
@@ -606,16 +616,16 @@ impl StreamStore {
     }
 
     pub fn running_session_ids(&self) -> Vec<String> {
-        self.turns.lock().unwrap().iter().filter(|(_, s)| s.is_streaming).map(|(k, _)| k.clone()).collect()
+        self.turns.lock().unwrap().iter().filter(|(_, s)| s.life.is_streaming()).map(|(k, _)| k.clone()).collect()
     }
 
     pub fn is_running(&self, session_id: &str) -> bool {
-        self.turns.lock().unwrap().get(session_id).map(|s| s.is_streaming).unwrap_or(false)
+        self.turns.lock().unwrap().get(session_id).map(|s| s.life.is_streaming()).unwrap_or(false)
     }
 
     pub fn get_agent_statuses(&self, session_id: &str) -> Vec<(String, String)> {
         match self.turns.lock().unwrap().get(session_id) {
-            Some(s) if s.is_streaming => s.agent_statuses.clone(),
+            Some(s) if s.life.is_streaming() => s.agent_statuses.clone(),
             _ => Vec::new(),
         }
     }
@@ -625,15 +635,15 @@ impl StreamStore {
         let mut turns = self.turns.lock().unwrap();
         let mut expired = Vec::new();
         for (sid, st) in turns.iter_mut() {
-            if st.deadline.map(|d| d > now).unwrap_or(true) {
+            if !st.life.expired(now) {
                 continue;
             }
             st.flush_pending(sid);
-            if st.is_streaming && !st.subscribers.is_empty() {
+            if st.life.is_streaming() && !st.subscribers.is_empty() {
                 st.clear_replay_payload();
-                st.created_at = Some(now);
-                st.deadline = Some(now + STREAM_TTL);
+                st.life.apply(StreamEvent::Renew(now));
             } else {
+                st.life.apply(StreamEvent::Expire);
                 expired.push(sid.clone());
             }
         }
@@ -658,7 +668,7 @@ impl StreamStore {
     pub fn attach(&'static self, session_id: &str) -> Option<Subscription> {
         let mut turns = self.turns.lock().unwrap();
         let state = turns.get_mut(session_id)?;
-        if !state.is_streaming {
+        if !state.life.is_streaming() {
             return None;
         }
         // Held text goes to the subscribers already here; the new one gets
@@ -687,16 +697,16 @@ impl StreamStore {
             if agent.is_empty() {
                 continue;
             }
-            replay.push(events::summarization_start(agent, s.forced));
-            if !s.text.is_empty() && !s.done {
+            replay.push(events::summarization_start(agent, s.forced()));
+            if !s.text.is_empty() && !s.is_done() {
                 replay.push(events::summarization_content(agent, &s.text));
             }
-            if s.done {
+            if s.is_done() {
                 let mut meta = json!({});
-                if s.error {
+                if s.failed() {
                     meta["error"] = json!(true);
                 }
-                if s.forced {
+                if s.forced() {
                     meta["forced"] = json!(true);
                 }
                 replay.push(events::summarization_end(agent, &s.text, Some(meta)));
@@ -758,12 +768,12 @@ impl StreamStore {
         let turns = self.turns.lock().unwrap();
         let s = turns.get(session_id)?;
         Some(json!({
-            "is_streaming": s.is_streaming,
+            "is_streaming": s.life.is_streaming(),
             "content": s.content.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>(),
             "tool_calls": s.tool_calls,
             "subscribers": s.subscribers.len(),
             "usage": s.usage,
-            "error": s.error,
+            "error": s.life.error(),
         }))
     }
 }

@@ -238,7 +238,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, a: &Secr
         t
     };
     let summary = json!([summary_lines(&o, a.declined, replace)]);
-    if db::resolve_held_question(pool, &hold, "answered", Some(&summary), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &summary, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     tracing::info!("secret_request_answered session_id={} question_id={} declined={}", session_id, question_id, a.declined);

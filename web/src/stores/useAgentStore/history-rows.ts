@@ -5,7 +5,7 @@
  */
 import { isRestartNoteExtra } from '@/lib/restart-note'
 import { readBlocks } from '@/utils/blocks'
-import { userMessageSender } from '@/utils/messages'
+import { isHeldKind, isQueuedKind, userMessageSender } from '@/utils/messages'
 import type { OrphanToolResult } from '@/utils/messages'
 import { scriptRunOf } from '@/utils/script-run'
 import { sentFrom } from '@/utils/workspace-messages'
@@ -51,7 +51,7 @@ export function messagesBeforeRevert(session: { revert?: { message_id?: string }
 export function queuedMessagesFromHistory(sessionId: string, messages: MessageResponse[]) {
   return messages
     // A goal's queued continuation and a restart's note are the runtime's, not the user's message.
-    .filter((msg) => msg.role === 'user' && (msg.kind === 'queued' || msg.extra?.queue_status === 'queued') && !userMessageSender(msg) && !msg.extra?.goal_turn && !isRestartNoteExtra(msg.extra))
+    .filter((msg) => msg.role === 'user' && isQueuedKind(msg.kind) && !userMessageSender(msg) && !msg.extra?.goal_turn && !isRestartNoteExtra(msg.extra))
     .map((msg) => {
       const sender = sentFrom(msg.extra)
       return {
@@ -62,7 +62,7 @@ export function queuedMessagesFromHistory(sessionId: string, messages: MessageRe
         attachments: msg.attachments ?? undefined,
         sentFromWorkspace: sender?.workspaceName,
         sentFromSession: sender ? { sessionId: sender.sessionId, workspace: sender.workspace } : undefined,
-        heldUntilTurnEnd: msg.extra?.hold_until_turn_end === true || undefined,
+        heldUntilTurnEnd: isHeldKind(msg.kind) || undefined,
         mentions: Array.isArray(msg.extra?.mentions) && msg.extra.mentions.length > 0 ? msg.extra.mentions as string[] : undefined,
       }
     })
@@ -122,7 +122,7 @@ export function holdsUnseenRows(state: AgentStore, rows: MessageResponse[]): boo
     }
   }
   return rows.some((row) => {
-    if (row.role === 'user') return row.kind !== 'queued' && row.extra?.queue_status !== 'queued' && !shownIds.has(row.id)
+    if (row.role === 'user') return !isQueuedKind(row.kind) && !shownIds.has(row.id)
     if (row.role === 'tool') return Boolean(row.tool_call_id) && !shownToolCalls.has(row.tool_call_id as string)
     return (row.tool_calls ?? []).some((call: { id?: string }) => Boolean(call.id) && !shownToolCalls.has(call.id as string))
   })

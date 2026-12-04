@@ -1054,7 +1054,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         running: false,
         messages: [
           { id: 'pm-1', role: 'user', content: 'already ran' },
-          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued', extra: { queue_status: 'queued' } },
+          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued' },
         ],
       },
       members: [],
@@ -1082,7 +1082,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         agent_name: 'lead',
         running: true,
         messages: [
-          { id: 'report', role: 'user', kind: 'queued', content: '[Report from explorer#1]: done', extra: { queue_status: 'queued', from_agent: 'explorer#1' } },
+          { id: 'report', role: 'user', kind: 'queued', content: '[Report from explorer#1]: done', extra: { from_agent: 'explorer#1' } },
         ],
       },
       members: [],
@@ -1109,7 +1109,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         running: true,
         messages: [
           { id: 'u-yes', role: 'user', content: 'yes' },
-          { id: 'pm-yes', role: 'user', kind: 'queued', content: 'yes', extra: { queue_status: 'queued' } },
+          { id: 'pm-yes', role: 'user', kind: 'queued', content: 'yes' },
         ],
       },
       members: [],
@@ -1138,7 +1138,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         running: false,
         messages: [
           { id: 'pm-1', role: 'user', content: 'injected user message', kind: 'chat' },
-          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued', extra: { queue_status: 'queued' } },
+          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued' },
         ],
       },
       members: [],

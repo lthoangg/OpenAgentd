@@ -443,14 +443,13 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         if existing {
             db::cleanup_reverted_tail(pool, &sid).await.map_err(err)?;
         }
-        let queue = |mut extra: Map<String, Value>| {
+        let queue = |extra: Map<String, Value>| {
             let agent = agent.clone();
             let (sid, message) = (sid.clone(), req.message.clone());
             async move {
-                if hold {
-                    extra.insert(db::HOLD_UNTIL_TURN_END.into(), json!(true));
-                }
-                let row = db::save_queued_user_message(pool, &sid, &message, Some(extra)).await.map_err(err)?;
+                let row =
+                    if hold { db::save_held_user_message(pool, &sid, &message, Some(extra)).await } else { db::save_queued_user_message(pool, &sid, &message, Some(extra)).await }
+                        .map_err(err)?;
                 crate::broadcaster::publish_session_activity(&sid, &row.created_at);
                 if !agent.has_active_user_turn() {
                     agent.activate_queued_user_messages(&sid).await;
@@ -523,7 +522,8 @@ pub async fn list(pool: &DbPool, current_workspace: &str, workspace: Option<&str
         let id = codec::api_uuid(&r.id);
         let state = match manager::find_live_session(&ws, Some(&id)) {
             Some(s) if s.is_awaiting_question_answer() => "needs input",
-            Some(s) if s.is_busy() => "running",
+            // Waiting on a background command counts: its end report starts a turn.
+            Some(s) if s.is_active() => "running",
             _ => "idle",
         };
         let active = r.last_message_at.as_deref().unwrap_or(&r.created_at);

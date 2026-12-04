@@ -405,3 +405,63 @@ async fn an_attach_replays_what_a_closed_script_row_says() {
     assert_eq!(data["result"], Value::Null);
     assert_eq!(data["metadata"], json!({"result_omitted": true, "result_bytes": result.len(), "script_run": {"calls": 2, "saved": "count"}}));
 }
+
+#[tokio::test]
+async fn a_failed_turn_keeps_its_error_once_finished_and_the_next_turn_starts_clean() {
+    let s = leak();
+    s.init_turn("err", false);
+    s.push_event("err", &Envelope::from_parts("error", json!({"message": "boom"})), false);
+    assert_eq!(s.debug_state("err").unwrap()["error"], json!("boom"));
+    assert!(s.is_running("err"), "the turn runs until its done");
+    s.push_event("err", &events::done(None), true);
+    s.mark_done("err");
+    assert!(!s.is_running("err"));
+    assert_eq!(s.debug_state("err").unwrap()["error"], json!("boom"));
+    s.init_turn("err", true);
+    assert!(s.is_running("err"));
+    assert_eq!(s.debug_state("err").unwrap()["error"], Value::Null);
+}
+
+#[tokio::test]
+async fn the_sweep_drops_a_finished_turn_and_a_streaming_one_nobody_watches() {
+    let s = leak();
+    s.init_turn("fin", false);
+    s.init_turn("idle", false);
+    s.init_turn("watched", false);
+    let _sub = s.attach("watched").unwrap();
+    s.mark_done("fin");
+    let later = Instant::now() + MAX_TURN_LIFETIME + Duration::from_secs(1);
+    s.sweep(later);
+    assert!(!s.has_turn("fin") && !s.has_turn("idle"));
+    assert!(s.is_running("watched"), "a turn with a client attached is renewed, not dropped");
+}
+
+/// The next turn starting while the old one ends, and the sweep, from
+/// several threads: whatever the order, a client can attach exactly when the
+/// store says the turn runs.
+#[test]
+fn a_turn_ending_while_the_next_starts_leaves_the_store_consistent() {
+    let s = leak();
+    s.init_turn("race", false);
+    let threads: Vec<_> = (0..4)
+        .map(|t| {
+            std::thread::spawn(move || {
+                for i in 0..300 {
+                    match (t + i) % 4 {
+                        0 => s.init_turn("race", true),
+                        1 => s.mark_done("race"),
+                        2 => s.push_event("race", &events::message("a", "x", None), true),
+                        _ => s.sweep(Instant::now() + MAX_TURN_LIFETIME + Duration::from_secs(1)),
+                    }
+                }
+            })
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap();
+    }
+    if s.has_turn("race") {
+        let running = s.is_running("race");
+        assert_eq!(s.attach("race").is_some(), running);
+    }
+}

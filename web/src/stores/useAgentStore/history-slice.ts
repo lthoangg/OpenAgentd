@@ -6,7 +6,7 @@
 import type { StateCreator } from 'zustand'
 import { sessionHistory, sessionHistorySince } from '@/api/client'
 import { readBlocks } from '@/utils/blocks'
-import { applyOrphanToolResults, isPromptMessage, parseAgentBlocks } from '@/utils/messages'
+import { applyOrphanToolResults, isPromptMessage, isQueuedKind, parseAgentBlocks } from '@/utils/messages'
 import { applyFailure } from './failure-state'
 import { createDefaultAgentStream } from './defaults'
 import { adoptLiveBlockIds, memberStreamKey } from './helpers'
@@ -340,7 +340,7 @@ export const createHistorySlice: StateCreator<
       // left the queue. Queued messages always carry their server id, so the
       // match is by id: by text, a repeated "yes" lost its duplicate.
       const confirmedUser = delta.lead.messages.filter(
-        (m) => m.role === 'user' && m.kind !== 'queued' && m.extra?.queue_status !== 'queued',
+        (m) => m.role === 'user' && !isQueuedKind(m.kind),
       )
       const confirmedUserIds = new Set(confirmedUser.map((m) => m.id))
       if (confirmedUserIds.size > 0) {

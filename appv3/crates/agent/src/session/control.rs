@@ -21,8 +21,7 @@
 //! claim are one step, so two callers can never both start a turn.
 
 use super::StopCause;
-use appv3_core::machine::Machine;
-use serde_json::Value;
+use appv3_core::machine::{self, Machine};
 
 /// Whether a Stop is pending, and why.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,9 +50,10 @@ pub(super) enum SessionStatus {
     #[default]
     Idle,
     Working,
-    /// Suspended on `ask_user`: the question (`question_id`, `session_id`).
+    /// Suspended on a question: its id (`pending_questions`, whose
+    /// [`crate::question::QuestionMachine`] holds the rest).
     WaitingInput {
-        question: Value,
+        question_id: String,
     },
     Error,
     Offline,
@@ -62,7 +62,7 @@ pub(super) enum SessionStatus {
 impl SessionStatus {
     /// Every status, in `data/session_states.json` order.
     #[cfg(test)]
-    pub(super) const ALL: [Self; 5] = [Self::Idle, Self::Working, Self::WaitingInput { question: Value::Null }, Self::Error, Self::Offline];
+    pub(super) const ALL: [Self; 5] = [Self::Idle, Self::Working, Self::WaitingInput { question_id: String::new() }, Self::Error, Self::Offline];
 
     pub(super) fn as_str(&self) -> &'static str {
         match self {
@@ -93,7 +93,7 @@ pub(super) enum Transition {
     /// Stop the turn (`StopCause`): the session reads idle at once and stays
     /// owned until its task drains.
     RequestStop(StopCause),
-    WaitForQuestion(Value),
+    WaitForQuestion(String),
     FailTurn,
     /// The turn ended with nothing to wait on.
     Finish,
@@ -112,11 +112,68 @@ impl Transition {
     }
 }
 
+/// Whether the session waits for a background command (`appv3_tools::jobs`):
+/// its end report starts the session's next turn, so the session is not
+/// finished though no turn runs. Projected from the commands' own state
+/// ([`JobState::waits`](appv3_tools::jobs::JobState::waits)) by
+/// [`ControlState::project_jobs`], and moved only by [`JobsWait`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Jobs {
+    #[default]
+    Clear,
+    Waiting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum JobsEvent {
+    /// A command the session waits for runs.
+    Wait,
+    /// None does.
+    Settle,
+}
+
+pub(super) struct JobsWait;
+
+impl Machine for JobsWait {
+    const NAME: &'static str = "session_jobs";
+    #[rustfmt::skip]
+    const TRANSITIONS: &'static [(&'static str, &'static str, &'static str)] = &[
+        ("clear", "wait", "waiting"),
+        ("waiting", "wait", "waiting"),
+        ("waiting", "settle", "clear"),
+        ("clear", "settle", "clear"),
+    ];
+    type State = Jobs;
+    type Event = JobsEvent;
+
+    fn state_kind(s: &Jobs) -> &'static str {
+        match s {
+            Jobs::Clear => "clear",
+            Jobs::Waiting => "waiting",
+        }
+    }
+
+    fn event_kind(e: &JobsEvent) -> &'static str {
+        match e {
+            JobsEvent::Wait => "wait",
+            JobsEvent::Settle => "settle",
+        }
+    }
+
+    fn step(_: &Jobs, e: &JobsEvent) -> Option<Jobs> {
+        Some(match e {
+            JobsEvent::Wait => Jobs::Waiting,
+            JobsEvent::Settle => Jobs::Clear,
+        })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ControlState {
     status: SessionStatus,
     owned: bool,
     stop: Stop,
+    jobs: Jobs,
 }
 
 impl ControlState {
@@ -130,6 +187,25 @@ impl ControlState {
 
     pub(super) fn is_busy(&self) -> bool {
         self.owned || matches!(self.status, SessionStatus::Working | SessionStatus::WaitingInput { .. })
+    }
+
+    /// The session waits for a background command that has not ended.
+    pub(super) fn is_waiting_on_jobs(&self) -> bool {
+        self.jobs == Jobs::Waiting
+    }
+
+    /// Busy, or waiting for a command whose end report will start a turn:
+    /// the session is still on something. [`Self::is_busy`] stays what
+    /// refuses a second turn: a user may start one while a command runs.
+    pub(super) fn is_active(&self) -> bool {
+        self.is_busy() || self.is_waiting_on_jobs()
+    }
+
+    /// Follow the commands: `waits` is whether any the session waits for
+    /// still runs. Legal in every state, so it never refuses.
+    pub(super) fn project_jobs(&mut self, waits: bool) {
+        let event = if waits { JobsEvent::Wait } else { JobsEvent::Settle };
+        let _ = machine::apply::<JobsWait>(&mut self.jobs, &event);
     }
 
     /// A Stop is pending on the turn that owns the session.
@@ -268,7 +344,7 @@ impl Machine for Control {
     fn step(s: &ControlState, e: &Transition) -> Option<ControlState> {
         use SessionStatus as S;
         let stopping = s.is_stopping();
-        let to = |status: SessionStatus, owned: bool, stop: Stop| Some(ControlState { status, owned, stop });
+        let to = |status: SessionStatus, owned: bool, stop: Stop| Some(ControlState { status, owned, stop, jobs: s.jobs });
         match (e, &s.status, s.owned) {
             // A new claim starts with no Stop pending.
             (Transition::Begin, S::Idle | S::Error, false) => to(S::Working, true, Stop::Live),
@@ -281,7 +357,7 @@ impl Machine for Control {
             (Transition::RequestStop(c), S::WaitingInput { .. }, false) => to(S::Idle, false, s.stop.and(*c)),
             (Transition::RequestStop(c), _, false) => to(s.status.clone(), false, s.stop.and(*c)),
             (Transition::RequestStop(c), _, true) => to(S::Idle, true, s.stop.and(*c)),
-            (Transition::WaitForQuestion(q), S::Working, true) => to(S::WaitingInput { question: q.clone() }, true, s.stop),
+            (Transition::WaitForQuestion(id), S::Working, true) => to(S::WaitingInput { question_id: id.clone() }, true, s.stop),
             (Transition::FailTurn, S::Working | S::Idle, true) => to(S::Error, true, s.stop),
             (Transition::Finish, S::Working | S::Idle, true) => to(S::Idle, true, s.stop),
             (Transition::DismissQuestion, S::WaitingInput { .. }, owned) => to(S::Idle, owned, s.stop),
@@ -321,45 +397,18 @@ impl<T> TurnExit<T> {
     }
 }
 
-/// Work type is independent of attendance, resume cause, and config refresh.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum TurnWork {
-    Conversation,
-    ManualCompaction,
-    IdleCompaction,
-}
-
-impl TurnWork {
-    pub(super) fn from_compaction(force: bool, idle: bool) -> Self {
-        match (force, idle) {
-            (_, true) => Self::IdleCompaction,
-            (true, false) => Self::ManualCompaction,
-            (false, false) => Self::Conversation,
-        }
-    }
-
-    pub(super) fn is_conversation(self) -> bool {
-        self == Self::Conversation
-    }
-
-    pub(super) fn should_notify(self) -> bool {
-        self != Self::IdleCompaction
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     use appv3_core::machine::{apply, check_table};
-    use serde_json::json;
 
     fn state(status: SessionStatus, owned: bool) -> ControlState {
-        ControlState { status, owned, stop: Stop::Live }
+        ControlState { status, owned, stop: Stop::Live, jobs: Jobs::Clear }
     }
 
     fn stopping(status: SessionStatus, owned: bool, cause: StopCause) -> ControlState {
-        ControlState { status, owned, stop: Stop::Requested(cause) }
+        ControlState { status, owned, stop: Stop::Requested(cause), jobs: Jobs::Clear }
     }
 
     fn every_state() -> Vec<ControlState> {
@@ -386,7 +435,7 @@ mod tests {
             T::TurnStarted,
             T::RequestStop(StopCause::User),
             T::RequestStop(StopCause::Shutdown),
-            T::WaitForQuestion(json!({"question_id": "q"})),
+            T::WaitForQuestion("q".into()),
             T::FailTurn,
             T::Finish,
             T::DismissQuestion,
@@ -438,15 +487,15 @@ mod tests {
     #[test]
     fn dismissing_a_question_moves_only_a_session_waiting_on_it() {
         assert_eq!(Control::step(&state(SessionStatus::Working, true), &Transition::DismissQuestion), None);
-        let waiting = state(SessionStatus::WaitingInput { question: json!({"question_id": "q"}) }, false);
+        let waiting = state(SessionStatus::WaitingInput { question_id: "q".into() }, false);
         assert_eq!(Control::step(&waiting, &Transition::DismissQuestion), Some(state(SessionStatus::Idle, false)));
     }
 
     #[test]
     fn what_the_session_waits_on_lives_in_its_status() {
         let mut s = state(SessionStatus::Working, true);
-        apply::<Control>(&mut s, &Transition::WaitForQuestion(json!({"question_id": "q1"}))).unwrap();
-        assert_eq!(s.status(), &SessionStatus::WaitingInput { question: json!({"question_id": "q1"}) });
+        apply::<Control>(&mut s, &Transition::WaitForQuestion("q1".into())).unwrap();
+        assert_eq!(s.status(), &SessionStatus::WaitingInput { question_id: "q1".into() });
         apply::<Control>(&mut s, &Transition::DismissQuestion).unwrap();
         apply::<Control>(&mut s, &Transition::ReleaseTurn).unwrap();
         apply::<Control>(&mut s, &Transition::Begin).unwrap();
@@ -460,6 +509,61 @@ mod tests {
             assert_eq!(s.is_busy(), status_busy || s.owned);
             assert_eq!(s.is_stopping(), s.owned && s.stop != Stop::Live);
         }
+    }
+
+    /// Ownership is the one answer to "is a turn alive": it holds from the
+    /// claim to the release, through a Stop, and nothing else (a status, a
+    /// task handle) moves it.
+    #[test]
+    fn the_jobs_projection_makes_exactly_the_moves_in_its_table() {
+        check_table::<JobsWait>(&[Jobs::Clear, Jobs::Waiting], &[JobsEvent::Wait, JobsEvent::Settle]);
+    }
+
+    /// A session that waits for a command looks idle by status and
+    /// ownership, but is still active; it is not busy, so a message the user
+    /// sends starts a turn instead of queueing behind a command.
+    #[test]
+    fn waiting_on_a_command_keeps_a_session_active_without_making_it_busy() {
+        let mut s = state(SessionStatus::Idle, false);
+        assert!(!s.is_active());
+        s.project_jobs(true);
+        assert!(s.is_active() && s.is_waiting_on_jobs() && !s.is_busy());
+        assert_eq!(Control::step(&s, &Transition::Begin).map(|n| n.is_waiting_on_jobs()), Some(true), "a turn started meanwhile does not end the wait");
+        // Every move of the session keeps the projection as it was.
+        for from in every_state() {
+            let mut waiting = from.clone();
+            waiting.project_jobs(true);
+            for event in every_event() {
+                if let Some(next) = Control::step(&waiting, &event) {
+                    assert!(next.is_waiting_on_jobs(), "{} --{:?}--> dropped the wait", Control::state_kind(&from), event);
+                }
+            }
+        }
+        s.project_jobs(false);
+        assert!(!s.is_active());
+        s.project_jobs(false);
+        assert!(!s.is_active(), "settling twice is not a move that matters");
+    }
+
+    #[test]
+    fn a_turn_is_alive_from_its_claim_to_its_release() {
+        let mut s = state(SessionStatus::Idle, false);
+        assert!(!s.owns_turn());
+        for (event, alive) in [
+            (Transition::Begin, true),
+            (Transition::TurnStarted, true),
+            (Transition::RequestStop(StopCause::User), true),
+            (Transition::Finish, true),
+            (Transition::ReleaseTurn, false),
+        ] {
+            apply::<Control>(&mut s, &event).unwrap();
+            assert_eq!(s.owns_turn(), alive, "after {event:?}");
+        }
+        // A suspended question is busy without a live turn.
+        let mut s = state(SessionStatus::Working, true);
+        apply::<Control>(&mut s, &Transition::WaitForQuestion("q".into())).unwrap();
+        apply::<Control>(&mut s, &Transition::ReleaseTurn).unwrap();
+        assert!(s.is_busy() && !s.owns_turn());
     }
 
     #[test]
@@ -529,21 +633,6 @@ mod tests {
                     }
                 }
             }
-        }
-    }
-
-    #[test]
-    fn compaction_work_controls_accounting_and_notifications_independently() {
-        for (force, idle, expected, conversation, notify) in [
-            (false, false, TurnWork::Conversation, true, true),
-            (true, false, TurnWork::ManualCompaction, false, true),
-            (true, true, TurnWork::IdleCompaction, false, false),
-            (false, true, TurnWork::IdleCompaction, false, false),
-        ] {
-            let work = TurnWork::from_compaction(force, idle);
-            assert_eq!(work, expected);
-            assert_eq!(work.is_conversation(), conversation);
-            assert_eq!(work.should_notify(), notify);
         }
     }
 }

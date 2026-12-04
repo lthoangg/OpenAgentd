@@ -61,8 +61,8 @@ pub const MAX_IDLE_TURNS: i64 = 2;
 /// Goal state a session keeps in memory, guarded by its goal lock.
 #[derive(Debug, Default)]
 pub struct GoalLocal {
-    /// Completion checks in a row that gave no verdict or could not run.
-    check_failures: i64,
+    /// The completion check in flight, and the failed ones before it.
+    check: state::CheckClaim,
 }
 
 /// `extra` keys: the pinned rules note (with `goal_id`), a continuation
@@ -521,9 +521,15 @@ impl AgentSession {
         validate(objective, max_turns)?;
         let settings = rs::goal_settings();
         let mut local = self.goal_lock().lock().await;
-        local.check_failures = 0;
+        local.check.try_apply(state::CheckEvent::Reset);
         let max_turns = max_turns.unwrap_or_else(|| settings.max_turns());
-        let goal = db::insert_session_goal(&self.pool, session_id, objective.trim(), max_turns).await?;
+        // A live goal this one replaces is cleared by the goal machine, in the
+        // same transaction as the insert.
+        let goal = db::insert_session_goal_replacing(&self.pool, session_id, objective.trim(), max_turns, |mut old| {
+            let _ = state::transition(&mut old, state::GoalEvent::Clear);
+            old
+        })
+        .await?;
         tracing::info!("goal_started session_id={} goal_id={} max_turns={}", session_id, goal.id, goal.max_turns);
         publish(session_id, Some(&goal));
         Ok(goal)
@@ -636,7 +642,7 @@ impl AgentSession {
         }
         match next_step(&goal) {
             Next::Continue(n) => {
-                queue_reminder(pool, session_id, &goal, n, resumed, local.check_failures > 0).await?;
+                queue_reminder(pool, session_id, &goal, n, resumed, local.check.failures() > 0).await?;
                 tracing::info!("goal_continues session_id={} goal_id={} turn={}", session_id, goal.id, n);
                 Ok(true)
             }
@@ -724,7 +730,7 @@ impl AgentSession {
                 return Err(GoalError::Invalid("There is no goal to resume.".into()));
             };
             if goal.status == GOAL_PAUSED {
-                local.check_failures = 0;
+                local.check.try_apply(state::CheckEvent::Reset);
                 resume(&mut goal, &rs::goal_settings());
                 goal = save(&self.pool, &goal).await?;
                 tracing::info!("goal_resumed session_id={} goal_id={}", session_id, goal.id);

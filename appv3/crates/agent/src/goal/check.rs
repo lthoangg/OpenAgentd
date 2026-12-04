@@ -7,7 +7,7 @@
 //! what actually ran, and the task board. The verdict goes on the goal row;
 //! nothing of the check is saved to the transcript.
 
-use super::state::GoalEvent;
+use super::state::{CheckEvent, GoalEvent};
 use super::{end, fence, pause, plan_work, publish, reason, save, spent, GOAL_NOTE_KEY, GOAL_TURN_KEY, MAX_CHECK_FAILURES, MAX_REJECTED_CLAIMS};
 use crate::hooks::otel::{set_usage_span_attributes, GOAL_ID_ATTR, WORKSPACE_ATTR};
 use crate::session::AgentSession;
@@ -430,8 +430,23 @@ impl AgentSession {
             publish(&sid, Some(&goal));
             return Ok(text);
         }
+        // One check at a time: a claim made while another is being judged is
+        // refused here, before it spends a request on the same history.
+        if !self.goal_lock().lock().await.check.try_apply(CheckEvent::Begin) {
+            return Err(CHECK_RUNNING.into());
+        }
+        let result = self.judge_claim(&sid, goal, evidence, &history).await;
+        // However it ended, the check is over: an early return must not leave
+        // the goal checking for ever.
+        self.goal_lock().lock().await.check.try_apply(CheckEvent::Abort);
+        result
+    }
+
+    /// Run the check on the claim and apply its verdict to the goal row.
+    async fn judge_claim(&self, sid: &str, mut goal: SessionGoal, evidence: &str, history: &[ChatMessage]) -> Result<String, String> {
+        let err = |e: anyhow::Error| e.to_string();
         // `Err` is why the check failed: it neither accepts nor rejects.
-        let (checked, tokens) = match self.run_goal_check(&sid, &goal, &history, evidence).await {
+        let (checked, tokens) = match self.run_goal_check(sid, &goal, history, evidence).await {
             Ok((Some(v), tokens)) => (Ok(v), tokens),
             Ok((None, tokens)) => (Err(NO_VERDICT.to_string()), tokens),
             Err(e) => {
@@ -442,7 +457,7 @@ impl AgentSession {
         // Build on the stored row: the user may have paused or cleared it
         // while the check ran.
         let mut local = self.goal_lock().lock().await;
-        match db::get_session_goal(&self.pool, &sid, &goal.id).await.map_err(err)? {
+        match db::get_session_goal(&self.pool, sid, &goal.id).await.map_err(err)? {
             Some(fresh) if fresh.is_live() => goal = fresh,
             _ => return Ok(GOAL_GONE.into()),
         }
@@ -455,19 +470,19 @@ impl AgentSession {
                 goal.detail = Some(format!("The check finished after the pause and found the goal {found}: {}", v.reason));
             }
             let goal = save(&self.pool, &goal).await.map_err(err)?;
-            publish(&sid, Some(&goal));
+            publish(sid, Some(&goal));
             return Ok(PAUSED_DURING_CHECK.into());
         }
         let verdict = match checked {
             Ok(v) => {
-                local.check_failures = 0;
+                local.check.try_apply(CheckEvent::Verdict);
                 v
             }
             Err(why) => {
-                local.check_failures += 1;
-                tracing::info!("goal_check_no_result session_id={} goal_id={} failures={}", sid, goal.id, local.check_failures);
-                let text = if local.check_failures >= MAX_CHECK_FAILURES {
-                    local.check_failures = 0;
+                local.check.try_apply(CheckEvent::Failed);
+                tracing::info!("goal_check_no_result session_id={} goal_id={} failures={}", sid, goal.id, local.check.failures());
+                let text = if local.check.failures() >= MAX_CHECK_FAILURES {
+                    local.check.try_apply(CheckEvent::Reset);
                     pause(&mut goal, reason::CHECK_FAILED, Some(why.clone()));
                     format!(
                         "{CHECK_FAILED_PREFIX} {why}\nThe check failed {MAX_CHECK_FAILURES} times in a row, so the goal is paused until the user resumes it. Summarize what is done and what remains."
@@ -476,7 +491,7 @@ impl AgentSession {
                     format!("{CHECK_FAILED_PREFIX} {why}\nThe claim was neither accepted nor rejected, and the goal stays active. Make sure the evidence shows in this conversation, then claim completion again.")
                 };
                 let goal = save(&self.pool, &goal).await.map_err(err)?;
-                publish(&sid, Some(&goal));
+                publish(sid, Some(&goal));
                 return Ok(text);
             }
         };
@@ -496,7 +511,7 @@ impl AgentSession {
         let Some(goal) = db::save_session_goal_if(&self.pool, &goal, GOAL_ACTIVE).await.map_err(err)? else {
             return Ok(GOAL_GONE.into());
         };
-        publish(&sid, Some(&goal));
+        publish(sid, Some(&goal));
         Ok(text)
     }
 
@@ -610,6 +625,7 @@ impl AgentSession {
 const NO_GOAL: &str = "There is no goal. update_goal only works while a goal runs a plan the user approved with \"Keep going until done\".";
 const PAUSED_GOAL: &str = "The goal is paused, so no completion check runs until the user resumes it. Stop goal work and summarize what is done and what remains.";
 const PAUSED_DURING_CHECK: &str = "The user paused the goal while the check ran, so it stays paused. Stop goal work and summarize what is done and what remains.";
+const CHECK_RUNNING: &str = "A completion check is already running for this goal. Wait for its verdict instead of claiming again.";
 const GOAL_GONE: &str = "The goal was cleared while the check ran. Stop goal work.";
 
 /// Count a rejected claim on `goal`, pausing it at [`MAX_REJECTED_CLAIMS`];

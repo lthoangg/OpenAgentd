@@ -1,8 +1,9 @@
 use super::*;
 use crate::hooks::Hook;
 use appv3_providers::mock::{MockProvider, MockTurn};
-use appv3_providers::ChatCompletionDelta;
+use appv3_providers::{ChatCompletionDelta, ChunkStream};
 use async_trait::async_trait;
+use futures::StreamExt;
 use std::sync::Mutex;
 
 #[test]
@@ -361,9 +362,9 @@ fn a_provider_that_keeps_failing_is_reported_in_plain_words() {
     let info = crate::errors::format_agent_error(&error, None);
     assert_eq!(info["title"], "mock:mock is unavailable");
     assert_eq!(
-            info["message"],
-            "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. Your messages and the files changed so far are kept."
-        );
+        info["message"],
+        "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. Your messages and the files changed so far are kept."
+    );
     assert_eq!(info["details"], "builder error: relative URL without a base");
 }
 

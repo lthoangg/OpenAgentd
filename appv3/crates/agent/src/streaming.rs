@@ -6,10 +6,8 @@ use crate::hooks::{AgentState, HookRef, RunContext};
 use crate::retry::*;
 use crate::util::Event;
 use appv3_providers::{
-    usage::usage_to_dict, AssistantMessage, ChatCompletionChunk, ChatMessage, ChunkStream, EncryptedReasoningItem, FunctionCall, Kwargs, LlmProvider, ProviderError, ToolCall,
-    ToolSpec, Usage,
+    usage::usage_to_dict, AssistantMessage, ChatCompletionChunk, ChatMessage, EncryptedReasoningItem, FunctionCall, Kwargs, LlmProvider, ProviderError, ToolCall, ToolSpec, Usage,
 };
-use futures::StreamExt;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -63,23 +61,8 @@ impl StreamTiming {
     }
 }
 
-/// `ChunkStream` is `Send` but not `Sync`; it is only ever touched through
-/// `&mut`, so sharing `&RetryStream` across awaits is sound.
-struct SyncStream(ChunkStream);
-// SAFETY: the inner stream is only accessed via `&mut SyncStream`.
-#[allow(unsafe_code)]
-unsafe impl Sync for SyncStream {}
-
-/// Where a [`RetryStream`] is between pulls.
-enum Phase {
-    /// The next pull issues a request. `restart`: the failed attempt before
-    /// it had streamed chunks, so the pull first yields [`RetryItem::Restart`].
-    Request { restart: bool },
-    /// An attempt is streaming; `emitted` once it has yielded a chunk.
-    Streaming { stream: SyncStream, emitted: bool },
-    /// The stream completed, Stop ended it, or it returned an error.
-    Finished,
-}
+mod phase;
+use phase::{Attempt, Phase, PhaseEvent};
 
 /// What one call has spent of each retry budget. Each kind of failure spends
 /// only its own: HTTP errors, transport failures, quota waits and
@@ -271,7 +254,7 @@ pub struct RetryStream<'a> {
     kwargs: Kwargs,
     hooks: Option<(&'a [HookRef], &'a RunContext)>,
     interrupt: Option<Event>,
-    phase: Phase,
+    attempt: Attempt,
     /// When the current attempt's request was issued.
     attempt_started: Instant,
     spent: Spent,
@@ -304,7 +287,7 @@ impl<'a> RetryStream<'a> {
             kwargs,
             hooks,
             interrupt,
-            phase: Phase::Request { restart: false },
+            attempt: Attempt::new(),
             attempt_started: Instant::now(),
             spent: Spent::default(),
             network_limit: Some(MAX_NETWORK_ATTEMPTS),
@@ -501,19 +484,19 @@ impl<'a> RetryStream<'a> {
         }
     }
 
-    /// Ends the current attempt after `err` (`emitted`: it had yielded
-    /// chunks). The stream then waits for its next request, or finishes when
-    /// Stop came during the wait or the error is final.
-    async fn end_attempt(&mut self, err: ProviderError, emitted: bool) -> Result<(), ModelError> {
-        self.phase = Phase::Request { restart: emitted };
+    /// Ends the current attempt after `err`. The stream then waits for its
+    /// next request (owing a restart if the attempt had yielded chunks), or
+    /// finishes when Stop came during the wait or the error is final.
+    async fn end_attempt(&mut self, err: ProviderError) -> Result<(), ModelError> {
+        self.attempt.go(PhaseEvent::Fail);
         match self.recover(err).await {
             Ok(Next::Continue) => Ok(()),
             Ok(Next::Stop) => {
-                self.phase = Phase::Finished;
+                self.attempt.go(PhaseEvent::Finish);
                 Ok(())
             }
             Err(e) => {
-                self.phase = Phase::Finished;
+                self.attempt.go(PhaseEvent::Finish);
                 Err(e)
             }
         }
@@ -521,40 +504,33 @@ impl<'a> RetryStream<'a> {
 
     pub async fn next(&mut self) -> Result<Option<RetryItem>, ModelError> {
         loop {
-            match self.phase {
+            match self.attempt.phase() {
                 Phase::Finished => return Ok(None),
-                Phase::Request { restart } => {
+                phase @ (Phase::Request | Phase::Restart) => {
                     if self.interrupted() {
-                        self.phase = Phase::Finished;
+                        self.attempt.go(PhaseEvent::Finish);
                         return Ok(None);
                     }
-                    if restart {
-                        self.phase = Phase::Request { restart: false };
+                    if phase == Phase::Restart {
+                        self.attempt.go(PhaseEvent::Restart);
                         return Ok(Some(RetryItem::Restart));
                     }
                     self.attempt_started = Instant::now();
                     match self.provider.stream(self.messages, self.tools, &self.kwargs).await {
-                        Ok(s) => self.phase = Phase::Streaming { stream: SyncStream(s), emitted: false },
-                        Err(e) => self.end_attempt(e, false).await?,
+                        Ok(s) => self.attempt.open(s),
+                        Err(e) => self.end_attempt(e).await?,
                     }
                 }
-                Phase::Streaming { ref mut stream, ref mut emitted } => {
-                    let item = stream.0.next().await;
-                    match item {
-                        Some(Ok(chunk)) => {
-                            *emitted = true;
-                            return Ok(Some(RetryItem::Chunk(chunk)));
-                        }
-                        None => {
-                            self.phase = Phase::Finished;
-                            return Ok(None);
-                        }
-                        Some(Err(e)) => {
-                            let emitted = *emitted;
-                            self.end_attempt(e, emitted).await?;
-                        }
+                Phase::Opened | Phase::Streaming => match self.attempt.pull().await {
+                    Some(Ok(chunk)) => {
+                        return Ok(Some(RetryItem::Chunk(chunk)));
                     }
-                }
+                    None => {
+                        self.attempt.go(PhaseEvent::Finish);
+                        return Ok(None);
+                    }
+                    Some(Err(e)) => self.end_attempt(e).await?,
+                },
             }
         }
     }

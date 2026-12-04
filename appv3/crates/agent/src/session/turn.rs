@@ -7,7 +7,7 @@
 use super::control::{SessionStatus, Transition, TurnExit};
 use super::provider::{forget_provider_credentials, forget_retired_model, provider_error_to_agent};
 use super::questions::Suspension;
-use super::{agent_only_since, session_workspace_dir, AgentSession, RuntimeProvider, TurnOptions, TURN_FLOOR_META};
+use super::{agent_only_since, session_workspace_dir, AgentSession, RuntimeProvider, TurnOptions, TurnOrigin, TURN_FLOOR_META};
 use crate::agent::RunOptions;
 use crate::broadcaster;
 use crate::checkpointer::Checkpointer;
@@ -21,6 +21,8 @@ use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
 use crate::hooks::HookRef;
 use crate::interaction_mode;
 use crate::notification;
+use crate::question::QuestionState;
+use crate::restart_resume::{self, InflightEvent};
 use crate::stream_store::store;
 use appv3_core::settings::settings;
 use appv3_db as db;
@@ -55,7 +57,7 @@ impl AgentSession {
         let work = opts.work();
         let tracks_in_flight = !sid.is_empty() && work.is_conversation();
         if tracks_in_flight {
-            if let Err(e) = db::mark_turn_in_flight(&self.pool, &sid, opts.restart_resume).await {
+            if let Err(e) = restart_resume::transition(&self.pool, &sid, InflightEvent::Start { resume: opts.origin.is_restart_resume() }).await {
                 tracing::warn!("turn_in_flight_mark_failed session_id={} error={}", sid, e);
             }
         }
@@ -71,7 +73,7 @@ impl AgentSession {
             if opts.queued_activation_event.is_some() {
                 p["source"] = json!("queued_activation");
             }
-            if opts.idle_compaction {
+            if opts.origin.is_idle_compaction() {
                 p["idle_compaction"] = json!(true);
             }
             if let Some(ps) = &self.parent_session_id {
@@ -89,7 +91,7 @@ impl AgentSession {
             }
         }
         self.detect_config_drift();
-        if opts.starts_run && self.config_dirty.load(Ordering::SeqCst) {
+        if opts.origin.starts_run() && self.config_dirty.load(Ordering::SeqCst) {
             self.refresh_agent_from_disk();
         }
 
@@ -158,7 +160,7 @@ impl AgentSession {
         // still running (and is read below) or finds it paused (and resumes it).
         let _gate = self.question_gate.lock().await;
         let suspension = self.turn_suspension.lock().unwrap().clone();
-        let mut qs: Option<Value> = match suspension {
+        let mut qs: Option<String> = match suspension {
             Suspension::Question(q) => Some(q),
             Suspension::None => None,
         };
@@ -166,13 +168,14 @@ impl AgentSession {
         // so it may be closed already: answered (the turn continues with the
         // answer) or superseded or dismissed (the turn ends without pausing).
         let mut answered_question = None;
-        if let Some(qid) = qs.as_ref().and_then(|q| q.get("question_id")).and_then(Value::as_str).map(String::from) {
+        if let Some(qid) = qs.clone() {
             if let Ok(Some(row)) = db::get_question(&self.pool, &qid).await {
-                if row.status != "pending" {
-                    tracing::info!("question_closed_before_pause session_id={} question_id={} status={}", sid, qid, row.status);
+                let state = QuestionState::of(&row);
+                if !state.is_pending() {
+                    tracing::info!("question_closed_before_pause session_id={} question_id={} status={}", sid, qid, state.status());
                     qs = None;
                     self.turn_suspension.lock().unwrap().clear_question();
-                    if row.status == "answered" {
+                    if matches!(state, QuestionState::Answered { .. }) {
                         answered_question = Some(row.id);
                     }
                 }
@@ -220,31 +223,36 @@ impl AgentSession {
         }
         match &exit {
             TurnExit::Question(q) => {
+                self.record_end(tracks_in_flight, &marked_sid, outcome).await;
                 self.transition(Transition::WaitForQuestion(q.clone()));
                 let mut e = Map::new();
-                e.insert("question_id".into(), json!(crate::pystr::py_str(&q["question_id"])));
+                e.insert("question_id".into(), json!(q));
                 self.emit_status(Some(e));
             }
             TurnExit::Ready => {
                 // A Stop landing meanwhile refuses the claim: the turn ends.
                 if continues && self.try_transition(Transition::Claim) {
                     // The answer's own resume call may still be on its way.
-                    *self.continued_question.lock().unwrap() = answered_question.take();
-                    self.spawn_turn(TurnOptions { question_resume: true, ..Default::default() });
+                    if let Some(id) = answered_question.take() {
+                        self.question_track.lock().unwrap().continued(&id);
+                    }
+                    self.spawn_turn(TurnOptions::of(TurnOrigin::QuestionResume));
                     activated = true;
                 } else if exit.may_activate_queue(stopped, !sid.is_empty()) {
                     self.answer_before_queued(&sid).await;
                     activated = self.activate_queued_user_messages(&sid).await;
                 }
                 if !activated {
+                    self.record_end(tracks_in_flight, &marked_sid, outcome).await;
                     self.transition(Transition::Finish);
                     self.emit_status(None);
-                    self.close_turn(&sid, outcome, notify, opts.idle_compaction, goal_id.as_deref()).await;
+                    self.close_turn(&sid, outcome, notify, opts.origin.is_idle_compaction(), goal_id.as_deref()).await;
                     completed = true;
                 }
             }
             TurnExit::Failed => {
-                self.close_turn(&sid, outcome, notify, opts.idle_compaction, goal_id.as_deref()).await;
+                self.record_end(tracks_in_flight, &marked_sid, outcome).await;
+                self.close_turn(&sid, outcome, notify, opts.origin.is_idle_compaction(), goal_id.as_deref()).await;
             }
         }
         if !activated {
@@ -253,7 +261,7 @@ impl AgentSession {
             // (before the turn reads as over, so a new turn's mark survives).
             let stopped_by_shutdown = self.stopped_for_shutdown();
             if tracks_in_flight && !stopped_by_shutdown {
-                if let Err(e) = db::clear_turn_in_flight(&self.pool, &marked_sid).await {
+                if let Err(e) = restart_resume::transition(&self.pool, &marked_sid, InflightEvent::Clear).await {
                     tracing::warn!("turn_in_flight_clear_failed session_id={} error={}", marked_sid, e);
                 }
             }
@@ -269,13 +277,32 @@ impl AgentSession {
                 completed = false;
             } else {
                 self.transition(Transition::ReleaseTurn);
+                // A switch queued after the look above, while the turn still
+                // read as busy, has no later turn end to apply it.
+                if !suspended {
+                    self.apply_pending_interaction_mode().await;
+                }
             }
         }
         // Members too: a lead's follow-up then starts from a short context.
-        if completed && !opts.force_compaction && !sid.is_empty() && !self.is_cancelled() {
+        if completed && !opts.origin.is_compaction() && !sid.is_empty() && !self.is_cancelled() {
             self.arm_idle_compaction();
         }
         self.detect_config_drift();
+    }
+
+    /// The turn's in-flight mark says how it ended, before the slow part of
+    /// closing it (links, notifications) and the clearing of the mark: a
+    /// server that goes down in between leaves a turn that restart reads as
+    /// over. A turn the server's own shutdown stopped stays running, so the
+    /// next start continues it.
+    async fn record_end(&self, tracks_in_flight: bool, marked_sid: &str, outcome: TurnOutcome) {
+        if !tracks_in_flight || self.stopped_for_shutdown() {
+            return;
+        }
+        if let Err(e) = restart_resume::transition(&self.pool, marked_sid, InflightEvent::End(outcome)).await {
+            tracing::warn!("turn_in_flight_end_failed session_id={} error={}", marked_sid, e);
+        }
     }
 
     async fn execute_turn(&self, opts: &TurnOptions) -> Result<(), AgentError> {
@@ -425,12 +452,12 @@ impl AgentSession {
         if let Some(t) = thinking_level.filter(|t| !t.is_empty()) {
             meta.insert("thinking_level".into(), json!(t));
         }
-        if opts.question_resume {
+        if opts.origin.is_question_resume() {
             meta.insert("question_resume".into(), json!(true));
         }
-        if opts.unattended {
+        if opts.origin.is_unattended() {
             meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
-        } else if opts.one_shot_run || crate::agent::is_one_shot_run() {
+        } else if opts.origin.is_one_shot() || crate::agent::is_one_shot_run() {
             meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
             meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_RUN));
         } else if goal.is_some() && !appv3_core::runtime_settings::goal_settings().allow_questions {
@@ -441,7 +468,7 @@ impl AgentSession {
             meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
             meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_DELEGATE));
         }
-        if opts.force_compaction {
+        if opts.origin.is_compaction() {
             meta.insert("force_summarization".into(), json!(true));
             meta.insert("stop_after_before_model".into(), json!(true));
         }
@@ -470,7 +497,7 @@ impl AgentSession {
         match result {
             Ok(out) => {
                 let question = match out.metadata.get("question_suspended") {
-                    Some(Value::Object(q)) => Some(json!({"question_id": q.get("question_id"), "session_id": q.get("session_id")})),
+                    Some(Value::Object(q)) => Some(crate::pystr::py_str(q.get("question_id").unwrap_or(&Value::Null))),
                     _ => None,
                 };
                 self.turn_suspension.lock().unwrap().record(question);

@@ -2,6 +2,7 @@
 //! Scheduled task engine plus the `schedule` tool.
 
 pub mod cron;
+mod dispatch;
 mod state;
 
 use crate::broadcaster;
@@ -12,10 +13,11 @@ use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde_json::{json, Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub use cron::{next_fire, validate_cron};
+use dispatch::Dispatches;
 use state::{exhausted, transition, used_up, TaskEvent, TaskState};
 
 // ── utils / schemas ──────────────────────────────────────────────────────────
@@ -320,9 +322,7 @@ async fn mark_scheduler_owned(pool: &DbPool, sid: &str, name: &str, workspace: &
 #[derive(Default)]
 struct State {
     timers: HashMap<String, tokio::task::JoinHandle<()>>,
-    firing: HashSet<String>,
-    versions: HashMap<String, u64>,
-    pending: HashMap<String, u64>,
+    dispatch: Dispatches,
 }
 
 pub struct TaskScheduler {
@@ -343,7 +343,7 @@ pub fn scheduler() -> Arc<TaskScheduler> {
 
 impl TaskScheduler {
     fn version(&self, id: &str) -> u64 {
-        *self.st.lock().unwrap().versions.get(id).unwrap_or(&0)
+        self.st.lock().unwrap().dispatch.version(id)
     }
 
     pub async fn start(self: &Arc<Self>) -> anyhow::Result<()> {
@@ -424,7 +424,7 @@ impl TaskScheduler {
             prompt: body.prompt,
             session_id: body.session_id,
             enabled: body.enabled,
-            status: "pending".into(),
+            status: TaskState::created(body.enabled).as_str().into(),
             run_count: 0,
             last_run_at: None,
             last_error: None,
@@ -578,30 +578,17 @@ impl TaskScheduler {
     where
         F: std::future::Future<Output = ()> + Send + 'static,
     {
-        *self.st.lock().unwrap().pending.entry(id.to_string()).or_insert(0) += 1;
+        self.st.lock().unwrap().dispatch.queue(id);
         let me = self.clone();
         let id = id.to_string();
         tokio::spawn(async move {
             fut.await;
-            let mut st = me.st.lock().unwrap();
-            let remaining = st.pending.get(&id).copied().unwrap_or(1).saturating_sub(1);
-            if remaining > 0 {
-                st.pending.insert(id.clone(), remaining);
-            } else {
-                st.pending.remove(&id);
-                if !st.firing.contains(&id) {
-                    st.versions.remove(&id);
-                }
-            }
+            me.st.lock().unwrap().dispatch.dequeue(&id);
         });
     }
 
     fn invalidate_fire(&self, id: &str) {
-        let mut st = self.st.lock().unwrap();
-        *st.versions.entry(id.to_string()).or_insert(0) += 1;
-        if !st.firing.contains(id) && !st.pending.contains_key(id) {
-            st.versions.remove(id);
-        }
+        self.st.lock().unwrap().dispatch.invalidate(id);
     }
 
     fn start_timer(self: &Arc<Self>, task: ScheduledTask) {
@@ -638,20 +625,12 @@ impl TaskScheduler {
     }
 
     async fn fire_task(self: Arc<Self>, task: ScheduledTask, v: Option<u64>) {
-        let v = v.unwrap_or_else(|| self.version(&task.id));
-        {
-            let mut st = self.st.lock().unwrap();
-            if *st.versions.get(&task.id).unwrap_or(&0) != v || st.firing.contains(&task.id) {
-                return;
-            }
-            st.firing.insert(task.id.clone());
-        }
+        // Superseded, or another fire of this task is running: nothing to do.
+        let Some(v) = self.st.lock().unwrap().dispatch.begin(&task.id, v) else {
+            return;
+        };
         self.fire_locked(&task, v).await;
-        let mut st = self.st.lock().unwrap();
-        st.firing.remove(&task.id);
-        if !st.pending.contains_key(&task.id) {
-            st.versions.remove(&task.id);
-        }
+        self.st.lock().unwrap().dispatch.end(&task.id);
     }
 
     async fn reschedule_without_firing(&self, task: &ScheduledTask, v: u64) {

@@ -119,7 +119,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     let decision = decision(answers);
     let text = result_text(&decision);
     let av = json!(answers);
-    if db::resolve_held_question(pool, &hold, "answered", Some(&av), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &av, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     take_banner_down(&row);

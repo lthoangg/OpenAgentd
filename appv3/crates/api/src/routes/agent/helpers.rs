@@ -142,9 +142,6 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
     if let Some(m) = a.mentions.filter(|m| !m.is_empty()) {
         extra.insert("mentions".into(), json!(m));
     }
-    if a.hold_until_turn_end {
-        extra.insert(db::HOLD_UNTIL_TURN_END.into(), json!(true));
-    }
     if let Some(row) = db::get_session(pool, a.session_id).await? {
         let mut upd = db::SessionUpdate::default();
         if a.model_provided {
@@ -165,7 +162,11 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
             extra.insert("service_tier".into(), json!("fast"));
         }
     }
-    let queued = db::save_queued_user_message(pool, a.session_id, a.message, Some(extra)).await?;
+    let queued = if a.hold_until_turn_end {
+        db::save_held_user_message(pool, a.session_id, a.message, Some(extra)).await?
+    } else {
+        db::save_queued_user_message(pool, a.session_id, a.message, Some(extra)).await?
+    };
     appv3_agent::broadcaster::publish_session_activity(a.session_id, &queued.created_at);
     let qid = db::codec::api_uuid(&queued.id);
     for block in a.mention_context_blocks {

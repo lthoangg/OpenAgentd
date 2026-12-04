@@ -14,6 +14,8 @@ pub mod kind {
     pub const CHAT: &str = "chat";
     pub const NOTE: &str = "note";
     pub const QUEUED: &str = "queued";
+    /// A queued message that waits for the running turn to end.
+    pub const QUEUED_HELD: &str = "queued_held";
     pub const SUMMARY: &str = "summary";
     pub const REVERTED: &str = "reverted";
 }

@@ -190,7 +190,7 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
     }
     validate_answers(&row.questions(), &answers, MAX_ANSWER_CHARS)?;
     let av = json!(answers);
-    if db::resolve_pending_question(&st.pool, &qid, "answered", Some(&av)).await?.is_none() {
+    if appv3_agent::question::answer_by_id(&st.pool, &qid, &av).await?.is_none() {
         return Err(ApiError::conflict("Question already resolved."));
     }
     store().push_event(&sid, &events::question_answered(&qid, &sid, &av), true);

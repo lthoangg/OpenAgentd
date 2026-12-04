@@ -201,7 +201,7 @@ async fn trigger_from_the_tasks_own_busy_session_says_it_will_not_run_now() {
     assert!(out.contains("busy with your turn") && out.contains("next run"), "{out}");
     let s = scheduler();
     let t = s.get_task("watch-loop").await.unwrap().unwrap();
-    assert!(!s.st.lock().unwrap().pending.contains_key(&t.id), "a run was started that the busy session would skip");
+    assert_eq!(s.st.lock().unwrap().dispatch.state(&t.id).queued(), 0, "a run was started that the busy session would skip");
     assert_eq!(t.run_count, 0);
 }
 
@@ -283,7 +283,7 @@ async fn an_edit_landing_while_a_fire_waits_leaves_the_task_pending() {
     let held = s.state_lock.lock().await;
     let fire = tokio::spawn(s.clone().fire_task(t.clone(), Some(0)));
     // The fire passed its version check and now waits for the lock.
-    while !s.st.lock().unwrap().firing.contains(&t.id) {
+    while !s.st.lock().unwrap().dispatch.state(&t.id).is_firing() {
         tokio::task::yield_now().await;
     }
     let mut edited = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
@@ -296,6 +296,39 @@ async fn an_edit_landing_while_a_fire_waits_leaves_the_task_pending() {
 
     let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
     assert_eq!((fresh.status.as_str(), fresh.run_count, fresh.last_error.as_deref()), ("pending", 0, None), "a superseded fire changed the task");
+}
+
+/// Two fires of one task at once (a timer slot and Run now) run it once: the
+/// second begins nothing while the first is inside its firing section.
+#[tokio::test]
+async fn two_simultaneous_fires_of_one_task_run_it_once() {
+    let (s, _dir) = own_scheduler().await;
+    let t = hourly_task(&s, "double-fire").await;
+    let held = s.state_lock.lock().await;
+    let first = tokio::spawn(s.clone().fire_task(t.clone(), Some(0)));
+    while !s.st.lock().unwrap().dispatch.state(&t.id).is_firing() {
+        tokio::task::yield_now().await;
+    }
+    // The first waits on the lock inside its firing section; this one is refused.
+    s.clone().fire_task(t.clone(), Some(0)).await;
+    drop(held);
+    first.await.unwrap();
+
+    let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
+    assert_eq!(fresh.run_count, 1, "the task fired twice");
+    assert_eq!(s.st.lock().unwrap().dispatch.state(&t.id), dispatch::DispatchState::Idle, "the schedule must settle to idle");
+}
+
+/// A task created switched off starts paused, switched on starts pending: the
+/// machine says which, not a literal in `create`.
+#[test]
+fn a_created_task_starts_in_the_state_its_switch_says() {
+    assert_eq!(TaskState::created(true), TaskState::Pending);
+    assert_eq!(TaskState::created(false), TaskState::Paused);
+    for enabled in [true, false] {
+        let t = ScheduledTask { enabled, status: TaskState::created(enabled).as_str().into(), ..Default::default() };
+        assert_eq!(TaskState::of(&t).enabled(), enabled);
+    }
 }
 
 fn task(schedule_type: &str, status: &str, enabled: bool, run_count: i64, max_runs: Option<i64>) -> ScheduledTask {
@@ -364,8 +397,16 @@ fn only_the_task_machine_writes_enabled_or_status() {
         .lines()
         .filter(|l| {
             let l = l.trim_start();
-            !l.starts_with("//") && (l.contains(".status = ") || l.contains(".enabled = "))
+            !l.starts_with("//") && (l.contains(".status = ") || l.contains(".enabled = ") || l.contains("status: \""))
         })
         .collect();
     assert!(writes.is_empty(), "write through state::transition instead: {writes:#?}");
+}
+
+/// The dispatch state of a schedule is written only by `dispatch::Dispatches`.
+#[test]
+fn only_the_dispatch_machine_tracks_fires() {
+    let src = include_str!("mod.rs");
+    let old: Vec<&str> = src.lines().filter(|l| !l.trim_start().starts_with("//") && (l.contains(".firing") || l.contains(".pending") || l.contains(".versions"))).collect();
+    assert!(old.is_empty(), "go through st.dispatch instead: {old:#?}");
 }

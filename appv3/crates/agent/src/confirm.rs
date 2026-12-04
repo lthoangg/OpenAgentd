@@ -170,7 +170,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     };
     let text = result_text(&decision, applied.as_ref());
     let av = json!(answers);
-    if db::resolve_held_question(pool, &hold, "answered", Some(&av), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &av, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     tracing::info!("confirm_change_answered session_id={} question_id={} applied={}", session_id, question_id, matches!(applied, Some(Ok(_))));

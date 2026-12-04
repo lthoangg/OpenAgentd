@@ -345,7 +345,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     let saved = matches!(decision, Decision::Always).then(|| store().allow(&host));
     let text = result_text(&host, &decision, saved.as_ref());
     let av = json!(answers);
-    if db::resolve_held_question(pool, &hold, "answered", Some(&av), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &av, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     // Kept only once the card is closed by this answer.

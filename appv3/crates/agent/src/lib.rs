@@ -24,6 +24,7 @@ pub mod plan;
 pub mod plugins;
 pub mod prompts;
 pub mod pystr;
+pub mod question;
 pub mod queue;
 pub mod restart_resume;
 pub mod retry;

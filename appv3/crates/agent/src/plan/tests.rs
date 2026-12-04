@@ -319,3 +319,42 @@ fn carry_note_only_points_at_a_finished_plan() {
     assert!(note.contains("status=\"tasks_finished\""));
     assert!(!note.contains("1. Build"));
 }
+
+#[test]
+fn a_review_moves_the_plan_through_submitted_approved_and_sent_back() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    open_review(d.path(), 1, "q1");
+    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    mark_approved(d.path(), 1);
+    assert_eq!(sync(d.path()).unwrap().approved_revision, Some(1));
+    // Edited past the approval: it stays on the revision it approved.
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("A", "B")])).unwrap();
+    let doc = sync(d.path()).unwrap();
+    assert_eq!((doc.revision, doc.approved_revision), (2, Some(1)));
+    // A review that is dismissed decided nothing, and the plan is a draft.
+    open_review(d.path(), 2, "q2");
+    withdraw_review(d.path(), "q1");
+    withdraw_review(d.path(), "q2");
+    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    mark_changes_requested(d.path(), 2);
+    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+}
+
+/// A state file from before the review state kept the approval in two keys.
+#[test]
+fn a_state_file_with_the_old_approval_keys_still_loads() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    let path = d.path().join(PLAN_STATE_FILENAME);
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("review");
+    v["approved_revision"] = json!(1);
+    v["write_warned"] = json!(1);
+    std::fs::write(&path, v.to_string()).unwrap();
+    assert_eq!(sync(d.path()).unwrap().approved_revision, Some(1));
+    // The warning was already given: the write goes through.
+    assert!(save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# B")).is_ok());
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved.contains("approved_revision") && !saved.contains("write_warned"), "{saved}");
+}

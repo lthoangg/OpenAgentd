@@ -286,9 +286,11 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
         Some(p) => db::set_session_pinned(&st.pool, &sid, p).await?.unwrap_or(row),
         None => row,
     };
-    if let Some(live) = live.filter(|l| l.is_busy()) {
-        let m = mode.clone().unwrap();
-        live.queue_interaction_mode(&m);
+    let queued = match (&live, &mode) {
+        (Some(l), Some(m)) => l.queue_interaction_mode(m).then(|| m.clone()),
+        _ => None,
+    };
+    if let Some(m) = queued {
         let mut row = row;
         if let Some(t) = clean_title(&title)? {
             row = db::update_session(&st.pool, &sid, db::SessionUpdate::user_title(t)).await?.unwrap_or(row);

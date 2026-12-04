@@ -8,7 +8,7 @@ import { sessionHistory } from '@/api/client'
 import { takePrefetchedHistory } from '@/lib/session-prefetch'
 import { readBlocks } from '@/utils/blocks'
 import { isTransientNetworkError } from '@/utils/errors'
-import { parseAgentBlocks, sumUsageFromMessages } from '@/utils/messages'
+import { isQueuedKind, parseAgentBlocks, sumUsageFromMessages } from '@/utils/messages'
 import type { OrphanToolResult } from '@/utils/messages'
 import { applyFailure } from './failure-state'
 import { createDefaultAgentStream } from './defaults'
@@ -307,7 +307,7 @@ async function loadSessionImpl(
       }
 
       const confirmedUser = history.lead.messages.filter(
-        (m) => m.role === 'user' && m.kind !== 'queued' && m.extra?.queue_status !== 'queued',
+        (m) => m.role === 'user' && !isQueuedKind(m.kind),
       )
       // Queued messages always carry their server id, so they are matched by
       // id alone: matching text dropped any queued "yes" or "continue" the

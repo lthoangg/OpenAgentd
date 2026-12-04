@@ -221,13 +221,27 @@ export function userMessageSender(msg: MessageResponse): string | undefined {
 }
 
 /**
+ * Whether a row's ``kind`` puts it in the queue: ``queued`` (a steer a running
+ * turn reads before its next step) or ``queued_held`` (waits for the turn to
+ * end). The kind is the only place the server keeps it.
+ */
+export function isQueuedKind(kind: string | null | undefined): boolean {
+  return kind === 'queued' || kind === 'queued_held'
+}
+
+/** A queued row that waits for the running turn to end (``queued_held``). */
+export function isHeldKind(kind: string | null | undefined): boolean {
+  return kind === 'queued_held'
+}
+
+/**
  * A row that ``parseAgentBlocks`` turns into a prompt the user wrote: a user
  * row that is not queued, a summary, an agent's report, a goal turn's
  * hidden reminder (``extra.goal_turn``), or a restart's note
  * (``extra.restart_resume``). Matches the server's ``PROMPT``.
  */
 export function isPromptMessage(msg: MessageResponse): boolean {
-  if (msg.kind === 'queued' || msg.kind === 'summary' || msg.extra?.queue_status === 'queued') return false
+  if (isQueuedKind(msg.kind) || msg.kind === 'summary') return false
   return msg.role === 'user' && !userMessageSender(msg) && !msg.extra?.goal_turn && !isRestartNoteExtra(msg.extra)
 }
 
@@ -249,7 +263,7 @@ export function parseAgentBlocks(
   const pendingToolBlocks: Map<string, ContentBlock> = new Map()
 
   for (const msg of sortMessages(msgs)) {
-    if (msg.kind === 'queued' || msg.extra?.queue_status === 'queued') continue
+    if (isQueuedKind(msg.kind)) continue
 
     // Summaries surface as inline "Session compacted" dividers rather than
     // being hidden — preserves the visual marker across page reloads.

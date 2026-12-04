@@ -101,9 +101,11 @@ pub fn validate_agents_dir(dir: Option<&Path>) -> Result<bool, String> {
     Ok(true)
 }
 
-/// `is_busy` covers working and waiting on a question.
+/// `is_active` covers working, waiting on a question and waiting for a
+/// background command: unloading the session would drop what its end report
+/// starts a turn on.
 fn evictable(s: &AgentSession) -> bool {
-    !s.is_busy()
+    !s.is_active()
 }
 
 pub async fn evict_idle_sessions(now: Option<Instant>) {

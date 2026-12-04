@@ -260,11 +260,12 @@ async fn a_mode_switch_during_review_applies_to_the_next_message() {
     h.send("Plan it.").await;
     assert_eq!(h.session.state(), "waiting_input");
     assert!(h.session.is_busy(), "the mode switch route queues while a review is open");
-    h.session.queue_interaction_mode("code");
+    assert!(h.session.queue_interaction_mode("code"));
 
     h.send("Never mind the review, just do it.").await;
     assert_eq!(h.mode().await, "code");
     assert_eq!(h.stored_result("c3").await, "edited", "the new turn runs in Code mode");
+    assert!(!h.session.queue_interaction_mode("plan"), "an idle session is switched now, not queued");
     let sent = h.request(1);
     let code_note = sent.iter().position(|m| m.content().is_some_and(|c| c.contains("## Code mode"))).expect("the Code-mode note reaches the model");
     let message = sent.iter().position(|m| m.content().is_some_and(|c| c.contains("Never mind the review"))).unwrap();

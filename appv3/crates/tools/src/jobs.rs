@@ -4,7 +4,12 @@
 //! ([`set_event_handler`]) that turns a start or an end into an event and,
 //! for a lead's command, a message to the session.
 
+mod state;
+
+pub use state::{JobEvent, JobMachine, JobState};
+
 use crate::shell::{strip_ansi_bytes, terminate};
+use appv3_core::machine::{self, Machine};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -66,6 +71,11 @@ pub enum End {
 }
 
 impl End {
+    /// The end `word` names (see [`End::as_str`]).
+    pub fn parse(word: &str) -> Option<End> {
+        [End::Exited, End::TimedOut, End::StoppedByUser, End::TurnStopped, End::SessionDeleted, End::Shutdown].into_iter().find(|e| e.as_str() == word)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             End::Exited => "exited",
@@ -128,10 +138,21 @@ fn emit(event: Event) {
 
 type Outcome = watch::Receiver<Option<Arc<Ended>>>;
 
+/// A command of this process. `state` is the one answer to whether it runs
+/// and whether the session waits for it; the supervisor moves it
+/// ([`JobEvent::Finish`]) under the registry lock, before anyone hears.
 struct Live {
     job: Job,
+    state: JobState,
     stop: mpsc::UnboundedSender<End>,
+    /// Resolves with the end's details once `state` says it ended.
     outcome: Outcome,
+}
+
+impl Live {
+    fn running(&self) -> bool {
+        self.state.is_running()
+    }
 }
 
 #[derive(Default)]
@@ -154,23 +175,23 @@ pub fn key(session_id: &str) -> String {
 
 /// The commands of `session_id` still running, oldest first.
 pub fn running(session_id: &str) -> Vec<Job> {
-    reg().lock().unwrap().get(&key(session_id)).map(|s| s.live.values().map(|l| l.job.clone()).collect()).unwrap_or_default()
+    reg().lock().unwrap().get(&key(session_id)).map(|s| s.live.values().filter(|l| l.running()).map(|l| l.job.clone()).collect()).unwrap_or_default()
 }
 
 /// Whether `session_id` waits for a command still running.
 pub fn has_waited(session_id: &str) -> bool {
-    reg().lock().unwrap().get(&key(session_id)).is_some_and(|s| s.live.values().any(|l| l.job.wait))
+    reg().lock().unwrap().get(&key(session_id)).is_some_and(|s| s.live.values().any(|l| l.state.waits()))
 }
 
 /// Every session that [`has_waited`], by [`key`].
 pub fn sessions_waiting() -> Vec<String> {
-    reg().lock().unwrap().iter().filter(|(_, s)| s.live.values().any(|l| l.job.wait)).map(|(id, _)| id.clone()).collect()
+    reg().lock().unwrap().iter().filter(|(_, s)| s.live.values().any(|l| l.state.waits())).map(|(id, _)| id.clone()).collect()
 }
 
 /// Resolves to how command `number` of `session_id` ended; `None` when it
 /// is not running.
 pub fn outcome(session_id: &str, number: u64) -> Option<Outcome> {
-    reg().lock().unwrap().get(&key(session_id)).and_then(|s| s.live.get(&number)).map(|l| l.outcome.clone())
+    reg().lock().unwrap().get(&key(session_id)).and_then(|s| s.live.get(&number)).filter(|l| l.running()).map(|l| l.outcome.clone())
 }
 
 /// What [`start`] needs beside the prepared command.
@@ -222,10 +243,11 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
         log_path,
     };
     let record = spec.dir.join(format!("{number}.json"));
-    write_record(&record, &job, "running", None);
+    let state = JobState::Running { wait: job.wait, reports: job.reports };
+    write_record(&record, &job, &state, None);
     let (stop_tx, stop_rx) = mpsc::unbounded_channel();
     let (done_tx, done_rx) = watch::channel(None);
-    session.live.insert(number, Live { job: job.clone(), stop: stop_tx, outcome: done_rx });
+    session.live.insert(number, Live { job: job.clone(), state, stop: stop_tx, outcome: done_rx });
     drop(r);
     tracing::info!("shell_background_started session_id={} number={} pid={} wait={} command={}", job.session_id, number, job.pid, job.wait, crate::shell::clip(&job.command));
     let log = Arc::new(Mutex::new(log));
@@ -307,11 +329,21 @@ async fn supervise(s: Supervised) {
         (l.tail_text(), l.lines())
     };
     let ended = Arc::new(Ended { job, end, code, signal, ran: started.elapsed(), tail, lines });
-    write_record(&record, &ended.job, end.as_str(), Some(&ended));
-    // Off the list before anyone hears of it: the session no longer waits.
-    if let Some(session) = reg().lock().unwrap().get_mut(&key(&ended.job.session_id)) {
-        session.live.remove(&ended.job.number);
+    // Ended before anyone hears of it: the session no longer waits, and a
+    // reader of the registry finds the command gone. The record says how it
+    // ended from the same state.
+    let mut state = JobState::Running { wait: ended.job.wait, reports: ended.job.reports };
+    {
+        let mut r = reg().lock().unwrap();
+        if let Some(live) = r.get_mut(&key(&ended.job.session_id)).and_then(|s| s.live.get_mut(&ended.job.number)) {
+            let _ = machine::apply::<JobMachine>(&mut live.state, &JobEvent::Finish(end));
+            state = live.state;
+        }
+        if let Some(session) = r.get_mut(&key(&ended.job.session_id)) {
+            session.live.remove(&ended.job.number);
+        }
     }
+    write_record(&record, &ended.job, &state, Some(&ended));
     tracing::info!("shell_background_ended session_id={} number={} end={} exit_code={:?} lines={}", ended.job.session_id, ended.job.number, end.as_str(), code, lines);
     let _ = done.send(Some(ended.clone()));
     emit(Event::Ended(ended));
@@ -364,7 +396,7 @@ pub async fn stop_all(end: End) -> usize {
 
 // ── records on disk ──────────────────────────────────────────────────────────
 
-fn write_record(path: &Path, job: &Job, state: &str, ended: Option<&Ended>) {
+fn write_record(path: &Path, job: &Job, state: &JobState, ended: Option<&Ended>) {
     let mut v = json!({
         "number": job.number,
         "pid": job.pid,
@@ -373,8 +405,10 @@ fn write_record(path: &Path, job: &Job, state: &str, ended: Option<&Ended>) {
         "wait": job.wait,
         "reports": job.reports,
         "started_at": job.started_at,
-        "state": state,
     });
+    if let Some(end) = state.record_end() {
+        v["end"] = json!(end);
+    }
     if let Some(e) = ended {
         v["exit_code"] = json!(e.code);
         v["signal"] = json!(e.signal);
@@ -405,7 +439,10 @@ pub fn take_cut_off(sessions_root: &Path) -> Vec<Job> {
         for record in records.flatten().map(|r| r.path()).filter(|p| p.extension().is_some_and(|x| x == "json")) {
             let Some(mut v) = std::fs::read_to_string(&record).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { continue };
             let Some(number) = v.get("number").and_then(Value::as_u64) else { continue };
-            if !matches!(v.get("state").and_then(Value::as_str), Some("running" | "shutdown")) || outcome(&session_id, number).is_some() {
+            // Only a record that never ended, or one the shutdown ended, and
+            // that this process does not run: the table decides.
+            let Some(lost) = JobMachine::step(&JobState::of_record(&v), &JobEvent::Lose) else { continue };
+            if outcome(&session_id, number).is_some() {
                 continue;
             }
             let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
@@ -421,7 +458,10 @@ pub fn take_cut_off(sessions_root: &Path) -> Vec<Job> {
                 started_at: v.get("started_at").and_then(Value::as_u64).unwrap_or(0),
                 log_path: dir.join(format!("{number}.log")),
             });
-            v["state"] = json!("cut_off");
+            v["end"] = json!(lost.record_end());
+            if let Some(o) = v.as_object_mut() {
+                o.remove("state");
+            }
             if let Err(e) = std::fs::write(&record, v.to_string()) {
                 tracing::warn!("shell_background_record_failed path={} error={}", record.display(), e);
             }
@@ -651,7 +691,8 @@ mod tests {
         assert_eq!(e.tail, "one\ntwo");
         assert_eq!(std::fs::read_to_string(&job.log_path).unwrap(), "one\ntwo\n");
         let record: Value = serde_json::from_str(&std::fs::read_to_string(d.path().join("commands/1.json")).unwrap()).unwrap();
-        assert_eq!((record["state"].as_str(), record["exit_code"].as_i64(), record["command"].as_str()), (Some("exited"), Some(3), Some(script)));
+        assert_eq!((record["end"].as_str(), record["exit_code"].as_i64(), record["command"].as_str()), (Some("exited"), Some(3), Some(script)));
+        assert!(record.get("state").is_none(), "the record keeps no state string beside `end`");
         assert!(running("s-capture").is_empty(), "an ended command leaves the list");
         // The next command of the session takes the next number, also after a restart cleared the list.
         reg().lock().unwrap().remove(&key("s-capture"));
@@ -695,6 +736,30 @@ mod tests {
         assert_eq!(e.end, End::StoppedByUser);
         assert!(kill(child, None).is_err(), "the command's child outlived the stop");
         assert!(!stop("s-stop", job.number, End::StoppedByUser).await, "a command that ended cannot be stopped again");
+    }
+
+    /// A stop and the command's own exit land together: the supervisor moves
+    /// the state once, so the record, the end its waiters read and the list
+    /// all agree on whichever came first.
+    #[tokio::test]
+    async fn a_stop_racing_the_exit_ends_the_command_once() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..12u64 {
+            let session = format!("s-race-{i}");
+            let job = start(sh("sleep 0.05"), Start { wait: true, ..spec(&session, d.path(), "sleep 0.05") }).unwrap();
+            let mut watching = outcome(&session, job.number).unwrap();
+            tokio::time::sleep(Duration::from_millis(40 + i)).await;
+            let stopped = stop(&session, job.number, End::StoppedByUser).await;
+            let ended = tokio::time::timeout(Duration::from_secs(20), watching.wait_for(Option::is_some)).await.unwrap().unwrap().clone().unwrap();
+            assert!(matches!(ended.end, End::Exited | End::StoppedByUser), "{:?}", ended.end);
+            if !stopped {
+                assert_eq!(ended.end, End::Exited, "a stop that found nothing running lost the race");
+            }
+            let record: Value = serde_json::from_str(&std::fs::read_to_string(job.log_path.with_extension("json")).unwrap()).unwrap();
+            assert_eq!(record["end"].as_str(), Some(ended.end.as_str()), "the record and the outcome disagree");
+            assert!(running(&session).is_empty() && !has_waited(&session));
+            assert!(!stop(&session, job.number, End::StoppedByUser).await, "a command ends once");
+        }
     }
 
     #[tokio::test]

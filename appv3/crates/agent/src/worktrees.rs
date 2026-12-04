@@ -232,68 +232,13 @@ pub fn worktree_root(source: &Path, create: bool) -> PathBuf {
     resolve(&root)
 }
 
-/// `<repo>-<key>`: one folder per repository under a worktrees root.
-pub fn repo_folder(source: &Path) -> String {
-    let key = hex(&sha1(source.display().to_string().as_bytes()))[..10].to_string();
-    let name = source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    format!("{name}-{key}")
-}
+pub use appv3_tools::worktree_folder::repo_folder;
 
 /// Whether `dir` is a worktree OpenAgentd made for `source`: under its folder
 /// in the current worktrees root, or in the pre-v3.50.0 one in the data dir.
 pub fn is_managed_for(dir: &Path, source: &Path) -> bool {
     let folder = repo_folder(source);
     settings().worktree_roots().iter().any(|root| has_ancestor(dir, &resolve(&root.join(&folder))))
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
-/// SHA-1 (only used for the v2-compatible worktree directory key).
-fn sha1(data: &[u8]) -> [u8; 20] {
-    let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
-    let mut msg = data.to_vec();
-    let bits = (data.len() as u64) * 8;
-    msg.push(0x80);
-    while msg.len() % 64 != 56 {
-        msg.push(0);
-    }
-    msg.extend_from_slice(&bits.to_be_bytes());
-    for chunk in msg.chunks(64) {
-        let mut w = [0u32; 80];
-        for i in 0..16 {
-            w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
-        }
-        for i in 16..80 {
-            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
-        }
-        let (mut a, mut b, mut c, mut d, mut e) = (h[0], h[1], h[2], h[3], h[4]);
-        for (i, wi) in w.iter().enumerate() {
-            let (f, k) = match i {
-                0..=19 => ((b & c) | (!b & d), 0x5A827999),
-                20..=39 => (b ^ c ^ d, 0x6ED9EBA1),
-                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDC),
-                _ => (b ^ c ^ d, 0xCA62C1D6),
-            };
-            let t = a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(*wi);
-            e = d;
-            d = c;
-            c = b.rotate_left(30);
-            b = a;
-            a = t;
-        }
-        h[0] = h[0].wrapping_add(a);
-        h[1] = h[1].wrapping_add(b);
-        h[2] = h[2].wrapping_add(c);
-        h[3] = h[3].wrapping_add(d);
-        h[4] = h[4].wrapping_add(e);
-    }
-    let mut out = [0u8; 20];
-    for (i, v) in h.iter().enumerate() {
-        out[4 * i..4 * i + 4].copy_from_slice(&v.to_be_bytes());
-    }
-    out
 }
 
 #[derive(Debug, Clone)]
@@ -411,7 +356,7 @@ pub async fn reconcile_repo(pool: &DbPool, source: &str) -> anyhow::Result<Vec<U
         return Ok(vec![]);
     }
     let rows = db::list_coding_workspaces_under(pool, source).await?;
-    for row in rows.iter().filter(|r| r.deleted_at.is_none() && (r.kind == "worktree" || r.kind == "folder")) {
+    for row in rows.iter().filter(|r| r.state().exists() && (r.kind == "worktree" || r.kind == "folder")) {
         if !Path::new(&row.path).is_dir() {
             db::mark_coding_workspace_deleted(pool, &row.path).await?;
         }
@@ -430,10 +375,10 @@ pub async fn reconcile_repo(pool: &DbPool, source: &str) -> anyhow::Result<Vec<U
         let path_s = path.display().to_string();
         // Listed already, or hidden by the user. A deleted row whose folder
         // is back (made again) lists again.
-        if rows.iter().any(|r| r.path == path_s && r.deleted_at.is_none()) {
+        if rows.iter().any(|r| r.path == path_s && r.state().exists()) {
             continue;
         }
-        if db::get_workspace_by_path(pool, &path_s).await?.is_some_and(|r| r.deleted_at.is_none()) {
+        if db::get_workspace_by_path(pool, &path_s).await?.is_some_and(|r| r.state().exists()) {
             continue;
         }
         let managed = is_managed_for(&path, src);
@@ -611,7 +556,7 @@ async fn check_relocate(pool: &DbPool, from: &str, to: &str) -> Result<(String, 
     let from = db::relocate_path(from);
     let from = from.as_str();
     let row = db::get_workspace_by_path(pool, from).await.map_err(|e| RelocateError::Invalid(e.to_string()))?;
-    if !row.as_ref().is_some_and(|r| r.kind == "repo" && r.deleted_at.is_none()) {
+    if !row.as_ref().is_some_and(|r| r.kind == "repo" && r.state().exists()) {
         return Err(RelocateError::Invalid(format!("{from} is not a workspace in the sidebar.")));
     }
     if Path::new(from).exists() {
@@ -719,8 +664,8 @@ pub async fn relocate_repository(pool: &DbPool, from: &str, to: &str, dry_run: b
 /// Make sure the repository row exists without un-hiding a hidden one.
 async fn ensure_repo_row(pool: &DbPool, source: &str) -> anyhow::Result<()> {
     match db::get_workspace_by_path(pool, &db::resolve_path(source)).await? {
-        Some(row) if row.kind == "repo" && row.deleted_at.is_none() => {
-            if row.hidden {
+        Some(row) if row.kind == "repo" && row.state().exists() => {
+            if row.state() == db::WorkspaceState::Hidden {
                 // Opening one of its checkouts brings the repository back.
                 db::upsert_coding_workspace(pool, source, "repo", None, row.name.as_deref(), false, false).await?;
             }
@@ -800,10 +745,14 @@ pub async fn create_worktree_at(pool: &DbPool, source: &Path, base: &Path, name:
 
 #[cfg(test)]
 mod tests {
+    /// A row's lifecycle is `db::WorkspaceState`: this file asks it instead of
+    /// reading the `hidden` or `deleted_at` columns.
     #[test]
-    fn sha1_known() {
-        assert_eq!(super::hex(&super::sha1(b"abc")), "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(super::hex(&super::sha1(b"")), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    fn worktrees_asks_the_workspace_state_instead_of_reading_its_columns() {
+        let src = include_str!("worktrees.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap();
+        let reads: Vec<&str> = code.lines().filter(|l| !l.trim_start().starts_with("//") && (l.contains(".deleted_at") || l.contains(".hidden"))).collect();
+        assert!(reads.is_empty(), "ask row.state() instead: {reads:#?}");
     }
 }
 

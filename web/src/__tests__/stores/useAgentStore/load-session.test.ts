@@ -295,7 +295,7 @@ describe("loadSession", () => {
           updated_at: null,
           sub_sessions: [],
           messages: [
-            makeMessageResponse({ id: "q1", role: "user", content: "queued", extra: { queue_status: "queued" } }),
+            makeMessageResponse({ id: "q1", role: "user", content: "queued", kind: "queued" }),
             makeMessageResponse({ id: "a1", role: "assistant", content: "response" }),
           ],
         },
@@ -327,7 +327,7 @@ describe("loadSession", () => {
           updated_at: null,
           sub_sessions: [],
           messages: [
-            makeMessageResponse({ id: "q1", role: "user", content: "queued with file", extra: { queue_status: "queued" }, attachments }),
+            makeMessageResponse({ id: "q1", role: "user", content: "queued with file", kind: "queued", attachments }),
           ],
         },
         members: [],
@@ -354,11 +354,11 @@ describe("loadSession", () => {
           updated_at: null,
           sub_sessions: [],
           messages: [
-            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { queue_status: "queued", from_agent: "explorer#1" } }),
-            makeMessageResponse({ id: "routed", role: "user", content: "old format", kind: "queued", extra: { queue_status: "queued", routing: { from_agents: ["worker"] } } }),
-            makeMessageResponse({ id: "prompt", role: "user", content: "please look", kind: "queued", extra: { queue_status: "queued", sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
-            makeMessageResponse({ id: "held", role: "user", content: "then deploy", kind: "queued", extra: { queue_status: "queued", hold_until_turn_end: true, sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
-            makeMessageResponse({ id: "steer", role: "user", content: "my steer", kind: "queued", extra: { queue_status: "queued" } }),
+            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
+            makeMessageResponse({ id: "routed", role: "user", content: "old format", kind: "queued", extra: { routing: { from_agents: ["worker"] } } }),
+            makeMessageResponse({ id: "prompt", role: "user", content: "please look", kind: "queued", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
+            makeMessageResponse({ id: "held", role: "user", content: "then deploy", kind: "queued_held", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
+            makeMessageResponse({ id: "steer", role: "user", content: "my steer", kind: "queued", extra: {} }),
           ],
         },
         members: [],
@@ -389,7 +389,7 @@ describe("loadSession", () => {
           sub_sessions: [],
           running: true,
           messages: [
-            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { queue_status: "queued", from_agent: "explorer#1" } }),
+            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
           ],
         },
         members: [],

@@ -130,7 +130,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     assert_eq!(waiting.len(), 1);
     tag(waiting[0]);
     std::fs::write(&release, "").unwrap();
-    wait_until("the turn to end", || worker.active_task_done() && !worker.is_busy()).await;
+    wait_until("the turn to end", || !worker.is_busy()).await;
     let read = rows_starting(&pool, &child, "queued follow-up").await;
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].kind, "chat", "the follow-up was not promoted");
@@ -139,7 +139,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     // A follow-up to an idle delegate.
     let sent = call(json!({"target": "agent#1", "message": "idle follow-up"})).await;
     assert!(sent.starts_with("Message delivered to agent#1; it is working on it."), "{sent}");
-    wait_until("the idle follow-up's turn to end", || worker.active_task_done() && !worker.is_busy() && worker_mock.calls.lock().unwrap().len() >= 3).await;
+    wait_until("the idle follow-up's turn to end", || !worker.is_busy() && worker_mock.calls.lock().unwrap().len() >= 3).await;
     let idle = rows_starting(&pool, &child, "idle follow-up").await;
     assert_eq!(idle.len(), 1);
     tag(&idle[0]);

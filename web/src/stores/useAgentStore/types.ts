@@ -48,7 +48,7 @@ export interface PendingMessage {
   sentFromWorkspace?: string
   /** The sending session and its workspace path (``extra.sent_from``), so the queue can open it. */
   sentFromSession?: { sessionId: string; workspace: string }
-  /** Waits for the running turn to end instead of being read before the next step (``extra.hold_until_turn_end``). */
+  /** Waits for the running turn to end instead of being read before the next step (the row's ``queued_held`` kind). */
   heldUntilTurnEnd?: boolean
   /** Files @-mentioned in it (``extra.mentions``), so a called-off message comes back with them attached. */
   mentions?: string[]

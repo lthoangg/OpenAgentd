@@ -69,14 +69,44 @@ impl SessionGoal {
     }
 }
 
-/// Start a new active goal, clearing the session's live one (if any) in the
-/// same transaction. Returns the new goal.
+/// Start a new active goal on a session with no live one (a live goal makes
+/// the insert fail: at most one is live). To start one over a live goal use
+/// [`insert_session_goal_replacing`].
 pub async fn insert_session_goal(pool: &DbPool, session_id: &str, objective: &str, max_turns: i64) -> Result<SessionGoal> {
+    insert_session_goal_replacing(pool, session_id, objective, max_turns, |g| g).await
+}
+
+/// Start a new active goal, first moving the session's live one (if any) to
+/// the row `retire` returns, in the same transaction. `retire` is the goal
+/// machine's move (`GoalEvent::Clear`, in `agent::goal::state`): this query
+/// only stores the columns it chose, so the table, not this SQL, says what a
+/// replaced goal becomes. Returns the new goal.
+pub async fn insert_session_goal_replacing(
+    pool: &DbPool,
+    session_id: &str,
+    objective: &str,
+    max_turns: i64,
+    retire: impl FnOnce(SessionGoal) -> SessionGoal,
+) -> Result<SessionGoal> {
     let sid = db_id(session_id);
     let now = now_db();
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let clear = format!("UPDATE session_goals SET status = ?, pause_reason = NULL, ended_at = ?, updated_at = ? WHERE session_id = ? AND {LIVE}");
-    sqlx::query(sqlx::AssertSqlSafe(&*clear)).bind(GOAL_CLEARED).bind(&now).bind(&now).bind(&sid).execute(&mut *tx).await?;
+    let live_sql = format!("SELECT * FROM session_goals WHERE session_id = ? AND {LIVE} ORDER BY id DESC LIMIT 1");
+    if let Some(old) = sqlx::query_as::<_, SessionGoal>(sqlx::AssertSqlSafe(&*live_sql)).bind(&sid).fetch_optional(&mut *tx).await? {
+        let ended = retire(old.clone());
+        // A `retire` that kept it live leaves the unique index to refuse the insert below.
+        if ended.status != old.status || ended.pause_reason != old.pause_reason || ended.ended_at != old.ended_at {
+            sqlx::query("UPDATE session_goals SET status = ?, pause_reason = ?, ended_at = ?, updated_at = ? WHERE session_id = ? AND id = ?")
+                .bind(&ended.status)
+                .bind(&ended.pause_reason)
+                .bind(&ended.ended_at)
+                .bind(&now)
+                .bind(&sid)
+                .bind(&old.id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
     let row = sqlx::query_as::<_, SessionGoal>(
         "INSERT INTO session_goals (session_id, id, objective, status, max_turns, created_at, updated_at) \
          VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *",
@@ -182,7 +212,7 @@ pub async fn live_goal_summaries(pool: &DbPool, session_ids: &[String]) -> Resul
 /// paused, cleared or restarted goal does not run the turn it had queued.
 /// Queued user messages stay. Returns how many were dropped.
 pub async fn delete_queued_goal_reminders(pool: &DbPool, session_id: &str) -> Result<u64> {
-    let done = sqlx::query("DELETE FROM session_messages WHERE session_id = ? AND kind = 'queued' AND json_extract(extra, '$.goal_turn') IS NOT NULL")
+    let done = sqlx::query("DELETE FROM session_messages WHERE session_id = ? AND kind IN ('queued', 'queued_held') AND json_extract(extra, '$.goal_turn') IS NOT NULL")
         .bind(db_id(session_id))
         .execute(pool)
         .await?;
@@ -243,7 +273,13 @@ mod tests {
         let (_d, pool) = pool().await;
         let first = insert_session_goal(&pool, SID, "tests pass", 50).await.unwrap();
         assert_eq!((first.status.as_str(), first.turns_used, first.max_turns), (GOAL_ACTIVE, 0, 50));
-        let second = insert_session_goal(&pool, SID, "lint clean", 10).await.unwrap();
+        // A live goal is replaced only through `retire`, which stores the row it returns.
+        assert!(insert_session_goal(&pool, SID, "refused", 10).await.is_err(), "a plain insert does not clear a live goal");
+        let retire = |mut g: SessionGoal| {
+            (g.status, g.pause_reason, g.ended_at) = (GOAL_CLEARED.into(), None, Some(now_db()));
+            g
+        };
+        let second = insert_session_goal_replacing(&pool, SID, "lint clean", 10, retire).await.unwrap();
         insert_session_goal(&pool, OTHER, "elsewhere", 5).await.unwrap();
 
         let live = live_session_goal(&pool, SID).await.unwrap().unwrap();

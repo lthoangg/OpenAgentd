@@ -14,6 +14,10 @@
 //! ([`announce_user_edits`]). Compaction restates the plan through
 //! [`carry_note`], because the messages that wrote it do not survive it.
 
+mod review;
+
+use self::review::{ReviewEvent, ReviewMachine, ReviewState};
+use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
 use appv3_db::{self as db, DbPool, NewMessage, PendingQuestion};
 use appv3_tools::{denied, todo, DeniedPaths};
@@ -82,12 +86,9 @@ struct PlanState {
     sha256: String,
     /// The revision the agent was last shown.
     agent_revision: u64,
+    /// Where the plan stands with its reviewer.
     #[serde(default)]
-    approved_revision: Option<u64>,
-    /// The approved revision a `write` was refused over once; the next
-    /// `write` replaces it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    write_warned: Option<u64>,
+    review: ReviewState,
 }
 
 /// The plan as it is now.
@@ -197,7 +198,13 @@ fn sha(text: &str) -> String {
 }
 
 fn read_state(dir: &Path) -> Option<PlanState> {
-    serde_json::from_str(&std::fs::read_to_string(state_path(dir)).ok()?).ok()
+    let raw: Value = serde_json::from_str(&std::fs::read_to_string(state_path(dir)).ok()?).ok()?;
+    let mut st: PlanState = serde_json::from_value(raw.clone()).ok()?;
+    // A file from before the review state kept the approval in two keys.
+    if raw.get("review").is_none() {
+        st.review = ReviewState::from_legacy(raw.get("approved_revision").and_then(Value::as_u64), raw.get("write_warned").and_then(Value::as_u64));
+    }
+    Some(st)
 }
 
 fn write_state(dir: &Path, st: &PlanState) -> std::io::Result<()> {
@@ -241,7 +248,7 @@ fn sync_locked(dir: &Path) -> Option<(PlanDoc, PlanState)> {
         updated_at,
         revision: st.revision,
         agent_revision: st.agent_revision,
-        approved_revision: st.approved_revision,
+        approved_revision: st.review.approved_revision(),
     };
     Some((doc, st))
 }
@@ -397,9 +404,9 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
                 return Err(PlanError::UnseenEdits { revision: doc.revision, path: doc.display_path() });
             }
             let body = checked_body(text)?;
-            let approved = |(d, s): &(PlanDoc, PlanState)| d.approved_revision == Some(d.revision) && s.write_warned != Some(d.revision) && d.content != body;
+            let approved = |(d, s): &(PlanDoc, PlanState)| s.review.unwarned_approval() == Some(d.revision) && d.content != body;
             if let Some((doc, mut st)) = existing.clone().filter(approved) {
-                st.write_warned = Some(doc.revision);
+                let _ = machine::apply::<ReviewMachine>(&mut st.review, &ReviewEvent::WarnWrite);
                 write_state(dir, &st)?;
                 return Err(PlanError::ApprovedPlan { revision: doc.revision, path: doc.display_path() });
             }
@@ -447,7 +454,15 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
     st.agent_revision = st.revision;
     write_state(dir, &st)?;
     let updated_at = std::fs::metadata(&path).and_then(|m| m.modified()).map(DateTime::<Utc>::from).unwrap_or_else(|_| Utc::now());
-    let doc = PlanDoc { content: body, path, root: st.root.clone(), updated_at, revision: st.revision, agent_revision: st.agent_revision, approved_revision: st.approved_revision };
+    let doc = PlanDoc {
+        content: body,
+        path,
+        root: st.root.clone(),
+        updated_at,
+        revision: st.revision,
+        agent_revision: st.agent_revision,
+        approved_revision: st.review.approved_revision(),
+    };
     Ok(SaveOutcome { doc, changed: changed || moved, included_user_edits: unseen, closed })
 }
 
@@ -488,9 +503,36 @@ pub fn mark_seen(dir: &Path, revision: u64) {
     update_state(dir, |st| st.agent_revision = st.agent_revision.max(revision));
 }
 
+/// Move the plan's review state by `event`; a move the table does not allow
+/// leaves it as it was (the answer or dismissal that caused it still
+/// stands, only its bookkeeping is skipped).
+fn review_event(dir: &Path, event: ReviewEvent) {
+    update_state(dir, |st| {
+        if let Some(next) = ReviewMachine::step(&st.review, &event) {
+            st.review = next;
+        }
+    });
+}
+
 /// Record that the user approved `revision`.
 pub fn mark_approved(dir: &Path, revision: u64) {
-    update_state(dir, |st| st.approved_revision = Some(revision));
+    review_event(dir, ReviewEvent::Approve { revision });
+}
+
+/// Record that the plan's `revision` was submitted for review as `question`.
+pub fn open_review(dir: &Path, revision: u64, question: &str) {
+    review_event(dir, ReviewEvent::Submit { revision, question: question.to_string() });
+}
+
+/// The review's question closed with no decision (dismissed or superseded):
+/// the plan is a draft again, whatever it was approved at before.
+pub fn withdraw_review(dir: &Path, question: &str) {
+    review_event(dir, ReviewEvent::Withdraw { question: question.to_string() });
+}
+
+/// Record that the user asked for changes to `revision`.
+pub fn mark_changes_requested(dir: &Path, revision: u64) {
+    review_event(dir, ReviewEvent::RequestChanges { revision });
 }
 
 /// Stop using the plan in this session. A workspace plan file is the user's
@@ -658,14 +700,23 @@ pub async fn resolve_review(
     }
     let approved = *decision == ReviewDecision::Approve;
     let mode_changed = if approved { crate::interaction_mode::set_mode(pool, session_id, "code").await?.1 } else { false };
-    if db::resolve_held_question(pool, &hold, "answered", Some(answers), Some(&text)).await?.is_none() {
-        return Ok(None);
-    }
+    // The decision is recorded before the question closes, and taken back if
+    // the close fails: the question is held, so nothing else resolves it
+    // between, and a failure leaves the review open as it was.
     if let Some(d) = &doc {
         mark_seen(&dir, d.revision);
         if approved {
             mark_approved(&dir, d.revision);
+        } else if matches!(decision, ReviewDecision::Changes(_)) {
+            mark_changes_requested(&dir, d.revision);
         }
+    }
+    let closed = crate::question::answer(pool, &hold, answers, Some(&text)).await;
+    if !matches!(closed, Ok(Some(_))) {
+        if let Some(d) = &doc {
+            open_review(&dir, d.revision, &question.id);
+        }
+        return closed.map(|_| None);
     }
     Ok(Some(ReviewOutcome { approved, mode_changed }))
 }

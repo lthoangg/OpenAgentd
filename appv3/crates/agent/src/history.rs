@@ -610,7 +610,7 @@ mod tests {
         let mut stamped = base.clone();
         stamped["replied_at"] = json!("2026-01-01T00:00:00Z");
         stamped["error_notified_at"] = json!("2026-01-01T00:00:01Z");
-        assert_eq!(user_with(json!({"sent_from": stamped, "hold_until_turn_end": true, "queue_status": "queued"})), plain);
+        assert_eq!(user_with(json!({"sent_from": stamped})), plain);
         let mut stopped = base;
         stopped["stopped_turn"] = json!(true);
         let c = user_with(json!({"sent_from": stopped}));

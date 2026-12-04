@@ -6,9 +6,10 @@
 
 use crate::common;
 
+use appv3_agent::delegation::state::TurnOutcome;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
-use appv3_agent::restart_resume::{self, NOTE_KEY, NOT_CONTINUED_NOTE, RESTART_TOOL_RESULT};
+use appv3_agent::restart_resume::{self, InflightEvent, NOTE_KEY, NOT_CONTINUED_NOTE, RESTART_TOOL_RESULT};
 use appv3_db::NewMessage;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::LlmProvider;
@@ -61,6 +62,10 @@ async fn cut_off_session(pool: &appv3_db::DbPool, ws: &str, parent: Option<Strin
     sid
 }
 
+async fn mark(pool: &appv3_db::DbPool, sid: &str, event: InflightEvent) {
+    restart_resume::transition(pool, sid, event).await.unwrap();
+}
+
 async fn rows(pool: &appv3_db::DbPool, sid: &str) -> Vec<appv3_db::SessionMessage> {
     appv3_db::llm_window_rows(pool, sid, false).await.unwrap()
 }
@@ -80,12 +85,12 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
 
     // Continued once already, and cut off again: stays stopped, goal paused.
     let capped = cut_off_session(&pool, &ws, None, None).await;
-    appv3_db::mark_turn_in_flight(&pool, &capped, false).await.unwrap();
-    appv3_db::count_restart_resume(&pool, &capped).await.unwrap();
+    mark(&pool, &capped, InflightEvent::Start { resume: false }).await;
+    mark(&pool, &capped, InflightEvent::Resume).await;
     appv3_db::insert_session_goal(&pool, &capped, "ship it", 5).await.unwrap();
     // Parked on a question: not running, its answer resumes it.
     let parked = cut_off_session(&pool, &ws, None, None).await;
-    appv3_db::mark_turn_in_flight(&pool, &parked, false).await.unwrap();
+    mark(&pool, &parked, InflightEvent::Start { resume: false }).await;
     appv3_db::create_pending_question(&pool, &parked, "q1", &[json!({"question": "Which?"})]).await.unwrap();
     // A delegated session cut off mid-task: continued like any other, then
     // its link reports to the idle lead.
@@ -93,22 +98,33 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
     appv3_db::save_message(&pool, &lead, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
     appv3_db::save_message(&pool, &lead, NewMessage::assistant(Some("Delegated.".into()))).await.unwrap();
     let member = cut_off_session(&pool, &ws, Some(appv3_db::codec::db_id(&lead)), Some("agent#1")).await;
-    appv3_db::mark_turn_in_flight(&pool, &member, false).await.unwrap();
+    mark(&pool, &member, InflightEvent::Start { resume: false }).await;
     appv3_agent::delegation::link(&pool, &lead, &member, true).await.unwrap();
     // An active goal between turns: it goes on.
     let between = cut_off_session(&pool, &ws, None, None).await;
     appv3_db::save_message(&pool, &between, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
     appv3_db::save_message(&pool, &between, NewMessage::assistant(Some("Step one done.".into()))).await.unwrap();
     appv3_db::insert_session_goal(&pool, &between, "finish it", 2).await.unwrap();
-    // Marked, but its turn had answered: an older build could leave such a
-    // mark behind. It is not run again.
+    // Marked, and the mark says its turn ended: the server went down before
+    // the mark was cleared. It is not run again.
     let answered = cut_off_session(&pool, &ws, None, None).await;
     appv3_db::save_message(&pool, &answered, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
     appv3_db::save_message(&pool, &answered, NewMessage::assistant(Some("All cleaned up.".into()))).await.unwrap();
-    appv3_db::mark_turn_in_flight(&pool, &answered, false).await.unwrap();
+    mark(&pool, &answered, InflightEvent::Start { resume: false }).await;
+    mark(&pool, &answered, InflightEvent::End(TurnOutcome::Completed)).await;
+    // The same transcript, but its mark says the turn still ran: a restart
+    // reads the mark, not the transcript, so this one is continued.
+    let unfinished = cut_off_session(&pool, &ws, None, None).await;
+    appv3_db::save_message(&pool, &unfinished, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
+    appv3_db::save_message(&pool, &unfinished, NewMessage::assistant(Some("All cleaned up.".into()))).await.unwrap();
+    mark(&pool, &unfinished, InflightEvent::Start { resume: false }).await;
 
     let report = restart_resume::resume_after_restart(&pool).await;
-    assert_eq!(report.continued, std::slice::from_ref(&member), "a delegated session is continued like a lead");
+    let mut continued = report.continued.clone();
+    continued.sort();
+    let mut expected = vec![member.clone(), unfinished.clone()];
+    expected.sort();
+    assert_eq!(continued, expected, "a delegated session is continued like a lead, and a turn whose transcript ends on an answer but whose mark still runs is continued too");
     assert_eq!(report.not_continued, std::slice::from_ref(&capped));
     // (The lead's, the member's and the goal's new turns may be running and marked now.)
     let marked: Vec<String> = appv3_db::list_inflight_turns(&pool).await.unwrap().into_iter().map(|r| appv3_db::codec::api_uuid(&r.session_id)).collect();
@@ -154,7 +170,7 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
     wait_until_async("the goal's next turn", async || appv3_db::latest_session_goal(&pool, &between).await.unwrap().unwrap().turns_used >= 1).await;
     let g = appv3_db::latest_session_goal(&pool, &between).await.unwrap().unwrap();
     assert_ne!(g.pause_reason.as_deref(), Some("restart"), "{g:?}");
-    for sid in [&lead, &member, &between] {
+    for sid in [&lead, &member, &between, &unfinished] {
         if let Some(s) = manager::find_live_session(&ws, Some(sid)) {
             tokio::time::timeout(Duration::from_secs(10), s.wait_turn_finished()).await.expect("turns finish");
         }

@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000035";
+pub const ALEMBIC_HEAD: &str = "00000036";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -98,7 +98,13 @@ pub const ALEMBIC_HEAD: &str = "00000035";
 ///   `extra.sent_from` (`replied_at`, `error_notified_at`), so
 ///   `ix_session_messages_reply_requests` goes. Both sessions' deletion
 ///   removes the row.
-pub const MIGRATIONS: [(&str, &str); 35] = [
+/// - 00000036: `inflight_turns.status` (`running` until the turn ends, then
+///   how it ended), so a restart reads whether a turn was over instead of
+///   inferring it from the transcript (`agent::restart_resume`). The same
+///   revision gives a message held until the turn ends its own `kind`,
+///   `queued_held`, in place of `queued` plus `extra.hold_until_turn_end`
+///   (`queries::queued`), and strips that key and `extra.queue_status`.
+pub const MIGRATIONS: [(&str, &str); 36] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -134,17 +140,19 @@ pub const MIGRATIONS: [(&str, &str); 35] = [
     ("00000033", include_str!("../resources/migrations/00000033.sql")),
     ("00000034", include_str!("../resources/migrations/00000034.sql")),
     ("00000035", include_str!("../resources/migrations/00000035.sql")),
+    ("00000036", include_str!("../resources/migrations/00000036.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
 /// write them (`goal/state.rs`, `scheduler/state.rs`, the side-question and
 /// question code) test their states against these lists.
-pub const STATUS_VALUES: [(&str, &[&str]); 5] = [
+pub const STATUS_VALUES: [(&str, &[&str]); 6] = [
     ("pending_questions", &["pending", "answered", "dismissed", "superseded", "expired"]),
     ("side_questions", &["streaming", "done", "error", "stopped"]),
     ("session_goals", &["active", "paused", "achieved", "cleared"]),
     ("scheduled_task", &["pending", "running", "paused", "completed", "failed"]),
     ("delegations", &["working", "stalled", "notified", "answered", "stopped", "handed_off"]),
+    ("inflight_turns", &["running", "completed", "failed", "stopped"]),
 ];
 
 /// The values `table`'s status column may hold.
@@ -289,8 +297,9 @@ async fn migrate_19(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
 /// mapped to a safe value), then run the revision.
 async fn migrate_34(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
     for (table, values) in STATUS_VALUES {
-        // A table a later revision creates has no rows to map yet.
-        if !table_exists(conn, table).await? {
+        // A table a later revision creates, or gives a status column, has no
+        // rows to map yet.
+        if !table_exists(conn, table).await? || !column_names(conn, table).await?.iter().any(|c| c == "status") {
             continue;
         }
         let list = values.iter().map(|v| format!("'{v}'")).collect::<Vec<_>>().join(", ");
@@ -543,7 +552,7 @@ CREATE INDEX ix_chat_sessions_sent_from ON chat_sessions (sent_from_session_id) 
 CREATE UNIQUE INDEX ix_scheduled_task_slug ON scheduled_task (slug);
 CREATE UNIQUE INDEX ix_scheduled_task_name ON scheduled_task (name);
 CREATE INDEX ix_session_messages_usage ON session_messages (session_id, kind, json_extract(extra, '$.usage.cost.estimated_usd'), json_extract(extra, '$.usage.output'));
-CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind = 'queued';
+CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind IN ('queued', 'queued_held');
 CREATE INDEX ix_session_messages_tool_call_id ON session_messages (tool_call_id) WHERE tool_call_id IS NOT NULL;
 CREATE TABLE side_questions (
 	session_id CHAR(32) NOT NULL,
@@ -598,7 +607,7 @@ CREATE UNIQUE INDEX uq_session_goals_live ON session_goals (session_id) WHERE st
 CREATE TABLE inflight_turns (
 	session_id CHAR(32) NOT NULL,
 	started_at DATETIME NOT NULL,
-	restart_resumes INTEGER DEFAULT 0 NOT NULL,
+	restart_resumes INTEGER DEFAULT 0 NOT NULL, status VARCHAR(16) DEFAULT 'running' NOT NULL,
 	PRIMARY KEY (session_id)
 );
 CREATE TRIGGER ck_pending_questions_status_insert BEFORE INSERT ON pending_questions WHEN NEW.status NOT IN ('pending', 'answered', 'dismissed', 'superseded', 'expired') BEGIN SELECT RAISE(ABORT, 'pending_questions.status must be pending, answered, dismissed, superseded or expired'); END;
@@ -627,6 +636,8 @@ CREATE INDEX ix_delegations_session ON delegations (session_id);
 CREATE INDEX ix_delegations_waiting ON delegations (sender_session_id) WHERE status IN ('working', 'stalled');
 CREATE TRIGGER ck_delegations_status_insert BEFORE INSERT ON delegations WHEN NEW.status NOT IN ('working', 'stalled', 'notified', 'answered', 'stopped', 'handed_off') BEGIN SELECT RAISE(ABORT, 'delegations.status must be working, stalled, notified, answered, stopped or handed_off'); END;
 CREATE TRIGGER ck_delegations_status_update BEFORE UPDATE OF status ON delegations WHEN NEW.status NOT IN ('working', 'stalled', 'notified', 'answered', 'stopped', 'handed_off') BEGIN SELECT RAISE(ABORT, 'delegations.status must be working, stalled, notified, answered, stopped or handed_off'); END;
+CREATE TRIGGER ck_inflight_turns_status_insert BEFORE INSERT ON inflight_turns WHEN NEW.status NOT IN ('running', 'completed', 'failed', 'stopped') BEGIN SELECT RAISE(ABORT, 'inflight_turns.status must be running, completed, failed or stopped'); END;
+CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflight_turns WHEN NEW.status NOT IN ('running', 'completed', 'failed', 'stopped') BEGIN SELECT RAISE(ABORT, 'inflight_turns.status must be running, completed, failed or stopped'); END;
 "#;
 
     async fn master(conn: &mut SqliteConnection) -> Vec<(String, String, String, Option<String>)> {
@@ -815,5 +826,39 @@ CREATE TRIGGER ck_delegations_status_update BEFORE UPDATE OF status ON delegatio
             let list = values.iter().map(|v| format!("'{v}'")).collect::<Vec<_>>().join(", ");
             assert!(sql.contains(&format!("ON {table} WHEN NEW.status NOT IN ({list})")), "{table}: the triggers and STATUS_VALUES disagree");
         }
+    }
+
+    /// 00000036 gives a held message its own kind and strips the two `extra`
+    /// keys the queue used to carry: an old database loads, and its held
+    /// rows stay held.
+    #[tokio::test]
+    async fn held_messages_get_their_own_kind() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        for (rev, sql) in MIGRATIONS.iter().take_while(|(r, _)| *r <= "00000035") {
+            apply(&mut conn, rev, sql).await.unwrap();
+        }
+        let now = "2026-01-01 00:00:00.000000";
+        exec(&mut conn, &format!("INSERT INTO chat_sessions (id, created_at, updated_at, workspace) VALUES ('s', '{now}', '{now}', '/w')")).await.unwrap();
+        for (id, kind, extra) in [
+            ("steer", "queued", r#"{"queue_status": "queued", "queued_at": "t"}"#),
+            ("held", "queued", r#"{"queue_status": "queued", "hold_until_turn_end": true, "queued_at": "t"}"#),
+            ("held_text", "queued", r#"{"hold_until_turn_end": "true"}"#),
+            ("not_held", "queued", r#"{"hold_until_turn_end": false}"#),
+            ("chat", "chat", r#"{"keep": 1}"#),
+        ] {
+            exec(&mut conn, &format!("INSERT INTO session_messages (id, session_id, role, created_at, kind, extra) VALUES ('{id}', 's', 'user', '{now}', '{kind}', '{extra}')"))
+                .await
+                .unwrap();
+        }
+        assert_eq!(upgrade(&mut conn).await.unwrap(), SchemaState::Upgraded("00000035".into()));
+        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT id, kind, extra FROM session_messages ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        let kinds: Vec<(&str, &str)> = rows.iter().map(|r| (r.0.as_str(), r.1.as_str())).collect();
+        assert_eq!(kinds, [("chat", "chat"), ("held", "queued_held"), ("held_text", "queued_held"), ("not_held", "queued"), ("steer", "queued")]);
+        for (id, _, extra) in &rows {
+            let extra = extra.as_deref().unwrap_or("");
+            assert!(!extra.contains("queue_status") && !extra.contains("hold_until_turn_end"), "{id}: {extra}");
+        }
+        let kept = rows.iter().find(|r| r.0 == "steer").and_then(|r| r.2.as_deref()).unwrap();
+        assert!(kept.contains("queued_at"), "{kept}");
     }
 }

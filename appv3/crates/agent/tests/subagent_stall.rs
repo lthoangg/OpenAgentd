@@ -128,7 +128,7 @@ async fn a_delegate_out_of_quota_alerts_its_sender_and_can_be_stopped_and_resume
     // The sender stops it: no report follows, and it no longer holds the sender.
     let stopped = call(serde_json::json!({"action": "stop", "target": "agent#1"})).await;
     assert!(stopped.starts_with("agent#1 stopped. It sends no report."), "{stopped}");
-    wait_until("the delegate's turn to end", || member.active_task_done() && !member.is_busy()).await;
+    wait_until("the delegate's turn to end", || !member.is_busy()).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!appv3_agent::delegation::has_waiting(&pool, &sid).await);
     assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "stopped");

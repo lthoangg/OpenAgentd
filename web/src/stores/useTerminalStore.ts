@@ -68,6 +68,8 @@ export const TERMINAL_GAP_NOTICE = '\x1b[2m[earlier output skipped]\x1b[0m\r\n'
 export const TERMINAL_RESTORE_WAIT_MS = 2000
 /** How long a command waits for the shell it was sent to before it is dropped. */
 export const TERMINAL_RUN_WAIT_MS = 10_000
+/** Most keys held for a connecting shell; a paste beyond it is not held. */
+const PENDING_INPUT_MAX = 4096
 
 export type { TerminalClosedReason, TerminalSessionStatus, TerminalShell } from '@/stores/terminal-state'
 
@@ -263,7 +265,13 @@ function patchSession(id: string, changes: Partial<TerminalSessionMeta>): void {
 function moveShell(id: string, event: TerminalShellEvent, extra: Partial<TerminalSessionMeta> = {}): void {
   const meta = useTerminalStore.getState().sessions[id]
   if (!meta) return
-  patchSession(id, { ...extra, shellState: terminalShellMachine.transition(meta.shellState, event) })
+  const shellState = terminalShellMachine.transition(meta.shellState, event)
+  // Keys held for a shell that will not come are not for the next one.
+  if (shellState.kind === 'exited' || shellState.kind === 'error') {
+    const rt = runtimes.get(id)
+    if (rt) rt.pendingInput = ''
+  }
+  patchSession(id, { ...extra, shellState })
 }
 
 /** Forget a session's runtime and metadata (no server traffic). */
@@ -455,6 +463,10 @@ async function connect(id: string, resume?: Resume): Promise<void> {
       rt.lastActivityAt = Date.now()
       const backendId = v2 ? socket.sessionId : undefined
       moveShell(id, { type: 'attached' }, { protocol: v2 ? 2 : 1, backendId })
+      if (rt.pendingInput) {
+        socket.sendInput(rt.pendingInput)
+        rt.pendingInput = ''
+      }
       if (backendId) {
         // Every title, not only renames: a reload must not renumber the tabs.
         persistTitle(backendId, rt.target.workspace, useTerminalStore.getState().sessions[id]?.title ?? '')
@@ -653,7 +665,13 @@ export const useTerminalStore = create<TerminalStore>()((set, get) => ({
 
   sendInput: (id, data) => {
     const rt = runtimes.get(id)
-    if (!rt?.socket) return
+    if (!rt) return
+    if (!rt.socket) {
+      if (get().sessions[id]?.shellState.kind !== 'connecting') return
+      const held = rt.pendingInput + rt.inputTransform(data)
+      if (held.length <= PENDING_INPUT_MAX) rt.pendingInput = held
+      return
+    }
     rt.lastActivityAt = Date.now()
     rt.socket.sendInput(rt.inputTransform(data))
     // Input from anywhere (the key bar, a gesture, More) brings the prompt

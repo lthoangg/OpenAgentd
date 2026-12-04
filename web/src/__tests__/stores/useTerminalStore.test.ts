@@ -423,6 +423,39 @@ describe('useTerminalStore', () => {
     expect(term.scrollToBottom).toHaveBeenCalledTimes(1)
   })
 
+  it('keys typed while the shell connects reach it once connected, in order', async () => {
+    let release!: () => void
+    connectDelay = new Promise<void>((r) => (release = r))
+    const s = useTerminalStore.getState()
+    const id = open()
+    await tick()
+    s.setInputTransform(id, (d) => d.toUpperCase())
+    s.sendInput(id, 'echo ')
+    s.sendInput(id, 'hi\r')
+    release()
+    await settle()
+    expect(lastSocket!.sendInput.mock.calls.map((call) => call[0])).toEqual(['ECHO HI\r'])
+    s.sendInput(id, 'ls')
+    expect(lastSocket!.sendInput.mock.calls.map((call) => call[0])).toEqual(['ECHO HI\r', 'LS'])
+  })
+
+  it('keys typed while connecting are dropped when the shell fails to start', async () => {
+    let release!: () => void
+    connectDelay = new Promise<void>((r) => (release = r))
+    connectFailures = [failure('spawn-failed')]
+    const s = useTerminalStore.getState()
+    const id = open()
+    await tick()
+    s.sendInput(id, 'lost\r')
+    release()
+    await settle()
+    expect(useTerminalStore.getState().sessions[id].shellState.kind).toBe('error')
+    connectDelay = null
+    useTerminalStore.getState().reconnect(id)
+    await settle()
+    expect(lastSocket!.sendInput).not.toHaveBeenCalled()
+  })
+
   it('syncTheme swaps the xterm theme on every live session', async () => {
     const s = useTerminalStore.getState()
     s.open({ workspace: '/tmp/ws' }, '/tmp/ws')

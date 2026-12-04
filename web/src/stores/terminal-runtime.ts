@@ -18,6 +18,13 @@ export interface TerminalRuntime {
   lastActivityAt: number
   attached: boolean
   inputTransform: (data: string) => string
+  /**
+   * Keys typed while the shell connects (``shellState`` ``connecting``),
+   * transformed already: sent once it attaches, dropped if it fails or
+   * exits. A terminal opened from the palette takes focus at once, and a
+   * reattach to a shell with a long scrollback takes a moment.
+   */
+  pendingInput: string
   /** Next byte expected from the server (v2): where a reattach resumes. */
   seq: number
   /** The server has sent at least one `busy` frame (Unix); never on Windows. */
@@ -43,6 +50,7 @@ export function newRuntime(target: TerminalTarget): TerminalRuntime {
     lastActivityAt: Date.now(),
     attached: false,
     inputTransform: (d) => d,
+    pendingInput: '',
     seq: 0,
     busySupported: false,
     busySince: null,

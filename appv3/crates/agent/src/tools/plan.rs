@@ -9,7 +9,7 @@
 //! opens no review. The review was a separate `submit_plan` tool before;
 //! old transcripts and reviews still carry that name.
 
-use super::{invalid_args, publish_input_needed};
+use super::{invalid_args, lax_bool, publish_input_needed};
 use crate::events;
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget, APPROVE_LABEL, PLAN_REVIEW_KIND, REQUEST_CHANGES_LABEL};
 use crate::stream_store::store;
@@ -236,11 +236,29 @@ impl Tool for PlanTool {
         if !call.submit {
             return Ok(ToolOutput::text(saved.unwrap_or_default()));
         }
+        if let Some(reason) = self.agent_only_submit(ctx, &dir).await {
+            return Ok(ToolOutput::text(saved.map_or(reason.clone(), |s| format!("{reason}\n{s}"))));
+        }
         self.open_review(ctx, &dir, call.summary).await
     }
 }
 
 impl PlanTool {
+    /// In a turn only agents worked in (another workspace's request, nothing
+    /// the user typed), the user is not following the session, so a review
+    /// would wait for nobody: the plan goes back to the sending agent in the
+    /// final answer instead, as `ask_user` sends its question back.
+    async fn agent_only_submit(&self, ctx: &ToolContext, dir: &Path) -> Option<String> {
+        let floor = ctx.metadata.lock().unwrap().get(crate::session::TURN_FLOOR_META).and_then(Value::as_i64)?;
+        if !crate::session::agent_only_since(&self.pool, &self.session_id, floor).await {
+            return None;
+        }
+        let sender = appv3_db::latest_sent_from(&self.pool, &self.session_id).await.ok().flatten();
+        let path = plan::sync(dir).map(|d| d.display_path()).unwrap_or_else(|| "the session plan".into());
+        tracing::info!("plan_submit_agent_only session_id={}", self.session_id);
+        Some(agent_only_submit_text(sender.as_ref(), &path))
+    }
+
     /// Hand the plan to the user for review and pause the turn.
     async fn open_review(&self, ctx: &ToolContext, dir: &Path, summary: Option<String>) -> ToolResult {
         let doc = reviewable(dir)?;
@@ -258,6 +276,19 @@ impl PlanTool {
         publish_input_needed(&self.pool, &self.session_id, &qid, "Plan ready", |_| summary.clone().unwrap_or_else(|| "Review the agent's plan".into())).await;
         tracing::info!("plan_review_opened session_id={} question_id={} revision={}", sid, qid, doc.revision);
         Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
+    }
+}
+
+/// What a submit in an agent-only turn returns; `sender` is the request's
+/// `extra.sent_from`.
+fn agent_only_submit_text(sender: Option<&Value>, path: &str) -> String {
+    let name = sender.and_then(|s| s.get("workspace_name")).and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("another workspace");
+    let reply = sender.and_then(|s| s.get("reply")).is_some_and(|v| lax_bool(v).unwrap_or(false));
+    let head = format!("Not submitted for review: the agent in workspace '{name}' sent this request, and the user is not following this session.");
+    if reply {
+        format!("{head} End your turn with the plan (or its path, {path}) as your final answer; it goes back to that agent, which replies with a follow-up in this session.")
+    } else {
+        format!("{head} No reply was asked for, so nothing goes back to it: the plan stays saved at {path} for the user. Say so in your final answer.")
     }
 }
 
@@ -416,5 +447,16 @@ mod tests {
         assert_eq!(reviewable(d.path()).unwrap_err().to_string(), "There is no plan to submit. Write it first (action \"write\").");
         save_plan(d.path(), PlanTarget::DataDir, &args(json!({"action": "write", "content": "# P"})), true).unwrap();
         assert_eq!(reviewable(d.path()).unwrap().revision, 1);
+    }
+
+    /// The sender gets the plan when it asked for a reply; otherwise the
+    /// plan stays saved for the user.
+    #[test]
+    fn an_agent_only_submit_names_who_gets_the_plan() {
+        let asked = agent_only_submit_text(Some(&json!({"workspace_name": "app", "reply": true})), "p.md");
+        assert!(asked.contains("'app'") && asked.contains("final answer; it goes back to that agent"), "{asked}");
+        let fire_and_forget = agent_only_submit_text(Some(&json!({"workspace_name": "app", "reply": false})), "p.md");
+        assert!(fire_and_forget.contains("No reply was asked for") && fire_and_forget.contains("saved at p.md"), "{fire_and_forget}");
+        assert!(agent_only_submit_text(None, "p.md").contains("'another workspace'"));
     }
 }

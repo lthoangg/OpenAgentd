@@ -266,6 +266,10 @@ executes tools, manages its task list, and inspects workspace repositories.
     which goes back to the sending agent to answer with a follow-up, or,
     when no reply was asked for, to decide and state its assumptions. Once
     you write into the turn, its questions reach you as usual.
+    Since `[v3.67.0]` the same holds for a plan the agent submits there in
+    Plan mode: no review card waits on you; the plan stays saved, and the
+    agent ends with it so it goes back to the sending agent (or, with no
+    reply asked for, says where it is saved for you).
 
   When the session it continues is busy, `delivery` picks how the message lands,
   the same three ways you can send while a turn runs `[v3.35.0]`:

@@ -4,10 +4,13 @@
 //! Once the user writes into a turn, it notifies as usual. In a turn only
 //! agents worked in, `ask_user` does not reach the user, who is not
 //! following it: the agent is told to ask the sending agent instead.
+//! A plan submitted in such a turn opens no review either: it goes back to
+//! the sending agent in the final answer.
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::tools::ask_user::AskUserTool;
+use appv3_agent::tools::plan::PlanTool;
 use appv3_agent::{broadcaster, Agent};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::LlmProvider;
@@ -124,4 +127,63 @@ async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
     }
     assert_eq!(asked.expect("a question notifies")["kind"], "input_needed");
     assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_some());
+}
+
+/// A Plan-mode session another agent messaged: its plan submit opens no
+/// review the user would have to answer, and the plan reaches the sender
+/// in the reply.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plan_submitted_in_an_agent_only_turn_goes_back_to_the_sender() {
+    let root = tempfile::tempdir().unwrap();
+    setup_env(root.path());
+    let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
+    let ws = root.path().join("infra");
+    std::fs::create_dir_all(&ws).unwrap();
+    let ws = ws.display().to_string();
+
+    let sender = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: "/r/app".into(), title: Some("Orders API".into()), ..Default::default() }).await.unwrap();
+    let sender_id = appv3_db::codec::api_uuid(&sender.id);
+    let sid = uuid::Uuid::now_v7();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: ws.clone(), interaction_mode: Some("plan".into()), ..Default::default() }).await.unwrap();
+    let sid = sid.to_string();
+    appv3_agent::delegation::link(&pool, &sender_id, &sid, true).await.unwrap();
+
+    let submit = r##"{"action":"write","content":"# Orders queue\n1. Create the queue.","submit":true}"##;
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("p1", "plan", submit), MockProvider::text("Plan: 1. Create the queue.")]));
+    let p2 = provider.clone();
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
+    let plan = PlanTool { session_id: sid.clone(), coding: false, pool: pool.clone() };
+    // The reply is delivered through the agent manager; the sender's
+    // workspace does not exist, so no turn starts there.
+    appv3_agent::manager::init(pool.clone(), factory.clone());
+    let agent = Agent::new(provider.clone(), "code", "You are a test agent.", vec![Arc::new(plan) as appv3_tools::ToolRef], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.clone()), pool.clone(), factory, None);
+
+    let mut extra = serde_json::Map::new();
+    extra.insert("sent_from".into(), json!({"session_id": sender_id, "workspace": "/r/app", "workspace_name": "app", "reply": true, "hops": 1, "v": 2}));
+    session
+        .handle_user_message(UserMessage {
+            content: "Plan the orders queue.".into(),
+            session_id: sid.clone(),
+            origin: "workspace".into(),
+            extra: Some(extra),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("the turn finishes");
+
+    assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_none(), "no review waits on the user");
+    let tool_results: Vec<(Option<String>,)> = sqlx::query_as("SELECT content FROM session_messages WHERE session_id = ? AND role = 'tool' ORDER BY seq")
+        .bind(appv3_db::codec::db_id(&sid))
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let result = tool_results.last().and_then(|r| r.0.clone()).unwrap_or_default();
+    assert!(result.starts_with("Not submitted for review") && result.contains("'app'") && result.contains("final answer"), "{result}");
+    assert!(result.contains("Plan saved as revision 1"), "the plan is still saved: {result}");
+
+    let sender_rows: Vec<(Option<String>,)> =
+        sqlx::query_as("SELECT content FROM session_messages WHERE session_id = ? AND role = 'user' ORDER BY seq").bind(&sender.id).fetch_all(&pool).await.unwrap();
+    assert!(sender_rows.iter().any(|r| r.0.as_deref() == Some("Plan: 1. Create the queue.")), "the sender receives the plan: {sender_rows:?}");
 }

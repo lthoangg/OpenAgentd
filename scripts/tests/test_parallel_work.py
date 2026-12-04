@@ -99,9 +99,80 @@ def test_it_counts_each_way_parallel_work_goes_wrong(tmp_path):
     assert "pairs of workers running at once: 1 in 1 leads; patching the same file meanwhile: 0 pairs" in out
     assert "the profile lacked a tool the task needed: 1; the brief had unfilled placeholders: 0" in out
     assert "taken while a subagent worked: 1; while a reply from another workspace was owed: 1" in out
-    assert "team list calls 1, within 6 steps of a summary 1; workspace list calls 1, within 6 steps 1" in out
+    assert "team list calls 1, within 6 steps of a summary 1; old workspace list calls 1, within 6 steps 1" in out
     assert "files the lead read while an explorer ran: 1; that a running explorer read too: 1 (100%)" in out
-    assert "workspace list calls while a reply was owed: 1" in out
+    assert "list calls (team or old workspace) while a reply was owed: 2" in out
     assert "turns a report started that could only wait for the rest: 1, $0.25" in out
     assert "installed dependencies or ran a cold build: 1 (100%)" in out
     assert "first messages 1, naming commits 1; follow-ups 0, status pings 0" in out
+
+
+_CHILD = "0123456789abcdef0123456789abcdef"
+_CHILD_DASHED = "01234567-89ab-cdef-0123-456789abcdef"
+
+
+def _new_db(path: Path) -> Path:
+    """v3.67+: ``team`` spawns one session here and one in a new worktree; ``task`` and ``workspace`` are gone."""
+    con = sqlite3.connect(path)
+    con.executescript(
+        """
+        create table chat_sessions (id text primary key, parent_session_id text, agent_name text, workspace text,
+          sent_from_session_id text, created_at datetime);
+        create table session_messages (id text primary key, session_id text, role text, kind text default 'chat',
+          name text, content text, tool_calls json, tool_call_id text, extra json, created_at datetime, seq integer);
+        """
+    )
+    for sid, parent, agent, workspace in (
+        ("lead", None, None, "/repo"),
+        ("w1", "lead", "worker#1", "/repo"),
+        (_CHILD, "lead", "code#1", "/data/worktrees/repo-1/newfeat"),
+    ):
+        con.execute("insert into chat_sessions values (?, ?, ?, ?, null, datetime('now', '-2 hours'))", (sid, parent, agent, workspace))
+    seq = 0
+
+    def add(session, role, minute, content="", calls=None, call_id=None, name=None, extra=None):
+        nonlocal seq
+        seq += 1
+        con.execute(
+            "insert into session_messages values (?, ?, ?, 'chat', ?, ?, ?, ?, ?, datetime('now', '-2 hours', ?), ?)",
+            (f"m{seq}", session, role, name, content, json.dumps(calls) if calls else None, call_id, json.dumps(extra) if extra else None, f"+{minute} minutes", seq),
+        )
+
+    def call(session, minute, tool, args, result):
+        cid = f"c{seq}"
+        add(session, "assistant", minute, calls=[{"id": cid, "function": {"name": tool, "arguments": json.dumps(args)}}])
+        add(session, "tool", minute, content=result, call_id=cid, name=tool)
+
+    add("lead", "user", 0, "go")
+    call("lead", 1, "team", {"profile": "worker", "message": "Only edit a.rs. Report the files changed."}, "worker#1 started in 'repo' (/repo), session 0aaaaaaa-0000-0000-0000-000000000001.")
+    call("lead", 2, "team", {"profile": "code", "worktree": "newfeat", "message": "Build it and commit."}, f"code#1 started in 'newfeat' (/data/worktrees/repo-1/newfeat), session {_CHILD_DASHED}. Created worktree 'newfeat' on branch oad/newfeat.")
+    call("lead", 3, "team", {"target": "code#1", "message": "status?"}, f"Message delivered to code#1 (session {_CHILD_DASHED}).")
+    call("lead", 4, "team", {"action": "list"}, "- worker#1: working")
+    call("lead", 5, "team", {"profile": "code", "workspace": "other", "message": "x"}, "Error: workspace 'other' not found")
+    add("lead", "user", 9, "done", extra={"from_agent": "code#1", "reply_from": {"session_id": _CHILD_DASHED, "handle": "code#1", "status": "completed"}})
+    add("w1", "user", 1, "[Task from Lead]: go")
+    add("w1", "assistant", 3, "done")
+    add(_CHILD, "user", 2, "Build it and commit.")
+    call(_CHILD, 3, "shell", {"command": "cargo build"}, "[Succeeded]")
+    con.commit()
+    con.close()
+    return path
+
+
+def test_it_reads_the_merged_team_tool(tmp_path):
+    db = _new_db(tmp_path / "n.db")
+
+    out = subprocess.run([sys.executable, str(_SCRIPT), "--db", str(db), "--days", "1"], capture_output=True, text=True, check=True).stdout
+
+    # Subagents are same-workspace children; the worktree child is a receiver and its spawn, the failed spawn and the follow-up are sends.
+    assert "leads 1, subagents 1, messages to other workspaces 3, sessions they started 1" in out
+    assert "--- team (5 calls, 1 failed) ---" in out
+    assert "spawn (other workspace) 2" in out and "send 1" in out and "list 1" in out
+    assert "spawned: worker 1" in out
+    assert "worker briefs 1: say what to report 1, say whose files are whose 1" in out
+    assert "--- other workspaces: team with workspace/worktree, old workspace tool (3 sends, 1 failed) ---" in out
+    assert "first messages 2, naming commits 1; follow-ups 1, status pings 1" in out
+    assert "team list calls 1, within 6 steps of a summary 0; old workspace list calls 0, within 6 steps 0" in out
+    assert "list calls (team or old workspace) while a reply was owed: 1" in out
+    assert "--- 5. Worktrees (1 sessions started in one) ---" in out
+    assert "installed dependencies or ran a cold build: 1 (100%)" in out

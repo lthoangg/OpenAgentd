@@ -18,9 +18,9 @@ MCP.
 | Generation | `generate_image`, `generate_video` |
 | Scheduling | `schedule` (reminders + self-scheduling agentic loops; `schedule_task` before v3.30.0) `[v1.70.0]`; `update` changes a task's schedule, prompt, run limit or paused state in place, keeping its slug and run count `[v3.33.0]`; a new task without a timezone, from the agent or from `POST /api/scheduler/tasks`, uses this machine's timezone instead of UTC, and the agent's reply names it; `trigger` on a task that runs in the agent's own busy session says it will not run now and gives its next run, instead of claiming it ran; the agent waits for a command with `shell` `background=true wait=true` rather than scheduling checks `[v3.65.0]` |
 | Tasks | `todo` (`todo_manage` before v3.30.0) |
-| Team orchestration | `team` (lead agent; `delegate` before v3.30.0) `[v2.16.0]` |
-| Cross-workspace messages | `workspace` (lead agent; Settings → Workspaces can turn it off; `send_to_workspace` before v3.30.0) `[v3.9.0]` |
-| Subagent communication | `ask_lead` (subagents) `[v2.16.0]` |
+| Team orchestration | `team` (every agent: starts agents from any profile here, in a worktree or in another workspace, talks to them, stops them, lists them, and proposes workspace groups; `delegate` before v3.30.0; also does what `workspace` did from `[v3.67.0]`) `[v2.16.0]` |
+| Cross-workspace messages | *(deprecated in v3.67.0: `team` with `workspace`)* `workspace` (lead agent; Settings → Workspaces can turn it off; `send_to_workspace` before v3.30.0) `[v3.9.0]` |
+| Subagent communication | *(deprecated in v3.67.0: a delegated agent ends its turn with its question)* `ask_lead` (subagents) `[v2.16.0]` |
 | Ask the user | `ask_user` (coding agent) `[v1.131.0, v2.1.0]` |
 | Session goal | `update_goal` (lead agent; claims the goal of a plan approved with Keep going complete or blocked) `[v3.32.0]` |
 | Web preview | `browser` (lead agent with a workspace, Chat included; `preview` before v3.62.0) `[v3.3.0]` |

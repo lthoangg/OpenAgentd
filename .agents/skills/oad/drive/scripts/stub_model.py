@@ -36,9 +36,6 @@ message:
 - a user message holding ``drive:team <JSON arguments>``: one ``team`` tool
   call with those arguments, e.g. ``{"profile": "explorer", "message": "…"}``
   (only when the request offers ``team``)
-- a user message holding ``drive:workspace <JSON arguments>``: one
-  ``workspace`` tool call with those arguments (only when the request offers
-  ``workspace``)
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
   arguments, e.g. ``{"command": "echo $K", "secrets": ["K"]}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
@@ -70,9 +67,9 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep|team|workspace)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep|team)\s+(.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team", "workspace")
+JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team")
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)

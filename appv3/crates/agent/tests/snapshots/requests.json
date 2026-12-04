@@ -16,7 +16,7 @@
         "type": "function",
         "function": {
           "name": "skill",
-          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, member (delegate) agents, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
+          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, agent profiles, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1223,7 +1223,7 @@
         "type": "function",
         "function": {
           "name": "skill",
-          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, member (delegate) agents, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
+          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, agent profiles, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1380,7 +1380,7 @@
         "type": "function",
         "function": {
           "name": "skill",
-          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, member (delegate) agents, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
+          "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — model or thinking level, tools, agent profiles, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
           "parameters": {
             "type": "object",
             "properties": {

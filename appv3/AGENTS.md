@@ -98,7 +98,7 @@ Every service the server starts is a kernel module; `GET /api/modules` and
 
 ## State machines
 
-A lifecycle (a session's turn, a scheduled task, a goal, a member, a
+A lifecycle (a session's turn, a scheduled task, a goal, a delegation, a
 connection, an update) is a state machine, written out rather than spread
 over flags, `Option`s and status strings.
 
@@ -120,7 +120,7 @@ over flags, `Option`s and status strings.
   its states against that list. The session states the web reads are
   `crates/agent/data/session_states.json`.
 - **A row-backed machine.** When the state lives in a database row's columns
-  (`scheduler/state.rs`, `goal/state.rs`), `TaskState::of(row)` reads it and
+  (`scheduler/state.rs`, `goal/state.rs`, `delegation/state.rs`), `TaskState::of(row)` reads it and
   one `transition(row, event)` writes every column it encodes; a test in the
   module scans its callers' source for any other write to those columns.
   A table whose event's data picks the target writes `a|b` in the row and

@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""How leads split work across subagents (``team``) and other sessions (``workspace``), and where it goes wrong.
+"""How leads split work across child sessions (``team``) and where it goes wrong.
 
 Usage:
     python3 .agents/skills/oad/debug/scripts/parallel_work.py [--days 30] [--db PATH]
 
 A lead is a session with a ``team`` or ``workspace`` tool result in the window.
-Its subagents are its child sessions; a receiver is a session another session
-started with ``workspace``. Reads ``session_messages`` and ``chat_sessions``
-read-only (``mode=ro``). The sample lines it prints are the start of an
-``ask_lead`` question or an error, never file content.
+Its subagents are its child sessions in the same workspace; a receiver is a
+session in another workspace or worktree. From v3.67.0 ``team`` does both jobs
+(``workspace`` and ``ask_lead`` are gone): a send without ``target`` spawns, and
+with ``workspace`` or ``worktree`` (or a child that runs elsewhere) it counts as
+the old ``workspace`` send; a send with a ``target`` in such a session is a
+follow-up. Older rows still read: ``task``, ``Subagent '…' dispatched``,
+``workspace`` sends, ``ask_lead`` and receivers via ``sent_from_session_id``.
+Reads ``session_messages`` and ``chat_sessions`` read-only (``mode=ro``). The
+sample lines it prints are the start of an ``ask_lead`` question or an error,
+never file content.
 
 Traps:
 
@@ -26,6 +32,8 @@ Traps:
    the session, which over-counts the summaries taken while one worked.
 5. **Only the first 700 characters of a result are loaded**, enough to tell a
    failed call from a good one, not to read it.
+6. **The ``ask_lead`` section and the ``workspace list`` counter only see
+   pre-v3.67 data**; ``team list`` counts every list call, old or new.
 """
 
 from __future__ import annotations
@@ -47,6 +55,8 @@ CANDIDATES = [
 PATCHED = re.compile(r"^\*\*\* (?:Update|Add|Delete) File: (.+)$", re.M)
 FAILED = re.compile(r"\s*(Error|Patch failed|Failed|Invalid)")
 DISPATCHED = re.compile(r"Subagent '([^']+)' dispatched")
+STARTED = re.compile(r"(\S+#\d+) started in '[^']*' \(([^)]*)\)")
+DELIVERED_ELSEWHERE = re.compile(r"Message delivered to \S+ \(session ")
 SESSION = re.compile(r"session ([0-9a-f-]{36})")
 OTHERS_WORK = re.compile(
     r"(?i)(another|other|a different|parallel|concurrent)\s+(worker|agent|session|subagent)s?"
@@ -105,8 +115,14 @@ def median(values: Sequence[float]) -> float:
 
 
 def action_of(args: dict) -> str:
-    """A ``team`` call without ``action`` sends to its target, or spawns."""
-    return args.get("action") or ("send" if args.get("target") else "spawn")
+    """A ``team`` send without a target spawns; the old ``spawn`` action still reads."""
+    action = args.get("action") or "send"
+    return "spawn" if action == "send" and not args.get("target") else action
+
+
+def norm(session_id: str) -> str:
+    """Session ids are 32 hex in the tables, dashed in results and ``extra``."""
+    return session_id.replace("-", "")
 
 
 def shape(error: str) -> str:
@@ -180,10 +196,26 @@ def main() -> None:
 
     lead_ids = [r[0] for r in con.execute("select distinct session_id from session_messages where role = 'tool' and name in ('team', 'workspace') and created_at > datetime('now', ?)", (since,))]
     kids: list[tuple[str, str, str]] = []
+    child_ws: dict[str, str | None] = {}
+    lead_ws = {r[0]: r[1] for part in chunks(lead_ids) for r in con.execute(f"select id, workspace from chat_sessions where id in ({','.join('?' * len(part))})", part)}
     for part in chunks(lead_ids):
         marks = ",".join("?" * len(part))
-        kids += con.execute(f"select id, parent_session_id, coalesce(agent_name, '') from chat_sessions where parent_session_id in ({marks}) and created_at > datetime('now', ?)", (*part, since)).fetchall()
-    receivers = con.execute("select id, workspace from chat_sessions where sent_from_session_id is not null and created_at > datetime('now', ?)", (since,)).fetchall()
+        for cid, parent, handle, workspace in con.execute(f"select id, parent_session_id, coalesce(agent_name, ''), workspace from chat_sessions where parent_session_id in ({marks}) and created_at > datetime('now', ?)", (*part, since)):
+            child_ws[cid] = workspace
+            if workspace is None or lead_ws.get(parent) is None or workspace == lead_ws[parent]:
+                kids.append((cid, parent, handle))
+    # Receivers: sessions started by ``workspace`` (old) plus children running in another workspace than their parent.
+    receivers = list(
+        {
+            r[0]: r
+            for r in con.execute(
+                "select c.id, c.workspace from chat_sessions c left join chat_sessions p on p.id = c.parent_session_id"
+                " where c.created_at > datetime('now', ?) and (c.sent_from_session_id is not null"
+                " or (c.workspace is not null and p.workspace is not null and c.workspace != p.workspace))",
+                (since,),
+            )
+        }.values()
+    )
     leads = rows_of(con, lead_ids, since)
     kid_rows = rows_of(con, [k[0] for k in kids], since)
     receiver_rows = rows_of(con, [r[0] for r in receivers], since)
@@ -215,7 +247,10 @@ def main() -> None:
         workers = [s for s in mine.values() if s.profile == "worker"]
         explorers = [s for s in mine.values() if s.profile == "explorer"]
         working: set[str] = set()  # handles that owe a report
-        owed: set[str] = set()  # sessions that owe a reply
+        owed: set[str] = set()  # other-workspace sessions (32 hex) that owe a reply
+        cross_sessions: set[str] = set()  # every session started or messaged in another workspace
+        cross_handles: set[str] = set()
+        home = lead_ws.get(lead)
         since_summary, since_spawn = 10**6, 10**6
         for i, row in enumerate(rows):
             if row.kind == "summary":
@@ -230,12 +265,39 @@ def main() -> None:
                     result = results.get(call_id, "")
                     if tool == "team":
                         action = action_of(args)
+                        target = str(args.get("target") or "")
+                        found = SESSION.search(result)
+                        found_id = norm(found.group(1)) if found else None
+                        started = STARTED.search(result)
+                        errored = result.startswith("Error")
+                        if action == "spawn":
+                            there = child_ws.get(found_id) if found_id else None
+                            cross = bool(args.get("workspace") or args.get("worktree")) or bool(there and home and there != home) or bool(started and home and started.group(2) != home)
+                            if cross:
+                                action = "spawn (other workspace)"
+                        else:
+                            there = child_ws.get(found_id or norm(target))
+                            cross = bool(target) and (norm(target) in cross_sessions or target in cross_handles or bool(there and home and there != home) or bool(DELIVERED_ELSEWHERE.search(result)))
                         team_calls += 1
                         actions[action] += 1
-                        team_failed += result.startswith("Error")
-                        if action == "spawn":
+                        team_failed += errored
+                        if action == "spawn (other workspace)":
+                            sends += 1
+                            first_messages += 1
+                            first_say_commit += bool(re.search(r"(?i)\bcommit", str(args.get("message") or args.get("task") or "")))
+                            if errored:
+                                send_failed += 1
+                                send_errors[shape(result)] += 1
+                            elif found_id:
+                                cross_sessions.add(found_id)
+                                if started:
+                                    cross_handles.add(started.group(1))
+                                if args.get("reply", True):
+                                    owed.add(found_id)
+                        elif action == "spawn":
                             spawned += 1
-                            profile, task = str(args.get("profile") or "?"), str(args.get("task") or "")
+                            profile = str(args.get("profile") or ("code" if "message" in args else "?"))
+                            task = str(args.get("message") or args.get("task") or "")
                             profiles[profile] += 1
                             briefs[profile].append(len(task))
                             if profile == "worker":
@@ -245,13 +307,30 @@ def main() -> None:
                             handle = DISPATCHED.match(result)
                             if handle:
                                 working.add(handle.group(1))
+                            elif started:
+                                working.add(started.group(1))
+                        elif cross and action in ("send", "interrupt", "stop"):
+                            session = found_id or norm(target)
+                            if action == "send":
+                                sends += 1
+                                follow_ups += 1
+                                status_pings += bool(STATUS_PING.search(str(args.get("message") or args.get("task") or "")))
+                                if errored:
+                                    send_failed += 1
+                                    send_errors[shape(result)] += 1
+                                elif args.get("reply", True):
+                                    owed.add(session)
+                                cross_sessions.add(session)
+                            elif action == "stop":
+                                owed.discard(session)
                         elif action in ("send", "interrupt") and not result.startswith("Error"):
-                            working.add(str(args.get("target")))
+                            working.add(target)
                         elif action == "stop":
-                            working.discard(str(args.get("target")))
+                            working.discard(target)
                         elif action == "list":
                             team_lists += 1
                             team_lists_after += since_summary <= 6
+                            lists_while_owed += bool(owed)
                     elif tool == "workspace":
                         action = args.get("action") or "send"
                         if action == "list":
@@ -271,8 +350,10 @@ def main() -> None:
                             if not result.startswith("Sent to"):
                                 send_failed += 1
                                 send_errors[shape(result)] += 1
-                            elif args.get("reply") and target:
-                                owed.add(target.group(1))
+                            elif target:
+                                cross_sessions.add(norm(target.group(1)))
+                                if args.get("reply"):
+                                    owed.add(norm(target.group(1)))
                     elif tool == "read" and args.get("path"):
                         running = [e for e in explorers if e.start <= row.at <= e.end]
                         if running:
@@ -291,13 +372,14 @@ def main() -> None:
             elif row.role == "user" and row.kind == "chat":
                 since_spawn = 10**6
                 arrived = False
-                if row.reply_session:
-                    arrived = row.reply_session in owed
-                    owed.discard(row.reply_session)
+                reply = norm(row.reply_session) if row.reply_session else None
+                if reply and (reply in owed or reply in cross_sessions):
+                    arrived = reply in owed
+                    owed.discard(reply)
                 elif row.from_agent in working:
                     arrived = True
                     working.discard(row.from_agent)
-                if row.from_agent in mine and mine[row.from_agent].profile == "worker" and not row.reply_session:
+                if row.from_agent in mine and mine[row.from_agent].profile == "worker" and reply not in cross_sessions:
                     me = mine[row.from_agent]
                     how = "side by side" if any(o is not me and o.overlaps(me) for o in workers) else "alone"
                     reports[how] += 1
@@ -372,24 +454,24 @@ def main() -> None:
     print(f"  pairs of workers running at once: {worker_pairs:,} in {len(leads_with_pairs):,} leads; patching the same file meanwhile: {same_file_pairs:,} pairs in {len(leads_with_same_file):,} leads")
     print(f"  their patches to those files: {shared_patches:,}, failed {shared_failed:,} ({pct(shared_failed, shared_patches)}); every file a worker patched {worker_patches:,}, failed {worker_failed:,} ({pct(worker_failed, worker_patches)})")
 
-    print(f"\n--- 2. ask_lead ({len(asked):,} calls) ---")
+    print(f"\n--- 2. ask_lead, pre-v3.67 only ({len(asked):,} calls) ---")
     print(f"  the profile lacked a tool the task needed: {len(no_tool):,}; the brief had unfilled placeholders: {len(unfilled):,}")
     for q in (no_tool + unfilled)[: a.samples]:
         print(f"      {' '.join(q.split())[:150]}")
 
     print(f"\n--- 3. After a summary ({summaries:,} summaries) ---")
     print(f"  taken while a subagent worked: {summary_with_subs:,}; while a reply from another workspace was owed: {summary_with_replies:,}")
-    print(f"  team list calls {team_lists:,}, within 6 steps of a summary {team_lists_after:,}; workspace list calls {workspace_lists:,}, within 6 steps {workspace_lists_after:,}")
+    print(f"  team list calls {team_lists:,}, within 6 steps of a summary {team_lists_after:,}; old workspace list calls {workspace_lists:,}, within 6 steps {workspace_lists_after:,}")
 
     print("\n--- 4. While the lead waits ---")
     print(f"  files the lead read while an explorer ran: {lead_reads:,}; that a running explorer read too: {lead_reads_repeated:,} ({pct(lead_reads_repeated, lead_reads)})")
-    print(f"  workspace list calls while a reply was owed: {lists_while_owed:,}")
+    print(f"  list calls (team or old workspace) while a reply was owed: {lists_while_owed:,}")
     print(f"  turns a report started that could only wait for the rest: {waiting_turns:,}, ${waiting_cost:,.2f}")
 
     print(f"\n--- 5. Worktrees ({worktrees:,} sessions started in one) ---")
     print(f"  installed dependencies or ran a cold build: {cold:,} ({pct(cold, worktrees)})")
 
-    print(f"\n--- workspace ({sends:,} sends, {send_failed:,} failed) ---")
+    print(f"\n--- other workspaces: team with workspace/worktree, old workspace tool ({sends:,} sends, {send_failed:,} failed) ---")
     print(f"  first messages {first_messages:,}, naming commits {first_say_commit:,}; follow-ups {follow_ups:,}, status pings {status_pings:,}")
     for error, n in send_errors.most_common(a.samples):
         print(f"  {n:>5,}  {error}")

@@ -11,12 +11,15 @@ next turn.
 - A follow-up to the same agent (`target`) reports back again, with its context.
 - A session on a new worktree replies to the lead.
 - The lead answers a plain message after its delegations.
+- The explorer's session is nested under the lead in the sidebar (and only
+  there), opens with a composer and a **Started by <lead>** strip, and the
+  strip opens the lead again.
 
 ## How to get to it (user POV)
 
 - **Both widths:** the user asks the agent; the transcript shows the
   delegation rows and the reports. The stub makes the call from a prompt with
-  `drive:team {…}` (and, before the merge, `drive:workspace {…}`).
+  `drive:team {…}`; a worktree is `drive:team {"worktree": …, "message": …}`.
 
 ## Driving it with Playwright
 
@@ -31,5 +34,10 @@ next turn.
 
 - On a phone a short turn's tool rows fold into "N delegations, N reports",
   so the journey does not look for the tool row's text.
+- A delegate's prompt starts with a long model-only header, and the stub
+  echoes only the first part of a prompt, so a reply never quotes the task.
+  The journey checks the task in the explorer's own history instead.
+- Every run leaves leads with the same "Expand 2 subagents" toggle, so the
+  journey expands its own lead with ArrowRight on that lead's row.
 - `model.jsonl` keeps every request since `up`, so a failed earlier run's
   conversations show in `cache_prefix.py` too.

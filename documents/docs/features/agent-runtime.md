@@ -12,7 +12,41 @@ executes tools, manages its task list, and inspects workspace repositories.
 
 - **Single-agent cockpit** `[since v1.0, updated v2.1.0]` — exactly one primary agent
   configuration (`agents/code.md`) drives every conversation.
-- **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` — the lead coding agent can spawn,
+- **One `team` tool hands out every job** `[v3.67.0]` — the agent hands work to
+  another agent with one tool, whether the job stays in this checkout, goes to a
+  worktree of its own, or goes to another workspace. `workspace` and `ask_lead`
+  are gone; a session that calls `workspace`, `send_to_workspace` or `delegate`
+  is told to use `team`.
+  - `team(profile='explorer', message=…)` starts an agent from any file in
+    `agents/` (`code` by default), here, in a worktree (`worktree='auth'`
+    creates branch `oad/auth` when it does not exist), or in a workspace that
+    shares a group (`workspace='infra'`). Its final answer comes back as a
+    message and starts the sender's next turn; `reply=false` hands it off with
+    no report.
+  - `target` (its handle, such as `explorer#1`, or its session id) sends a
+    follow-up, which a working agent reads before its next step; `interrupt`
+    replaces its current step, `stop` ends its work without a report, `list`
+    shows the agents this session started with their state, the workspaces it
+    can reach and their groups' briefs, and `set_groups` proposes workspace
+    groups on a **Confirm change** card.
+  - Every agent it starts is an ordinary session listed under its sender in the
+    sidebar, also when it runs in another workspace (it no longer shows in that
+    workspace's own list). You can open it and type into it. It has no
+    `ask_user` and no plan: when it needs a decision it ends its turn with the
+    question, which reaches the sender like a report, and the sender answers
+    with a follow-up.
+  - A failed or stopped run tells the sender once, and the answer still follows
+    if it is retried. One that cannot reach its model for 2 minutes tells the
+    sender once. A server restart continues its turn, and the answer still
+    reaches the sender.
+  - **Stop** on a session also stops every agent it started, down the chain.
+  - In Plan mode the agents it starts are read-only too, and it cannot create a
+    worktree or change groups.
+  - Limits: a chain is at most three agents deep, a session has at most 20
+    agents working at once, and a turn sends at most 20 messages.
+  - Settings → Agents treats every file as an agent profile; `role:` in older
+    files is ignored.
+- **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` *(deprecated in v3.67.0: replaced by **One `team` tool hands out every job**)* — the lead coding agent can spawn,
   coordinate, and supervise specialized subagents via the unified `delegate` tool
   loaded from markdown profiles (`agents/*.md`). Profiles and descriptions are dynamically
   reflected in the `delegate` tool description with CommonMark list separation. Subagents run asynchronously in the background,
@@ -169,7 +203,7 @@ executes tools, manages its task list, and inspects workspace repositories.
     updates every second while it runs. Progress lines that redraw in place
     show their last state, and stored secrets are masked. Needs a session in
     a workspace.
-- **Cross-workspace messages** `[v3.9.0, updated v3.35.0]` — the lead agent's `send_to_workspace`
+- **Cross-workspace messages** `[v3.9.0, updated v3.35.0]` *(deprecated in v3.67.0: `team` with `workspace` replaces the `workspace` tool, without `delivery` or `mode`)* — the lead agent's `send_to_workspace`
   tool sends a request to an agent session in another workspace you have opened
   that shares a workspace group (see **Workspace groups** below) with its own (a related
   repository, a worktree of its repository, or Chat), for example from an app
@@ -267,7 +301,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   name, any colour (from the colour picker, or typed or pasted as a hex code
   such as `#3b82f6`), and a **brief** (a short note such as "web = Next.js
   frontend, api = Rust backend" that agents see in `send_to_workspace`
-  listings), and add or remove its repositories, all on one screen. A
+  listings, `team(action='list')` since v3.67.0), and add or remove its repositories, all on one screen. A
   repository can be in several groups. Its actions menu in the sidebar
   (right-click, **…**, or long-press on phones) has a checkbox per group for
   quick tagging and **Manage groups…** to open the settings. Each sidebar
@@ -284,7 +318,8 @@ executes tools, manages its task list, and inspects workspace repositories.
     still gets its answer back.
   - **Group repositories from chat** `[v3.35.0]` — ask the agent ("group this
     repo with infra") and it proposes the groups one repository joins or
-    leaves (`workspace` with `action: "set_groups"`; a new name creates the
+    leaves (`team` with `action: "set_groups"`, `workspace` before
+    `[v3.67.0]`; a new name creates the
     group, its other groups stay). Nothing changes until you choose **Apply**
     on a **Confirm change** card that names the repositories that will be able
     to message each other. The change is checked again when you apply it: if

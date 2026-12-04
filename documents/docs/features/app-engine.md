@@ -43,7 +43,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   that same member by its handle (`team(target='worker#1', task='continue')`):
   it is rebuilt from its saved session and goes on with its full transcript
   instead of a new member starting from nothing. `team(action='list')` shows
-  it as stopped by a server restart until then.
+  it as stopped by a server restart until then. Since `[v3.67.0]` an agent
+  started with `team` is continued like any other session, and its answer still
+  reaches the session that started it; nothing tells the sender it stopped.
 - **v3 on macOS, Linux and Windows** `[v3.0.0]` — CI builds and tests all three.
   Snapshots use in-process `gix`, so no `git` binary is needed (up to 6x faster).
   Grep is linear-time and parallel. The file tree, git status and diff refresh live

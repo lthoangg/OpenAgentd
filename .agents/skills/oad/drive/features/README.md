@@ -38,7 +38,7 @@ view; find code paths in the source when you need them.
 | [Long chats](long-transcript.md) | `long-transcript` | A seeded 300-turn chat opens with only the turns near its end in the page; reading back to its first turn keeps the page the same size; Jump to latest and the previous-prompt key reach turns out of the page; a reply streams in after; in Simple view a fold opened near the end is still open after its turn left the page and came back |
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 
-Not mapped yet: switching to Plan mode, subagents, scheduled tasks, the
+Not mapped yet: switching to Plan mode, scheduled tasks, the
 command palette, attachments, web preview (local pages and public sites in the desktop app), undo, the account and remote
 computers, and everything native. Add a file and a journey when you change
 one of them.

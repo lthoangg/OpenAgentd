@@ -217,7 +217,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     row carries it instead: a small state chip with ↗ after the target opens
     the session, with no extra row. A subagent's question lists its
     options, says the main agent answers it, and offers **Open subagent
-    session**.
+    session**. *(Since v3.67.0 every `team` call draws one row per session
+    it reaches, and a delegate asks by ending its turn with the question;
+    see "Delegated sessions are ordinary sessions" below.)*
   - Copy buttons on code blocks, tool arguments, commands and output are
     always visible and say "Copied"; a bare code fence gets the same header.
     Tool section headers are real buttons.
@@ -261,7 +263,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     back; sending a new message discards them.", then **Redo**, **Redo all**
     and **Show messages**.
   - Deleting all side questions asks first, in a dialog.
-  - A subagent's session offers **Return to main agent**.
+  - A subagent's session offers **Return to main agent**. *(deprecated in
+    v3.67.0: replaced by the **Started by** strip above the composer.)*
   - Every heading level in an answer reads as a heading: `####` and below
     were plain text, and `###` was fainter than the text under it. A task
     list shows its checkboxes in place of bullets, in the theme's colour.
@@ -331,7 +334,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Since `[v3.50.0]` a session opened from the notch or the pet comes
     forward without putting focus in its composer; a system notification
     still starts there.
-- **Back to the lead agent in one click** `[v3.42.0]`:
+- **Back to the lead agent in one click** `[v3.42.0]` *(partly deprecated
+  in v3.67.0: the banner and the **From lead** chip give way to the
+  **Started by** strip; the ↰ header button stays)*:
   - A subagent's session has an **Open the lead agent** button (↰) in its
     header, before the title, on desktop and phones, next to the existing
     **Return to main agent** banner.
@@ -371,6 +376,14 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   `https://…` or `<https://…>` URL in a response is a link, like a
   Markdown link; the period or comma after it stays text. URLs in code stay
   code, and an `ask_user` question still shows links as their text.
+- **Delegated sessions are ordinary sessions** `[v3.67.0]` — a session
+  another session handed work to with `team` has the composer, so you can
+  chat in it, and a **Started by <parent title>** strip above it that
+  opens the parent. The `team` call's row shows each session it reached by
+  handle (`explorer#1`) with its state (Running, Done, Needs you, Failed,
+  Stopped) and opens it, in whichever workspace it runs. The sidebar nests
+  it under its parent the same way, and **Waiting for…** lists it by
+  handle. Old sessions still render, `ask_lead` rows included.
 - **Long prompts fold to six lines** `[v3.21.0]` — a sent prompt longer than
   eight lines on screen folds to its first six, with an expand button. Lines
   are counted as they wrap, so the fold follows the chat width: opening the

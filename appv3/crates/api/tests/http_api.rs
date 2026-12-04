@@ -2078,7 +2078,10 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(in_duo().await, "Apply did not change the groups");
     let result = tool_result(pool, &csid, "call-confirm-2").await;
-    assert_eq!(result, "The user applied the change. 'front' is now in groups: duo. It shares a group with no other repository.");
+    assert_eq!(
+        result,
+        "The user applied the change. 'front' is now in groups: duo. It shares a group with no other repository: to put another repository in it, call action='set_groups' again with that repository as workspace."
+    );
     let (st, _) = c.json("POST", &answer_uri, Some(json!({"answers": [["Apply"]]}))).await;
     assert_eq!(st, StatusCode::CONFLICT);
     wait_idle(&csid).await;

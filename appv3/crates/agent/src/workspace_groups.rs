@@ -244,8 +244,13 @@ pub async fn apply(pool: &DbPool, change: &Value) -> Result<String, String> {
     let reachable: Vec<String> = reach(&targets, &repo.path, &now).into_iter().collect();
     tracing::info!("workspace_groups_set repo={} groups={} brief={}", repo.path, now.iter().map(|g| codec::api_uuid(g)).collect::<Vec<_>>().join(","), brief.is_some());
     let groups_text = if group_names.is_empty() { "no group".to_string() } else { format!("groups: {}", group_names.join(", ")) };
-    let reach_text =
-        if reachable.is_empty() { "It shares a group with no other repository.".to_string() } else { format!("It can message (and be messaged by): {}.", reachable.join(", ")) };
+    // One card changes one repository, so a model asked to group two of them
+    // must learn here that the second needs its own call.
+    let reach_text = if reachable.is_empty() {
+        "It shares a group with no other repository: to put another repository in it, call action='set_groups' again with that repository as workspace.".to_string()
+    } else {
+        format!("It can message (and be messaged by): {}.", reachable.join(", "))
+    };
     let brief_text = match brief {
         Some(b) if b["after"].is_string() => format!(" The brief of '{}' is set.", b["name"].as_str().unwrap_or_default()),
         Some(b) => format!(" The brief of '{}' is cleared.", b["name"].as_str().unwrap_or_default()),

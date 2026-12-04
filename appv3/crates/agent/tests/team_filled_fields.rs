@@ -124,6 +124,14 @@ async fn a_call_with_every_field_made_up_still_starts_the_agent() {
     let chosen = call(json!({"profile": "explorer", "message": "Map the importers.", "model": "mock:explorer"})).await;
     assert!(chosen.starts_with("explorer#2 started") && !chosen.contains("was not used"), "{chosen}");
 
+    // A target that names another workspace means that workspace: here it
+    // shares no group, so the call says so instead of starting an agent here.
+    let infra = root.join("infra");
+    std::fs::create_dir_all(&infra).unwrap();
+    appv3_db::upsert_coding_workspace(&pool, &appv3_db::resolve_path(&infra.display().to_string()), "repo", None, None, false, false).await.unwrap();
+    let elsewhere = call(json!({"profile": "explorer", "message": "Which port does the queue use?", "target": "infra", "workspace": "."})).await;
+    assert!(elsewhere.starts_with("Error: 'infra' does not share a group with this workspace"), "{elsewhere}");
+
     // A delegate naming itself is not asking for a new agent.
     let me = appv3_db::codec::api_uuid(&link.session_id);
     let child_ctx = ToolContext { session_id: Some(me.clone()), ..ctx.clone() };

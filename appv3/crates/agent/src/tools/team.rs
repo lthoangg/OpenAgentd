@@ -157,6 +157,23 @@ impl TeamTool {
         }
     }
 
+    /// A `target` that is no agent of this session but a workspace's name
+    /// means that workspace (models mix the two up), so it moves to
+    /// `workspace`; the send then checks it may reach it. One naming this
+    /// workspace means here.
+    async fn move_target_naming_workspace(&self, call: &mut Call, current: &str) {
+        let Some(target) = call.target.clone() else { return };
+        if call.workspace.is_some() || db::codec::parse_uuid(&target).is_some() || delegation::find(&self.pool, &self.session_id, &target).await.is_some() {
+            return;
+        }
+        let targets = wm::registered_workspaces(&self.pool).await.unwrap_or_default();
+        let Some(named) = targets.iter().find(|t| t.name.eq_ignore_ascii_case(&target)) else { return };
+        call.target = None;
+        if !wm::same_path(&named.path, current) {
+            call.workspace = Some(named.path.clone());
+        }
+    }
+
     /// Before this session has started any agent, a `target` that is not a
     /// session id can only be a made-up handle for the agent the call is
     /// starting, so it starts one. Once agents work for it, an unknown
@@ -344,6 +361,7 @@ impl Tool for TeamTool {
                 }
                 let mut notes = vec![];
                 if action == Action::Send {
+                    self.move_target_naming_workspace(&mut call, &current).await;
                     notes.extend(self.drop_target_before_any_agent(&mut call).await);
                 }
                 let (session_id, follow_up) = match call.target.as_deref() {

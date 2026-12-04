@@ -47,7 +47,8 @@ executes tools, manages its task list, and inspects workspace repositories.
     started), and a turn sends at most 20 messages.
   - A field that cannot work does not fail the call: a `model` the server
     cannot run falls back to the profile's model, a `target` named before any
-    agent exists starts a new one, and `workspace`/`worktree` values that mean
+    agent exists starts a new one, a `target` that names a workspace is read
+    as `workspace`, and `workspace`/`worktree` values that mean
     "here" are dropped; the result says what was dropped. `model` on a
     follow-up is ignored, so the agent keeps its prompt cache. A delegated
     `code` agent whose file lists no tools or prompt gets the coding ones.

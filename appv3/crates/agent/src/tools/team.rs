@@ -41,7 +41,7 @@ pub fn description() -> String {
         })
         .collect();
     format!(
-        "Hand work to another agent that runs in the background, and talk to the ones you started. Without target, message starts a new session: profile picks the agent (default 'code'), in this checkout unless workspace names another workspace or worktree a checkout of this repo ('main', an existing worktree, or a new name that creates branch oad/<name> from the last commit, without uncommitted changes, installed dependencies or build output). Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. reply=false hands the work off with no report. A delegate that needs a decision ends with a question: answer with target='<handle>' (e.g. 'explorer#1'), which keeps its context. action='interrupt' replaces its current step with your message; action='stop' ends its work without a report (a later message resumes it); action='list' shows yours with their status and the workspaces you can reach (with workspace='<name>', that workspace's recent sessions). When the user asks to group repositories, action='set_groups' proposes groups for one repository (join, leave, brief); the user applies it on a card.\n\nProfiles and their tools:\n{}",
+        "Hand work to another agent that runs in the background, and talk to the ones you started. Pass only the fields you need: team(profile='explorer', message='...') is a whole call. Without target, message starts a new session: profile picks the agent (default 'code'), in this checkout unless workspace names another workspace or worktree a checkout of this repo ('main', an existing worktree, or a new name that creates branch oad/<name> from the last commit, without uncommitted changes, installed dependencies or build output). Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. A delegate that needs a decision ends with a question: answer with target='<handle>' (e.g. 'explorer#1'), which keeps its context. action='interrupt' replaces its current step with your message; action='stop' ends its work without a report (a later message resumes it); action='list' shows yours with their status and the workspaces you can reach (with workspace='<name>', that workspace's recent sessions). When the user asks to group repositories, action='set_groups' proposes groups for one repository (join, leave, brief); the user applies it on a card.\n\nProfiles and their tools:\n{}",
         bullets.join("\n")
     )
 }
@@ -142,6 +142,21 @@ impl TeamTool {
         Self { session_id, pool, sends: AtomicUsize::new(0) }
     }
 
+    /// Models fill in every field. A `workspace` naming this one, and then
+    /// `worktree='main'` from the main checkout (or a plain folder), both
+    /// mean here, so they are dropped instead of refused.
+    async fn drop_fields_naming_here(&self, call: &mut Call, current: &str) {
+        if let Some(w) = call.workspace.as_deref() {
+            if wm::same_path(w, current) || w.eq_ignore_ascii_case(&wm::workspace_name(&self.pool, current).await) {
+                call.workspace = None;
+            }
+        }
+        let main = call.worktree.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(wm::MAIN_CHECKOUT));
+        if main && call.workspace.is_none() && crate::worktrees::placement(std::path::Path::new(current)).await == crate::worktrees::Placement::Repo {
+            call.worktree = None;
+        }
+    }
+
     /// The session `target` names: a handle or id of one this session
     /// started, or the id of another session it may message.
     async fn resolve(&self, target: &str) -> Result<(String, Option<Delegation>), String> {
@@ -149,7 +164,9 @@ impl TeamTool {
             return Ok((db::codec::api_uuid(&link.session_id), Some(link)));
         }
         let Some(u) = db::codec::parse_uuid(target) else {
-            return Err(format!("No agent called '{target}' works for this session. team(action='list') shows yours."));
+            let handles: Vec<String> = db::delegations_from(&self.pool, &self.session_id).await.unwrap_or_default().into_iter().map(|d| d.handle).collect();
+            let yours = if handles.is_empty() { " yet".to_string() } else { format!(" (yours: {})", handles.join(", ")) };
+            return Err(format!("No agent called '{target}' works for this session{yours}. To start a new agent, call team again without target."));
         };
         let me = db::get_session(&self.pool, &self.session_id).await.ok().flatten();
         if me.and_then(|r| r.parent_session_id).and_then(|p| db::codec::parse_uuid(&p)) == Some(u) {
@@ -225,8 +242,12 @@ impl Tool for TeamTool {
         d
     }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
-        let call = parse(&args).map_err(|errs| invalid_args("team", &errs))?;
+        let mut call = parse(&args).map_err(|errs| invalid_args("team", &errs))?;
         let current = ctx.workspace.clone().unwrap_or_default();
+        // set_groups names the repository to group, which may be this one.
+        if call.action != Some(Action::SetGroups) {
+            self.drop_fields_naming_here(&mut call, &current).await;
+        }
         let plan = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
         let err = |e: String| Ok(ToolOutput::text(format!("Error: {e}")));
         match call.action.unwrap_or(Action::Send) {

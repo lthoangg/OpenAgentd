@@ -693,7 +693,7 @@ mod tests {
             ("team", "Error delegating to subagent: Member 'worker#8' not found"),
             ("team", "Your team (handle (profile) in workspace: status):\n- explorer#1 (explorer) in 'web': working; session 01a0"),
             ("team", "No agent works for this session yet.\n\nWorkspaces you can reach:\n- Chat"),
-            ("team", "Error: No agent called 'worker#9' works for this session. team(action='list') shows yours."),
+            ("team", "Error: No agent called 'worker#9' works for this session yet. To start a new agent, call team again without target."),
             ("team", "The user applied the change. 'openagentd' is now in group x."),
             ("patch", "@@ openagentd-diff-meta {\"files\":[]}\nPatch applied successfully. Updated paths:\na.rs"),
             ("todo", "Created task_1"),

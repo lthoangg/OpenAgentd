@@ -656,12 +656,12 @@
           "model": {
             "type": "string",
             "default": null,
-            "description": "[new agent] Model to run it on, e.g. 'openai:gpt-5'; default the profile's, else yours."
+            "description": "[new agent] Only if the user names one; default the profile's, else yours. Follow-ups keep it."
           },
           "reply": {
             "type": "boolean",
             "default": true,
-            "description": "[send] Deliver its final answer back here as a message (default). false hands the work off with no report."
+            "description": "[send] false hands the work off with no report (default true)."
           },
           "join": {
             "type": "array",

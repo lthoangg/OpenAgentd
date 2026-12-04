@@ -338,11 +338,21 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     }
     // A checkout of the same repository is always reachable once the
     // repository is, so `worktree` needs no scope check of its own.
-    let (target, created_worktree) = match req.worktree.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
+    let mut worktree = req.worktree.as_deref().map(str::trim).filter(|w| !w.is_empty());
+    // Models fill in every field: for a delegate, 'main' where there is no
+    // repository means that folder itself.
+    if req.delegate && worktree.is_some_and(|w| w.eq_ignore_ascii_case(MAIN_CHECKOUT)) {
+        let no_repo = target.kind == "chat" || crate::worktrees::require_git_repo(Path::new(target.repo())).await.is_err();
+        if no_repo {
+            worktree = None;
+        }
+    }
+    let (target, created_worktree) = match worktree {
         Some(name) => resolve_checkout(pool, &target, &req.source_workspace, name).await?,
         None => (target, None),
     };
-    if same_path(&target.path, &req.source_workspace) && req.session_id.is_none() && created_worktree.is_none() && req.worktree.is_some() {
+    // A delegate sent to its sender's own checkout simply works here.
+    if !req.delegate && same_path(&target.path, &req.source_workspace) && req.session_id.is_none() && created_worktree.is_none() && worktree.is_some() {
         return Err(format!("'{}' is this checkout. Pick another worktree, or omit worktree.", target.name));
     }
     let ws = manager::validate_workspace(&target.path, true)?;

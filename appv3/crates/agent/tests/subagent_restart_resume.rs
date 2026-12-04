@@ -155,5 +155,5 @@ async fn a_delegate_cut_off_by_a_restart_continues_and_answers_its_sender() {
 
     // A handle the sender never had is still unknown.
     let err = call(serde_json::json!({"target": "worker#9", "message": "continue"})).await;
-    assert!(err.starts_with("Error: No agent called 'worker#9' works for this session."), "{err}");
+    assert!(err.starts_with("Error: No agent called 'worker#9' works for this session (yours: worker#1)."), "{err}");
 }

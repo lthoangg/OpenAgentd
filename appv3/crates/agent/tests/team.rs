@@ -162,10 +162,12 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     }
     wait_until("the link to settle", || futures::executor::block_on(status(&pool, &lead, "explorer#1")) == "answered").await;
 
-    // ── a follow-up keeps its context ────────────────────────────────────
-    let sent = call(json!({"target": "explorer#1", "message": "And where are the tests?"}), "code").await;
+    // ── a follow-up keeps its context and its model ──────────────────────
+    // `model` on a follow-up is ignored: switching would lose its prompt cache.
+    let sent = call(json!({"target": "explorer#1", "message": "And where are the tests?", "model": "mock:worker"}), "code").await;
     assert!(sent.starts_with("Message delivered to explorer#1"), "{sent}");
     wait_until("the second report", || reports("explorer#1")().iter().any(|t| t.contains("Tests live in tests/."))).await;
+    assert_eq!(appv3_db::get_session(&pool, &link.session_id).await.unwrap().unwrap().model.as_deref(), Some("mock:explorer"), "the follow-up switched its model");
     let seen = explorer_mock.calls.lock().unwrap().last().unwrap().0.clone();
     assert!(seen.iter().any(|m| matches!(m, ChatMessage::Assistant(_)) && format!("{m:?}").contains("Found 3 callers.")), "the follow-up lost its context");
 
@@ -212,7 +214,11 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     appv3_agent::interaction_mode::set_mode(&pool, &lead, "plan").await.unwrap();
     let e = call(json!({"profile": "worker", "worktree": "spike", "message": "Try it on a branch."}), "plan").await;
     assert!(e.starts_with("Error: a worktree cannot be created or used in Plan mode"), "{e}");
-    call(json!({"profile": "worker", "message": "Fix the typo."}), "plan").await;
+    // Every field filled in, as models write them: this workspace and its
+    // own checkout mean here, which Plan mode allows.
+    let filled = json!({"profile": "worker", "message": "Fix the typo.", "target": "", "workspace": ws, "worktree": "main", "model": ""});
+    let started = call(filled, "plan").await;
+    assert!(started.starts_with("worker#3 started in 'project'"), "{started}");
     wait_until("the read-only worker's report", || reports("worker#3")().iter().any(|t| t.contains("Could not edit in Plan mode."))).await;
     let w3 = appv3_db::get_delegation_by_handle(&pool, &lead, "worker#3").await.unwrap().unwrap();
     assert_eq!(appv3_db::get_session(&pool, &w3.session_id).await.unwrap().unwrap().interaction_mode, "plan");

@@ -113,6 +113,8 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
         MockProvider::text("Got billing."),
         MockProvider::text("Logout added."),
         MockProvider::text("Merged on main."),
+        MockProvider::text("Mapped here."),
+        MockProvider::text("Notes read."),
     ]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
@@ -219,18 +221,24 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
     let notes_tool = TeamTool::new(notes_sid.clone(), pool.clone());
     let out = text(notes_tool.run(&ctx(&notes_ws, &notes_sid), json!({"worktree": "x", "message": "y"})).await.unwrap());
     assert!(out.contains("not a git repository, so it cannot have worktrees"), "{out}");
-    let e = wm::send(
-        &pool,
-        SendRequest {
-            source_session_id: app_sid.clone(),
-            source_workspace: app_ws.clone(),
-            workspace: "app".into(),
-            worktree: Some("main".into()),
-            message: "x".into(),
-            ..Default::default()
-        },
-    )
-    .await
-    .unwrap_err();
-    assert!(e.contains("is this checkout"), "{e}");
+
+    // ── a call with every field filled in, as models write them ─────────
+    // Naming this workspace and its own checkout ('main') means here.
+    let app_tool = TeamTool::new(app_sid.clone(), pool.clone());
+    let filled = json!({"action": "send", "message": "Map the callers.", "target": "", "profile": "", "workspace": app_ws, "worktree": "main", "model": "", "reply": true, "join": [], "leave": [], "brief": ""});
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), filled).await.unwrap());
+    assert!(out.starts_with("code#") && out.contains(&format!("started in 'app' ({app_ws})")) && !out.contains("Created worktree"), "{out}");
+    let here_sid = out.split("session ").nth(1).unwrap().split('.').next().unwrap().to_string();
+    wait_turn(&app_ws, &here_sid).await;
+    // 'main' in a folder that is no repository also means that folder.
+    let out = text(notes_tool.run(&ctx(&notes_ws, &notes_sid), json!({"workspace": "notes", "worktree": "main", "message": "Read the notes."})).await.unwrap());
+    assert!(out.starts_with("code#1 started in 'notes'"), "{out}");
+    let notes_child = out.split("session ").nth(1).unwrap().split('.').next().unwrap().to_string();
+    wait_turn(&notes_ws, &notes_child).await;
+    // `list` naming this workspace shows the team, not this folder's sessions.
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"action": "list", "workspace": app_ws, "worktree": "main"})).await.unwrap());
+    assert!(out.starts_with("Your team") && out.contains("- code#"), "{out}");
+    // A handle it never had says how to start one.
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"target": "explorer#1", "profile": "explorer", "message": "Map it."})).await.unwrap());
+    assert!(out.contains("No agent called 'explorer#1' works for this session (yours: code#") && out.contains("To start a new agent, call team again without target."), "{out}");
 }

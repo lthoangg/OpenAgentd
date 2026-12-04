@@ -13,8 +13,11 @@ import { isFailedResult } from '../ToolCall/toolResultStatus'
 import { useTeamRoster, type TeamRoster } from '../ToolCall/useTeamRoster'
 import { GenericResult } from './GenericResult'
 
-/** ``- <handle> (<profile>) in '<workspace>': <status>; session <id>``, one line of a ``list`` answer. */
-const LIST_LINE = /^- (\S+#\d+) \((.*?)\) in '(.*)': ([^;]+); session ([0-9a-fA-F-]{36})\s*$/
+/**
+ * ``- <handle> in '<workspace>': <status>; session <id>``, one line of a ``list`` answer.
+ * Answers stored before agent profiles were removed carry ``(<profile>)`` after the handle.
+ */
+const LIST_LINE = /^- (\S+#\d+)(?: \(.*?\))? in '(.*)': ([^;]+); session ([0-9a-fA-F-]{36})\s*$/
 
 /** The state a result implies when the roster is not there to say. */
 const SNAPSHOT_STATUS: Partial<Record<TeamResultKind, string>> = {
@@ -45,7 +48,7 @@ function listPieces(text: string, roster: TeamRoster | null): Piece[] | null {
   for (const line of text.split('\n')) {
     const m = LIST_LINE.exec(line)
     if (m) {
-      const [, handle, , , status, sessionId] = m
+      const [, handle, , status, sessionId] = m
       pieces.push({ type: 'row', row: rowFor(roster?.find(handle, sessionId), { handle, status: status.trim(), sessionId }) })
       continue
     }

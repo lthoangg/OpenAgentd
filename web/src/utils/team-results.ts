@@ -11,7 +11,7 @@ export type TeamResultKind = 'started' | 'delivered' | 'busy' | 'interrupted' | 
 
 export interface TeamResult {
   kind: TeamResultKind
-  /** ``<profile>#<n>``; for an answer from before the merge, the workspace's name when it named no agent. */
+  /** ``agent#<n>`` (older answers: ``<profile>#<n>``); for an answer from before the merge, the workspace's name when it named no agent. */
   handle: string
   /** Given when the answer names it: a new session, or a delivery to an idle one. */
   sessionId?: string

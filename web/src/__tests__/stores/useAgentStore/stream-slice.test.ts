@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, mockSessionHistory, makeStream, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
+import { runOf, isRunLive, isLeadWorking } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
 
 beforeEach(resetAsyncStore)
@@ -426,6 +426,89 @@ describe("connectStream", () => {
     callbacks.onEvent("error", { message: "Error in input stream" })
     expect(useAgentStore.getState().error).toBeNull()
     expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
+  })
+
+  // A failure the link cannot recover from ends the run with it: left live,
+  // Undo was refused and the spinner stayed for a turn nothing would finish,
+  // and the next send read the lead as working and queued behind it without
+  // opening a link.
+  describe("a fatal stream error", () => {
+    const connectAndFail = () => {
+      let callbacks!: { onError: (err: Error) => void }
+      mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
+      useAgentStore.getState().connectStream()
+      callbacks.onError(new Error("Unexpected server failure"))
+    }
+
+    it("ends the run in the same move that closes the link", () => {
+      useAgentStore.setState({ sessionId: "s1", leadName: "lead", sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) } })
+
+      connectAndFail()
+
+      const s = useAgentStore.getState()
+      expect(s.error).toBe("Unexpected server failure")
+      expect(isLinkOpen(s.streamLink)).toBe(false)
+      expect(isRunLive(s.sessionRun)).toBe(false)
+      expect(isLeadWorking(s)).toBe(false)
+    })
+
+    it("lets the next send start a turn and open a link, not queue behind the dead one", async () => {
+      useAgentStore.setState({ sessionId: "s1", leadName: "lead", sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) } })
+      connectAndFail()
+      expect(mockTeamStream).toHaveBeenCalledTimes(1)
+
+      let resolvePost!: (v: object) => void
+      mockPostAgentChat.mockImplementationOnce(() => new Promise((res) => { resolvePost = res }))
+      const sending = useAgentStore.getState().sendMessage("try again", undefined, { workspace: "/repo/a" })
+      // A new turn shows its bubble before the POST answers; a steer would not.
+      expect(useAgentStore.getState().agentStreams.lead.currentBlocks.filter((b) => b.type === "user")).toHaveLength(1)
+      resolvePost({ status: "ok", session_id: "s1", message_id: "srv-1" })
+      await sending
+
+      const s = useAgentStore.getState()
+      expect(s._pendingMessages).toHaveLength(0)
+      expect(s.agentStreams.lead.currentBlocks.filter((b) => b.type === "user")).toHaveLength(1)
+      expect(mockTeamStream).toHaveBeenCalledTimes(2)
+      expect(isLinkOpen(s.streamLink)).toBe(true)
+    })
+  })
+
+  it("a steer sent while the link is closed opens one", async () => {
+    // The turn runs and the lead works, but the link dropped (a detach in the
+    // background): the queued message must not leave the session unwatched.
+    mockPostAgentChat.mockImplementationOnce(() =>
+      Promise.resolve({ status: "queued", session_id: "s1", message_id: "pm-1" }),
+    )
+    useAgentStore.setState({
+      sessionId: "s1",
+      leadName: "lead",
+      sessionRun: runOf(true),
+      streamLink: linkOf(false, 0),
+      agentStreams: { lead: makeStream({ status: "working" as const }) },
+    })
+
+    await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
+
+    expect(useAgentStore.getState()._pendingMessages.map((m) => m.id)).toEqual(["pm-1"])
+    expect(mockTeamStream).toHaveBeenCalledTimes(1)
+    expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(true)
+  })
+
+  it("a steer sent over an open link does not reattach", async () => {
+    mockPostAgentChat.mockImplementationOnce(() =>
+      Promise.resolve({ status: "queued", session_id: "s1", message_id: "pm-1" }),
+    )
+    useAgentStore.setState({
+      sessionId: "s1",
+      leadName: "lead",
+      sessionRun: runOf(true),
+      streamLink: linkOf(true, 0),
+      agentStreams: { lead: makeStream({ status: "working" as const }) },
+    })
+
+    await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
+
+    expect(mockTeamStream).not.toHaveBeenCalled()
   })
 
   it("onDone sets isConnected=false and patches the session running flag", () => {

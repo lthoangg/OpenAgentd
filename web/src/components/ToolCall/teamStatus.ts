@@ -48,7 +48,7 @@ const BY_STATE: Record<string, TeamStatusView> = {
  * The view for a state, or ``null`` when there is none to show. An agent
  * with an open question needs an answer whatever its state says, and one
  * whose turn runs reads Running (a person may chat in a session that already
- * answered). An unknown state keeps its own word.
+ * answered or failed). An unknown state keeps its own word.
  */
 export function teamStatusView(status: string | null | undefined, opts: { running?: boolean; needsInput?: boolean } = {}): TeamStatusView | null {
   if (opts.needsInput) return NEEDS_YOU

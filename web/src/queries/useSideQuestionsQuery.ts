@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { countSideQuestions, listSideQuestions } from '@/api/client'
 import type { SideQuestion, SideQuestionStatus } from '@/api/types'
 import { selectBtw, useBtwStore, type BtwLive } from '@/stores/useBtwStore'
-import { btwErrorOf } from '@/stores/btw-state'
+import { btwErrorOf, liveOf } from '@/stores/btw-state'
 import { queryKeys } from './keys'
 
 /** How often an answer streaming elsewhere (another tab, before a reload) is re-read. */
@@ -76,7 +76,8 @@ export function useSideQuestions(
 ) {
   const state = useBtwStore(selectBtw(sessionId))
   const sid = sessionId ?? ''
-  const liveId = state.liveAnswer?.kind === 'streaming' ? state.liveAnswer.id : null
+  const live = liveOf(state.liveAnswer)
+  const liveId = live?.kind === 'streaming' ? live.id : null
   const listOn = listEnabled ?? state.open
   useRefetchOnRevision(sessionId, state.revision)
 
@@ -98,11 +99,13 @@ export function useSideQuestions(
   })
 
   const items = list.data?.items
-  const exchanges = useMemo(() => mergeLive(items ?? [], state.liveAnswer), [items, state.liveAnswer])
+  const exchanges = useMemo(() => mergeLive(items ?? [], live), [items, live])
   return {
     ...state,
+    /** This tab's answer, or ``null`` while the session has none. */
+    live,
     exchanges,
-    isLoading: listOn && list.isLoading && !state.liveAnswer,
+    isLoading: listOn && list.isLoading && !live,
     error: list.error,
     /** Stored side questions (for the reopen chip), when the count is enabled. */
     total: Math.max(count.data?.total ?? 0, list.data?.total ?? 0),

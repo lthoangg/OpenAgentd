@@ -7,8 +7,10 @@
  * ``MACHINES`` lists every machine: the file that defines it and the store
  * fields that hold its state. A ``defineMachine(`` in a file not listed here
  * fails, so a new machine is registered here first. A write to a listed
- * field that is not ``<machine>.transition(…)`` fails too (``initial`` names
- * the files that may set the first value).
+ * field that is not ``<machine>.transition(…)`` fails too. The first value
+ * is set either by a whole file (``initial``) or, tighter, by naming the
+ * constant or constructor the machine module exports (``initialValues``:
+ * ``liveAnswer: NO_ANSWER`` passes, ``liveAnswer: null`` does not).
  *
  * ``SINGLE_WRITER`` names data a machine reads that has one writer (an
  * agent's status, set only by ``setAgentStatus``).
@@ -37,6 +39,12 @@ interface MachineEntry {
   fields: string[]
   /** Files that may write a field's first value (defaults, a reset). */
   initial: string[]
+  /**
+   * Constants or constructors, exported by the machine module, that a write
+   * may assign as the first value (``liveAnswer: NO_ANSWER``). Narrower than
+   * ``initial``: only that expression is allowed, in any file.
+   */
+  initialValues?: string[]
 }
 
 export const MACHINES: Record<string, MachineEntry> = {
@@ -88,8 +96,16 @@ export const MACHINES: Record<string, MachineEntry> = {
   'btw answer': {
     file: 'stores/btw-state.ts',
     fields: ['liveAnswer'],
-    // The store starts an answer and drops it (cleared, or handed to the stored row).
-    initial: ['stores/useBtwStore.ts'],
+    initial: [],
+    // A session starts with no answer; every other write is a transition.
+    initialValues: ['NO_ANSWER'],
+  },
+  'outgoing message': {
+    file: 'stores/useAgentStore/outgoing-state.ts',
+    // A local of ``sendMessage``, not a store field; it starts from ``beginSend``.
+    fields: ['outbound'],
+    initial: [],
+    initialValues: ['beginSend'],
   },
   'server update': {
     file: 'stores/server-update-state.ts',
@@ -149,8 +165,10 @@ describe('state machines', () => {
       const offenders: string[] = []
       for (const field of machine.fields) {
         const name = field.replace(/\./g, '\\.')
+        const first = (machine.initialValues ?? []).map((v) => `${v}\\b`).join('|')
+        const firstValue = first ? `(?!\\s*(?:${first}))` : ''
         // ``field = x`` or ``field: x`` (in a set/patch object), unless x is a transition.
-        const write = new RegExp(`(?<![\\w.])(?:\\w+\\.)?${name}\\s*(?:=(?![=>])|:(?!:))(?!\\s*[\\w.]*\\.transition\\()`, 'g')
+        const write = new RegExp(`(?<![\\w.])(?:\\w+\\.)?${name}\\s*(?:=(?![=>])|:(?!:))(?!\\s*[\\w.]*\\.transition\\()${firstValue}`, 'g')
         for (const { rel, text } of FILES) {
           if (machine.initial.includes(rel)) continue
           for (const line of text.split('\n')) {

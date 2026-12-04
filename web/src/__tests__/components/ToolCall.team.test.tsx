@@ -5,7 +5,7 @@ describe('ToolCall team display', () => {
   /** Tools the app no longer has get the ordinary card: name, then the call as JSON. */
   it('shows a retired tool as an ordinary tool card', () => {
     const calls: [string, Record<string, unknown>][] = [
-      ['team_spawn', { profile: 'explorer', task: 'Find all auth files' }],
+      ['team_spawn', { task: 'Find all auth files' }],
       ['team_send', { member_id: 'explorer#1', message: 'Please focus on JWT only' }],
       ['team_wait', { member_ids: ['explorer#1'] }],
       ['team_stop', { member_id: 'explorer#1' }],
@@ -28,13 +28,18 @@ describe('ToolCall team display', () => {
     expect(display.formattedArgs).toBe('Which auth method should I audit?')
   })
 
-  it('names the profile, or the target handle, and shows the message', () => {
-    const profile = getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'Scan API files' }))
-    expect(profile.headerTitle).toBe('send explorer')
-    expect(profile.formattedArgs).toBe('Scan API files')
+  it('says a send without a target starts a copy, a fork when asked, or names the target handle, and shows the message', () => {
+    const copy = getToolDisplay('team', JSON.stringify({ message: 'Scan API files' }))
+    expect(copy.headerTitle).toBe('start copy')
+    expect(copy.formattedArgs).toBe('Scan API files')
 
-    const byDefault = getToolDisplay('team', JSON.stringify({ message: 'Scan API files' }))
-    expect(byDefault.headerTitle).toBe('send code')
+    const fork = getToolDisplay('team', JSON.stringify({ message: 'Scan API files', fork: true }))
+    expect(fork.headerTitle).toBe('start fork')
+    expect(getToolDisplay('team', JSON.stringify({ message: 'x', fork: false })).headerTitle).toBe('start copy')
+
+    // An old call named a profile; it is not shown any more.
+    const old = getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'Scan API files' }))
+    expect(old.headerTitle).toBe('start copy')
 
     const target = getToolDisplay('team', JSON.stringify({ target: 'explorer#1', message: 'Use JWT' }))
     expect(target.headerTitle).toBe('send explorer#1')
@@ -42,7 +47,7 @@ describe('ToolCall team display', () => {
   })
 
   it('reads the message from its old name, task', () => {
-    const display = getToolDisplay('team', JSON.stringify({ profile: 'explorer', task: 'Scan API files' }))
+    const display = getToolDisplay('team', JSON.stringify({ task: 'Scan API files' }))
     expect(display.formattedArgs).toBe('Scan API files')
   })
 
@@ -65,18 +70,19 @@ describe('ToolCall team display', () => {
   })
 
   it('names the workspace and worktree a send goes to, and a reply that is not wanted', () => {
-    expect(getToolDisplay('team', JSON.stringify({ workspace: 'infra', message: 'x' })).headerTitle).toBe('send code · in infra')
-    expect(getToolDisplay('team', JSON.stringify({ workspace: '/Users/me/src/infra', message: 'x' })).headerTitle).toBe('send code · in infra')
-    expect(getToolDisplay('team', JSON.stringify({ worktree: 'auth', message: 'x' })).headerTitle).toBe('send code · worktree auth')
-    expect(getToolDisplay('team', JSON.stringify({ workspace: 'app', worktree: 'main', message: 'x' })).headerTitle).toBe('send code · in app · main workspace')
-    expect(getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'x', reply: false })).headerTitle).toBe('send explorer · no reply')
-    expect(getToolDisplay('team', JSON.stringify({ profile: 'explorer', message: 'x', reply: true })).headerTitle).toBe('send explorer')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: 'infra', message: 'x' })).headerTitle).toBe('start copy · in infra')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: '/Users/me/src/infra', message: 'x' })).headerTitle).toBe('start copy · in infra')
+    expect(getToolDisplay('team', JSON.stringify({ worktree: 'auth', message: 'x' })).headerTitle).toBe('start copy · worktree auth')
+    expect(getToolDisplay('team', JSON.stringify({ workspace: 'app', worktree: 'main', message: 'x' })).headerTitle).toBe('start copy · in app · main workspace')
+    expect(getToolDisplay('team', JSON.stringify({ message: 'x', fork: true, reply: false })).headerTitle).toBe('start fork · no reply')
+    expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: false })).headerTitle).toBe('send agent#1 · no reply')
+    expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: true })).headerTitle).toBe('send agent#1')
   })
 
   /** Old transcripts keep the former names; each renders as the current tool does. */
   it('renders renamed tools the same under their former and current names', () => {
     const pairs: [string, string, Record<string, unknown>][] = [
-      ['delegate', 'team', { profile: 'explorer', task: 'Scan API files' }],
+      ['delegate', 'team', { task: 'Scan API files' }],
       ['delegate', 'team', { action: 'stop', target: 'explorer#1' }],
       ['delegate', 'team', { action: 'list' }],
       ['send_to_workspace', 'team', { workspace: 'infra', message: 'Add a queue', reply: true }],

@@ -1,4 +1,4 @@
-// Agents, their profiles, status and the registry catalogue.
+// The agent, delegated sessions, status and the registry catalogue.
 
 // API Response Types
 export interface AgentToolInfo {
@@ -51,20 +51,6 @@ export interface AgentStatusAgent {
 }
 
 
-export interface AgentSummary {
-  name: string
-  role: string
-  description?: string | null
-  model?: string | null
-  tools?: string[]
-  valid: boolean
-  error?: string | null
-}
-
-export interface AgentListResponse {
-  agents: AgentSummary[]
-}
-
 /**
  * What a delegated session still owes the session that handed it work
  * (`delegations.status`, `appv3_agent::delegation::state`): `working` and
@@ -79,9 +65,10 @@ export interface TeamMember {
   id: string
   sender_session_id: string
   session_id: string
-  /** `<profile>#<n>`, the name the sender's `team` calls use (`explorer#1`). */
+  /** `agent#<n>`, the name the sender's `team` calls use (`agent#1`; older sessions: `explorer#1`). */
   handle: string
-  profile: string | null
+  /** Sent by older servers only; ignored. */
+  profile?: string | null
   status: TeamStatus | string
   /** Why it stalled, or the error its sender was told. */
   detail: string | null
@@ -188,7 +175,6 @@ export interface AgentUsage {
 /** Parsed frontmatter config — matches backend AgentConfig. */
 export interface AgentConfig {
   name: 'code'
-  role: 'lead'
   description?: string | null
   system_prompt?: string
   tools?: string[]
@@ -210,8 +196,6 @@ export interface ToolCatalogEntry {
   description: string
   /** A lead agent's file can list it (false: every lead has it already). */
   lead?: boolean
-  /** A member agent's file can list it. */
-  member?: boolean
 }
 
 export interface SkillCatalogEntry {

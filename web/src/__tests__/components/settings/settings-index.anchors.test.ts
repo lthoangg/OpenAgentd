@@ -22,7 +22,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   models: [`${P}/settings.models.tsx`],
   media: [`${P}/settings.media.tsx`],
   desktop: [`${P}/settings.desktop.tsx`, 'components/settings/PetSettingsSection.tsx', 'components/settings/StartupSection.tsx'],
-  agents: ['components/settings/SettingsListView.tsx', `${P}/settings.agents.tsx`],
+  agents: [`${P}/settings.agents.tsx`, 'components/settings/AgentForm/FormFields.tsx'],
   skills: [`${P}/settings.skills.tsx`],
   connectors: [`${P}/settings.connectors.tsx`],
   plugins: [`${P}/settings.plugins.tsx`],

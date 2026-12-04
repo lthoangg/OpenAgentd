@@ -1,5 +1,6 @@
 /**
- * TanStack Query hooks for the canonical coding-agent file API.
+ * TanStack Query hooks for the coding-agent file API (`GET/PUT /agents/code`)
+ * and the registry catalogue.
  *
  * On mutation success, invalidates both the agent file cache (settings UI)
  * and the live /agent/agents cache so the agent chat header refreshes its
@@ -7,12 +8,7 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  createAgent,
-  deleteAgent,
-  getAgent,
   getCodeAgent,
-  listAgentFiles,
-  updateAgent,
   updateCodeAgent,
   getRegistry,
   type ProvidersListBody,
@@ -68,24 +64,6 @@ export function useCodeAgentQuery() {
   })
 }
 
-/** Settings query for any agent by name. */
-export function useAgentFileQuery(name: string = 'code') {
-  return useQuery({
-    queryKey: queryKeys.agentFiles.detail(name),
-    queryFn: () => (name === 'code' ? getCodeAgent() : getAgent(name)),
-    staleTime: 10_000,
-  })
-}
-
-/** Settings query listing all agent profiles. */
-export function useAgentFilesListQuery() {
-  return useQuery({
-    queryKey: queryKeys.agentFiles.list(),
-    queryFn: listAgentFiles,
-    staleTime: 10_000,
-  })
-}
-
 export function useRegistryQuery() {
   const client = useQueryClient()
   return useQuery({
@@ -109,38 +87,16 @@ function invalidateAgentFiles(client: ReturnType<typeof useQueryClient>) {
   // shared /agent/agents entry (home-page probe + chat header) — no separate
   // status key to invalidate.
   client.invalidateQueries({ queryKey: queryKeys.agents() })
-  client.invalidateQueries({ queryKey: queryKeys.agentFiles.list() })
 }
 
-export function useUpdateAgentMutation(name: string = 'code') {
+export function useUpdateAgentMutation() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ content }: { content: string }) =>
-      name === 'code' ? updateCodeAgent(content) : updateAgent(name, content),
+    mutationFn: ({ content }: { content: string }) => updateCodeAgent(content),
     onSuccess: (saved) => {
       // The editor compares its draft against this; writing the answer now
       // keeps a just-saved form from reading as dirty until the refetch.
-      client.setQueryData(queryKeys.agentFiles.detail(name), saved)
-      invalidateAgentFiles(client)
-    },
-  })
-}
-
-export function useCreateAgentMutation() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ name, content }: { name: string; content: string }) => createAgent(name, content),
-    onSuccess: () => {
-      invalidateAgentFiles(client)
-    },
-  })
-}
-
-export function useDeleteAgentMutation() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (name: string) => deleteAgent(name),
-    onSuccess: () => {
+      client.setQueryData(queryKeys.agentFiles.detail('code'), saved)
       invalidateAgentFiles(client)
     },
   })

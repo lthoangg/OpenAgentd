@@ -95,7 +95,6 @@ export const queryKeys = {
   },
   agentFiles: {
     all: () => ['agentFiles'] as const,
-    list: () => ['agentFiles', 'list'] as const,
     detail: (name: string) => ['agentFiles', 'detail', name] as const,
     registry: () => ['agentFiles', 'registry'] as const,
   },

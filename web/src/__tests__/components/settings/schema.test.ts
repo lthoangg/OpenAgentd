@@ -39,7 +39,7 @@ describe('agentNameSchema', () => {
     expect(agentNameSchema.safeParse('code').success).toBe(true)
   })
 
-  it.each(['explorer', 'researcher', 'custom-member', 'agent_v1.0'])('accepts member agent name %p', (name) => {
+  it.each(['explorer', 'custom-name', 'agent_v1.0'])('accepts the well-formed name %p', (name) => {
     expect(agentNameSchema.safeParse(name).success).toBe(true)
   })
 
@@ -117,9 +117,9 @@ describe('validateDescription', () => {
 
 describe('validateAgentForm', () => {
   it('does not require role, and ignores one from an old file', () => {
-    expect(validateAgentForm({ name: 'reviewer', model: 'openai:gpt-5.4' })).toBeNull()
+    expect(validateAgentForm({ name: 'code', model: 'openai:gpt-5.4' })).toBeNull()
     expect(
-      validateAgentForm({ name: 'reviewer', role: 'whatever', model: 'openai:gpt-5.4' }),
+      validateAgentForm({ name: 'code', role: 'whatever', model: 'openai:gpt-5.4' }),
     ).toBeNull()
   })
 
@@ -186,9 +186,9 @@ You are code.
     expect(validateAgentDraft(raw)).toBeNull()
   })
 
-  it('null on valid member draft', () => {
+  it('null on an old draft that still names a role and a short tool list', () => {
     const raw = `---
-name: explorer
+name: code
 role: member
 model: openai:gpt-5.4
 tools:
@@ -196,7 +196,7 @@ tools:
   - glob
 ---
 
-You are explorer.
+You are code.
 `
     expect(validateAgentDraft(raw)).toBeNull()
   })

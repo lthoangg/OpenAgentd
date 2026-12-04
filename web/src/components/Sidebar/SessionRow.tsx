@@ -30,7 +30,7 @@ function isModifiedPrimaryClick(event: React.MouseEvent): boolean {
 /** One session a row handed work to, as the sidebar lists it. */
 interface ChildRow {
   session: SessionResponse
-  /** ``<profile>#<n>``: the name the sender's ``team`` calls use. */
+  /** ``agent#<n>`` (older sessions: ``<profile>#<n>``): the name the sender's ``team`` calls use. */
   handle: string
   title: string
   workspace: string

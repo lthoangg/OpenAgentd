@@ -52,7 +52,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'switch_computer', label: 'Sign in to Remote control', keywords: ['account', 'cloud', 'login', 'phone', 'remote', 'anywhere', 'optional', 'guest', 'connect your phone', 'pair', 'qr', 'scan', 'sign-in code'], anchor: 'Sign in' },
   { section: 'switch_computer', label: 'Add a device', keywords: ['account', 'cloud', 'sign out', 'logout', 'remove this device', 'can add devices', 'devices', 'remote control'] },
   // Agents, skills, connectors, plugins, memory
-  { section: 'agents', label: 'Agent model', keywords: ['model', 'thinking', 'reasoning', 'effort', 'agent profile', 'default agent', 'subagent', 'main agent', 'system prompt', 'tools'], anchor: 'Agents' },
+  { section: 'agents', label: 'Agent model', keywords: ['model', 'thinking', 'reasoning', 'effort', 'default agent', 'main agent', 'system prompt', 'tools'], anchor: 'Model and thinking' },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },
   { section: 'plugins', label: 'Plugin folders', keywords: ['folder', 'bundle', 'skills', 'mcp servers', 'connectors', 'tools', 'permissions', 'enable', 'disable', 'reload', 'install', 'add plugin', 'agentd plugin add', 'commands', 'panels', 'plugin settings'] },

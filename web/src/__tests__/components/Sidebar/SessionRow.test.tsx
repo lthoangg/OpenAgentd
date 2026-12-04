@@ -98,7 +98,7 @@ describe('SessionRow actions', () => {
     const onContext = mock(() => {})
     render(row(onContext))
 
-    expect(screen.queryByLabelText('Delete agent profile session explorer#1')).toBeNull()
+    expect(screen.queryByLabelText('Delete session explorer#1')).toBeNull()
     fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByLabelText('More actions for agent explorer#1'))
     const [session] = onContext.mock.calls[0] as unknown as [SessionResponse]
@@ -478,7 +478,6 @@ describe('SessionRow delegated sessions and the team roster', () => {
     sender_session_id: 'lead',
     session_id: 'child',
     handle: 'explorer#1',
-    profile: 'explorer',
     status: 'answered',
     detail: null,
     created_at: '2026-09-01T10:00:00Z',
@@ -520,6 +519,12 @@ describe('SessionRow delegated sessions and the team roster', () => {
     expect(childButton().getAttribute('title')).toContain('Done')
 
     rerender(row(() => {}, parentOf([child({ running: true })]), { currentSessionId: 'other', isCurrent: false }))
+    expect(screen.getByRole('img', { name: 'Agent working' })).toBeTruthy()
+  })
+
+  it('reads a working link as Running while its session runs a turn', () => {
+    teamRoster = { team: [member({ status: 'working' })] }
+    open(parentOf([child({ running: true })]))
     expect(screen.getByRole('img', { name: 'Agent working' })).toBeTruthy()
   })
 

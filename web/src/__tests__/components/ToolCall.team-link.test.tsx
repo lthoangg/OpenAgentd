@@ -16,8 +16,8 @@ import { queryKeys } from '@/queries/keys'
 import { OPEN_SESSION_EVENT } from '@/utils/workspace-messages'
 
 const SUB = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
-const SEND_ARGS = JSON.stringify({ profile: 'explorer', message: 'List the files' })
-const STARTED = `explorer#1 started in 'app' (/r/app), session ${SUB}. Its answer arrives as a message when it finishes.`
+const SEND_ARGS = JSON.stringify({ message: 'List the files' })
+const STARTED = `agent#1 started in 'app' (/r/app), session ${SUB}. Its answer arrives as a message when it finishes.`
 const STARTED_ELSEWHERE = `code#1 started in 'infra' (/r/infra), session ${SUB}. Its answer arrives as a message when it finishes.`
 const opened: unknown[] = []
 const onOpen = (event: Event) => opened.push((event as CustomEvent).detail)
@@ -27,8 +27,7 @@ function member(overrides: Record<string, unknown> = {}) {
     id: 'link-1',
     sender_session_id: 'lead-1',
     session_id: SUB,
-    handle: 'explorer#1',
-    profile: 'explorer',
+    handle: 'agent#1',
     status: 'answered',
     detail: null,
     created_at: new Date().toISOString(),
@@ -64,7 +63,7 @@ describe("a team call's agent link", () => {
 
     const row = screen.getByRole('button', { name: /Expand team details/ })
     expect(row.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(screen.getByRole('button', { name: 'Open explorer#1 session, Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent#1 session, Done' }))
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/app' }])
     // The chip sits in the row line; a tap on it opens the session and leaves the row shut.
     const chip = row.querySelector('[data-row-link]') as HTMLElement
@@ -79,13 +78,26 @@ describe("a team call's agent link", () => {
     renderWithRoster(
       <ToolCall
         name="team"
-        args={JSON.stringify({ target: 'explorer#1', message: 'Only src/' })}
+        args={JSON.stringify({ target: 'agent#1', message: 'Only src/' })}
         done
-        result="Message delivered to explorer#1; it is working on it."
+        result="Message delivered to agent#1; it is working on it."
       />,
-      [member({ status: 'answered', running: true })],
+      [member({ status: 'working', running: true })],
     )
-    expect(screen.getByRole('button', { name: 'Open explorer#1 session, Running' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#1 session, Running' })).toBeTruthy()
+  })
+
+  it('reads a running turn as Running even after the link failed (the user chats in it)', () => {
+    renderWithRoster(
+      <ToolCall
+        name="team"
+        args={JSON.stringify({ target: 'agent#1', message: 'Only src/' })}
+        done
+        result="Message delivered to agent#1; it is working on it."
+      />,
+      [member({ status: 'notified', running: true })],
+    )
+    expect(screen.getByRole('button', { name: 'Open agent#1 session, Running' })).toBeTruthy()
   })
 
   it('finds an agent by the session its answer names, and shows the handle the roster knows it by', () => {
@@ -94,11 +106,11 @@ describe("a team call's agent link", () => {
         name="team"
         args={JSON.stringify({ target: SUB, message: 'Only src/' })}
         done
-        result={`Message delivered to explorer#7 (session ${SUB}).`}
+        result={`Message delivered to agent#7 (session ${SUB}).`}
       />,
-      [member({ handle: 'explorer#9', status: 'working', running: true })],
+      [member({ handle: 'agent#9', status: 'working', running: true })],
     )
-    expect(screen.getByRole('button', { name: 'Open explorer#9 session, Running' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#9 session, Running' })).toBeTruthy()
   })
 
   it('opens an agent started in another workspace in that workspace, before the roster knows it', () => {
@@ -114,9 +126,9 @@ describe("a team call's agent link", () => {
 
   it("opens a delegate in the workspace the roster says it runs in", () => {
     renderWithRoster(<ToolCall name="team" args={JSON.stringify({ workspace: 'infra', message: 'x' })} done result={STARTED_ELSEWHERE} />, [
-      member({ handle: 'code#1', workspace: '/r/infra', workspace_name: 'infra', running: true, status: 'working' }),
+      member({ handle: 'agent#2', workspace: '/r/infra', workspace_name: 'infra', running: true, status: 'working' }),
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'Open code#1 session, Running' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent#2 session, Running' }))
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
   })
 
@@ -139,17 +151,17 @@ describe("a team call's agent link", () => {
 
   it("offers nothing to open until something knows the agent's session", () => {
     renderWithRoster(
-      <ToolCall name="team" args={JSON.stringify({ target: 'explorer#1', message: 'x' })} done result="Message delivered to explorer#1; it is working on it." />,
+      <ToolCall name="team" args={JSON.stringify({ target: 'agent#1', message: 'x' })} done result="Message delivered to agent#1; it is working on it." />,
       null,
     )
-    expect(screen.queryByRole('button', { name: /Open explorer#1/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open agent#1/ })).toBeNull()
     expect(document.querySelector('[data-row-link]')).toBeNull()
   })
 
   it('shows nothing for a failed call, a running call or a list', () => {
     renderWithRoster(
       <>
-        <ToolCall name="team" args={SEND_ARGS} done result="Error: no profile named 'x'." />
+        <ToolCall name="team" args={SEND_ARGS} done result="Error: no agent named 'x'." />
         <ToolCall name="team" args={SEND_ARGS} />
         <ToolCall name="team" args={JSON.stringify({ action: 'list' })} done result="No agent works for this session yet." />
         <ToolCall name="ask_lead" args={JSON.stringify({ question: 'Which?' })} done result="Use JWT." />

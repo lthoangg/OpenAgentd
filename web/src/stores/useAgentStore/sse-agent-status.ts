@@ -5,7 +5,7 @@
  */
 import { generateBlockId } from '@/utils/blocks'
 import { appendLocalBlocks, ensureAgent } from './helpers'
-import { applyRun, markRowRunning, reportAgents, setAgentStatus } from './run-state'
+import { applyRun, isLiveStatus, markRowRunning, reportAgents, setAgentStatus } from './run-state'
 import { commitLiveBlocks } from './sse-turn'
 import type { AgentError, StoreSet } from './types'
 import type { ContentBlock } from '@/api/types'
@@ -151,6 +151,10 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
       ? { title, message, code, category, agent }
       : message
     applyRun(draft, { type: 'end' })
+    // The lead's mirrored status ends with the run it belongs to: left at
+    // ``working`` it read as mid-turn and the next send steered a dead turn.
+    const lead = draft.leadName ? draft.agentStreams[draft.leadName] : undefined
+    if (lead && isLiveStatus(lead.status)) setAgentStatus(lead, 'error')
 
     const effectiveAgent = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'lead'
     if (isProviderFailure(title, message, code, category)) {

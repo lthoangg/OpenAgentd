@@ -1,6 +1,7 @@
 import type { AgentUsage, ContentBlock, MessageResponse, ScriptRunSummary } from '@/api/types'
 import { isRestartNoteExtra } from '@/lib/restart-note'
 import { scriptRunOf } from '@/utils/script-run'
+import { FORKED_FROM_KEY, FORKED_ROWS_KEY, forkedFromOf } from '@/utils/forked-session'
 
 /**
  * A ``role='tool'`` result row whose matching assistant ``tool_calls`` row was
@@ -252,6 +253,18 @@ export function parseAgentBlocks(
 
     // Summaries surface as inline "Session compacted" dividers rather than
     // being hidden — preserves the visual marker across page reloads.
+    const forkedFrom = forkedFromOf(msg.extra)
+    const resultStart = result.length
+    // A row copied into a forked session marks every block it makes; the
+    // first one stands for the row (``forked_rows``), a tool result adds its own.
+    const markForked = () => {
+      if (!forkedFrom) return
+      for (let i = resultStart; i < result.length; i++) {
+        const block = result[i]
+        block.extra = { ...(block.extra ?? {}), [FORKED_FROM_KEY]: forkedFrom, [FORKED_ROWS_KEY]: i === resultStart ? 1 : 0 }
+      }
+    }
+
     if (msg.kind === 'summary') {
       const timestamp = msg.created_at ? new Date(msg.created_at) : new Date()
       result.push({
@@ -262,6 +275,7 @@ export function parseAgentBlocks(
         extra: msg.extra?.forced === true ? { state: 'compacted', forced: true } : { state: 'compacted' },
         timestamp,
       })
+      markForked()
       continue
     }
 
@@ -278,6 +292,7 @@ export function parseAgentBlocks(
         timestamp,
         attachments: msg.attachments ?? undefined,
       })
+      markForked()
       continue
     }
 
@@ -285,6 +300,10 @@ export function parseAgentBlocks(
       const block = pendingToolBlocks.get(msg.tool_call_id)
       const extra = msg.extra as { duration_ms?: number; mcp_app?: Record<string, unknown> } | null
       if (block) {
+        const rows = block.extra?.[FORKED_ROWS_KEY]
+        if (forkedFrom && block.extra?.[FORKED_FROM_KEY]) {
+          block.extra = { ...block.extra, [FORKED_ROWS_KEY]: (typeof rows === 'number' ? rows : 0) + 1 }
+        }
         if (msg.result_omitted) {
           block.toolResultBytes = msg.result_bytes ?? 0
           const scriptRun = scriptRunOf(msg.script_run)
@@ -321,6 +340,7 @@ export function parseAgentBlocks(
       for (const block of assistantBlocks(msg, pendingToolBlocks, timestamp)) {
         result.push(block)
       }
+      markForked()
     }
   }
 

@@ -9,7 +9,7 @@ import { parseStartedAt, teamStatusView } from './teamStatus'
 import { useElapsedClock } from './useElapsedClock'
 
 export interface TeamRowProps {
-  /** The agent's handle, e.g. ``explorer#1``. */
+  /** The agent's handle, e.g. ``agent#1`` (older sessions: ``explorer#1``). */
   handle: string
   /** Raw state from the roster or the call's result. */
   status?: string | null

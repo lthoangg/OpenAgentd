@@ -1,163 +1,151 @@
-import { useMemo, useState } from 'react'
-import { Wrench } from 'lucide-react'
-import { SettingsListView, type ListViewRow } from '@/components/settings/SettingsListView'
-import { useAgentFilesListQuery, useCreateAgentMutation } from '@/queries'
+import { useState } from 'react'
+import { useCodeAgentQuery, useUpdateAgentMutation } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
+import { AgentForm } from '@/components/settings/AgentForm'
+import { EditorSubHeader } from '@/components/settings/EditorSubHeader'
+import { SaveBar } from '@/components/settings/SaveBar'
+import { contentEquals } from '@/components/settings/frontmatter'
+import { validateAgentDraft } from '@/components/settings/schema'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Callout } from '@/components/ui/callout'
+import { EDITOR_BODY } from '@/components/settings/tokens'
+import { SettingsSkeleton } from '@/components/settings/SettingsPage'
 import { errorMessage } from '@/utils/errors'
-import { isUnconfiguredModel } from '@/lib/model-readiness'
+import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
+import { SessionTools } from '@/components/SessionTools'
+import { useAgentsQuery } from '@/queries/useAgentsQuery'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { failureToast } from '@/lib/failure-toast'
 
-/** What the default agent profile is called on screen; its file is `code`. */
+/** What the one agent is called on screen; its file is `code`. */
 export const MAIN_AGENT_LABEL = 'Default agent'
 
-interface AgentsListPageProps {
-  selectedName?: string | null
-  /** Opens an agent's editor (the `agents-edit` drill-down, as skills and connectors do). */
-  onSelect: (name: string) => void
+/**
+ * The tools the agent has right now in the open workspace: built-ins plus
+ * what its MCP servers bring. Read-only; the form above is what changes them.
+ */
+function LiveAgentTools() {
+  const workspace = useAgentStore((s) => s._workspace)
+  const { data } = useAgentsQuery(workspace, Boolean(workspace))
+  const agent = data?.agents?.find((a) => a.name === 'code') ?? data?.agents?.[0]
+  if (!agent) return null
+  return (
+    <div className="mt-8">
+      <SessionTools tools={agent.tools} mcpServers={agent.mcp_servers ?? []} defaultOpen={false} />
+    </div>
+  )
 }
 
-export function AgentsListPage({ selectedName = null, onSelect }: AgentsListPageProps) {
-  const [createOpen, setCreateOpen] = useState(false)
-  const [newProfileName, setNewProfileName] = useState('')
-  const [createError, setCreateError] = useState<string | null>(null)
-  const { data, isLoading, isError, error, refetch } = useAgentFilesListQuery()
-  const createMut = useCreateAgentMutation()
+/**
+ * The Agents page: the editor of the default agent. There is one agent (a
+ * `team` call starts a copy of it), so there is no list to pick from.
+ */
+export function AgentEditorPage() {
   const push = useToastStore((s) => s.push)
+  const label = MAIN_AGENT_LABEL
+  const { data, isLoading, isError, error, refetch } = useCodeAgentQuery()
+  const updateMut = useUpdateAgentMutation()
 
-  const rows = useMemo<ListViewRow[]>(() => {
-    const agents = data?.agents ?? []
-    return agents.map((a): ListViewRow => {
-      const isLead = a.name === 'code'
-      return {
-        key: a.name,
-        active: selectedName === a.name,
-        // The default agent by what it is, not its file name ("code").
-        title: isLead ? MAIN_AGENT_LABEL : a.name,
-        titleMono: !isLead,
-        description: a.description || (isLead ? 'The agent you chat with' : 'Takes work another agent hands it'),
-        ...(a.model && !isUnconfiguredModel(a.model)
-          ? { meta: a.model }
-          : { metaChip: 'model not set' }),
-        invalidReason: !a.valid ? (a.error ?? 'Invalid configuration') : undefined,
-        onClick: () => onSelect(a.name),
-      }
-    })
-  }, [data?.agents, selectedName, onSelect])
+  const [draft, setDraft] = useState<string>(() => data?.content ?? '')
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [mode, setMode] = useState<'form' | 'raw'>('form')
+  // Bumped by Discard…: the form keeps its own working copy, so it is
+  // remounted from the saved file rather than told to forget.
+  const [formKey, setFormKey] = useState(0)
 
-  const handleOpenCreate = () => {
-    setNewProfileName('')
-    setCreateError(null)
-    setCreateOpen(true)
+  // Seed the draft once the query first resolves.
+  const [seeded, setSeeded] = useState<boolean>(Boolean(data?.content))
+  if (data?.content && !seeded) {
+    setSeeded(true)
+    setDraft(data.content)
+    setSaveError(null)
   }
 
-  const submitCreate = async () => {
-    const raw = newProfileName.trim()
-    if (!raw) {
-      setCreateError('Enter a name.')
-      return
-    }
-    const cleanName = raw.toLowerCase().replace(/[^a-z0-9._-]/g, '-')
-    if (data?.agents?.some((a) => a.name === cleanName)) {
-      setCreateError(`An agent named "${cleanName}" already exists.`)
-      return
-    }
-    const template = `---
-name: ${cleanName}
-description: Specialized agent.
-tools:
-  - read
-  - glob
-  - grep
----
+  const dirty = !!data && !contentEquals(draft, data.content)
+  const draftErrors = dirty ? validateAgentDraft(draft) : null
+  const invalid = draftErrors !== null
+  const firstDraftError = draftErrors ? Object.values(draftErrors)[0] : null
+  useUnsavedSettings(dirty || updateMut.isPending)
 
-You are **${cleanName}**, a specialized agent.
-`
+  const handleSave = async () => {
+    setSaveError(null)
+    if (invalid) {
+      setSaveError(firstDraftError ?? 'Form has validation errors.')
+      return
+    }
     try {
-      await createMut.mutateAsync({ name: cleanName, content: template })
-      push({ tone: 'success', title: `Created agent profile "${cleanName}"`, description: cleanName !== raw ? `Saved as ${cleanName}` : undefined })
-      setCreateOpen(false)
-      onSelect(cleanName)
+      const res = await updateMut.mutateAsync({ content: draft })
+      push({ tone: 'success', title: `Saved "${label}"`, description: 'Applies to your next message.' })
+      setDraft(res.content)
+      refetch()
     } catch (err) {
-      setCreateError(errorMessage(err))
+      const msg = errorMessage(err)
+      setSaveError(msg)
+      push(failureToast(`Couldn't save "${label}"`, err))
     }
   }
 
   return (
-    <>
-    <SettingsListView
-      title="Agents"
-      description="Prompts, models and tools for each agent profile. The default agent is the one you chat with; any agent can hand work to the others."
-      newLabel="New agent profile"
-      onNew={handleOpenCreate}
-      filterPlaceholder="Filter agents…"
-      rows={rows}
-      isLoading={isLoading}
-      isError={isError}
-      error={error}
-      onRetry={() => void refetch()}
-      emptyTitle="No agents found"
-      emptyBody="Agent profiles live in ~/.config/openagentd/agents/."
-      emptyIcon={Wrench}
-    />
+    <div className="flex h-full flex-col">
+      <EditorSubHeader
+        kind="agent"
+        name={label}
+        path={data?.path}
+        dirty={dirty}
+        invalid={invalid}
+        saving={updateMut.isPending}
+        error={saveError}
+        validationHint={firstDraftError}
+        mode={mode}
+        onModeChange={setMode}
+      />
 
-    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New agent profile</DialogTitle>
-          <DialogDescription>
-            A prompt, model and tools that any agent can hand work to.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3 py-2">
-          <div className="space-y-1">
-            <label htmlFor="member-profile-name" className="text-xs font-medium text-(--color-text)">
-              Name
-            </label>
-            <Input
-              id="member-profile-name"
-              type="text"
-              autoFocus
-              placeholder="e.g. reviewer, tester, auditor"
-              value={newProfileName}
-              onChange={(e) => {
-                setNewProfileName(e.target.value)
-                if (createError) setCreateError(null)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void submitCreate()
-                }
-              }}
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <div className={EDITOR_BODY}>
+          {isLoading && <SettingsSkeleton label="Loading agent" />}
+          {isError && (
+            <Callout
+              tone="error"
+              role="alert"
+              title={`Couldn't load ${label}`}
+              action={<Button size="sm" onClick={() => { void refetch() }}>Retry</Button>}
+            >
+              {errorMessage(error)}
+            </Callout>
+          )}
+          {data && (
+            <AgentForm
+              key={formKey}
+              initial={data.content}
+              effectiveTools={data.config?.tools}
+              defaultPrompt={data.config?.system_prompt}
+              onChange={setDraft}
+              disabled={updateMut.isPending}
+              mode={mode}
+              onModeChange={setMode}
             />
-            {createError && (
-              <p className="text-xs text-(--color-error)">{createError}</p>
-            )}
-          </div>
+          )}
+          {data && mode === 'form' && <LiveAgentTools />}
         </div>
-        <DialogFooter>
-          <Button onClick={() => setCreateOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            onClick={submitCreate}
-            disabled={createMut.isPending || !newProfileName.trim()}
-          >
-            {createMut.isPending ? 'Creating…' : 'Create agent profile'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-    </>
+      </div>
+
+      <SaveBar
+        draft={{
+          dirty,
+          canSave: dirty && !invalid && !updateMut.isPending,
+          isSaving: updateMut.isPending,
+          save: handleSave,
+          reset: () => {
+            if (!data) return
+            setDraft(data.content)
+            setSaveError(null)
+            setFormKey((k) => k + 1)
+          },
+        }}
+        onSave={() => { void handleSave() }}
+        saveBlockedReason={invalid ? (firstDraftError ?? 'Fix the errors above to save.') : null}
+        discardDescription={`Your edits to ${label} go back to the last saved version.`}
+      />
+    </div>
   )
 }

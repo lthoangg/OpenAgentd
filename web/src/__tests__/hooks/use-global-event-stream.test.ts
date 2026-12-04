@@ -942,7 +942,7 @@ describe('handleGlobalEvent', () => {
       skills: queryKeys.skillFiles.list(),
       mcp: queryKeys.mcp.list(),
       registry: queryKeys.agentRegistry('/ws'),
-      agentFiles: queryKeys.agentFiles.list(),
+      agentFiles: queryKeys.agentFiles.detail('code'),
       plugins: queryKeys.plugins(),
       providers: queryKeys.settings.providers(),
       commands: queryKeys.commands.list('/ws'),

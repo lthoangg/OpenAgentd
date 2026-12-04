@@ -505,8 +505,10 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── team: hand work to another agent, which may run in another workspace ──
-  // Old ``workspace`` / ``delegate`` calls canonicalize to ``team``; their
+  // ── team: hand work to a copy of this agent, which may run in another workspace ──
+  // A send without a ``target`` starts a copy of the sender (``fork``: with
+  // a copy of its conversation); with one it messages that agent. Old
+  // ``workspace`` / ``delegate`` calls canonicalize to ``team``; their
   // ``task`` argument is the old name of ``message``.
   if (name === 'team') {
     const action = str(parsed, 'action') || 'send'
@@ -518,14 +520,15 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     const checkout = worktree ? (worktree.toLowerCase() === 'main' ? 'main workspace' : `worktree ${trunc(worktree)}`) : null
     const where = [workspaceLabel && `in ${workspaceLabel}`, checkout].filter(Boolean).join(' · ')
     const quiet = parsed.reply === false || parsed.reply === 'false' ? 'no reply' : null
-    const subject = action === 'list' || action === 'set_groups'
-      ? null
-      : target ?? (action === 'send' ? str(parsed, 'profile') || 'code' : null)
+    const starting = action === 'send' && !target
+    const forked = parsed.fork === true || parsed.fork === 'true'
+    const subject = action === 'list' || action === 'set_groups' || starting ? null : target
+    const verb = starting ? (forked ? 'start fork' : 'start copy') : action
     const tail = [where, action === 'send' ? quiet : null].filter(Boolean).join(' · ')
-    const title = [subject ? `${action} ${subject}` : action, tail].filter(Boolean).join(' · ')
+    const title = [subject ? `${verb} ${subject}` : verb, tail].filter(Boolean).join(' · ')
     const header = (
       <>
-        {action}
+        {verb}
         {subject && <> <Arg>{subject}</Arg></>}
         {tail && ` · ${tail}`}
       </>

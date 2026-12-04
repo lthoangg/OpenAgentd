@@ -635,7 +635,14 @@ export const createStreamSlice: StateCreator<
             set((draft) => { applyLink(draft, { type: 'close' }) })
             return
           }
-          set((draft) => { draft.error = decision.message; applyLink(draft, { type: 'close' }) })
+          // Nothing reconnects after this, so the run it fed ends with the
+          // link: left live, Undo is refused, the spinner stays, and a send
+          // would queue behind a turn no link delivers.
+          set((draft) => {
+            draft.error = decision.message
+            applyLink(draft, { type: 'close' })
+            applyRun(draft, { type: 'end' })
+          })
     }
     const onDone = () => {
           disarmWatch()

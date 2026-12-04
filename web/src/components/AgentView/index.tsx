@@ -60,6 +60,7 @@ import { BlockRenderer } from './BlockRenderer'
 import { OpenCommandContext, type OpenCommand } from './open-command-context'
 import { openCommandOutput } from '@/components/WorkspacePanel/open-command-output'
 import { useUnseenCount } from './useUnseenCount'
+import { ForkDivider, useForkSplit } from './ForkDivider'
 
 const INITIAL_RENDERED_TURNS = 80
 const TURN_RENDER_STEP = 80
@@ -199,7 +200,9 @@ export function AgentView({
     pinnedPrompt: storePinnedPrompt,
     isLoadingHistory,
   })
-  const blocks = hold?.snapshot.blocks ?? storeBlocks
+  // A forked session's copied rows collapse into one divider (``ForkDivider``);
+  // everything below works on the session's own blocks.
+  const { fork, rest: blocks } = useForkSplit(hold?.snapshot.blocks ?? storeBlocks)
   const currentBlocks = hold?.snapshot.currentBlocks ?? storeCurrentBlocks
   const sessionId = hold?.snapshot.sessionId ?? storeSessionId
   // A command's output opens in the dock, which needs a workspace (the file opener says there is one).
@@ -378,7 +381,7 @@ export function AgentView({
     ? `${lastBlock.id}:${lastBlock.content?.length ?? -1}:${lastBlock.toolOutput?.length ?? -1}:${lastBlock.toolResult?.length ?? -1}:${lastBlock.toolDone ? 1 : 0}:${lastBlock.toolArgs?.length ?? -1}`
     : ''
   const isUserMessage = lastBlock ? isTypedPromptBlock(lastBlock) : false
-  const isEmpty = !isWorking &&
+  const isEmpty = !isWorking && !fork &&
     !blocks.some((b) => b.type !== 'compaction') &&
     !liveTail.some((b) => b.type !== 'compaction') &&
     !visibleQuotaWait
@@ -870,6 +873,7 @@ export function AgentView({
          )}
          <TranscriptWindowContext.Provider value={windowContext}>
          <div ref={rowsRef} className="space-y-3">
+              {fork && hiddenTurnCount === 0 && <ForkDivider fork={fork} more={hasMoreHistory} onOpenSession={onOpenSession} />}
               {/* Turns past the render window, and older pages, come in as the
                   reader scrolls to the top (``handleLoadOlderTop``). */}
               {showPinnedPrompt && (

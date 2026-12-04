@@ -75,6 +75,21 @@ export function runOf(live: boolean): SessionRun {
   return live ? running() : RUN_IDLE
 }
 
+/** The name the lead has until the store learns the real one (the first send, a history page). */
+export const DEFAULT_LEAD = 'openagentd'
+
+/**
+ * The lead is mid-turn: a run is live *and* the lead's own mirrored status
+ * says ``working``. The one meaning of "the lead is working", for the run
+ * bar, for a send picking its steer branch, and anything else asking. A
+ * status alone is not enough (a run that ended can leave it stale); the run
+ * alone is not enough (a member may be working, or the lead may wait on an
+ * answer).
+ */
+export function isLeadWorking(state: Pick<AgentStore, 'sessionRun' | 'leadName' | 'agentStreams'>): boolean {
+  return isRunLive(state.sessionRun) && state.agentStreams[state.leadName || DEFAULT_LEAD]?.status === 'working'
+}
+
 type RunDraft = Pick<AgentStore, 'sessionRun' | 'sessionId' | 'cacheInvalidations'>
 
 export function applyRun(draft: Pick<AgentStore, 'sessionRun'>, event: RunEvent): void {

@@ -615,6 +615,21 @@ describe("ToolResult — team tool", () => {
 
   it("shows the team a list gave as rows", () => {
     const res = [
+      "Your team (handle in workspace: status):",
+      `- agent#1 in 'app': working; session ${SID}`,
+      "- agent#2 in 'app': answered; session 0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c",
+    ].join("\n")
+    const { container } = render(<ToolResult toolName="team" result={res} />)
+    expect(container.querySelectorAll("[data-subagent-row]")).toHaveLength(2)
+    expect(screen.getByText("agent#1")).toBeTruthy()
+    expect(screen.getByText("agent#2")).toBeTruthy()
+    expect(screen.getByText("Running").closest('[data-slot="chip"]')?.getAttribute("data-tone")).toBe("info")
+    expect(screen.getByText("Done").closest('[data-slot="chip"]')?.getAttribute("data-tone")).toBe("neutral")
+    expect(screen.getByText("Your team (handle in workspace: status):")).toBeTruthy()
+  })
+
+  it("still shows a list saved with the old format, which named a profile per agent", () => {
+    const res = [
       "Your team (handle (profile) in workspace: status):",
       `- explorer#1 (explorer) in 'app': working; session ${SID}`,
       "- researcher#1 (researcher) in 'app': answered; session 0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c",

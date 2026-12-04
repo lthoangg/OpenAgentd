@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { isRunLive, runOf } from '@/stores/useAgentStore/run-state'
 
 beforeEach(resetAsyncStore)
 
@@ -149,6 +149,45 @@ describe("sendMessage", () => {
     expect(useAgentStore.getState().error).toEqual({ title: "Couldn't send the message", message: "Couldn't send the message" })
   })
 
+  // The composer restores the draft on a failed send, so the retry is a second
+  // send of the same text: the first one's bubble must not outlive its failure.
+  it("removes the optimistic bubble when the send is rejected, so a retry shows one", async () => {
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ _turnStartedAt: 42 }) } })
+    mockPostAgentChat.mockImplementationOnce(() => Promise.reject(new Error("Network failure")))
+
+    const first = await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })
+
+    expect(first).toBe(false)
+    expect(useAgentStore.getState().agentStreams.lead.currentBlocks).toHaveLength(0)
+    expect(useAgentStore.getState().agentStreams.lead._turnStartedAt).toBe(42)
+
+    const retry = await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })
+
+    expect(retry).toBe(true)
+    const bubbles = useAgentStore.getState().agentStreams.lead.currentBlocks.filter((b) => b.type === "user")
+    expect(bubbles).toHaveLength(1)
+  })
+
+  it("revokes the blob URLs of a rejected send's bubble", async () => {
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    const revoked: string[] = []
+    URL.createObjectURL = mock(() => "blob:http://localhost/rejected")
+    URL.revokeObjectURL = mock((...args: unknown[]) => { revoked.push(String(args[0])) })
+    try {
+      useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
+      mockPostAgentChat.mockImplementationOnce(() => Promise.reject(new Error("fail")))
+      const image = new File(["data"], "photo.png", { type: "image/png" })
+
+      await useAgentStore.getState().sendMessage("see this", [image], { workspace: "/repo/app" })
+
+      expect(revoked).toEqual(["blob:http://localhost/rejected"])
+    } finally {
+      URL.createObjectURL = originalCreate
+      URL.revokeObjectURL = originalRevoke
+    }
+  })
+
   it("does not call connectStream when postAgentChat throws", async () => {
     mockPostAgentChat.mockImplementation(() => Promise.reject(new Error("fail")))
     useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
@@ -180,7 +219,7 @@ describe("sendMessage", () => {
     mockPostAgentChat.mockImplementation(() => Promise.reject(new Error("Network failure")))
     useAgentStore.setState({
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" }) },
     })
 
     const delivered = await useAgentStore.getState().sendMessage("queued follow-up", undefined, { workspace: "/repo/app" })
@@ -248,6 +287,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
+      sessionRun: runOf(true),
       agentStreams: {
         lead: makeStream({
           status: "working" as const,
@@ -268,7 +308,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
     await useAgentStore.getState().sendMessage("queued message", undefined, { workspace: "/repo/a" })
     expect(mockPostAgentChat).toHaveBeenCalledTimes(1)
@@ -290,7 +330,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
     await useAgentStore.getState().sendMessage("then deploy @a.ts", undefined, { workspace: "/repo/a", mentions: ["a.ts"], holdUntilTurnEnd: true })
     expect(mockPostAgentChat.mock.calls[0][12]).toBe(true)
@@ -305,7 +345,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
     await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
     expect(mockPostAgentChat.mock.calls[0][12]).toBe(false)
@@ -324,7 +364,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
 
     await useAgentStore.getState().sendMessage("queued with file", [file], { workspace: "/repo/app" })
@@ -350,7 +390,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
 
     await useAgentStore.getState().sendMessage("queued image", [image], { workspace: "/repo/app" })
@@ -367,13 +407,35 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
 
     await useAgentStore.getState().sendMessage("queued", undefined, { workspace: "/repo/app" })
 
     expect(useAgentStore.getState()._pendingMessages).toHaveLength(0)
     expect(useAgentStore.getState().error).toEqual({ title: "Couldn't send the message", message: "Backend did not return a queued message id" })
+  })
+
+  it("starts a turn, not a steer, after an error frame ended the run", async () => {
+    useAgentStore.setState({
+      sessionId: "session-a",
+      leadName: "lead",
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
+    })
+    useAgentStore.getState()._handleSSEEvent("error", { message: "boom" })
+
+    let resolvePost!: (v: object) => void
+    mockPostAgentChat.mockImplementationOnce(() => new Promise((res) => { resolvePost = res }))
+    const sending = useAgentStore.getState().sendMessage("retry", undefined, { workspace: "/repo/app" })
+
+    // A new turn shows its bubble at once and reads as live; a steer would not.
+    expect(useAgentStore.getState().agentStreams.lead.currentBlocks.filter((b) => b.type === "user")).toHaveLength(1)
+    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
+
+    resolvePost({ status: "ok", session_id: "session-a", message_id: "srv-retry" })
+    await sending
+    expect(mockTeamStream).toHaveBeenCalledTimes(1)
+    expect(useAgentStore.getState()._pendingMessages).toHaveLength(0)
   })
 
   it("does NOT queue when only members are working (lead is idle)", async () => {
@@ -434,7 +496,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
 
     await useAgentStore.getState().sendMessage("go now", undefined, { workspace: "/repo/app" })
@@ -461,7 +523,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
 
     const sendPromise = useAgentStore
@@ -500,7 +562,7 @@ describe("sendMessage: queue behaviour", () => {
     )
     useAgentStore.setState({
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
     await useAgentStore.getState().sendMessage("queued", undefined, { workspace: "/repo/app" })
     expect(useAgentStore.getState().agentStreams["lead"].currentBlocks).toHaveLength(0)
@@ -513,7 +575,7 @@ describe("sendMessage: queue behaviour", () => {
     )
     useAgentStore.setState({
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
     await useAgentStore.getState().sendMessage("first", undefined, { workspace: "/repo/app" })
     await useAgentStore.getState().sendMessage("second", undefined, { workspace: "/repo/app" })
@@ -532,7 +594,7 @@ describe("sendMessage: queue behaviour", () => {
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
-      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
     })
 
     await useAgentStore.getState().sendMessage("queued", undefined, { workspace: "/repo/app" })

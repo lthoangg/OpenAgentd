@@ -63,9 +63,6 @@ export function FormFields({
   defaultPrompt?: string
   updateFromForm: (next: AgentFrontmatter, nextBody: string) => void
 }) {
-  const isLead = fm.name === 'code'
-  const hasBuiltInProfile = isLead
-
   // Per-field errors computed fresh from zod on render. For the scalar
   // string fields we validate whenever the value is non-empty; empty is
   // handled by the caller's full-form check before save.
@@ -102,32 +99,26 @@ export function FormFields({
 
   const implicitToolNames = new Set(['skill', 'todo', 'schedule', 'note', 'plan', 'submit_plan', 'todo_manage', 'schedule_task'])
 
-  // For the lead agent (code), core tools and implicit tools are built in.
-  // For member agents, only the tools explicitly granted in frontmatter are
-  // active, and `toolOptions` already holds just the ones a member can list.
-  const builtInTools = isLead
-    ? (effectiveTools ?? []).filter((tool) => !(fm.tools ?? []).includes(tool))
-    : []
-  const extraToolOptions = isLead
-    ? toolOptions.filter((option) => !builtInTools.includes(option.value) && !implicitToolNames.has(option.value))
-    : toolOptions
+  // Core tools and implicit tools are built in; the file lists only extras.
+  const builtInTools = (effectiveTools ?? []).filter((tool) => !(fm.tools ?? []).includes(tool))
+  const extraToolOptions = toolOptions.filter(
+    (option) => !builtInTools.includes(option.value) && !implicitToolNames.has(option.value),
+  )
 
   return (
     <div className="flex flex-col gap-8">
-      {hasBuiltInProfile && (
-        <Callout title="Built-in OpenAgentd profile">
-          Defaults come from OpenAgentd. Add your own instructions in a global or workspace AGENTS.md.
-        </Callout>
-      )}
+      <Callout title="Built-in defaults">
+        Defaults come from OpenAgentd. Add your own instructions in a global or workspace AGENTS.md.
+      </Callout>
 
       {/* Identity ─────────────────────────────────────────────── */}
-      <PanelSection title="Identity" description="Who this agent is and what it is for.">
+      <PanelSection title="Identity" description="What this agent is for.">
         <div className="grid gap-x-4 gap-y-5 md:grid-cols-2">
           <Field
             label="Description"
             error={descriptionError}
             className="md:col-span-2"
-            hint="One line, shown in the agents list and to every agent that can hand it work."
+            hint="One line describing the agent."
           >
             <Input
               type="text"
@@ -202,7 +193,7 @@ export function FormFields({
       {/* Capabilities ──────────────────────────────────────────── */}
       <PanelSection
         title="Capabilities"
-        description={isLead ? 'Extra tools and skills on top of the built-in profile.' : 'The tools this agent may use.'}
+        description="Extra tools and skills on top of the built-in defaults."
       >
         <div className="flex flex-col gap-5">
           <Field
@@ -231,10 +222,10 @@ export function FormFields({
       {/* System prompt ─────────────────────────────────────────── */}
       <PanelSection
         title="System prompt"
-        description={isLead ? 'Custom instructions for the default agent.' : "Instructions that define this agent's behavior."}
+        description="Custom instructions for the default agent."
       >
         <div className="flex flex-col gap-3">
-          {isLead && !body.trim() && (
+          {!body.trim() && (
             <div className="flex items-center justify-between text-xs text-(--color-text-muted)">
               <span>Using built-in system prompt. Edit below to override.</span>
               {defaultPrompt && (

@@ -2,8 +2,9 @@ import type { StateCreator } from 'zustand'
 import { cancelQueuedMessage, postAgentChat } from '@/api/client'
 import { actionError, revokeBlobUrlsFromBlocks } from './helpers'
 import { applyQuestionResolution } from './question-state'
-import { applyRun, isRunLive, markRowRunning, setAgentStatus } from './run-state'
+import { DEFAULT_LEAD, applyRun, isLeadWorking, isRunLive, markRowRunning, setAgentStatus } from './run-state'
 import { isLinkOpen } from './link-state'
+import { beginSend, dropsBubble, outgoingMachine, type OutgoingMessage } from './outgoing-state'
 import { createDefaultAgentStream } from './defaults'
 import { clearReconnectTimer } from './stream-slice'
 import type { PendingMessage, AgentStore, SendMessageOptions } from './types'
@@ -161,6 +162,31 @@ function makePendingMessage(
   }
 }
 
+/**
+ * Settle the optimistic bubble of a send by how it ended (``outgoing-state.ts``):
+ * an accepted one takes the server's id; a queued or rejected one leaves the
+ * live blocks (and the turn start its bubble set), since it renders from the
+ * queue or not at all.
+ */
+function settleBubble(
+  draft: AgentStore,
+  leadName: string,
+  optimisticId: string,
+  outbound: OutgoingMessage,
+  turnStartedBefore: number | null,
+) {
+  const stream = draft.agentStreams[leadName]
+  if (!stream) return
+  if (dropsBubble(outbound)) {
+    revokeBlobUrlsFromBlocks(stream.currentBlocks.filter((b) => b.id === optimisticId))
+    stream.currentBlocks = stream.currentBlocks.filter((b) => b.id !== optimisticId)
+    stream._turnStartedAt = turnStartedBefore
+  } else if (outbound.kind === 'accepted') {
+    const block = stream.currentBlocks.find((b) => b.id === optimisticId)
+    if (block) block.id = outbound.blockId
+  }
+}
+
 export type PendingSlice = Pick<
   AgentStore,
   '_pendingMessages' | 'sendMessage' | 'removePendingMessage'
@@ -185,13 +211,13 @@ export const createPendingSlice: StateCreator<
    */
   sendMessage: async (content: string, files: File[] | undefined, options: SendOptions): Promise<boolean> => {
     const { leadName, agentStreams } = get()
-    const effectiveLead = leadName || 'openagentd'
+    const effectiveLead = leadName || DEFAULT_LEAD
     // The run settings this send went with, read when the server answers.
     const sentSettings = () => ({
       model: options?.model ?? get().sessionModel,
       thinkingLevel: options?.thinkingLevel ?? get().sessionThinkingLevel,
     })
-    const leadWorking = agentStreams[effectiveLead]?.status === 'working'
+    const leadWorking = isLeadWorking(get())
 
     // Whether this message runs now or waits in the queue is the *backend's*
     // call (``has_active_user_turn`` also covers members the lead delegated
@@ -258,6 +284,9 @@ export const createPendingSlice: StateCreator<
             )
           }
         })
+        // A steer must not leave a live turn unwatched: a link that dropped
+        // while the turn kept running is reopened by the message that joins it.
+        if (!isLinkOpen(get().streamLink)) get().connectStream()
       } catch (err) {
         set((draft) => {
           draft.error = actionError("Couldn't send the message", err)
@@ -276,6 +305,7 @@ export const createPendingSlice: StateCreator<
 
     const submittedAt = Date.now()
     const optimisticId = `user-${submittedAt}`
+    let outbound = beginSend(optimisticId)
     const turnStartedBefore = leadName ? agentStreams[leadName]?._turnStartedAt ?? null : null
     // What this client showed when the message left, for the warning below.
     const shownBefore = {
@@ -327,6 +357,10 @@ export const createPendingSlice: StateCreator<
         )
       }
       const settings = sentSettings()
+      outbound = outgoingMachine.transition(
+        outbound,
+        result.status === 'queued' && result.message_id ? { type: 'queue' } : { type: 'accept', messageId: result.message_id },
+      )
       set((draft) => {
         applyAccept(draft, result.session_id, settings, options)
         draft._pendingMessages.forEach((msg) => {
@@ -340,14 +374,7 @@ export const createPendingSlice: StateCreator<
           // it renders *inside* the turn that is still streaming, and
           // ``queued_turn_start`` would later splice the very same row in a
           // second time.
-          const stream = draft.agentStreams[effectiveLead]
-          if (stream) {
-            revokeBlobUrlsFromBlocks(
-              stream.currentBlocks.filter((b) => b.id === optimisticId),
-            )
-            stream.currentBlocks = stream.currentBlocks.filter((b) => b.id !== optimisticId)
-            stream._turnStartedAt = turnStartedBefore
-          }
+          settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
           const msgId = result.message_id
           const alreadySpliced = isSpliced(draft, msgId)
           if (!alreadySpliced) {
@@ -365,18 +392,18 @@ export const createPendingSlice: StateCreator<
         // message?" from content + a clock-skew time window later (see
         // removePersistedOptimisticUserBlocks) — an id match can't ever be
         // ambiguous.
-        if (result.message_id) {
-          const block = draft.agentStreams[effectiveLead]?.currentBlocks.find((b) => b.id === optimisticId)
-          if (block) block.id = result.message_id
-        }
+        settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
         markTurnConfirmed(draft, draft.leadName ?? effectiveLead, 'accepted')
       })
       get().connectStream()
       return true
     } catch (err) {
+      // A failure after the server answered (an accepted send) is not the send's.
+      if (outgoingMachine.can(outbound, { type: 'reject' })) outbound = outgoingMachine.transition(outbound, { type: 'reject' })
       set((draft) => {
         draft.error = actionError("Couldn't send the message", err)
         applyRun(draft, { type: 'end' })
+        settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
       })
       return false
     }

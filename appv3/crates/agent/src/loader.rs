@@ -353,7 +353,10 @@ pub fn load_profile(agents_dir: &Path, name: &str) -> Option<AgentConfig> {
     let name = name.trim();
     if name.eq_ignore_ascii_case("code") {
         let dir = appv3_tools::denied::resolve(agents_dir);
-        return validate_canonical_code_profile(&dir.join("code.md")).ok();
+        return validate_canonical_code_profile(&dir.join("code.md")).ok().map(|mut cfg| {
+            apply_code_defaults(&mut cfg);
+            cfg
+        });
     }
     load_member_profiles(agents_dir).into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, c)| c)
 }
@@ -487,20 +490,31 @@ pub fn prune_unknown_tools_from_file(path: &Path, unknown: &[String]) {
     }
 }
 
-/// Build an `Agent` from its config.
-pub fn build_agent(mut cfg: AgentConfig, registry: &HashMap<String, ToolRef>, factory: &ProviderFactory, source_path: Option<&Path>) -> Agent {
-    let mut system_prompt = if cfg.system_prompt.trim().is_empty() { prompts::coding_prompt().to_string() } else { cfg.system_prompt.trim().to_string() };
-    if cfg.name == "code" {
-        if cfg.description.as_deref().map(|d| d.is_empty()).unwrap_or(true) {
-            cfg.description = Some(prompts::coding_description().to_string());
-        }
-        let mut t = prompts::coding_tools();
-        t.append(&mut cfg.tools);
-        cfg.tools = t;
-        if cfg.system_prompt.trim().is_empty() {
-            system_prompt = prompts::coding_prompt().to_string();
+/// What `code` brings beyond its file: the coding agent's tools before the
+/// ones the file lists (once each), and its prompt and description when the
+/// file has none. A lead and a delegated `code` get the same.
+fn apply_code_defaults(cfg: &mut AgentConfig) {
+    if cfg.description.as_deref().map(|d| d.is_empty()).unwrap_or(true) {
+        cfg.description = Some(prompts::coding_description().to_string());
+    }
+    let mut tools = prompts::coding_tools();
+    for t in std::mem::take(&mut cfg.tools) {
+        if !tools.contains(&t) {
+            tools.push(t);
         }
     }
+    cfg.tools = tools;
+    if cfg.system_prompt.trim().is_empty() {
+        cfg.system_prompt = prompts::coding_prompt().to_string();
+    }
+}
+
+/// Build an `Agent` from its config.
+pub fn build_agent(mut cfg: AgentConfig, registry: &HashMap<String, ToolRef>, factory: &ProviderFactory, source_path: Option<&Path>) -> Agent {
+    if cfg.name == "code" {
+        apply_code_defaults(&mut cfg);
+    }
+    let system_prompt = if cfg.system_prompt.trim().is_empty() { prompts::coding_prompt().to_string() } else { cfg.system_prompt.trim().to_string() };
     let pick = |n: &str| -> ToolRef { registry.get(n).cloned().unwrap_or_else(|| default_tool_registry()[n].clone()) };
     let mut tools: Vec<ToolRef> = crate::tool_registry::base_tools().map(pick).collect();
     let mut seen: std::collections::HashSet<String> = tools.iter().map(|t| t.name().to_string()).collect();
@@ -621,6 +635,25 @@ mod tests {
         assert_eq!(parse_agent_md(&p).unwrap_err(), "Agent file 'code.md' is missing frontmatter block (---\\n...\\n---)");
         std::fs::write(&p, "---\nmodel: openai:x\n---\n").unwrap();
         assert!(validate_canonical_code_profile(&p).is_err());
+    }
+
+    /// The seeded `code.md` lists no tools and has no body: `code` gets the
+    /// coding agent's tools and prompt, as a delegate exactly as a lead.
+    #[test]
+    fn the_code_profile_comes_with_the_coding_tools_and_prompt() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: openai:gpt-5\n---\n").unwrap();
+        let cfg = load_profile(d.path(), "code").unwrap();
+        for want in ["read", "shell", "patch"] {
+            assert!(cfg.tools.iter().any(|t| t == want), "{want} missing from {:?}", cfg.tools);
+        }
+        assert_eq!(cfg.system_prompt, prompts::coding_prompt());
+        assert_eq!(cfg.description.as_deref(), Some(prompts::coding_description()));
+        // Tools the file adds come on top, once.
+        std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: openai:gpt-5\ntools: [read, browser]\n---\n\nMine.\n").unwrap();
+        let cfg = load_profile(d.path(), "code").unwrap();
+        assert_eq!(cfg.tools.iter().filter(|t| *t == "read").count(), 1, "{:?}", cfg.tools);
+        assert!(cfg.tools.iter().any(|t| t == "browser") && cfg.system_prompt == "Mine.", "{cfg:?}");
     }
 
     #[test]

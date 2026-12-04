@@ -45,6 +45,12 @@ executes tools, manages its task list, and inspects workspace repositories.
   - Limits: a chain is at most three agents deep, one conversation has at
     most 20 agents working at once (counted over every agent its agents
     started), and a turn sends at most 20 messages.
+  - A field that cannot work does not fail the call: a `model` the server
+    cannot run falls back to the profile's model, a `target` named before any
+    agent exists starts a new one, and `workspace`/`worktree` values that mean
+    "here" are dropped; the result says what was dropped. `model` on a
+    follow-up is ignored, so the agent keeps its prompt cache. A delegated
+    `code` agent whose file lists no tools or prompt gets the coding ones.
   - Settings → Agents treats every file as an agent profile; `role:` in older
     files is ignored.
 - **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` *(deprecated in v3.67.0: replaced by **One `team` tool hands out every job**)* — the lead coding agent can spawn,

@@ -142,12 +142,12 @@ impl TeamTool {
         Self { session_id, pool, sends: AtomicUsize::new(0) }
     }
 
-    /// Models fill in every field. A `workspace` naming this one, and then
-    /// `worktree='main'` from the main checkout (or a plain folder), both
-    /// mean here, so they are dropped instead of refused.
+    /// Models fill in every field. A `workspace` naming this one (or '.'),
+    /// and then `worktree='main'` from the main checkout (or a plain
+    /// folder), both mean here, so they are dropped instead of refused.
     async fn drop_fields_naming_here(&self, call: &mut Call, current: &str) {
         if let Some(w) = call.workspace.as_deref() {
-            if wm::same_path(w, current) || w.eq_ignore_ascii_case(&wm::workspace_name(&self.pool, current).await) {
+            if matches!(w, "." | "./") || wm::same_path(w, current) || w.eq_ignore_ascii_case(&wm::workspace_name(&self.pool, current).await) {
                 call.workspace = None;
             }
         }
@@ -157,6 +157,43 @@ impl TeamTool {
         }
     }
 
+    /// Before this session has started any agent, a `target` that is not a
+    /// session id can only be a made-up handle for the agent the call is
+    /// starting, so it starts one. Once agents work for it, an unknown
+    /// target is a typo for one of them and is refused.
+    async fn drop_target_before_any_agent(&self, call: &mut Call) -> Option<String> {
+        let target = call.target.clone()?;
+        if db::codec::parse_uuid(&target).is_some()
+            || self.own_handle().await.is_some_and(|h| h.eq_ignore_ascii_case(&target))
+            || !db::delegations_from(&self.pool, &self.session_id).await.unwrap_or_default().is_empty()
+        {
+            return None;
+        }
+        call.target = None;
+        Some(format!("No agent was called '{target}' yet, so a new one started."))
+    }
+
+    /// This session's own handle, when another session delegated it.
+    async fn own_handle(&self) -> Option<String> {
+        let row = db::get_session(&self.pool, &self.session_id).await.ok().flatten()?;
+        row.parent_session_id.as_ref()?;
+        row.agent_name.filter(|h| !h.is_empty())
+    }
+
+    /// A `model` no configured provider runs would fail every turn of the
+    /// new session (its row keeps the model), so it is dropped and the
+    /// session runs on its profile's model. The note keeps only the first
+    /// sentence of the reason: the rest names example models to copy.
+    fn drop_unusable_model(call: &mut Call) -> Option<String> {
+        let model = call.model.clone()?;
+        let factory = crate::manager::try_provider_factory()?;
+        let e = factory(Some(&model), appv3_providers::Kwargs::new()).err()?;
+        call.model = None;
+        let e = e.to_string();
+        let reason = e.split_inclusive(". ").next().unwrap_or(&e).trim();
+        Some(format!("model '{model}' was not used ({reason}), so it runs on its profile's model."))
+    }
+
     /// The session `target` names: a handle or id of one this session
     /// started, or the id of another session it may message.
     async fn resolve(&self, target: &str) -> Result<(String, Option<Delegation>), String> {
@@ -164,6 +201,9 @@ impl TeamTool {
             return Ok((db::codec::api_uuid(&link.session_id), Some(link)));
         }
         let Some(u) = db::codec::parse_uuid(target) else {
+            if self.own_handle().await.is_some_and(|h| h.eq_ignore_ascii_case(target)) {
+                return Err(format!("'{target}' is you: do the work yourself, and end your turn with your answer."));
+            }
             let handles: Vec<String> = db::delegations_from(&self.pool, &self.session_id).await.unwrap_or_default().into_iter().map(|d| d.handle).collect();
             let yours = if handles.is_empty() { " yet".to_string() } else { format!(" (yours: {})", handles.join(", ")) };
             return Err(format!("No agent called '{target}' works for this session{yours}. To start a new agent, call team again without target."));
@@ -204,7 +244,7 @@ pub async fn describe(pool: &DbPool, sender: &str) -> String {
     lines.join("\n")
 }
 
-fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool) -> String {
+fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool, notes: &[String]) -> String {
     let h = &sent.handle;
     let mut text = match sent.delivery {
         Delivery::Started => format!("{h} started in '{}' ({}), session {}.", sent.target.name, sent.target.path, sent.session_id),
@@ -218,6 +258,10 @@ fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool) -> String {
             Some(b) => text.push_str(&format!(" Created worktree '{}' on branch {b}.", created.name)),
             None => text.push_str(&format!(" Created worktree '{}'.", created.name)),
         }
+    }
+    for note in notes {
+        text.push(' ');
+        text.push_str(note);
     }
     if call.reply {
         text.push_str(" Its answer arrives as a message and starts your next turn; do not poll.");
@@ -298,6 +342,10 @@ impl Tool for TeamTool {
                 if self.sends.fetch_add(1, Ordering::SeqCst) >= MAX_SENDS_PER_TURN {
                     return err(format!("this turn already sent {MAX_SENDS_PER_TURN} messages. Wait for the reports, or finish the turn."));
                 }
+                let mut notes = vec![];
+                if action == Action::Send {
+                    notes.extend(self.drop_target_before_any_agent(&mut call).await);
+                }
                 let (session_id, follow_up) = match call.target.as_deref() {
                     Some(t) => match self.resolve(t).await {
                         Ok((sid, _)) => (Some(sid), true),
@@ -308,6 +356,9 @@ impl Tool for TeamTool {
                     },
                     None => (None, false),
                 };
+                if session_id.is_none() {
+                    notes.extend(Self::drop_unusable_model(&mut call));
+                }
                 // A follow-up goes to the workspace its session runs in.
                 let workspace = match &session_id {
                     Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
@@ -332,7 +383,7 @@ impl Tool for TeamTool {
                     ..Default::default()
                 };
                 match wm::send(&self.pool, req).await {
-                    Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up))),
+                    Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up, &notes))),
                     Err(e) => {
                         self.sends.fetch_sub(1, Ordering::SeqCst);
                         err(e)

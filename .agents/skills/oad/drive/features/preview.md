@@ -43,3 +43,8 @@ app keeps loaded while no tab shows it.
   before the reload, the server still counts it connected and the agent gets
   "did not pick up the command … call browser with action 'open'" instead of
   "did not connect". The page is gone either way; only the wording differs.
+- Any desktop-width window on the drive's web port counts as a page loader,
+  even one outside the run (for example a Browser tab in your own desktop
+  app still showing `localhost:5191`). The phone's `open` then waits 8 s for
+  a page that never connects, and step 2 times out. Close that window, or run
+  on other ports (`WEB_PORT`, `API_PORT`, `MODEL_PORT`).

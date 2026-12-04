@@ -674,7 +674,7 @@ export function Sidebar({
         onOpenWorkspace={() => { void openWorkspace.open() }}
         sessionsByWorkspace={sessionsByWorkspace}
         removedWorktreePaths={worktreeActions.removedWorktreePaths}
-        worktreeRemoving={worktreeActions.worktreeRemoving}
+        removals={worktreeActions.worktreeRemovals}
         checkoutFilter={checkoutFilter}
         selectCheckout={selectCheckout}
         checkoutMenuRepo={checkoutMenu?.repo}

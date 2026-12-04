@@ -29,6 +29,7 @@ const storeState = {
   loadOlderUntilPrompt: mock(() => Promise.resolve(false)),
   questionCard: questionCardOf(null),
   sessionRun: runOf(false),
+  revertState: REVERT_LIVE,
   resolvedQuestions: {},
 }
 
@@ -46,6 +47,7 @@ mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 import { AgentView } from "@/components/AgentView"
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { REVERT_LIVE } from "@/stores/useAgentStore/revert-state"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

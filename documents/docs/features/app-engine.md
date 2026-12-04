@@ -144,6 +144,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   Since `[v3.31.0]`, pressing Install while agents are still working warns
   that restarting may interrupt their turns. You can then choose **Restart
   anyway** or **Later**.
+  Since `[v3.67.0]` **Later** keeps the card closed until the next check,
+  even when a download that was already running finishes after it.
   Since `[v3.49.0]` the Android app checks for updates too, with the same
   card and Settings → About → Updates. It downloads the APK, checks its
   SHA-256 against the `latest-android` feed, and opens the system installer

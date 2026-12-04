@@ -1,9 +1,13 @@
 import type { StateCreator } from 'zustand'
 import { cancelQueuedMessage, postAgentChat } from '@/api/client'
+import { applyFailure } from './failure-state'
 import { actionError, revokeBlobUrlsFromBlocks } from './helpers'
 import { applyQuestionResolution } from './question-state'
-import { DEFAULT_LEAD, applyRun, isLeadWorking, isRunLive, markRowRunning, setAgentStatus } from './run-state'
+import { DEFAULT_LEAD, applyRun, isLeadWorking, isRunLive, markRowRunning, runSince, setAgentStatus } from './run-state'
 import { isLinkOpen } from './link-state'
+import { applySettings } from './run-settings-state'
+import { applyRevert } from './revert-state'
+import { NO_QUEUED_CHANGES, applyQueuedMessage, forgetQueuedMessage, queuedMessageMachine, queuedMessageOf } from './queued-message-state'
 import { beginSend, dropsBubble, outgoingMachine, type OutgoingMessage } from './outgoing-state'
 import { createDefaultAgentStream } from './defaults'
 import { clearReconnectTimer } from './stream-slice'
@@ -62,7 +66,7 @@ function appendOptimisticUserBlock(
   draft.leadName = effectiveName
   if (!draft.agentStreams[effectiveName]) draft.agentStreams[effectiveName] = createDefaultAgentStream()
   const stream = draft.agentStreams[effectiveName]
-  stream._turnStartedAt = args.submittedAt
+  applyRun(draft, { type: 'mark_turn', at: args.submittedAt })
   const effectiveModel = effectiveLeadModel(draft, leadName, args.options?.model)
   const effectiveThinkingLevel = args.options?.thinkingLevel ?? draft.sessionThinkingLevel
   stream.currentBlocks.push({
@@ -127,9 +131,8 @@ function applyAccept(
   applyQuestionResolution(draft, null, null, 'superseded')
   draft.sessionModel = settings.model
   draft.sessionThinkingLevel = settings.thinkingLevel
-  draft._sessionSettingsDirty = false
-  draft._sessionSettingsVersion += 1
-  draft.error = null
+  applySettings(draft, { type: 'confirm' })
+  applyFailure(draft, 'send', { type: 'clear' })
   if (options?.workspace) draft._workspace = options.workspace
 }
 
@@ -180,7 +183,7 @@ function settleBubble(
   if (dropsBubble(outbound)) {
     revokeBlobUrlsFromBlocks(stream.currentBlocks.filter((b) => b.id === optimisticId))
     stream.currentBlocks = stream.currentBlocks.filter((b) => b.id !== optimisticId)
-    stream._turnStartedAt = turnStartedBefore
+    applyRun(draft, { type: 'mark_turn', at: turnStartedBefore })
   } else if (outbound.kind === 'accepted') {
     const block = stream.currentBlocks.find((b) => b.id === optimisticId)
     if (block) block.id = outbound.blockId
@@ -189,7 +192,7 @@ function settleBubble(
 
 export type PendingSlice = Pick<
   AgentStore,
-  '_pendingMessages' | 'sendMessage' | 'removePendingMessage'
+  '_pendingMessages' | 'queuedCancels' | 'sendMessage' | 'removePendingMessage'
 >
 
 export const createPendingSlice: StateCreator<
@@ -199,6 +202,7 @@ export const createPendingSlice: StateCreator<
   PendingSlice
 > = (set, get) => ({
   _pendingMessages: [],
+  queuedCancels: NO_QUEUED_CHANGES,
 
   /**
    * Send (or queue) a user message. Resolves ``true`` when the backend
@@ -289,7 +293,7 @@ export const createPendingSlice: StateCreator<
         if (!isLinkOpen(get().streamLink)) get().connectStream()
       } catch (err) {
         set((draft) => {
-          draft.error = actionError("Couldn't send the message", err)
+          applyFailure(draft, 'send', { type: 'fail', error: actionError("Couldn't send the message", err) })
         })
         return false
       }
@@ -306,7 +310,7 @@ export const createPendingSlice: StateCreator<
     const submittedAt = Date.now()
     const optimisticId = `user-${submittedAt}`
     let outbound = beginSend(optimisticId)
-    const turnStartedBefore = leadName ? agentStreams[leadName]?._turnStartedAt ?? null : null
+    const turnStartedBefore = runSince(get().sessionRun)
     // What this client showed when the message left, for the warning below.
     const shownBefore = {
       working: isRunLive(get().sessionRun),
@@ -315,14 +319,9 @@ export const createPendingSlice: StateCreator<
     }
     set((draft) => {
       applyRun(draft, { type: 'start' })
-      draft.error = null
+      applyFailure(draft, 'send', { type: 'clear' })
       draft.setupRequired = null
-      draft._leadRevertTime = null
-      Object.values(draft.agentStreams).forEach((stream) => {
-        stream._revertedSuffix = []
-        stream.revertedCount = 0
-        stream.revertedMessages = []
-      })
+      applyRevert(draft, { type: 'clear' })
       appendOptimisticUserBlock(draft, effectiveLead, {
         id: optimisticId,
         content,
@@ -401,7 +400,7 @@ export const createPendingSlice: StateCreator<
       // A failure after the server answered (an accepted send) is not the send's.
       if (outgoingMachine.can(outbound, { type: 'reject' })) outbound = outgoingMachine.transition(outbound, { type: 'reject' })
       set((draft) => {
-        draft.error = actionError("Couldn't send the message", err)
+        applyFailure(draft, 'send', { type: 'fail', error: actionError("Couldn't send the message", err) })
         applyRun(draft, { type: 'end' })
         settleBubble(draft, effectiveLead, optimisticId, outbound, turnStartedBefore)
       })
@@ -411,26 +410,45 @@ export const createPendingSlice: StateCreator<
 
   removePendingMessage: async (id: string) => {
     const pending = get()._pendingMessages.find((m) => m.id === id)
-    const drop = () => set((draft) => {
+    const drop = (draft: AgentStore) => {
       draft._pendingMessages = draft._pendingMessages.filter((m) => m.id !== id)
-    })
+    }
     // Already spliced into the transcript: the agent has it.
     if (!pending) return 'sent'
+    // A cancel for it is already out: this one would cancel it twice.
+    if (!queuedMessageMachine.can(queuedMessageOf(get(), id), { type: 'cancel' })) return 'failed'
     if (!pending.sessionId) {
-      drop()
+      set((draft) => {
+        drop(draft)
+      })
       return 'cancelled'
     }
+    set((draft) => applyQueuedMessage(draft, id, { type: 'cancel' }))
     // The chip stays until the server answers: the agent may read the message
     // in the meantime, and then it is no longer the user's to edit.
     try {
       const cancelled = await cancelQueuedMessage(pending.sessionId, id)
-      drop()
-      return cancelled ? 'cancelled' : 'sent'
-    } catch (err) {
+      // Another session was opened meanwhile: nothing here to settle.
+      if (!get().queuedCancels[id]) return 'failed'
+      let outcome: 'cancelled' | 'sent' = 'sent'
       set((draft) => {
-        draft.error = actionError("Couldn't cancel the queued message", err)
+        applyQueuedMessage(draft, id, { type: cancelled ? 'cancelled' : 'read' })
+        // The stream may have spliced it in meanwhile, and that wins.
+        outcome = draft.queuedCancels[id]?.kind === 'cancelled' ? 'cancelled' : 'sent'
+        forgetQueuedMessage(draft, id)
+        drop(draft)
       })
-      return 'failed'
+      return outcome
+    } catch (err) {
+      if (!get().queuedCancels[id]) return 'failed'
+      // The stream may have spliced it in while the request failed: then it was read, not an error.
+      const read = get().queuedCancels[id]?.kind === 'sent'
+      set((draft) => {
+        applyQueuedMessage(draft, id, { type: 'cancel_failed' })
+        if (!read) applyFailure(draft, 'queue', { type: 'fail', error: actionError("Couldn't cancel the queued message", err) })
+        forgetQueuedMessage(draft, id)
+      })
+      return read ? 'sent' : 'failed'
     }
   },
 })

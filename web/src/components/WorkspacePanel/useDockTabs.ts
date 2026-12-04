@@ -48,6 +48,7 @@ import {
   terminalTabId,
   viewTab,
 } from './dock-tabs'
+import type { DockRequestSlot } from './dock-requests-state'
 import {
   type Axis,
   type DockPanes,
@@ -88,23 +89,22 @@ interface DockTabsOptions {
   noGit: boolean
   onFileSelect?: (file: WorkspaceFileInfo | null) => void
   terminalOpenKey: number
-  handledTerminalOpenKeyRef?: React.RefObject<number | null>
   /** Shell request to run a code block's command in a terminal. */
   terminalRunRequest?: TerminalRunRequest | null
-  handledTerminalRunKeyRef?: React.RefObject<number>
   viewRequest: DockViewRequest | null
-  handledViewRequestKeyRef?: React.RefObject<number>
   onActiveViewChange?: (view: DockView | null) => void
   diffRequest?: DiffTabRequest | null
-  handledDiffRequestKeyRef?: React.RefObject<number>
   previewRequest?: PreviewTabRequest | null
-  handledPreviewRequestKeyRef?: React.RefObject<number>
   /** Shell request to open (or focus) a message attachment's tab. */
   attachmentRequest?: AttachmentTabRequest | null
-  handledAttachmentRequestKeyRef?: React.RefObject<number>
   /** Split requests (⌘\, ⌘⇧\). */
   layoutRequest?: DockLayoutRequest | null
-  handledLayoutRequestKeyRef?: React.RefObject<number>
+  /**
+   * The dock took a shell request up (its slot and key): the shell stops
+   * offering it, so a dock mounted later does not replay it
+   * (``dock-requests-state``).
+   */
+  onRequestHandled?: (slot: DockRequestSlot, key: number) => void
   /** Called after a tab leaves the strip (close button, middle-click, Mod+W). */
   onTabClosed?: (tab: DockTab) => void
   /** Move keyboard focus to a tab's button (after ⌘1–9 / ⌃Tab from the dock). */
@@ -141,20 +141,28 @@ function focusIsInDock(): boolean {
   return typeof document !== 'undefined' && document.activeElement?.closest('[data-review-dock]') != null
 }
 
-/** A request handler that runs once per key, even across a remount. */
+/**
+ * A request handler that runs once per key. A remount does not replay one
+ * the shell has been told was taken up (``onHandled``); ``parentRef`` is for
+ * the stores that keep their own record of what was handled.
+ */
 function useKeyedRequest<T extends { key: number }>(
   request: T | null | undefined,
   parentRef: React.RefObject<number | null> | undefined,
   handle: (request: T) => void,
+  onHandled?: (key: number) => void,
 ) {
   const fallback = useRef<number | null>(0)
   const ref = parentRef ?? fallback
   const latest = useRef(handle)
   latest.current = handle
+  const acknowledge = useRef(onHandled)
+  acknowledge.current = onHandled
   useEffect(() => {
     if (ref.current === null) ref.current = 0
     if (!request || request.key <= ref.current) return
     ref.current = request.key
+    acknowledge.current?.(request.key)
     latest.current(request)
   }, [request, ref])
 }
@@ -167,20 +175,14 @@ export function useDockTabs({
   noGit,
   onFileSelect,
   terminalOpenKey,
-  handledTerminalOpenKeyRef,
   terminalRunRequest,
-  handledTerminalRunKeyRef,
   viewRequest,
-  handledViewRequestKeyRef,
   onActiveViewChange,
   diffRequest,
-  handledDiffRequestKeyRef,
   previewRequest,
-  handledPreviewRequestKeyRef,
   attachmentRequest,
-  handledAttachmentRequestKeyRef,
   layoutRequest,
-  handledLayoutRequestKeyRef,
+  onRequestHandled,
   onTabClosed,
   focusTab,
   onCloseDock,
@@ -379,22 +381,23 @@ export function useDockTabs({
   }, [mobile, canSplitPane, onNoRoomToSplit])
 
   // ── Shell requests ────────────────────────────────────────────────────────
-  useKeyedRequest({ key: terminalOpenKey }, handledTerminalOpenKeyRef, focusOrOpenTerminal)
-  useKeyedRequest(terminalRunRequest, handledTerminalRunKeyRef, (request) => runInTerminal(request.command))
-  useKeyedRequest(viewRequest, handledViewRequestKeyRef, (request) => {
+  const handled = (slot: DockRequestSlot) => (key: number) => onRequestHandled?.(slot, key)
+  useKeyedRequest({ key: terminalOpenKey }, undefined, focusOrOpenTerminal, handled('terminalOpen'))
+  useKeyedRequest(terminalRunRequest, undefined, (request) => runInTerminal(request.command), handled('terminalRun'))
+  useKeyedRequest(viewRequest, undefined, (request) => {
     if (noGit && request.view === 'review') return
     openTab(viewTab(request.view))
-  })
+  }, handled('view'))
   // Files and diffs opened from the transcript or a list are previews.
-  useKeyedRequest(diffRequest, handledDiffRequestKeyRef, (request) => {
+  useKeyedRequest(diffRequest, undefined, (request) => {
     openDiffTab({ path: request.path, status: request.status ?? 'M', additions: 0, deletions: 0 }, { preview: true })
-  })
-  useKeyedRequest(previewRequest, handledPreviewRequestKeyRef, (request) => {
+  }, handled('diff'))
+  useKeyedRequest(previewRequest, undefined, (request) => {
     openPreviewTab(request.target, { focusOnly: request.focusOnly })
-  })
-  useKeyedRequest(attachmentRequest, handledAttachmentRequestKeyRef, (request) => {
+  }, handled('preview'))
+  useKeyedRequest(attachmentRequest, undefined, (request) => {
     openTab(attachmentTab(request.item), { preview: true })
-  })
+  }, handled('attachment'))
   // A plugin panel asked for from the palette or a plugin command (``usePluginPanelStore``).
   const pluginPanelRequest = usePluginPanelStore((s) => s.request)
   useKeyedRequest(pluginPanelRequest, pluginPanelHandledKey, (request) => {
@@ -405,10 +408,10 @@ export function useDockTabs({
   useKeyedRequest(commandRequest, commandTabHandledKey, (request) => {
     openTab(commandTab(request))
   })
-  useKeyedRequest(layoutRequest, handledLayoutRequestKeyRef, (request) => {
+  useKeyedRequest(layoutRequest, undefined, (request) => {
     if (mobile) return
     splitPane(focused, request.action === 'split-right' ? 'right' : 'down')
-  })
+  }, handled('layout'))
 
   // ── Active view (for the shell's toggles) ─────────────────────────────────
   const activeView: DockView | null = activeTab && isViewTab(activeTab) ? activeTab.type : null

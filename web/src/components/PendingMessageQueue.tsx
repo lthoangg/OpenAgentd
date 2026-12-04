@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { isCancelling } from '@/stores/useAgentStore/queued-message-state'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { useToastStore } from '@/stores/useToastStore'
 import type { MessageAttachment } from '@/api/types'
@@ -111,7 +112,8 @@ function QueuedSenderChip({ sender }: { sender: QueuedSender }) {
   )
 }
 
-function QueuedBubble({ content, attachments, label, sender, onEdit, onRemove }: {
+function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemove }: {
+  id: string
   content: string
   attachments?: MessageAttachment[]
   /** Delivery state ("Read before the next step"); the sender, when known, is a chip before it. */
@@ -121,18 +123,9 @@ function QueuedBubble({ content, attachments, label, sender, onEdit, onRemove }:
   /** Throws the message away; the queue offers Undo, which is why it asks nothing first. */
   onRemove: () => void | Promise<void>
 }) {
-  // A steer's edit or removal waits for the server's cancel; a second click
-  // meanwhile would cancel it twice.
-  const [busy, setBusy] = useState(false)
-  const run = async (action: () => void | Promise<void>) => {
-    if (busy) return
-    setBusy(true)
-    try {
-      await action()
-    } finally {
-      setBusy(false)
-    }
-  }
+  // A steer's edit or removal waits for the server's cancel (the store's
+  // queued-message machine); a second click meanwhile would cancel it twice.
+  const busy = useAgentStore((s) => isCancelling(s, id))
   return (
     // Queued from the composer: it rises into place like a sent prompt.
     <div className="oa-rise-in flex justify-end">
@@ -146,7 +139,7 @@ function QueuedBubble({ content, attachments, label, sender, onEdit, onRemove }:
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    onClick={() => { void run(onEdit) }}
+                    onClick={() => { void onEdit() }}
                     disabled={busy}
                     aria-label="Edit queued message"
                   >
@@ -161,7 +154,7 @@ function QueuedBubble({ content, attachments, label, sender, onEdit, onRemove }:
               size="icon-xs"
               label="Remove queued message"
               tooltip="Remove queued message"
-              onClick={() => { void run(onRemove) }}
+              onClick={() => { void onRemove() }}
               disabled={busy}
             />
           </div>
@@ -186,7 +179,8 @@ function QueuedBubble({ content, attachments, label, sender, onEdit, onRemove }:
  * or to clear from there (user request: no ✕, nothing to undo). Long text
  * shows four lines.
  */
-function QueuedPhoneBubble({ content, label, onEdit }: {
+function QueuedPhoneBubble({ id, content, label, onEdit }: {
+  id: string
   content: string
   attachments?: MessageAttachment[]
   label: string
@@ -195,23 +189,14 @@ function QueuedPhoneBubble({ content, label, onEdit }: {
   onRemove: () => void | Promise<void>
 }) {
   // A steer waits for the server's cancel; a second tap would cancel it twice.
-  const [busy, setBusy] = useState(false)
+  const busy = useAgentStore((s) => isCancelling(s, id))
   const text = messagePlainText(content).trim()
-  const edit = async () => {
-    if (busy) return
-    setBusy(true)
-    try {
-      await onEdit()
-    } finally {
-      setBusy(false)
-    }
-  }
   return (
     <div data-queued-bubble="" className="oa-rise-in flex flex-col items-end gap-1 opacity-60">
       <button
         type="button"
         aria-label={`Edit queued message: ${text.replace(/\s+/g, ' ')}`}
-        onClick={() => { void edit() }}
+        onClick={() => { void onEdit() }}
         disabled={busy}
         className="min-w-0 max-w-[85%] rounded-sm bg-(--bg-key) px-3 py-2.5 text-left text-sm leading-relaxed text-(--color-text) transition-transform duration-(--motion-instant) active:scale-[0.98] motion-reduce:active:scale-100"
       >
@@ -286,6 +271,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
       {messages.map((msg) => (
         <Item
           key={msg.id}
+          id={msg.id}
           content={msg.content}
           attachments={msg.attachments}
           // The backend hands it to the agent before its next model call, or

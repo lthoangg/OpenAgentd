@@ -49,6 +49,7 @@ import { useTranscriptWindow } from './useTranscriptWindow'
 import { TranscriptRows } from './TranscriptRows'
 import { TranscriptWindowContext } from './WindowedList'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
+import { revertBoundaryTime } from '@/stores/useAgentStore/revert-state'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
 import { olderZonePx, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
@@ -190,7 +191,7 @@ export function AgentView({
   // A saved session that is still loading only looks empty.
   const isLoadingHistory = useAgentStore((s) => s.isLoadingHistory)
   const storePinnedPrompt = useAgentStore((s) => s.pinnedPrompt)
-  const leadRevertTime = useAgentStore((s) => s._leadRevertTime)
+  const leadRevertTime = useAgentStore((s) => revertBoundaryTime(s.revertState))
   // A switch keeps a transcript on screen until the next one lands (see the
   // hook). Everything below renders the displayed session, held or not.
   const hold = useSessionSwitchHold({

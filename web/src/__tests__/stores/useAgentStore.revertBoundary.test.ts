@@ -39,11 +39,13 @@ const mockSessionHistory = mock(() =>
 }))
 
 import { useAgentStore } from "@/stores/useAgentStore"
-import { applyRevertBoundary } from "@/stores/useAgentStore/helpers"
+import { splitAtBoundary } from "@/stores/useAgentStore/helpers"
 import type { AgentStream } from "@/stores/useAgentStore"
 import type { ContentBlock } from "@/api/types"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { REVERT_LIVE, hiddenTail, revertBoundaryTime, revertKeepsFiles, revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
+import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
 
 function block(
   id: string,
@@ -64,12 +66,24 @@ function makeStream(overrides: Partial<AgentStream> = {}): AgentStream {
     usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 },
     model: null,
     lastError: null,
-    revertedCount: 0,
-    revertedMessages: [],
-    _revertedSuffix: [],
     ...overrides,
   }
 }
+
+/** The tail each pure test's stream has hidden, kept between its calls as the store keeps it in the machine. */
+const tails = new WeakMap<AgentStream, ContentBlock[]>()
+function cut(s: AgentStream, boundaryTime: number | null, options: Parameters<typeof splitAtBoundary>[3] = {}) {
+  const hidden = splitAtBoundary(s, tails.get(s) ?? [], boundaryTime, options)
+  tails.set(s, hidden)
+  return hidden
+}
+const hiddenOf = (s: AgentStream): ContentBlock[] => tails.get(s) ?? []
+const stateOf = (s: AgentStream) => revertedAt(0, false, { s: hiddenOf(s) })
+const countOf = (s: AgentStream) => revertedCountOf(stateOf(s), "s")
+const messagesOf = (s: AgentStream) => revertedMessagesOf(stateOf(s), "s")
+/** What the store's revert machine holds hidden for a stream. */
+const storeHidden = (name = "lead") => hiddenTail(useAgentStore.getState().revertState, name)
+const storeCount = (name = "lead") => revertedCountOf(useAgentStore.getState().revertState, name)
 
 function makeMessageResponse(overrides: Record<string, unknown> = {}) {
   return {
@@ -98,13 +112,13 @@ const INITIAL_STATE = {
   sessionRun: runOf(false),
   isContinuing: false,
   streamLink: linkOf(false),
-  error: null,
+  failureSlots: NO_FAILURES,
   setupRequired: null,
   _pendingMessages: [] as import("@/stores/useAgentStore").PendingMessage[],
   _sessionGeneration: 0,
   hasMore: false,
   nextCursor: null,
-  _leadRevertTime: null,
+  revertState: REVERT_LIVE,
   _workspace: null,
   _loadingOlder: false,
   cacheInvalidations: [],
@@ -148,13 +162,13 @@ beforeEach(() => {
   )
 })
 
-describe("applyRevertBoundary", () => {
+describe("splitAtBoundary", () => {
   it("is a no-op on an empty stream with null boundary", () => {
     const s = makeStream()
-    applyRevertBoundary(s, null)
+    cut(s, null)
     expect(s.blocks).toEqual([])
-    expect(s._revertedSuffix).toEqual([])
-    expect(s.revertedCount).toBe(0)
+    expect(hiddenOf(s)).toEqual([])
+    expect(countOf(s)).toBe(0)
   })
 
   it("splits blocks by timestamp — strictly-before-boundary stay visible", () => {
@@ -164,19 +178,19 @@ describe("applyRevertBoundary", () => {
     const t4 = block("b4", "text", "answer two", "2024-01-01T00:00:03Z")
     const s = makeStream({ blocks: [t1, t2, t3, t4] })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
 
     expect(s.blocks.map((b) => b.id)).toEqual(["b1", "b2"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["b3", "b4"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["b3", "b4"])
   })
 
   it("treats blocks exactly at the boundary timestamp as reverted", () => {
     const boundaryIso = "2024-01-01T00:00:02Z"
     const same = block("b-at-boundary", "user", "boundary msg", boundaryIso)
     const s = makeStream({ blocks: [same] })
-    applyRevertBoundary(s, new Date(boundaryIso).getTime())
+    cut(s, new Date(boundaryIso).getTime())
     expect(s.blocks).toEqual([])
-    expect(s._revertedSuffix).toHaveLength(1)
+    expect(hiddenOf(s)).toHaveLength(1)
   })
 
   it("splits by boundaryId when boundaryTime is null and boundaryId exists in stream", () => {
@@ -185,9 +199,9 @@ describe("applyRevertBoundary", () => {
     const t3 = block("b3", "text", "reply", "2024-01-01T00:00:03Z")
     const s = makeStream({ blocks: [t1, t2, t3] })
 
-    applyRevertBoundary(s, null, { boundaryId: "b2" })
+    cut(s, null, { boundaryId: "b2" })
     expect(s.blocks.map((b) => b.id)).toEqual(["b1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["b2", "b3"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["b2", "b3"])
   })
 
   it("reverts all loaded blocks when boundaryId is older than loaded messages and boundaryTime is null", () => {
@@ -195,9 +209,9 @@ describe("applyRevertBoundary", () => {
     const t2 = block("b11", "text", "reply", "2024-01-01T00:00:11Z")
     const s = makeStream({ blocks: [t1, t2] })
 
-    applyRevertBoundary(s, null, { boundaryId: "b1" })
+    cut(s, null, { boundaryId: "b1" })
     expect(s.blocks).toEqual([])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["b10", "b11"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["b10", "b11"])
   })
 
   it("recombines blocks + suffix before splitting (idempotent across calls)", () => {
@@ -206,16 +220,16 @@ describe("applyRevertBoundary", () => {
     const t3 = block("b3", "user", "u3", "2024-01-01T00:00:04Z")
     const s = makeStream({ blocks: [t1, t2, t3] })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
     expect(s.blocks.map((b) => b.id)).toEqual(["b1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["b2", "b3"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["b2", "b3"])
 
-    applyRevertBoundary(s, null)
+    cut(s, null)
     expect(s.blocks.map((b) => b.id)).toEqual(["b1", "b2", "b3"])
-    expect(s._revertedSuffix).toEqual([])
+    expect(hiddenOf(s)).toEqual([])
   })
 
-  it("counts user + compaction blocks toward revertedCount", () => {
+  it("counts user + compaction blocks toward the reverted count", () => {
     const s = makeStream({
       blocks: [
         block("u1", "user", "first", "2024-01-01T00:00:00Z"),
@@ -225,15 +239,15 @@ describe("applyRevertBoundary", () => {
         block("u3", "user", "third", "2024-01-01T00:00:04Z"),
       ],
     })
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
-    expect(s.revertedCount).toBe(3)
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
+    expect(countOf(s)).toBe(3)
   })
 
   // Regression: "/undo reverted more than one message". The backend targets
   // exactly one *direct* user message (``is_undo_target`` skips rows whose
   // ``extra.from_agent`` is another agent), so the notice must not count the
   // member→lead inbox rows that share the reverted suffix.
-  it("excludes agent-origin user blocks from revertedCount and the preview", () => {
+  it("excludes agent-origin user blocks from the reverted count and the preview", () => {
     const handoff = (
       id: string,
       content: string,
@@ -255,15 +269,15 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime(), {
       boundaryId: "u2",
       boundaryContent: "second",
     })
 
     expect(s.blocks.map((b) => b.id)).toEqual(["u1", "a1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "h1", "h2", "a2"])
-    expect(s.revertedCount).toBe(1)
-    expect(s.revertedMessages).toEqual([{ role: "user", content: "second" }])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["u2", "h1", "h2", "a2"])
+    expect(countOf(s)).toBe(1)
+    expect(messagesOf(s)).toEqual([{ role: "user", content: "second" }])
   })
 
   it("counts a user block whose from_agent is the user itself", () => {
@@ -277,13 +291,13 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
 
-    expect(s.revertedCount).toBe(1)
-    expect(s.revertedMessages).toEqual([{ role: "user", content: "undone" }])
+    expect(countOf(s)).toBe(1)
+    expect(messagesOf(s)).toEqual([{ role: "user", content: "undone" }])
   })
 
-  it("populates revertedMessages preview with content and compaction label", () => {
+  it("populates the reverted-message preview with content and compaction label", () => {
     const s = makeStream({
       blocks: [
         block("u1", "user", "kept", "2024-01-01T00:00:00Z"),
@@ -292,8 +306,8 @@ describe("applyRevertBoundary", () => {
         block("u3", "user", "undone-2", "2024-01-01T00:00:04Z"),
       ],
     })
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
-    expect(s.revertedMessages).toEqual([
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
+    expect(messagesOf(s)).toEqual([
       { role: "user", content: "undone-1" },
       { role: "user", content: "Earlier messages summarized" },
       { role: "user", content: "undone-2" },
@@ -308,8 +322,8 @@ describe("applyRevertBoundary", () => {
         block("u3", "user", "real", "2024-01-01T00:00:04Z"),
       ],
     })
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
-    expect(s.revertedMessages).toEqual([{ role: "user", content: "real" }])
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
+    expect(messagesOf(s)).toEqual([{ role: "user", content: "real" }])
   })
 
   it("can include in-flight blocks and match the optimistic user by content", () => {
@@ -323,14 +337,14 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime(), {
       includeCurrent: true,
       boundaryContent: "second",
     })
 
     expect(s.blocks.map((b) => b.id)).toEqual(["u1"])
     expect(s.currentBlocks).toEqual([])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "partial"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["u2", "partial"])
   })
 
   it("tightens a timestamp split when the optimistic user predates the boundary", () => {
@@ -342,13 +356,13 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime(), {
       boundaryContent: "second",
     })
 
     expect(s.blocks.map((b) => b.id)).toEqual(["u1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "tool"])
-    expect(s.revertedMessages).toEqual([{ role: "user", content: "second" }])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["u2", "tool"])
+    expect(messagesOf(s)).toEqual([{ role: "user", content: "second" }])
   })
 
   it("prefers the backend boundary id for in-flight queued messages with client timestamps", () => {
@@ -361,15 +375,15 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime(), {
       includeCurrent: true,
       boundaryId: "q2",
       boundaryContent: "queued two",
     })
 
     expect(s.blocks.map((b) => b.id)).toEqual(["u1", "q1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["q2", "partial"])
-    expect(s.revertedMessages).toEqual([{ role: "user", content: "queued two" }])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["q2", "partial"])
+    expect(messagesOf(s)).toEqual([{ role: "user", content: "queued two" }])
   })
 
   // The two boundary hints are intentionally asymmetric. These two cases pin
@@ -387,14 +401,14 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime(), {
       includeCurrent: true,
       boundaryId: "q2",
     })
 
     // q1 stays visible: the server says the boundary is q2, and it wins.
     expect(s.blocks.map((b) => b.id)).toEqual(["u1", "q1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["q2"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["q2"])
   })
 
   it("never lets the boundaryContent heuristic WIDEN the split", () => {
@@ -408,12 +422,12 @@ describe("applyRevertBoundary", () => {
 
     // Timestamp scan splits at u2 (t=5 >= 4). The newest content match is u3 at
     // index 2 — widening there would resurrect u2, so the split must stay at 1.
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:04Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:04Z").getTime(), {
       boundaryContent: "repeat",
     })
 
     expect(s.blocks.map((b) => b.id)).toEqual(["u1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "u3"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["u2", "u3"])
   })
 
   it("reverts an untimestamped in-flight block that trails the crossing point", () => {
@@ -428,12 +442,12 @@ describe("applyRevertBoundary", () => {
       ],
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:03Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:03Z").getTime(), {
       includeCurrent: true,
     })
 
     expect(s.blocks.map((b) => b.id)).toEqual(["u1"])
-    expect(s._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "partial"])
+    expect(hiddenOf(s).map((b) => b.id)).toEqual(["u2", "partial"])
   })
 
   // ── In-flight scratch state is wiped when includeCurrent=true ────────
@@ -456,7 +470,7 @@ describe("applyRevertBoundary", () => {
       status: "working",
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime(), {
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime(), {
       includeCurrent: true,
       boundaryContent: "in-flight",
     })
@@ -481,7 +495,7 @@ describe("applyRevertBoundary", () => {
       status: "working",
     })
 
-    applyRevertBoundary(s, new Date("2024-01-01T00:00:02Z").getTime())
+    cut(s, new Date("2024-01-01T00:00:02Z").getTime())
 
     expect(s.currentText).toBe("still streaming")
     expect(s.currentThinking).toBe("still thinking")
@@ -495,13 +509,13 @@ describe("applyRevertBoundary", () => {
       currentThinking: "y",
       status: "working",
     })
-    applyRevertBoundary(s, null, { includeCurrent: true })
+    cut(s, null, { includeCurrent: true })
     expect(s.currentText).toBe("")
     expect(s.status).toBe("idle")
 
     s.currentText = "should-not-resurrect"
     s.status = "working"
-    applyRevertBoundary(s, null, { includeCurrent: true })
+    cut(s, null, { includeCurrent: true })
     expect(s.currentText).toBe("")
     expect(s.status).toBe("idle")
   })
@@ -530,7 +544,7 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
     expect(result).toBeUndefined()
     expect(mockPostAgentCommand).not.toHaveBeenCalled()
     const state = useAgentStore.getState()
-    expect(state.error).toEqual({ title: "Couldn't undo", message: "Cannot undo while agents are working — /stop first" })
+    expect(failureOf(state, 'revert')).toEqual({ title: "Couldn't undo", message: "Cannot undo while agents are working — /stop first" })
 
     // Stream untouched: no boundary applied, no scratch state cleared.
     const stream = state.agentStreams.lead
@@ -538,7 +552,7 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
     expect(stream.currentBlocks.map((b) => b.id)).toEqual(["partial"])
     expect(stream.currentText).toBe("half answer")
     expect(stream.status).toBe("working")
-    expect(stream._revertedSuffix).toEqual([])
+    expect(storeHidden()).toEqual([])
   })
 
   it("proceeds normally when isAgentWorking is false", async () => {
@@ -567,7 +581,7 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
     await useAgentStore.getState().undoAgent()
 
     expect(mockPostAgentCommand).toHaveBeenCalledTimes(1)
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'revert')).toBeNull()
   })
 
   it("late SSE text deltas after an (illegally bypassed) undo cannot resurrect a ghost block", async () => {
@@ -675,18 +689,18 @@ describe("undoAgent — local boundary application", () => {
 
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "a1"])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "a2"])
-    expect(useAgentStore.getState()._leadRevertTime).toBe(
+    expect(storeHidden().map((b) => b.id)).toEqual(["u2", "a2"])
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBe(
       new Date("2024-01-01T00:00:02Z").getTime(),
     )
-    expect(useAgentStore.getState().revertKeepsFiles).toBe(false)
+    expect(revertKeepsFiles(useAgentStore.getState().revertState)).toBe(false)
   })
 
   it("undoes messages only on request and remembers the files were kept", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      revertKeepsFiles: false,
+      revertState: revertedAt(null, false),
       agentStreams: {
         lead: makeStream({
           blocks: [
@@ -711,7 +725,7 @@ describe("undoAgent — local boundary application", () => {
 
     expect(mockPostAgentCommand).toHaveBeenCalledWith("undo", "sess-1", { keepFiles: true })
     expect(useAgentStore.getState().agentStreams.lead.blocks).toEqual([])
-    expect(useAgentStore.getState().revertKeepsFiles).toBe(true)
+    expect(revertKeepsFiles(useAgentStore.getState().revertState)).toBe(true)
   })
 
   it("queues a workspace invalidation event for the post-undo refresh", async () => {
@@ -840,7 +854,7 @@ describe("undoAgent — local boundary application", () => {
     await useAgentStore.getState().undoAgent()
     let stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "a1", "u2", "a2"])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u3", "a3"])
+    expect(storeHidden().map((b) => b.id)).toEqual(["u3", "a3"])
 
     mockPostAgentCommand.mockImplementationOnce(() =>
       Promise.resolve({
@@ -853,7 +867,7 @@ describe("undoAgent — local boundary application", () => {
     await useAgentStore.getState().undoAgent()
     stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "a1"])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "a2", "u3", "a3"])
+    expect(storeHidden().map((b) => b.id)).toEqual(["u2", "a2", "u3", "a3"])
   })
 
   it("applies the boundary to every agent stream (lead + members)", async () => {
@@ -890,7 +904,7 @@ describe("undoAgent — local boundary application", () => {
     const worker = useAgentStore.getState().agentStreams.worker
     expect(lead.blocks.map((b) => b.id)).toEqual(["L-u1"])
     expect(worker.blocks.map((b) => b.id)).toEqual(["W-t1"])
-    expect(worker._revertedSuffix?.map((b) => b.id)).toEqual(["W-t2"])
+    expect(storeHidden("worker").map((b) => b.id)).toEqual(["W-t2"])
   })
 
   it("removes stopped-turn current blocks immediately", async () => {
@@ -925,7 +939,7 @@ describe("undoAgent — local boundary application", () => {
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1"])
     expect(stream.currentBlocks).toEqual([])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u2", "tool"])
+    expect(storeHidden().map((b) => b.id)).toEqual(["u2", "tool"])
   })
 })
 
@@ -934,17 +948,15 @@ describe("redoAgent — restores ONE undone message step", () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
             block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
             block("u3", "user", "third", "2024-01-01T00:00:04Z"),
             block("a3", "text", "a3", "2024-01-01T00:00:05Z"),
-          ],
-          revertedCount: 2,
+          ] }),
+      agentStreams: {
+        lead: makeStream({
+          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
         }),
       },
     })
@@ -965,9 +977,9 @@ describe("redoAgent — restores ONE undone message step", () => {
 
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "u2", "a2"])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u3", "a3"])
-    expect(stream.revertedCount).toBe(1)
-    expect(useAgentStore.getState()._leadRevertTime).toBe(
+    expect(storeHidden().map((b) => b.id)).toEqual(["u3", "a3"])
+    expect(storeCount()).toBe(1)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBe(
       new Date("2024-01-01T00:00:04Z").getTime(),
     )
   })
@@ -976,15 +988,13 @@ describe("redoAgent — restores ONE undone message step", () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+            block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-            block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
-          ],
-          revertedCount: 1,
         }),
       },
     })
@@ -1003,9 +1013,9 @@ describe("redoAgent — restores ONE undone message step", () => {
     expect(mockPostAgentCommand).toHaveBeenCalledTimes(1)
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "u2", "a2"])
-    expect(stream._revertedSuffix).toEqual([])
-    expect(stream.revertedCount).toBe(0)
-    expect(useAgentStore.getState()._leadRevertTime).toBeNull()
+    expect(storeHidden()).toEqual([])
+    expect(storeCount()).toBe(0)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBeNull()
   })
 
   it("enqueues scoped invalidation for single step changed_paths", async () => {
@@ -1013,14 +1023,12 @@ describe("redoAgent — restores ONE undone message step", () => {
       sessionId: "sess-1",
       leadName: "lead",
       _workspace: "/tmp/proj",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
-          revertedCount: 1,
         }),
       },
     })
@@ -1054,12 +1062,12 @@ describe("redoAgent — restores ONE undone message step", () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
+      revertState: revertedAt(null, false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
         }),
       },
     })
@@ -1071,22 +1079,20 @@ describe("redoAgent — restores ONE undone message step", () => {
 
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1"])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u2"])
-    expect(useAgentStore.getState().error).toEqual({ title: "Couldn't redo", message: "network down" })
+    expect(storeHidden().map((b) => b.id)).toEqual(["u2"])
+    expect(failureOf(useAgentStore.getState(), 'revert')).toEqual({ title: "Couldn't redo", message: "network down" })
   })
 
   it("clears local revert state when the server says there is nothing to redo", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
-          revertedCount: 1,
         }),
       },
     })
@@ -1098,10 +1104,10 @@ describe("redoAgent — restores ONE undone message step", () => {
 
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "u2"])
-    expect(stream._revertedSuffix).toEqual([])
-    expect(stream.revertedCount).toBe(0)
-    expect(useAgentStore.getState()._leadRevertTime).toBeNull()
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(storeHidden()).toEqual([])
+    expect(storeCount()).toBe(0)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'revert')).toBeNull()
   })
 })
 
@@ -1110,17 +1116,15 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
             block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
             block("u3", "user", "third", "2024-01-01T00:00:04Z"),
             block("a3", "text", "a3", "2024-01-01T00:00:05Z"),
-          ],
-          revertedCount: 2,
+          ] }),
+      agentStreams: {
+        lead: makeStream({
+          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
         }),
       },
     })
@@ -1148,9 +1152,9 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
       "u3",
       "a3",
     ])
-    expect(stream._revertedSuffix).toEqual([])
-    expect(stream.revertedCount).toBe(0)
-    expect(useAgentStore.getState()._leadRevertTime).toBeNull()
+    expect(storeHidden()).toEqual([])
+    expect(storeCount()).toBe(0)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBeNull()
   })
 
   it("enqueues scoped invalidation for changed_paths returned by redo-all", async () => {
@@ -1158,15 +1162,13 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
       sessionId: "sess-1",
       leadName: "lead",
       _workspace: "/tmp/proj",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+            block("u3", "user", "third", "2024-01-01T00:00:04Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-            block("u3", "user", "third", "2024-01-01T00:00:04Z"),
-          ],
-          revertedCount: 2,
         }),
       },
     })
@@ -1207,13 +1209,12 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
       sessionId: "sess-1",
       leadName: "lead",
       _workspace: "/tmp/proj",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
         }),
       },
     })
@@ -1237,12 +1238,12 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
+      revertState: revertedAt(null, false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
         }),
       },
     })
@@ -1254,22 +1255,20 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
 
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1"])
-    expect(stream._revertedSuffix?.map((b) => b.id)).toEqual(["u2"])
-    expect(useAgentStore.getState().error).toEqual({ title: "Couldn't redo", message: "network down" })
+    expect(storeHidden().map((b) => b.id)).toEqual(["u2"])
+    expect(failureOf(useAgentStore.getState(), 'revert')).toEqual({ title: "Couldn't redo", message: "network down" })
   })
 
   it("clears local revert state when the server says there is nothing to redo", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
-          revertedCount: 1,
         }),
       },
     })
@@ -1281,14 +1280,14 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
 
     const stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "u2"])
-    expect(stream._revertedSuffix).toEqual([])
-    expect(stream.revertedCount).toBe(0)
-    expect(useAgentStore.getState()._leadRevertTime).toBeNull()
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(storeHidden()).toEqual([])
+    expect(storeCount()).toBe(0)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'revert')).toBeNull()
   })
 })
 
-describe("loadSession — parses all messages and populates _revertedSuffix", () => {
+describe("loadSession — parses all messages and populates the hidden tail", () => {
   it("splits visible vs reverted on initial load of an already-reverted session", async () => {
     mockSessionHistory.mockImplementation(() =>
       Promise.resolve({
@@ -1337,11 +1336,11 @@ describe("loadSession — parses all messages and populates _revertedSuffix", ()
     const stream = useAgentStore.getState().agentStreams.lead
 
     expect(stream.blocks.map((b) => b.content)).toEqual(["first", "answer one"])
-    expect(stream._revertedSuffix?.map((b) => b.content)).toEqual([
+    expect(storeHidden().map((b) => b.content)).toEqual([
       "second",
       "answer two",
     ])
-    expect(stream.revertedCount).toBe(1)
+    expect(storeCount()).toBe(1)
   })
 
   it("handles timestamp collision between previous assistant answer and target boundary on loadSession", async () => {
@@ -1395,20 +1394,20 @@ describe("loadSession — parses all messages and populates _revertedSuffix", ()
     const stream = useAgentStore.getState().agentStreams.lead
 
     expect(stream.blocks.map((b) => b.content)).toEqual(["first", "answer one"])
-    expect(stream._revertedSuffix?.map((b) => b.content)).toEqual([
+    expect(storeHidden().map((b) => b.content)).toEqual([
       "second",
       "answer two",
     ])
-    expect(stream.revertedCount).toBe(1)
+    expect(storeCount()).toBe(1)
   })
 
-  it("clears _revertedSuffix when loading a non-reverted session", async () => {
+  it("clears the hidden tail when loading a non-reverted session", async () => {
     useAgentStore.setState({
+      revertState: revertedAt(null, false, { lead: [
+            block("stale", "user", "from old session", "2023-01-01T00:00:00Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
-          _revertedSuffix: [
-            block("stale", "user", "from old session", "2023-01-01T00:00:00Z"),
-          ],
         }),
       },
     })
@@ -1438,33 +1437,30 @@ describe("loadSession — parses all messages and populates _revertedSuffix", ()
 
     await useAgentStore.getState().loadSession("sess-1")
     const stream = useAgentStore.getState().agentStreams.lead
-    expect(stream._revertedSuffix).toEqual([])
+    expect(storeHidden()).toEqual([])
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1"])
   })
 })
 
-describe("sendMessage — clears _revertedSuffix and boundary", () => {
+describe("sendMessage — clears the hidden tail and boundary", () => {
   it("drops local suffix so a stray /redo cannot resurrect deleted rows", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
       leadName: "lead",
-      _leadRevertTime: new Date("2024-01-01T00:00:02Z").getTime(),
+      revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
+            block("u2", "user", "to be deleted", "2024-01-01T00:00:02Z"),
+          ] }),
       agentStreams: {
         lead: makeStream({
           blocks: [block("u1", "user", "kept", "2024-01-01T00:00:00Z")],
-          _revertedSuffix: [
-            block("u2", "user", "to be deleted", "2024-01-01T00:00:02Z"),
-          ],
-          revertedCount: 1,
         }),
       },
     })
 
     await useAgentStore.getState().sendMessage("new message", undefined, { workspace: "/repo/app" })
 
-    const stream = useAgentStore.getState().agentStreams.lead
-    expect(stream._revertedSuffix).toEqual([])
-    expect(stream.revertedCount).toBe(0)
-    expect(useAgentStore.getState()._leadRevertTime).toBeNull()
+    expect(storeHidden()).toEqual([])
+    expect(storeCount()).toBe(0)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBeNull()
   })
 })

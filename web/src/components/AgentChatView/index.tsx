@@ -1,4 +1,3 @@
-// size-ceiling: 812 — the chat route's layout and its wiring: move the session hooks it composes into their own module
 /**
  * AgentChatView — top-level layout for the agent chat route.
  *
@@ -30,6 +29,7 @@ import { Sidebar } from '../Sidebar'
 import { useHealthQuery } from '@/queries'
 import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { isModeSwitching } from '@/stores/useAgentStore/mode-switch-state'
 import { useUIStore } from '@/stores/useUIStore'
 import { useMarkSessionRead } from '@/stores/useUnreadStore'
 import { useReportSessionSeen } from '@/hooks/use-report-session-seen'
@@ -128,7 +128,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const returnFocusToComposer = useCallback(() => inputRef.current?.focus?.({ expand: false }), [])
 
   const [fileRefsEnabled, setFileRefsEnabled] = useState(false)
-  const [isSwitchingInteractionMode, setIsSwitchingInteractionMode] = useState(false)
+  const modeSwitching = useAgentStore((s) => isModeSwitching(s.modeSwitch))
 
   const { isDraggingFile, handleDragEnter, handleDragLeave, handleDragOver, handleDrop } = useDragDrop(inputRef)
 
@@ -191,21 +191,14 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     fileOpenKey,
     setFileOpenKey,
     terminalOpenKey,
-    handledTerminalOpenKeyRef,
     terminalRunRequest,
-    handledTerminalRunKeyRef,
     dockViewRequest,
-    handledDockViewKeyRef,
     dockDiffRequest,
-    handledDockDiffRequestKeyRef,
     dockPreviewRequest,
-    handledDockPreviewRequestKeyRef,
     dockAttachmentRequest,
-    handledDockAttachmentRequestKeyRef,
     dockLayoutRequest,
-    handledDockLayoutKeyRef,
     dockLauncherFocusKey,
-    handledDockLauncherFocusKeyRef,
+    onDockRequestHandled,
     handleOpenAttachment,
     handleOpenPreview,
     dockActiveView,
@@ -487,13 +480,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       capabilities={leadCapabilities}
       interactionMode={sessionInteractionMode}
       pendingInteractionMode={sessionPendingInteractionMode}
-      isSwitchingInteractionMode={isSwitchingInteractionMode}
-      onInteractionModeChange={(mode) => {
-        setIsSwitchingInteractionMode(true)
-        void useAgentStore.getState().setSessionInteractionMode(mode).finally(() => {
-          setIsSwitchingInteractionMode(false)
-        })
-      }}
+      isSwitchingInteractionMode={modeSwitching}
+      onInteractionModeChange={(mode) => void useAgentStore.getState().setSessionInteractionMode(mode)}
       slashCommands={slashCommands}
       snippetCommands={snippetCommands}
       onSlashCommand={handleSlashCommand}
@@ -749,21 +737,14 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               selectedFilePath={fileViewer?.path ?? null}
               selectedFileOpenKey={fileOpenKey}
               terminalOpenKey={terminalOpenKey}
-              handledTerminalOpenKeyRef={handledTerminalOpenKeyRef}
               terminalRunRequest={terminalRunRequest}
-              handledTerminalRunKeyRef={handledTerminalRunKeyRef}
               viewRequest={dockViewRequest}
-              handledViewRequestKeyRef={handledDockViewKeyRef}
               diffRequest={dockDiffRequest}
-              handledDiffRequestKeyRef={handledDockDiffRequestKeyRef}
               previewRequest={dockPreviewRequest}
-              handledPreviewRequestKeyRef={handledDockPreviewRequestKeyRef}
               attachmentRequest={dockAttachmentRequest}
-              handledAttachmentRequestKeyRef={handledDockAttachmentRequestKeyRef}
               layoutRequest={dockLayoutRequest}
-              handledLayoutRequestKeyRef={handledDockLayoutKeyRef}
               launcherFocusKey={dockLauncherFocusKey}
-              handledLauncherFocusKeyRef={handledDockLauncherFocusKeyRef}
+              onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}
               onSendPlanComments={handleSendPlanComments}
               onActiveViewChange={setDockActiveView}

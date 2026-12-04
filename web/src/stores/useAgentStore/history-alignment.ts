@@ -37,7 +37,8 @@ export function keepLiveIds(stream: AgentStream, shownBefore: readonly ContentBl
 export function hasLiveContent(stream: AgentStream | undefined, isWorking: boolean, sinceMs: number): boolean {
   if (!stream) return false
   if (stream.currentBlocks.length === 0) return false
-  if (isWorking || stream.status === 'working' || stream._turnStartedAt !== null) return true
+  // A failed turn keeps its uncommitted blocks, and no page read before the failure holds them.
+  if (isWorking || stream.status === 'working' || stream.status === 'error') return true
   return stream.currentBlocks.some((block) => {
     if (block.type === 'tool' && !block.toolDone) return true
     if (!block.timestamp) return true
@@ -99,19 +100,19 @@ function isEphemeralLive(block: ContentBlock): boolean {
 
 /** How many of a stream's live blocks a history snapshot can already cover.
  *
- *  `liveCountAtFetch` was sampled when the fetch started. If the stream's
- *  current turn began *after* that sample, the snapshot cannot describe any of
- *  it, so the caller's `turnStartedAfterFetch` value applies instead — `0`
- *  when the turn is over (nothing to drop) or the full live length when it is
- *  still running (the whole prefix is newer than the snapshot). */
+ *  `liveCountAtFetch` was sampled when the fetch started. If the session's
+ *  current turn began (``since``, ``runSince``) *after* that sample, the
+ *  snapshot cannot describe any of it, so the caller's `turnStartedAfterFetch`
+ *  value applies instead — `0` when the turn is over (nothing to drop) or the
+ *  full live length when it is still running (the whole prefix is newer than
+ *  the snapshot). */
 export function snapshotCoverableCount(
-  stream: AgentStream,
+  since: number | null,
   fetchStartedAt: number,
   liveCountAtFetch: number,
   turnStartedAfterFetch: number,
 ): number {
-  const turnStartedAt = stream._turnStartedAt
-  return turnStartedAt != null && turnStartedAt >= fetchStartedAt
+  return since !== null && since >= fetchStartedAt
     ? turnStartedAfterFetch
     : liveCountAtFetch
 }

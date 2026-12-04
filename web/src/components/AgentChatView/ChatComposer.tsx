@@ -8,6 +8,7 @@
 import { useCallback, useEffect, type RefObject } from 'react'
 import type { AgentCapabilities, ContentBlock } from '@/api/types'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { stopPhase } from '@/stores/useAgentStore/run-state'
 import type { AgentStoreState } from '@/stores/useAgentStore/types'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -129,6 +130,7 @@ export function ChatComposer({
   onMount,
 }: ChatComposerProps) {
   const pushToast = useToastStore((s) => s.push)
+  const stopKind = useAgentStore((s) => stopPhase(s.sessionRun))
 
   // The child composer's ref is set before this runs.
   useEffect(() => { onMount?.() }, [onMount])
@@ -241,6 +243,7 @@ export function ChatComposer({
       fileRefs={fileRefs}
       onFileRefsNeeded={onFileRefsNeeded}
       isStreaming={isAgentWorking}
+      stopPhase={stopKind}
       disabled={isSessionLoading}
       // Desktop: Send says the server is gone instead of looking ready; the
       // draft stays (desktop mockup 12.1). A phone keeps its send-and-restore.

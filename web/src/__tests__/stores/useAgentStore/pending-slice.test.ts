@@ -6,7 +6,8 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { isRunLive, runOf } from '@/stores/useAgentStore/run-state'
+import { isRunLive, runOf, runSince } from '@/stores/useAgentStore/run-state'
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(resetAsyncStore)
 
@@ -138,7 +139,7 @@ describe("sendMessage", () => {
     await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })
 
     const state = useAgentStore.getState()
-    expect(state.error).toEqual({ title: "Couldn't send the message", message: "Network failure" })
+    expect(failureOf(state, 'send')).toEqual({ title: "Couldn't send the message", message: "Network failure" })
     expect(isRunLive(state.sessionRun)).toBe(false)
   })
 
@@ -146,20 +147,30 @@ describe("sendMessage", () => {
     mockPostAgentChat.mockImplementation(() => Promise.reject("unknown"))
     useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
     await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })
-    expect(useAgentStore.getState().error).toEqual({ title: "Couldn't send the message", message: "Couldn't send the message" })
+    expect(failureOf(useAgentStore.getState(), 'send')).toEqual({ title: "Couldn't send the message", message: "Couldn't send the message" })
+  })
+
+  it("keeps the start of the turn that was already running when the server queues the send behind it", async () => {
+    useAgentStore.setState({ leadName: "lead", sessionRun: runOf(true, 42), agentStreams: { lead: makeStream() } })
+    mockPostAgentChat.mockImplementationOnce(() => Promise.resolve({ status: "queued", session_id: "sess-q", message_id: "m-q" }))
+
+    await useAgentStore.getState().sendMessage("later", undefined, { workspace: "/repo/app" })
+
+    expect(runSince(useAgentStore.getState().sessionRun)).toBe(42)
   })
 
   // The composer restores the draft on a failed send, so the retry is a second
   // send of the same text: the first one's bubble must not outlive its failure.
   it("removes the optimistic bubble when the send is rejected, so a retry shows one", async () => {
-    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ _turnStartedAt: 42 }) } })
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
     mockPostAgentChat.mockImplementationOnce(() => Promise.reject(new Error("Network failure")))
 
     const first = await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })
 
     expect(first).toBe(false)
     expect(useAgentStore.getState().agentStreams.lead.currentBlocks).toHaveLength(0)
-    expect(useAgentStore.getState().agentStreams.lead._turnStartedAt).toBe(42)
+    // The refused send ends the run it started.
+    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(false)
 
     const retry = await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })
 
@@ -379,7 +390,7 @@ describe("sendMessage: queue behaviour", () => {
     expect(pending[0].attachments).toEqual([
       { original_name: "doc.txt", media_type: expect.stringMatching(/^text\/plain/), category: "document" },
     ])
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'send')).toBeNull()
   })
 
   it("categorises queued image attachments as images", async () => {
@@ -413,7 +424,7 @@ describe("sendMessage: queue behaviour", () => {
     await useAgentStore.getState().sendMessage("queued", undefined, { workspace: "/repo/app" })
 
     expect(useAgentStore.getState()._pendingMessages).toHaveLength(0)
-    expect(useAgentStore.getState().error).toEqual({ title: "Couldn't send the message", message: "Backend did not return a queued message id" })
+    expect(failureOf(useAgentStore.getState(), 'send')).toEqual({ title: "Couldn't send the message", message: "Backend did not return a queued message id" })
   })
 
   it("starts a turn, not a steer, after an error frame ended the run", async () => {

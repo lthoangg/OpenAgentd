@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach } from "bun:test"
 import { mockPostAgentChat, mockAgentStatus, mockSessionHistory, makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(resetAsyncStore)
 
@@ -252,19 +253,19 @@ describe("loadAgentStatus", () => {
       Promise.reject(new Error("Status unavailable"))
     )
     await useAgentStore.getState().loadAgentStatus()
-    expect(useAgentStore.getState().error).toBe("Status unavailable")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("Status unavailable")
   })
 
   it("stays quiet when agentStatus fails for a dropped connection", async () => {
     mockAgentStatus.mockImplementation(() => Promise.reject(new TypeError("Load failed")))
     await useAgentStore.getState().loadAgentStatus()
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
   })
 
   it("sets fallback error for non-Error throws", async () => {
     mockAgentStatus.mockImplementation(() => Promise.reject("unknown"))
     await useAgentStore.getState().loadAgentStatus()
-    expect(useAgentStore.getState().error).toBe("Couldn't load agent status")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("Couldn't load agent status")
   })
 
   it("does nothing when agentStatus returns null", async () => {

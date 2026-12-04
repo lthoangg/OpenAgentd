@@ -26,14 +26,25 @@ const mockSessionHistory = mock(() =>
 }))
 
 import { useAgentStore } from '@/stores/useAgentStore'
-import { streamWatchClock, STREAM_SILENCE_MS, QUESTION_GRACE_MS } from '@/stores/useAgentStore/stream-slice'
+import { streamWatchClock, STREAM_SILENCE_MS, QUESTION_GRACE_MS } from '@/stores/useAgentStore/stream-watch'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf, openQuestion } from '@/stores/useAgentStore/question-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { RESYNC_IDLE } from '@/stores/useAgentStore/resync-state'
 
 type Callbacks = { onEvent: (type: string, data: unknown) => void; onDone?: () => void; onError?: (e: Error) => void }
 
-let timers: { callback: () => void; ms: number; cleared: boolean }[] = []
+// A class, not a literal: the store holds the question timer, and immer freezes plain objects it holds.
+class FakeTimer {
+  cleared = false
+  callback: () => void
+  ms: number
+  constructor(callback: () => void, ms: number) {
+    this.callback = callback
+    this.ms = ms
+  }
+}
+let timers: FakeTimer[] = []
 const realClock = { ...streamWatchClock }
 
 function fire(ms: number) {
@@ -54,7 +65,7 @@ function lastCallbacks(): Callbacks {
 beforeEach(() => {
   timers = []
   streamWatchClock.set = (callback, ms) => {
-    const timer = { callback, ms, cleared: false }
+    const timer = new FakeTimer(callback, ms)
     timers.push(timer)
     return timer as unknown as ReturnType<typeof setTimeout>
   }
@@ -75,6 +86,7 @@ beforeEach(() => {
     _sessionGeneration: 1,
     _silentStreamAttempts: 0,
     _directStreamSession: null,
+    streamResync: RESYNC_IDLE,
   })
 })
 
@@ -158,5 +170,27 @@ describe('stream watch', () => {
 
     expect(openQuestion(useAgentStore.getState())?.id).toBe('q-1')
     expect(mockSessionHistory).not.toHaveBeenCalled()
+  })
+
+  it('holds the question wait, replaces it by the next one and drops it when a resync starts', async () => {
+    useAgentStore.getState().expectQuestion('q-1')
+    const first = useAgentStore.getState().streamResync.question
+    expect(first?.questionId).toBe('q-1')
+
+    useAgentStore.getState().expectQuestion('q-2')
+    expect((first!.timer as unknown as FakeTimer).cleared).toBe(true)
+    const second = useAgentStore.getState().streamResync.question
+    expect(second?.questionId).toBe('q-2')
+
+    await useAgentStore.getState().resyncStream('quiet')
+    expect((second!.timer as unknown as FakeTimer).cleared).toBe(true)
+    expect(useAgentStore.getState().streamResync).toEqual(RESYNC_IDLE)
+  })
+
+  it('forgets the question wait once its timer fires', async () => {
+    useAgentStore.getState().expectQuestion('q-1')
+    fire(QUESTION_GRACE_MS)
+    await flush()
+    expect(useAgentStore.getState().streamResync.question).toBeNull()
   })
 })

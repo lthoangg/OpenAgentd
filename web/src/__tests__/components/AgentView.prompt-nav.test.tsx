@@ -9,6 +9,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useTranscriptFollowStore } from '@/stores/useTranscriptFollowStore'
 import type { ContentBlock } from '@/api/types'
+import { REVERT_LIVE, revertedAt } from '@/stores/useAgentStore/revert-state'
 
 beforeEach(() => {
   useAgentStore.setState({ sessionId: 'session-1' })
@@ -467,7 +468,7 @@ describe('AgentView — a pinned prompt', () => {
   })
 
   afterEach(() => {
-    useAgentStore.setState({ hasMore: false, pinnedPrompt: null, _leadRevertTime: null })
+    useAgentStore.setState({ hasMore: false, pinnedPrompt: null, revertState: REVERT_LIVE })
     useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
   })
 
@@ -503,7 +504,7 @@ describe('AgentView — a pinned prompt', () => {
   })
 
   it('goes once an undo takes the prompt back', () => {
-    useAgentStore.setState({ _leadRevertTime: startedAt })
+    useAgentStore.setState({ revertState: revertedAt(startedAt) })
     const { container } = render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={false} />)
 
     expect(container.querySelector('[data-pinned-prompt]')).toBeNull()

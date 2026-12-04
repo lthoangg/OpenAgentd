@@ -1,25 +1,40 @@
 /**
  * A repository's worktrees from the sidebar: create one (and open a session
  * in it), rename one, and delete a managed one after a confirmation that says
- * what happens to its branch. ``removedWorktreePaths`` keeps a deleted
- * worktree off the rows even while a stale tree still lists it.
+ * what happens to its branch. Each removal is its own state
+ * (``worktree-removal-state``), by directory, so removals at once do not
+ * overwrite each other; ``removedWorktreePaths`` (derived from them) keeps a
+ * deleted worktree off the rows while a stale tree still lists it, and lets
+ * go of it when the tree shows it gone and then back, or a worktree is made
+ * at its path again.
+ *
+ * The dialogs (Create, Rename, the removal's confirmation) are one state
+ * (``worktree-dialog-state``): one is open at a time, saving belongs to the
+ * open one, and a reply that comes after its dialog closed is dropped.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { listWorktrees, removeWorktree } from '@/api/client'
-import type { WorktreeInfo, WorktreeRemoveResponse } from '@/api/types'
+import type { WorktreeInfo } from '@/api/types'
 import {
   loadWorktreesForSource,
   recoverCreatedWorktreeAfterTransientError,
   removeManagedWorktree,
   submitWorktreeSession,
 } from './worktrees'
+import { submitWorktreeRename } from './worktree-dialog'
 import {
-  beginWorktreeTitleEdit,
-  buildOpenWorktreeDialogState,
-  submitWorktreeRename,
-} from './worktree-dialog'
+  CLOSED_DIALOG,
+  createForm,
+  editForm,
+  isCreateSaving,
+  isEditSaving,
+  previewRequest,
+  removeConfirmation,
+  worktreeDialogMachine,
+} from './worktree-dialog-state'
+import { NO_REMOVALS, observeTree, removalsStep, removedPaths } from './worktree-removal-state'
 
 export type WorktreeActions = ReturnType<typeof useWorktreeActions>
 
@@ -41,35 +56,39 @@ export function useWorktreeActions({
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [worktreeEditTarget, setWorktreeEditTarget] = useState<WorktreeInfo | null>(null)
-  const [worktreeEditTitle, setWorktreeEditTitle] = useState('')
-  const [worktreeEditLoading, setWorktreeEditLoading] = useState(false)
   const worktreeEditInputRef = useRef<HTMLInputElement>(null)
-  const [worktreeTarget, setWorktreeTarget] = useState<string | null>(null)
-  const [worktreeName, setWorktreeName] = useState('')
-  const [worktreeBranch, setWorktreeBranch] = useState('')
-  const [worktreeLoading, setWorktreeLoading] = useState(false)
-  const [worktreeRemoving, setWorktreeRemoving] = useState<string | null>(null)
-  const [removedWorktreePaths, setRemovedWorktreePaths] = useState<Set<string>>(() => new Set())
-  // Managed-worktree pending removal — null when no confirmation is open.
+  // Which dialog is open and what it is doing.
+  const [worktreeDialog, moveDialog] = useReducer(worktreeDialogMachine.transition, CLOSED_DIALOG)
+  const { target: worktreeTarget, name: worktreeName, branch: worktreeBranch } = createForm(worktreeDialog)
+  const worktreeLoading = isCreateSaving(worktreeDialog)
+  const { target: worktreeEditTarget, title: worktreeEditTitle } = editForm(worktreeDialog)
+  const worktreeEditLoading = isEditSaving(worktreeDialog)
   // Removing a managed worktree deletes it from disk (git worktree remove),
   // which can drop uncommitted work, so it must be confirmed (error
   // prevention) like session-delete and workspace-removal already are.
-  const [removeWorktreeTarget, setRemoveWorktreeTargetState] = useState<WorktreeInfo | null>(null)
-  // What the removal does to the worktree's branch (a dry run), for the dialog.
-  const [removeWorktreePreview, setRemoveWorktreePreview] = useState<WorktreeRemoveResponse | null>(null)
-  const removeWorktreeAsked = useRef<string | null>(null)
+  const { target: removeWorktreeTarget, preview: removeWorktreePreview } = removeConfirmation(worktreeDialog)
+  // Every removal by directory: spinning, or deleted and kept off the rows.
+  const [worktreeRemovals, moveRemoval] = useReducer(removalsStep, NO_REMOVALS)
+  // What the tree shows about the deleted ones follows the tree: moved in render.
+  for (const event of observeTree(worktreeRemovals, (directory) => worktreeSourceByDirectory.has(directory))) moveRemoval(event)
+  const removedWorktreePaths = useMemo(() => removedPaths(worktreeRemovals), [worktreeRemovals])
+  // Open the removal's confirmation for ``item``, or close it with ``null``.
   const setRemoveWorktreeTarget = (item: WorktreeInfo | null) => {
-    setRemoveWorktreeTargetState(item)
-    setRemoveWorktreePreview(null)
-    removeWorktreeAsked.current = item?.directory ?? null
-    const source = item?.managed ? worktreeSourceByDirectory.get(item.directory) ?? worktreeTarget : null
-    if (!item || !source) return
-    // The dialog stands without the answer; it only loses the branch line.
-    removeWorktree(source, item.directory, { dryRun: true })
-      .then((preview) => { if (removeWorktreeAsked.current === item.directory) setRemoveWorktreePreview(preview) })
-      .catch(() => {})
+    if (!item) moveDialog({ type: 'close' })
+    else moveDialog({ type: 'open_remove', target: item, source: worktreeSourceByDirectory.get(item.directory) ?? null })
   }
+
+  // What the removal does to the worktree's branch (a dry run), for the
+  // dialog, which stands without the answer; it only loses the branch line.
+  // The reply names its dialog, so one that comes late is dropped.
+  const checking = previewRequest(worktreeDialog)
+  useEffect(() => {
+    if (!checking) return
+    const { n, source, target } = checking
+    removeWorktree(source, target.directory, { dryRun: true })
+      .then((preview) => moveDialog({ type: 'previewed', n, preview }))
+      .catch(() => moveDialog({ type: 'preview_failed', n }))
+  }, [checking])
 
   useEffect(() => {
     if (worktreeEditTarget) worktreeEditInputRef.current?.focus()
@@ -78,126 +97,126 @@ export function useWorktreeActions({
   const loadWorktreesForTarget = useCallback((path: string) => loadWorktreesForSource(path, listWorktrees), [])
 
   const openWorktreeDialog = (path: string) => {
-    const nextState = buildOpenWorktreeDialogState(path)
-    setWorktreeTarget(nextState.target)
-    setWorktreeName(nextState.name)
-    setWorktreeBranch(nextState.branch)
-    setWorktreeRemoving(nextState.removing)
-    setError(nextState.error)
+    moveDialog({ type: 'open_create', target: path })
+    setError(null)
   }
 
   const handleRemoveWorktree = async (item: WorktreeInfo) => {
     if (!item.managed) return
     const directory = item.directory
-    setWorktreeRemoving(directory)
+    moveRemoval({ directory, type: 'start' })
     setError(null)
     try {
       const result = await removeManagedWorktree(item, {
-        worktreeTarget,
+        // No other dialog is open once a removal is confirmed.
+        worktreeTarget: null,
         worktreeSourceByDirectory,
         loadWorktreesForSource: loadWorktreesForTarget,
         refreshWorkspaceTree,
       })
-      if (!result) return
-      setRemovedWorktreePaths((current) => new Set(current).add(result.removedDirectory))
+      if (!result) {
+        moveRemoval({ directory, type: 'fail' })
+        return
+      }
+      moveRemoval({ directory: result.removedDirectory, type: 'done' })
       onRemoved(result.removedDirectory)
     } catch (err) {
+      moveRemoval({ directory, type: 'fail' })
       setError(err instanceof Error ? err.message : "Couldn't remove worktree")
-    } finally {
-      setWorktreeRemoving(null)
     }
   }
 
   // Commit the removal from the confirmation dialog.
   const confirmRemoveWorktree = () => {
     const target = removeWorktreeTarget
-    setRemoveWorktreeTarget(null)
+    moveDialog({ type: 'close' })
     if (target) void handleRemoveWorktree(target)
   }
 
   const submitWorktree = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!worktreeTarget) return
-    setWorktreeLoading(true)
+    if (worktreeDialog.kind !== 'creating') return
+    const { n, target, name, branch } = worktreeDialog
+    moveDialog({ type: 'submit' })
     setError(null)
     try {
-      await submitWorktreeSession({
-        worktreeTarget,
-        worktreeName,
-        worktreeBranch,
+      const created = await submitWorktreeSession({
+        worktreeTarget: target,
+        worktreeName: name,
+        worktreeBranch: branch,
         queryClient,
         refreshWorkspaceTree,
         navigate,
         onMobileClose,
         loadWorktreesForSource: loadWorktreesForTarget,
       })
-      setWorktreeTarget(null)
+      moveRemoval({ directory: created.workspace, type: 'reappear' })
+      moveDialog({ type: 'created', n })
     } catch (err) {
       const recovered = await recoverCreatedWorktreeAfterTransientError({
         error: err,
-        worktreeTarget,
-        worktreeName,
+        worktreeTarget: target,
+        worktreeName: name,
         loadWorktreesForSource: loadWorktreesForTarget,
         refreshWorkspaceTree,
         navigate: ({ to }) => navigate({ to }),
         onMobileClose,
       })
       if (recovered) {
-        setWorktreeTarget(null)
+        moveRemoval({ directory: recovered.workspace, type: 'reappear' })
+        moveDialog({ type: 'created', n })
         setError(null)
         return
       }
+      moveDialog({ type: 'create_failed', n })
       setError(err instanceof Error ? err.message : "Couldn't create worktree")
-    } finally {
-      setWorktreeLoading(false)
     }
   }
 
   const handleWorktreeEdit = (item: WorktreeInfo) => {
-    const nextState = beginWorktreeTitleEdit(item)
-    setWorktreeEditTarget(nextState.target)
-    setWorktreeEditTitle(nextState.title)
+    moveDialog({ type: 'open_edit', target: item })
   }
 
   const submitWorktreeTitle = async (e: React.FormEvent) => {
     e.preventDefault()
-    setWorktreeEditLoading(true)
+    if (worktreeDialog.kind !== 'editing') return
+    const { n, target, title } = worktreeDialog
+    moveDialog({ type: 'submit' })
     setError(null)
     try {
       const renamed = await submitWorktreeRename({
-        target: worktreeEditTarget,
-        title: worktreeEditTitle,
+        target,
+        title,
         refreshWorkspaceTree,
       })
-      if (!renamed) return
-      setWorktreeEditTarget(null)
+      // Nothing to save (an empty title): the form stays as it was.
+      moveDialog({ type: renamed ? 'renamed' : 'rename_failed', n })
     } catch (err) {
+      moveDialog({ type: 'rename_failed', n })
       setError(err instanceof Error ? err.message : "Couldn't rename worktree")
-    } finally {
-      setWorktreeEditLoading(false)
     }
   }
 
   return {
     worktreeTarget,
-    setWorktreeTarget,
     worktreeName,
-    setWorktreeName,
+    setWorktreeName: (name: string) => moveDialog({ type: 'set_name', name }),
     worktreeBranch,
-    setWorktreeBranch,
+    setWorktreeBranch: (branch: string) => moveDialog({ type: 'set_branch', branch }),
     worktreeLoading,
-    worktreeRemoving,
+    worktreeRemovals,
     removedWorktreePaths,
     removeWorktreeTarget,
     removeWorktreePreview,
     setRemoveWorktreeTarget,
     confirmRemoveWorktree,
     worktreeEditTarget,
-    setWorktreeEditTarget,
     worktreeEditTitle,
-    setWorktreeEditTitle,
+    setWorktreeEditTitle: (title: string) => moveDialog({ type: 'set_title', title }),
     worktreeEditLoading,
     worktreeEditInputRef,
+    /** Cancel whichever dialog is open. */
+    closeWorktreeDialog: () => moveDialog({ type: 'close' }),
     openWorktreeDialog,
     submitWorktree,
     handleWorktreeEdit,

@@ -4,6 +4,7 @@
  * transcript and the error banner.
  */
 import { generateBlockId } from '@/utils/blocks'
+import { applyFailure } from './failure-state'
 import { appendLocalBlocks, ensureAgent } from './helpers'
 import { applyRun, isLiveStatus, markRowRunning, reportAgents, setAgentStatus } from './run-state'
 import { commitLiveBlocks } from './sse-turn'
@@ -62,14 +63,17 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       }
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
 
-      if (lastErr && !draft.error) {
-        draft.error = {
-          title: errTitle || `Agent '${agent}' error`,
-          message: lastErr,
-          code: errCode,
-          category: errCategory || 'system',
-          agent,
-        }
+      if (lastErr) {
+        applyFailure(draft, 'stream', {
+          type: 'fail',
+          error: {
+            title: errTitle || `Agent '${agent}' error`,
+            message: lastErr,
+            code: errCode,
+            category: errCategory || 'system',
+            agent,
+          },
+        })
       }
 
       if (lastErr && isProviderFailure(errTitle, lastErr, errCode, errCategory)) {
@@ -147,9 +151,10 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
   const details = d.details as string | undefined
 
   set((draft) => {
-    draft.error = title || code || category || agent
-      ? { title, message, code, category, agent }
-      : message
+    applyFailure(draft, 'stream', {
+      type: 'fail',
+      error: title || code || category || agent ? { title, message, code, category, agent } : message,
+    })
     applyRun(draft, { type: 'end' })
     // The lead's mirrored status ends with the run it belongs to: left at
     // ``working`` it read as mid-turn and the next send steered a dead turn.

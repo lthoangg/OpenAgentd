@@ -38,6 +38,7 @@ import { createDefaultAgentStream } from "@/stores/useAgentStore/defaults"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 import { linkOf, isLinkOpen, applyLink } from '@/stores/useAgentStore/link-state'
+import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
 
 const REAL_SET_TIMEOUT = globalThis.setTimeout
 const REAL_CLEAR_TIMEOUT = globalThis.clearTimeout
@@ -96,7 +97,7 @@ beforeEach(() => {
     sessionRun: runOf(true),
     streamLink: linkOf(false, 0),
     questionCard: questionCardOf(null),
-    error: null,
+    failureSlots: NO_FAILURES,
     _abortController: null,
     _reconnectTimer: null,
     _unloading: false,
@@ -168,7 +169,7 @@ describe("session stream link: held frames", () => {
     useAgentStore.getState().connectStream()
 
     await history.release()
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBeNull()
     expect(useAgentStore.getState()._reconnectTimer).toBeNull()
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(true)
   })
@@ -198,7 +199,7 @@ describe("session stream link: closes and retries", () => {
     useAgentStore.getState().connectStream()
     links[0].onError(new Error("Stream failed: 500"))
 
-    expect(useAgentStore.getState().error).toBe("Stream failed: 500")
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBe("Stream failed: 500")
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(false)
     expect(useAgentStore.getState()._reconnectTimer).toBeNull()
     expect(mockAgentStream).toHaveBeenCalledTimes(1)
@@ -209,7 +210,7 @@ describe("session stream link: closes and retries", () => {
     useAgentStore.getState().connectStream()
     links[0].onError(new Error("Stream failed: 500"))
 
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBeNull()
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(false)
     expect(useAgentStore.getState()._reconnectTimer).toBeNull()
   })
@@ -243,7 +244,7 @@ describe("session stream link: closes and retries", () => {
 
     links[0].onError(new Error("old link broke"))
     links[0].onDone()
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBeNull()
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(true)
     expect(useAgentStore.getState().cacheInvalidations).toEqual([])
     expect(mockAgentStream).toHaveBeenCalledTimes(2)

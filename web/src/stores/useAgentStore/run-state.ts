@@ -8,7 +8,15 @@
  * "working" flag the UI reads (Stop, Undo, the dots, the composer) is
  * ``isRunLive`` over it. ``rowMarked`` remembers that the sidebar row was
  * already told the session runs: every member of a team reports ``working``,
- * and one patch per turn is enough.
+ * and one patch per turn is enough. ``stop`` is where a Stop stands while
+ * the turn runs: none asked, the interrupt in flight, or it failed (the turn
+ * still runs, and the Stop button says so). ``since`` is when the turn
+ * began (a send, a compact, an injected message, the first frame of text or
+ * a tool) or ``null`` while it has produced nothing; ``restart`` is the lead's
+ * ``currentBlocks`` length when an answer restarted the turn with no new
+ * user message, so "about to respond" is derived (``isAwaitingRestartOutput``)
+ * and ends with the run. Both go with the run, so there is no marker on an
+ * agent stream to clear.
  *
  * Each agent's own status (``AgentStream.status``) mirrors the backend's
  * member state (``appv3/crates/agent/data/session_states.json``); the server
@@ -18,9 +26,17 @@
 import { defineMachine } from '@/lib/machine'
 import type { AgentStore, AgentStream, SessionStatus } from './types'
 
+/** Where a Stop stands inside a running turn. */
+export type StopPhase =
+  | { kind: 'none' }
+  /** The interrupt was sent; the reload that adopts the server's word has not landed. */
+  | { kind: 'interrupting' }
+  /** The interrupt failed; the turn still runs and Stop may be tried again. */
+  | { kind: 'failed'; message: string }
+
 export type SessionRun =
   | { kind: 'idle' }
-  | { kind: 'running'; rowMarked: boolean }
+  | { kind: 'running'; rowMarked: boolean; stop: StopPhase; since: number | null; restart: number | null }
 
 export type RunEvent =
   /** This client started or resumed a turn: a send, a compact, an answer, an injected message. */
@@ -29,18 +45,29 @@ export type RunEvent =
   | { type: 'report'; live: boolean }
   /** The server's word on whether the turn runs: a history page, a mode switch reply. */
   | { type: 'snapshot'; live: boolean }
+  /** The turn's start is known (a send, a compact, an injected message, a first frame) or cleared (``null``). */
+  | { type: 'mark_turn'; at: number | null }
+  /** An answer restarted the turn with no new user message; ``atBlocks`` is the lead's live block count. */
+  | { type: 'restart'; atBlocks: number }
   /** The turn failed, or could not start (the send or compact was refused). */
   | { type: 'end' }
   /** The sidebar row was patched to running. */
   | { type: 'row_marked' }
   /** The sidebar row may no longer say running (patched off, or the feed reattached). */
   | { type: 'row_unmarked' }
+  /** Stop was asked for. A second one while ``interrupting`` changes nothing. */
+  | { type: 'stop_requested' }
+  /** The interrupt failed. */
+  | { type: 'stop_failed'; message: string }
+  /** The interrupt landed and the reload found the turn still running. */
+  | { type: 'stop_settled' }
   /** A switch to another session, or a new draft. */
   | { type: 'reset' }
 
 export const RUN_IDLE: SessionRun = { kind: 'idle' }
 
-const running = (rowMarked = false): SessionRun => ({ kind: 'running', rowMarked })
+const NO_STOP: StopPhase = { kind: 'none' }
+const running = (rowMarked = false): SessionRun => ({ kind: 'running', rowMarked, stop: NO_STOP, since: null, restart: null })
 const toIdle = (): SessionRun => RUN_IDLE
 
 export const runMachine = defineMachine<SessionRun, RunEvent>('session run', {
@@ -48,19 +75,32 @@ export const runMachine = defineMachine<SessionRun, RunEvent>('session run', {
     start: () => running(),
     report: (s, e) => (e.live ? running() : s),
     snapshot: (s, e) => (e.live ? running() : s),
+    // A frame of a turn that already ended, or a send's rollback after it did: nothing runs to mark.
+    mark_turn: (s) => s,
+    restart: (s) => s,
     // A failure report or a refused send after the turn already ended.
     end: (s) => s,
     // The feed reattached, or a stopped row was patched again: nothing to forget.
     row_unmarked: (s) => s,
+    // The turn ended while the interrupt was in flight: there is nothing left to stop.
+    stop_failed: (s) => s,
+    stop_settled: (s) => s,
     reset: toIdle,
   },
   running: {
-    start: (s) => s,
+    // A new turn is a new chance: a failed Stop no longer applies to it.
+    start: (s) => (s.stop.kind === 'failed' ? { ...s, stop: NO_STOP } : s),
     report: (s, e) => (e.live ? s : RUN_IDLE),
     snapshot: (s, e) => (e.live ? s : RUN_IDLE),
+    mark_turn: (s, e) => (s.since === e.at ? s : { ...s, since: e.at }),
+    restart: (s, e) => ({ ...s, restart: e.atBlocks }),
     end: toIdle,
-    row_marked: () => running(true),
-    row_unmarked: () => running(false),
+    row_marked: (s) => ({ ...s, rowMarked: true }),
+    row_unmarked: (s) => ({ ...s, rowMarked: false }),
+    // A second click while the interrupt is in flight sends nothing: ``canRequestStop`` says so.
+    stop_requested: (s) => (s.stop.kind === 'interrupting' ? s : { ...s, stop: { kind: 'interrupting' } }),
+    stop_failed: (s, e) => ({ ...s, stop: { kind: 'failed', message: e.message } }),
+    stop_settled: (s) => ({ ...s, stop: NO_STOP }),
     reset: toIdle,
   },
 })
@@ -70,9 +110,45 @@ export function isRunLive(run: SessionRun): boolean {
   return run.kind === 'running'
 }
 
-/** A session run for a store seed: live or idle. */
-export function runOf(live: boolean): SessionRun {
-  return live ? running() : RUN_IDLE
+export type StopKind = StopPhase['kind']
+
+/** Where the Stop stands: ``none`` while nothing runs. */
+export function stopPhase(run: SessionRun): StopKind {
+  return run.kind === 'running' ? run.stop.kind : 'none'
+}
+
+/** When the live turn began, or ``null``: nothing runs, or it has produced nothing yet. */
+export function runSince(run: SessionRun): number | null {
+  return run.kind === 'running' ? run.since : null
+}
+
+/**
+ * An answered question restarted the lead's turn and it has produced
+ * nothing yet, so the UI shows "about to respond" dots.
+ *
+ * Derived, never stored. Content arriving grows the lead's ``currentBlocks``
+ * past the mark taken at the restart, so this falls false by itself. The
+ * lead's ``status`` carries the rest: only a ``working`` lead can still be
+ * about to respond, so a turn that failed or parked on another question
+ * stops matching whether or not an event said so. The run carries the mark
+ * and drops it when the run ends, which also covers a client that missed the
+ * whole resumed turn and learns the outcome from a history fetch.
+ */
+export function isAwaitingRestartOutput(state: Pick<AgentStore, 'sessionRun' | 'leadName' | 'agentStreams'>): boolean {
+  const run = state.sessionRun
+  if (run.kind !== 'running' || run.restart === null) return false
+  const lead = state.leadName ? state.agentStreams[state.leadName] : undefined
+  return lead?.status === 'working' && lead.currentBlocks.length <= run.restart
+}
+
+/** A Stop may be sent: a turn runs and no interrupt is already in flight. */
+export function canRequestStop(run: SessionRun): boolean {
+  return run.kind === 'running' && run.stop.kind !== 'interrupting'
+}
+
+/** A session run for a store seed: live (since when, if known) or idle. */
+export function runOf(live: boolean, since: number | null = null): SessionRun {
+  return live ? { kind: 'running', rowMarked: false, stop: NO_STOP, since, restart: null } : RUN_IDLE
 }
 
 /** The name the lead has until the store learns the real one (the first send, a history page). */

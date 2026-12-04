@@ -22,6 +22,7 @@ import {
 } from '../InputComposer'
 import type { SlashCommand, SnippetCommand } from '../InputComposer/commands'
 import type { SendDelivery } from '../InputComposer/deliveries'
+import type { StopKind } from '@/stores/useAgentStore/run-state'
 import { JumpToLatestChip } from '../JumpToLatestChip'
 import { RevertNotice } from '../RevertNotice'
 import type { ComposerActions } from './PlusMenu'
@@ -50,6 +51,8 @@ export interface ComposerProps {
   fileRefs?: FileRef[]
   onFileRefsNeeded?: () => void
   isStreaming?: boolean
+  /** Where a Stop stands; the Stop button shows it. */
+  stopPhase?: StopKind
   disabled?: boolean
   /** Send is off for this reason (the server does not answer); the draft stays. */
   sendBlockedReason?: string | null

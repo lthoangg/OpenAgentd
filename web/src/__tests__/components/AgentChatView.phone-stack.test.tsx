@@ -14,6 +14,9 @@ import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
+import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
+import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
 
 let centerWidth = 1200
 mock.module('@/hooks/use-element-width', () => ({
@@ -151,6 +154,7 @@ mock.module('@/components/composer/Composer', () => ({
 mock.module('@/stores/useAgentStore', () => {
   const state = {
     connectStream: () => null,
+    disconnect: () => {},
     loadAgentStatus: async () => {},
     loadSession: async () => {},
     sendMessage: async () => {},
@@ -161,7 +165,7 @@ mock.module('@/stores/useAgentStore', () => {
     setupRequired: null,
     dismissSetupRequired: () => {},
     activeAgent: 'code',
-    agentStreams: { lead: { blocks: [], currentBlocks: [], status: 'idle', lastError: null, revertedCount: 0, revertedMessages: [], usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 } } },
+    agentStreams: { lead: { blocks: [], currentBlocks: [], status: 'idle', lastError: null, usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 } } },
     agentNames: ['lead'],
     sessionRun: runOf(false),
     questionCard: { kind: 'none' as const },
@@ -173,6 +177,9 @@ mock.module('@/stores/useAgentStore', () => {
     sessionFastMode: false,
     leadName: 'lead',
     streamLink: linkOf(false),
+    modeSwitch: MODE_SETTLED,
+    revertState: REVERT_LIVE,
+    queuedCancels: NO_QUEUED_CHANGES,
   }
   return {
     useAgentStore: Object.assign(

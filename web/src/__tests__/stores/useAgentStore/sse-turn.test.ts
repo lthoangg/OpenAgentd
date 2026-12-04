@@ -7,6 +7,8 @@ import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { mockSendDesktopNotification, makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
+import { REVERT_LIVE, revertedAt } from '@/stores/useAgentStore/revert-state'
+import { failureOf, failuresWith } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(resetAsyncStore)
 
@@ -112,7 +114,7 @@ describe("queued_turn_start: the steers a turn takes in", () => {
       _pendingMessages: [
         { id: "pm-1", sessionId: "session-a", content: "queued after undo" },
       ],
-      error: "Cannot undo while agents are working — /stop first",
+      failureSlots: failuresWith('stream', "Cannot undo while agents are working — /stop first"),
     })
 
     useAgentStore.getState()._handleSSEEvent("queued_turn_start", { agent: "lead", message_ids: ["pm-1"] })
@@ -120,7 +122,7 @@ describe("queued_turn_start: the steers a turn takes in", () => {
 
     const state = useAgentStore.getState()
     expect(isRunLive(state.sessionRun)).toBe(true)
-    expect(state.error).toBeNull()
+    expect(failureOf(state, 'stream')).toBeNull()
     expect(state.agentStreams.lead.status).toBe("working")
     expect(state.agentStreams.lead.currentBlocks.map((block) => block.content)).toEqual([
       "queued after undo",
@@ -397,8 +399,9 @@ describe("done: notifications", () => {
         sessionId: "session-a",
         leadName: "lead",
         agentStreams: {
-          lead: makeStream({ status: "working" as const, _turnStartedAt: 0 }),
+          lead: makeStream({ status: "working" as const }),
         },
+        sessionRun: runOf(true, 0),
         _pendingMessages: [
           { id: "pm-a1", sessionId: "session-a", content: "queued follow-up", submittedAt: 4_700 },
         ],
@@ -441,7 +444,7 @@ describe("done: notifications", () => {
 // block as a ghost message in the chat area.
 
 describe("ghost message regression: queued_turn_start after /undo", () => {
-  it("drops a pending user block when _leadRevertTime covers its submittedAt", () => {
+  it("drops a pending user block when the revert boundary covers its submittedAt", () => {
     // Simulate: user sent a message at t=1000, undo ran setting revert boundary
     // to t=1000, then queued_turn_start fires (race condition).
     const revertTime = 1000
@@ -449,7 +452,7 @@ describe("ghost message regression: queued_turn_start after /undo", () => {
       sessionId: "session-a",
       leadName: "lead",
       sessionRun: runOf(false),
-      _leadRevertTime: revertTime,
+      revertState: revertedAt(revertTime),
       agentStreams: {
         lead: makeStream({ status: "idle" as const }),
       },
@@ -471,7 +474,7 @@ describe("ghost message regression: queued_turn_start after /undo", () => {
       sessionId: "session-a",
       leadName: "lead",
       sessionRun: runOf(false),
-      _leadRevertTime: revertTime,
+      revertState: revertedAt(revertTime),
       agentStreams: {
         lead: makeStream({ status: "idle" as const }),
       },
@@ -493,7 +496,7 @@ describe("ghost message regression: queued_turn_start after /undo", () => {
       sessionId: "session-a",
       leadName: "lead",
       sessionRun: runOf(false),
-      _leadRevertTime: null,
+      revertState: REVERT_LIVE,
       agentStreams: {
         lead: makeStream({ status: "idle" as const }),
       },
@@ -517,7 +520,7 @@ describe("ghost message regression: done event after /undo", () => {
       sessionId: "session-a",
       leadName: "lead",
       sessionRun: runOf(true),
-      _leadRevertTime: revertTime,
+      revertState: revertedAt(revertTime),
       agentStreams: {
         lead: makeStream({
           status: "working" as const,
@@ -549,7 +552,7 @@ describe("ghost message regression: done event after /undo", () => {
       sessionId: "session-a",
       leadName: "lead",
       sessionRun: runOf(true),
-      _leadRevertTime: revertTime,
+      revertState: revertedAt(revertTime),
       agentStreams: {
         lead: makeStream({
           status: "working" as const,
@@ -575,7 +578,7 @@ describe("ghost message regression: done event after /undo", () => {
       sessionId: "session-a",
       leadName: "lead",
       sessionRun: runOf(true),
-      _leadRevertTime: null,
+      revertState: REVERT_LIVE,
       agentStreams: {
         lead: makeStream({
           status: "working" as const,

@@ -1,4 +1,4 @@
-// size-ceiling: 823 — the composer's wiring: move the imperative handle (lines ~320-420) into its own hook
+// size-ceiling: 828 — the composer's wiring: move the imperative handle (lines ~320-420) into its own hook
 // Not compiled: the React Compiler skipped InputComposer (a ref read in
 // render) before its split; compiling it is a change of its own to verify.
 'use no memo'
@@ -34,6 +34,7 @@ import { SendButton } from './sendButton'
 import { SessionModeToggle } from '../SessionModeToggle'
 import type { ComposerActions } from '../composer/PlusMenu'
 import { useComposerActions } from './plusActions'
+import type { StopKind } from '@/stores/useAgentStore/run-state'
 
 // Re-export the public type so callers can import ``FileRef`` from this module
 // alongside the component. (The helper ``findActiveMention`` is imported from
@@ -56,6 +57,8 @@ export interface InputComposerProps {
   fileRefs?: FileRef[]
   onFileRefsNeeded?: () => void
   isStreaming?: boolean
+  /** Where a Stop stands (``stopPhase`` in ``run-state``): the Stop button shows it. */
+  stopPhase?: StopKind
   disabled?: boolean
   /**
    * Why a message cannot go out now (the server does not answer). Send is
@@ -166,6 +169,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   fileRefs = [],
   onFileRefsNeeded,
   isStreaming = false,
+  stopPhase = 'none',
   disabled,
   sendBlockedReason = null,
   placeholder = 'Message OpenAgentd…',
@@ -772,6 +776,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         <SendButton
           hasMessage={hasMessage}
           isStreaming={isStreaming}
+          stopPhase={stopPhase}
           disabled={disabled}
           sendBlockedReason={sendBlockedReason}
           onStop={onStop}

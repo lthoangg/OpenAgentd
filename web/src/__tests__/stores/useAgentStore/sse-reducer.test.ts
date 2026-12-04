@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(() => {
   useAgentStore.setState({
@@ -13,7 +14,7 @@ beforeEach(() => {
     agentNames: [],
     sessionId: "sid-1",
     sessionRun: runOf(true),
-    error: null,
+    failureSlots: NO_FAILURES,
     setupRequired: null,
     sessionInteractionMode: "code",
     sessionPendingInteractionMode: "plan",

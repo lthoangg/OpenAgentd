@@ -6,6 +6,7 @@ import { validateWorkspace } from '@/api/client'
 import { isMissingSessionError } from '@/lib/session-errors'
 import { latestTopLevelSession } from '@/components/Sidebar/workspace'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { applyFailure } from '@/stores/useAgentStore/failure-state'
 import { applyCacheInvalidations, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import { initBroadcastSync, broadcastMessage } from '@/lib/broadcast-sync'
 import { queryKeys } from '@/queries'
@@ -190,7 +191,7 @@ function AgentLayoutBase() {
           if (cancelled) return
           removeWorkspace(lastWorkspace.path)
           useAgentStore.setState((state) => {
-            state.error = null
+            applyFailure(state, 'load', { type: 'clear' })
           })
           if (chatPath) openDraft(chatPath)
         }

@@ -207,6 +207,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     agent, are never handed back: a member's report waiting for a busy lead
     stays out of the queue and appears as "Report from …" once the lead
     reads it or the turn is stopped `[v3.30.0]`.
+  - Stop turns into a spinner while the stop is on its way, and a second
+    press does nothing. If the server does not take the stop, the button
+    gets a red ring and its tooltip reads "Couldn't stop. Try again",
+    instead of looking stopped `[v3.67.0]`.
   - Limits: a steer sent late still goes out before an earlier held message. Steers
     read together run with the model and thinking level of the last one
     sent.

@@ -1,9 +1,10 @@
 /**
  * Review dock view tabs — the desktop Tasks (⌘T) and Schedule tabs.
  *
- * The shell asks the dock to open a view through a keyed request plus a
- * parent-owned "handled" ref (same contract as terminals), and the dock
- * reports which view tab is focused so a second press can hide the dock.
+ * The shell asks the dock to open a view through a keyed request that stays
+ * pending until the dock reports it took it up (``dock-requests-state``),
+ * and the dock reports which view tab is focused so a second press can hide
+ * the dock.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { gitDiffResponse } from '../git-diff-mock'
@@ -15,6 +16,7 @@ import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 import type { ScheduledTaskResponse, SessionPlan, TodoItem } from '@/api/types'
 import type { DockView, DockViewRequest } from '@/components/WorkspacePanel/dock-tabs'
+import { useDockHost } from './dock-request-host'
 
 // lucide-react stays real: the Schedule tab pulls in the whole scheduler tree.
 const WORKSPACE = '/repo/project'
@@ -87,7 +89,6 @@ afterEach(cleanup)
 
 interface RenderOptions {
   request?: DockViewRequest | null
-  handledRef?: React.RefObject<number>
   todos?: TodoItem[]
   sessionId?: string | null
   plan?: SessionPlan | null
@@ -103,7 +104,6 @@ async function renderPanel(options: RenderOptions = {}) {
         workspace={WORKSPACE}
         open
         viewRequest={opts.request ?? null}
-        handledViewRequestKeyRef={opts.handledRef}
         todos={opts.todos ?? TODOS}
         sessionId={opts.sessionId === undefined ? 'session-1' : opts.sessionId}
         plan={opts.plan ?? null}
@@ -116,6 +116,34 @@ async function renderPanel(options: RenderOptions = {}) {
     view = render(element(options))
   })
   return { ...view, rerenderWith: (next: RenderOptions) => view.rerender(element({ ...options, ...next })) }
+}
+
+/** The dock under a shell that keeps its requests (as the chat view does), so it can be unmounted and mounted again. */
+async function renderHosted() {
+  const { WorkspacePanel } = await import('@/components/WorkspacePanel')
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  let host!: ReturnType<typeof useDockHost>
+  function Host({ mounted }: { mounted: boolean }) {
+    host = useDockHost([{ slot: 'view', type: 'post', payload: { view: 'tasks' } }])
+    return (
+      <QueryClientProvider client={queryClient}>
+        {mounted && (
+          <WorkspacePanel
+            workspace={WORKSPACE}
+            open
+            viewRequest={host.panelProps.viewRequest}
+            onRequestHandled={host.panelProps.onRequestHandled}
+            todos={TODOS}
+            sessionId="session-1"
+            plan={null}
+          />
+        )}
+      </QueryClientProvider>
+    )
+  }
+  let view!: ReturnType<typeof render>
+  await act(async () => { view = render(<Host mounted />) })
+  return { host: () => host, setMounted: (mounted: boolean) => act(async () => { view.rerender(<Host mounted={mounted} />) }) }
 }
 
 describe('Review dock Tasks tab', () => {
@@ -139,26 +167,39 @@ describe('Review dock Tasks tab', () => {
   })
 
   it('does not replay a handled request when the dock remounts', async () => {
-    const handledRef = { current: 0 }
-    const first = await renderPanel({ request: { view: 'tasks', key: 1 }, handledRef })
+    const shell = await renderHosted()
     await screen.findByRole('button', { name: 'Tasks' })
-    expect(handledRef.current).toBe(1)
+    expect(shell.host().requests.view?.kind).toBe('delivered')
     // Closed before the remount: the session's remembered tabs no longer
     // hold it, so only a replayed request could bring it back.
     await act(async () => { screen.getByRole('button', { name: 'Close Tasks' }).click() })
-    first.unmount()
+    await shell.setMounted(false)
 
-    await renderPanel({ request: { view: 'tasks', key: 1 }, handledRef })
+    await shell.setMounted(true)
     expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
   })
 
-  it('remembers the session\'s tabs across a remount', async () => {
-    const handledRef = { current: 0 }
-    const first = await renderPanel({ request: { view: 'tasks', key: 1 }, handledRef })
+  it('a request made while the dock is closed waits for it, and is taken up once it mounts', async () => {
+    const shell = await renderHosted()
     await screen.findByRole('button', { name: 'Tasks' })
-    first.unmount()
+    // Closed, so only the new request can bring the tab back.
+    await act(async () => { screen.getByRole('button', { name: 'Close Tasks' }).click() })
+    await shell.setMounted(false)
+    // Another request with no dock mounted stays pending until one is.
+    await act(async () => { shell.host().post({ slot: 'view', type: 'post', payload: { view: 'tasks' } }) })
+    expect(shell.host().requests.view).toEqual({ kind: 'pending', request: { view: 'tasks', key: 2 } })
 
-    await renderPanel({ request: { view: 'tasks', key: 1 }, handledRef })
+    await shell.setMounted(true)
+    expect(await screen.findByRole('button', { name: 'Tasks' })).toBeTruthy()
+    expect(shell.host().requests.view?.kind).toBe('delivered')
+  })
+
+  it('remembers the session\'s tabs across a remount', async () => {
+    const shell = await renderHosted()
+    await screen.findByRole('button', { name: 'Tasks' })
+    await shell.setMounted(false)
+
+    await shell.setMounted(true)
     expect(screen.getByRole('button', { name: 'Tasks' }).getAttribute('aria-current')).toBe('true')
   })
 

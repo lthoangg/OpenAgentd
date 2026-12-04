@@ -342,7 +342,7 @@ describe("useAgentStore — ask_user", () => {
      * of deriving the answer is that none of them needs its own bookkeeping.
      */
     function awaitingRestart(): boolean {
-      return isAwaitingRestartOutput(useAgentStore.getState().agentStreams.openagentd)
+      return isAwaitingRestartOutput(useAgentStore.getState())
     }
 
     function suspend() {

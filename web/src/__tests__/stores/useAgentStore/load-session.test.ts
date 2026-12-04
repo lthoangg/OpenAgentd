@@ -8,6 +8,8 @@ import { mockPostAgentChat, mockTeamStream, mockAgentStatus, mockSessionHistory,
 import { useAgentStore } from "@/stores/useAgentStore"
 import { useToastStore } from "@/stores/useToastStore"
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
+import { failureOf, failuresWith } from '@/stores/useAgentStore/failure-state'
+import { revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
 
 beforeEach(resetAsyncStore)
 
@@ -447,21 +449,17 @@ describe("loadSession", () => {
   })
 
   it("clears reverted state from previous session when loading another", async () => {
-    // Regression: revertedCount/revertedMessages are keyed by agent name in
-    // agentStreams, so without an explicit reset session A's "N messages
-    // reverted" banner leaks into session B when both share a lead.
+    // Regression: the undo notice is keyed by agent name, so without a reset
+    // session A's "N messages reverted" banner leaks into session B when both
+    // share a lead.
     useAgentStore.setState({
-      agentStreams: {
-        lead: makeStream({
-          revertedCount: 3,
-          revertedMessages: [{ role: "user", content: "leak" }],
-        }),
-      },
+      agentStreams: { lead: makeStream() },
+      revertState: revertedAt(null, false, { lead: [{ id: "leak", type: "user", content: "leak" }] }),
     })
     await useAgentStore.getState().loadSession("sess-1")
-    const stream = useAgentStore.getState().agentStreams["lead"]
-    expect(stream.revertedCount).toBe(0)
-    expect(stream.revertedMessages).toEqual([])
+    const { revertState } = useAgentStore.getState()
+    expect(revertedCountOf(revertState, "lead")).toBe(0)
+    expect(revertedMessagesOf(revertState, "lead")).toEqual([])
   })
 
   it("sets error when sessionHistory throws", async () => {
@@ -469,20 +467,20 @@ describe("loadSession", () => {
       Promise.reject(new Error("History unavailable"))
     )
     await useAgentStore.getState().loadSession("sess-1")
-    expect(useAgentStore.getState().error).toBe("History unavailable")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("History unavailable")
   })
 
   it("stays quiet when sessionHistory fails for a dropped connection", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject(new TypeError("Load failed")))
     await useAgentStore.getState().loadSession("sess-1")
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
     expect(useAgentStore.getState().isLoadingHistory).toBe(false)
   })
 
   it("sets fallback error for non-Error throws", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject("timeout"))
     await useAgentStore.getState().loadSession("sess-1")
-    expect(useAgentStore.getState().error).toBe("Couldn't load session")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("Couldn't load session")
   })
 
   // Coming back to the phone app: the real store and the real toast store,
@@ -513,7 +511,7 @@ describe("loadSession", () => {
       mockAgentStatus.mockImplementation(() => Promise.reject(new TypeError("Could not connect to the server.")))
       await useAgentStore.getState().loadAgentStatus()
       expect(toasts()).toEqual([])
-      expect(useAgentStore.getState().error).toBeNull()
+      expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
       // Still a running turn, with a reconnect waiting.
       expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
       expect(useAgentStore.getState()._reconnectTimer).not.toBeNull()
@@ -568,7 +566,7 @@ describe("loadSession", () => {
     })
 
     it("names the server, not the provider, when the user's own action finds no connection", () => {
-      useAgentStore.setState({ error: "Load failed" })
+      useAgentStore.setState({ failureSlots: failuresWith('load', "Load failed") })
       expect(toasts().map((t) => t.title)).toEqual(["Can't reach the server"])
     })
   })
@@ -621,7 +619,7 @@ describe("loadSession", () => {
     await loadPromise
 
     // Stale error discarded
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
   })
 
   it("preserves SSE events dispatched AFTER loadSession resolves (reload mid-stream)", async () => {

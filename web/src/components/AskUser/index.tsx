@@ -25,11 +25,13 @@
  * breakpoint rather than switching to a separate mobile presentation. It is
  * one thin frame with nothing bordered inside, and no icon before the label.
  */
-import { useCallback, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, type ReactNode } from 'react'
 
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { pinsQuestion } from '@/stores/question-surface-state'
+import { useQuestionSurfaceStore } from '@/stores/useQuestionSurfaceStore'
 import type { AgentStoreState, ResolvedQuestion } from '@/stores/useAgentStore'
 import type { ContentBlock } from '@/api/types'
 import type { QuestionItem } from '@/api/question-types'
@@ -45,30 +47,19 @@ import { cn } from '@/lib/utils'
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
 
 /**
- * How many ``PinnedQuestion`` hosts are mounted. A lead session's composer
- * always holds one (only a lead may ask the user); the transcript card hands
- * its form over only while one is there, so a view without a composer still
- * answers in place. Registered in a layout effect: a card that mounts in the
- * same commit swaps to its note before paint.
+ * Registers a mounted ``PinnedQuestion`` host with the question surface
+ * (``stores/question-surface-state.ts``), which decides who hosts the form.
+ * A lead session's composer always holds one (only a lead may ask the user);
+ * the transcript card hands its form over only while one is there, so a view
+ * without a composer still answers in place. Registered in a layout effect: a
+ * card that mounts in the same commit swaps to its note before paint.
  */
-let pinHosts = 0
-const pinHostListeners = new Set<() => void>()
-function subscribePinHosts(listener: () => void): () => void {
-  pinHostListeners.add(listener)
-  return () => { pinHostListeners.delete(listener) }
-}
-function usePinHostMounted(): boolean {
-  return useSyncExternalStore(subscribePinHosts, () => pinHosts > 0, () => false)
-}
 function useRegisterPinHost(): void {
+  const move = useQuestionSurfaceStore((state) => state.move)
   useLayoutEffect(() => {
-    pinHosts += 1
-    pinHostListeners.forEach((listener) => listener())
-    return () => {
-      pinHosts -= 1
-      pinHostListeners.forEach((listener) => listener())
-    }
-  }, [])
+    move({ type: 'hostMounted' })
+    return () => move({ type: 'hostUnmounted' })
+  }, [move])
 }
 
 /** The ``tool_call_id`` of the question open in this session, or ``null``. */
@@ -201,13 +192,12 @@ export function AskUser({
     toolCallId ? state.resolvedQuestions[toolCallId] : undefined,
   )
   const inLiveTurn = useAgentStore((state) => selectInLiveTurn(state, toolCallId))
-  const hostMounted = usePinHostMounted()
-  const isPhone = useIsPhone()
+  const pinHosted = useQuestionSurfaceStore((state) => pinsQuestion(state.questionSurface))
 
   const isOpen = pendingQuestion !== null && openCallId === toolCallId
   // It is answered in the card pinned above the composer (PinnedQuestion).
-  // A phone's chat always has one; on desktop it waits for the host.
-  const pinned = isOpen && (isPhone || hostMounted) && pendingQuestion.kind !== 'plan_review'
+  // Phone or desktop, it waits for a host to be mounted.
+  const pinned = isOpen && pinHosted && pendingQuestion.kind !== 'plan_review'
   const { submitting, error, answer, answerSecret } = useQuestionResolver(isOpen && !pinned ? pendingQuestion : null)
 
   if (!isOpen) {

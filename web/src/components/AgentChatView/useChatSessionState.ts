@@ -5,12 +5,9 @@
  * around the transcript.
  */
 import { useShallow } from 'zustand/react/shallow'
-import type { MessageAttachment } from '@/api/types'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { revertKeepsFiles, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-
-type RevertedMessage = { role: string; content: string; attachments?: MessageAttachment[] }
-const EMPTY_REVERTED_MESSAGES: RevertedMessage[] = []
 
 export function useChatSessionState() {
   return useAgentStore(
@@ -37,9 +34,9 @@ export function useChatSessionState() {
         sessionModel: s.sessionModel,
         sessionFastMode: s.sessionFastMode,
 
-        leadRevertedCount: leadStream?.revertedCount ?? 0,
-        leadRevertedMessages: leadStream?.revertedMessages ?? EMPTY_REVERTED_MESSAGES,
-        revertKeepsFiles: s.revertKeepsFiles,
+        leadRevertedCount: revertedCountOf(s.revertState, s.leadName),
+        leadRevertedMessages: revertedMessagesOf(s.revertState, s.leadName),
+        revertKeepsFiles: revertKeepsFiles(s.revertState),
         leadHasVisibleBlocks: (leadStream?.blocks.length ?? 0) > 0,
         leadHasLiveBlocks: (leadStream?.currentBlocks.length ?? 0) > 0,
 

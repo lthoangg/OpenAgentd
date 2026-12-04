@@ -6,9 +6,10 @@ import { createSessionSlice } from './session-slice'
 import { createStreamSlice, clearReconnectTimer } from './stream-slice'
 import { createPendingSlice } from './pending-slice'
 import { createUISlice } from './ui-slice'
+import { FAILURE_SOURCES } from './failure-state'
 import type { AgentStore } from './types'
 
-export { isAwaitingRestartOutput } from './helpers'
+export { isAwaitingRestartOutput } from './run-state'
 
 export type {
   AgentStream,
@@ -78,8 +79,13 @@ export const useAgentStore = create<AgentStore>()(
 )
 
 useAgentStore.subscribe((state, prev) => {
-  if (state.error && state.error !== prev.error && !state._unloading) {
-    const err = state.error
+  if (state._unloading) return
+  for (const source of FAILURE_SOURCES) {
+    const slot = state.failureSlots[source]
+    const before = prev.failureSlots[source]
+    // A failure already shown (the same object, or the same text) is not raised again.
+    if (slot.kind !== 'failed' || (before.kind === 'failed' && before.error === slot.error)) continue
+    const err = slot.error
     const isObj = typeof err === 'object' && err !== null
     const message = isObj ? err.message : err
     const customTitle = isObj ? err.title : undefined
@@ -88,7 +94,7 @@ useAgentStore.subscribe((state, prev) => {
 
     // Provider errors are displayed in-transcript in the chat area and kept there — skip floating toasts for them.
     if (isProviderError(customTitle, message, code, category)) {
-      return
+      continue
     }
 
     const title = customTitle || inferErrorTitle(message, category)

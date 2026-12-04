@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach } from "bun:test"
 import { makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf, isRunLive, isLeadWorking } from '@/stores/useAgentStore/run-state'
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(resetAsyncStore)
 
@@ -15,7 +16,7 @@ beforeEach(resetAsyncStore)
 describe("_handleSSEEvent: error", () => {
   it("sets error message on the store", () => {
     useAgentStore.getState()._handleSSEEvent("error", { message: "Something went wrong" })
-    expect(useAgentStore.getState().error).toBe("Something went wrong")
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBe("Something went wrong")
   })
 
   it("sets isAgentWorking to false", () => {

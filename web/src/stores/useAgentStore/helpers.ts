@@ -81,31 +81,6 @@ export function parseQuestionClosedReason(raw: unknown): QuestionClosedReason | 
 }
 
 /**
- * True when a restarted turn (answered ``ask_user``, or ``/continue``) has not
- * produced anything yet, so the UI should show "about to respond" dots.
- *
- * Derived, never stored. Content arriving grows ``currentBlocks`` past the mark
- * taken at restart, so this falls false by itself — no clearing code, and
- * therefore no exit path that can strand the dots on screen. ``status`` carries
- * the rest: only a ``working`` agent can still be about to respond, so a turn
- * that ended, failed, or parked on another question stops matching whether or
- * not any event announced it. That also covers the cold-reconcile case, where a
- * client that missed the whole resumed turn learns the outcome only from the
- * status in a history fetch.
- */
-export function isAwaitingRestartOutput(stream: AgentStream | undefined): boolean {
-  if (!stream) return false
-  if (stream.status !== 'working') return false
-  if (stream._restartedAtBlockCount == null) return false
-  return stream.currentBlocks.length <= stream._restartedAtBlockCount
-}
-
-/** Mark a turn as restarted with no new user message. */
-export function markRestartPending(stream: AgentStream): void {
-  stream._restartedAtBlockCount = stream.currentBlocks.length
-}
-
-/**
  * Append locally-produced blocks to ``stream.blocks`` and tag them unsynced so
  * ``reconcileTurnTail`` swaps exactly these for the server's canonical rows
  * instead of appending them a second time.
@@ -207,17 +182,25 @@ export function isTypedPromptBlock(block: ContentBlock): boolean {
   return isDirectUserBlock(block) && !isGoalTurnBlock(block) && restartNoteInfo(block) === null
 }
 
-export function applyRevertBoundary(
+/**
+ * Cut a stream's blocks at the revert boundary: what is visible stays in
+ * ``stream.blocks``, and the blocks after it are returned, to be handed to
+ * the revert machine as that stream's hidden tail. ``hiddenBefore`` is the
+ * tail already hidden (a redo, or a deeper undo, starts from all of it);
+ * ``boundaryTime`` ``null`` with no hint brings everything back.
+ */
+export function splitAtBoundary(
   stream: AgentStream,
+  hiddenBefore: readonly ContentBlock[],
   boundaryTime: number | null,
   options: {
     includeCurrent?: boolean
     boundaryId?: string | null
     boundaryContent?: string | null
   } = {},
-): void {
+): ContentBlock[] {
   const current = options.includeCurrent ? stream.currentBlocks : []
-  const all = [...stream.blocks, ...current, ...(stream._revertedSuffix ?? [])]
+  const all = [...stream.blocks, ...current, ...hiddenBefore]
   if (options.includeCurrent) {
     // Late SSE deltas (text/thinking) arriving after the revert would
     // otherwise re-seed currentBlocks via appendText/appendThinking and
@@ -231,10 +214,7 @@ export function applyRevertBoundary(
 
   if (boundaryTime === null && !options.boundaryId && !options.boundaryContent) {
     stream.blocks = all
-    stream._revertedSuffix = []
-    stream.revertedCount = 0
-    stream.revertedMessages = []
-    return
+    return []
   }
 
   // First block at or after the boundary. Only the *crossing point* is derived
@@ -292,19 +272,18 @@ export function applyRevertBoundary(
   const visible = all.slice(0, splitIdx)
   const reverted = all.slice(splitIdx)
   stream.blocks = visible
-  stream._revertedSuffix = reverted
+  return reverted
+}
 
-  const userBlocks = reverted.filter(
-    (b) => isDirectUserBlock(b) || b.type === 'compaction',
-  )
-  stream.revertedCount = userBlocks.length
-  stream.revertedMessages = userBlocks
-    .map((b) => ({
-      role: 'user',
-      content: b.type === 'compaction' ? 'Earlier messages summarized' : (b.content ?? ''),
-      attachments: b.type === 'user' ? b.attachments : undefined,
-    }))
-    .filter((m) => m.content.trim().length > 0 || (m.attachments && m.attachments.length > 0))
+/**
+ * The ``agentStreams`` key of a member's stream. The session's own stream is
+ * keyed by its agent name; a member that carries that same name (a fork that
+ * started its own ``agent#1``) would overwrite it and leave the transcript
+ * empty, so it is keyed apart. Live events name only an agent, so they reach
+ * the session's stream, as before.
+ */
+export function memberStreamKey(leadName: string | null, memberName: string): string {
+  return leadName !== null && memberName === leadName ? `${memberName}\u0000member` : memberName
 }
 
 /** Make sure the stream an event names (else the lead's) exists and is listed. */

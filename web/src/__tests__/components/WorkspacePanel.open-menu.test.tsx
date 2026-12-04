@@ -283,17 +283,17 @@ describe('Review dock "+" menu', () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     // The shell mounts the panel as it opens, with the request that opened it.
-    const handled = { current: 0 }
+    const handled: number[] = []
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open sessionId="session-1" plan={null} launcherFocusKey={1} handledLauncherFocusKeyRef={handled} />
+        <WorkspacePanel workspace={WORKSPACE} open sessionId="session-1" plan={null} launcherFocusKey={1} onRequestHandled={(slot, key) => { if (slot === 'launcherFocus') handled.push(key) }} />
       </QueryClientProvider>,
     )
     const launcher = await screen.findByRole('group', { name: 'Open in Review panel' })
     const rows = within(launcher).getAllByRole('button')
     // Two animation frames after opening; give a loaded machine time for them.
     await waitFor(() => expect(document.activeElement).toBe(rows[0]), { timeout: 3000 })
-    expect(handled.current).toBe(1)
+    expect(handled).toEqual([1])
 
     const user = userEvent.setup()
     await user.keyboard('{ArrowDown}')

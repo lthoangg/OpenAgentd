@@ -4,9 +4,13 @@
  * and ``done`` committing the live blocks to the transcript.
  */
 import { readBlocks } from '@/utils/blocks'
+import { applyFailure } from './failure-state'
 import { appendLocalBlocks, ensureAgent, revokeBlobUrlsFromBlocks } from './helpers'
 import { openQuestion } from './question-state'
-import { applyRun, markRowStopped, reportAgents, setAgentStatus } from './run-state'
+import { applyReplay, inReplayWindow } from './replay-state'
+import { markQueuedRead } from './queued-message-state'
+import { revertBoundaryTime } from './revert-state'
+import { applyRun, markRowStopped, reportAgents, runSince, setAgentStatus } from './run-state'
 import type { AgentStore, StoreGet, StoreSet } from './types'
 import type { ContentBlock, MessageAttachment } from '@/api/types'
 
@@ -66,8 +70,8 @@ function stampOpenTextBlocks(
 export function commitLiveBlocks(draft: AgentStore, stream: AgentStore['agentStreams'][string], completedAtMs: number) {
   if (stream.currentBlocks.length === 0) return
   const completedAt = new Date(completedAtMs)
-  const revertTime = draft._leadRevertTime
-  const stamped = stampOpenTextBlocks(stream.currentBlocks, completedAtMs, stream._turnStartedAt).map((b) => ({
+  const revertTime = revertBoundaryTime(draft.revertState)
+  const stamped = stampOpenTextBlocks(stream.currentBlocks, completedAtMs, runSince(draft.sessionRun)).map((b) => ({
     ...b,
     timestamp: b.timestamp ?? completedAt,
   }))
@@ -82,13 +86,13 @@ export function commitLiveBlocks(draft: AgentStore, stream: AgentStore['agentStr
 }
 
 /**
- * A content frame ends an attach's replay window (``_attachReplay``): the
+ * A content frame ends an attach's replay window (``replay-state.ts``): the
  * server replays ``queued_turn_start`` ahead of every content frame of the
- * step it started. Cleared inside updates that already run, so it costs no
+ * step it started. Moved inside updates that already run, so it costs no
  * extra store notification.
  */
 export function endAttachReplay(draft: AgentStore) {
-  if (draft._attachReplay) draft._attachReplay = false
+  if (inReplayWindow(draft.streamReplay)) applyReplay(draft, { type: 'content_frame' })
 }
 
 export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string, unknown>) {
@@ -112,8 +116,10 @@ export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string
   set((draft) => {
     const targetAgent = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'openagentd'
     ensureAgent(draft, targetAgent)
+    // Read before this injection starts the run: the turn it follows began then.
+    const priorTurnStartedAt = runSince(draft.sessionRun)
     applyRun(draft, { type: 'start' })
-    draft.error = null
+    applyFailure(draft, 'stream', { type: 'clear' })
     setAgentStatus(draft.agentStreams[targetAgent], 'working')
     const queued = draft._pendingMessages.filter((msg) => {
       if (draft.sessionId && msg.sessionId && msg.sessionId !== draft.sessionId) return false
@@ -182,12 +188,13 @@ export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string
     // a live bubble counts only while the replay guard is armed.
     const shownAsUser = (id: string, blocks: ContentBlock[]) =>
       readBlocks(blocks).some((b) => b.type === 'user' && b.id === id)
-    const replaying = draft._attachReplay === true
+    const replaying = inReplayWindow(draft.streamReplay)
     const alreadyShown = messages.every((msg) =>
       shownAsUser(msg.id, stream.blocks) || (replaying && shownAsUser(msg.id, stream.currentBlocks)),
     )
     if (alreadyShown) {
       const shownIds = new Set(messages.map((msg) => msg.id))
+      markQueuedRead(draft, shownIds)
       draft._pendingMessages = draft._pendingMessages.filter((msg) => !shownIds.has(msg.id))
       return
     }
@@ -198,13 +205,13 @@ export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string
     stream.currentBlocks = stampOpenTextBlocks(
       stream.currentBlocks,
       now,
-      stream._turnStartedAt,
+      priorTurnStartedAt,
     )
     const nextTurnStartedAt = messages[0]?.submittedAt ?? now
     // Guard: if a /undo ran before this SSE event arrived, drop any user
     // blocks whose timestamp is at or after the revert boundary so they
     // do not re-appear as ghost messages in the chat area.
-    const revertTime = draft._leadRevertTime
+    const revertTime = revertBoundaryTime(draft.revertState)
     const filteredMessages = messages.filter((msg) => {
       if (revertTime === null) return true
       const t = msg.submittedAt ?? now
@@ -286,7 +293,7 @@ export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string
     }
 
     stream.currentBlocks = newUserBlocks
-    stream._turnStartedAt = nextTurnStartedAt
+    applyRun(draft, { type: 'mark_turn', at: nextTurnStartedAt })
     const removedIds = new Set<string>(queuedIds)
     if (messageIds !== null) {
       for (const id of messageIds) removedIds.add(id)
@@ -294,6 +301,7 @@ export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string
     for (const ev of eventMessages) {
       removedIds.add(ev.id)
     }
+    markQueuedRead(draft, removedIds)
     draft._pendingMessages = draft._pendingMessages.filter((msg) => !removedIds.has(msg.id))
   })
   if (historyBehindReplay) {
@@ -317,10 +325,11 @@ export function onDone(set: StoreSet) {
     Object.keys(draft.agentStreams).forEach((name) => {
       const stream = draft.agentStreams[name]
       commitLiveBlocks(draft, stream, completedAtMs)
-      stream._turnStartedAt = null
       if (name === draft.leadName && asking) setAgentStatus(stream, 'waiting_input')
       else if (stream.status !== 'error' && stream.status !== 'offline') setAgentStatus(stream, 'idle')
     })
+    // The turn is over: a lead still waiting on an answer stays live, with no turn running.
+    applyRun(draft, { type: 'mark_turn', at: null })
     reportAgents(draft)
     // A session waiting on an answer keeps its row's needs-input mark.
     if (!asking) markRowStopped(draft)

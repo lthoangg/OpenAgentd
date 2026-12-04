@@ -22,7 +22,8 @@ import type { RefObject } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-import { applyLink, isLinkOpen } from '@/stores/useAgentStore/link-state'
+import { hiddenTail, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
+import { isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { useUIStore } from '@/stores/useUIStore'
 import { workspaceLabel } from '@/utils/workspace'
 import { draftComposerKey, startNewSession } from '@/lib/new-session'
@@ -102,7 +103,6 @@ export function useSessionBootstrap({
   beginResolvedSession,
   consumeResolvedSessionReady,
 }: UseSessionBootstrapArgs): UseSessionBootstrapResult {
-  const abortRef = useRef<AbortController | null>(null)
   const resumeInFlightRef = useRef(false)
   // Whether the chat was on screen at the init effect's previous run: it is
   // only drawn once the session's folder is known.
@@ -119,18 +119,12 @@ export function useSessionBootstrap({
     if (isSessionLoading) return
     if (!sessionId) return
     const store = useAgentStore.getState()
-    const activeController =
-      abortRef.current && !abortRef.current.signal.aborted
-        ? abortRef.current
-        : store._abortController && !store._abortController.signal.aborted
-          ? store._abortController
-          : null
+    const live = store._abortController?.signal.aborted === false
     if (
-      activeController &&
+      live &&
       store.sessionId === sessionId &&
       (isLinkOpen(store.streamLink) || isRunLive(store.sessionRun))
     ) {
-      abortRef.current = activeController
       return
     }
 
@@ -170,18 +164,14 @@ export function useSessionBootstrap({
       const history = consumeResolvedSessionReady(sessionId, agentWorkspace)
         ? null
         : chatJustAppeared ? loadSession(sessionId, agentWorkspace, { holdUntil: nextPaint() }) : loadSession(sessionId, agentWorkspace)
-      const controller = connectStream(history ? { holdUntil: history } : undefined)
-      if (controller) abortRef.current = controller
+      connectStream(history ? { holdUntil: history } : undefined)
       if (history) await history
       if (cancelled) return
       const store = useAgentStore.getState()
-      const leadStream = store.leadName ? store.agentStreams[store.leadName] : undefined
       const hasDraft = Boolean(composerDrafts.get(sessionId)?.value?.trim())
       if (
-        leadStream &&
-        (leadStream.revertedCount ?? 0) > 0 &&
-        leadStream.revertedMessages &&
-        leadStream.revertedMessages.length > 0 &&
+        revertedCountOf(store.revertState, store.leadName) > 0 &&
+        revertedMessagesOf(store.revertState, store.leadName).length > 0 &&
         inputRef.current &&
         !hasDraft
       ) {
@@ -193,7 +183,7 @@ export function useSessionBootstrap({
         // undo target and the revert count use, so a compaction block that
         // lands first in the reverted tail can't get restored into the
         // composer as if it were the user's draft.
-        const undoneBlock = leadStream._revertedSuffix?.find(isDirectUserBlock)
+        const undoneBlock = hiddenTail(store.revertState, store.leadName).find(isDirectUserBlock)
         if (undoneBlock?.content || (undoneBlock?.attachments && undoneBlock.attachments.length > 0)) {
           inputRef.current.setValue(undoneBlock.content ?? '')
           if (undoneBlock.attachments && undoneBlock.attachments.length > 0) {
@@ -208,10 +198,7 @@ export function useSessionBootstrap({
 
     return () => {
       cancelled = true
-      if (abortRef.current && !abortRef.current.signal.aborted) {
-        abortRef.current.abort()
-      }
-      abortRef.current = null
+      useAgentStore.getState().disconnect()
     }
   }, [
     sessionId,
@@ -239,16 +226,11 @@ export function useSessionBootstrap({
       // backgrounded. If connected and an active turn is in flight, do not
       // abort the stream or clobber in-flight tool cards and text. Keyed on
       // the OS, not the viewport: a narrow desktop window keeps its sockets.
-      const active =
-        abortRef.current && !abortRef.current.signal.aborted
-          ? abortRef.current
-          : state._abortController && !state._abortController.signal.aborted
-            ? state._abortController
-            : null
+      const active = state._abortController?.signal.aborted === false
       if (
         !backgroundSuspendsSockets() &&
         isLinkOpen(state.streamLink) &&
-        (isRunLive(state.sessionRun) || active !== null)
+        (isRunLive(state.sessionRun) || active)
       ) {
         return
       }
@@ -260,19 +242,9 @@ export function useSessionBootstrap({
       // a running turn from the rows saved since the last sync (the attach
       // replays the step in progress), anything else from the full page.
       resumeInFlightRef.current = true
-      active?.abort()
-      abortRef.current?.abort()
-      state._abortController?.abort()
-      abortRef.current = null
-      useAgentStore.setState((s) => {
-        s._unloading = false
-        applyLink(s, { type: 'close' })
-        s._abortController = null
-      })
-      const attach = () => {
-        const controller = connectStream()
-        if (controller) abortRef.current = controller
-      }
+      state.disconnect()
+      useAgentStore.setState((s) => { s._unloading = false })
+      const attach = () => { connectStream() }
       // On the phone the shell reopens its bridge first; a request sent
       // before that fails, and the chat would stay stale until a retry.
       void shellResumed().then(() => catchUpLiveTurn(sessionId, agentWorkspace)).then(async (verdict) => {
@@ -315,8 +287,7 @@ export function useSessionBootstrap({
     // it yet: there is nothing new to start.
     if (!sessionId && !store.sessionId && !isRunLive(store.sessionRun)) return
     if (isEmptyIdleSession()) return
-    abortRef.current?.abort()
-    abortRef.current = null
+    store.disconnect()
     // Eagerly delete the current session's draft before the store forgets
     // its id. The InputComposer's onValueChange('') fires asynchronously
     // after setValue(''), so by then the id is gone and the delete never

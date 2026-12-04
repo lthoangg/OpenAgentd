@@ -18,7 +18,7 @@ afterEach(cleanup)
 function actions(confirm: Partial<ApprovalActions['confirm']>): ApprovalActions {
   const idle = { mutate: () => {}, error: null, isPending: false }
   return {
-    begin: { ...idle, data: { code: '123456', server: true, client: false } },
+    begin: { ...idle, mutate: (_v, options) => { options?.onSuccess?.({ code: '123456', server: true, client: false }) } },
     confirm: { ...idle, ...confirm },
     reject: idle,
   }

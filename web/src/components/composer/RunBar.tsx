@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import type { ContentBlock } from '@/api/types'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { isLeadWorking } from '@/stores/useAgentStore/run-state'
+import { isLeadWorking, runSince } from '@/stores/useAgentStore/run-state'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
 import { SessionStatusMark } from '@/components/Sidebar/SessionStatusMark'
 
@@ -26,7 +26,7 @@ export function runBarLabel(steps: number, elapsedMs: number, simple = false): s
   return steps > 0 ? `Running · step ${steps} · ${time}` : `Running · ${time}`
 }
 
-type TurnStream = { blocks: readonly ContentBlock[]; currentBlocks: readonly ContentBlock[]; _turnStartedAt?: number | null }
+type TurnStream = { blocks: readonly ContentBlock[]; currentBlocks: readonly ContentBlock[] }
 
 /**
  * Walks the stream's trailing turn back from its end: ``visit`` gets each
@@ -58,14 +58,14 @@ export function turnToolCount(stream: TurnStream): number {
 
 /**
  * When the trailing turn began (epoch ms): its prompt's time, as the
- * transcript times it. A reload or resume resets the stream's own mark to
+ * transcript times it. A reload or resume resets the run's own ``since`` to
  * the reconnect, so that is only the fallback. A prompt older than the
  * loaded page is the session's pinned prompt.
  */
-export function turnStartedAt(stream: TurnStream, pinnedPrompt: ContentBlock | null): number | null {
+export function turnStartedAt(stream: TurnStream, pinnedPrompt: ContentBlock | null, since: number | null = null): number | null {
   const prompt = walkTurn(stream, () => {}) ?? pinnedPrompt
   const promptAt = prompt?.timestamp?.getTime()
-  return promptAt !== undefined && Number.isFinite(promptAt) ? promptAt : stream._turnStartedAt ?? null
+  return promptAt !== undefined && Number.isFinite(promptAt) ? promptAt : since
 }
 
 export function RunBar() {
@@ -74,7 +74,7 @@ export function RunBar() {
   const working = useAgentStore(isLeadWorking)
   const startedAt = useAgentStore((s) => {
     const stream = s.leadName ? s.agentStreams[s.leadName] : undefined
-    return stream ? turnStartedAt(stream, s.pinnedPrompt) : null
+    return stream ? turnStartedAt(stream, s.pinnedPrompt, runSince(s.sessionRun)) : null
   })
   const steps = useAgentStore((s) => {
     const stream = s.leadName ? s.agentStreams[s.leadName] : undefined

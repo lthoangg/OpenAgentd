@@ -28,6 +28,7 @@ import {
 import type { repositoryCheckouts } from './helpers'
 import { MissingBadge } from './MissingBadge'
 import type { WorktreeActions } from './useWorktreeActions'
+import { isRemoving } from './worktree-removal-state'
 
 /**
  * Repository path → the checkout its list shows. Opening a session the
@@ -118,7 +119,7 @@ export function CheckoutMenu({
   // Not compiled, as when this code was part of Sidebar, which the React
   // Compiler skipped; compiling it is a change of its own to verify.
   'use no memo'
-  const { openWorktreeDialog, handleWorktreeEdit, setRemoveWorktreeTarget, worktreeRemoving } = worktreeActions
+  const { openWorktreeDialog, handleWorktreeEdit, setRemoveWorktreeTarget, worktreeRemovals } = worktreeActions
   const queryClient = useQueryClient()
   const pushToast = useToastStore((s) => s.push)
   const checkoutMenuSelection = checkoutMenuRepository?.selectedWorktree
@@ -197,7 +198,7 @@ export function CheckoutMenu({
               <button
                 type="button"
                 className={cn(ACTION_SHEET_ROW_CLASS, 'text-(--color-error)')}
-                disabled={worktreeRemoving === checkoutMenuWorktree.directory}
+                disabled={isRemoving(worktreeRemovals, checkoutMenuWorktree.directory)}
                 onClick={() => { setCheckoutMenu(null); setRemoveWorktreeTarget(checkoutMenuWorktree) }}
               >
                 <Trash2 size={16} aria-hidden="true" />
@@ -286,7 +287,7 @@ export function CheckoutMenu({
               type="button"
               role="menuitem"
               className={CONTEXT_MENU_ITEM_DANGER_CLASS}
-              disabled={worktreeRemoving === checkoutMenuWorktree.directory}
+              disabled={isRemoving(worktreeRemovals, checkoutMenuWorktree.directory)}
               onClick={() => {
                 setCheckoutMenu(null)
                 setRemoveWorktreeTarget(checkoutMenuWorktree)

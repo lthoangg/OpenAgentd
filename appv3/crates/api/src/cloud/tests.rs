@@ -52,7 +52,8 @@ fn direct_admission_asks_the_same_question_as_the_relay_plus_contact() {
     l.note(&r, &me.id(), &[left.id()]);
     l.contacted(now_ms());
     let h = Handler { roster: Arc::new(RwLock::new(r)), me: me.id(), ledger: Arc::new(RwLock::new(l)), resync: tx };
-    host().direct_ok.store(true, Ordering::Relaxed);
+    host().status.set(Status::Connected { fingerprint: "fp".into(), signer: false, server: true, client: true, relay: RelayState::Online, sessions: 0, recovered: false });
+    set_direct_ok(true);
     note_contact(&h.ledger.read().unwrap());
     assert_eq!(h.admit_direct(&phone.r#box.public()), Some(phone.id()), "an active client");
     assert_eq!(h.admit_direct(&left.r#box.public()), None, "left the account: still in the roster, refused");
@@ -79,7 +80,7 @@ fn direct_admission_asks_the_same_question_as_the_relay_plus_contact() {
     h.ledger.write().unwrap().contacted(now_ms());
     assert_eq!(h.admit_direct(&phone.r#box.public()), Some(phone.id()));
     // An account problem or a removal signal turns it off.
-    host().direct_ok.store(false, Ordering::Relaxed);
+    set_direct_ok(false);
     assert_eq!(h.admit_direct(&phone.r#box.public()), None);
 }
 

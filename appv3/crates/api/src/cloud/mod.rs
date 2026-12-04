@@ -21,7 +21,7 @@ pub mod routes;
 pub mod signer;
 mod state;
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Duration;
 
@@ -189,7 +189,9 @@ struct Genesis {
 }
 
 struct Host {
-    status: Mutex<Status>,
+    /// The status and what goes with it (direct sessions, last contact, the
+    /// recovered notice), moved only through [`state::StatusMachine`].
+    status: state::Cell,
     run: Mutex<Option<JoinHandle<()>>>,
     sign_in: Mutex<Option<JoinHandle<()>>>,
     /// Where the person's pick goes while the sign-in asks for the number.
@@ -203,21 +205,12 @@ struct Host {
     sessions: Sessions,
     /// Direct sessions on the home network (spec 5.5), by controller.
     direct_sessions: Sessions,
-    /// Whether the account lets this host take direct sessions now: synced,
-    /// a server, and no account problem or removal signal pending.
-    direct_ok: AtomicBool,
-    /// The last contact with the cloud (Unix ms, 0: never), as the ledger
-    /// has it: direct sessions need it within 7 days.
-    last_contact: AtomicU64,
-    /// This host recovered the account and the person has not acknowledged
-    /// it yet (the status says so while it is set).
-    recovered: AtomicBool,
 }
 
 fn host() -> &'static Host {
     static HOST: OnceLock<Host> = OnceLock::new();
     HOST.get_or_init(|| Host {
-        status: Mutex::new(guest(None)),
+        status: state::Cell::new(guest(None)),
         run: Mutex::new(None),
         sign_in: Mutex::new(None),
         number: Mutex::new(None),
@@ -227,9 +220,6 @@ fn host() -> &'static Host {
         private_port: OnceLock::new(),
         sessions: Sessions::default(),
         direct_sessions: Sessions::default(),
-        direct_ok: AtomicBool::new(false),
-        last_contact: AtomicU64::new(0),
-        recovered: AtomicBool::new(false),
     })
 }
 
@@ -242,7 +232,7 @@ pub(crate) fn direct_sessions() -> &'static Sessions {
 /// (spec 5.5). The switch is checked apart. The listener, the address
 /// answer and live sessions all follow this.
 pub(crate) fn direct_admits() -> bool {
-    host().direct_ok.load(Ordering::Relaxed) && contact_fresh(host().last_contact.load(Ordering::Relaxed), now_ms())
+    host().status.direct_admits(now_ms())
 }
 
 /// Whether a contact at `last_ms` (0: never) still counts at `now_ms`.
@@ -251,12 +241,14 @@ fn contact_fresh(last_ms: u64, now_ms: u64) -> bool {
 }
 
 fn note_contact(l: &ledger::Ledger) {
-    host().last_contact.store(l.last_contact().unwrap_or(0), Ordering::Relaxed);
+    host().status.contact(l.last_contact().unwrap_or(0));
 }
 
 fn set_direct_ok(ok: bool) {
-    host().direct_ok.store(ok, Ordering::Relaxed);
-    if !ok {
+    if ok {
+        host().status.direct_on();
+    } else {
+        host().status.direct_off();
         host().direct_sessions.close_all(1000);
     }
 }
@@ -289,22 +281,21 @@ pub(crate) fn private_port() -> Option<u16> {
 }
 
 pub fn status() -> Status {
-    let mut s = host().status.lock().expect("cloud status").clone();
-    if let Status::Connected { sessions, recovered, .. } = &mut s {
+    let mut s = host().status.status();
+    if let Status::Connected { sessions, .. } = &mut s {
         *sessions = host().sessions.count() + host().direct_sessions.count();
-        *recovered = host().recovered.load(Ordering::Relaxed);
     }
     s
 }
 
 /// The person saw that the account was recovered here.
 pub fn ack_recovered() -> Status {
-    host().recovered.store(false, Ordering::Relaxed);
+    host().status.recovered_seen();
     status()
 }
 
 fn set_status(s: Status) {
-    let _ = state::transition(&mut host().status.lock().expect("cloud status"), s);
+    host().status.set(s);
 }
 
 fn guest(notice: Option<Notice>) -> Status {
@@ -329,7 +320,7 @@ pub(crate) fn http() -> reqwest::Client {
 pub async fn start() -> anyhow::Result<()> {
     let store = identity_store();
     match idstore::load(&store) {
-        Ok(Some(id)) if id.account_id.is_some() && id.roster.is_some() => spawn_run(id),
+        Ok(Some(id)) if id.account_id.is_some() && id.roster.is_some() => spawn_run(id, false),
         Ok(_) => set_status(guest(None)),
         Err(e) => {
             tracing::warn!("cloud_identity_unreadable error={e}");
@@ -476,8 +467,7 @@ fn finish_join_as(outcome: Result<engine::Outcome, FlowError>, recovered: bool) 
                 return;
             }
             tracing::info!("{}", if recovered { "cloud_recovered" } else { "cloud_joined" });
-            host().recovered.store(recovered, Ordering::Relaxed);
-            spawn_run(identity);
+            spawn_run(identity, recovered);
         }
         Ok(engine::Outcome::EmptyAccount { member, session }) => {
             // This computer creates the account: the recovery code comes first.
@@ -565,14 +555,15 @@ pub async fn sign_out() -> Status {
     if let Err(e) = state::clear_identity(&store) {
         tracing::warn!("cloud_identity_clear_failed error={e}");
     }
-    host().recovered.store(false, Ordering::Relaxed);
     set_status(guest(Some(Notice::SignedOut)));
     status()
 }
 
-fn spawn_run(identity: Identity) {
+/// Runs the connection for `identity`; `recovered`: the account was just
+/// recovered with its recovery code, which the person has yet to see.
+fn spawn_run(identity: Identity, recovered: bool) {
     let fingerprint = fingerprint_of(&identity);
-    set_status(Status::Connected { fingerprint, signer: false, server: false, client: false, relay: RelayState::Connecting, sessions: 0, recovered: false });
+    set_status(Status::Connected { fingerprint, signer: false, server: false, client: false, relay: RelayState::Connecting, sessions: 0, recovered });
     let handle = tokio::spawn(run(identity));
     if let Some(old) = host().run.lock().expect("cloud run").replace(handle) {
         old.abort();
@@ -705,7 +696,6 @@ impl HostHandler for Handler {
 fn forget(notice: Notice) {
     set_direct_ok(false);
     close_everywhere(4001);
-    host().recovered.store(false, Ordering::Relaxed);
     controller::publish(None);
     controller::forget_addresses();
     if let Err(e) = state::clear_identity(&identity_store()) {
@@ -749,16 +739,17 @@ fn on_problem(p: AccountProblem, fingerprint: &str) -> bool {
     }
 }
 
-fn set_relay(relay_state: RelayState, member: &Member, fingerprint: &str) {
+/// Reports the relay's state for the connected host. A host that is no
+/// longer signed in (a sign-out raced this loop) takes no report: it must
+/// not turn back into a connected one.
+fn set_relay(event: state::RelayEvent, member: &Member, fingerprint: &str) {
     let me = member.me();
-    set_status(Status::Connected {
+    host().status.relay(state::RelayUpdate {
         fingerprint: fingerprint.to_string(),
         signer: me.is_some_and(|d| d.signer),
         server: me.is_some_and(|d| d.server),
         client: me.is_some_and(|d| d.client),
-        relay: relay_state,
-        sessions: 0,
-        recovered: false,
+        event,
     });
 }
 
@@ -974,21 +965,21 @@ async fn run(identity: Identity) {
                 if !on_problem(p, &fingerprint) {
                     return;
                 }
-                set_relay(RelayState::Offline, &member, &fingerprint);
+                set_relay(state::RelayEvent::Offline, &member, &fingerprint);
                 tokio::time::sleep(Duration::from_secs(UNAVAILABLE_RETRY_SECS)).await;
                 continue;
             }
             Err(FlowError::Roster(rule)) => {
                 // The cloud served a roster we cannot accept: keep K, stay offline.
                 tracing::warn!("cloud_roster_refused rule={rule}");
-                set_relay(RelayState::Offline, &member, &fingerprint);
+                set_relay(state::RelayEvent::Offline, &member, &fingerprint);
                 tokio::time::sleep(backoff(attempt)).await;
                 attempt += 1;
                 continue;
             }
             Err(e) => {
                 tracing::info!("cloud_sync_failed reason={}", engine::reason(&e));
-                set_relay(RelayState::Offline, &member, &fingerprint);
+                set_relay(state::RelayEvent::Offline, &member, &fingerprint);
                 tokio::time::sleep(backoff(attempt)).await;
                 attempt += 1;
                 continue;
@@ -999,7 +990,7 @@ async fn run(identity: Identity) {
             // no relay sessions. Check the roster now and then, and at once
             // when a signer route here wrote one.
             close_everywhere(4001);
-            set_relay(RelayState::Off, &member, &fingerprint);
+            set_relay(state::RelayEvent::Off, &member, &fingerprint);
             attempt = 0;
             tokio::select! {
                 _ = tokio::time::sleep(IDLE_SYNC) => {}
@@ -1007,7 +998,7 @@ async fn run(identity: Identity) {
             }
             continue;
         }
-        set_relay(RelayState::Connecting, &member, &fingerprint);
+        set_relay(state::RelayEvent::Connect, &member, &fingerprint);
         let (stop_tx, stop_rx) = oneshot::channel();
         // Online once the presence socket really opened (not on a guess).
         let (opened_tx, mut opened) = watch::channel(false);
@@ -1020,7 +1011,7 @@ async fn run(identity: Identity) {
                 r = &mut presence => break r.unwrap_or(RelayError::Network),
                 changed = opened.changed(), if watching => match changed {
                     Ok(()) if *opened.borrow_and_update() => {
-                        set_relay(RelayState::Online, &member, &fingerprint);
+                        set_relay(state::RelayEvent::Open, &member, &fingerprint);
                         opened_at = Some(tokio::time::Instant::now());
                     }
                     Ok(()) => {}
@@ -1079,7 +1070,7 @@ async fn run(identity: Identity) {
             // Close 4001 or a refused relay token: unsigned. The signed
             // roster fetch at the top of the loop decides; keys stay.
             on_problem(AccountProblem::RemovalSignal, &fingerprint);
-            set_relay(RelayState::Offline, &member, &fingerprint);
+            set_relay(state::RelayEvent::Offline, &member, &fingerprint);
             tokio::time::sleep(backoff(attempt)).await;
             attempt += 1;
             continue;
@@ -1093,18 +1084,18 @@ async fn run(identity: Identity) {
         }
         match after_presence(&ended, now_ms()) {
             Next::Paused { until, wait } => {
-                set_relay(RelayState::Paused { until: Some(until) }, &member, &fingerprint);
+                set_relay(state::RelayEvent::Pause { until: Some(until) }, &member, &fingerprint);
                 tokio::time::sleep(wait).await;
             }
             Next::TakenOver => {
                 // Another copy with these keys holds presence. Taking it
                 // back at once would make the two replace each other every
                 // second; wait long, and keep waiting long while it lasts.
-                set_relay(RelayState::TakenOver, &member, &fingerprint);
+                set_relay(state::RelayEvent::TakeOver, &member, &fingerprint);
                 tokio::time::sleep(TAKEN_OVER_WAIT + backoff(0)).await;
             }
             Next::Retry => {
-                set_relay(RelayState::Offline, &member, &fingerprint);
+                set_relay(state::RelayEvent::Offline, &member, &fingerprint);
                 tokio::time::sleep(backoff(attempt)).await;
                 attempt += 1;
             }

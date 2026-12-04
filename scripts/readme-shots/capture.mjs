@@ -94,7 +94,7 @@ const scenes = {
 
   async subagents(page) {
     await open(page, `/${S.audit}`)
-    await tryClick(page.getByRole("button", { name: /Expand \d+ subagents?/ }))
+    await tryClick(page.getByRole("button", { name: /Expand \d+ agents?/ }))
     await settle(page)
     await scrollTranscriptToEnd(page)
     await blur(page)

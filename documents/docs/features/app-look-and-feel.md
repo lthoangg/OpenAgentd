@@ -371,8 +371,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     picking it goes back to that. It replaces the line "Not set: the model's
     own default applies."
   - Words that only exist in the code are gone from the screen: a command's
-    result reads `exit 0` or `exit 1` (not `[Succeeded]`), a subagent's
-    message is **From the main agent** (not "From lead"), a task's status
+    result reads `exit 0` or `exit 1` (not `[Succeeded]`), a delegated
+    agent's message is **From the parent agent** (**From the main agent**
+    before v3.67.0; not "From lead"), a task's status
     reads **To do**, **In progress**, **Done** (not `pending`,
     `in_progress`, `completed`), an empty board says **No tasks**, and an
     unreadable goal reply is headed **Goal check** (not `update_goal`).

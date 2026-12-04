@@ -165,7 +165,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     // Subagents start collapsed, even under the open session.
     expect(screen.getByText('Implement feature X')).toBeTruthy()
     expect(screen.queryByText('Audit authentication routes')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     expect(screen.getByText('explorer#1')).toBeTruthy()
     expect(screen.getByText('Audit authentication routes')).toBeTruthy()
 
@@ -206,7 +206,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
       </QueryClientProvider>
     )
 
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByText('code#1'))
     expect(handleSelect).toHaveBeenCalledTimes(1)
     expect((handleSelect.mock.calls[0][0] as SessionResponse).id).toBe('far-1')
@@ -258,7 +258,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 
     // Collapsed by default, even though it is currentSessionId
     expect(screen.queryByText('Trace AST nodes')).toBeNull()
-    const toggleBtn = screen.getByLabelText('Expand 1 subagents')
+    const toggleBtn = screen.getByLabelText('Expand 1 agent')
     expect(toggleBtn).toBeTruthy()
     // The pill is its own control beside the title, not nested in the row
     // button, and there is no chevron gutter before the title.
@@ -273,8 +273,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     // Collapse again: the rows fold away (out of reach at once), then go.
     const timers = useFakeTimers()
     try {
-      fireEvent.click(screen.getByLabelText('Collapse 1 subagents'))
-      expect(screen.getByLabelText('Expand 1 subagents')).toBeTruthy()
+      fireEvent.click(screen.getByLabelText('Collapse 1 agent'))
+      expect(screen.getByLabelText('Expand 1 agent')).toBeTruthy()
       expect(screen.getByText('Trace AST nodes').closest('[inert]')).toBeTruthy()
       act(() => timers.tick(300))
       expect(screen.queryByText('Trace AST nodes')).toBeNull()
@@ -327,7 +327,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     )
 
     expect(screen.getByText('Read the routes')).toBeTruthy()
-    expect(screen.getByLabelText('Collapse 1 subagents').getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Collapse 1 agent').getAttribute('aria-expanded')).toBe('true')
   })
 
   it('opens the row actions for a subagent from its More button', async () => {
@@ -375,12 +375,12 @@ describe('WorkspaceSessionList — subagent sessions', () => {
       </QueryClientProvider>
     )
 
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
-    const subMore = screen.getByLabelText('More actions for subagent explorer#1')
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
+    const subMore = screen.getByLabelText('More actions for agent explorer#1')
     // Row actions and the subagent pill grow on touch (DESIGN.md touch parity).
     expect(subMore.className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^More actions for (?!subagent)/).className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^(Collapse|Expand) 1 subagents$/).className).toContain('pointer-coarse:h-9')
+    expect(screen.getByLabelText(/^More actions for (?!agent )/).className).toContain('pointer-coarse:size-9')
+    expect(screen.getByLabelText(/^(Collapse|Expand) 1 agent$/).className).toContain('pointer-coarse:h-9')
     fireEvent.click(subMore)
     expect(handleActions).toHaveBeenCalledTimes(1)
     const target = handleActions.mock.calls[0][0] as SessionResponse

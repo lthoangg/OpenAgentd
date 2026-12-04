@@ -136,7 +136,7 @@ function AppMenuButton({ hidden }: { hidden: boolean }) {
   )
 }
 
-/** ↰ in a subagent's header: one click back to the main agent's session. */
+/** ↰ in a delegated session's header: one click back to the session that started it. */
 function OpenLeadButton({ onOpen, className }: { onOpen: () => void; className?: string }) {
   return (
     <Tooltip>
@@ -147,7 +147,7 @@ function OpenLeadButton({ onOpen, className }: { onOpen: () => void; className?:
             variant="ghost"
             size="icon-sm"
             onClick={onOpen}
-            aria-label="Open the main agent"
+            aria-label="Open the parent agent"
             data-open-lead=""
             className={cn(HEADER_LEAD_FOCUS, className)}
           >
@@ -155,7 +155,7 @@ function OpenLeadButton({ onOpen, className }: { onOpen: () => void; className?:
           </Button>
         }
       />
-      <TooltipContent>Open the main agent</TooltipContent>
+      <TooltipContent>Open the parent agent</TooltipContent>
     </Tooltip>
   )
 }

@@ -571,7 +571,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     const question = str(parsed, 'question')
     return {
       header: question ? <Arg>{`"${trunc(question, 50)}"`}</Arg> : null,
-      headerTitle: question ? `Question for the main agent: ${question}` : null,
+      headerTitle: question ? `Question for the parent agent: ${question}` : null,
       formattedArgs: question,
     }
   }

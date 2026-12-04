@@ -85,7 +85,7 @@ describe("AgentView — workspace messages", () => {
     const onOpenSession = mock(() => {})
     render(<AgentView blocks={[reply("completed")]} currentBlocks={[]} isWorking={false} onOpenSession={onOpenSession} />)
 
-    expect(screen.getByText("Workspace reply")).toBeTruthy()
+    expect(screen.getByText("Reply")).toBeTruthy()
     expect(screen.queryByText("Report from")).toBeNull()
     await userEvent.setup().click(screen.getByRole("button", { name: "Open the replying session in infra" }))
     expect(onOpenSession).toHaveBeenCalledWith("infra-session", "/r/infra")
@@ -93,7 +93,7 @@ describe("AgentView — workspace messages", () => {
 
   it("marks a failure notice", () => {
     render(<AgentView blocks={[reply("error")]} currentBlocks={[]} isWorking={false} />)
-    expect(screen.getByText("Workspace update · failed")).toBeTruthy()
+    expect(screen.getByText("Update · failed")).toBeTruthy()
     expect(screen.getByText("infra")).toBeTruthy()
   })
 
@@ -134,7 +134,7 @@ describe("AgentView — work a parent session handed to a delegated session", ()
     expect(onOpenSession).toHaveBeenCalledWith("parent-session", "/r/app")
     expect(screen.queryByRole("button", { name: "Edit prompt" })).toBeNull()
     // No legacy lead chip beside it.
-    expect(screen.queryByRole("button", { name: "Open the main agent" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Open the parent agent" })).toBeNull()
   })
 
   it("lets the user rewind and resend their own prompt in a delegated session", () => {
@@ -168,8 +168,8 @@ describe("AgentView — old sessions: the lead's messages in a subagent", () => 
 
     expect(screen.getByText("Find the flaky test.")).toBeTruthy()
     expect(screen.queryByText(/Task from Lead/)).toBeNull()
-    const chip = screen.getByRole("button", { name: "Open the main agent" })
-    expect(chip).toHaveTextContent("From the main agent")
+    const chip = screen.getByRole("button", { name: "Open the parent agent" })
+    expect(chip).toHaveTextContent("From the parent agent")
     expect(chip.className).toContain("pointer-coarse:min-h-9")
     await userEvent.setup().click(chip)
     expect(onOpenSession).toHaveBeenCalledWith("lead-session", "")
@@ -193,7 +193,7 @@ describe("AgentView — old sessions: the lead's messages in a subagent", () => 
 
     expect(screen.getByText("Also check CI.")).toBeTruthy()
     expect(screen.queryByText(/\[Lead\]/)).toBeNull()
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open the main agent" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the parent agent" }))
     expect(onOpenSession).toHaveBeenCalledWith("parent-session", "")
     expect(screen.queryByRole("button", { name: "Edit prompt" })).toBeNull()
   })
@@ -202,16 +202,16 @@ describe("AgentView — old sessions: the lead's messages in a subagent", () => 
     render(<AgentView blocks={[untagged]} currentBlocks={[]} isWorking={false} onOpenSession={() => {}} />)
 
     expect(screen.getByText("[Lead]: Also check CI.")).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Open the main agent" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Open the parent agent" })).toBeNull()
   })
 
   it("renders the chip as plain text without a navigation handler", () => {
     const { container } = render(<AgentView blocks={[tagged]} currentBlocks={[]} isWorking={false} />)
 
-    expect(screen.queryByRole("button", { name: "Open the main agent" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Open the parent agent" })).toBeNull()
     const chip = container.querySelector("span[data-from-lead]")
     // "lead" is this codebase's word; the screen says who sent it.
-    expect(chip).toHaveTextContent("From the main agent")
+    expect(chip).toHaveTextContent("From the parent agent")
   })
 
   it("keeps the lead's row right-aligned like a prompt", () => {

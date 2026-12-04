@@ -16,8 +16,8 @@ import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/utils/errors'
 import { isUnconfiguredModel } from '@/lib/model-readiness'
 
-/** What the main agent is called on screen; its file is `code`. */
-export const MAIN_AGENT_LABEL = 'Main agent'
+/** What the default agent profile is called on screen; its file is `code`. */
+export const MAIN_AGENT_LABEL = 'Default agent'
 
 interface AgentsListPageProps {
   selectedName?: string | null
@@ -40,12 +40,10 @@ export function AgentsListPage({ selectedName = null, onSelect }: AgentsListPage
       return {
         key: a.name,
         active: selectedName === a.name,
-        // The main agent by what it is, not its file name ("code").
+        // The default agent by what it is, not its file name ("code").
         title: isLead ? MAIN_AGENT_LABEL : a.name,
         titleMono: !isLead,
-        badge: isLead ? undefined : 'subagent',
-        badgeTone: 'neutral',
-        description: a.description || (isLead ? 'The agent you chat with' : 'Takes tasks from the main agent'),
+        description: a.description || (isLead ? 'The agent you chat with' : 'Takes work another agent hands it'),
         ...(a.model && !isUnconfiguredModel(a.model)
           ? { meta: a.model }
           : { metaChip: 'model not set' }),
@@ -74,18 +72,18 @@ export function AgentsListPage({ selectedName = null, onSelect }: AgentsListPage
     }
     const template = `---
 name: ${cleanName}
-description: Specialized subagent.
+description: Specialized agent.
 tools:
   - read
   - glob
   - grep
 ---
 
-You are **${cleanName}**, a specialized subagent.
+You are **${cleanName}**, a specialized agent.
 `
     try {
       await createMut.mutateAsync({ name: cleanName, content: template })
-      push({ tone: 'success', title: `Created subagent "${cleanName}"`, description: cleanName !== raw ? `Saved as ${cleanName}` : undefined })
+      push({ tone: 'success', title: `Created agent profile "${cleanName}"`, description: cleanName !== raw ? `Saved as ${cleanName}` : undefined })
       setCreateOpen(false)
       onSelect(cleanName)
     } catch (err) {
@@ -97,8 +95,8 @@ You are **${cleanName}**, a specialized subagent.
     <>
     <SettingsListView
       title="Agents"
-      description="Prompts, models and tools for the main agent and the subagents it hands tasks to."
-      newLabel="New subagent"
+      description="Prompts, models and tools for each agent profile. The default agent is the one you chat with; any agent can hand work to the others."
+      newLabel="New agent profile"
       onNew={handleOpenCreate}
       filterPlaceholder="Filter agents…"
       rows={rows}
@@ -114,9 +112,9 @@ You are **${cleanName}**, a specialized subagent.
     <Dialog open={createOpen} onOpenChange={setCreateOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New subagent</DialogTitle>
+          <DialogTitle>New agent profile</DialogTitle>
           <DialogDescription>
-            A subagent the main agent can hand tasks to.
+            A prompt, model and tools that any agent can hand work to.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">
@@ -155,7 +153,7 @@ You are **${cleanName}**, a specialized subagent.
             onClick={submitCreate}
             disabled={createMut.isPending || !newProfileName.trim()}
           >
-            {createMut.isPending ? 'Creating…' : 'Create subagent'}
+            {createMut.isPending ? 'Creating…' : 'Create agent profile'}
           </Button>
         </DialogFooter>
       </DialogContent>

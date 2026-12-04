@@ -1,6 +1,6 @@
 /**
- * Agents, Skills and Connectors editors look and behave alike: the main
- * agent is called Main agent (not its file, "code"), an agent opens as a
+ * Agents, Skills and Connectors editors look and behave alike: the default
+ * agent is called Default agent (not its file, "code"), an agent opens as a
  * drill-down like a skill does, and each editor deletes from one "Delete
  * <thing>" row at its bottom.
  */
@@ -39,17 +39,17 @@ const { mobileBackTarget, parentSection } = await import('@/components/settings/
 
 afterEach(cleanup)
 
-describe('the main agent', () => {
-  it('is listed as Main agent, not by its file name', () => {
+describe('the default agent', () => {
+  it('is listed as Default agent, not by its file name', () => {
     render(<AgentsListPage onSelect={() => {}} />)
-    expect(screen.getByText('Main agent')).toBeTruthy()
+    expect(screen.getByText('Default agent')).toBeTruthy()
     expect(screen.queryByText('code')).toBeNull()
     expect(screen.getByText('reviewer')).toBeTruthy()
   })
 
-  it('is titled Main agent in its editor, which has no Delete', () => {
+  it('is titled Default agent in its editor, which has no Delete', () => {
     render(<AgentEditorPage name="code" onBack={() => {}} />)
-    expect(screen.getByText('Main agent')).toBeTruthy()
+    expect(screen.getByText('Default agent')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull()
   })
 })
@@ -67,7 +67,7 @@ describe('agents open like skills and connectors', () => {
 
 describe('one Delete row at the bottom of each editor', () => {
   it.each([
-    ['a subagent', () => <AgentEditorPage name="reviewer" onBack={() => {}} />, 'Delete subagent'],
+    ['an agent profile', () => <AgentEditorPage name="reviewer" onBack={() => {}} />, 'Delete agent profile'],
     ['a skill', () => <SkillEditorPage name="mine" onBack={() => {}} />, 'Delete skill'],
   ] as const)('for %s', (_what, page, label) => {
     const { container } = render(page())

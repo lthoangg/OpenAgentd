@@ -59,9 +59,9 @@ export function replyFrom(extra: unknown): ReplyFrom | null {
 
 /** The label above a reply report. */
 export function replyLabel(reply: ReplyFrom): string {
-  if (reply.status === 'error') return 'Workspace update · failed'
-  if (reply.status === 'stopped') return 'Workspace update · stopped'
-  return 'Workspace reply'
+  if (reply.status === 'error') return 'Update · failed'
+  if (reply.status === 'stopped') return 'Update · stopped'
+  return 'Reply'
 }
 
 /** Window event the chat view handles by switching to a session in any workspace. */

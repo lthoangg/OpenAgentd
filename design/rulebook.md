@@ -98,7 +98,7 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 
 #### Rulebook 11: Copy
 
-11. **Copy.** One name per thing: Refresh, Copy response, main agent, Rename,
+11. **Copy.** One name per thing: Refresh, Copy response, agent profile, Rename,
     Open in tab, Close (Esc). Sentence case. "…" when, and only when, the
     control opens a dialog or a picker. Straight quotes.
 

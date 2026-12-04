@@ -187,7 +187,7 @@ mod tests {
                 assert!(!note.contains(lead_only), "a subagent note names {lead_only}: {note}");
             }
         }
-        assert!(plan.contains("Your lead is in Plan mode"), "{plan}");
+        assert!(plan.contains("The agent that handed you this work is in Plan mode"), "{plan}");
         assert_eq!(last_note(&pool, &lead).await, transition_instruction("code", false), "the lead keeps its own note");
     }
 

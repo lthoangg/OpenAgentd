@@ -24,7 +24,7 @@ describe('ToolCall team display', () => {
   /** `ask_lead` is retired but listed in tools.json `retired`, so old sessions still show its question. */
   it('still shows the question of a retired ask_lead call', () => {
     const display = getToolDisplay('ask_lead', JSON.stringify({ question: 'Which auth method should I audit?' }))
-    expect(display.headerTitle).toBe('Question for the main agent: Which auth method should I audit?')
+    expect(display.headerTitle).toBe('Question for the parent agent: Which auth method should I audit?')
     expect(display.formattedArgs).toBe('Which auth method should I audit?')
   })
 

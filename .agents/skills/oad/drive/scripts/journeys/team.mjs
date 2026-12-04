@@ -4,7 +4,7 @@
 // run's model-requests.jsonl shows how much of each request extends the last.
 // Feature notes: ../../features/team.md
 
-export default async function team({ page, expect, step, api, history, run, newSessionInDemo, send, sessionId, phone }) {
+export default async function team({ page, expect, step, api, history, run, newSessionInDemo, send, sessionId, phone, seedSession, open }) {
   /** Wait until `fn()` is truthy, polling the server: for preconditions the screen shows later. */
   const until = async (what, fn, ms = 30_000) => {
     for (let t = 0; t < ms; t += 250) {
@@ -78,5 +78,35 @@ export default async function team({ page, expect, step, api, history, run, newS
     await page.getByRole("button", { name: /^Open the session that started this/ }).click()
     await until("the lead to open", async () => sessionId() === lead)
     await expect(page.getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
+  })
+
+  // Old local data is not migrated (plan decision 8), so a session saved by
+  // the subagent engine must still open. Precondition: a finished session
+  // whose history is presented as that engine wrote it: a `team` call with
+  // the old `task` argument and text result, then a `from_agent` report.
+  await step("a session saved before the team merge still opens", async () => {
+    const id = await seedSession(`Old team ${run} drive:shell printf old-${run}`)
+    await page.route(new RegExp(`/agent/${id}/history(\\?|$)`), async (route) => {
+      const body = await (await route.fetch()).json()
+      const rows = body.lead.messages ?? []
+      for (const row of rows) {
+        for (const call of row.tool_calls ?? []) {
+          if (call.function.name === "shell") Object.assign(call.function, { name: "team", arguments: JSON.stringify({ profile: "explorer", task: `Audit ${run}` }) })
+        }
+        if (row.role === "tool" && row.name === "shell") row.name = "team"
+      }
+      const prompt = rows.find((r) => r.role === "user")
+      rows.splice(rows.length - 1, 0, { ...prompt, id: `old-report-${run}`, content: `Old report ${run}`, extra: { from_agent: "explorer#1" } })
+      await route.fulfill({ json: body })
+    })
+    await page.route(new RegExp(`/agent/${id}/tool-results/`), (route) =>
+      route.fulfill({ json: { tool_call_id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()), name: "team", content: "Subagent 'explorer#1' dispatched in the background." } }),
+    )
+    await open(`/${id}`)
+    await expect(page.getByText(`Old report ${run}`)).toBeVisible()
+    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByText("Something went wrong")).toHaveCount(0)
+    await expect(page.getByText("Couldn't show this view")).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
   })
 }

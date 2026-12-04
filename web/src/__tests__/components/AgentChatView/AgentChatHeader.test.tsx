@@ -144,7 +144,7 @@ describe('AgentChatHeader', () => {
   })
 
   describe('the way back from a subagent to the lead', () => {
-    const LEAD = { name: 'Open the main agent' }
+    const LEAD = { name: 'Open the parent agent' }
 
     for (const isMobile of [false, true]) {
       const where = isMobile ? 'phone' : 'desktop'
@@ -174,13 +174,13 @@ describe('AgentChatHeader', () => {
 
       const { container } = renderHeader({ isMobile: true, onOpenLead })
       const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-      expect(names).toEqual(['Toggle sidebar', 'Open the main agent', 'Tasks', 'Review panel'])
+      expect(names).toEqual(['Toggle sidebar', 'Open the parent agent', 'Tasks', 'Review panel'])
     })
 
     it('says what it does in a tooltip', async () => {
       renderHeader({ isMobile: false, onOpenLead: () => undefined })
       await userEvent.setup().hover(screen.getByRole('button', { name: LEAD.name }))
-      expect(await screen.findByRole('tooltip')).toHaveTextContent('Open the main agent')
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Open the parent agent')
     })
 
     it('is the Button primitive, not a hand-rolled icon button', () => {
@@ -305,7 +305,7 @@ describe('AgentChatHeader', () => {
   it('builds the header icon buttons from the Button primitive: 32px, ghost, no hand-rolled sizes', () => {
     for (const isMobile of [false, true]) {
       const { unmount } = renderHeader({ isMobile, onOpenLead: () => undefined })
-      for (const name of ['Toggle sidebar', 'Open the main agent']) {
+      for (const name of ['Toggle sidebar', 'Open the parent agent']) {
         const button = screen.getByRole('button', { name })
         expect([name, button.dataset.slot, button.dataset.variant]).toEqual([name, 'button', 'ghost'])
         expect(button.className.split(' ')).toContain('size-8')

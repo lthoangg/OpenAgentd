@@ -14,6 +14,10 @@ next turn.
 - The explorer's session is nested under the lead in the sidebar (and only
   there), opens with a composer and a **Started by <lead>** strip, and the
   strip opens the lead again.
+- A session the subagent engine saved (a `team` call with the old `task`
+  argument and text result, then a `from_agent` report) still opens with its
+  report and a composer, and no error screen. Its history is rewritten in
+  the browser (`page.route`), since old data is not migrated.
 
 ## How to get to it (user POV)
 
@@ -37,7 +41,7 @@ next turn.
 - A delegate's prompt starts with a long model-only header, and the stub
   echoes only the first part of a prompt, so a reply never quotes the task.
   The journey checks the task in the explorer's own history instead.
-- Every run leaves leads with the same "Expand 2 subagents" toggle, so the
+- Every run leaves leads with the same "Expand 2 agents" toggle, so the
   journey expands its own lead with ArrowRight on that lead's row.
 - `model.jsonl` keeps every request since `up`, so a failed earlier run's
   conversations show in `cache_prefix.py` too.

@@ -127,7 +127,7 @@ export function FormFields({
             label="Description"
             error={descriptionError}
             className="md:col-span-2"
-            hint="One line, shown in the agents list and to the main agent."
+            hint="One line, shown in the agents list and to every agent that can hand it work."
           >
             <Input
               type="text"
@@ -231,7 +231,7 @@ export function FormFields({
       {/* System prompt ─────────────────────────────────────────── */}
       <PanelSection
         title="System prompt"
-        description={isLead ? 'Custom instructions for the main agent.' : "Instructions that define this agent's behavior."}
+        description={isLead ? 'Custom instructions for the default agent.' : "Instructions that define this agent's behavior."}
       >
         <div className="flex flex-col gap-3">
           {isLead && !body.trim() && (

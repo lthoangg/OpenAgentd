@@ -112,7 +112,7 @@ export function AgentEditorPage({ name = 'code', onBack }: AgentEditorPageProps)
   const handleDelete = async () => {
     try {
       await deleteMut.mutateAsync(name)
-      push({ tone: 'success', title: `Deleted subagent "${name}"` })
+      push({ tone: 'success', title: `Deleted agent profile "${name}"` })
       setDeleteOpen(false)
       onBack()
     } catch (err) {
@@ -165,7 +165,7 @@ export function AgentEditorPage({ name = 'code', onBack }: AgentEditorPageProps)
           {data && mode === 'form' && <LiveAgentTools name={name} />}
           {name !== 'code' && data && (
             <EditorDeleteRow
-              thing="subagent"
+              thing="agent profile"
               description="Deletes its file from your configuration folder."
               onDelete={() => setDeleteOpen(true)}
               pending={deleteMut.isPending}
@@ -195,7 +195,7 @@ export function AgentEditorPage({ name = 'code', onBack }: AgentEditorPageProps)
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Delete subagent &ldquo;{name}&rdquo;?</DialogTitle>
+            <DialogTitle>Delete agent profile &ldquo;{name}&rdquo;?</DialogTitle>
             <DialogDescription>
               Its file is deleted from your configuration folder. This can&apos;t be undone.
             </DialogDescription>
@@ -209,7 +209,7 @@ export function AgentEditorPage({ name = 'code', onBack }: AgentEditorPageProps)
               onClick={handleDelete}
               disabled={deleteMut.isPending}
             >
-              {deleteMut.isPending ? 'Deleting…' : 'Delete subagent'}
+              {deleteMut.isPending ? 'Deleting…' : 'Delete agent profile'}
             </Button>
           </DialogFooter>
         </DialogContent>

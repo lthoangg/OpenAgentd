@@ -290,7 +290,7 @@ function SessionRowView({
   // activity); only an open subagent forces its lead's list open.
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null)
   const isExpanded = isChildActive || (expandedOverride ?? false)
-  const subagentToggleLabel = `${isExpanded ? 'Collapse' : 'Expand'} ${subagents.length} subagents`
+  const subagentToggleLabel = `${isExpanded ? 'Collapse' : 'Expand'} ${subagents.length} ${subagents.length === 1 ? 'agent' : 'agents'}`
 
   // Sessions other workspaces ran for this one fold behind their own count
   // pill; opening one of them keeps the group open. Newest update on top
@@ -402,7 +402,7 @@ function SessionRowView({
             mark={!isExpanded && hasActiveWork ? (
               <SessionStatusMark
                 status={hasWaitingSubagent ? 'needs_input' : 'running'}
-                label={hasWaitingSubagent ? 'A subagent needs you' : 'Subagent working'}
+                label={hasWaitingSubagent ? 'An agent it started needs you' : 'An agent it started is working'}
               />
             ) : undefined}
             onClick={(e) => {
@@ -562,7 +562,7 @@ function SessionRowView({
                     >
                       <SessionStatusMark
                         status={sub.mark}
-                        label={sub.mark === 'needs_input' ? 'Subagent needs you' : sub.mark === 'failed' ? 'Subagent ended with an error' : 'Subagent working'}
+                        label={sub.mark === 'needs_input' ? 'Agent needs you' : sub.mark === 'failed' ? 'Agent ended with an error' : 'Agent working'}
                       />
                       {/* Capped: a handle can fall back to the session id. */}
                       <span className="max-w-[45%] shrink-0 truncate font-mono font-medium text-(--color-text)">
@@ -577,7 +577,7 @@ function SessionRowView({
                 onClick={(e) => onSessionContextActions(sub.session, menuBelow(e.currentTarget))}
                 className={`${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('sub')}`}
                 aria-haspopup="menu"
-                aria-label={`More actions for subagent ${sub.handle}`}
+                aria-label={`More actions for agent ${sub.handle}`}
                 title="More"
               >
                 <MoreHorizontal size={12} aria-hidden="true" />

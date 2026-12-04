@@ -98,9 +98,9 @@ describe('SessionRow actions', () => {
     const onContext = mock(() => {})
     render(row(onContext))
 
-    expect(screen.queryByLabelText('Delete subagent session explorer#1')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
-    fireEvent.click(screen.getByLabelText('More actions for subagent explorer#1'))
+    expect(screen.queryByLabelText('Delete agent profile session explorer#1')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
+    fireEvent.click(screen.getByLabelText('More actions for agent explorer#1'))
     const [session] = onContext.mock.calls[0] as unknown as [SessionResponse]
     expect(session).toMatchObject({ id: 'child', parent_session_id: 'lead' })
   })
@@ -114,9 +114,9 @@ describe('SessionRow actions', () => {
       subagents: [sub('first', '2026-09-01T10:01:00Z'), sub('latest', '2026-09-01T10:30:00Z'), sub('middle', '2026-09-01T10:10:00Z')],
     }
     render(row(() => {}, team))
-    fireEvent.click(screen.getByLabelText('Expand 3 subagents'))
-    const order = screen.getAllByLabelText(/^More actions for subagent /).map((b) => b.getAttribute('aria-label'))
-    expect(order).toEqual(['More actions for subagent latest', 'More actions for subagent middle', 'More actions for subagent first'])
+    fireEvent.click(screen.getByLabelText('Expand 3 agents'))
+    const order = screen.getAllByLabelText(/^More actions for agent /).map((b) => b.getAttribute('aria-label'))
+    expect(order).toEqual(['More actions for agent latest', 'More actions for agent middle', 'More actions for agent first'])
   })
 })
 
@@ -419,7 +419,7 @@ describe('SessionRow count pills and child rows', () => {
     const { container } = render(row(() => {}, parent, { isCurrent: false, currentSessionId: 'other' }))
 
     const [subagents, linked] = Array.from(container.querySelectorAll<HTMLElement>('[data-count-chip]'))
-    expect(subagents.getAttribute('aria-label')).toBe('Expand 1 subagents')
+    expect(subagents.getAttribute('aria-label')).toBe('Expand 1 agent')
     expect(linked.getAttribute('aria-label')).toBe('Expand 1 session in other workspaces')
     // Same shape, tone and size (muted, 20px mono pill, 36px on touch).
     expect(subagents.className).toBe(linked.className)
@@ -435,12 +435,12 @@ describe('SessionRow count pills and child rows', () => {
 
   it('gives child rows the geometry and text of every other row, with the name as their one emphasis', () => {
     const { container } = render(row(() => {}, parent, { isCurrent: false, currentSessionId: 'other' }))
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByLabelText('Expand 1 session in other workspaces'))
 
     const children = [
       container.querySelector('[data-linked-session]') as HTMLElement,
-      screen.getByLabelText('More actions for subagent explorer#1').parentElement as HTMLElement,
+      screen.getByLabelText('More actions for agent explorer#1').parentElement as HTMLElement,
     ]
     for (const child of children) {
       // 28px (36px on touch) from the row token, like the session row above.
@@ -461,10 +461,10 @@ describe('SessionRow count pills and child rows', () => {
 
   it('indents child rows by the tree indent, the same constant the workspace guide uses', () => {
     const { container } = render(row(() => {}, parent, { isCurrent: false, currentSessionId: 'other' }))
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByLabelText('Expand 1 session in other workspaces'))
 
-    const subagentRows = screen.getByLabelText('More actions for subagent explorer#1').closest('.space-y-px') as HTMLElement
+    const subagentRows = screen.getByLabelText('More actions for agent explorer#1').closest('.space-y-px') as HTMLElement
     expect(subagentRows.style.paddingLeft).toBe(`${TREE_INDENT_PX}px`)
     expect((container.querySelector('[data-linked-sessions]') as HTMLElement).style.paddingLeft).toBe(`${TREE_INDENT_PX}px`)
   })
@@ -491,7 +491,7 @@ describe('SessionRow delegated sessions and the team roster', () => {
   })
   const open = (session: SessionResponse, props: Partial<ComponentProps<typeof SessionRow>> = {}) => {
     const view = render(row(() => {}, session, { currentSessionId: 'other', isCurrent: false, ...props }))
-    fireEvent.click(screen.getByLabelText(/^Expand \d+ subagents$/))
+    fireEvent.click(screen.getByLabelText(/^Expand \d+ agents?$/))
     return view
   }
 
@@ -501,16 +501,16 @@ describe('SessionRow delegated sessions and the team roster', () => {
   it('marks a stalled delegated session as needing you, and says so on the folded pill', () => {
     teamRoster = { team: [member({ status: 'stalled', detail: 'No progress for 10 minutes' })] }
     render(row(() => {}, parentOf([child()]), { currentSessionId: 'other', isCurrent: false }))
-    expect(screen.getByRole('img', { name: 'A subagent needs you' })).toBeTruthy()
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
-    expect(screen.getByRole('img', { name: 'Subagent needs you' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'An agent it started needs you' })).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
+    expect(screen.getByRole('img', { name: 'Agent needs you' })).toBeTruthy()
     expect(childButton().getAttribute('title')).toContain('Stalled')
   })
 
   it('marks a delegated session whose failure its sender was told of as failed', () => {
     teamRoster = { team: [member({ status: 'notified' })] }
     open(parentOf([child()]))
-    expect(screen.getByRole('img', { name: 'Subagent ended with an error' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Agent ended with an error' })).toBeTruthy()
   })
 
   it('draws no mark for one that answered, but reads Running when the user chats in it again', () => {
@@ -520,19 +520,19 @@ describe('SessionRow delegated sessions and the team roster', () => {
     expect(childButton().getAttribute('title')).toContain('Done')
 
     rerender(row(() => {}, parentOf([child({ running: true })]), { currentSessionId: 'other', isCurrent: false }))
-    expect(screen.getByRole('img', { name: 'Subagent working' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Agent working' })).toBeTruthy()
   })
 
   it('reads a question the delegated session asks the user as needing them', () => {
     teamRoster = { team: [member({ status: 'working', running: true })] }
     open(parentOf([child({ running: true, needs_input: true })]))
-    expect(screen.getByRole('img', { name: 'Subagent needs you' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Agent needs you' })).toBeTruthy()
   })
 
   it('takes the handle from the roster when the list row has none', () => {
     teamRoster = { team: [member({ handle: 'worker#3' })] }
     open(parentOf([child({ agent_name: null, title: 'Port the tests' })]))
-    expect(screen.getByLabelText('More actions for subagent worker#3')).toBeTruthy()
+    expect(screen.getByLabelText('More actions for agent worker#3')).toBeTruthy()
     expect(screen.getByText('Port the tests')).toBeTruthy()
   })
 
@@ -560,7 +560,7 @@ describe('SessionRow delegated sessions and the team roster', () => {
   it('lists a child another workspace runs once, not again under the ↗ pill', () => {
     const far = child({ id: 'far', agent_name: 'code#1', workspace: '/r/infra', title: 'Add the queue' })
     render(row(() => {}, parentOf([far], { linked_sessions: [far] }), { currentSessionId: 'other', isCurrent: false }))
-    expect(screen.getByLabelText('Expand 1 subagents')).toBeTruthy()
+    expect(screen.getByLabelText('Expand 1 agent')).toBeTruthy()
     expect(document.querySelector('[data-linked-toggle]')).toBeNull()
   })
 })

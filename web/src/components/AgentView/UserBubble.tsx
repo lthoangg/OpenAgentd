@@ -175,13 +175,13 @@ function SentFromChip({ source, onOpenSession }: { source: SentFrom; onOpenSessi
   )
 }
 
-/** "From the main agent" above a message the main agent sent this subagent. */
+/** "From the parent agent" above a message the parent sent this session (old sessions). */
 function FromLeadChip({ sessionId, onOpenSession }: { sessionId: string; onOpenSession?: OpenSessionHandler }) {
   return (
     <SourceChip
-      label={<span className="shrink-0">From the main agent</span>}
-      title="Sent by the main agent"
-      ariaLabel="Open the main agent"
+      label={<span className="shrink-0">From the parent agent</span>}
+      title="Sent by the parent agent"
+      ariaLabel="Open the parent agent"
       // The lead runs in this subagent's own workspace, so there is none to switch to.
       onOpen={onOpenSession ? () => onOpenSession(sessionId, '') : undefined}
       dataAttr="data-from-lead"

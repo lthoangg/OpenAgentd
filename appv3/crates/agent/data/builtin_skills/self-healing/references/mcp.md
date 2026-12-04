@@ -1,10 +1,10 @@
 # MCP servers
 
-MCP servers are global: the lead agent has one `mcp` tool for all of them.
+MCP servers are global: the agent the user chats with has one `mcp` tool for all of them.
 `action='search'` finds a server's tools and returns their input schemas;
 `action='call'` runs one by `server`, `tool` and `arguments`. In Plan mode only
-tools the server marks `readOnlyHint: true` can be called. Members get no MCP
-tools. Don't add `mcp:` (legacy, ignored) or MCP tool names to an agent's `tools:`.
+tools the server marks `readOnlyHint: true` can be called. Agents started with
+`team` get no MCP tools. Don't add `mcp:` (legacy, ignored) or MCP tool names to an agent's `tools:`.
 
 The app calls an MCP server a connector: the user sees them under Settings →
 Connectors and in the message box's "+" menu. Use that word with the user.

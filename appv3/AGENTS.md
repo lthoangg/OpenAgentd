@@ -19,10 +19,11 @@ wire or on-disk change at the top of `report/changes.md`.
   startup/shutdown through the kernel (`modules.rs`, `plugins.rs`).
 - `agent`: turn loop, hooks, sessions, SSE broadcaster and stream store,
   snapshots, scheduler.
-- `providers`, `tools`, `mcp`, `memory`, `terminal`, `jsplugin`, `plugins`:
+- `providers`, `tools`, `mcp`, `memory`, `terminal`, `plugin-host`, `jsplugin`, `luauplugin`, `plugins`:
   the model providers, built-in tools, MCP client, memory pages, PTY
-  terminal, the QuickJS plugin host, and the plugin folder reader
-  (manifest, skills, MCP servers, permissions).
+  terminal, the runtime-agnostic plugin host, the QuickJS and Luau plugin
+  runtimes, and the plugin folder reader (manifest, skills, MCP servers,
+  permissions).
 - `vt-mirror` (`appv3-terminal`, forwarded by `api`, a default of `cli`):
   mirrors each terminal in libghostty-vt so a reattach after a gap gets the
   rebuilt screen. Building it needs Zig 0.17; `--no-default-features` on
@@ -30,9 +31,9 @@ wire or on-disk change at the top of `report/changes.md`.
   `-p appv3-terminal` alone does not unless given `--features vt-mirror`.
   `scripts/bench/terminal-vt/` has the measurements behind it.
 - `cli`: the `agentd` binary (`server serve` is the sidecar entry point).
-- Layers, lowest first: `core`/`kernel`/`plugins` → `db`/`memory`/`jsplugin`
-  → `providers` → `tools` → `terminal`/`preview` → `agent` → `mcp` → `api`
-  → `cli`. A crate depends only on lower layers;
+- Layers, lowest first: `core`/`kernel`/`plugins` → `db`/`memory`/`plugin-host`
+  → `jsplugin`/`luauplugin` → `providers` → `tools` → `terminal`/`preview`
+  → `agent` → `mcp` → `api` → `cli`. A crate depends only on lower layers;
   `scripts/check_layers.py` (`make guardrails`) enforces it from the table
   in `scripts/layers.toml`, which is where a new crate goes. Each crate root
   also declares `forbid` or `deny` for `unsafe_code` as that file says; an

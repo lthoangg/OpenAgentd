@@ -13,10 +13,31 @@
 //! through `settings()` or a command's `ctx.settings`.
 
 use crate::plugins::{found, Found};
-use appv3_plugins::{data_dir_name, settings, Bundle};
+use appv3_plugin_host::UiAction;
+use appv3_plugins::{data_dir_name, settings, Bundle, PanelPlacement};
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
+
+#[derive(Debug, Clone, Default)]
+struct StatusOverride {
+    label: Option<String>,
+    tone: Option<String>,
+    tooltip: Option<String>,
+}
+
+type StatusMap = HashMap<String, HashMap<String, StatusOverride>>;
+
+fn statuses() -> &'static RwLock<StatusMap> {
+    static S: OnceLock<RwLock<StatusMap>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Clear live status overrides when a plugin reloads or stops.
+pub fn clear_status(plugin: &str) {
+    statuses().write().unwrap_or_else(|p| p.into_inner()).remove(plugin);
+}
 
 fn settings_file(name: &str) -> PathBuf {
     appv3_core::settings().config_dir.join("plugin-settings").join(format!("{}.json", data_dir_name(name)))
@@ -59,7 +80,23 @@ pub fn effective(name: &str) -> Value {
 
 /// Makes `settings()` in a bundle's code read its saved settings (once per process).
 pub fn install_settings_source() {
-    appv3_jsplugin::set_settings_source(Arc::new(|plugin: &str| effective(plugin)));
+    appv3_plugin_host::set_settings_source(Arc::new(|plugin: &str| effective(plugin)));
+}
+
+/// Routes `ui.emit` and `ui.setStatus` from plugin code onto the global SSE stream.
+pub fn install_ui_sink() {
+    appv3_plugin_host::set_ui_sink(Arc::new(|plugin: &str, action: UiAction| match action {
+        UiAction::Emit { panel, event, payload } => {
+            appv3_agent::broadcaster::publish("plugin_ui_event", json!({ "plugin": plugin, "panel": panel, "event": event, "payload": payload }));
+        }
+        UiAction::SetStatus { id, label, tone, tooltip } => {
+            {
+                let mut map = statuses().write().unwrap_or_else(|p| p.into_inner());
+                map.entry(plugin.to_string()).or_default().insert(id.clone(), StatusOverride { label: label.clone(), tone: tone.clone(), tooltip: tooltip.clone() });
+            }
+            appv3_agent::broadcaster::publish("plugin_status_changed", json!({ "plugin": plugin, "id": id, "label": label, "tone": tone, "tooltip": tooltip }));
+        }
+    }));
 }
 
 /// One plugin's entry in `GET /api/plugins/contributions`.
@@ -72,14 +109,52 @@ fn contribution(f: &Found) -> Option<Value> {
     // A command whose handler the loaded code does not have would only fail when run.
     let commands: Vec<Value> =
         c.commands.iter().filter(|cmd| f.code.commands.contains(&cmd.run)).map(|cmd| json!({"id": cmd.id, "title": cmd.title, "keywords": cmd.keywords})).collect();
-    let panels: Vec<Value> = c.panels.iter().map(|p| json!({"id": p.id, "title": p.title, "icon": p.icon})).collect();
-    Some(json!({
-        "plugin": b.name,
-        "description": b.description,
-        "commands": commands,
-        "panels": panels,
-        "settings": c.settings.is_some(),
-    }))
+    let panels: Vec<Value> = c
+        .panels
+        .iter()
+        .map(|p| {
+            let mut m = Map::new();
+            m.insert("id".into(), json!(p.id));
+            m.insert("title".into(), json!(p.title));
+            m.insert("icon".into(), json!(p.icon));
+            if p.placement == PanelPlacement::Page {
+                m.insert("placement".into(), json!(p.placement.as_str()));
+            }
+            Value::Object(m)
+        })
+        .collect();
+    let mut out = Map::new();
+    out.insert("plugin".into(), json!(b.name));
+    out.insert("description".into(), json!(b.description));
+    out.insert("commands".into(), json!(commands));
+    out.insert("panels".into(), json!(panels));
+    out.insert("settings".into(), json!(c.settings.is_some()));
+    if c.settings_page.is_some() {
+        out.insert("settings_page".into(), json!(true));
+    }
+    if !c.status_items.is_empty() {
+        let live = statuses().read().unwrap_or_else(|p| p.into_inner());
+        let overrides = live.get(&b.name);
+        let items: Vec<Value> = c
+            .status_items
+            .iter()
+            .map(|s| {
+                let ov = overrides.and_then(|m| m.get(&s.id));
+                json!({
+                    "id": s.id,
+                    "title": s.title,
+                    "icon": s.icon,
+                    "command": s.command,
+                    "panel": s.panel,
+                    "label": ov.and_then(|o| o.label.clone()),
+                    "tone": ov.and_then(|o| o.tone.clone()),
+                    "tooltip": ov.and_then(|o| o.tooltip.clone()),
+                })
+            })
+            .collect();
+        out.insert("status_items".into(), json!(items));
+    }
+    Some(Value::Object(out))
 }
 
 /// `GET /api/plugins/contributions`: the API version and every enabled

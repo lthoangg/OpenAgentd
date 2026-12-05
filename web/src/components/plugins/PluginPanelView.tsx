@@ -9,7 +9,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppBridge } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { CallToolResult } from '@modelcontextprotocol/client'
-import { callPluginPanelTool, issuePluginPanelFrameUrl } from '@/api/client'
+import { callPluginPanelTool, issuePluginPanelFrameUrl, issuePluginSettingsFrameUrl } from '@/api/client'
+import { usePluginPanelStore } from '@/stores/usePluginPanelStore'
 import { useFrameKeys } from '@/lib/keyboard/frames'
 import { openExternalUrl } from '@/lib/open-external'
 import { requestComposerInsert } from '@/lib/composer-insert'
@@ -30,6 +31,8 @@ export interface PluginPanelViewProps {
   title: string
   /** Changes when the plugin's contributions are read again (a reload): the page loads again. */
   version?: number
+  /** `'settings'` loads the plugin's custom HTML settings page instead of a named panel. */
+  mode?: 'panel' | 'settings'
 }
 
 /** The text of a ``ui/message`` request's content blocks. */
@@ -41,10 +44,20 @@ function messageText(content: unknown): string {
     .join('\n\n')
 }
 
-export function PluginPanelView({ plugin, panel, title, version = 0 }: PluginPanelViewProps) {
+export function PluginPanelView({ plugin, panel, title, version = 0, mode = 'panel' }: PluginPanelViewProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   useFrameKeys(iframeRef)
   const [error, setError] = useState<string | null>(null)
+  const lastEvent = usePluginPanelStore((s) => s.lastEvent)
+
+  // Forward live `ui.emit` events from this plugin into matching open panel frames.
+  useEffect(() => {
+    if (!lastEvent || lastEvent.plugin !== plugin || lastEvent.panel !== panel) return
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'openagentd:plugin-event', event: lastEvent.event, payload: lastEvent.payload },
+      '*',
+    )
+  }, [lastEvent, plugin, panel])
 
   useEffect(() => {
     const iframe = iframeRef.current
@@ -103,7 +116,9 @@ export function PluginPanelView({ plugin, panel, title, version = 0 }: PluginPan
     void (async () => {
       try {
         await bridge.connect(transport)
-        const url = await issuePluginPanelFrameUrl(plugin, panel, hostHeadScripts())
+        const url = mode === 'settings'
+          ? await issuePluginSettingsFrameUrl(plugin, hostHeadScripts())
+          : await issuePluginPanelFrameUrl(plugin, panel, hostHeadScripts())
         if (cancelled) return
         iframe.src = url
         attachTarget()
@@ -119,7 +134,7 @@ export function PluginPanelView({ plugin, panel, title, version = 0 }: PluginPan
       observer.disconnect()
       void bridge.close().catch(() => undefined)
     }
-  }, [plugin, panel, version])
+  }, [plugin, panel, version, mode])
 
   return (
     <div className="flex h-full min-h-0 flex-col">

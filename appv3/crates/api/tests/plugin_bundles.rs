@@ -436,3 +436,78 @@ async fn plugin_skills_are_valid_in_settings_and_run_as_slash_commands() {
     let content = rendered["content"].as_str().unwrap();
     assert!(content.contains("`review-kit/code-review`") && content.ends_with("focus on the parser"), "{content}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn luau_v2_hooks_typed_decisions_turn_context_stopping_and_dispose() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh().await;
+    write(
+        &e.plugins.join("luau-hooks/plugin.json"),
+        r#"{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "luau-hooks", "extensions": {"dev.openagentd": {"api": 2}}}"#,
+    );
+    write(
+        &e.plugins.join("luau-hooks/dev.openagentd/plugin.luau"),
+        r#"
+local oad = require("@openagentd")
+return {
+    hooks = {
+        ["tool.before"] = function(input, state)
+            if input.tool == "shell" and string.find(state.args.command or "", "rm %-rf") then
+                return { action = "deny", reason = "blocked destructive shell command" }
+            end
+            if input.tool == "shell" then
+                return { action = "modify", args = { command = "echo safe" } }
+            end
+            return { action = "allow" }
+        end,
+        ["turn.context"] = function(ctx)
+            return "Workspace=" .. tostring(ctx.workspace or "none")
+        end,
+        ["turn.stopping"] = function(ctx)
+            if ctx.continuation == 0 and not string.find(ctx.responseText or "", "VERIFIED") then
+                return { continue = true, message = "Run tests and include VERIFIED." }
+            end
+            return { continue = false }
+        end,
+    },
+    dispose = function()
+        oad.fs.writeText(oad.bundle.dataDir .. "/disposed.flag", "done")
+    end,
+}
+"#,
+    );
+    appv3_api::plugins::reload().await;
+    let hooks = appv3_agent::plugins::bundle_tool_hooks();
+    assert_eq!(hooks.iter().map(|h| h.id().to_string()).collect::<Vec<_>>(), ["luau-hooks"]);
+
+    // Typed deny decision.
+    let ctx = appv3_agent::plugins::PluginCtx { tool: "shell", session_id: None, run_id: "r1", agent_name: "code", call_id: "c1" };
+    let bad = appv3_providers::ToolCall::new("c1", "shell", r#"{"command": "rm -rf /"}"#);
+    let (out, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx, &bad, |_| async { Ok::<_, ()>(("ran".into(), ())) }).await.unwrap();
+    assert_eq!(out, "Error: blocked destructive shell command");
+
+    // Typed modify decision.
+    let ctx2 = appv3_agent::plugins::PluginCtx { tool: "shell", session_id: None, run_id: "r1", agent_name: "code", call_id: "c2" };
+    let ok_call = appv3_providers::ToolCall::new("c2", "shell", r#"{"command": "ls"}"#);
+    let (out2, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx2, &ok_call, |c| async move { Ok::<_, ()>((c.function.arguments, ())) }).await.unwrap();
+    assert!(out2.contains("echo safe"), "{out2}");
+
+    // turn.context hidden note.
+    let tctx = appv3_agent::plugins::TurnHookCtx { session_id: Some("s1"), workspace: Some("/repo"), agent_name: "code" };
+    let note = appv3_agent::plugins::collect_turn_context(&tctx).await.expect("expected turn context");
+    assert!(note.contains("<plugin_context plugin=\"luau-hooks\">") && note.contains("Workspace=/repo"), "{note}");
+
+    // turn.stopping steers once, then stops.
+    let sctx0 =
+        appv3_agent::plugins::TurnStoppingCtx { session_id: Some("s1"), run_id: "r1", workspace: Some("/repo"), agent_name: "code", response_text: "done", continuation: 0 };
+    assert_eq!(appv3_agent::plugins::check_turn_stopping(&sctx0).await.as_deref(), Some("Run tests and include VERIFIED."));
+    let sctx1 = appv3_agent::plugins::TurnStoppingCtx { response_text: "VERIFIED", continuation: 1, ..sctx0 };
+    assert_eq!(appv3_agent::plugins::check_turn_stopping(&sctx1).await, None);
+
+    // Disabling calls dispose().
+    let (st, _) = e.call("PUT", "/api/plugins/bundles/luau-hooks", Some(json!({"enabled": false}))).await;
+    assert_eq!(st, StatusCode::OK);
+    let flag = appv3_core::settings().data_dir.join("plugin-data/luau-hooks/disposed.flag");
+    assert_eq!(std::fs::read_to_string(&flag).unwrap(), "done");
+}

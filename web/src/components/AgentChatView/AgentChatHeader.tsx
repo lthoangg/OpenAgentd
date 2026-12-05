@@ -59,6 +59,8 @@ interface AgentChatHeaderProps {
   goalState?: GoalHeaderState | null
   workspacePanel: null | 'changed' | 'files'
   onWorkspaceFiles: () => void
+  /** Optional plugin status chips rendered beside the topbar actions. */
+  pluginStatus?: ReactNode
 }
 
 /**
@@ -150,6 +152,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   goalState = null,
   workspacePanel,
   onWorkspaceFiles,
+  pluginStatus,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
   const { os } = platform
@@ -269,6 +272,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             // buttons (fixed at the top right) take its last 3 × 46px.
             className={cn('oa-header-cap-dock flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset ? 'pr-34.5' : 'pr-1')}
           >
+            {pluginStatus}
             <AgentTopbar
               todosAction={{
                 Icon: ListTodo,

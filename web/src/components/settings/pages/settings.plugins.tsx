@@ -36,6 +36,8 @@ import { TERMS } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
+import { PluginPanelView } from '@/components/plugins/PluginPanelView'
+import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
 import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
 import { commandLine } from '@/utils/command-line'
 import { errorMessage } from '@/utils/errors'
@@ -105,6 +107,20 @@ function PluginRow({ plugin }: { plugin: PluginStatus }) {
       )}
     </li>
   )
+}
+
+/** Renders either the custom sandboxed HTML settings page (API v2) or the JSON Schema form (API v1). */
+function PluginSettingsSlot({ plugin }: { plugin: string }) {
+  const { data } = usePluginContributionsQuery()
+  const contribution = data?.plugins.find((p) => p.plugin === plugin)
+  if (contribution?.settings_page) {
+    return (
+      <div className="h-72 overflow-hidden rounded-md border border-(--border-subtle)">
+        <PluginPanelView plugin={plugin} panel="settings" title={`${plugin} settings`} mode="settings" />
+      </div>
+    )
+  }
+  return <PluginSettingsForm plugin={plugin} />
 }
 
 // ── Bundles ─────────────────────────────────────────────────────────────────
@@ -254,7 +270,7 @@ function BundleDetails({ bundle, id }: { bundle: PluginBundle; id: string }) {
         <Detail label="Permissions"><Permissions bundle={bundle} /></Detail>
         {bundle.contributes?.settings && (
           <Detail label="Settings">
-            {bundle.enabled ? <PluginSettingsForm plugin={bundle.name} /> : <None>Turn the plugin on to change its settings.</None>}
+            {bundle.enabled ? <PluginSettingsSlot plugin={bundle.name} /> : <None>Turn the plugin on to change its settings.</None>}
           </Detail>
         )}
         {bundle.warnings.length > 0 && (

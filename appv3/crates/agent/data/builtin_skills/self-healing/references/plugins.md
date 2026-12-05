@@ -13,7 +13,7 @@ directories).
   plugin.json                  # manifest: $schema and name are required
   skills/release-notes/SKILL.md
   mcp.json                     # MCP servers: stdio, streamable-http or sse
-  dev.openagentd/plugin.ts     # optional code: tools, hooks, a provider
+  dev.openagentd/plugin.ts     # optional code: plugin.ts, plugin.js, or plugin.luau
 ```
 
 - The format is the open Agent Plugins layout, so a folder written for it works
@@ -53,8 +53,13 @@ directories).
 }
 ```
 
-`api` is the plugin API the plugin is written for; always write `1`. A plugin
+`api` is the plugin API the plugin is written for (`1` or `2`). A plugin
 asking for a newer API than this OpenAgentd has is refused with a message.
+API 2 adds Luau (`dev.openagentd/plugin.luau`, `local oad = require("@openagentd")`),
+lifecycle hooks (`turn.context`, `turn.stopping`, `dispose`, typed `tool.before`
+decisions `{ action: "allow" | "deny" | "modify" }`), and UI v2 (`statusItems`,
+`panels[].placement: "dock" | "page"`, custom HTML `settings: { entry }`,
+`ui.emit` / `ui.setStatus`, and `{ text, ui: { entry, data } }` chat cards).
 
 The code in `dev.openagentd/` is sandboxed: without permissions it reads its
 own folder, reads and writes its data folder, and nothing else. Grant only what

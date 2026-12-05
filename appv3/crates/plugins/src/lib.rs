@@ -35,7 +35,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub use contributes::{check_settings_schema, Command, Contributes, Panel};
+pub use contributes::{check_settings_schema, Command, Contributes, Panel, PanelPlacement, SettingsPage, StatusItem};
 pub use find::discover;
 pub use loader::{data_dir_name, load};
 pub use state::{disabled, set_enabled, STATE_FILE};
@@ -43,10 +43,10 @@ pub use state::{disabled, set_enabled, STATE_FILE};
 /// The extension namespace: the manifest `extensions` key and the folder.
 pub const NAMESPACE: &str = "dev.openagentd";
 
-/// The plugin API this server implements: `extensions["dev.openagentd"].api`.
+/// The highest plugin API this server implements: `extensions["dev.openagentd"].api`.
 /// A plugin that asks for a newer one is refused with a message saying so;
-/// `openagentd.d.ts` exports the same number as `API_VERSION`.
-pub const PLUGIN_API: u32 = 1;
+/// `openagentd.d.ts` and `openagentd.d.luau` export the same number as `API_VERSION`.
+pub const PLUGIN_API: u32 = 2;
 
 /// What a bundle's code may do, from
 /// `extensions["dev.openagentd"].permissions`. The default allows nothing
@@ -96,7 +96,7 @@ pub struct Bundle {
     pub data_dir: PathBuf,
     pub skills: Vec<Skill>,
     pub mcp_servers: Vec<McpServer>,
-    /// The canonical `dev.openagentd/plugin.ts`, else `dev.openagentd/plugin.js`,
+    /// The canonical `dev.openagentd/plugin.ts`, `plugin.js`, or `plugin.luau`,
     /// when one exists inside the root.
     pub code: Option<PathBuf>,
     /// From `extensions["dev.openagentd"].permissions`; the default (nothing

@@ -770,6 +770,20 @@ impl AgentSession {
             note.kind = Some("note".into());
             db::save_message(&self.pool, &sid, note).await?;
         }
+        // Dynamic runtime context from plugin `turn.context` hooks (cache-safe hidden note).
+        let ws = self.workspace.lock().unwrap().clone();
+        let ws_opt = (!ws.is_empty()).then_some(ws.as_str());
+        let agent_name = self.agent.read().unwrap().name.clone();
+        let pctx = crate::plugins::TurnHookCtx { session_id: Some(&sid), workspace: ws_opt, agent_name: &agent_name };
+        if let Some(text) = crate::plugins::collect_turn_context(&pctx).await {
+            let mut note_extra = Map::new();
+            note_extra.insert("hidden_from_user".into(), json!(true));
+            note_extra.insert("plugin_context".into(), json!(true));
+            let mut note = NewMessage::user(text);
+            note.extra = Some(note_extra);
+            note.kind = Some("note".into());
+            db::save_message(&self.pool, &sid, note).await?;
+        }
         store().init_turn(&sid, true);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
         let one_shot_run = m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);

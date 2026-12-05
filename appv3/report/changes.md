@@ -2,6 +2,21 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## Plugin API v2: runtime-agnostic host, Luau bundles, lifecycle hooks, and UI v2 (v3.68.0)
+
+- **Plugin API version.** `PLUGIN_API` is now `2` (`api: 1` and `api: 2` both load;
+  `api > 2` is refused). `GET /api/plugins/contributions` reports `"api": 2` and adds
+  optional `placement` (`"page"`), `status_items`, and `settings_page` fields.
+- **Luau entry file.** `dev.openagentd/plugin.luau` is supported alongside `plugin.ts`
+  and `plugin.js`, running in a sandboxed `mlua` Luau VM with jailed relative `require`.
+- **New endpoints and SSE events.** `POST /api/plugins/bundles/{name}/settings/frame`
+  issues a single-use sandboxed frame for `contributes.settings.entry`. Global SSE
+  stream adds `plugin_ui_event` and `plugin_status_changed`.
+- **Hidden turn notes.** `turn.context` hooks persist a hidden note
+  (`extra.hidden_from_user: true`, `extra.plugin_context: true`), keeping the static
+  system prompt cacheable; `turn.stopping` steers up to 3 continuations with
+  `extra.plugin_stopping_steer: true`.
+
 ## A note after a summary lists work still handed out (v3.67.0)
 
 - **Stored row.** When a lead's context is summarised while a subagent holds

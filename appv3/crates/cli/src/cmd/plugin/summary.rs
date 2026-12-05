@@ -4,7 +4,7 @@
 
 use super::render::{blank, clip, exact, heading, ind, inline, item, note, pad, shell_word, sp, Line, Tone};
 use super::server::strings;
-use appv3_jsplugin::{JsPlugin, LoadOptions, Sandbox};
+use appv3_plugin_host::{LoadOptions, LoadedPlugin, Sandbox};
 use appv3_plugins::{data_dir_name, Bundle, Net, Permissions, Transport};
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -173,10 +173,10 @@ fn already_reported(warning: &str) -> Option<String> {
     Some(format!("{name}.{property}: no description"))
 }
 
-fn code_report(plugin: &JsPlugin) -> CodeReport {
+fn code_report(plugin: &dyn LoadedPlugin) -> CodeReport {
     let tools: Vec<ToolInfo> = plugin.tools().iter().map(|t| ToolInfo { name: t.name.clone(), description: t.description.clone(), read_only: t.read_only }).collect();
-    let hooks = strings(plugin.describe.pointer("/default/hooks"));
-    let provider = plugin.describe.pointer("/default/provider/id").and_then(Value::as_str).map(str::to_string);
+    let hooks = strings(plugin.describe().pointer("/default/hooks"));
+    let provider = plugin.describe().pointer("/default/provider/id").and_then(Value::as_str).map(str::to_string);
     let mut warnings = plugin.warnings().to_vec();
     // The tool definition as a model is given it: what a provider adapter would drop shows here.
     let known: HashSet<String> = warnings.iter().filter_map(|w| already_reported(w)).collect();
@@ -192,8 +192,10 @@ fn code_report(plugin: &JsPlugin) -> CodeReport {
 /// when the plugin has no code.
 pub(super) fn load_code(b: &Bundle, scratch: &Path) -> Option<Result<CodeReport, String>> {
     let code = b.code.as_ref()?;
+    appv3_jsplugin::register();
+    appv3_luauplugin::register();
     let sandbox = Sandbox { plugin: b.name.clone(), root: b.root.clone(), data_dir: scratch.join(data_dir_name(&b.name)), permissions: Permissions::default() };
-    Some(JsPlugin::load_with(code, LoadOptions { sandbox: Some(sandbox) }).map(|p| code_report(&p)))
+    Some(appv3_plugin_host::load_plugin(code, LoadOptions { sandbox: Some(sandbox) }).map(|p| code_report(p.as_ref())))
 }
 
 pub(super) fn code_lines(code: &Result<CodeReport, String>) -> Vec<Line> {

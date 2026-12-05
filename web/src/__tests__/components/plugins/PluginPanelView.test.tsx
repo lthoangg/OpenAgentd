@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { COMPOSER_INSERT_EVENT } from '@/lib/composer-insert'
 
 const issuePluginPanelFrameUrl = mock(async (..._args: unknown[]) => 'about:blank?frame=ticket-9')
+const issuePluginSettingsFrameUrl = mock(async (..._args: unknown[]) => 'about:blank?frame=settings-1')
 const callPluginPanelTool = mock(async (..._args: unknown[]): Promise<unknown> => ({ content: [{ type: 'text', text: 'acme/app' }] }))
 
 const bridges: MockBridge[] = []
@@ -21,7 +22,7 @@ class MockBridge {
 }
 
 mock.module('@modelcontextprotocol/ext-apps/app-bridge', () => ({ AppBridge: MockBridge }))
-mock.module('@/api/client', () => ({ issuePluginPanelFrameUrl, callPluginPanelTool }))
+mock.module('@/api/client', () => ({ issuePluginPanelFrameUrl, issuePluginSettingsFrameUrl, callPluginPanelTool }))
 
 const { PluginPanelView } = await import('@/components/plugins/PluginPanelView')
 

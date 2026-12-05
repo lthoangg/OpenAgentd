@@ -1,4 +1,5 @@
 //! The plugin `regex` module: patterns compiled and matched natively.
+//! Shared across plugin runtimes via `appv3-plugin-host`.
 //!
 //! QuickJS's backtracking `RegExp` is slow on the patterns plugins port from
 //! v2 Python (`\b`/`\s`/`\w` must be emulated with Unicode lookarounds, which

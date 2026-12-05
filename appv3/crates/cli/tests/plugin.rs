@@ -274,6 +274,13 @@ fn check_lists_what_the_example_plugin_adds_to_the_app() {
     for want in ["In the app  (plugin API 1)", "command: Draft release notes", "panel: Release notes", "a settings page", "latest_notes", "✓  Valid"] {
         assert!(out.contains(want), "{want:?} missing from:\n{out}");
     }
+
+    let o = sb.run(&["plugin", "check", fixture("luau-kit").to_str().unwrap()]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    for want in ["luau-kit", "In the app  (plugin API 2)", "command: Luau Ping", "echo", "read-only", "Echo text from Luau.", "✓  Valid"] {
+        assert!(out.contains(want), "{want:?} missing from:\n{out}");
+    }
 }
 
 #[test]
@@ -413,7 +420,7 @@ fn migrate_turns_a_single_file_plugin_into_a_working_folder_plugin() {
     let manifest: Value = serde_json::from_str(&std::fs::read_to_string(folder.join("plugin.json")).unwrap()).unwrap();
     assert_eq!(manifest["name"], "acme-hooks");
     let ext = &manifest["extensions"]["dev.openagentd"];
-    assert_eq!(ext["api"], 1);
+    assert_eq!(ext["api"], appv3_plugins::PLUGIN_API);
     assert_eq!(ext["permissions"]["net"], json!(["api.acme.example"]), "{manifest}");
     assert_eq!(ext["permissions"]["env"], json!(["ACME_TOKEN"]), "{manifest}");
     assert_eq!(std::fs::read_to_string(folder.join("dev.openagentd/legacy.ts")).unwrap(), LEGACY_HOOKS, "the code is kept as it was");

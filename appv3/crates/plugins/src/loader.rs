@@ -79,20 +79,28 @@ pub(crate) fn load_with(root: &Path, data_root: &Path, home: Option<&Path>) -> R
     Ok(Bundle { root, name, version, description, data_dir, skills, mcp_servers, code, permissions, api, contributes, warnings, fingerprint })
 }
 
-/// `dev.openagentd/plugin.ts`, else `dev.openagentd/plugin.js`: the first
-/// that is a regular file resolving inside the root.
+/// `dev.openagentd/plugin.ts`, `dev.openagentd/plugin.js`, or
+/// `dev.openagentd/plugin.luau`: the first that is a regular file resolving
+/// inside the root. Warns when more than one entry file exists.
 fn find_code(root: &Path, warnings: &mut Vec<String>) -> Option<PathBuf> {
-    for file in ["plugin.ts", "plugin.js"] {
+    let mut found: Vec<(&str, PathBuf)> = vec![];
+    for file in ["plugin.ts", "plugin.js", "plugin.luau"] {
         let path = root.join(NAMESPACE).join(file);
         if fs::symlink_metadata(&path).is_err() {
             continue;
         }
         let label = format!("{NAMESPACE}/{file}");
         match resolve_inside(root, &path) {
-            Ok(real) if real.is_file() => return Some(real),
+            Ok(real) if real.is_file() => found.push((file, real)),
             Ok(_) => warnings.push(format!("{label}: not a regular file; ignored")),
             Err(why) => warnings.push(format!("{label}: {why}; ignored")),
         }
     }
-    None
+    let has_js = found.iter().any(|(f, _)| *f == "plugin.ts" || *f == "plugin.js");
+    let has_luau = found.iter().any(|(f, _)| *f == "plugin.luau");
+    if has_js && has_luau {
+        let names: Vec<&str> = found.iter().map(|(f, _)| *f).collect();
+        warnings.push(format!("{NAMESPACE}/: both JS/TS and Luau entry files found ({}); using {}", names.join(", "), names[0]));
+    }
+    found.into_iter().next().map(|(_, p)| p)
 }

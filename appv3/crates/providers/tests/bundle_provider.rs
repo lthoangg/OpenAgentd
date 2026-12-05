@@ -142,7 +142,7 @@ async fn a_bundles_provider_comes_and_goes_with_its_module() {
     let _gate = GATE.lock().await;
     let k = appv3_kernel::global();
     let js = load("bundle-test", BUNDLE_CODE);
-    let plugin: PluginRef = Arc::new(JsProviderPlugin::from_bundle(&js).unwrap().expect("the code exports a provider"));
+    let plugin: PluginRef = Arc::new(JsProviderPlugin::from_bundle(js.clone()).unwrap().expect("the code exports a provider"));
     assert_eq!(plugin.info().id, "bundle-test");
 
     // Its module is not running: nothing offers it.
@@ -326,12 +326,12 @@ async fn ids_that_differ_only_in_case_are_one_id() {
 fn a_module_without_a_provider_has_none() {
     setup();
     let tools_only = load("tools-only", r#"export default { tools: [{ name: "hello", description: "Say hello.", input: { type: "object" }, run() { return "hi"; } }] };"#);
-    assert!(JsProviderPlugin::from_bundle(&tools_only).unwrap().is_none());
+    assert!(JsProviderPlugin::from_bundle(tools_only.clone()).unwrap().is_none());
     let no_default = load("no-default", "export const answer = 42;");
-    assert!(JsProviderPlugin::from_bundle(&no_default).unwrap().is_none());
+    assert!(JsProviderPlugin::from_bundle(no_default.clone()).unwrap().is_none());
     // A single file's named `provider` export is not a bundle's provider.
     let named = load("named-export", r#"export const provider = { id: "named", label: "Named", kind: "api_key", build() { return {}; } };"#);
-    assert!(JsProviderPlugin::from_bundle(&named).unwrap().is_none());
+    assert!(JsProviderPlugin::from_bundle(named.clone()).unwrap().is_none());
 }
 
 #[test]
@@ -357,7 +357,7 @@ fn an_invalid_provider_is_refused_with_the_reason_and_nothing_is_recorded() {
     ];
     for (i, (provider, want)) in cases.iter().enumerate() {
         let js = load(&format!("invalid-{i}"), &format!("export default {{ {provider} }};"));
-        let err = match JsProviderPlugin::from_bundle(&js) {
+        let err = match JsProviderPlugin::from_bundle(js.clone()) {
             Err(e) => e,
             Ok(_) => panic!("accepted: {provider}"),
         };

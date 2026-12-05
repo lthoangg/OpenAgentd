@@ -14,7 +14,7 @@ fn extension(fixture: &Fixture, ext: Value) -> &Fixture {
 #[test]
 fn a_plugin_without_the_extension_is_api_1_and_quiet() {
     let bundle = Fixture::agent_plugins("plain").bundle();
-    assert_eq!(bundle.api, PLUGIN_API);
+    assert_eq!(bundle.api, 1);
     assert_eq!(bundle.contributes, Contributes::default());
     assert!(bundle.warnings.is_empty(), "{:?}", bundle.warnings);
 }
@@ -38,9 +38,10 @@ fn api_1_loads_without_warnings() {
 #[test]
 fn a_newer_api_is_refused_with_a_clear_message() {
     let fixture = Fixture::empty();
-    let err = extension(&fixture, json!({ "api": 2 })).load().unwrap_err();
-    assert!(err.contains("needs plugin API 2"), "{err}");
-    assert!(err.contains("supports plugin API 1"), "{err}");
+    let future = PLUGIN_API + 1;
+    let err = extension(&fixture, json!({ "api": future })).load().unwrap_err();
+    assert!(err.contains(&format!("needs plugin API {future}")), "{err}");
+    assert!(err.contains(&format!("supports plugin API {PLUGIN_API}")), "{err}");
     assert!(err.contains("Update OpenAgentd"), "{err}");
 }
 

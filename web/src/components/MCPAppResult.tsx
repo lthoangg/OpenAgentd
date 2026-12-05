@@ -14,7 +14,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/client'
 import { ExternalLink, Maximize2, X } from 'lucide-react'
-import { callMcpAppTool, issueMcpAppFrameUrl, updateMcpAppModelContext, updateMcpAppStorage } from '@/api/client'
+import { callMcpAppTool, callPluginPanelTool, issueMcpAppFrameUrl, updateMcpAppModelContext, updateMcpAppStorage } from '@/api/client'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
 import { useFrameKeys } from '@/lib/keyboard/frames'
@@ -380,6 +380,9 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
       if (!sessionId || !toolCallId || !mcpApp.server) return errorToolResult('MCP app artifact is missing server/session binding.')
       if (args !== undefined && !isJsonObject(args)) return errorToolResult('MCP app tool arguments must be a JSON object.')
       try {
+        if ((mcpApp as { plugin?: boolean }).plugin) {
+          return (await callPluginPanelTool(mcpApp.server, name, args ?? {})) as CallToolResult
+        }
         const response = await callMcpAppTool({
           session_id: sessionId,
           tool_call_id: toolCallId,

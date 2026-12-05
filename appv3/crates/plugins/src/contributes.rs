@@ -20,14 +20,18 @@ use crate::{NAMESPACE, PLUGIN_API};
 pub struct Contributes {
     pub commands: Vec<Command>,
     pub panels: Vec<Panel>,
+    /// Compact status chips in the workspace header/composer bar (API v2).
+    pub status_items: Vec<StatusItem>,
     /// The settings page: a JSON Schema `{"type": "object", "properties"}`
     /// whose properties are all simple (see [`check_settings_schema`]).
     pub settings: Option<Value>,
+    /// Optional custom HTML settings page (API v2), mutually exclusive with `settings`.
+    pub settings_page: Option<SettingsPage>,
 }
 
 impl Contributes {
     pub fn is_empty(&self) -> bool {
-        self.commands.is_empty() && self.panels.is_empty() && self.settings.is_none()
+        self.commands.is_empty() && self.panels.is_empty() && self.status_items.is_empty() && self.settings.is_none() && self.settings_page.is_none()
     }
 }
 
@@ -44,6 +48,23 @@ pub struct Command {
     pub run: String,
 }
 
+/// Where a plugin panel opens.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PanelPlacement {
+    #[default]
+    Dock,
+    Page,
+}
+
+impl PanelPlacement {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PanelPlacement::Dock => "dock",
+            PanelPlacement::Page => "page",
+        }
+    }
+}
+
 /// A tab in the workspace dock showing one of the plugin's HTML pages in a
 /// sandboxed frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,27 +75,49 @@ pub struct Panel {
     pub icon: Option<String>,
     /// The canonical page, inside the bundle's `dev.openagentd/` folder.
     pub entry: PathBuf,
+    /// `"dock"` (default) or `"page"` (full workspace view, API v2).
+    pub placement: PanelPlacement,
     /// Origins the page may connect to (`fetch`, WebSocket).
     pub connect_domains: Vec<String>,
     /// Origins the page may load scripts, styles, images and fonts from.
     pub resource_domains: Vec<String>,
 }
 
+/// A status chip a plugin contributes to the workspace chrome (API v2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusItem {
+    pub id: String,
+    pub title: String,
+    pub icon: Option<String>,
+    /// Command id to run on click.
+    pub command: Option<String>,
+    /// Panel id to open on click.
+    pub panel: Option<String>,
+}
+
+/// A custom sandboxed HTML settings page (API v2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingsPage {
+    pub entry: PathBuf,
+    pub connect_domains: Vec<String>,
+    pub resource_domains: Vec<String>,
+}
+
 /// `api` of the extension object: the plugin API version. A missing value
 /// means 1; anything this server does not know rejects the plugin.
 pub(crate) fn api_version(namespace: Option<&Map<String, Value>>, file: &str, warnings: &mut Vec<String>) -> Result<u32, String> {
-    let Some(namespace) = namespace else { return Ok(PLUGIN_API) };
+    let Some(namespace) = namespace else { return Ok(1) };
     match namespace.get("api") {
         None => {
-            warnings.push(format!("{file}: extensions[\"{NAMESPACE}\"] has no 'api'; assuming {PLUGIN_API}. Add \"api\": {PLUGIN_API} to keep this plugin loading the same way."));
-            Ok(PLUGIN_API)
+            warnings.push(format!("{file}: extensions[\"{NAMESPACE}\"] has no 'api'; assuming 1. Add \"api\": 1 (or {PLUGIN_API}) to keep this plugin loading the same way."));
+            Ok(1)
         }
         Some(Value::Number(n)) => match n.as_u64() {
-            Some(v) if v == u64::from(PLUGIN_API) => Ok(PLUGIN_API),
+            Some(v) if (1..=u64::from(PLUGIN_API)).contains(&v) => Ok(v as u32),
             Some(v) if v > u64::from(PLUGIN_API) => {
                 Err(format!("{file}: this plugin needs plugin API {v}, but this OpenAgentd supports plugin API {PLUGIN_API}. Update OpenAgentd to use it."))
             }
-            _ => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be {PLUGIN_API}, not {n}")),
+            _ => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be between 1 and {PLUGIN_API}, not {n}")),
         },
         Some(other) => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be a number, not {}", shorten(&other.to_string(), 40))),
     }
@@ -93,10 +136,20 @@ pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &m
         match key.as_str() {
             "commands" => out.commands = commands(value, file, warnings),
             "panels" => out.panels = panels(value, root, file, warnings),
-            "settings" => match check_settings_schema(value) {
-                Ok(()) => out.settings = Some(value.clone()),
-                Err(why) => warnings.push(format!("{file}: contributes.settings ignored ({why})")),
-            },
+            "statusItems" => out.status_items = status_items(value, file, warnings),
+            "settings" => {
+                if value.as_object().is_some_and(|o| o.contains_key("entry")) {
+                    match settings_page(value, root) {
+                        Ok(page) => out.settings_page = Some(page),
+                        Err(why) => warnings.push(format!("{file}: contributes.settings ignored ({why})")),
+                    }
+                } else {
+                    match check_settings_schema(value) {
+                        Ok(()) => out.settings = Some(value.clone()),
+                        Err(why) => warnings.push(format!("{file}: contributes.settings ignored ({why})")),
+                    }
+                }
+            }
             other => warnings.push(format!("{file}: unknown contribution '{}' ignored", shorten(other, 40))),
         }
     }
@@ -214,12 +267,18 @@ fn panels(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) ->
             if !real.starts_with(&base) || !real.is_file() {
                 return Err(format!("{NAMESPACE}/{entry} must be a file inside {NAMESPACE}/"));
             }
+            let placement = match item.get("placement") {
+                None => PanelPlacement::Dock,
+                Some(Value::String(s)) if s == "dock" => PanelPlacement::Dock,
+                Some(Value::String(s)) if s == "page" => PanelPlacement::Page,
+                Some(_) => return Err("'placement' must be \"dock\" or \"page\"".to_string()),
+            };
             if let Some(csp) = item.get("csp") {
                 if !csp.is_object() {
                     return Err("'csp' must be an object".to_string());
                 }
             }
-            Ok(Panel { id, title, icon, entry: real, connect_domains: domains(item, "connectDomains")?, resource_domains: domains(item, "resourceDomains")? })
+            Ok(Panel { id, title, icon, entry: real, placement, connect_domains: domains(item, "connectDomains")?, resource_domains: domains(item, "resourceDomains")? })
         })();
         match parsed {
             Ok(p) => out.push(p),
@@ -227,6 +286,55 @@ fn panels(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) ->
         }
     }
     out
+}
+
+fn status_items(value: &Value, file: &str, warnings: &mut Vec<String>) -> Vec<StatusItem> {
+    let mut out = vec![];
+    for (label, id, item) in items(value, "statusItems", file, warnings) {
+        let parsed = (|| {
+            let title = text(item, "title", 40)?;
+            let icon = match item.get("icon") {
+                None => None,
+                Some(Value::String(s)) if valid_id(s) => Some(s.clone()),
+                Some(_) => return Err("'icon' must be a Lucide icon name".to_string()),
+            };
+            let command = match item.get("command") {
+                None => None,
+                Some(Value::String(s)) if valid_id(s) => Some(s.clone()),
+                Some(_) => return Err("'command' must be a valid command id".to_string()),
+            };
+            let panel = match item.get("panel") {
+                None => None,
+                Some(Value::String(s)) if valid_id(s) => Some(s.clone()),
+                Some(_) => return Err("'panel' must be a valid panel id".to_string()),
+            };
+            Ok(StatusItem { id, title, icon, command, panel })
+        })();
+        match parsed {
+            Ok(s) => out.push(s),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
+        }
+    }
+    out
+}
+
+fn settings_page(value: &Value, root: &Path) -> Result<SettingsPage, String> {
+    let item = value.as_object().ok_or("must be an object")?;
+    let base = root.join(NAMESPACE);
+    let entry = match item.get("entry").and_then(Value::as_str) {
+        Some(e) if !e.is_empty() && !Path::new(e).is_absolute() && e.ends_with(".html") => e,
+        _ => return Err(format!("'entry' must be an .html file relative to {NAMESPACE}/")),
+    };
+    let real = resolve_inside(root, &base.join(entry)).map_err(|why| format!("{NAMESPACE}/{entry} {why}"))?;
+    if !real.starts_with(&base) || !real.is_file() {
+        return Err(format!("{NAMESPACE}/{entry} must be a file inside {NAMESPACE}/"));
+    }
+    if let Some(csp) = item.get("csp") {
+        if !csp.is_object() {
+            return Err("'csp' must be an object".to_string());
+        }
+    }
+    Ok(SettingsPage { entry: real, connect_domains: domains(item, "connectDomains")?, resource_domains: domains(item, "resourceDomains")? })
 }
 
 /// What a settings page may declare: an object schema whose properties are

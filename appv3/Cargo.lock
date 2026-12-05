@@ -197,6 +197,7 @@ dependencies = [
  "appv3-jsplugin",
  "appv3-kernel",
  "appv3-memory",
+ "appv3-plugin-host",
  "appv3-preview",
  "appv3-providers",
  "appv3-tools",
@@ -232,8 +233,10 @@ dependencies = [
  "appv3-db",
  "appv3-jsplugin",
  "appv3-kernel",
+ "appv3-luauplugin",
  "appv3-mcp",
  "appv3-memory",
+ "appv3-plugin-host",
  "appv3-plugins",
  "appv3-preview",
  "appv3-providers",
@@ -290,6 +293,8 @@ dependencies = [
  "appv3-core",
  "appv3-db",
  "appv3-jsplugin",
+ "appv3-luauplugin",
+ "appv3-plugin-host",
  "appv3-plugins",
  "appv3-preview",
  "appv3-providers",
@@ -373,13 +378,11 @@ name = "appv3-jsplugin"
 version = "3.67.0"
 dependencies = [
  "appv3-core",
+ "appv3-plugin-host",
  "appv3-plugins",
- "base64 0.23.1",
- "chrono",
+ "async-trait",
  "dunce",
- "fancy-regex",
  "futures",
- "hex",
  "oxc_allocator",
  "oxc_ast",
  "oxc_codegen",
@@ -388,17 +391,12 @@ dependencies = [
  "oxc_semantic",
  "oxc_span",
  "oxc_transformer",
- "rand 0.10.4",
- "regex",
- "reqwest",
  "rquickjs",
  "serde",
  "serde_json",
- "sha2 0.11.2",
  "tempfile",
  "tokio",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -407,6 +405,23 @@ version = "3.67.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "appv3-luauplugin"
+version = "3.67.0"
+dependencies = [
+ "appv3-core",
+ "appv3-plugin-host",
+ "appv3-plugins",
+ "async-trait",
+ "dunce",
+ "mlua",
+ "serde",
+ "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
 ]
@@ -456,6 +471,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "appv3-plugin-host"
+version = "3.67.0"
+dependencies = [
+ "appv3-core",
+ "appv3-plugins",
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "dunce",
+ "fancy-regex",
+ "hex",
+ "rand 0.10.4",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "appv3-plugins"
 version = "3.67.0"
 dependencies = [
@@ -496,6 +535,7 @@ dependencies = [
  "appv3-core",
  "appv3-jsplugin",
  "appv3-kernel",
+ "appv3-plugin-host",
  "async-stream",
  "async-trait",
  "base64 0.23.1",
@@ -903,6 +943,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86e055fa6e3e40ad6187ba25b6855eeb635d5271f8e0f0e1e9a5826b8d75bea0"
 dependencies = [
  "find-msvc-tools",
+ "jobserver",
+ "libc",
  "shlex",
 ]
 
@@ -1699,6 +1741,17 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "erased-serde"
+version = "0.4.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e59b668157f32d3459d4bd634861a06ffa2503a461ca5f0916b9f0252605e66"
+dependencies = [
+ "serde",
+ "serde_core",
+ "typeid",
+]
 
 [[package]]
 name = "errno"
@@ -3614,6 +3667,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jobserver"
+version = "0.1.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
+dependencies = [
+ "getrandom 0.4.3",
+ "libc",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3808,6 +3871,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "luau0-src"
+version = "0.24.1+luau748"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab2f621c6f730cd6bce953ba86144e1c3acd1e7b4f0032bfac14d31ea2c9fb34"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "markup5ever"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3866,6 +3938,12 @@ name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
+
+[[package]]
+name = "maybe-dangling"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65"
 
 [[package]]
 name = "md-5"
@@ -3957,6 +4035,39 @@ dependencies = [
  "log",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mlua"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983"
+dependencies = [
+ "bstr",
+ "either",
+ "erased-serde",
+ "futures-util",
+ "libc",
+ "maybe-dangling",
+ "mlua-sys",
+ "num-traits",
+ "parking_lot 0.12.5",
+ "rustc-hash",
+ "serde",
+ "serde-value",
+]
+
+[[package]]
+name = "mlua-sys"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8db86de232224cf3909104dd1a2b46eaf94f0f31e137dd15f1ff185a1e54a31f"
+dependencies = [
+ "cc",
+ "cfg-if",
+ "libc",
+ "luau0-src",
+ "pkg-config",
 ]
 
 [[package]]
@@ -4197,6 +4308,15 @@ name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+
+[[package]]
+name = "ordered-float"
+version = "2.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68f19d67e5a2795c94e73e0bb1cc1a7edeb2e28efd39e2e1c9b7a40c1108b11c"
+dependencies = [
+ "num-traits",
+]
 
 [[package]]
 name = "os_pipe"
@@ -5513,6 +5633,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde-value"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a1a3341211875ef120e117ea7fd5228530ae7e7036a779fdc9117be6b3282c"
+dependencies = [
+ "ordered-float",
+ "serde",
+]
+
+[[package]]
 name = "serde_core"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6591,6 +6721,12 @@ name = "typed-path"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
+
+[[package]]
+name = "typeid"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c"
 
 [[package]]
 name = "typenum"

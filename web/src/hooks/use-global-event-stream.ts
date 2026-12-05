@@ -17,6 +17,7 @@ import { isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useLspInstallStore } from '@/stores/useLspInstallStore'
 import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
+import { pushPluginUiEvent } from '@/stores/usePluginPanelStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { markAutoTitle } from '@/lib/auto-title'
 import { forgetPrefetchedHistory } from '@/lib/session-prefetch'
@@ -375,6 +376,18 @@ async function handleEvent(
   if (type === 'preview_agent_pages') {
     // The agent opened a page: `PreviewKeepAlive` re-reads the server's list.
     usePreviewKeepAliveStore.getState().serverPagesChanged()
+    return true
+  }
+
+  if (type === 'plugin_ui_event') {
+    if (typeof event.plugin !== 'string' || typeof event.panel !== 'string' || typeof event.event !== 'string') return false
+    pushPluginUiEvent(event.plugin, event.panel, event.event, event.payload ?? null)
+    return true
+  }
+
+  if (type === 'plugin_status_changed') {
+    if (typeof event.plugin !== 'string') return false
+    queryClient.invalidateQueries({ queryKey: queryKeys.pluginContributions() })
     return true
   }
 

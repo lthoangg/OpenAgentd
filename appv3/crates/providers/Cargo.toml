@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 appv3-core.workspace = true
+appv3-plugin-host.workspace = true
 appv3-jsplugin.workspace = true
 appv3-kernel.workspace = true
 anyhow.workspace = true

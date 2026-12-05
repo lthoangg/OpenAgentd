@@ -16,22 +16,46 @@
 #![forbid(unsafe_code)]
 
 mod host;
-mod re;
 mod runtime;
-mod sandbox;
 pub mod script;
 pub mod transpile;
 
-pub use host::{parse_iso_ts, parse_qs, register_native, url_query, which, Callback, CallbackFn, NativeFn};
-pub use runtime::{CallResult, CommandCtx, JsError, JsPlugin, Mode, Target, ToolCtx, ToolSpec, BLOCKING_CALL_TIMEOUT, BUSY_LIMIT, LOAD_TIMEOUT};
-pub use sandbox::{is_plain_provider_id, set_credentials_gate, set_settings_source, CredentialsGate, LoadOptions, Sandbox, SettingsSource};
+pub use appv3_plugin_host::{
+    is_plain_provider_id, parse_iso_ts, parse_qs, problems, register_native, report_problem, set_credentials_gate, set_settings_source, url_query, which, CallResult, Callback,
+    CallbackFn, CommandCtx, CredentialsGate, LoadOptions, LoadedPlugin, Mode, NativeFn, PluginError, PluginRuntime, RuntimeKind, Sandbox, SettingsSource, Target, ToolCtx,
+    ToolSpec, BLOCKING_CALL_TIMEOUT, BUSY_LIMIT, LOAD_TIMEOUT,
+};
+pub use runtime::JsPlugin;
+
+/// Backwards-compatible alias for [`PluginError`].
+pub type JsError = PluginError;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 /// The `openagentd` module's type declarations (for plugin authors' editors).
 pub const TYPES: &str = include_str!("../openagentd.d.ts");
+
+/// QuickJS implementation of [`PluginRuntime`] for `.ts` and `.js` plugin files.
+pub struct JsRuntime;
+
+impl PluginRuntime for JsRuntime {
+    fn kind(&self) -> RuntimeKind {
+        RuntimeKind::Js
+    }
+    fn supports(&self, path: &Path) -> bool {
+        matches!(path.extension().and_then(|e| e.to_str()), Some("ts" | "js"))
+    }
+    fn load(&self, path: &Path, opts: LoadOptions) -> Result<Arc<dyn LoadedPlugin>, String> {
+        Ok(JsPlugin::load_with(path, opts)?)
+    }
+}
+
+/// Register the QuickJS runtime with `appv3-plugin-host`.
+pub fn register() {
+    appv3_plugin_host::register_runtime(Arc::new(JsRuntime));
+}
 
 fn is_plugin_file(p: &Path) -> bool {
     let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -74,27 +98,6 @@ pub fn load_all(dirs: &[PathBuf]) -> Vec<Arc<JsPlugin>> {
         }
     }
     out
-}
-
-fn problem_list() -> &'static Mutex<Vec<(PathBuf, String)>> {
-    static P: OnceLock<Mutex<Vec<(PathBuf, String)>>> = OnceLock::new();
-    P.get_or_init(Default::default)
-}
-
-/// Record why a plugin file failed to load or was rejected by a consumer
-/// (provider registry, tool hooks), so the plugin status API can show it;
-/// otherwise a broken plugin only leaves a log line.
-pub fn report_problem(path: &Path, message: impl Into<String>) {
-    let message = message.into();
-    let mut list = problem_list().lock().unwrap();
-    if !list.iter().any(|(p, m)| p == path && *m == message) {
-        list.push((path.to_path_buf(), message));
-    }
-}
-
-/// Problems recorded for plugin files (in report order).
-pub fn problems() -> Vec<(PathBuf, String)> {
-    problem_list().lock().unwrap().clone()
 }
 
 /// All plugins from `settings.plugins_dirs`, loaded once per process.

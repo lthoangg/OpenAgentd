@@ -1,0 +1,23 @@
+[package]
+name = "appv3-luauplugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+dunce.workspace = true
+appv3-core.workspace = true
+appv3-plugin-host.workspace = true
+appv3-plugins.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+mlua = { version = "0.12.3", features = ["luau", "async", "serialize"] }
+
+[dev-dependencies]
+tempfile = "3"

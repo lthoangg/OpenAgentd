@@ -10,9 +10,13 @@
 //! host natives (an unbounded `fetch`) are not JavaScript; blocking callers
 //! are bounded by [`BLOCKING_CALL_TIMEOUT`] instead, async ones by dropping.
 
-use crate::host::{self, HostState};
-use crate::sandbox::{ImportJail, LoadOptions, Policy};
+use crate::host;
 use crate::transpile;
+use appv3_plugin_host::{
+    CallResult, CommandCtx, HostState, ImportJail, LoadOptions, LoadedPlugin, Mode, PluginError as JsError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BLOCKING_CALL_TIMEOUT,
+    BUSY_LIMIT, LOAD_TIMEOUT,
+};
+use async_trait::async_trait;
 use rquickjs::loader::{ImportAttributes, Loader, Resolver};
 use rquickjs::{AsyncContext, AsyncRuntime, Ctx, Function, Module, Object, Promise};
 use serde_json::{Map, Value};
@@ -29,13 +33,8 @@ const MODULE: &str = include_str!("module.js");
 const MEMORY_LIMIT: usize = 512 << 20;
 const THREAD_STACK: usize = 16 << 20;
 const JS_STACK: usize = 8 << 20;
-/// Longest JavaScript may run on a plugin thread without yielding.
-pub const BUSY_LIMIT: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_millis(250);
-/// Longest [`JsPlugin::load`] waits for the module to evaluate.
-pub const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
-/// Longest [`JsPlugin::call_blocking`] waits for a reply.
-pub const BLOCKING_CALL_TIMEOUT: Duration = Duration::from_secs(10);
+const DISPOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 thread_local! {
     /// Set by the interrupt handler when it aborts running code, so the
@@ -48,84 +47,6 @@ fn interrupted_error() -> JsError {
     JsError { name: "TimeoutError".into(), message: format!("plugin ran JavaScript for more than {} s without yielding; interrupted", BUSY_LIMIT.as_secs()), ..Default::default() }
 }
 
-/// What a call is made on.
-#[derive(Debug, Clone)]
-pub enum Target {
-    /// A module export, by property path (`[]` = the module namespace itself).
-    Export(Vec<String>),
-    /// An object kept from an earlier `Mode::Keep` call.
-    Handle(u64),
-}
-
-impl Target {
-    pub fn export(path: &str) -> Self {
-        Target::Export(if path.is_empty() { vec![] } else { path.split('.').map(String::from).collect() })
-    }
-    fn json(&self) -> String {
-        match self {
-            Target::Export(p) => serde_json::json!({"path": p}).to_string(),
-            Target::Handle(h) => serde_json::json!({"handle": h}).to_string(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    /// Return the (JSON-serialised) result.
-    Value,
-    /// Keep the returned object alive on the JS side and return a handle
-    /// plus its method names and JSON-serialisable fields.
-    Keep,
-    /// Also return the arguments as they are after the call (for hooks that
-    /// mutate their arguments in place).
-    Args,
-}
-
-impl Mode {
-    fn as_str(self) -> &'static str {
-        match self {
-            Mode::Value => "value",
-            Mode::Keep => "keep",
-            Mode::Args => "args",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct CallResult {
-    pub value: Value,
-    pub handle: Option<u64>,
-    pub methods: Vec<String>,
-    pub args: Option<Vec<Value>>,
-}
-
-/// An exception thrown (or a promise rejected) by plugin code.
-#[derive(Debug, Clone, Default)]
-pub struct JsError {
-    pub name: String,
-    pub message: String,
-    pub stack: Option<String>,
-    /// Own enumerable properties of the error object (`kind`, `status`, …).
-    pub props: Map<String, Value>,
-}
-
-impl JsError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self { name: "Error".into(), message: message.into(), ..Default::default() }
-    }
-    pub fn prop_str(&self, key: &str) -> Option<&str> {
-        self.props.get(key).and_then(|v| v.as_str())
-    }
-}
-
-impl std::fmt::Display for JsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for JsError {}
-
 type Reply = Box<dyn FnOnce(Result<CallResult, JsError>) + Send>;
 
 enum Msg {
@@ -133,41 +54,7 @@ enum Msg {
     Tool { name: String, args: String, ctx: String, reply: Reply },
     Command { name: String, ctx: String, reply: Reply },
     Drop(u64),
-}
-
-/// A tool of a plugin bundle (`export default { tools: [...] }`), as the host sees it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ToolSpec {
-    /// Matches `^[a-z][a-z0-9_]{0,63}$`; unique within the plugin.
-    pub name: String,
-    pub description: String,
-    /// The tool's `input` JSON Schema (`"type": "object"`).
-    pub input_schema: Value,
-    /// The tool only reads, so it can run in Plan mode.
-    pub read_only: bool,
-}
-
-/// The `ctx` argument of a tool's `run(args, ctx)` (`ToolContext` in the
-/// type declarations).
-#[derive(Debug, Clone, Default, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolCtx {
-    pub session_id: Option<String>,
-    pub agent_name: String,
-    pub workspace: Option<String>,
-    pub call_id: String,
-}
-
-/// The `ctx` data of a palette command's handler, `commands[name](ctx)`. The
-/// handler also gets `toast`, `openPanel` and `composeMessage` on it.
-#[derive(Debug, Clone, Default, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CommandCtx {
-    /// The plugin's settings, with defaults.
-    pub settings: Value,
-    /// The workspace the app had open.
-    pub workspace: Option<String>,
-    pub session_id: Option<String>,
+    Dispose(tokio::sync::oneshot::Sender<()>),
 }
 
 /// A loaded plugin file.
@@ -404,6 +291,55 @@ impl JsPlugin {
     }
 }
 
+#[async_trait]
+impl LoadedPlugin for JsPlugin {
+    fn runtime_kind(&self) -> RuntimeKind {
+        RuntimeKind::Js
+    }
+    fn path(&self) -> &Path {
+        &self.path
+    }
+    fn file_name(&self) -> &str {
+        &self.file_name
+    }
+    fn stem(&self) -> &str {
+        &self.stem
+    }
+    fn describe(&self) -> &Value {
+        &self.describe
+    }
+    fn tools(&self) -> &[ToolSpec] {
+        &self.tools
+    }
+    fn commands(&self) -> &[String] {
+        &self.commands
+    }
+    fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+    async fn run_tool(&self, name: &str, args: Value, ctx: ToolCtx) -> Result<Value, JsError> {
+        JsPlugin::run_tool(self, name, args, ctx).await
+    }
+    async fn run_command(&self, name: &str, ctx: CommandCtx) -> Result<Value, JsError> {
+        JsPlugin::run_command(self, name, ctx).await
+    }
+    async fn call(&self, target: &Target, method: &str, args: &[Value], mode: Mode) -> Result<CallResult, JsError> {
+        JsPlugin::call(self, target, method, args, mode).await
+    }
+    fn call_blocking(&self, target: &Target, method: &str, args: &[Value], mode: Mode) -> Result<CallResult, JsError> {
+        JsPlugin::call_blocking(self, target, method, args, mode)
+    }
+    fn release(&self, handle: u64) {
+        JsPlugin::release(self, handle);
+    }
+    async fn dispose(&self) {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        if self.tx.send(Msg::Dispose(tx)).is_ok() {
+            let _ = tokio::time::timeout(DISPOSE_TIMEOUT, rx).await;
+        }
+    }
+}
+
 /// The tools `describe["default"]["tools"]` lists (already validated by the prelude).
 fn parse_tools(describe: &Value) -> Vec<ToolSpec> {
     let Some(list) = describe.pointer("/default/tools").and_then(Value::as_array) else { return vec![] };
@@ -471,6 +407,19 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, rx: mpsc::U
                         })
                         .await
                     });
+                }
+                Msg::Dispose(done) => {
+                    let _ = ctx
+                        .async_with(async |ctx| {
+                            if let Ok(f) = ctx.globals().get::<_, Function>("__oad_dispose") {
+                                if let Ok(p) = f.call::<_, Promise>(()) {
+                                    let _ = p.into_future::<()>().await;
+                                }
+                            }
+                        })
+                        .await;
+                    let _ = done.send(());
+                    break;
                 }
             }
         }

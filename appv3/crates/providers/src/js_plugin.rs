@@ -17,7 +17,8 @@ use crate::plugin_json::*;
 use crate::sse;
 use crate::types::*;
 use crate::usage::usage_to_dict;
-use appv3_jsplugin::{Callback, JsError, JsPlugin, Mode, Target};
+use appv3_jsplugin::JsPlugin;
+use appv3_plugin_host::{CallResult, Callback, LoadedPlugin, Mode, PluginError as JsError, Target};
 use async_trait::async_trait;
 use futures::StreamExt;
 use serde_json::{json, Map, Value};
@@ -97,7 +98,7 @@ fn same_env_name(a: &str, b: &str) -> bool {
 fn creds_get(a: &Value) -> String {
     let name = a.get("name").and_then(|n| n.as_str()).unwrap_or("");
     let Some(sandbox) = a.get("$sandbox") else { return credentials_from_arg(a).get(name) };
-    if !appv3_jsplugin::is_plain_provider_id(a.get("provider").and_then(|p| p.as_str()).unwrap_or("")) {
+    if !appv3_plugin_host::is_plain_provider_id(a.get("provider").and_then(|p| p.as_str()).unwrap_or("")) {
         return String::new();
     }
     let listed = sandbox.get("env").and_then(|e| e.as_array()).is_some_and(|names| names.iter().filter_map(|n| n.as_str()).any(|n| same_env_name(n, name)));
@@ -143,7 +144,7 @@ fn oauth_document(a: Value) -> Result<Value, String> {
 
 /// Natives the `openagentd` module forwards to this crate.
 pub fn register_natives() {
-    use appv3_jsplugin::register_native;
+    use appv3_plugin_host::register_native;
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         register_native("creds.get", Arc::new(|a: Value| Ok(json!(creds_get(&a)))));
@@ -236,7 +237,7 @@ fn check_provider(info: &PluginInfo, methods: &HashSet<String>, file: Option<&st
 }
 
 pub struct JsProviderPlugin {
-    js: Arc<JsPlugin>,
+    js: Arc<dyn LoadedPlugin>,
     info: PluginInfo,
     methods: HashSet<String>,
     /// The module's `provider` object: `provider`, or `default.provider` for a bundle.
@@ -250,7 +251,7 @@ impl JsProviderPlugin {
         let d = &js.describe;
         let fail = |e: String| {
             tracing::warn!("provider_plugin_load_failed file={} error={}", js.path.display(), e);
-            appv3_jsplugin::report_problem(&js.path, e);
+            appv3_plugin_host::report_problem(&js.path, e);
             None
         };
         if let Some(t) = d.get("providerInvalid").and_then(|t| t.as_str()) {
@@ -262,18 +263,18 @@ impl JsProviderPlugin {
         if let Err(e) = check_provider(&info, &methods, Some(&js.path)) {
             return fail(e);
         }
-        Some(Self { js: js.clone(), info, methods, target: Target::export(FILE_PROVIDER) })
+        Some(Self { js: js.clone() as Arc<dyn LoadedPlugin>, info, methods, target: Target::export(FILE_PROVIDER) })
     }
 
     /// The `provider` of a plugin bundle's code (its default export), checked
     /// like a single file's. `Ok(None)` when the code exports none. An `Err`
     /// is the reason it cannot be used: nothing is logged or recorded, the
     /// bundle shows it. A provider whose id is not a plain name
-    /// ([`appv3_jsplugin::is_plain_provider_id`]) is refused too, since its
+    /// ([`appv3_plugin_host::is_plain_provider_id`]) is refused too, since its
     /// code could use no credentials, and so is one whose id is a built-in
     /// provider's (ignoring case), which would take that provider over.
-    pub fn from_bundle(js: &Arc<JsPlugin>) -> Result<Option<Self>, String> {
-        let Some(d) = js.describe.get("default") else { return Ok(None) };
+    pub fn from_bundle(js: Arc<dyn LoadedPlugin>) -> Result<Option<Self>, String> {
+        let Some(d) = js.describe().get("default") else { return Ok(None) };
         if let Some(t) = d.get("providerInvalid").and_then(|t| t.as_str()) {
             return Err(format!("provider must be an object, got {t}"));
         }
@@ -281,7 +282,7 @@ impl JsProviderPlugin {
         let info = info_from_json(p);
         let methods = method_set(d);
         check_provider(&info, &methods, None)?;
-        if !appv3_jsplugin::is_plain_provider_id(&info.id) {
+        if !appv3_plugin_host::is_plain_provider_id(&info.id) {
             return Err(format!("invalid provider id {}: use 1 to 64 letters, digits, '-', '_' or '.', not starting or ending with '.'", py_repr_str(&info.id)));
         }
         if crate::catalog::is_builtin_id(&info.id) {
@@ -289,7 +290,7 @@ impl JsProviderPlugin {
         }
         // The bundle's code reads credentials through these.
         register_natives();
-        Ok(Some(Self { js: js.clone(), info, methods, target: Target::export(BUNDLE_PROVIDER) }))
+        Ok(Some(Self { js, info, methods, target: Target::export(BUNDLE_PROVIDER) }))
     }
 
     #[allow(clippy::result_large_err)] // JsError carries name, message, stack and props
@@ -319,7 +320,7 @@ impl ProviderPlugin for JsProviderPlugin {
         &self.info
     }
     fn source(&self) -> Option<&std::path::Path> {
-        Some(&self.js.path)
+        Some(self.js.path())
     }
 
     fn build(&self, ctx: BuildContext) -> ProviderResult<Arc<dyn LlmProvider>> {
@@ -448,7 +449,7 @@ enum Base {
 
 /// A provider instance created by a JS plugin's `build()`.
 pub struct JsProvider {
-    js: Arc<JsPlugin>,
+    js: Arc<dyn LoadedPlugin>,
     handle: u64,
     methods: HashSet<String>,
     model: String,
@@ -467,7 +468,7 @@ impl Drop for JsProvider {
 }
 
 /// Releases a kept JS object when a stream is dropped.
-struct HandleGuard(Arc<JsPlugin>, u64);
+struct HandleGuard(Arc<dyn LoadedPlugin>, u64);
 
 impl Drop for HandleGuard {
     fn drop(&mut self) {
@@ -480,7 +481,7 @@ fn ms(v: Option<&Value>) -> Option<Duration> {
 }
 
 impl JsProvider {
-    fn new(js: Arc<JsPlugin>, plugin_id: &str, r: appv3_jsplugin::CallResult, ctx: BuildContext) -> ProviderResult<Self> {
+    fn new(js: Arc<dyn LoadedPlugin>, plugin_id: &str, r: CallResult, ctx: BuildContext) -> ProviderResult<Self> {
         let handle = r.handle.ok_or_else(|| ProviderError::Other("build() returned no instance".into()))?;
         let guard = HandleGuard(js.clone(), handle);
         let v = &r.value;

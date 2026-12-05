@@ -131,7 +131,16 @@ fn review_kit_has_the_docs_http_server() {
 fn every_fixture_is_found_by_discover() {
     let found = discover(&[fixtures()]);
     let names: Vec<_> = found.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
-    assert_eq!(names, ["changelog-tools", "release-notes", "review-kit"]);
+    assert_eq!(names, ["changelog-tools", "luau-kit", "release-notes", "review-kit"]);
+}
+
+#[test]
+fn luau_kit_loads_as_an_api_2_luau_bundle() {
+    let data = tempfile::tempdir().unwrap();
+    let bundle = load_fixture("luau-kit", data.path());
+    assert!(bundle.warnings.is_empty(), "unexpected warnings: {:?}", bundle.warnings);
+    assert_eq!(bundle.api, 2);
+    assert!(bundle.code.as_ref().is_some_and(|p| p.ends_with("plugin.luau")));
 }
 
 /// The worked example of plugin API 1 (the plugin guide points at it).

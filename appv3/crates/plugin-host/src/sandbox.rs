@@ -82,9 +82,35 @@ pub fn set_settings_source(source: SettingsSource) {
 }
 
 /// The settings of bundle `plugin`; `Null` when no source is set.
-pub(crate) fn settings_of(plugin: &str) -> Value {
+pub fn settings_of(plugin: &str) -> Value {
     let Some(source) = settings_source().read().unwrap_or_else(|p| p.into_inner()).as_ref().cloned() else { return Value::Null };
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source(plugin))).unwrap_or(Value::Null)
+}
+
+/// Live UI updates pushed by a plugin bundle (`ui.emit`, `ui.setStatus`).
+#[derive(Debug, Clone)]
+pub enum UiAction {
+    Emit { panel: String, event: String, payload: Value },
+    SetStatus { id: String, label: Option<String>, tone: Option<String>, tooltip: Option<String> },
+}
+
+/// Receives live UI updates from running plugin bundles.
+pub type UiSink = Arc<dyn Fn(&str, UiAction) + Send + Sync>;
+
+fn ui_sink() -> &'static RwLock<Option<UiSink>> {
+    static U: OnceLock<RwLock<Option<UiSink>>> = OnceLock::new();
+    U.get_or_init(Default::default)
+}
+
+/// Sets (or replaces) the process-wide sink for plugin UI events and status updates.
+pub fn set_ui_sink(sink: UiSink) {
+    *ui_sink().write().unwrap_or_else(|p| p.into_inner()) = Some(sink);
+}
+
+/// Forward a live UI action from bundle `plugin` to the registered sink.
+pub fn dispatch_ui(plugin: &str, action: UiAction) {
+    let Some(sink) = ui_sink().read().unwrap_or_else(|p| p.into_inner()).as_ref().cloned() else { return };
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sink(plugin, action)));
 }
 
 /// The key a registered native finds in an object argument when a plugin
@@ -92,9 +118,9 @@ pub(crate) fn settings_of(plugin: &str) -> Value {
 /// there), and its value is `{"env": [names]}`, the variables
 /// `permissions.env` lists. A native that reads the environment on a bundle's
 /// behalf honours that list.
-pub(crate) const SANDBOX_KEY: &str = "$sandbox";
+pub const SANDBOX_KEY: &str = "$sandbox";
 
-/// How [`JsPlugin::load_with`](crate::JsPlugin::load_with) loads a plugin file.
+/// How a plugin runtime loads a plugin file.
 #[derive(Debug, Clone, Default)]
 pub struct LoadOptions {
     /// `None`: a v1 single-file plugin, unrestricted as today.
@@ -131,7 +157,7 @@ pub struct Sandbox {
 
 /// A refused access. Reaches the plugin as a `PermissionError`.
 #[derive(Debug, Clone)]
-pub(crate) struct Denied {
+pub struct Denied {
     /// The permission that would allow it: `net`, `listen`, `fs`,
     /// `subprocess`, `env`, `credentials` or `native`.
     pub permission: &'static str,
@@ -158,7 +184,7 @@ impl std::error::Error for Denied {}
 
 /// How a file-system native uses a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Access {
+pub enum Access {
     Read,
     Write,
     Remove,
@@ -187,7 +213,7 @@ const REDIRECT_LIMIT: usize = 10;
 
 /// A path component made of ASCII letters, digits, `_`, `-` and `.` only
 /// (and not `.` / `..`): safe to join under a directory.
-pub(crate) fn plain_component(v: &str) -> bool {
+pub fn plain_component(v: &str) -> bool {
     !v.is_empty() && v != "." && v != ".." && v.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
 }
 
@@ -248,7 +274,7 @@ impl std::fmt::Display for BlockedRedirect {
 impl std::error::Error for BlockedRedirect {}
 
 /// The refusal behind a failed request, when the error is a blocked redirect.
-pub(crate) fn blocked_redirect(err: &(dyn std::error::Error + 'static)) -> Option<Denied> {
+pub fn blocked_redirect(err: &(dyn std::error::Error + 'static)) -> Option<Denied> {
     let mut cur = Some(err);
     while let Some(e) = cur {
         if let Some(b) = e.downcast_ref::<BlockedRedirect>() {
@@ -314,7 +340,7 @@ fn same_program(allowed: &str, cmd_name: &str) -> bool {
 
 /// Module imports of a bundle stay inside its folder.
 #[derive(Debug, Clone)]
-pub(crate) struct ImportJail {
+pub struct ImportJail {
     plugin: String,
     roots: Vec<PathBuf>,
 }
@@ -322,7 +348,7 @@ pub(crate) struct ImportJail {
 impl ImportJail {
     /// A jail for `plugin`'s imports that admits files under `roots` only
     /// (none: every import is refused). Roots must already be resolved.
-    pub(crate) fn new(plugin: &str, roots: Vec<PathBuf>) -> Self {
+    pub fn new(plugin: &str, roots: Vec<PathBuf>) -> Self {
         Self { plugin: plugin.to_string(), roots }
     }
 
@@ -330,7 +356,7 @@ impl ImportJail {
     /// `shown`), if it may be loaded. QuickJS cuts an import error short at
     /// 255 bytes, after a prefix that holds the importing file's path, so the
     /// message stays brief and names the import as written.
-    pub(crate) fn check(&self, file: &Path, shown: &str) -> Result<PathBuf, Denied> {
+    pub fn check(&self, file: &Path, shown: &str) -> Result<PathBuf, Denied> {
         let real = dunce::canonicalize(file).map_err(|_| Denied::new(&self.plugin, "fs", shown, format!("may not import {shown} (it cannot be resolved)")))?;
         if self.roots.iter().any(|r| real.starts_with(r)) {
             Ok(real)
@@ -341,7 +367,7 @@ impl ImportJail {
 }
 
 /// A [`Sandbox`] prepared for checking: folders resolved, lists normalised.
-pub(crate) struct Policy {
+pub struct Policy {
     plugin: String,
     root: PathBuf,
     data_dir: PathBuf,
@@ -359,7 +385,7 @@ pub(crate) struct Policy {
 
 impl Policy {
     /// Prepare `sb` for the plugin whose entry module is `entry`; creates the data folder.
-    pub(crate) fn new(sb: Sandbox, entry: &Path) -> Result<Self, String> {
+    pub fn new(sb: Sandbox, entry: &Path) -> Result<Self, String> {
         let Sandbox { plugin, root, data_dir, permissions } = sb;
         std::fs::create_dir_all(&data_dir).map_err(|e| format!("plugin {plugin}: cannot create its data folder {}: {e}", data_dir.display()))?;
         let resolved = |what: &str, p: &Path| resolve(p).ok_or_else(|| format!("plugin {plugin}: cannot resolve {what} {}", p.display()));
@@ -399,29 +425,29 @@ impl Policy {
         Denied::new(&self.plugin, permission, target, what)
     }
 
-    pub(crate) fn import_jail(&self) -> ImportJail {
+    pub fn import_jail(&self) -> ImportJail {
         ImportJail { plugin: self.plugin.clone(), roots: self.import_roots.clone() }
     }
 
     /// What the module's `bundle` export reports.
-    pub(crate) fn bundle_info(&self) -> Value {
+    pub fn bundle_info(&self) -> Value {
         json!({"name": self.plugin, "root": self.root.to_string_lossy(), "dataDir": self.data_dir.to_string_lossy()})
     }
 
     /// Record the provider id the module's default export declares; only its credentials become usable.
-    pub(crate) fn declare_provider(&self, id: &str) {
+    pub fn declare_provider(&self, id: &str) {
         let _ = self.provider.set(id.to_string());
     }
 
     // ── net ─────────────────────────────────────────────────────────────────
 
-    pub(crate) fn check_fetch(&self, url: &reqwest::Url) -> Result<(), Denied> {
+    pub fn check_fetch(&self, url: &reqwest::Url) -> Result<(), Denied> {
         self.net.check(url, false)
     }
 
     /// reqwest's default redirect policy, except that a redirect to a host
     /// `net` does not allow fails the request before any connection.
-    pub(crate) fn redirect_policy(&self) -> reqwest::redirect::Policy {
+    pub fn redirect_policy(&self) -> reqwest::redirect::Policy {
         let net = self.net.clone();
         reqwest::redirect::Policy::custom(move |attempt| match net.check(attempt.url(), true) {
             Ok(()) if attempt.previous().len() > REDIRECT_LIMIT => attempt.error("too many redirects"),
@@ -432,7 +458,7 @@ impl Policy {
 
     // ── listen ──────────────────────────────────────────────────────────────
 
-    pub(crate) fn check_listen(&self, host: &str) -> Result<(), Denied> {
+    pub fn check_listen(&self, host: &str) -> Result<(), Denied> {
         if !self.listen {
             return Err(self.deny("listen", host, "may not listen on a local port (set permissions.listen to true)".into()));
         }
@@ -454,7 +480,7 @@ impl Policy {
     /// `cmd` may be started: its file name is in `subprocess`. A bare name is
     /// looked up on `PATH`; a path must be absolute and outside every folder
     /// the plugin can write to (it could not have put a program there).
-    pub(crate) fn check_run(&self, cmd: &str) -> Result<(), Denied> {
+    pub fn check_run(&self, cmd: &str) -> Result<(), Denied> {
         if !self.program_allowed(cmd) {
             return Err(self.deny("subprocess", cmd, format!("may not run {cmd} (add it to permissions.subprocess)")));
         }
@@ -473,7 +499,7 @@ impl Policy {
     }
 
     /// `which(name)` answers only for programs the plugin may run.
-    pub(crate) fn check_which(&self, name: &str) -> Result<(), Denied> {
+    pub fn check_which(&self, name: &str) -> Result<(), Denied> {
         if self.program_allowed(name) {
             Ok(())
         } else {
@@ -483,11 +509,11 @@ impl Policy {
 
     // ── env ─────────────────────────────────────────────────────────────────
 
-    pub(crate) fn env_allowed(&self, name: &str) -> bool {
+    pub fn env_allowed(&self, name: &str) -> bool {
         self.env.iter().any(|e| if cfg!(windows) { e.eq_ignore_ascii_case(name) } else { e == name })
     }
 
-    pub(crate) fn check_env(&self, name: &str) -> Result<(), Denied> {
+    pub fn check_env(&self, name: &str) -> Result<(), Denied> {
         if self.env_allowed(name) {
             Ok(())
         } else {
@@ -514,7 +540,7 @@ impl Policy {
     /// Credentials, token files and the like of provider `id`: only for the
     /// provider this plugin's default export declares, under a plain id, and
     /// while the host's gate accepts it for this plugin.
-    pub(crate) fn check_provider(&self, id: &str) -> Result<(), Denied> {
+    pub fn check_provider(&self, id: &str) -> Result<(), Denied> {
         let refuse = |why: String| self.deny("credentials", id, format!("may not use the credentials of provider {id} ({why})"));
         let Some(own) = self.provider.get() else { return Err(refuse("its default export declares no provider".into())) };
         if own != id {
@@ -528,7 +554,7 @@ impl Policy {
 
     /// A registered native (`native(name, arg)` in JS): pure computation is
     /// open, credentials follow [`Policy::check_provider`], the rest is denied.
-    pub(crate) fn check_native(&self, name: &str, arg: &Value) -> Result<(), Denied> {
+    pub fn check_native(&self, name: &str, arg: &Value) -> Result<(), Denied> {
         match name {
             "creds.get" | "creds.oauth" => self.check_provider(arg.get("provider").and_then(Value::as_str).unwrap_or("")),
             n if PURE_NATIVES.contains(&n) => Ok(()),
@@ -538,7 +564,7 @@ impl Policy {
 
     /// Marks `arg`, the argument of a native this plugin's code is calling,
     /// with [`SANDBOX_KEY`]. An argument that is not an object is left alone.
-    pub(crate) fn tag_native_arg(&self, arg: &mut Value) {
+    pub fn tag_native_arg(&self, arg: &mut Value) {
         if let Some(o) = arg.as_object_mut() {
             o.insert(SANDBOX_KEY.to_string(), json!({"env": self.env}));
         }
@@ -572,7 +598,7 @@ impl Policy {
     /// The path a file-system native may use for `raw`. Anything below an
     /// allowed folder passes, except names the server never serves from a
     /// folder (`.git`, `.env*`, `.ssh`, `credentials.yaml` …).
-    pub(crate) fn fs_path(&self, raw: &str, access: Access) -> Result<PathBuf, Denied> {
+    pub fn fs_path(&self, raw: &str, access: Access) -> Result<PathBuf, Denied> {
         let deny = |why: &str| self.deny("fs", raw, format!("may not {} {raw} ({why})", access.verb()));
         let path = Path::new(raw);
         let Some(real) = (if access == Access::Remove { resolve_entry(path) } else { resolve(path) }) else {

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "luau-kit",
+  "version": "1.0.0",
+  "description": "Example Luau plugin bundle.",
+  "extensions": {
+    "dev.openagentd": {
+      "api": 2,
+      "permissions": {},
+      "contributes": {
+        "commands": [
+          { "id": "ping", "title": "Luau Ping", "keywords": ["luau", "ping"], "run": "ping" }
+        ]
+      }
+    }
+  }
+}

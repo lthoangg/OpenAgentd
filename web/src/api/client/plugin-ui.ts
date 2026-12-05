@@ -17,6 +17,21 @@ export interface PluginPanelContribution {
   title: string
   /** A Lucide icon name (kebab case), or null for the generic one. */
   icon: string | null
+  /** `"dock"` (default) or `"page"` (full workspace view, API v2). */
+  placement?: 'dock' | 'page'
+}
+
+export interface PluginStatusItemContribution {
+  id: string
+  title: string
+  icon: string | null
+  command: string | null
+  panel: string | null
+  /** Live label pushed via `ui.setStatus`, or null to show `title`. */
+  label: string | null
+  /** Semantic tone (`ok`, `warn`, `error`, `info`, or null). */
+  tone: string | null
+  tooltip: string | null
 }
 
 export interface PluginContribution {
@@ -24,8 +39,12 @@ export interface PluginContribution {
   description: string | null
   commands: PluginCommandContribution[]
   panels: PluginPanelContribution[]
-  /** The plugin has a settings page. */
+  /** The plugin has a JSON Schema settings page. */
   settings: boolean
+  /** The plugin has a custom sandboxed HTML settings page (API v2). */
+  settings_page?: boolean
+  /** Status chips contributed to the workspace header (API v2). */
+  status_items?: PluginStatusItemContribution[]
 }
 
 export interface PluginContributionsResponse {
@@ -101,6 +120,18 @@ export async function issuePluginPanelFrameUrl(plugin: string, panel: string, he
     body: JSON.stringify({ head }),
   })
   if (!res.ok) await parseDetailOrThrow(res, `POST /plugins/bundles/${plugin}/panels/${panel}/frame`)
+  const { ticket } = (await res.json()) as { ticket: string }
+  return apiUrl(`/mcp/app-frames/${encodeURIComponent(ticket)}`)
+}
+
+/** A single-use address for a plugin's custom HTML settings page (API v2). */
+export async function issuePluginSettingsFrameUrl(plugin: string, head: string): Promise<string> {
+  const res = await fetch(`${bundle(plugin)}/settings/frame`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ head }),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, `POST /plugins/bundles/${plugin}/settings/frame`)
   const { ticket } = (await res.json()) as { ticket: string }
   return apiUrl(`/mcp/app-frames/${encodeURIComponent(ticket)}`)
 }

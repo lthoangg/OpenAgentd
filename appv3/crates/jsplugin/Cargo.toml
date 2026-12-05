@@ -8,23 +8,16 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 dunce.workspace = true
 appv3-core.workspace = true
+appv3-plugin-host.workspace = true
 appv3-plugins.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 futures.workspace = true
-reqwest.workspace = true
-sha2.workspace = true
-uuid.workspace = true
-chrono.workspace = true
-regex.workspace = true
-fancy-regex = "0.19"
-base64 = "0.23"
-hex = "0.4"
-rand = "0.10"
 rquickjs = { version = "0.14", features = ["futures", "loader"] }
 oxc_allocator = "0.160"
 oxc_ast = "0.160"

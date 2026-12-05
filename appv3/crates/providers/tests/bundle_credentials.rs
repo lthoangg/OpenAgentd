@@ -116,7 +116,7 @@ fn a_bundle_reads_its_own_providers_stored_values_and_the_variables_it_lists() {
 #[test]
 fn a_store_the_host_hands_over_is_read_the_same_way() {
     let l = load(&[]);
-    let plugin = JsProviderPlugin::from_bundle(&l.js).unwrap().expect("the code exports a provider");
+    let plugin = JsProviderPlugin::from_bundle(l.js.clone()).unwrap().expect("the code exports a provider");
     let own = store::snapshot().provider(PROVIDER)[0].id.clone();
     let configured = |s: CredentialStore| plugin.is_configured(&s);
     // The credential in use, and one named account's row.

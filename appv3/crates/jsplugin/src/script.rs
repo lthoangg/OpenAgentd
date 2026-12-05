@@ -21,8 +21,8 @@
 //! file may import modules from its own folder and below, and nothing else.
 
 use crate::runtime::{normalize, PluginLoader};
-use crate::sandbox::ImportJail;
 use crate::transpile;
+use appv3_plugin_host::ImportJail;
 use futures::stream::{FuturesUnordered, StreamExt};
 use rquickjs::loader::{ImportAttributes, Resolver};
 use rquickjs::prelude::Async;

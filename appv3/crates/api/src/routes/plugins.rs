@@ -47,6 +47,7 @@ pub fn router() -> Router<AppState> {
         .route("/bundles/{name}/panels/{id}/frame", post(panel_frame))
         .route("/bundles/{name}/tools/{tool}", post(call_panel_tool))
         .route("/bundles/{name}/settings", get(get_settings).put(put_settings))
+        .route("/bundles/{name}/settings/frame", post(settings_frame))
 }
 
 async fn list_plugins() -> Response {
@@ -94,7 +95,7 @@ fn plugin_not_found(name: &str) -> ApiError {
 }
 
 /// What the plugin's code threw, for the app to show.
-fn plugin_failed(e: appv3_jsplugin::JsError) -> ApiError {
+fn plugin_failed(e: appv3_plugin_host::PluginError) -> ApiError {
     ApiError::new(502, e.message)
 }
 
@@ -109,7 +110,7 @@ async fn run_command(AxPath((name, id)): AxPath<(String, String)>, raw: Bytes) -
     let bundle = crate::plugin_ui::enabled_bundle(&name).ok_or_else(|| plugin_not_found(&name))?;
     let command = bundle.contributes.commands.iter().find(|c| c.id == id).ok_or_else(|| ApiError::not_found(format!("Plugin '{name}' has no command '{id}'.")))?;
     let code = crate::plugins::code_of(&name).ok_or_else(|| ApiError::conflict(format!("Plugin '{name}' has no code running.")))?;
-    let ctx = appv3_jsplugin::CommandCtx { settings: crate::plugin_ui::effective(&name), workspace, session_id };
+    let ctx = appv3_plugin_host::CommandCtx { settings: crate::plugin_ui::effective(&name), workspace, session_id };
     match tokio::time::timeout(COMMAND_TIMEOUT, code.run_command(&command.run, ctx)).await {
         Ok(Ok(out)) => Ok(json(out)),
         Ok(Err(e)) => Err(plugin_failed(e)),
@@ -132,6 +133,19 @@ async fn panel_frame(AxPath((name, id)): AxPath<(String, String)>, raw: Bytes) -
     Ok(json(j!({"ticket": ticket, "url": format!("/api/mcp/app-frames/{ticket}")})))
 }
 
+/// `{"head"?}`: a single-use address for a plugin's custom HTML settings page.
+async fn settings_frame(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
+    let v = if raw.is_empty() { j!({}) } else { body_value(&raw)? };
+    let mut b = Body::new(&v)?;
+    let head = b.opt_str("head").unwrap_or_default();
+    b.finish(&["head"])?;
+    let bundle = crate::plugin_ui::enabled_bundle(&name).ok_or_else(|| plugin_not_found(&name))?;
+    let page = bundle.contributes.settings_page.ok_or_else(|| ApiError::not_found(format!("Plugin '{name}' has no custom settings page.")))?;
+    let html = tokio::fs::read_to_string(&page.entry).await.map_err(|e| ApiError::not_found(format!("The settings page cannot be read: {e}")))?;
+    let ticket = super::mcp::issue_plugin_frame(html, &page.connect_domains, &page.resource_domains, head)?;
+    Ok(json(j!({"ticket": ticket, "url": format!("/api/mcp/app-frames/{ticket}")})))
+}
+
 /// `{"arguments"}`: a panel calling one of its own plugin's tools, answered
 /// as an MCP `CallToolResult` (`{"result": {"content", "isError"?}}`).
 async fn call_panel_tool(AxPath((name, tool)): AxPath<(String, String)>, raw: Bytes) -> ApiResult<Response> {
@@ -144,7 +158,7 @@ async fn call_panel_tool(AxPath((name, tool)): AxPath<(String, String)>, raw: By
     if !code.tools().iter().any(|t| t.name == tool) {
         return Err(ApiError::not_found(format!("Plugin '{name}' has no tool '{tool}'.")));
     }
-    let ctx = appv3_jsplugin::ToolCtx { session_id: None, agent_name: "panel".into(), workspace: None, call_id: format!("panel-{}", crate::util::token_urlsafe()) };
+    let ctx = appv3_plugin_host::ToolCtx { session_id: None, agent_name: "panel".into(), workspace: None, call_id: format!("panel-{}", crate::util::token_urlsafe()) };
     let result = match tokio::time::timeout(PANEL_TOOL_TIMEOUT, code.run_tool(&tool, Value::Object(arguments), ctx)).await {
         Ok(Ok(Value::String(text))) => j!({"content": [{"type": "text", "text": text}]}),
         Ok(Ok(blocks)) => j!({"content": blocks}),

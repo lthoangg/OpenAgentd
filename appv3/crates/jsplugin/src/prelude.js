@@ -387,9 +387,24 @@
     return { name: t.name, description: t.description, input: t.input, readOnly: t.readOnly === true };
   }
 
-  // What `run()` may return: a string, or content blocks.
+  // What `run()` may return: a string, content blocks, or a v2 `{ text?, parts?, ui? }` object.
   function toolResult(name, r) {
     if (typeof r === "string") return r;
+    if (isObject(r) && (r.ui !== undefined || r.text !== undefined || r.parts !== undefined)) {
+      const out = {};
+      if (r.text !== undefined) {
+        if (typeof r.text !== "string") throw new Error(`tool ${name}: run().text must be a string`);
+        out.text = r.text;
+      }
+      if (r.parts !== undefined) out.parts = toolResult(name, r.parts);
+      if (r.ui !== undefined) {
+        if (!isObject(r.ui) || typeof r.ui.entry !== "string" || !r.ui.entry.endsWith(".html")) {
+          throw new Error(`tool ${name}: run().ui must be { entry: "*.html", data? }`);
+        }
+        out.ui = { entry: r.ui.entry, data: r.ui.data ?? null };
+      }
+      return out;
+    }
     if (!Array.isArray(r)) {
       throw new Error(`tool ${name}: run() returned ${r === undefined ? "nothing" : kindOf(r)}; it must return a string or an array of content blocks`);
     }
@@ -404,8 +419,8 @@
 
   const TOOLS = new Map(); // name → definition, filled by describeBundle()
   let COMMANDS = {}; // the default export's `commands`, set by describeBundle()
-  const HOOK_NAMES = ["tool.before", "tool.after", "applies_to"];
-  const BUNDLE_KEYS = ["tools", "hooks", "provider", "commands"];
+  const HOOK_NAMES = ["tool.before", "tool.after", "applies_to", "turn.context", "turn.stopping"];
+  const BUNDLE_KEYS = ["tools", "hooks", "provider", "commands", "dispose", "onUnload"];
 
   // The `default` entry of the describe output: a v2 module's default export.
   function describeBundle(d) {
@@ -480,8 +495,12 @@
     bundle,
     // The plugin's saved settings, with declared defaults (`{}` for a single file).
     settings: () => sync("settings", null) ?? {},
+    ui: {
+      emit: (panel, event, payload = null) => { sync("uiEmit", { panel: String(panel), event: String(event), payload }); },
+      setStatus: (id, opts = {}) => { sync("uiSetStatus", { id: String(id), label: opts?.label ?? null, tone: opts?.tone ?? null, tooltip: opts?.tooltip ?? null }); },
+    },
     // The plugin API this server implements (`extensions["dev.openagentd"].api`).
-    API_VERSION: 1,
+    API_VERSION: 2,
   };
   Object.freeze(api);
   globalThis.__oad_api = api;
@@ -625,6 +644,13 @@
       msg = String(e);
     }
     return toJson({ name: "Error", message: String(msg), stack: null, props: {} });
+  };
+  globalThis.__oad_dispose = async () => {
+    const d = globalThis.__oad_ns?.default;
+    const f = d?.dispose ?? d?.onUnload;
+    if (typeof f === "function") {
+      await f();
+    }
   };
   globalThis.__oad_describe = () => {
     const ns = globalThis.__oad_ns;

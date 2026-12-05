@@ -24,6 +24,9 @@ export const GLOBAL_EVENT_TYPES = [
   'session_goal',
   // The agent opened a preview page: a window keeps it loaded (`PreviewKeepAlive`).
   'preview_agent_pages',
+  // Live UI events and status chip updates pushed by running plugin bundles (API v2).
+  'plugin_ui_event',
+  'plugin_status_changed',
   // Starts every stream: where it resumes from (see `globalEventStream`).
   'stream_resume',
   // Session streams carried on this feed; the stream hub consumes them.

@@ -4,6 +4,13 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
 
 ## 5. Plugins (embedded QuickJS)
 
+The runtime-agnostic plugin host (`crates/plugin-host`) owns the `LoadedPlugin` /
+`PluginRuntime` traits, sandbox policy (`Sandbox` / `Policy`), and host natives
+(`fetch`, `fs`, `env`, `subprocess`, `crypto`, `settings`, `credentials`, `ui`).
+Two language runtimes implement it: QuickJS (`crates/jsplugin`, `.ts`/`.js`) and
+Luau (`crates/luauplugin`, `.luau` via `mlua` with `sandbox()`, jailed `require`,
+uncatchable interrupt watchdog, and a 128 MiB heap cap).
+
 v3 contains no plugin code. It loads plugins at runtime from the same
 `plugins_dirs` v2 uses: `~/.config/openagentd/plugins` in production and
 `.openagentd/dev/config/plugins` in dev.

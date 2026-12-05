@@ -16,7 +16,7 @@
 // -------------------------------
 // A bundle is a folder with a `plugin.json` manifest; its code (`dev.openagentd/plugin.ts`) is a module whose
 // default export is a `Plugin`. The manifest names the plugin API it is written for:
-// `extensions["dev.openagentd"].api` (this file describes API_VERSION, 1). A plugin that asks for a newer API
+// `extensions["dev.openagentd"].api` (this file describes API_VERSION, 2). A plugin that asks for a newer API
 // than the running OpenAgentd supports is refused with a message saying so.
 //
 //   import { defineTool } from "openagentd";
@@ -86,12 +86,38 @@ declare module "openagentd" {
   export interface ToolAfterInput extends ToolInput {
     args: any;
   }
+  /** Typed decision returned from `tool.before` (Plugin API 2). */
+  export type ToolBeforeDecision =
+    | { action: "allow" }
+    | { action: "deny"; reason?: string }
+    | { action: "modify"; args: Record<string, any> };
+  export interface TurnContextInput {
+    sessionId: string | null;
+    workspace: string | null;
+    agentName: string;
+  }
+  export interface TurnStoppingInput {
+    sessionId: string | null;
+    runId: string;
+    workspace: string | null;
+    agentName: string;
+    responseText: string;
+    continuation: number;
+  }
+  export interface TurnStoppingDecision {
+    continue: boolean;
+    message?: string;
+  }
   /** Returned by `plugin()`. Throwing in `tool.before` aborts the call (the error becomes the tool result). */
   export interface ToolHooks {
-    /** Mutate (or replace) `output.args` to change the call's arguments. */
-    "tool.before"?: (input: ToolInput, output: { args: any }) => void | Promise<void>;
+    /** Mutate `output.args`, or return a typed `ToolBeforeDecision` (`allow`, `deny`, `modify`). */
+    "tool.before"?: (input: ToolInput, output: { args: any }) => void | ToolBeforeDecision | Promise<void | ToolBeforeDecision>;
     /** Replace `output.output` to change the result the model sees. */
     "tool.after"?: (input: ToolAfterInput, output: { output: string }) => void | Promise<void>;
+    /** Return dynamic text injected as a cache-safe hidden turn note before a turn starts (API 2). */
+    "turn.context"?: (ctx: TurnContextInput) => string | null | undefined | Promise<string | null | undefined>;
+    /** Inspect the end of a turn and optionally steer another step (capped at 3 continuations, API 2). */
+    "turn.stopping"?: (ctx: TurnStoppingInput) => TurnStoppingDecision | void | Promise<TurnStoppingDecision | void>;
     /** Limit the hooks to some agents (like v2, `role` is currently always "agent"). */
     applies_to?: (agentName: string, role: string) => boolean;
   }
@@ -105,8 +131,13 @@ declare module "openagentd" {
     workspace: string | null;
     callId: string;
   }
-  /** What a tool may return besides text: an image the model can look at (`data` is base64). */
   export type ToolContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+  /** Structured tool return with an optional sandboxed HTML UI card rendered inline in chat (API 2). */
+  export interface ToolRichResult {
+    text?: string;
+    parts?: ToolContentBlock[];
+    ui?: { entry: string; data?: Json };
+  }
   /**
    * A tool the agents can call. `name` matches `^[a-z][a-z0-9_]{0,63}$` and is unique within the plugin;
    * `description` and `input` are what the model sees. A tool that breaks these rules fails the plugin's load.
@@ -119,10 +150,18 @@ declare module "openagentd" {
     /** True when the tool only reads, so it can run in Plan mode. */
     readOnly?: boolean;
     /** Throw to report a failure: the error message becomes the tool result. */
-    run(args: A, ctx: ToolContext): string | ToolContentBlock[] | Promise<string | ToolContentBlock[]>;
+    run(args: A, ctx: ToolContext): string | ToolContentBlock[] | ToolRichResult | Promise<string | ToolContentBlock[] | ToolRichResult>;
   }
   /** The default export of a plugin bundle's module. */
-  export interface Plugin { tools?: ToolDef[]; hooks?: ToolHooks; provider?: ProviderPlugin; commands?: Record<string, (ctx: CommandContext) => unknown> }
+  export interface Plugin {
+    tools?: ToolDef[];
+    hooks?: ToolHooks;
+    provider?: ProviderPlugin;
+    commands?: Record<string, (ctx: CommandContext) => unknown>;
+    /** Called cleanly on reload, disable or shutdown (API 2). */
+    dispose?: () => void | Promise<void>;
+    onUnload?: () => void | Promise<void>;
+  }
   /** What a palette command's handler receives. What it asks the app to do happens once it returns. */
   export interface CommandContext {
     /** The plugin's settings, with the defaults its schema declares (secrets included). */
@@ -561,8 +600,13 @@ declare module "openagentd" {
   export const bundle: { name: string; root: string; dataDir: string } | null;
   /** The plugin's saved settings, with the defaults its schema declares; `{}` in a single-file plugin. Read fresh on each call. */
   export function settings(): Record<string, Json>;
+  /** Push live events to open panels and update contributed status chips (API 2). */
+  export const ui: {
+    emit(panelId: string, event: string, payload?: Json): void;
+    setStatus(itemId: string, opts: { label?: string | null; tone?: "ok" | "warn" | "error" | "info" | null; tooltip?: string | null }): void;
+  };
   /** The plugin API this OpenAgentd implements (`extensions["dev.openagentd"].api`). */
-  export const API_VERSION: 1;
+  export const API_VERSION: 2;
 
   const api: {
     log: typeof log; sleep: typeof sleep; fetch: typeof fetch; crypto: typeof crypto; base64: typeof base64; utf8: typeof utf8; url: typeof url;

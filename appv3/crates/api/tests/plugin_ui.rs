@@ -154,7 +154,7 @@ async fn a_plugin_adds_a_command_a_panel_and_settings_that_follow_reload() {
     let (_, c) = e.call("GET", "/api/plugins/contributions", None).await;
     assert_eq!(
         c,
-        json!({"api": 1, "plugins": [{
+        json!({"api": appv3_plugins::PLUGIN_API, "plugins": [{
             "plugin": "release-notes", "description": null,
             "commands": [{"id": "draft", "title": "Draft release notes", "keywords": ["changelog"]}],
             "panels": [{"id": "notes", "title": "Release notes", "icon": "scroll-text"}],
@@ -234,17 +234,128 @@ async fn a_plugin_for_a_newer_api_is_refused_and_a_command_without_a_handler_is_
     let e = env().await;
     let _g = serial().lock().await;
     e.fresh().await;
-    write(&e.plugins.join("future/plugin.json"), &manifest(json!({"api": 2})).replace("release-notes", "future"));
+    let future_api = appv3_plugins::PLUGIN_API + 1;
+    write(&e.plugins.join("future/plugin.json"), &manifest(json!({"api": future_api})).replace("release-notes", "future"));
     let dir = release_notes(e);
     write(&dir.join("dev.openagentd/plugin.ts"), "export default { commands: {} };");
     let (_, list) = e.call("POST", "/api/plugins/reload", None).await;
     let by = |n: &str| list["bundles"].as_array().unwrap().iter().find(|b| b["name"] == n).unwrap().clone();
     let future = by("future");
     assert_eq!(future["state"], "failed");
-    assert_eq!(future["errors"], json!(["plugin.json: this plugin needs plugin API 2, but this OpenAgentd supports plugin API 1. Update OpenAgentd to use it."]));
+    assert_eq!(
+        future["errors"],
+        json!([format!(
+            "plugin.json: this plugin needs plugin API {future_api}, but this OpenAgentd supports plugin API {}. Update OpenAgentd to use it.",
+            appv3_plugins::PLUGIN_API
+        )])
+    );
     let notes = by("release-notes");
     assert!(notes["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("command 'draft' runs 'draftNotes'")), "{notes}");
     let (_, c) = e.call("GET", "/api/plugins/contributions", None).await;
     assert_eq!(c["plugins"][0]["commands"], json!([]), "{c}");
     assert_eq!(c["plugins"][0]["panels"][0]["id"], "notes", "a panel needs no code");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ui_v2_status_items_page_panel_custom_settings_frame_and_tool_card_work_in_luau() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh().await;
+    let dir = e.plugins.join("studio-kit");
+    write(
+        &dir.join("plugin.json"),
+        &json!({
+            "$schema": appv3_plugins::PLUGIN_SCHEMA,
+            "name": "studio-kit",
+            "extensions": {
+                "dev.openagentd": {
+                    "api": 2,
+                    "contributes": {
+                        "commands": [{ "id": "refresh", "title": "Refresh Studio", "run": "refresh" }],
+                        "panels": [{ "id": "dash", "title": "Studio", "icon": "plug", "entry": "dash.html", "placement": "page" }],
+                        "statusItems": [{ "id": "conn", "title": "Studio", "icon": "plug", "command": "refresh" }],
+                        "settings": { "entry": "settings.html" }
+                    }
+                }
+            }
+        })
+        .to_string(),
+    );
+    write(&dir.join("dev.openagentd/dash.html"), "<!doctype html><h1>Dash</h1>");
+    write(&dir.join("dev.openagentd/settings.html"), "<!doctype html><h1>Settings</h1>");
+    write(&dir.join("dev.openagentd/card.html"), "<!doctype html><div>Card</div>");
+    write(
+        &dir.join("dev.openagentd/plugin.luau"),
+        r#"
+local oad = require("@openagentd")
+return {
+    tools = {
+        oad.defineTool({
+            name = "inspect",
+            description = "Inspect studio.",
+            readOnly = true,
+            input = { type = "object", properties = {} },
+            run = function()
+                return { text = "Connected", ui = { entry = "card.html", data = { count = 3 } } }
+            end,
+        }),
+    },
+    commands = {
+        refresh = function(ctx)
+            oad.ui.setStatus("conn", { label = "Studio: Live", tone = "ok", tooltip = "3 instances" })
+            oad.ui.emit("dash", "updated", { count = 3 })
+            ctx.toast("Synced", "success")
+            return { ok = true }
+        end,
+    },
+}
+"#,
+    );
+    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK);
+
+    // Contributions expose placement="page", settings_page=true, and status_items.
+    let (st, c) = e.call("GET", "/api/plugins/contributions", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let p = &c["plugins"][0];
+    assert_eq!(p["panels"][0]["placement"], "page");
+    assert_eq!(p["settings_page"], true);
+    assert_eq!(p["status_items"][0]["id"], "conn");
+
+    // Custom HTML settings frame works.
+    let (st, frame) = e.call("POST", "/api/plugins/bundles/studio-kit/settings/frame", Some(json!({}))).await;
+    assert_eq!(st, StatusCode::OK, "{frame}");
+    assert!(frame["ticket"].as_str().is_some_and(|t| !t.is_empty()));
+
+    // Running the command updates live status via ui.setStatus.
+    let (st, cmd) = e.call("POST", "/api/plugins/bundles/studio-kit/commands/refresh", Some(json!({}))).await;
+    assert_eq!(st, StatusCode::OK, "{cmd}");
+    let (_, c2) = e.call("GET", "/api/plugins/contributions", None).await;
+    assert_eq!(c2["plugins"][0]["status_items"][0]["label"], "Studio: Live");
+    assert_eq!(c2["plugins"][0]["status_items"][0]["tone"], "ok");
+
+    // Tool returning `{ text, ui }` produces `ToolOutput::Parts { mcp_app: Some(...) }`.
+    let tool = appv3_agent::plugins::extra_tools().into_iter().find(|t| t.plugin == "studio-kit" && t.name == "inspect").expect("inspect tool");
+    let tctx = appv3_tools::ToolContext {
+        session_id: None,
+        agent_name: "code".into(),
+        tool_call_id: "c1".into(),
+        denied: std::sync::Arc::new(appv3_tools::DeniedPaths::new(&std::env::temp_dir(), None)),
+        workspace: None,
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    let out = tool.runner.run(&tctx, json!({})).await.unwrap();
+    match out {
+        appv3_tools::ToolOutput::Parts { parts, mcp_app } => {
+            assert!(!parts.is_empty());
+            let app = mcp_app.expect("expected mcp_app card");
+            assert_eq!(app["plugin"], true);
+            assert_eq!(app["server"], "studio-kit");
+            assert_eq!(app["data"]["count"], 3);
+            assert!(app["html"].as_str().unwrap().contains("<div>Card</div>"));
+        }
+        other => panic!("expected Parts with mcp_app, got {other:?}"),
+    }
 }

@@ -20,10 +20,10 @@
 
 use appv3_agent::plugins::{bundle_tools, ExtraTool, JsToolPlugin, ToolHooks, ToolPluginRef};
 use appv3_agent::skills::PluginSkills;
-use appv3_jsplugin::{JsPlugin, LoadOptions, Sandbox, ToolSpec};
 use appv3_kernel::{Kernel, Module, Registrar, State};
 use appv3_mcp::config::ServerConfig;
 use appv3_mcp::PluginServers;
+use appv3_plugin_host::{LoadOptions, LoadedPlugin, Sandbox, ToolSpec};
 use appv3_plugins::{Bundle, Net, Transport};
 use appv3_providers::js_plugin::JsProviderPlugin;
 use appv3_providers::plugin::{bundle_provider_owner, BundleProvider, PluginRef};
@@ -32,7 +32,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-const CODE_LABEL: &str = "dev.openagentd/plugin.ts";
+fn code_label(path: &Path) -> String {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("plugin.ts");
+    format!("{}/{name}", appv3_plugins::NAMESPACE)
+}
 
 /// The kernel module id of plugin `name`.
 pub fn module_id(name: &str) -> String {
@@ -70,7 +73,7 @@ struct Loaded {
     fingerprint: u64,
     code: CodeInfo,
     /// The running code, for the app's commands and panels to call.
-    js: Option<Arc<JsPlugin>>,
+    js: Option<Arc<dyn LoadedPlugin>>,
 }
 
 #[derive(Default)]
@@ -90,7 +93,7 @@ pub fn found() -> Vec<Found> {
 }
 
 /// The running code of enabled plugin `name`, if it has code that loaded.
-pub fn code_of(name: &str) -> Option<Arc<JsPlugin>> {
+pub fn code_of(name: &str) -> Option<Arc<dyn LoadedPlugin>> {
     registry().lock().unwrap().loaded.get(name).and_then(|l| l.js.clone())
 }
 
@@ -102,7 +105,7 @@ struct PluginModule {
     /// The provider the code declares and the providers crate can use.
     provider: Option<PluginRef>,
     /// Keeps the code's runtime alive while the module runs.
-    _code: Option<Arc<JsPlugin>>,
+    _code: Option<Arc<dyn LoadedPlugin>>,
 }
 
 #[async_trait::async_trait]
@@ -140,6 +143,10 @@ impl Module for PluginModule {
     /// The kernel has removed this module's contributions by now, so the
     /// sync stops its MCP servers.
     async fn stop(&self) {
+        crate::plugin_ui::clear_status(&self.bundle.name);
+        if let Some(code) = &self._code {
+            code.dispose().await;
+        }
         appv3_mcp::mcp_manager().sync_plugin_servers().await;
     }
 }
@@ -198,7 +205,7 @@ fn scan(dirs: &[PathBuf], data_root: &Path, config_dir: &Path) -> Vec<Found> {
 
 /// What a bundle's code gave: the runtime, the parts of it the server uses, and what the plugin status shows.
 struct Code {
-    js: Option<Arc<JsPlugin>>,
+    js: Option<Arc<dyn LoadedPlugin>>,
     hooks: Option<ToolPluginRef>,
     provider: Option<PluginRef>,
     info: CodeInfo,
@@ -217,31 +224,32 @@ fn load_code(b: &Bundle) -> Code {
         tracing::warn!("plugin_data_dir_failed plugin={} path={} error={}", b.name, b.data_dir.display(), e);
     }
     let Some(path) = &b.code else { return Code::failed(vec![]) };
+    let label = code_label(path);
     let sandbox = Sandbox { plugin: b.name.clone(), root: b.root.clone(), data_dir: b.data_dir.clone(), permissions: b.permissions.clone() };
-    let js = match JsPlugin::load_with(path, LoadOptions { sandbox: Some(sandbox) }) {
+    let js = match appv3_plugin_host::load_plugin(path, LoadOptions { sandbox: Some(sandbox) }) {
         Ok(js) => js,
         Err(e) => {
             tracing::warn!("plugin_code_failed plugin={} error={}", b.name, e);
-            return Code::failed(vec![format!("{CODE_LABEL}: {e}")]);
+            return Code::failed(vec![format!("{label}: {e}")]);
         }
     };
     let mut info =
-        CodeInfo { tools: js.tools().to_vec(), commands: js.commands().to_vec(), warnings: js.warnings().iter().map(|w| format!("{CODE_LABEL}: {w}")).collect(), errors: vec![] };
+        CodeInfo { tools: js.tools().to_vec(), commands: js.commands().to_vec(), warnings: js.warnings().iter().map(|w| format!("{label}: {w}")).collect(), errors: vec![] };
     for c in b.contributes.commands.iter().filter(|c| !info.commands.contains(&c.run)) {
         info.warnings.push(format!("plugin.json: command '{}' runs '{}', which the code's `commands` export does not have; it is left out of the palette", c.id, c.run));
     }
     let hooks = match JsToolPlugin::from_bundle(&js, &b.name) {
         Ok(h) => h.map(|h| Arc::new(h) as ToolPluginRef),
         Err(e) => {
-            info.errors.push(format!("{CODE_LABEL}: {e}"));
+            info.errors.push(format!("{label}: {e}"));
             None
         }
     };
     // A provider the providers crate refuses (an empty or built-in id, no `build`) is shown here; the tools and hooks stay.
-    let provider = match JsProviderPlugin::from_bundle(&js) {
+    let provider = match JsProviderPlugin::from_bundle(js.clone()) {
         Ok(p) => p.map(|p| Arc::new(p) as PluginRef),
         Err(e) => {
-            info.errors.push(format!("{CODE_LABEL}: {e}"));
+            info.errors.push(format!("{label}: {e}"));
             None
         }
     };
@@ -255,8 +263,11 @@ fn load_code(b: &Bundle) -> Code {
 fn install_credentials_gate() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        appv3_jsplugin::set_credentials_gate(Arc::new(|plugin: &str, id: &str| bundle_provider_owner(id).is_some_and(|module| *module == *module_id(plugin))));
+        appv3_jsplugin::register();
+        appv3_luauplugin::register();
+        appv3_plugin_host::set_credentials_gate(Arc::new(|plugin: &str, id: &str| bundle_provider_owner(id).is_some_and(|module| *module == *module_id(plugin))));
         crate::plugin_ui::install_settings_source();
+        crate::plugin_ui::install_ui_sink();
     });
 }
 
@@ -306,7 +317,7 @@ async fn reload_to_completion() {
         let bundle = b.clone();
         let code = match tokio::task::spawn_blocking(move || load_code(&bundle)).await {
             Ok(r) => r,
-            Err(e) => Code::failed(vec![format!("{CODE_LABEL}: {e}")]),
+            Err(e) => Code::failed(vec![format!("dev.openagentd/plugin: {e}")]),
         };
         let tools = code.js.as_ref().map(|js| bundle_tools(&b.name, js)).unwrap_or_default();
         k.stop(&id).await;
@@ -394,7 +405,7 @@ pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
         "name": b.name, "version": b.version, "description": b.description, "path": b.root.display().to_string(),
         "enabled": f.enabled, "state": state, "errors": errors, "warnings": warnings, "skills": skills, "mcp_servers": servers, "tools": tools,
         "permissions": permissions, "has_code": b.code.is_some(), "api": b.api,
-        "contributes": {"commands": b.contributes.commands.len(), "panels": b.contributes.panels.len(), "settings": b.contributes.settings.is_some()},
+        "contributes": {"commands": b.contributes.commands.len(), "panels": b.contributes.panels.len(), "settings": b.contributes.settings.is_some() || b.contributes.settings_page.is_some()},
     })
 }
 

@@ -332,6 +332,7 @@ impl Agent {
 
         let mut iteration = 0usize;
         let mut empty_retries = 0u32;
+        let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
 
@@ -580,6 +581,27 @@ impl Agent {
                     state.messages.push(ChatMessage::User { content: Some(content.into()), parts: None, meta });
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
+                }
+                if plugin_continuations < crate::plugins::MAX_STOPPING_CONTINUATIONS {
+                    let sctx = crate::plugins::TurnStoppingCtx {
+                        session_id: ctx.session_id.as_deref(),
+                        run_id: &ctx.run_id,
+                        workspace: ctx.workspace.as_deref(),
+                        agent_name: &ctx.agent_name,
+                        response_text: assistant.content.as_deref().unwrap_or(""),
+                        continuation: plugin_continuations,
+                    };
+                    if let Some(steer) = crate::plugins::check_turn_stopping(&sctx).await {
+                        plugin_continuations += 1;
+                        let mut meta = MessageMeta::default();
+                        let mut e = Map::new();
+                        e.insert("hidden_from_user".into(), json!(true));
+                        e.insert("plugin_stopping_steer".into(), json!(true));
+                        meta.extra = Some(e);
+                        state.messages.push(ChatMessage::User { content: Some(steer), parts: None, meta });
+                        Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                        continue;
+                    }
                 }
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
                 break;

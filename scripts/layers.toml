@@ -10,7 +10,8 @@
 [crates]
 layers = [
   ["core", "kernel", "plugins"],
-  ["db", "memory", "jsplugin"],
+  ["db", "memory", "plugin-host"],
+  ["jsplugin", "luauplugin"],
   ["providers"],
   ["tools"],
   ["terminal", "preview"],
@@ -27,8 +28,10 @@ layers = [
 [unsafe]
 jsplugin = "forbid"
 kernel = "forbid"
+luauplugin = "forbid"
 mcp = "forbid"
 memory = "forbid"
+plugin-host = "forbid"
 plugins = "forbid"
 preview = "forbid"
 terminal = "deny"

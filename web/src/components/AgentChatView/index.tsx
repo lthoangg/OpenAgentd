@@ -62,6 +62,7 @@ import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { TranscriptFind } from '@/components/TranscriptFind'
 import { AgentChatHeader } from './AgentChatHeader'
+import { PluginStatusChips } from '../plugins/PluginStatusChips'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
 import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound, useTitlePending } from './ChatPlaceholders'
@@ -568,6 +569,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           goalState={headerGoalState}
           workspacePanel={workspacePanel}
           onWorkspaceFiles={handleWorkspaceFiles}
+          pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
         />}
         // Beside the chat on desktop. A narrow window's drawer is
         // position:fixed and takes no room; a phone's is the Sessions screen.

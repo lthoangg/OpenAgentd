@@ -38,6 +38,8 @@
     "mcp_status_changed",
     "lsp_install_required",
     "preview_agent_pages",
+    "plugin_ui_event",
+    "plugin_status_changed",
     "stream_resume",
     "session_event",
     "session_stream_end"

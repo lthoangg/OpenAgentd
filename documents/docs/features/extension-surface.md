@@ -325,9 +325,18 @@ Four orthogonal ways to add capability.
     only the plugin's code reads it. All of it follows Reload, with no
     restart, on a phone too (the panel from the Review panel's +).
   - **Plugin API version** `[v3.64.0]` — `plugin.json` names the plugin API
-    it is written for (`"api": 1`). A plugin that needs a newer API than the
+    it is written for (`"api": 1` or `"api": 2`). A plugin that needs a newer API than the
     running OpenAgentd is refused with a message saying so; a plugin that
     names none loads as API 1 with a note to add it.
+  - **Luau plugins, v2 lifecycle hooks, and UI v2** `[v3.68.0]` — plugin
+    folders can now be written in Luau (`dev.openagentd/plugin.luau`) running
+    in a sandboxed in-process Luau VM (`mlua`) with full parity for tools,
+    hooks, commands, and providers, behind a runtime-agnostic plugin host.
+    API 2 adds `turn.context` (cache-safe hidden turn notes), `turn.stopping`
+    (bounded turn continuation), `dispose` on reload/disable, typed
+    `tool.before` allow/deny/modify decisions, inline chat UI cards from
+    plugin tools, live `ui.emit` panel events, header `statusItems` chips,
+    full-page panel placement, and optional custom HTML settings pages.
   - **Single-file plugins are legacy** `[v3.64.0]` *(deprecated)* — they
     still load, but only plugin folders can add commands, panels and
     settings. `agentd plugin migrate <file>` turns one into a folder of the

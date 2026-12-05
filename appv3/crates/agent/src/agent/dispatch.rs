@@ -223,7 +223,18 @@ impl Agent {
             let env = env.clone();
             Box::pin(async move {
                 let n = env.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-                let tc = ToolCall::new(format!("{}.{n}", env.parent), name, args.to_string());
+                let id = format!("{}.{n}", env.parent);
+                let raw = args.to_string();
+                // A plain alias (`Read` for `read`) runs that tool, as a direct
+                // call does, before Plan mode, hooks or plugins see the name.
+                let name = match appv3_tools::resolve_tool_alias(&env.tools, &name, &raw) {
+                    Some(to) => {
+                        tracing::info!("tool_alias_resolved agent={} from={} to={} id={} nested=true", env.agent.name, name, to, id);
+                        to
+                    }
+                    None => name,
+                };
+                let tc = ToolCall::new(id, name, raw);
                 let r = env.agent.run_tool(&env.ctx, &env.meta, &env.hooks, &env.tools, &env.base, &tc, &env.sem, None).await;
                 if r.is_ok() {
                     for h in &env.all_hooks {

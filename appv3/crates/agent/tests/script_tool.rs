@@ -231,6 +231,23 @@ async fn denied_paths_stop_a_nested_call_exactly_as_a_direct_one() {
     assert!(text.contains(&format!("output:\n{}", direct.trim_start_matches("Error: "))), "{text}\n---\n{direct}");
 }
 
+/// A nested call by another case or prefix of a tool's name (`Read`,
+/// `mcp_Grep`) runs that tool, as a direct call does; one whose arguments do
+/// not fit still gets the "Did you mean" error.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_nested_call_by_an_alias_runs_the_tool_it_means() {
+    let ws = workspace("nested-alias");
+    let code = r#"
+console.log("read:", (await tools.Read({ path: "src/b.txt" })).includes("TODO three"));
+console.log("grep:", (await tools.mcp_Grep({ pattern: "TODO two", directory: "src" })).includes("a.txt"));
+try { await tools.Read({ file_path: "src/b.txt" }); } catch (e) { console.log("foreign:", e.message); }
+"#;
+    let run = turn("nested-alias", &ws, "code", &[("s1", "script", &script(code))]).await;
+    let text = run.result("s1");
+    assert!(text.contains("read: true\ngrep: true\n"), "{text}");
+    assert!(text.contains("foreign: Tool 'Read' not found. Did you mean 'read'?"), "{text}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn plugin_hooks_see_and_can_block_nested_calls() {
     let rec = recorder();

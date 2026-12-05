@@ -70,6 +70,9 @@ MCP.
   ("3 calls"), the name it was saved under and whether the time limit
   stopped it, as soon as it finishes and after a reload; before, that
   showed only once the row had been opened.
+  Since `[v3.68.0]` a nested call by another case or prefix of a tool's name
+  (`tools.Read`, `tools.mcp_Web_fetch`) runs that tool when its arguments fit,
+  as a direct call has since `[v3.64.0]`, instead of failing with "not found".
 - **`browser` — show a page, read its console, and use it** `[v3.3.0]` — the agent
   opens a running local dev server or a workspace HTML file in your Browser
   tab, called Preview before v3.62.0 (it comes forward on desktop, and the

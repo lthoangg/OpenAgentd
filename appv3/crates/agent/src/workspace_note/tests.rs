@@ -80,7 +80,9 @@ async fn a_session_that_moves_is_told_where_it_works_now() {
 #[tokio::test]
 async fn a_fork_inherits_its_senders_workspace_and_hears_only_the_move() {
     let (dir, pool) = pool().await;
-    let (sender_ws, fork_ws) = (resolved(dir.path()), "/elsewhere".to_string());
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let (sender_ws, fork_ws) = (resolved(dir.path()), resolved(&elsewhere));
     let sid = session(&pool, &fork_ws).await;
     assert!(transition(&pool, &sid, AnnounceEvent::Inherit { path: sender_ws.clone() }).await.unwrap());
     assert!(notes(&pool, &sid).await.is_empty(), "inheriting writes no note");
@@ -99,7 +101,9 @@ fn a_chat_session_hears_it_is_not_a_project() {
 #[tokio::test]
 async fn an_undo_keeps_the_note_of_a_move() {
     let (dir, pool) = pool().await;
-    let (old, new) = (resolved(dir.path()), "/moved".to_string());
+    let moved = dir.path().join("moved");
+    std::fs::create_dir_all(&moved).unwrap();
+    let (old, new) = (resolved(dir.path()), resolved(&moved));
     let sid = session(&pool, &old).await;
     transition(&pool, &sid, AnnounceEvent::sync(&old)).await.unwrap();
     let first = db::save_message(&pool, &sid, NewMessage::user("first")).await.unwrap();

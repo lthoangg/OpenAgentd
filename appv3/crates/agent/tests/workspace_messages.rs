@@ -187,7 +187,9 @@ async fn send_reply_retry_and_guards() {
     {
         let calls = mock.calls.lock().unwrap();
         let seen = format!("{:?}", calls[1].0);
-        assert!(seen.contains(&format!("[Reply from agent#1 in workspace 'infra' ({infra_ws}), session {infra_sid}, status completed]:")), "{seen}");
+        // `seen` is Debug output, so escape the header the same way (Windows paths carry backslashes).
+        let header = format!("{:?}", format!("[Reply from agent#1 in workspace 'infra' ({infra_ws}), session {infra_sid}, status completed]:"));
+        assert!(seen.contains(header.trim_matches('"')), "{seen}");
     }
     assert!(!delegation::has_waiting(&pool, &app_sid).await);
     assert_eq!(link_status(&pool, &app_sid, &infra_sid).await, "answered");

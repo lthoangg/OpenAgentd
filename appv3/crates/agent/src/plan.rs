@@ -576,6 +576,18 @@ pub fn carry_note(dir: &Path) -> Option<String> {
     Some(note)
 }
 
+/// The board restated after compaction in a session without a plan (the plan
+/// note carries it otherwise); `None` unless a task is still open.
+pub fn board_note(dir: &Path) -> Option<String> {
+    let items = todo::load_store(&todo::todos_path(dir))["items"].as_array().cloned().unwrap_or_default();
+    items.iter().any(|i| matches!(i["status"].as_str(), Some("pending" | "in_progress"))).then(|| {
+        format!(
+            "<task_board>\n{}\n</task_board>\nThis session's task board, restated after context compaction. Continue from the task in progress and keep the board current with `todo`; if the user has since redirected the work, follow the user.",
+            todo::format_items(&items)
+        )
+    })
+}
+
 /// The user's decision in a plan review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReviewDecision {
@@ -598,10 +610,111 @@ pub fn review_decision(answers: &[Vec<String>]) -> Result<ReviewDecision, String
     })
 }
 
+/// What an approval did to the task board; each carries the board as
+/// [`todo::format_items`] writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApprovalBoard {
+    /// The board held no open task, so it now holds the plan's steps.
+    Seeded(String),
+    /// Open tasks from before this revision were kept.
+    Kept(String),
+    /// The plan has no numbered Approach steps; the board is untouched.
+    None,
+}
+
+/// Longest task title taken from a plan step.
+const STEP_TITLE_MAX_CHARS: usize = 80;
+
+/// The top-level numbered items under the plan's `Approach` heading (any
+/// level, subsections included), each cut to a task title: its leading bold
+/// text, else the text before its `*Checkpoint*` and first sentence.
+pub fn approach_steps(content: &str) -> Vec<String> {
+    let heading_level = |l: &str| {
+        let n = l.chars().take_while(|c| *c == '#').count();
+        (n > 0 && l[n..].starts_with(' ')).then_some(n)
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    let Some(at) = lines.iter().position(|l| heading_level(l).is_some_and(|n| l[n..].trim().trim_end_matches(':').trim().eq_ignore_ascii_case("approach"))) else {
+        return vec![];
+    };
+    let level = heading_level(lines[at]).unwrap_or(1);
+    lines[at + 1..]
+        .iter()
+        .take_while(|l| heading_level(l).is_none_or(|n| n > level))
+        .filter(|l| l.len() - l.trim_start().len() < 2)
+        .filter_map(|l| {
+            let t = l.trim_start();
+            let digits = t.chars().take_while(char::is_ascii_digit).count();
+            let rest = t[digits..].strip_prefix(". ").or_else(|| t[digits..].strip_prefix(") "))?;
+            (digits > 0).then(|| step_title(rest.trim())).filter(|s| !s.is_empty())
+        })
+        .collect()
+}
+
+fn step_title(item: &str) -> String {
+    let tidy = |s: &str| s.trim().trim_end_matches(['.', ':']).trim().to_string();
+    let title = match item.strip_prefix("**").and_then(|r| r.split_once("**")) {
+        Some((bold, _)) if !tidy(bold).is_empty() => tidy(bold),
+        _ => {
+            let text = item.find("*Checkpoint").map(|i| &item[..i]).filter(|s| !s.trim().is_empty()).unwrap_or(item);
+            tidy(text.split_once(". ").map_or(text, |(first, _)| first))
+        }
+    };
+    if title.chars().count() > STEP_TITLE_MAX_CHARS {
+        format!("{}…", crate::util::head_chars(&title, STEP_TITLE_MAX_CHARS - 1).trim_end())
+    } else {
+        title
+    }
+}
+
+/// What a board that is about to change held before: the file's bytes, or
+/// `None` when there was no file. [`restore_board`] puts it back.
+pub type BoardBackup = Option<Vec<u8>>;
+
+/// Set the board up for an approved plan whose text is `content`: finished
+/// tasks leave, then an empty board gets one task per Approach step (the
+/// first in progress), and open tasks stay. A plan without steps leaves the
+/// board as it is. The backup is `Some` when the board was changed.
+pub fn board_on_approval(dir: &Path, content: &str) -> (ApprovalBoard, Option<BoardBackup>) {
+    let steps = approach_steps(content);
+    if steps.is_empty() {
+        return (ApprovalBoard::None, None);
+    }
+    let path = todo::todos_path(dir);
+    let backup: BoardBackup = std::fs::read(&path).ok();
+    let open = |items: &[Value]| items.iter().any(|i| matches!(i["status"].as_str(), Some("pending" | "in_progress")));
+    let items = todo::load_store(&path)["items"].as_array().cloned().unwrap_or_default();
+    let mut actions = vec![json!({"action": "clear", "status": "finished"})];
+    let seed = !open(&items);
+    if seed {
+        actions.extend(steps.iter().enumerate().map(|(i, s)| json!({"action": "create", "content": s, "status": if i == 0 { "in_progress" } else { "pending" }})));
+    }
+    if let Err(e) = todo::apply(&path, &actions) {
+        tracing::warn!("plan_approval_board_failed dir={} error={}", dir.display(), e);
+        return (ApprovalBoard::None, None);
+    }
+    let items = todo::load_store(&path)["items"].as_array().cloned().unwrap_or_default();
+    let board = todo::format_items(&items);
+    (if seed { ApprovalBoard::Seeded(board) } else { ApprovalBoard::Kept(board) }, Some(backup))
+}
+
+/// Undo [`board_on_approval`] after the approval itself failed.
+pub fn restore_board(dir: &Path, backup: BoardBackup) {
+    let path = todo::todos_path(dir);
+    let restored = match backup {
+        Some(bytes) => std::fs::write(&path, bytes),
+        None => std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+    };
+    if let Err(e) = restored {
+        tracing::warn!("plan_approval_board_restore_failed dir={} error={}", dir.display(), e);
+    }
+}
+
 /// The submitting `plan` call's result a review answer writes. `doc` is the plan
 /// now; when the user edited it, the text carries their version. `keep_going`:
-/// the approval also started a goal that runs the plan.
-pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, in_plan_mode: bool, keep_going: bool) -> String {
+/// the approval also started a goal that runs the plan. `board`: what the
+/// approval did to the task board.
+pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, in_plan_mode: bool, keep_going: bool, board: &ApprovalBoard) -> String {
     let n = doc.map(|d| d.revision).unwrap_or(submitted_revision);
     let path = doc.map(PlanDoc::display_path).unwrap_or_else(|| "the session plan".into());
     let mut text = String::new();
@@ -612,9 +725,16 @@ pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, subm
         ReviewDecision::Approve => {
             let switched = if in_plan_mode { " The session is now in Code mode with full tool access." } else { "" };
             let goal = if keep_going { KEEP_GOING_NOTE } else { "" };
-            format!(
-                "The user approved plan revision {n}.{switched} Implement the plan in `{path}` from its first step. Start by creating one `todo` task per milestone, named after it, and keep the board current.{goal}"
-            )
+            let tasks = match board {
+                ApprovalBoard::Seeded(b) => format!(
+                    " The task board already holds one task per step of the plan's Approach, the first in progress:\n<task_board>\n{b}\n</task_board>\nDo not create these tasks again: update their status with `todo` as each step is verified, in the same response as your next tool call."
+                ),
+                ApprovalBoard::Kept(b) => format!(
+                    " The task board still has open tasks from before this revision:\n<task_board>\n{b}\n</task_board>\nUpdate, add or delete tasks with `todo` so the board matches this revision's steps, and keep it current."
+                ),
+                ApprovalBoard::None => " Start by creating one `todo` task per milestone, named after it, and keep the board current.".into(),
+            };
+            format!("The user approved plan revision {n}.{switched} Implement the plan in `{path}` from its first step.{tasks}{goal}")
         }
         ReviewDecision::Changes(Some(feedback)) => {
             let still = if in_plan_mode { "You are still in Plan mode. " } else { "" };
@@ -690,7 +810,6 @@ pub async fn resolve_review(
     let session = db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
     let in_plan = session.interaction_mode == "plan";
     let keep_going = keep_going && *decision == ReviewDecision::Approve;
-    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), in_plan, keep_going);
     // Held from the check to the close, and the mode switches before the
     // review closes: a switch that fails leaves the review open to answer
     // again, instead of an approved review on a session still in Plan mode.
@@ -699,7 +818,29 @@ pub async fn resolve_review(
         return Ok(None);
     }
     let approved = *decision == ReviewDecision::Approve;
-    let mode_changed = if approved { crate::interaction_mode::set_mode(pool, session_id, "code").await?.1 } else { false };
+    // The board is set up before the close so the result can name its tasks,
+    // and put back if the approval does not go through.
+    let (board, backup) = match doc.as_ref().filter(|_| approved) {
+        Some(d) => board_on_approval(&dir, &d.content),
+        None => (ApprovalBoard::None, None),
+    };
+    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), in_plan, keep_going, &board);
+    let undo_board = |backup: Option<BoardBackup>| {
+        if let Some(b) = backup {
+            restore_board(&dir, b);
+        }
+    };
+    let mode_changed = if approved {
+        match crate::interaction_mode::set_mode(pool, session_id, "code").await {
+            Ok((_, changed)) => changed,
+            Err(e) => {
+                undo_board(backup);
+                return Err(e);
+            }
+        }
+    } else {
+        false
+    };
     // The decision is recorded before the question closes, and taken back if
     // the close fails: the question is held, so nothing else resolves it
     // between, and a failure leaves the review open as it was.
@@ -716,7 +857,11 @@ pub async fn resolve_review(
         if let Some(d) = &doc {
             open_review(&dir, d.revision, &question.id);
         }
+        undo_board(backup);
         return closed.map(|_| None);
+    }
+    if let ApprovalBoard::Seeded(b) = &board {
+        tracing::info!("plan_approval_board_seeded session_id={} tasks={}", session_id, b.lines().count());
     }
     Ok(Some(ReviewOutcome { approved, mode_changed }))
 }

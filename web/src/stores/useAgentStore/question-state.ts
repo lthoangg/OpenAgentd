@@ -83,8 +83,9 @@ export function applyQuestion(draft: Pick<AgentStore, 'questionCard'>, event: Qu
  * only rewritten server-side at the end of the turn, so without this the card
  * would fall back to "waiting" for the seconds until history reconciles.
  *
- * Closing a plan review also refreshes the plan: an approval records the
- * approved revision, and the user may have edited it during the review.
+ * Closing a plan review also refreshes the plan and the task board: an
+ * approval records the approved revision and seeds the board from the plan's
+ * steps, and the user may have edited the plan during the review.
  */
 export function applyQuestionResolution(
   draft: QuestionDraft,
@@ -99,5 +100,6 @@ export function applyQuestionResolution(
   draft.resolvedQuestions[before.toolCallId] = { questions: before.questions, answers, reason }
   if (before.kind === 'plan_review' && draft.sessionId) {
     draft.cacheInvalidations?.push({ kind: 'plan', sessionId: draft.sessionId })
+    draft.cacheInvalidations?.push({ kind: 'todos', sessionId: draft.sessionId })
   }
 }

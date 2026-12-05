@@ -17,6 +17,11 @@ and replies in the chat.
   review closes as superseded and the model reads the block.
 - **Approve and keep going (N turns)** starts a goal from the plan's Done
   when with that many turns.
+- Approving fills the task board from the numbered steps under the plan's
+  `## Approach` (bold lead text or first sentence as the title; the first
+  step in progress). The **Tasks** button shows `0/N` and the Tasks view
+  lists the steps at once; the approval result tells the model not to
+  create them again.
 
 ## How to get to it (user POV)
 
@@ -34,7 +39,8 @@ and replies in the chat.
 - The phone's Keep going is a toggle button (`aria-pressed`); the desktop's
   is a checkbox. Both show the **Turns for this goal** field once on.
 - Cross-checks: the stored user message (`/agent/<id>/history`), the last
-  model request (`modelRequests()`), and `/agent/sessions/<id>/goal`.
+  model request (`modelRequests()`), `/agent/sessions/<id>/goal`, and
+  `/agent/sessions/<id>/todos`.
 
 ## Gotchas
 

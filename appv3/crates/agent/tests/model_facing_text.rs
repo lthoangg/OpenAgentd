@@ -234,7 +234,11 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// to `team`, `team` stated its actions once, and parameter descriptions
 /// that repeated their schema (defaults, ranges, enums) or the tool's own
 /// description were cut.
-const LEAD_ALWAYS_ON_CHARS: usize = 42_048;
+/// Raised by 73 for `todo` to say it goes alongside the next tool call (a
+/// `todo` call alone in a response costs a model call of its own; see
+/// `todo_usage.py`), and `runtime_notes` naming the `<task_board>` note
+/// compaction now writes.
+const LEAD_ALWAYS_ON_CHARS: usize = 42_121;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

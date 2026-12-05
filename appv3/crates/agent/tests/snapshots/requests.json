@@ -35,7 +35,7 @@
         "type": "function",
         "function": {
           "name": "todo",
-          "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call.",
+          "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call, and send it alongside your next tool call, not in a response of its own.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -973,7 +973,7 @@
         "type": "function",
         "function": {
           "name": "todo",
-          "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call.",
+          "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call, and send it alongside your next tool call, not in a response of its own.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1911,7 +1911,7 @@
         "type": "function",
         "function": {
           "name": "todo",
-          "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call.",
+          "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call, and send it alongside your next tool call, not in a response of its own.",
           "parameters": {
             "type": "object",
             "properties": {

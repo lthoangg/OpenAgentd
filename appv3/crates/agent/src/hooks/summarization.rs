@@ -452,6 +452,9 @@ fn carry_plan(state: &mut AgentState, summary_at: usize, note: Option<String>) -
 
 /// `extra` key of the note about background commands still running.
 pub const BACKGROUND_COMMANDS_KEY: &str = "background_commands";
+/// `extra` key of the note that restates the task board in a session
+/// without a plan.
+pub const TASK_BOARD_KEY: &str = "task_board";
 
 /// Place `note` (what only the runtime knows is still under way: background
 /// commands, delegated work) right after the newest summary, marked with
@@ -699,6 +702,7 @@ impl SummarizationHook {
         let has_prior = to_summarise.iter().any(|&i| state.messages[i].meta().is_summary());
         let request_line = prompts::s(if has_prior { "summary_merge" } else { "summary_request" });
         let plan_note = self.plan_dir.as_deref().and_then(plan::carry_note);
+        let board_note = if plan_note.is_none() { self.plan_dir.as_deref().and_then(plan::board_note) } else { None };
         let mut prefix = Vec::new();
         if !system_prompt.is_empty() {
             prefix.push(ChatMessage::system(system_prompt));
@@ -799,10 +803,12 @@ impl SummarizationHook {
         };
         carry_after_summary(state, delegated, crate::delegation::carry::KEY);
         carry_after_summary(state, ctx.session_id.as_deref().and_then(crate::background_commands::carry_note), BACKGROUND_COMMANDS_KEY);
+        let board_carried = carry_after_summary(state, board_note, TASK_BOARD_KEY);
         *self.at_last_summary.lock().unwrap() = state.messages.len();
         span.set_attr("summarization.summary_length", text.chars().count());
         span.set_attr("summarization.kept", eligible.len() - to_summarise.len());
         span.set_attr("summarization.plan_carried", plan_carried);
+        span.set_attr("summarization.board_carried", board_carried);
         span.set_ok();
 
         if let Some(sid) = &ctx.session_id {

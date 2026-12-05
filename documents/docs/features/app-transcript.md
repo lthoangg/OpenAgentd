@@ -78,6 +78,13 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Since `[v3.32.0]` the plan reads **Done** once its goal is achieved or,
     without a goal, once every task is finished, and approving a plan asks
     the agent for one task per milestone, named after it.
+    Since `[v3.67.0]` approving fills the task board itself, one task per
+    numbered step under the plan's **Approach** (the first in progress), so
+    the Tasks tab shows them at once and the agent only updates their status.
+    Open tasks from before a revised plan stay for the agent to reconcile;
+    a plan without numbered Approach steps still asks the agent for them.
+    Compaction in a session without a plan now restates the task board
+    after the summary while a task is open.
     Since `[v3.49.0]` the review footer (comments and its actions) lines up
     with the plan's text column instead of
     stretching across a wide or maximized Review panel.

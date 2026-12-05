@@ -14,7 +14,7 @@
 //! path is what the native then uses, so a link inside an allowed folder
 //! cannot lead out of it.
 
-use appv3_plugins::{Net, Permissions};
+use appv3_plugins::{Net, Permissions, WorkspaceAccess};
 use serde_json::{json, Value};
 use std::cell::OnceCell;
 use std::ffi::OsString;
@@ -139,6 +139,10 @@ pub struct LoadOptions {
 /// * `fs`: more folders (absolute paths) it may read and write.
 /// * `subprocess`: the programs `subprocess.run` / `which` accept, by file name.
 /// * `env`: the variables `env.get` / `env.all` return.
+/// * `workspace`: a tool's `ctx.files` reads (`"read"`) or also writes
+///   (`"write"`) in the workspace of the session calling it.
+/// * `credentials`: the providers whose saved key or sign-in
+///   `credentials.get(provider)` returns.
 ///
 /// Credentials are available for the provider the module's default export
 /// declares, and no other, and only while the host's gate accepts that
@@ -200,7 +204,7 @@ impl Access {
             Access::Create => "create",
         }
     }
-    fn writes(self) -> bool {
+    pub(crate) fn writes(self) -> bool {
         self != Access::Read
     }
 }
@@ -376,6 +380,8 @@ pub struct Policy {
     listen: bool,
     subprocess: Vec<String>,
     env: Vec<String>,
+    workspace: WorkspaceAccess,
+    credentials: Vec<String>,
     import_roots: Vec<PathBuf>,
     /// `default.provider.id`, known once the module has been evaluated.
     provider: OnceCell<String>,
@@ -415,6 +421,8 @@ impl Policy {
             listen: permissions.listen,
             subprocess: permissions.subprocess,
             env: permissions.env,
+            workspace: permissions.workspace,
+            credentials: permissions.credentials,
             import_roots,
             provider: OnceCell::new(),
             token_root: OnceCell::new(),
@@ -522,6 +530,29 @@ impl Policy {
     }
 
     // ── credentials and other natives ───────────────────────────────────────
+
+    /// `ctx.files` may `access` the calling session's workspace.
+    pub fn check_workspace(&self, access: Access, path: &str) -> Result<(), Denied> {
+        let ok = match self.workspace {
+            WorkspaceAccess::Write => true,
+            WorkspaceAccess::Read => !access.writes(),
+            WorkspaceAccess::None => false,
+        };
+        if ok {
+            return Ok(());
+        }
+        let want = if access.writes() { "\"write\"" } else { "\"read\"" };
+        Err(self.deny("workspace", path, format!("may not {} {path} in the session's workspace (set permissions.workspace to {want})", access.verb())))
+    }
+
+    /// `credentials.get(id)`: the provider is listed in `permissions.credentials`.
+    pub fn check_credential(&self, id: &str) -> Result<(), Denied> {
+        if is_plain_provider_id(id) && self.credentials.iter().any(|c| c == id) {
+            Ok(())
+        } else {
+            Err(self.deny("credentials", id, format!("may not use the saved credentials of provider {id} (add it to permissions.credentials)")))
+        }
+    }
 
     /// Why this plugin may not use the credentials of `id`, the provider it
     /// declared; `None` when it may. Asked at every use (see

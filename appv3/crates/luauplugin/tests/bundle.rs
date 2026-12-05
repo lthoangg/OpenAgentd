@@ -222,3 +222,59 @@ return {
     assert_eq!(err.name, "TimeoutError", "{err:?}");
     assert!(started.elapsed() < appv3_plugin_host::BUSY_LIMIT * 2, "took {:?}", started.elapsed());
 }
+
+struct Folder(std::path::PathBuf);
+
+impl appv3_plugin_host::CallWorkspace for Folder {
+    fn resolve(&self, raw: &str, _write: bool) -> Result<std::path::PathBuf, String> {
+        Ok(self.0.join(raw))
+    }
+    fn display(&self, resolved: &Path) -> String {
+        resolved.strip_prefix(&self.0).unwrap().display().to_string()
+    }
+}
+
+#[tokio::test]
+async fn luau_tools_write_to_the_calling_workspace_and_need_listed_credentials() {
+    let d = tempfile::tempdir().unwrap();
+    let ws = d.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let permissions = Permissions { workspace: appv3_plugins::WorkspaceAccess::Write, credentials: vec!["openai".into()], ..Default::default() };
+    let p = load_bundle(
+        d.path(),
+        "media-luau",
+        r#"
+local oad = require("@openagentd")
+return {
+    tools = {
+        oad.defineTool({
+            name = "save",
+            description = "Save a file.",
+            input = { type = "object", properties = {} },
+            run = function(args, ctx)
+                local r = ctx.files.write("pic.bin", "AP8=", { encoding = "base64" })
+                return r.path .. ":" .. tostring(r.bytes) .. ":" .. ctx.files.read("pic.bin", { encoding = "base64" })
+            end,
+        }),
+        oad.defineTool({
+            name = "key",
+            description = "Read a key.",
+            input = { type = "object", properties = {} },
+            run = function(args)
+                local ok, err = pcall(function() return oad.credentials.get(args.provider) end)
+                return if ok then "ok" else tostring(err.message or err)
+            end,
+        }),
+    },
+}
+"#,
+        permissions,
+    )
+    .unwrap();
+    let _g = appv3_plugin_host::register_call_workspace("lc1", "media-luau", Arc::new(Folder(ws.clone())));
+    let ctx = ToolCtx { call_id: "lc1".into(), ..Default::default() };
+    assert_eq!(p.run_tool("save", json!({}), ctx.clone()).await.unwrap(), json!("pic.bin:2:AP8="));
+    assert_eq!(std::fs::read(ws.join("pic.bin")).unwrap(), [0, 255]);
+    let refused = p.run_tool("key", json!({"provider": "anthropic"}), ctx).await.unwrap();
+    assert!(refused.as_str().unwrap().contains("add it to permissions.credentials"), "{refused}");
+}

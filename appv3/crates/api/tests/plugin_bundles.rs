@@ -195,7 +195,10 @@ async fn standard_plugin_folders_load_skills_and_mcp_servers_and_a_broken_one_is
     let echo = &tools["mcp_servers"][0];
     assert_eq!((echo["name"].as_str(), echo["transport"].as_str()), (Some("changelog-tools/echo"), Some("stdio")), "{echo}");
     assert!(Path::new(echo["command"].as_str().unwrap()).ends_with(Path::new("changelog-tools").join("bin").join("echo-mcp")), "a ./ command runs from the plugin folder: {echo}");
-    assert_eq!(tools["permissions"], json!({"net": ["api.github.com"], "listen": false, "fs": [], "subprocess": [], "env": ["GITHUB_TOKEN"]}));
+    assert_eq!(
+        tools["permissions"],
+        json!({"net": ["api.github.com"], "listen": false, "fs": [], "subprocess": [], "env": ["GITHUB_TOKEN"], "workspace": false, "credentials": []})
+    );
     let review = e.bundle(&list, "review-kit");
     assert_eq!(review["permissions"], Value::Null, "{review}");
     assert_eq!(review["mcp_servers"][0], json!({"name": "review-kit/docs", "transport": "http", "command": null, "args": [], "url": "https://docs.example.com/mcp"}));

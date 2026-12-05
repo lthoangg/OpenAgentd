@@ -214,6 +214,13 @@ local oad = {
 		return callSync("native", { name = name, arg = arg })
 	end,
 	credentialStore = makeCredentialStore,
+	-- The user's saved key ({ apiKey }) or sign-in ({ accessToken, accountId })
+	-- of a provider listed in `permissions.credentials`.
+	credentials = {
+		get = function(provider: string)
+			return callAsync("credentialsGet", { provider = provider })
+		end,
+	},
 	bundle = callSync("bundle", {}),
 	json = {
 		encode = function(val: any): string
@@ -343,14 +350,27 @@ local oad = {
 			url = rawUrl,
 			headers = headers,
 			body = o.body,
+			bodyBase64 = o.bodyBase64,
+			multipart = o.multipart,
+			binary = o.binary == true,
 			timeoutMs = o.timeoutMs,
 		})
 		res.ok = res.status >= 200 and res.status < 300
 		function res:text()
+			if self.bodyBase64 ~= nil then
+				local hex = callSync("base64Decode", { text = self.bodyBase64 })
+				return callSync("utf8Decode", { hex = hex })
+			end
 			return self.body
 		end
 		function res:json()
-			return __n.jsonDecode(self.body)
+			return __n.jsonDecode(self:text())
+		end
+		function res:base64()
+			if self.bodyBase64 ~= nil then
+				return self.bodyBase64
+			end
+			return callSync("base64Encode", { text = self.body })
 		end
 		return res
 	end,
@@ -608,6 +628,22 @@ function rawBridge.runTool(name: string, argsJson: string, ctxJson: string): str
 	end
 	local args = __n.jsonDecode(argsJson) or {}
 	local ctx = __n.jsonDecode(ctxJson) or {}
+	local callId = tostring(ctx.callId or "")
+	-- `ctx.files`: the calling session's workspace (`permissions.workspace`).
+	-- `opts.encoding` is "utf8" (default) or "base64".
+	ctx.files = {
+		read = function(path: string, opts: { [string]: any }?)
+			local o = opts or {}
+			return callSync("wsRead", { callId = callId, path = path, encoding = o.encoding or "utf8" })
+		end,
+		write = function(path: string, data: string, opts: { [string]: any }?)
+			local o = opts or {}
+			return callSync("wsWrite", { callId = callId, path = path, data = data, encoding = o.encoding or "utf8" })
+		end,
+		exists = function(path: string): boolean
+			return callSync("wsExists", { callId = callId, path = path }) == true
+		end,
+	}
 	local res = t.run(args, ctx)
 	local rt = type(res)
 	if rt == "string" then

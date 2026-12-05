@@ -4,11 +4,13 @@
 //! engines (`appv3-jsplugin`, `appv3-luauplugin`).
 #![forbid(unsafe_code)]
 
+pub mod calls;
 pub mod host;
 pub mod re;
 pub mod sandbox;
 pub mod types;
 
+pub use calls::{register_call_workspace, set_credentials_source, CallGuard, CallWorkspace, CredentialsSource};
 pub use host::{async_call, envelope, parse_iso_ts, parse_qs, register_native, sync_call, url_query, which, Callback, CallbackFn, HostState, NativeError, NativeFn};
 pub use sandbox::{
     blocked_redirect, dispatch_ui, is_plain_provider_id, plain_component, set_credentials_gate, set_settings_source, set_ui_sink, settings_of, Access, CredentialsGate, Denied,

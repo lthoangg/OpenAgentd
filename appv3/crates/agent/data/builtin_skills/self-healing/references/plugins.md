@@ -64,9 +64,18 @@ decisions `{ action: "allow" | "deny" | "modify" }`), and UI v2 (`statusItems`,
 The code in `dev.openagentd/` is sandboxed: without permissions it reads its
 own folder, reads and writes its data folder, and nothing else. Grant only what
 it needs: `net` (hosts, or `true`), `listen`, `fs` (absolute folders),
-`subprocess` (program names), `env` (variable names). A call outside them
-throws an error naming the permission to add. MCP servers are **not**
+`subprocess` (program names), `env` (variable names), `workspace` (`"read"`
+or `"write"`: a tool's `ctx.files.read/write/exists(path)` in the workspace of
+the session calling it), `credentials` (provider ids such as `openai`,
+`googlegenai`, `codex`: `credentials.get(id)` returns the user's saved
+`{ apiKey }` or ChatGPT sign-in `{ accessToken, accountId }`). A call outside
+them throws an error naming the permission to add. MCP servers are **not**
 sandboxed: they run with the user's permissions, like any program.
+
+For binary data, `fetch(url, { binary: true })` makes `await res.base64()`
+exact, `multipart: [{ name, value } | { name, filename, contentType, base64 }]`
+sends a form with files, and `ctx.files.read/write(path, …, { encoding: "base64" })`
+moves bytes without decoding them in the plugin.
 
 ### Code: tools, hooks, a provider
 

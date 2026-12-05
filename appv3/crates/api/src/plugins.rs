@@ -266,6 +266,8 @@ fn install_credentials_gate() {
         appv3_jsplugin::register();
         appv3_luauplugin::register();
         appv3_plugin_host::set_credentials_gate(Arc::new(|plugin: &str, id: &str| bundle_provider_owner(id).is_some_and(|module| *module == *module_id(plugin))));
+        // `credentials.get` (permissions.credentials) is answered by the providers crate.
+        appv3_providers::js_plugin::register_natives();
         crate::plugin_ui::install_settings_source();
         crate::plugin_ui::install_ui_sink();
     });
@@ -393,7 +395,13 @@ pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
             Net::Any => json!(true),
             Net::Hosts(hosts) => json!(hosts),
         };
-        json!({"net": net, "listen": p.listen, "fs": p.fs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>(), "subprocess": p.subprocess, "env": p.env})
+        let workspace = match p.workspace {
+            appv3_plugins::WorkspaceAccess::None => json!(false),
+            appv3_plugins::WorkspaceAccess::Read => json!("read"),
+            appv3_plugins::WorkspaceAccess::Write => json!("write"),
+        };
+        json!({"net": net, "listen": p.listen, "fs": p.fs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>(), "subprocess": p.subprocess, "env": p.env,
+            "workspace": workspace, "credentials": p.credentials})
     });
     let mut warnings: Vec<String> = b.warnings.iter().chain(&f.code.warnings).cloned().collect();
     // The `mcp` tool lists a plugin's tools under the plugin's name, and a

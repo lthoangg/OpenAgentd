@@ -272,7 +272,10 @@ fn env_name_with_an_equals_sign_is_invalid() {
 fn all_permissions_can_be_combined() {
     let fixture = Fixture::empty();
     let folder = fixture.real_root().join("shared");
-    let bundle = bundle_with(json!({ "net": ["api.example.com"], "listen": true, "fs": [folder], "subprocess": ["git"], "env": ["TOKEN"] }));
+    let bundle = bundle_with(json!({
+        "net": ["api.example.com"], "listen": true, "fs": [folder], "subprocess": ["git"], "env": ["TOKEN"],
+        "workspace": "write", "credentials": ["openai", "codex"]
+    }));
 
     assert_eq!(
         bundle.permissions,
@@ -281,10 +284,27 @@ fn all_permissions_can_be_combined() {
             listen: true,
             fs: vec![PathBuf::from(&folder)],
             subprocess: vec!["git".to_string()],
-            env: vec!["TOKEN".to_string()]
+            env: vec!["TOKEN".to_string()],
+            workspace: crate::WorkspaceAccess::Write,
+            credentials: vec!["openai".to_string(), "codex".to_string()],
         }
     );
     assert!(bundle.warnings.is_empty());
+}
+
+#[test]
+fn workspace_access_is_read_write_or_off() {
+    assert_eq!(bundle_with(json!({ "workspace": "read" })).permissions.workspace, crate::WorkspaceAccess::Read);
+    assert_eq!(bundle_with(json!({ "workspace": false })).permissions.workspace, crate::WorkspaceAccess::None);
+    assert!(invalid_permissions_warning(&bundle_with(json!({ "workspace": true }))).contains("workspace: expected"));
+}
+
+#[test]
+fn credentials_must_be_plain_provider_ids() {
+    assert_eq!(bundle_with(json!({ "credentials": ["openai", "googlegenai"] })).permissions.credentials, ["openai", "googlegenai"]);
+    for bad in ["", "..", "a/b", ".x", "a b"] {
+        assert!(invalid_permissions_warning(&bundle_with(json!({ "credentials": [bad] }))).contains("credentials[0]"), "{bad}");
+    }
 }
 
 #[test]

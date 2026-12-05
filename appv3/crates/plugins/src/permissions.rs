@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::util::{normalize, shorten};
-use crate::{Net, Permissions};
+use crate::{Net, Permissions, WorkspaceAccess};
 
 /// Parses the `permissions` object. On success also returns the names of
 /// keys this version does not know (they are ignored; the caller warns).
@@ -20,6 +20,8 @@ pub(crate) fn parse(value: &Value, home: Option<&Path>) -> Result<(Permissions, 
     let mut fs = Vec::new();
     let mut subprocess = Vec::new();
     let mut env = Vec::new();
+    let mut workspace = WorkspaceAccess::None;
+    let mut credentials = Vec::new();
     let mut unknown = Vec::new();
     for (key, value) in object {
         match key.as_str() {
@@ -28,10 +30,36 @@ pub(crate) fn parse(value: &Value, home: Option<&Path>) -> Result<(Permissions, 
             "fs" => fs = parse_fs(value, home)?,
             "subprocess" => subprocess = parse_names(value, "subprocess", check_command_name)?,
             "env" => env = parse_names(value, "env", check_env_name)?,
+            "workspace" => workspace = parse_workspace(value)?,
+            "credentials" => credentials = parse_names(value, "credentials", check_provider_id)?,
             other => unknown.push(other.to_string()),
         }
     }
-    Ok((Permissions { net, listen, fs, subprocess, env }, unknown))
+    Ok((Permissions { net, listen, fs, subprocess, env, workspace, credentials }, unknown))
+}
+
+fn parse_workspace(value: &Value) -> Result<WorkspaceAccess, String> {
+    match value {
+        Value::Bool(false) => Ok(WorkspaceAccess::None),
+        Value::String(s) if s == "read" => Ok(WorkspaceAccess::Read),
+        Value::String(s) if s == "write" => Ok(WorkspaceAccess::Write),
+        _ => Err("workspace: expected \"read\", \"write\" or false".to_string()),
+    }
+}
+
+/// A plain provider id: 1 to 64 ASCII letters, digits, `-`, `_` or `.`, not
+/// starting or ending with `.` (the rule the host applies to credentials).
+fn check_provider_id(name: &str) -> Result<(), String> {
+    let plain = !name.is_empty()
+        && name.len() <= 64
+        && !name.starts_with('.')
+        && !name.ends_with('.')
+        && name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'));
+    if plain {
+        Ok(())
+    } else {
+        Err(format!("'{}' is not a provider id (such as 'openai')", shorten(name, 80)))
+    }
 }
 
 fn parse_net(value: &Value) -> Result<Net, String> {

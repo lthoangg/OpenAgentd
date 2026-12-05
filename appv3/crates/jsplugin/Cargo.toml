@@ -30,3 +30,4 @@ oxc_transformer = "0.160"
 
 [dev-dependencies]
 tempfile = "3"
+base64 = "0.23"

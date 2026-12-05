@@ -381,6 +381,7 @@ dependencies = [
  "appv3-plugin-host",
  "appv3-plugins",
  "async-trait",
+ "base64 0.23.1",
  "dunce",
  "futures",
  "oxc_allocator",

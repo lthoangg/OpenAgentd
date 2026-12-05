@@ -214,6 +214,9 @@ function Permissions({ bundle }: { bundle: PluginBundle }) {
   if (p.fs.length > 0) lines.push({ label: 'Folders', body: list(p.fs, true) })
   if (p.subprocess.length > 0) lines.push({ label: 'Commands', body: list(p.subprocess) })
   if (p.env.length > 0) lines.push({ label: 'Environment', body: list(p.env) })
+  if (p.workspace === 'read') lines.push({ label: 'Workspace', body: <span>reads files in the session's workspace</span> })
+  if (p.workspace === 'write') lines.push({ label: 'Workspace', body: <span>reads and writes files in the session's workspace</span> })
+  if (p.credentials && p.credentials.length > 0) lines.push({ label: 'Credentials', body: list(p.credentials) })
   if (lines.length === 0) return <None>None requested</None>
   return (
     <ul className="space-y-1.5">

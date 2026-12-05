@@ -59,6 +59,14 @@ fn permission_items(p: &Permissions) -> Vec<String> {
     if !p.env.is_empty() {
         out.push(format!("env: {}", list(p.env.clone())));
     }
+    match p.workspace {
+        appv3_plugins::WorkspaceAccess::None => {}
+        appv3_plugins::WorkspaceAccess::Read => out.push("workspace: reads files in the calling session's workspace".to_string()),
+        appv3_plugins::WorkspaceAccess::Write => out.push("workspace: reads and writes files in the calling session's workspace".to_string()),
+    }
+    if !p.credentials.is_empty() {
+        out.push(format!("credentials: your saved key or sign-in for {}", list(p.credentials.clone())));
+    }
     out
 }
 

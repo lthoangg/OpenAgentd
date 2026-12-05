@@ -108,6 +108,10 @@ export interface PluginBundlePermissions {
   subprocess: string[]
   /** Names of the environment variables it may read. */
   env: string[]
+  /** Files in the calling session's workspace: `"read"`, `"write"`, or `false`. */
+  workspace?: 'read' | 'write' | false
+  /** Providers whose saved key or sign-in it may read. */
+  credentials?: string[]
 }
 
 /** A plugin bundle: a folder with a manifest that adds skills, MCP servers and tools. */

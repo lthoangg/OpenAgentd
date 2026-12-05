@@ -9,6 +9,12 @@ export type ToolContext = {
 	agentName: string,
 	workspace: string?,
 	callId: string,
+	-- The calling session's workspace (`permissions.workspace`); `opts.encoding` is "utf8" or "base64".
+	files: {
+		read: (path: string, opts: { encoding: string? }?) -> string,
+		write: (path: string, data: string, opts: { encoding: string? }?) -> { path: string, bytes: number },
+		exists: (path: string) -> boolean,
+	},
 }
 
 export type ToolContentBlock =
@@ -44,9 +50,12 @@ export type FetchResponse = {
 	ok: boolean,
 	url: string,
 	headers: { { string } },
-	body: string,
+	-- `body`, or `bodyBase64` when the request set `binary = true`.
+	body: string?,
+	bodyBase64: string?,
 	text: (self: FetchResponse) -> string,
 	json: (self: FetchResponse) -> any,
+	base64: (self: FetchResponse) -> string,
 }
 
 export type OpenAgentd = {
@@ -92,6 +101,10 @@ export type OpenAgentd = {
 		},
 	},
 	credentialStore: (providerId: string, opts: JsonObject?) -> JsonObject,
+	-- Saved key ({ apiKey }) or ChatGPT sign-in ({ accessToken, accountId }) of a provider in `permissions.credentials`.
+	credentials: {
+		get: (provider: string) -> JsonObject,
+	},
 	bundle: { name: string, root: string, dataDir: string }?,
 	settings: () -> JsonObject,
 	sleep: (ms: number) -> (),

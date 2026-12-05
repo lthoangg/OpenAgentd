@@ -63,6 +63,22 @@ pub struct Permissions {
     pub subprocess: Vec<String>,
     /// Environment variables the code may read.
     pub env: Vec<String>,
+    /// The calling session's workspace, reached by a tool's `ctx.files`.
+    pub workspace: WorkspaceAccess,
+    /// Providers whose saved key or sign-in the code may read (`credentials.get`).
+    pub credentials: Vec<String>,
+}
+
+/// How far a bundle's tools reach into the workspace of the session calling them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum WorkspaceAccess {
+    /// No workspace access (the default).
+    #[default]
+    None,
+    /// `ctx.files.read` / `exists`.
+    Read,
+    /// Also `ctx.files.write`.
+    Write,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

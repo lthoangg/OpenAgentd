@@ -271,6 +271,7 @@ pub fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
             std::fs::create_dir_all(path).map(|_| Value::Null).map_err(|e| NativeError::error(e.to_string()))
         }
         "bundle" => Ok(st.policy.as_ref().map(Policy::bundle_info).unwrap_or(Value::Null)),
+        "wsRead" | "wsWrite" | "wsExists" => workspace_file(st, name, &arg),
         // Only a bundle has settings; its own, by the name the host loaded it under.
         "settings" => Ok(if st.policy.is_some() { sandbox::settings_of(&st.plugin) } else { Value::Null }),
         "uiEmit" => {
@@ -344,6 +345,7 @@ pub async fn async_call(st: Rc<HostState>, name: &str, arg: Value) -> NResult {
             Ok(Value::Null)
         }
         "fetch" => fetch(&st, &arg).await,
+        "credentialsGet" => credentials_get(&st, &arg).await,
         "run" => run(&st, &arg).await,
         "listen" => {
             let host = s(&arg, "host").to_string();
@@ -383,6 +385,8 @@ pub async fn async_call(st: Rc<HostState>, name: &str, arg: Value) -> NResult {
 }
 
 async fn fetch(st: &HostState, arg: &Value) -> NResult {
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD;
     let method = reqwest::Method::from_bytes(s(arg, "method").as_bytes()).map_err(|e| NativeError::type_error(e.to_string()))?;
     let raw_url = s(arg, "url");
     let mut req = match &st.policy {
@@ -402,7 +406,12 @@ async fn fetch(st: &HostState, arg: &Value) -> NResult {
             req = req.header(k, v);
         }
     }
-    if let Some(b) = arg.get("body").and_then(|x| x.as_str()) {
+    if let Some(parts) = arg.get("multipart").and_then(|x| x.as_array()) {
+        let (ctype, body) = multipart_body(parts)?;
+        req = req.header("content-type", ctype).body(body);
+    } else if let Some(b) = arg.get("bodyBase64").and_then(|x| x.as_str()) {
+        req = req.body(b64.decode(b).map_err(|e| NativeError::type_error(format!("fetch: body is not valid base64: {e}")))?);
+    } else if let Some(b) = arg.get("body").and_then(|x| x.as_str()) {
         req = req.body(b.to_string());
     }
     if let Some(ms) = arg.get("timeoutMs").and_then(|x| x.as_f64()) {
@@ -425,13 +434,102 @@ async fn fetch(st: &HostState, arg: &Value) -> NResult {
     let url = resp.url().to_string();
     let headers: Vec<Value> = resp.headers().iter().map(|(k, v)| json!([k.as_str(), String::from_utf8_lossy(v.as_bytes())])).collect();
     let bytes = resp.bytes().await.map_err(net)?;
-    Ok(json!({
+    let binary = arg.get("binary").and_then(Value::as_bool).unwrap_or(false);
+    let (key, body) = if binary { ("bodyBase64", b64.encode(&bytes)) } else { ("body", String::from_utf8_lossy(&bytes).into_owned()) };
+    let mut out = json!({
         "status": status.as_u16(),
         "statusText": status.canonical_reason().unwrap_or(""),
         "url": url,
         "headers": headers,
-        "body": String::from_utf8_lossy(&bytes),
-    }))
+    });
+    out[key] = json!(body);
+    Ok(out)
+}
+
+/// A `multipart/form-data` body from `[{name, value}]` text fields and
+/// `[{name, filename, contentType?, base64}]` files.
+fn multipart_body(parts: &[Value]) -> Result<(String, Vec<u8>), NativeError> {
+    use base64::Engine;
+    let quote = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"").replace(['\r', '\n'], " ");
+    let boundary = format!("oad{}", uuid::Uuid::new_v4().simple());
+    let mut body: Vec<u8> = vec![];
+    for (i, p) in parts.iter().enumerate() {
+        let name = p.get("name").and_then(Value::as_str).ok_or_else(|| NativeError::type_error(format!("fetch: multipart[{i}].name must be a string")))?;
+        body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"", quote(name)).as_bytes());
+        if let Some(data) = p.get("base64").and_then(Value::as_str) {
+            let blob =
+                base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| NativeError::type_error(format!("fetch: multipart[{i}].base64 is not valid base64: {e}")))?;
+            let filename = p.get("filename").and_then(Value::as_str).unwrap_or("file");
+            let ctype = p.get("contentType").and_then(Value::as_str).unwrap_or("application/octet-stream");
+            body.extend_from_slice(format!("; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n", quote(filename), quote(ctype)).as_bytes());
+            body.extend_from_slice(&blob);
+        } else {
+            let value = p.get("value").map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).unwrap_or_default();
+            body.extend_from_slice(b"\r\n\r\n");
+            body.extend_from_slice(value.as_bytes());
+        }
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    Ok((format!("multipart/form-data; boundary={boundary}"), body))
+}
+
+/// Largest file `ctx.files.read` returns.
+const WORKSPACE_READ_LIMIT: u64 = 25 * 1024 * 1024;
+
+/// `ctx.files.read / write / exists`: a file in the workspace of the tool
+/// call `callId`, which must be a running call to this plugin.
+fn workspace_file(st: &HostState, name: &str, arg: &Value) -> NResult {
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let raw = s(arg, "path");
+    let access = if name == "wsWrite" { Access::Write } else { Access::Read };
+    if let Some(p) = &st.policy {
+        p.check_workspace(access, raw)?;
+    }
+    let Some(ws) = crate::calls::call_workspace(s(arg, "callId"), &st.plugin) else {
+        return Err(NativeError::error("ctx.files works only while the tool call that received this ctx is running"));
+    };
+    let path = ws.resolve(raw, access.writes()).map_err(|e| NativeError::new("PermissionError", e))?;
+    let shown = ws.display(&path);
+    let base64 = s(arg, "encoding") == "base64";
+    match name {
+        "wsExists" => Ok(json!(path.exists())),
+        "wsRead" => {
+            let meta = std::fs::metadata(&path).map_err(|_| NativeError::error(format!("{shown} does not exist in the workspace")))?;
+            if !meta.is_file() {
+                return Err(NativeError::error(format!("{shown} is not a regular file")));
+            }
+            if meta.len() > WORKSPACE_READ_LIMIT {
+                return Err(NativeError::error(format!("{shown} is {} bytes (ctx.files.read returns at most {WORKSPACE_READ_LIMIT})", meta.len())));
+            }
+            let bytes = std::fs::read(&path).map_err(|e| NativeError::error(format!("{shown}: {e}")))?;
+            Ok(json!(if base64 { b64.encode(&bytes) } else { String::from_utf8_lossy(&bytes).into_owned() }))
+        }
+        _ => {
+            let data = s(arg, "data");
+            let bytes =
+                if base64 { b64.decode(data).map_err(|e| NativeError::type_error(format!("ctx.files.write: data is not valid base64: {e}")))? } else { data.as_bytes().to_vec() };
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| NativeError::error(format!("{shown}: {e}")))?;
+            }
+            std::fs::write(&path, &bytes).map_err(|e| NativeError::error(format!("{shown}: {e}")))?;
+            Ok(json!({"path": shown, "bytes": bytes.len()}))
+        }
+    }
+}
+
+/// `credentials.get(provider)`: the saved key or sign-in of a provider the
+/// plugin lists in `permissions.credentials`.
+async fn credentials_get(st: &HostState, arg: &Value) -> NResult {
+    let provider = s(arg, "provider").to_string();
+    if let Some(p) = &st.policy {
+        p.check_credential(&provider)?;
+    }
+    let Some(source) = crate::calls::credentials_source_get() else {
+        return Err(NativeError::error("saved credentials are not available in this program"));
+    };
+    source(provider).await.map_err(NativeError::error)
 }
 
 async fn run(st: &HostState, arg: &Value) -> NResult {

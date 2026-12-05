@@ -175,23 +175,45 @@
       this.url = r.url;
       this.headers = new Headers(r.headers);
       this._body = r.body;
+      this._b64 = r.bodyBase64;
     }
-    async text() { return this._body; }
-    async json() { return JSON.parse(this._body); }
+    async text() { return this._b64 !== undefined ? utf8.decode(base64.decode(this._b64)) : this._body; }
+    async json() { return JSON.parse(await this.text()); }
+    // The body as base64 (needs `fetch(url, { binary: true })` to be exact for non-text bodies).
+    async base64() { return this._b64 !== undefined ? this._b64 : base64.encode(this._body); }
+    async bytes() { return base64.decode(await this.base64()); }
+    async arrayBuffer() { return (await this.bytes()).buffer; }
   }
   async function fetch(input, init = {}) {
     const headers = new Headers(init.headers);
     let body = init.body ?? null;
+    let bodyBase64 = null;
+    let multipart = null;
     if (init.json !== undefined) {
       body = JSON.stringify(init.json);
       if (!headers.has("content-type")) headers.set("Content-Type", "application/json");
     } else if (init.form !== undefined) {
       body = url.encodeForm(init.form);
       if (!headers.has("content-type")) headers.set("Content-Type", "application/x-www-form-urlencoded");
+    } else if (init.multipart !== undefined) {
+      // [{ name, value }] fields and [{ name, filename, contentType?, base64 | data }] files.
+      multipart = init.multipart.map((p) => {
+        if (p.base64 !== undefined || p.data !== undefined) {
+          const b64 = p.base64 !== undefined ? String(p.base64) : base64.encode(p.data);
+          return { name: String(p.name), filename: String(p.filename ?? "file"), contentType: p.contentType ?? null, base64: b64 };
+        }
+        return { name: String(p.name), value: String(p.value ?? "") };
+      });
+      headers.delete("content-type");
+      body = null;
     }
-    if (body !== null && typeof body !== "string") body = bytesArg(body).text ?? utf8.decode(body);
-    const method = (init.method || (body !== null ? "POST" : "GET")).toUpperCase();
-    const r = await call("fetch", { url: String(input), method, headers: headers.entries(), body, timeoutMs: init.timeout ?? null });
+    if (body !== null && typeof body !== "string") {
+      bodyBase64 = base64.encode(body);
+      body = null;
+    }
+    const hasBody = body !== null || bodyBase64 !== null || multipart !== null;
+    const method = (init.method || (hasBody ? "POST" : "GET")).toUpperCase();
+    const r = await call("fetch", { url: String(input), method, headers: headers.entries(), body, bodyBase64, multipart, binary: !!init.binary, timeoutMs: init.timeout ?? null });
     return new Response(r);
   }
 
@@ -489,6 +511,9 @@
     log, sleep, fetch, Headers, Response, crypto, base64, utf8, url, env, fs, subprocess, listen,
     pyJsonDumps, pyRepr, parseIsoTimestamp, httpStatusMessage, gemini, regex, native,
     credentialStore: (providerId, overrides) => credentials({ providerId: String(providerId), overrides: overrides || {} }),
+    // The user's saved key (`{ apiKey }`) or sign-in (`{ accessToken, accountId }`)
+    // of a provider listed in `permissions.credentials`.
+    credentials: Object.freeze({ get: (provider) => call("credentialsGet", { provider: String(provider) }) }),
     ProviderError, AuthError, ValueError, UnconfiguredError, NetworkError, HttpError, PermissionError,
     platform: sync("platform", null),
     version: sync("version", null),
@@ -600,9 +625,24 @@
   globalThis.__oad_run_tool = async (name, argsJson, ctxJson) => {
     const t = TOOLS.get(name);
     if (t === undefined) throw new Error(`no tool named ${name}`);
-    const r = await t.run(JSON.parse(argsJson), JSON.parse(ctxJson));
+    const ctx = JSON.parse(ctxJson);
+    // Not enumerable: `ctx` stays plain data when a tool logs or serialises it.
+    Object.defineProperty(ctx, "files", { value: workspaceFiles(ctx.callId), enumerable: false });
+    const r = await t.run(JSON.parse(argsJson), ctx);
     return toJson({ value: toolResult(name, r) });
   };
+  // `ctx.files`: the calling session's workspace (`permissions.workspace`).
+  function workspaceFiles(callId) {
+    const id = String(callId ?? "");
+    return Object.freeze({
+      read: (path, opts = {}) => sync("wsRead", { callId: id, path: String(path), encoding: opts.encoding ?? "utf8" }),
+      write(path, data, opts = {}) {
+        if (typeof data !== "string") return sync("wsWrite", { callId: id, path: String(path), data: base64.encode(data), encoding: "base64" });
+        return sync("wsWrite", { callId: id, path: String(path), data, encoding: opts.encoding ?? "utf8" });
+      },
+      exists: (path) => sync("wsExists", { callId: id, path: String(path) }),
+    });
+  }
   // Runs a palette command. What it asks the app to do (`toast`, `openPanel`,
   // `composeMessage`) is collected and returned with its result, for the app to act on.
   globalThis.__oad_run_command = async (name, ctxJson) => {

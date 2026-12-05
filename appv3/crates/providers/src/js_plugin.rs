@@ -147,6 +147,7 @@ pub fn register_natives() {
     use appv3_plugin_host::register_native;
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        appv3_plugin_host::set_credentials_source(Arc::new(|provider: String| Box::pin(saved_credential(provider))));
         register_native("creds.get", Arc::new(|a: Value| Ok(json!(creds_get(&a)))));
         register_native("creds.oauth", Arc::new(oauth_document));
         register_native(
@@ -163,6 +164,32 @@ pub fn register_natives() {
             Arc::new(|a: Value| Ok(json!(http_status_message(a.get("status").and_then(|s| s.as_u64()).unwrap_or(0) as u16, a.get("url").and_then(|u| u.as_str()).unwrap_or(""))))),
         );
     });
+}
+
+/// `credentials.get(provider)` for a plugin bundle (which `permissions.credentials`
+/// already allowed): the ChatGPT sign-in for `codex`, renewed when it expired, and
+/// otherwise the key the provider reads (its catalogue `env_var`), exported or saved.
+pub async fn saved_credential(provider: String) -> Result<Value, String> {
+    if provider == "codex" {
+        use crate::codex::{oauth_slot, CodexAuth};
+        let path = oauth_slot();
+        let Some(mut auth) = CodexAuth::load(&path) else {
+            return Err("ChatGPT (Codex) is not signed in. The user signs in under Settings → Models, or with `agentd auth codex` in a terminal.".into());
+        };
+        if auth.is_expired() {
+            auth = auth.refresh(&path).await.map_err(|e| format!("the ChatGPT (Codex) sign-in could not be renewed: {e}. The user signs in again under Settings → Models."))?;
+        }
+        return Ok(json!({"accessToken": auth.access_token, "accountId": auth.account_id}));
+    }
+    let entry = crate::catalog::all_providers().into_iter().find(|e| e.get("id").and_then(Value::as_str) == Some(provider.as_str()));
+    let Some(key_name) = entry.as_ref().and_then(|e| e.get("env_var")).and_then(Value::as_str).filter(|k| !k.is_empty()).map(String::from) else {
+        return Err(format!("provider {provider} has no API key to read"));
+    };
+    let key = appv3_core::credentials::lookup(Some(&provider), &key_name);
+    if key.is_empty() {
+        return Err(format!("no API key is saved for {provider}. The user adds one under Settings → Models, or exports {key_name}."));
+    }
+    Ok(json!({"apiKey": key}))
 }
 
 fn str_field(v: &Value, k: &str) -> String {

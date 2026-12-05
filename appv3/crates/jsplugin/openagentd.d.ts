@@ -47,6 +47,8 @@
 //   fs          fs.* beyond the two folders above         absolute folders, readable and writable
 //   subprocess  subprocess.run(), subprocess.which()      program names: ["git"]
 //   env         env.get(), env.all()                      variable names: ["HOME"]
+//   workspace   a tool's ctx.files                         "read" (read, exists) or "write" (also write)
+//   credentials credentials.get()                          provider ids: ["openai", "googlegenai", "codex"]
 //
 // * net: hosts match case-insensitively; "*.example.com" matches subdomains but not example.com itself. Nothing
 //   connects to a host that is not listed, and a redirect to one fails the request.
@@ -58,6 +60,10 @@
 //   there. Children get the server's environment minus the server's own variables and secrets, and are not
 //   limited by `fs` or `env`: grant programs with care.
 // * env: `env.all()` returns only the listed variables that are set.
+// * workspace: `ctx.files` reaches only the workspace of the session whose call is running the tool, under the
+//   same denied paths as the built-in tools, and only while that call runs. Paths are relative to the workspace.
+// * credentials: `credentials.get(id)` returns the user's saved key (`{ apiKey }`) or, for `codex`, the ChatGPT
+//   sign-in (`{ accessToken, accountId }`, renewed when it expired) of a listed provider; it throws when none is saved.
 // * credentials (`credentialStore`, `tokenPath`, OAuth storage) work only for the provider that the default export
 //   declares (`provider.id`), only after the module has loaded (not while its top level runs), and only while
 //   OpenAgentd has accepted that provider: an id that no built-in provider and no other plugin has, with the
@@ -130,6 +136,15 @@ declare module "openagentd" {
     agentName: string;
     workspace: string | null;
     callId: string;
+    /** The calling session's workspace (`permissions.workspace`). Paths are relative to it. */
+    files: WorkspaceFiles;
+  }
+  export interface WorkspaceFiles {
+    /** The file's text, or with `{ encoding: "base64" }` its bytes as base64 (at most 25 MB). */
+    read(path: string, opts?: { encoding?: "utf8" | "base64" }): string;
+    /** Writes text, base64 (`{ encoding: "base64" }`) or bytes; creates folders. Returns the path as the model sees it. */
+    write(path: string, data: string | Uint8Array, opts?: { encoding?: "utf8" | "base64" }): { path: string; bytes: number };
+    exists(path: string): boolean;
   }
   export type ToolContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
   /** Structured tool return with an optional sandboxed HTML UI card rendered inline in chat (API 2). */
@@ -431,6 +446,10 @@ declare module "openagentd" {
    * own provider only, and only while OpenAgentd has accepted that provider; any other id throws a `PermissionError`.
    */
   export function credentialStore(providerId: string, overrides?: Record<string, string>): CredentialStore;
+  /** The user's saved credentials of providers listed in `permissions.credentials`. */
+  export const credentials: {
+    get(provider: string): Promise<{ apiKey: string } | { accessToken: string; accountId: string | null }>;
+  };
 
   // ── errors (mapped to OpenAgentd provider errors) ───────────────────────
   export class ProviderError extends Error {
@@ -456,7 +475,7 @@ declare module "openagentd" {
    */
   export class PermissionError extends Error {
     /** The permission that would allow it. */
-    permission: "net" | "listen" | "fs" | "subprocess" | "env" | "credentials" | "native";
+    permission: "net" | "listen" | "fs" | "subprocess" | "env" | "workspace" | "credentials" | "native";
     /** What was refused: a host, a path, a program name, a variable name. */
     target: string;
   }
@@ -483,15 +502,24 @@ declare module "openagentd" {
     readonly headers: Headers;
     text(): Promise<string>;
     json(): Promise<any>;
+    /** The body as base64; exact for binary bodies when the request set `binary: true`. */
+    base64(): Promise<string>;
+    bytes(): Promise<Uint8Array>;
+    arrayBuffer(): Promise<ArrayBuffer>;
   }
   export interface FetchInit {
     method?: string;
     headers?: Record<string, string> | [string, string][] | Headers;
+    /** A string is sent as UTF-8; bytes are sent as they are. */
     body?: string | Uint8Array | null;
     /** JSON body (sets `Content-Type: application/json`). */
     json?: any;
     /** Form body, Python `urlencode` encoding. */
     form?: Record<string, string> | [string, string][];
+    /** `multipart/form-data` body: text fields and files (base64, or bytes as `data`). */
+    multipart?: Array<{ name: string; value: string } | { name: string; filename?: string; contentType?: string; base64?: string; data?: Uint8Array }>;
+    /** Keep the response body as bytes (read it with `base64()` / `bytes()`). */
+    binary?: boolean;
     /** Whole-request timeout in ms. */
     timeout?: number;
   }

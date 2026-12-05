@@ -64,7 +64,7 @@ describe('keyboard focus ring', () => {
   it('insets the 32px buttons that lead the 36px header, which clips overflow', () => {
     const header = read('components/AgentChatView/AgentChatHeader.tsx')
     expect(header).toMatch(/const HEADER_LEAD_FOCUS = 'focus-visible:ring-inset'/)
-    for (const label of ['Application menu', 'Open the parent agent', 'Toggle sidebar']) {
+    for (const label of ['Application menu', 'Toggle sidebar']) {
       const at = header.indexOf(`aria-label="${label}"`)
       expect(at).toBeGreaterThan(0)
       const props = header.slice(header.lastIndexOf('<Button', at), header.indexOf('</Button>', at))

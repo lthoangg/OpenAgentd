@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -143,54 +143,6 @@ describe('AgentChatHeader', () => {
     expect(container.querySelector('header')).toHaveClass('grid-cols-[auto_minmax(0,1fr)_auto]')
   })
 
-  describe('the way back from a subagent to the lead', () => {
-    const LEAD = { name: 'Open the parent agent' }
-
-    for (const isMobile of [false, true]) {
-      const where = isMobile ? 'phone' : 'desktop'
-
-      it(`shows a main-agent button on the ${where} header only when given a way back, and it opens the main agent`, async () => {
-        const { unmount } = renderHeader({ isMobile })
-        expect(screen.queryByRole('button', { name: LEAD.name })).toBeNull()
-        unmount()
-
-        const onOpenLead = mock(() => {})
-        renderHeader({ isMobile, onOpenLead })
-        const button = screen.getByRole('button', { name: LEAD.name })
-        // The same touch footing as every header control.
-        expect(hasTouchFooting(button)).toBe(true)
-        expect(button.tabIndex).toBe(0)
-        await userEvent.setup().click(button)
-        expect(onOpenLead).toHaveBeenCalledTimes(1)
-      })
-    }
-
-    it('puts it before the title on desktop, and with the sidebar button on phones', () => {
-      const onOpenLead = () => undefined
-      renderHeader({ isMobile: false, onOpenLead })
-      const main = document.querySelector('[data-header-main]') as HTMLElement
-      expect(main.contains(screen.getByRole('button', { name: LEAD.name }))).toBe(true)
-      cleanup()
-
-      const { container } = renderHeader({ isMobile: true, onOpenLead })
-      const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-      expect(names).toEqual(['Toggle sidebar', 'Open the parent agent', 'Tasks', 'Review panel'])
-    })
-
-    it('says what it does in a tooltip', async () => {
-      renderHeader({ isMobile: false, onOpenLead: () => undefined })
-      await userEvent.setup().hover(screen.getByRole('button', { name: LEAD.name }))
-      expect(await screen.findByRole('tooltip')).toHaveTextContent('Open the parent agent')
-    })
-
-    it('is the Button primitive, not a hand-rolled icon button', () => {
-      renderHeader({ isMobile: false, onOpenLead: () => undefined })
-      const button = screen.getByRole('button', { name: LEAD.name })
-      expect(button.dataset.slot).toBe('button')
-      expect(button.dataset.variant).toBe('ghost')
-    })
-  })
-
   it('keeps the desktop header on the page tone in light mode', () => {
     const { container } = renderHeader({ isMobile: false })
     const header = container.querySelector('header') as HTMLElement
@@ -304,8 +256,8 @@ describe('AgentChatHeader', () => {
 
   it('builds the header icon buttons from the Button primitive: 32px, ghost, no hand-rolled sizes', () => {
     for (const isMobile of [false, true]) {
-      const { unmount } = renderHeader({ isMobile, onOpenLead: () => undefined })
-      for (const name of ['Toggle sidebar', 'Open the parent agent']) {
+      const { unmount } = renderHeader({ isMobile })
+      for (const name of ['Toggle sidebar']) {
         const button = screen.getByRole('button', { name })
         expect([name, button.dataset.slot, button.dataset.variant]).toEqual([name, 'button', 'ghost'])
         expect(button.className.split(' ')).toContain('size-8')
@@ -549,7 +501,7 @@ describe('AgentChatHeader', () => {
     })
 
     it('draws every bar button with the Button primitive', () => {
-      const { container } = renderHeader({ onBack: () => undefined, onOpenLead: () => undefined })
+      const { container } = renderHeader({ onBack: () => undefined })
       for (const button of container.querySelectorAll<HTMLElement>('header button')) {
         expect(button.dataset.slot).toBe('button')
       }

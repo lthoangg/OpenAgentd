@@ -5,7 +5,7 @@ import { getCodingWorkspaceStatus } from '@/api/client'
 import { AnimatedTitle } from '@/components/ui/animated-title'
 import { isFreshAutoTitle } from '@/lib/auto-title'
 import { cn } from '@/lib/utils'
-import { CornerUpLeft, ListTodo, Menu, PanelLeft, PanelRight } from 'lucide-react'
+import { ListTodo, Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 
 import { AgentTopbar } from '@/components/AgentTopbar'
@@ -43,11 +43,6 @@ interface AgentChatHeaderProps {
   sessionTitle: string | null
   /** The session is on its way and its title not known yet: a placeholder holds its place. */
   titlePending?: boolean
-  /**
-   * Opens the main agent's session. Set only for a subagent's session: the
-   * header then carries a way back, whatever the composer area shows.
-   */
-  onOpenLead?: () => void
   onSidebarToggle: () => void
   /**
    * A phone's navigation stack: ‹ Sessions replaces the sidebar toggle and
@@ -136,30 +131,6 @@ function AppMenuButton({ hidden }: { hidden: boolean }) {
   )
 }
 
-/** ↰ in a delegated session's header: one click back to the session that started it. */
-function OpenLeadButton({ onOpen, className }: { onOpen: () => void; className?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onOpen}
-            aria-label="Open the parent agent"
-            data-open-lead=""
-            className={cn(HEADER_LEAD_FOCUS, className)}
-          >
-            <CornerUpLeft size={14} strokeWidth={1.8} aria-hidden="true" />
-          </Button>
-        }
-      />
-      <TooltipContent>Open the parent agent</TooltipContent>
-    </Tooltip>
-  )
-}
-
 export const AgentChatHeader = memo(function AgentChatHeader({
   dragHandlers,
   isMacOverlay,
@@ -170,7 +141,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   checkoutName = null,
   sessionTitle,
   titlePending = false,
-  onOpenLead,
   onSidebarToggle,
   onBack,
   sessionId,
@@ -264,7 +234,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
           {/* Workspace · session, read-only: sessions are renamed from the
               sidebar, and a double-click here maximizes the window. */}
           <div className="flex min-w-0 flex-1 items-center pr-2 pl-3">
-            {onOpenLead && <OpenLeadButton onOpen={onOpenLead} className="mr-1.5" />}
             {workspace ? (
               // No width cap: the title takes the header's free width and
               // truncates only at the dock cap.
@@ -362,7 +331,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         sessionId={sessionId}
         sessionTitle={sessionTitle}
         titlePending={titlePending}
-        onOpenLead={onOpenLead}
         actions={<>{tasksAction}{reviewAction}</>}
       />
     )
@@ -382,7 +350,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
     >
         <div className={`mr-1 flex h-full min-w-0 items-center gap-1 pl-2 md:mr-2 ${isMacOverlay ? '' : 'md:pl-3'}`}>
           {leadButtons}
-          {onOpenLead && <OpenLeadButton onOpen={onOpenLead} />}
         </div>
 
         {/* Center: the session first, its workspace under it. */}
@@ -436,14 +403,13 @@ function TitlePlaceholder() {
   return <Skeleton role="status" aria-label="Loading the session's title" data-title-placeholder="" className="my-0.5 h-3.5 w-32 max-w-full" />
 }
 
-function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, onOpenLead, actions }: {
+function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
   onBack: () => void
   workspace: string | null
   workspaceName: string
   sessionId: string | null | undefined
   sessionTitle: string | null
   titlePending?: boolean
-  onOpenLead?: () => void
   actions: ReactNode
 }) {
   const [infoOpen, setInfoOpen] = useState(false)
@@ -487,7 +453,6 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
         subtitle={workspace ? workspaceName : undefined}
         trailing={(
           <div data-header-cluster="end" className="flex items-center">
-            {onOpenLead && <OpenLeadButton onOpen={onOpenLead} />}
             {actions}
           </div>
         )}

@@ -342,9 +342,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Since `[v3.50.0]` a session opened from the notch or the pet comes
     forward without putting focus in its composer; a system notification
     still starts there.
-- **Back to the lead agent in one click** `[v3.42.0]` *(partly deprecated
-  in v3.67.0: the banner and the **From lead** chip give way to the
-  **Started by** strip; the ↰ header button stays)*:
+- **Back to the lead agent in one click** `[v3.42.0]` *(deprecated
+  in v3.67.0–v3.68.0: the banner, the **From lead** chip, and the ↰ header
+  button give way to the **Started by** strip)*:
   - A subagent's session has an **Open the lead agent** button (↰) in its
     header, before the title, on desktop and phones, next to the existing
     **Return to main agent** banner.

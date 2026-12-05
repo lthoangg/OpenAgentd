@@ -41,9 +41,7 @@ its item, in every menu (`MenuShortcut`).
 title; Tasks and Review panel on the right. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
-title. A delegated session's title is read-only, like its sidebar row, and its header
-leads with ↰ **Open the parent agent** (before the title on desktop, first
-among the bar's actions on a phone). A narrow mouse window keeps the sidebar toggle,
+title. A delegated session's title is read-only, like its sidebar row. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, Tasks and Review panel; a phone's bar is
 ‹ Sessions, the title, Tasks and Review panel (Mobile shell). Every header
 control is 36px on touch and the phone's control step on a phone (40px at

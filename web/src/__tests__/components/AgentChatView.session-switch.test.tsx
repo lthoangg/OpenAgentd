@@ -89,12 +89,7 @@ mock.module('@/components/PendingMessageQueue', () => ({ PendingMessageQueue: ()
 mock.module('@/components/WorkspaceInfoCard', () => ({ WorkspaceInfoCard: () => null, RecentSessionsList: () => null, ChatNote: () => null }))
 mock.module('@/components/Sidebar', () => ({ Sidebar: () => null }))
 mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }))
-// Stands in for the header: its lead button shows exactly when the view passes a handler.
-mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
-  AgentChatHeader: ({ onOpenLead }: { onOpenLead?: () => void }) => (
-    onOpenLead ? <button type="button" aria-label="Open the parent agent" onClick={onOpenLead} /> : null
-  ),
-}))
+mock.module('@/components/AgentChatView/AgentChatHeader', () => ({ AgentChatHeader: () => null }))
 mock.module('@/components/AgentChatView/AgentChatPanels', () => ({ AgentChatPanels: () => null }))
 mock.module('@/components/AgentChatView/useAgentCommands', () => ({ useAgentCommands: () => [] }))
 mock.module('@/components/AgentChatView/usePaletteSwitchCommands', () => ({ usePaletteSwitchCommands: () => [] }))
@@ -301,19 +296,10 @@ describe('AgentChatView — switching sessions', () => {
     expect(navigateMock).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-main' } })
   })
 
-  it("gives a delegated session's header a way back to its sender", () => {
-    useAgentStore.setState({ sessionId: 'session-sub', parentSessionId: 'session-main', _workspace: '/repo/b' })
-    render(<AgentChatView sessionId="session-sub" workspace="/repo/b" />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open the parent agent' }))
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-main' } })
-  })
-
-  it('offers no lead button in a main session', () => {
+  it('shows no Started by strip in a main session', () => {
     useAgentStore.setState({ sessionId: 'session-b', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-b" workspace="/repo/b" />)
 
-    expect(screen.queryByRole('button', { name: 'Open the parent agent' })).toBeNull()
     expect(document.querySelector('[data-handled-by]')).toBeNull()
   })
 })

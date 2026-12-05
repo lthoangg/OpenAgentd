@@ -28,6 +28,9 @@ export default async function commandCheckIn({ page, expect, step, newSessionInD
     if ((await fold.count()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click()
     await expect(card.getByText("still running", { exact: true })).toBeVisible()
     await expect(card.getByText(`Slow build ${run}`)).toBeVisible()
+    // The card starts closed: its header opens the output so far.
+    await expect(card.locator("pre")).toHaveCount(0)
+    await card.getByRole("button", { name: "Expand output of command 1", exact: true }).click()
     await expect(card.locator("pre")).toHaveText(marker)
     // Nothing ended it: the session still waits for it.
     await expect(waitingLine).toBeVisible()

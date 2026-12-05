@@ -571,9 +571,14 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     opened tool call pins its header (inside an open row, just below it), an
     opened compaction summary pins its divider and ends in a **Collapse**
     row, an expanded long prompt keeps its collapse button in view, an
-    expanded subagent report pins its header with a minimize button, and the
+    expanded subagent report pins its header (whose toggle closes it), and the
     open "N files changed" list pins its header. Each closes where you
     pressed it. This applies in the detailed transcript too.
+    Since `[v3.68.0]` a background command's end report (and its
+    "still running" check-in), a subagent's report and a reply from another
+    workspace start closed, as a tool call does: only the header shows (what
+    ran or who reported, the outcome, the time, Copy, and Open full output
+    for a command), and opening it shows the output or the report in full.
   - A question waiting on the user, interactive MCP apps, errors, and
     compaction dividers stay in place; once answered or closed, a question
     folds in with the rest of the work.

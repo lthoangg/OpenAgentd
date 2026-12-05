@@ -15,7 +15,7 @@ server).
   for one nothing waits for, and **Stop**.
 - The end report in the transcript: the command, `exit N` coloured by
   outcome (or `stopped`, `timed out`), how long it ran, and the end of its
-  output.
+  output. It starts closed: the header shows, and clicking it opens the output.
 - A check-in on a waited command that still runs (every 30 minutes; 15 s on
   the drive server through `OPENAGENTD_COMMAND_CHECK_IN_SECONDS`): the same
   card marked `still running`, with the output so far. It starts a turn; the
@@ -38,7 +38,8 @@ server).
   The list is the dialog "Waiting for", or "Running commands" when only
   servers are left. A row's Stop is the button `Stop command <n>`.
 - A report is `[data-command-report]` (the one place a journey needs an
-  attribute: the report has no role of its own); its output is the `pre` in it.
+  attribute: the report has no role of its own); its output is the `pre` in it,
+  shown once its header, the button `Expand output of command <n>`, is clicked.
 - The stub answers a report by quoting it (`Stub reply (chat): [shell]:
   [Background command 2 failed: …`), which shows the agent came back.
 - Cross-check: the history row with `extra.command_exit`, `GET

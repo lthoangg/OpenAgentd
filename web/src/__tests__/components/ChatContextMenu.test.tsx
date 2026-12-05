@@ -81,6 +81,7 @@ describe('chat right-click menus', () => {
 
   it('leaves a subagent report to the native menu', () => {
     render(<UserBubble content="All done" fromAgent="explorer#1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand report from explorer#1' }))
     fireEvent.contextMenu(screen.getByText('All done'))
     expect(screen.queryByRole('menu')).toBeNull()
   })

@@ -85,7 +85,11 @@ export default async function team({ page, expect, step, api, history, run, newS
     expect(replies).toHaveLength(1)
     expect(replies[0].content).toContain("Background command 1 succeeded")
     expect(replies[0].content).not.toContain("the tool finished")
-    if (!phone) await expect(page.getByText(`built-${run}`).last()).toBeVisible()
+    if (!phone) {
+      // The reply starts closed: its header opens it.
+      await page.getByRole("button", { name: "Expand reply from agent#3", exact: true }).click()
+      await expect(page.getByText(`built-${run}`).last()).toBeVisible()
+    }
   })
 
   await step("the lead answers a plain message after its delegations", async () => {
@@ -146,6 +150,8 @@ export default async function team({ page, expect, step, api, history, run, newS
       route.fulfill({ json: { tool_call_id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()), name: "team", content: "Subagent 'explorer#1' dispatched in the background." } }),
     )
     await open(`/${id}`)
+    // The report starts closed: its header opens it.
+    await page.getByRole("button", { name: "Expand report from explorer#1", exact: true }).click()
     await expect(page.getByText(`Old report ${run}`)).toBeVisible()
     await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
     await expect(page.getByText("Something went wrong")).toHaveCount(0)

@@ -1,6 +1,6 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, memo } from 'react'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, Pencil, Undo2 } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Pencil, Undo2 } from 'lucide-react'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useLongPress } from '@/hooks/use-long-press'
@@ -20,6 +20,7 @@ import { resolveApiUrl } from '@/api/client'
 import { formatTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
 import { Button } from '@/components/ui/button'
+import { Collapsible } from '@/components/ui/collapsible'
 import type { MessageAttachment } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
@@ -391,8 +392,10 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
   const { copied, copy } = useCopyFeedback()
   // Long text, opened, keeps its collapse control in view and closes in place.
   const { open: expanded, setOpen: setExpanded, close: closeText, anchorRef: toggleRef } = useStickyFold()
+  // An agent's report starts closed: its header shows, and clicking it opens the report.
   const report = useStickyFold<HTMLDivElement>()
   const reportExpanded = report.open
+  const reportBodyId = useId()
   const textRef = useRef<HTMLParagraphElement>(null)
   // Height before an expand/collapse, so the layout effect can animate from it.
   const toggleFromHeight = useRef<number | null>(null)
@@ -418,11 +421,9 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
   // see the typed text.
   const { text: withoutPlan, block: planComments } = splitPlanComments(content)
   const { text, blocks: feedbackBlocks } = splitDesignFeedback(withoutPlan)
-  const lines = text.split('\n')
   const renderedLines = useRenderedLines(textRef, text)
   const needsCollapse = (renderedLines ?? estimateWrappedLines(text)) > USER_COLLAPSE_AFTER_LINES
   const collapsed = needsCollapse && !expanded
-  const isSubagentLongReport = content.length > 240 || lines.length > 5
   const visibleAttachments = attachments?.filter((att) => att.source !== 'mention') ?? []
 
   const toggleExpanded = (control: HTMLElement) => {
@@ -463,7 +464,9 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
 
   if (fromAgent) {
     const reply = replyFrom ?? null
-    const sender = reply && onOpenSession ? (
+    // A reply links to the session that sent it: that link sits outside the
+    // header's toggle, since a button cannot hold another.
+    const senderLink = reply && onOpenSession ? (
       <button
         type="button"
         onClick={() => onOpenSession(reply.sessionId, reply.workspace)}
@@ -474,25 +477,40 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
         {fromAgent}
         <ArrowUpRight size={12} aria-hidden="true" />
       </button>
-    ) : (
-      <span className="rounded-xs bg-(--bg-key)/70 px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text)">
-        {fromAgent}
-      </span>
-    )
+    ) : null
     return (
       <div className="group mb-3 flex justify-start">
         <div className="flex max-w-full flex-col items-start gap-1.5 md:max-w-[85%]">
-          {/* Opened, a long report's header pins while the report scrolls under it. */}
+          {/* Opened, the report's header pins while the report scrolls under it. */}
           <div
             ref={report.anchorRef}
-            className={cn('flex items-center gap-1.5 px-0.5 text-xs text-(--color-text-muted)', reportExpanded && cn(PINNED_HEADER, 'self-stretch bg-(--bg-page)'))}
+            className={cn('flex max-w-full items-center gap-1.5 px-0.5 text-xs text-(--color-text-muted)', reportExpanded && cn(PINNED_HEADER, 'self-stretch bg-(--bg-page)'))}
           >
-            {!reply && <span className="text-meta text-(--color-text-subtle)">Report from</span>}
-            {sender}
-            {reply && <span className="text-meta text-(--color-text-subtle)">{replyLabel(reply)}</span>}
-            {timestamp && (
-              <span className="text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>
-            )}
+            {senderLink}
+            <button
+              type="button"
+              onClick={(event) => toggleReport(event.currentTarget)}
+              aria-expanded={reportExpanded}
+              aria-controls={reportExpanded ? reportBodyId : undefined}
+              aria-label={`${reportExpanded ? 'Collapse' : 'Expand'} ${reply ? 'reply' : 'report'} from ${fromAgent}`}
+              className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/60 focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
+            >
+              {!reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">Report from</span>}
+              {!senderLink && (
+                <span className="min-w-0 truncate rounded-xs bg-(--bg-key)/70 px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text)">
+                  {fromAgent}
+                </span>
+              )}
+              {reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">{replyLabel(reply)}</span>}
+              {timestamp && (
+                <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>
+              )}
+              <ChevronRight
+                size={12}
+                aria-hidden="true"
+                className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', reportExpanded && 'rotate-90')}
+              />
+            </button>
             <Button
               type="button"
               variant="ghost"
@@ -504,50 +522,12 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             >
               {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
             </Button>
-            {reportExpanded && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={(event) => report.close(event.currentTarget)}
-                title="Collapse report"
-                aria-label="Collapse report"
-              >
-                <ChevronUp size={14} aria-hidden="true" />
-              </Button>
-            )}
           </div>
-          <div
-            className={cn(
-              "relative min-w-0 max-w-full rounded-sm border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)",
-              isSubagentLongReport && !reportExpanded && "max-h-36 overflow-hidden",
-            )}
-          >
-            <MarkdownBlock content={content} />
-            {isSubagentLongReport && !reportExpanded && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-(--bg-card) via-(--bg-card)/80 to-transparent" />
-            )}
-          </div>
-          {isSubagentLongReport && (
-            <button
-              type="button"
-              onClick={(event) => toggleReport(event.currentTarget)}
-              aria-expanded={reportExpanded}
-              className="mt-0.5 flex items-center gap-1 rounded-xs text-xs font-medium text-(--color-accent) hover:underline focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
-            >
-              {reportExpanded ? (
-                <>
-                  <ChevronUp size={13} aria-hidden="true" />
-                  <span>Collapse</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown size={13} aria-hidden="true" />
-                  <span>Expand</span>
-                </>
-              )}
-            </button>
-          )}
+          <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
+            <div className="min-w-0 max-w-full rounded-sm border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
+              <MarkdownBlock content={content} />
+            </div>
+          </Collapsible>
         </div>
       </div>
     )

@@ -64,6 +64,8 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
     await send(`drive:shell ${JSON.stringify(build)}`)
     await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command \d+/)).toBeVisible({ timeout: 20_000 })
     await openFolds()
+    // The report starts closed: its header opens the output.
+    await page.locator("[data-command-report]").filter({ hasText: `Long ${run}` }).getByRole("button", { name: /^Expand output of command \d+$/ }).click()
     const output = page.locator("[data-command-report] pre").filter({ hasText: reportLine })
     await expect(output).toBeVisible()
     await upAndDownOnly(output)

@@ -91,6 +91,14 @@ describe("AgentView — workspace messages", () => {
     expect(onOpenSession).toHaveBeenCalledWith("infra-session", "/r/infra")
   })
 
+  it("starts a reply closed and shows it once its header is clicked", async () => {
+    render(<AgentView blocks={[reply("completed")]} currentBlocks={[]} isWorking={false} onOpenSession={() => {}} />)
+
+    expect(screen.queryByText("Queue URL is sqs://orders.")).toBeNull()
+    await userEvent.setup().click(screen.getByRole("button", { name: "Expand reply from infra" }))
+    expect(screen.getByText("Queue URL is sqs://orders.")).toBeTruthy()
+  })
+
   it("marks a failure notice", () => {
     render(<AgentView blocks={[reply("error")]} currentBlocks={[]} isWorking={false} />)
     expect(screen.getByText("Update · failed")).toBeTruthy()

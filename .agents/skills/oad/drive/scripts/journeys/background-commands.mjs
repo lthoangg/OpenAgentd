@@ -9,6 +9,11 @@ export default async function backgroundCommands({ page, expect, step, newSessio
   const waitingLine = page.getByRole("button", { name: /^Waiting for 1 command/ })
   const runningLine = page.getByRole("button", { name: /^1 command running/ })
   const report = page.locator("[data-command-report]")
+  // A report starts closed: its header is a toggle that opens the output.
+  const openReport = async (number) => {
+    const toggle = page.getByRole("button", { name: `Expand output of command ${number}`, exact: true })
+    if (await toggle.count()) await toggle.click()
+  }
   // Simple detail (what an instance with no sessions starts in) folds a
   // finished turn's work behind one line: "1 command", or "1 command, 1
   // report" once the agent answered a command's end. Full shows the rows.
@@ -49,6 +54,9 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     await openFolds()
     await expect(report.getByText("exit 3", { exact: true })).toBeVisible()
     await expect(report.getByText(`Build ${run}`)).toBeVisible()
+    // Closed, the report shows its header only.
+    await expect(report.locator("pre")).toHaveCount(0)
+    await openReport(2)
     await expect(report.locator("pre")).toHaveText(built)
     // Only the server is left.
     await expect(runningLine).toBeVisible()
@@ -87,6 +95,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     await openFolds()
     await expect(report).toHaveCount(2)
     await expect(report.getByText("exit 3", { exact: true })).toBeVisible()
+    await openReport(2)
     await expect(report.locator("pre").first()).toHaveText(built)
     // Each call's closed row says what it started, without being opened.
     await expect(page.getByText("started · command 1", { exact: true })).toBeVisible()

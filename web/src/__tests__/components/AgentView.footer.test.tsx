@@ -113,13 +113,19 @@ describe("AgentView — reader transcript", () => {
       expect(screen.getAllByRole("button", { name: /copy response/i })).toHaveLength(1)
 
       await user.click(screen.getByRole("button", { name: /^1 delegation, 1 report/ }))
+      // The report itself starts closed, as in the detailed transcript.
+      expect(screen.queryByText("The bug is in a.ts.")).toBeNull()
+      await user.click(screen.getByRole("button", { name: "Expand report from explorer#1" }))
 
       expect(screen.getByText("The bug is in a.ts.")).toBeTruthy()
     })
 
-    it("shows the report in the detailed transcript", () => {
+    it("shows the report in the detailed transcript, closed until its header is clicked", async () => {
       renderStream({ blocks: delegated })
 
+      expect(screen.getByText("Report from")).toBeTruthy()
+      expect(screen.queryByText("The bug is in a.ts.")).toBeNull()
+      await userEvent.setup().click(screen.getByRole("button", { name: "Expand report from explorer#1" }))
       expect(screen.getByText("The bug is in a.ts.")).toBeTruthy()
     })
 

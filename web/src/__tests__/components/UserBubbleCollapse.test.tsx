@@ -577,23 +577,23 @@ describe("AgentView — UserBubble collapse feature", () => {
     expect(toggle.closest("div[class*='sticky']")).toBeTruthy()
   })
 
-  it("pins an expanded subagent report's header with a minimize button", async () => {
+  it("pins an opened subagent report's header, whose toggle closes it again", async () => {
     const user = userEvent.setup()
     const longReport = "Found:\n" + Array.from({ length: 8 }, (_, i) => `- Item ${i + 1}`).join("\n")
     render(<AgentView blocks={[{ id: "r1", type: "user", content: longReport, extra: { from_agent: "explorer#1" } }]} currentBlocks={[]} isWorking={false} />)
-    const header = screen.getByText("Report from").parentElement as HTMLElement
+    const toggle = screen.getByRole("button", { name: "Expand report from explorer#1" })
+    const header = toggle.parentElement as HTMLElement
     expect(header.className).not.toContain("sticky")
-    expect(screen.queryByRole("button", { name: "Collapse report" })).toBeNull()
 
-    await user.click(screen.getByRole("button", { name: /^Expand$/ }))
+    await user.click(toggle)
 
     expect(header.className).toContain("sticky")
-    await user.click(screen.getByRole("button", { name: "Collapse report" }))
-    expect(screen.getByRole("button", { name: /^Expand$/ })).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Collapse report from explorer#1" }))
+    expect(screen.getByRole("button", { name: "Expand report from explorer#1" })).toBeTruthy()
     expect(header.className).not.toContain("sticky")
   })
 
-  it("renders incoming subagent message with handle badge and left-aligned container", () => {
+  it("renders incoming subagent message with handle badge, closed until its header is clicked", async () => {
     const blocks: ContentBlock[] = [
       {
         id: "sub-msg-1",
@@ -607,10 +607,13 @@ describe("AgentView — UserBubble collapse feature", () => {
     render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
     expect(screen.getByText("explorer#1")).toBeTruthy()
     expect(screen.getByText("Report from")).toBeTruthy()
+    // A short report starts closed too.
+    expect(screen.queryByText(/Here are the 4 verified auth routes/)).toBeNull()
+    await userEvent.setup().click(screen.getByRole("button", { name: "Expand report from explorer#1" }))
     expect(screen.getByText(/Here are the 4 verified auth routes/)).toBeTruthy()
   })
 
-  it("minimizes long subagent report by default with an Expand button", async () => {
+  it("starts a long subagent report closed and shows it in full once opened", async () => {
     const user = userEvent.setup()
     const longReport = "Found following items in repository:\n" + Array.from({ length: 8 }, (_, i) => `- Item ${i + 1}: /src/path/to/module_${i + 1}.py`).join("\n")
     const blocks: ContentBlock[] = [
@@ -623,33 +626,23 @@ describe("AgentView — UserBubble collapse feature", () => {
       },
     ]
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
 
-    // Clamped wrapper initially present
-    expect(container.querySelector("div[class*='max-h-36'][class*='overflow-hidden']")).toBeTruthy()
-    // Bottom preview fade initially present
-    expect(container.querySelector("div[class*='pointer-events-none'][class*='inset-x-0'][class*='bottom-0']")).toBeTruthy()
-
-    // Toggle button initially says "Show full report"
-    const toggleBtn = screen.getByRole("button", { name: /^Expand$/ })
-    expect(toggleBtn).toBeTruthy()
+    const toggleBtn = screen.getByRole("button", { name: "Expand report from explorer#1" })
     expect(toggleBtn.getAttribute("aria-expanded")).toBe("false")
+    expect(screen.queryByText(/Item 1:/)).toBeNull()
+    // No clipped preview or separate Expand link any more.
+    expect(screen.queryByRole("button", { name: /^Expand$/ })).toBeNull()
 
-    // Click expand
     await user.click(toggleBtn)
 
-    // Clamped class and fade are gone
-    expect(container.querySelector("div[class*='max-h-36'][class*='overflow-hidden']")).toBeNull()
-    expect(container.querySelector("div[class*='pointer-events-none'][class*='inset-x-0'][class*='bottom-0']")).toBeNull()
-
-    // Toggle button now says "Minimize"
-    const minimizeBtn = screen.getByRole("button", { name: "Collapse" })
-    expect(minimizeBtn).toBeTruthy()
+    expect(screen.getByText(/Item 1:/)).toBeTruthy()
+    expect(screen.getByText(/Item 8:/)).toBeTruthy()
+    const minimizeBtn = screen.getByRole("button", { name: "Collapse report from explorer#1" })
     expect(minimizeBtn.getAttribute("aria-expanded")).toBe("true")
 
-    // Click minimize to collapse again
     await user.click(minimizeBtn)
-    expect(screen.getByRole("button", { name: /^Expand$/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Expand report from explorer#1" })).toBeTruthy()
   })
 
   it("copies subagent report content to clipboard when copy button is clicked", async () => {

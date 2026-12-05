@@ -64,6 +64,7 @@ mod subagent_restart_resume;
 mod subagent_stall;
 mod subagent_summarization;
 mod summarization_live_threshold;
+mod task_board_note;
 mod team;
 mod team_filled_fields;
 mod team_fork;

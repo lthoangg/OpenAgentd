@@ -125,10 +125,12 @@ agnostic by design.
   (Claude 3.x, Sonnet/Opus 4.0, Opus 4.1, and the 4.5 models, which keep token
   budgets). Haiku 5.5 with thinking on no longer fails with HTTP 400, and
   later Claude releases work without an update.
-  Since `[v3.68.0]` thinking set to none uses each model's own off switch:
-  Sonnet 5.5 gets `between_tools` (it rejects `disabled` with HTTP 400, which
-  left session titles blank), Sonnet 5, Opus 5 and Haiku 5 get `disabled`, and
-  models that cannot turn thinking off (Opus 5.5, Fable, Mythos) get low effort.
+  Since `[v3.68.0]` thinking set to none follows models.dev: a Claude model it
+  lists as able to turn thinking off gets `disabled`, and one that cannot
+  (Opus 5.5, Fable) gets low effort. Sonnet 5.5 gets `between_tools` (it
+  rejects `disabled` with HTTP 400, which left session titles blank). A Claude
+  model models.dev does not list yet gets low effort, the default for new
+  models; one from before Claude 5 gets nothing.
 - **Budget-based thinking metadata synthesis** `[v1.83.0]` — models whose
   registry metadata exposes raw `budget_tokens` reasoning support but no named
   effort levels now surface standard `none/low/medium/high` thinking choices in

@@ -13,7 +13,9 @@ backend uses, so a journey costs nothing and gets the same answer every run.
 What it answers is the same in every protocol, decided by the request's last
 message:
 
-- a tool result: ``Stub (<protocol>): the tool finished.``
+- a tool result: ``Stub (<protocol>): the tool finished.``, followed on its
+  own line by the first Markdown image (``![alt](path)``) the result holds,
+  as a model shows a generated image in its reply
 - a user message holding ``drive:shell <command>``: one ``shell`` tool call
   with that command (only when the request offers a ``shell`` tool)
 - a user message holding ``drive:script <code>``: one ``script`` tool call
@@ -38,6 +40,10 @@ message:
   (only when the request offers ``team``). In a delegated copy's message only
   the text after its ``[You are a fork/copy of …]`` header counts, so a fork
   does not repeat its sender's directive.
+- a user message holding ``drive:mcp <JSON arguments>``: one ``mcp`` tool call
+  with those arguments, e.g. ``{"action": "call", "server": "openagentd-media",
+  "tool": "generate_image", "arguments": {"prompt": "…"}}`` (only when the
+  request offers ``mcp``)
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
   arguments, e.g. ``{"command": "echo $K", "secrets": ["K"]}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
@@ -57,6 +63,11 @@ message:
 ``<protocol>`` is ``chat``, ``responses`` or ``messages``, so a transcript
 shows which protocol carried the turn. Every request is appended to ``--log``
 as one JSON line.
+
+It also stands in for OpenAI Images: ``POST /v1/images/generations`` answers
+``{"data": [{"b64_json": <a 1x1 PNG>}]}`` and is logged with
+``"protocol": "images"`` and the request's ``Authorization`` header, so a
+media plugin pointed at the stub can be checked end to end.
 """
 
 from __future__ import annotations
@@ -72,9 +83,11 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep|team)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep|team|mcp)\s+(.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team")
+JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team", "mcp")
+# A 1x1 PNG, what the OpenAI Images stand-in returns.
+PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
@@ -85,6 +98,8 @@ COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
 # The hidden note naming the session's workspace. It goes out merged into the
 # next user message, so the stub drops it and answers what the user wrote.
 WORKSPACE_NOTE = re.compile(r"<workspace>.*?</workspace>\s*", re.S)
+# A Markdown image in a tool result, which the reply after it repeats.
+MARKDOWN_IMAGE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
 # How much of a user message a reply echoes (`--reply-chars`).
 REPLY_CHARS = 200
 # Each tool call gets its own id, so a session with several calls can read
@@ -103,6 +118,21 @@ def _text(content: Any) -> str:
     if isinstance(content, list):
         return "".join(part.get("text", "") for part in content if isinstance(part, dict) and isinstance(part.get("text"), str))
     return ""
+
+
+def last_tool_result(protocol: str, body: dict[str, Any]) -> str:
+    """The text of the request's last message when it is a tool result."""
+    if protocol == "responses":
+        raw = body.get("input")
+        items: list[Any] = raw if isinstance(raw, list) else []
+        last = items[-1] if items else {}
+        return last.get("output", "") if isinstance(last.get("output"), str) else _text(last.get("output"))
+    messages = body.get("messages") or []
+    last = messages[-1].get("content") if messages else None
+    if protocol == "chat":
+        return _text(last)
+    parts = last if isinstance(last, list) else []
+    return "".join(_text(p.get("content")) for p in parts if isinstance(p, dict) and p.get("type") == "tool_result")
 
 
 def read_request(protocol: str, body: dict[str, Any]) -> tuple[bool, str, set[str]]:
@@ -130,7 +160,8 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
     """What to answer: ``("text", reply)``, or the tool to call and its input."""
     after_tool, user, offered = read_request(protocol, body)
     if after_tool:
-        return "text", f"Stub ({protocol}): the tool finished."
+        image = MARKDOWN_IMAGE.search(last_tool_result(protocol, body))
+        return "text", f"Stub ({protocol}): the tool finished." + (f"\n\n{image.group(0)}" if image else "")
     headers = list(COPY_HEADER.finditer(user))
     if headers:
         user = user[headers[-1].end() :]
@@ -268,6 +299,13 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             body = {}
         path = self.path.split("?", 1)[0].rstrip("/")
+        if path.endswith("/images/generations"):
+            if self.log_path:
+                with self.log_path.open("a", encoding="utf-8") as log:
+                    entry = {"ts": time.time(), "protocol": "images", "authorization": self.headers.get("Authorization"), "request": body}
+                    log.write(json.dumps(entry) + "\n")
+            self._json({"created": int(time.time()), "data": [{"b64_json": PNG_1X1}]})
+            return
         match = next((entry for suffix, entry in PROTOCOLS.items() if path.endswith(suffix)), None)
         if match is None:
             self._json({"error": {"message": f"the stub does not speak {path}"}}, 404)

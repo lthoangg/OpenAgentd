@@ -38,18 +38,18 @@ def user_turn(protocol: str, text: str, *, tools: bool = True, stream: bool = Tr
     return body
 
 
-def after_tool(protocol: str) -> dict:
-    """A request whose last message is a tool result."""
+def after_tool(protocol: str, output: str = "ok") -> dict:
+    """A request whose last message is a tool result saying ``output``."""
     body = user_turn(protocol, "drive:shell true")
     if protocol == "responses":
-        body["input"] += [{"type": "function_call", "call_id": "c1", "name": "shell", "arguments": "{}"}, {"type": "function_call_output", "call_id": "c1", "output": "ok"}]
+        body["input"] += [{"type": "function_call", "call_id": "c1", "name": "shell", "arguments": "{}"}, {"type": "function_call_output", "call_id": "c1", "output": output}]
     elif protocol == "messages":
         body["messages"] += [
             {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "shell", "input": {}}]},
-            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": output}]},
         ]
     else:
-        body["messages"] += [{"role": "assistant", "tool_calls": [{"id": "c1"}]}, {"role": "tool", "tool_call_id": "c1", "content": "ok"}]
+        body["messages"] += [{"role": "assistant", "tool_calls": [{"id": "c1"}]}, {"role": "tool", "tool_call_id": "c1", "content": output}]
     return body
 
 
@@ -158,6 +158,12 @@ TEAM_TOOL = {
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_a_tool_result_ends_the_turn_instead_of_repeating_the_call(protocol: str) -> None:
     assert stub.plan(protocol, after_tool(protocol)) == ("text", f"Stub ({protocol}): the tool finished.")
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_a_markdown_image_in_a_tool_result_is_repeated_in_the_reply(protocol: str) -> None:
+    body = after_tool(protocol, "Saved.\n![a red cube](cube.png) and ![another](b.png)")
+    assert stub.plan(protocol, body) == ("text", f"Stub ({protocol}): the tool finished.\n\n![a red cube](cube.png)")
 
 
 @pytest.fixture

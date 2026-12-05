@@ -26,13 +26,19 @@ one holds the file formats, recipes, and when changes take effect.
 | Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
 | Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools), `agentd plugin add/check/disable`, single-file provider and hook plugins |
 | Plugin API types | `{SKILL_DIR}/references/openagentd.d.ts` | full `openagentd` module typings — read when writing a plugin |
-| Image / video | `{SKILL_DIR}/references/media.md` | `multimodal.yaml` for `generate_image` / `generate_video` |
 
 A link or folder with a `plugin.json` at its root is a **plugin**, even when
 its name says skill or MCP server: install it with Plugins, so its skills and
 MCP servers stay together and turn on and off together. Copy one skill out of
 it, or add one of its servers with `mcp`, only when the user asks for just
 that part.
+
+Image and video generation is not built in: it is the `openagentd-media`
+plugin. When the user asks for it and the `mcp` tool has no
+`openagentd-media` server, install the plugin from the link or folder they
+give (Plugins). Its models and defaults are its settings under Settings →
+Plugins → openagentd-media; it uses the keys and ChatGPT sign-in saved under
+Settings → Models.
 
 ## Paths
 

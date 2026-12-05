@@ -66,7 +66,6 @@ import { BrowserSettingsPage } from '@/components/settings/pages/settings.browse
 import { SecretsSettingsPage } from '@/components/settings/pages/settings.secrets'
 import { WorkspacesSettingsPage } from '@/components/settings/pages/settings.workspaces'
 import { SessionsSettingsPage } from '@/components/settings/pages/settings.sessions'
-import { MediaSettingsPage } from '@/components/settings/pages/settings.media'
 import { DesktopSettingsPage } from '@/components/settings/pages/settings.desktop'
 import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugins'
 
@@ -311,7 +310,6 @@ function SectionContent({
     case 'secrets': return <SecretsSettingsPage />
     case 'workspaces':   return <WorkspacesSettingsPage />
     case 'sessions':     return <SessionsSettingsPage />
-    case 'media':        return <MediaSettingsPage />
     case 'about':        return <AboutSettingsPage />
   }
   // No default above: a section without a case is a type error on this line.

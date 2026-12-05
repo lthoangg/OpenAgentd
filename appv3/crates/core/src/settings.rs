@@ -245,9 +245,6 @@ impl Settings {
     pub fn server_settings_path(&self) -> PathBuf {
         self.config_dir.join("server.yaml")
     }
-    pub fn multimodal_path(&self) -> PathBuf {
-        self.config_dir.join("multimodal.yaml")
-    }
     pub fn mcp_config_path(&self) -> PathBuf {
         self.config_dir.join("mcp.json")
     }

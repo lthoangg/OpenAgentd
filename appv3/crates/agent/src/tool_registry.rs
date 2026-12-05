@@ -76,8 +76,6 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "shell", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
     ToolEntry { name: "web_search", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebSearchTool)) },
     ToolEntry { name: "web_fetch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
-    ToolEntry { name: "generate_image", plan_mode: false, offer: Offer::Listed(|| Arc::new(appv3_tools::multimodal::GenerateImageTool)) },
-    ToolEntry { name: "generate_video", plan_mode: false, offer: Offer::Listed(|| Arc::new(appv3_tools::multimodal::GenerateVideoTool)) },
     ToolEntry { name: "mcp", plan_mode: true, offer: Offer::Mcp },
     ToolEntry {
         name: "ask_user",

@@ -163,6 +163,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   team: 'delegations',
   browser: 'previews',
   mcp: 'mcpCalls',
+  // Retired (now a plugin reached through `mcp`), but old transcripts hold them.
   generate_image: 'generations',
   generate_video: 'generations',
   secret: 'questions',

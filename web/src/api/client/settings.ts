@@ -1,5 +1,5 @@
 /**
- * OpenAgentd API client — settings group: sandbox, title, multimodal, providers, OAuth.
+ * OpenAgentd API client — settings group: sandbox, title, providers, OAuth.
  */
 
 import { apiBaseUrl } from '../base-url'
@@ -191,34 +191,6 @@ export async function updateTelemetrySettings(body: TelemetrySettingsUpdate): Pr
     body: JSON.stringify(body),
   })
   if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/telemetry')
-  return res.json()
-}
-
-export type MultimodalSectionSettings = {
-  model: string
-  [key: string]: string | number | boolean | null
-}
-
-export type MultimodalSettings = {
-  image: MultimodalSectionSettings
-  video: MultimodalSectionSettings
-}
-
-export async function getMultimodalSettings(): Promise<MultimodalSettings> {
-  const res = await fetch(`${apiBaseUrl()}/settings/multimodal`)
-  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/multimodal')
-  return res.json()
-}
-
-export async function updateMultimodalSettings(
-  body: MultimodalSettings,
-): Promise<MultimodalSettings> {
-  const res = await fetch(`${apiBaseUrl()}/settings/multimodal`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/multimodal')
   return res.json()
 }
 

@@ -15,7 +15,7 @@ MCP.
 | Filesystem | `read` (files + directory listings), `patch` (create/edit/delete/move), `glob`, `grep` |
 | Shell | `shell` (supports `background=true` `[v2.0.0]`, which saves the output to a log and reports the exit, with `wait` for a result the session waits for `[v3.63.0]`; read-only in Plan mode `[v2.17.0]`) |
 | Web | `web_search`, `web_fetch` (fast HTML extraction via `trafilatura` `[v2.0.0]`) |
-| Generation | `generate_image`, `generate_video` |
+| Generation | *(deprecated in v3.68.0: the `openagentd-media` plugin, set up under Settings → Plugins)* `generate_image`, `generate_video`; agent files that still list them load without them |
 | Scheduling | `schedule` (reminders + self-scheduling agentic loops; `schedule_task` before v3.30.0) `[v1.70.0]`; `update` changes a task's schedule, prompt, run limit or paused state in place, keeping its slug and run count `[v3.33.0]`; a new task without a timezone, from the agent or from `POST /api/scheduler/tasks`, uses this machine's timezone instead of UTC, and the agent's reply names it; `trigger` on a task that runs in the agent's own busy session says it will not run now and gives its next run, instead of claiming it ran; the agent waits for a command with `shell` `background=true wait=true` rather than scheduling checks `[v3.65.0]` |
 | Tasks | `todo` (`todo_manage` before v3.30.0) |
 | Team orchestration | `team` (every agent: starts a copy of itself here, in a worktree or in another workspace, with `fork` to hand over its conversation so far, talks to them, stops them, lists them, and proposes workspace groups; `delegate` before v3.30.0; also does what `workspace` did, and takes no `profile` or `model`, from `[v3.67.0]`) `[v2.16.0]` |

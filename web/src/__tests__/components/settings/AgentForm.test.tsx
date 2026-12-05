@@ -35,7 +35,7 @@ const registryFixture: {
     { name: 'shell', description: 'Run a shell command', lead: true },
     { name: 'read', description: 'Read a file', lead: true },
     { name: 'todo', description: 'Track tasks', lead: false },
-    { name: 'generate_image', description: 'Make an image', lead: true },
+    { name: 'web_fetch', description: 'Fetch a page', lead: true },
     { name: 'skill', description: 'Load skill instructions' },
     { name: 'todo_manage', description: 'Manage tasks' },
     { name: 'schedule_task', description: 'Schedule reminders' },
@@ -240,7 +240,7 @@ describe('AgentForm — Capabilities card', () => {
     // non-MCP, non-implicit tools.
     expect(screen.queryByText('context7_resolve_library_id')).toBeNull()
     expect(screen.queryByText('context7_get_library_docs')).toBeNull()
-    // shell, read and generate_image; todo is every lead's already.
+    // shell, read and web_fetch; todo is every lead's already.
     expect(screen.getByText('0/3')).toBeTruthy()
   })
 

@@ -87,9 +87,5 @@ export {
   useTitleGenerationSettingsQuery,
   useUpdateTitleGenerationSettingsMutation,
 } from './useTitleGenerationSettingsQuery'
-export {
-  useMultimodalSettingsQuery,
-  useUpdateMultimodalSettingsMutation,
-} from './useMultimodalSettingsQuery'
 export { queryKeys } from './keys'
 export { forgetProviderUsage, forgetProviderUsageKey } from './providerUsageCache'

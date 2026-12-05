@@ -448,6 +448,8 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
   }
 
   // ── generate_image: filename in header, prompt as args, hide result ──
+  // Retired (now the openagentd-media plugin, called through `mcp`), but old
+  // sessions hold these calls.
   // Result is the markdown ``![alt](file.png)`` which the assistant already
   // includes in its reply — rendering it again in the tool panel is noise.
   if (name === 'generate_image') {

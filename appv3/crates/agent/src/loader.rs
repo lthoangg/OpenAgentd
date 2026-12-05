@@ -294,10 +294,13 @@ pub fn detect_drift(stamp: &ConfigStamp) -> Vec<PathBuf> {
 
 // ── Build ────────────────────────────────────────────────────────────────────
 
-/// Former names of injected tools, and `lsp`, which no agent gets any more.
+/// Former names of injected tools, and `lsp`, `ask_lead`, `generate_image`
+/// and `generate_video` (now the `openagentd-media` plugin), which no agent
+/// gets any more.
 /// Agent files written before the renames still list them; they are skipped
 /// like the injected tools, never pruned from the user's file.
-pub(crate) const FORMER_TOOL_NAMES: &[&str] = &["todo_manage", "schedule_task", "send_to_workspace", "workspace", "delegate", "submit_plan", "preview", "lsp", "ask_lead"];
+pub(crate) const FORMER_TOOL_NAMES: &[&str] =
+    &["todo_manage", "schedule_task", "send_to_workspace", "workspace", "delegate", "submit_plan", "preview", "lsp", "ask_lead", "generate_image", "generate_video"];
 
 /// Default tool registry: the tools an agent file can name
 /// (`tool_registry::TOOLS`). MCP tools are reached through the `mcp` tool,

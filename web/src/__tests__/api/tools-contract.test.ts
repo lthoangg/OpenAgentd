@@ -32,7 +32,7 @@ describe('built-in tools', () => {
     // Add a `name === '<tool>'` branch to ToolCall/display.tsx, or name the
     // tool's card in OWN_CARD above.
     expect(missing).toEqual([])
-    expect(contract.tools.length).toBeGreaterThanOrEqual(20)
+    expect(contract.tools.length).toBeGreaterThanOrEqual(18)
   })
 
   it('keeps no card entry for a tool the backend dropped', () => {

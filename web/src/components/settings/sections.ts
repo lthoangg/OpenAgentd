@@ -9,7 +9,6 @@
 import {
   Brain,
   Globe,
-  Image,
   Info,
   KeyRound,
   MessagesSquare,
@@ -86,7 +85,6 @@ const SECTION_DEFS = {
   // Basics
   general: { label: 'General', description: 'Theme, text size and how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'basics' },
   models: { label: 'Models', description: 'The accounts and API keys your models come from', keywords: ['providers', 'provider'], icon: KeyRound, group: 'basics' },
-  media: { label: 'Image and video', description: 'Image and video models and defaults', keywords: ['media'], icon: Image, group: 'basics' },
   desktop: { label: 'Desktop', description: 'Opening at login, the notch and the desktop pet', keywords: ['startup', 'autostart'], icon: Monitor, group: 'basics', desktopOnly: true },
   // Agent
   agents: { label: 'Agents', description: 'Prompt, model and tools', icon: Wrench, group: 'agent' },

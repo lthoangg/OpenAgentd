@@ -68,7 +68,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'sessions', label: 'Allow questions during goals', keywords: ['goal', 'ask', 'questions', 'interrupt'] },
   { section: 'sessions', label: 'Keep usage history forever', keywords: ['retention', 'delete', 'traces', 'privacy', 'keep forever'] },
   { section: 'sessions', label: 'Keep usage history for', keywords: ['retention', 'days', 'delete', 'privacy', 'traces', 'keep traces for'], anchor: 'History' },
-  // Workspaces, blocked files, media
+  // Workspaces, blocked files, browser, secrets
   { section: 'workspaces', label: 'Groups', keywords: ['workspace group', 'notes for agents', 'repos', 'color', 'cross workspace', 'send message', 'agents talk'] },
   { section: 'blocked_files', label: 'Blocked patterns', keywords: ['block', 'deny', 'denied patterns', 'gitignore', 'glob', 'files', 'folders', 'forbidden'], anchor: 'Blocked files' },
   { section: 'browser', label: 'Sites the agent may use', keywords: ['allow all sites', 'ask', 'approve', 'permission', 'websites', 'agent access'] },
@@ -76,8 +76,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'browser', label: 'Blocked sites', keywords: ['block', 'blocklist', 'deny', 'domains', 'websites'] },
   { section: 'browser', label: 'Clear browsing data', keywords: ['cookies', 'sign out', 'cache', 'history', 'profile', 'logout'] },
   { section: 'secrets', label: 'Secrets', keywords: ['api key', 'token', 'env', '.env', 'replace key', 'delete key'], anchor: 'Secrets' },
-  { section: 'media', label: 'Image generation', keywords: ['image model', 'aspect ratio', 'size', 'output format', 'quality', 'picture'] },
-  { section: 'media', label: 'Video generation', keywords: ['video model', 'resolution', 'duration', 'aspect ratio'] },
   // Models
   { section: 'models', label: 'API keys', keywords: ['key', 'anthropic', 'openai', 'gemini', 'openrouter', 'save key', 'test key', 'credentials', 'provider'], anchor: 'Models' },
   { section: 'models', label: 'Accounts and fallback order', keywords: ['tried in this order', 'use first', 'move down', 'standby', 'rate limit', 'quota', 'pinned', 'sign in', 'account', 'rotate'], anchor: 'Models' },

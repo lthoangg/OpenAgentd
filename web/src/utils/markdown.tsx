@@ -382,7 +382,7 @@ const MarkdownVideo = memo(function MarkdownVideo({
  * a blank alt-text gap that breaks paragraph flow.
  *
  * When ``src`` ends in a known video extension, delegates to ``MarkdownVideo``
- * so agents using ``generate_video`` (``![prompt](clip.mp4)``) get an inline
+ * so a generated clip embedded as ``![prompt](clip.mp4)`` gets an inline
  * HTML5 player without a new markdown syntax.
  */
 function MarkdownImage({

@@ -170,7 +170,7 @@ fn normalize(v: Value) -> Value {
 async fn requests_match_the_snapshot() {
     let lead = lead_request("code", "---\nname: code\nmodel: mock:mock\n---\n", false).await;
     let copy = copy_request().await;
-    let goal = lead_request("goal", "---\nname: goal\nmodel: mock:mock\ntools: [read, shell, generate_image]\n---\nYou work toward goals.\n", true).await;
+    let goal = lead_request("goal", "---\nname: goal\nmodel: mock:mock\ntools: [read, shell]\n---\nYou work toward goals.\n", true).await;
     let got = serde_json::to_string_pretty(&json!({"lead": lead, "copy": copy, "goal": goal})).unwrap() + "\n";
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT);
     if std::env::var_os("UPDATE_REQUEST_SNAPSHOT").is_some() {

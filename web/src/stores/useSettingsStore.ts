@@ -22,7 +22,6 @@ import { useUIStore, _registerCloseSettings } from './useUIStore'
 export const SETTINGS_SECTION_IDS = [
   'general',
   'models',
-  'media',
   'desktop',
   'agents',
   'skills',

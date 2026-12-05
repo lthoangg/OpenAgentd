@@ -1,6 +1,6 @@
 /**
- * The pages split out of the former Automation page: Workspaces, Chat titles,
- * Context and Media generation.
+ * The pages split out of the former Automation page: Workspaces, Chat titles
+ * and Context.
  *
  * The behaviour these tests lock in: the Save affordance is a sticky bar that
  * only exists while there are unsaved edits, and each page saves only its own
@@ -36,7 +36,6 @@ function TitlesSettingsPage() {
 function ContextSettingsPage() {
   return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useSummariesPart()]} />
 }
-import { MediaSettingsPage } from '@/components/settings/pages/settings.media'
 
 const server = setupServer()
 let originalFetch: typeof fetch | undefined
@@ -47,39 +46,22 @@ const TITLES = {
   update_after_compaction: false,
 }
 
-const MULTIMODAL = {
-  image: {
-    model: 'googlegenai:gemini-3.1-flash-image-preview',
-    aspect_ratio: '1:1',
-    image_size: '1K',
-  },
-  video: {
-    model: 'googlegenai:veo-3.1-generate-preview',
-    aspect_ratio: '16:9',
-    resolution: '720p',
-    duration_seconds: '8',
-  },
-}
-
 const REGISTRY = {
   agents: [],
   skills: [],
   tools: [],
   models: [
     { id: 'codex:gpt-5.5-mini' },
-    { id: 'googlegenai:gemini-3.1-flash-image-preview', output_image: true },
-    { id: 'googlegenai:veo-3.1-generate-preview', output_video: true },
   ],
 }
 
-/** Happy-path GETs for all three resources plus the model registry. */
+/** Happy-path GETs for both resources plus the model registry. */
 function baseHandlers(threshold: number | null = null) {
   return [
     http.get('http://localhost/api/settings/title-generation', () => HttpResponse.json(TITLES)),
     http.get('http://localhost/api/settings/summarization', () =>
       HttpResponse.json({ prompt_token_threshold: threshold }),
     ),
-    http.get('http://localhost/api/settings/multimodal', () => HttpResponse.json(MULTIMODAL)),
     http.get('http://localhost/api/agent/workspace/tree', () =>
       HttpResponse.json({
         repositories: [{ path: '/repo/web', name: 'web', worktrees: [], group_ids: ['g-acme'] }],
@@ -384,84 +366,5 @@ describe('Sessions settings: Summaries', () => {
     expect(save.disabled).toBe(true)
     fireEvent.click(save)
     expect(puts).toBe(0)
-  })
-})
-
-/** The dropdown in the row labelled Size. */
-function sizeDropdown(): HTMLElement {
-  const row = screen.getByText('Size').parentElement?.parentElement
-  const trigger = row?.querySelector<HTMLElement>('button[aria-haspopup="listbox"]')
-  if (!trigger) throw new Error('The Size row has no dropdown')
-  return trigger
-}
-
-describe('MediaSettingsPage', () => {
-  it('is titled "Image and video" and has one Size row', async () => {
-    server.use(...baseHandlers(null))
-    renderPage(<MediaSettingsPage />)
-
-    await screen.findByLabelText('Image model')
-    expect(screen.getByRole('heading', { name: 'Image and video' })).toBeTruthy()
-    expect(screen.getAllByText('Size').length).toBe(1)
-    expect(screen.queryByText(/Size \(/)).toBeNull()
-  })
-
-  it('offers the sizes of the chosen image model', async () => {
-    server.use(
-      http.get('http://localhost/api/settings/multimodal', () => HttpResponse.json({
-        ...MULTIMODAL,
-        image: { ...MULTIMODAL.image, model: 'openai:gpt-image-1', image_size: '2K', size: '1536x1024' },
-      })),
-      ...baseHandlers(null),
-    )
-    renderPage(<MediaSettingsPage />)
-
-    await screen.findByLabelText('Image model')
-    // An OpenAI image model takes pixel sizes, so the row shows that setting.
-    await waitFor(() => expect(sizeDropdown().textContent).toContain('1536x1024'))
-    expect(sizeDropdown().textContent).not.toContain('2K')
-  })
-
-  it('shows the other size setting for any other image model', async () => {
-    server.use(
-      http.get('http://localhost/api/settings/multimodal', () => HttpResponse.json({
-        ...MULTIMODAL,
-        image: { ...MULTIMODAL.image, model: 'googlegenai:gemini-3.1-flash-image-preview', image_size: '2K', size: '1536x1024' },
-      })),
-      ...baseHandlers(null),
-    )
-    renderPage(<MediaSettingsPage />)
-
-    await screen.findByLabelText('Image model')
-    await waitFor(() => expect(sizeDropdown().textContent).toContain('2K'))
-    expect(sizeDropdown().textContent).not.toContain('1536x1024')
-  })
-
-  it('shows image and video sections with touch-sized model inputs', async () => {
-    server.use(...baseHandlers(null))
-    renderPage(<MediaSettingsPage />)
-
-    await screen.findByLabelText('Image model')
-    expect(screen.getByLabelText('Video model')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Image generation' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Video generation' })).toBeTruthy()
-
-    const inputs = Array.from(document.querySelectorAll('input')).filter((input) =>
-      /googlegenai/.test(input.value),
-    )
-    expect(inputs.length).toBe(2)
-    for (const input of inputs) {
-      expect(input.className).toContain('min-h-9')
-    }
-  })
-
-  it('offers the first working model as a quick fix for an unknown one', async () => {
-    server.use(...baseHandlers(null))
-    renderPage(<MediaSettingsPage />)
-    const input = await screen.findByLabelText('Image model')
-    fireEvent.change(input, { target: { value: 'nope:missing' } })
-    const fix = await screen.findByRole('button', { name: 'Use googlegenai:gemini-3.1-flash-image-preview' })
-    fireEvent.click(fix)
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Use googlegenai/ })).toBeNull())
   })
 })

@@ -3,25 +3,8 @@
 use appv3_agent::loader;
 use appv3_core::settings;
 use appv3_db::DbPool;
-use serde_json::json;
 
 const DEFAULT_NEW_USER_MODEL: &str = "__PROVIDER_MODEL__";
-
-/// Writes the default `multimodal.yaml` when none exists.
-pub fn ensure_default_multimodal_config() -> std::io::Result<bool> {
-    let path = settings().config_dir.join("multimodal.yaml");
-    if path.exists() {
-        return Ok(false);
-    }
-    let cfg = json!({
-        "image": {"model": "googlegenai:gemini-3.1-flash-image-preview", "aspect_ratio": "1:1", "image_size": "1K"},
-        "video": {"model": "googlegenai:veo-3.1-generate-preview", "aspect_ratio": "16:9", "resolution": "720p", "duration_seconds": "8"},
-    });
-    let text = appv3_core::pyyaml::safe_dump(&cfg);
-    std::fs::create_dir_all(&settings().config_dir)?;
-    std::fs::write(path, text)?;
-    Ok(true)
-}
 
 /// `ensure_workspace_initialized`.
 pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
@@ -38,7 +21,6 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
         std::fs::write(&pref, appv3_memory::PREFERENCES_TEMPLATE)?;
     }
     appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), DEFAULT_NEW_USER_MODEL)?;
-    ensure_default_multimodal_config()?;
     let mut written = 0;
     std::fs::create_dir_all(&s.agents_dir)?;
     if loader::ensure_builtin_code_agent(&s.agents_dir)? {

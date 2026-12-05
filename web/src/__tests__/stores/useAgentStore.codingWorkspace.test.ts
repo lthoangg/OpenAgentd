@@ -13,7 +13,7 @@ import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
  * The bridge then refreshes the files/diff/status queries on the
  * Coding Workspace Sidebar.
  *
- * ``shell`` / ``patch`` / ``generate_image`` always invalidate the
+ * ``shell`` / ``patch`` / ``mcp`` always invalidate the
  * workspace regardless of args.
  */
 
@@ -70,11 +70,11 @@ describe("useAgentStore — coding_workspace invalidation", () => {
     ])
   })
 
-  it.each(["generate_image", "generate_video"] as const)(
+  it.each(["mcp"] as const)(
     "emits broad coding_workspace event when `%s` finishes in coding mode (no extractable path)",
     (toolName) => {
-      // The multimodal generators don't surface deterministic output
-      // paths in their args. All fall back to broad invalidation.
+      // Plugin tools (image and video generation) and MCP servers run through
+      // `mcp` and may write files without naming them: broad invalidation.
       resetStore({ sessionId: "sess-c3", _workspace: "/tmp/proj" })
       primeBlock("claude", toolName, `tc-${toolName}`, { foo: "bar" })
       useAgentStore.getState()._handleSSEEvent("tool_end", {

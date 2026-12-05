@@ -1,4 +1,3 @@
-// size-ceiling: 1117 — 63 handlers: one module per group of routes
 //! `/api/settings`.
 
 use crate::error::{ApiError, ApiResult};
@@ -18,7 +17,7 @@ use axum::routing::{get, post, put};
 use axum::Router;
 use bytes::Bytes;
 use serde_json::{json, Map, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -29,7 +28,6 @@ pub fn router() -> Router<AppState> {
         .route("/title-generation", get(get_title).put(put_title))
         .route("/goals", get(get_goals).put(put_goals))
         .route("/telemetry", get(get_telemetry).put(put_telemetry))
-        .route("/multimodal", get(get_multimodal).put(put_multimodal))
         .route("/providers", get(list_providers))
         .route("/providers/usage-summary", get(usage_summary).put(|b: Bytes| save_provider_named("usage-summary".into(), b)))
         .route("/providers/{id}/models", post(provider_models))
@@ -330,91 +328,6 @@ async fn put_telemetry(raw: Bytes) -> ApiResult<Response> {
         appv3_core::otel::sweep_retention_now();
     }
     Ok(json(telemetry_json(&cfg.telemetry)))
-}
-
-// ── multimodal ──────────────────────────────────────────────────────────────
-
-fn multimodal_path() -> PathBuf {
-    settings().config_dir.join("multimodal.yaml")
-}
-
-/// Validate one `MultimodalSectionBody` (extra="allow", `model: str = ""`).
-fn section(v: Option<&Value>, loc0: &str, errs: &mut Vec<Value>) -> Value {
-    let Some(v) = v else { return json!({"model": ""}) };
-    let Value::Object(m) = v else {
-        errs.push(crate::error::verr("model_attributes_type", &[json!("body"), json!(loc0)], "Input should be a valid dictionary or object to extract fields from", v.clone()));
-        return Value::Null;
-    };
-    let mut out = Map::new();
-    match m.get("model") {
-        None => {
-            out.insert("model".into(), json!(""));
-        }
-        Some(Value::String(s)) => {
-            out.insert("model".into(), json!(s));
-        }
-        Some(o) => errs.push(crate::error::verr("string_type", &[json!("body"), json!(loc0), json!("model")], "Input should be a valid string", o.clone())),
-    }
-    for (k, x) in m {
-        if k != "model" {
-            out.insert(k.clone(), x.clone());
-        }
-    }
-    Value::Object(out)
-}
-
-fn multimodal_model(v: &Value) -> Result<Value, Vec<Value>> {
-    let mut errs = vec![];
-    let Value::Object(m) = v else {
-        return Err(vec![crate::error::verr("model_attributes_type", &[json!("body")], "Input should be a valid dictionary or object to extract fields from", v.clone())]);
-    };
-    let image = section(m.get("image"), "image", &mut errs);
-    let video = section(m.get("video"), "video", &mut errs);
-    for (k, x) in m {
-        if k != "image" && k != "video" {
-            errs.push(crate::error::verr("extra_forbidden", &[json!("body"), json!(k)], "Extra inputs are not permitted", x.clone()));
-        }
-    }
-    if errs.is_empty() {
-        Ok(json!({"image": image, "video": video}))
-    } else {
-        Err(errs)
-    }
-}
-
-fn drop_none(v: &Value) -> Value {
-    match v {
-        Value::Object(m) => Value::Object(m.iter().filter(|(_, x)| !x.is_null()).map(|(k, x)| (k.clone(), drop_none(x))).collect()),
-        Value::Array(a) => Value::Array(a.iter().map(drop_none).collect()),
-        o => o.clone(),
-    }
-}
-
-async fn get_multimodal() -> ApiResult<Response> {
-    let raw = blocking(|| -> Result<Value, String> {
-        let Ok(text) = std::fs::read_to_string(multimodal_path()) else { return Ok(json!({})) };
-        match appv3_core::pyyaml::safe_load(&text) {
-            Ok(v) => Ok(if !appv3_core::pyjson::truthy(&v) || !v.is_object() { json!({}) } else { v }),
-            Err(e) if e.is_yaml_error() => {
-                tracing::warn!("multimodal_yaml_invalid path={} err={}", multimodal_path().display(), e);
-                Ok(json!({}))
-            }
-            // Non-YAML exceptions (bad timestamp, `!!bool foo`) escape `load_raw_config` in v2.
-            Err(e) => Err(e.to_string()),
-        }
-    })
-    .await
-    .map_err(internal)?;
-    // v2 validates the stored file with the response model: failures are 500s.
-    let body = multimodal_model(&raw).map_err(|_| internal("multimodal.yaml failed MultimodalSettingsBody validation"))?;
-    Ok(json(body))
-}
-
-async fn put_multimodal(raw: Bytes) -> ApiResult<Response> {
-    let v = body_value(&raw)?;
-    let body = multimodal_model(&v).map_err(ApiError::validation)?;
-    write_yaml(&multimodal_path(), &drop_none(&body)).map_err(internal)?;
-    Ok(json(body))
 }
 
 // ── providers ───────────────────────────────────────────────────────────────

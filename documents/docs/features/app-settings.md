@@ -59,6 +59,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   Desktop. **Agent**: Agents, Skills, Connectors, Plugins, Memory. **Work**:
   Sessions, Workspaces, Blocked files. **Devices**: Switch computer, Remote
   control. **About** sits on its own at the bottom of the sidebar.
+  - Since `[v3.68.0]` **Image and video** is removed *(deprecated)*: image and
+    video generation is the `openagentd-media` plugin, and its models and
+    defaults are that plugin's settings under **Plugins**. `multimodal.yaml`
+    is no longer read or written.
   - **Browser** `[v3.62.0]`, under **Work**: the sites the agent may use in
     the Browser tab (ask for each new site or allow all, allowed sites,
     blocked sites), and in the desktop app on a Mac **Clear browsing data**.

@@ -425,7 +425,7 @@ mod tests {
         let mut sorted = names.clone();
         sorted.sort();
         assert_eq!(names, sorted);
-        for n in ["generate_image", "generate_video", "read", "shell"] {
+        for n in ["read", "shell", "web_fetch"] {
             let t = tools.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("{n} missing: {names:?}"));
             assert!(!t["description"].as_str().unwrap().is_empty(), "{n}");
         }

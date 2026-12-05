@@ -337,6 +337,15 @@ Four orthogonal ways to add capability.
     `tool.before` allow/deny/modify decisions, inline chat UI cards from
     plugin tools, live `ui.emit` panel events, header `statusItems` chips,
     full-page panel placement, and optional custom HTML settings pages.
+  - **Plugins that make files and use your saved keys** `[v3.68.0]` — two
+    new permissions: `workspace` (`"read"` or `"write"`) lets a plugin's tools
+    read and save files in the workspace of the session calling them, under
+    the same blocked paths as the built-in tools, and `credentials` (provider
+    ids) lets it use the API key or ChatGPT sign-in you saved under Models.
+    Both show in the install summary and on the plugin's card. `fetch` also
+    sends and receives exact bytes and multipart forms. Image and video
+    generation moved out of the app into the `openagentd-media` plugin, which
+    uses both permissions.
   - **Single-file plugins are legacy** `[v3.64.0]` *(deprecated)* — they
     still load, but only plugin folders can add commands, panels and
     settings. `agentd plugin migrate <file>` turns one into a folder of the

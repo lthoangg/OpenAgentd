@@ -34,9 +34,10 @@ tell the user to switch it in the model picker.
   `schedule`, `ask_user`, `team`, `plan`,
   `browser` (formerly `preview`) and `mcp` (when MCP
   servers are configured). Never list these. Which other workspaces `team`
-  reaches is decided by workspace groups, not through `tools:`. `tools:` adds extras — today `generate_image` and
-  `generate_video`. A copy started by `team` has the same tools.
+  reaches is decided by workspace groups, not through `tools:`. A copy started by `team` has the same tools.
 - MCP tools are not listed here — see `mcp.md`.
+- Plugin tools (image and video generation among them) are not listed either:
+  agents reach them through `mcp` — see `plugins.md`.
 - Unknown tool names are removed from the file automatically on the next load —
   don't guess names.
 
@@ -48,8 +49,6 @@ tell the user to switch it in the model picker.
 -model: openai:gpt-5
 +model: anthropic:claude-sonnet-4-6
 +thinking_level: high
-+tools:
-+- generate_image
  ---
 ```
 

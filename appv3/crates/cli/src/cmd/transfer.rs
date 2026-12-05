@@ -8,7 +8,7 @@ use std::path::{Component, Path, PathBuf};
 
 const ARCHIVE_ROOT: &str = "openagentd-export";
 const TREE_DIRS: &[&str] = &["agents", "skills", "commands", "plugins"];
-const ROOT_FILES: &[&str] = &["mcp.json", "settings.yaml", "server.yaml", "multimodal.yaml", ".env", appv3_core::credentials::FILE_NAME];
+const ROOT_FILES: &[&str] = &["mcp.json", "settings.yaml", "server.yaml", ".env", appv3_core::credentials::FILE_NAME];
 /// Root files holding secrets: written owner-only on import.
 const SECRET_FILES: &[&str] = &[".env", appv3_core::credentials::FILE_NAME];
 

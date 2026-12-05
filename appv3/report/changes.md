@@ -2,6 +2,20 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## Image and video generation moves to a plugin (v3.68.0)
+
+- **Removed.** The built-in `generate_image` and `generate_video` tools,
+  `GET`/`PUT /api/settings/multimodal`, and the default `multimodal.yaml` written
+  at startup. An existing `multimodal.yaml` is left on disk and not read, and
+  `agentd transfer export` no longer includes it. Agent files that list the two tools load
+  without them (the names are retired, not pruned).
+- **Plugin permissions.** `extensions["dev.openagentd"].permissions` accepts
+  `workspace` (`"read"`, `"write"` or `false`) and `credentials` (provider ids).
+  `GET /api/plugins` reports both under `permissions`.
+- **Plugin API.** Tool `ctx.files.read/write/exists` (the calling session's
+  workspace), `credentials.get(provider)`, and `fetch` options `binary`,
+  `multipart` and byte bodies (sent exactly; they were decoded as text before).
+
 ## Plugin API v2: runtime-agnostic host, Luau bundles, lifecycle hooks, and UI v2 (v3.68.0)
 
 - **Plugin API version.** `PLUGIN_API` is now `2` (`api: 1` and `api: 2` both load;

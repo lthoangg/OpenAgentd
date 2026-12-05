@@ -124,8 +124,8 @@ export function applyLocalBlockTransform(
 export const FS_MUTATING_TOOLS = new Set([
   'patch',
   'shell',
-  'generate_image',
-  'generate_video',
+  // Plugin tools and MCP servers can write files too (image and video generation does).
+  'mcp',
 ])
 
 export const SCHEDULER_MUTATING_TOOLS = new Set(['schedule'])

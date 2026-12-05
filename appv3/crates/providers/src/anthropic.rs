@@ -307,6 +307,52 @@ fn thinking_budget(level: &str, max_tokens: i64) -> i64 {
     1024.max(budget.min(max_tokens - 1))
 }
 
+/// Whether `n` (a lowercased id from `claude-` on) is `base` itself: the bare
+/// id, or one with a date, a Bedrock (`-v1:0`) or a Vertex (`@…`) suffix, but
+/// not a later minor version (`claude-sonnet-5` is not `claude-sonnet-5-5`).
+fn is_model(n: &str, base: &str) -> bool {
+    let Some(rest) = n.strip_prefix(base) else {
+        return false;
+    };
+    if rest.is_empty() || rest.starts_with('@') {
+        return true;
+    }
+    let Some(rest) = rest.strip_prefix('-') else {
+        return false;
+    };
+    let segment = rest.split(['-', ':', '@']).next().unwrap_or("");
+    !(1..=2).contains(&segment.len()) || !segment.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// What a "none" thinking level sends, from Anthropic's per-model table:
+/// models that think by default each take a different off switch, and some
+/// have none, so they get low effort instead.
+enum ThinkingOff {
+    /// Thinks only when asked: send nothing.
+    Omit,
+    Disabled,
+    /// Sonnet 5.5 rejects `disabled`.
+    BetweenTools,
+    /// Cannot turn thinking off (Opus 5.5, Fable, Mythos).
+    LowEffort,
+}
+
+fn thinking_off(model: &str) -> ThinkingOff {
+    let l = model.to_lowercase();
+    let Some(n) = l.find("claude-").map(|i| &l[i..]) else {
+        return ThinkingOff::Omit;
+    };
+    if is_model(n, "claude-sonnet-5-5") {
+        ThinkingOff::BetweenTools
+    } else if is_model(n, "claude-sonnet-5") || is_model(n, "claude-opus-5") || n.starts_with("claude-haiku-5") {
+        ThinkingOff::Disabled
+    } else if is_model(n, "claude-opus-5-5") || n.starts_with("claude-fable-") || n.starts_with("claude-mythos-") {
+        ThinkingOff::LowEffort
+    } else {
+        ThinkingOff::Omit
+    }
+}
+
 fn apply_thinking(model: &str, kw: &Kwargs, payload: &mut Map<String, Value>) -> bool {
     let level = kw_str(kw, "thinking_level").unwrap_or("").to_lowercase();
     if level.is_empty() {
@@ -314,11 +360,19 @@ fn apply_thinking(model: &str, kw: &Kwargs, payload: &mut Map<String, Value>) ->
     }
     let n = model_name(model);
     if level == "none" || level == "off" {
-        // These models think by default, so "none" must say so: otherwise a
-        // small `max_tokens` (a 64-token title) is all spent thinking and the
-        // reply comes back empty.
-        if n.starts_with("claude-sonnet-5") || n.starts_with("claude-haiku-5") {
-            payload.insert("thinking".into(), json!({"type": "disabled"}));
+        // Models that think by default must be told, or a small `max_tokens`
+        // (a 64-token title) is all spent thinking and the reply comes back empty.
+        match thinking_off(model) {
+            ThinkingOff::Omit => {}
+            ThinkingOff::Disabled => {
+                payload.insert("thinking".into(), json!({"type": "disabled"}));
+            }
+            ThinkingOff::BetweenTools => {
+                payload.insert("thinking".into(), json!({"type": "between_tools"}));
+            }
+            ThinkingOff::LowEffort => {
+                payload.insert("output_config".into(), json!({"effort": "low"}));
+            }
         }
         return false;
     }
@@ -771,7 +825,7 @@ mod tests {
     #[test]
     fn thinking_none_disables_thinking_on_models_that_think_by_default() {
         let kw: Kwargs = [("thinking_level".to_string(), json!("none"))].into_iter().collect();
-        for model in ["claude-haiku-5-5", "claude-sonnet-5", "anthropic.claude-haiku-5-5"] {
+        for model in ["claude-haiku-5-5", "claude-sonnet-5", "claude-sonnet-5-20260101", "anthropic.claude-haiku-5-5", "claude-opus-5", "us.anthropic.claude-opus-5-v1:0"] {
             let mut p = Map::new();
             assert!(!apply_thinking(model, &kw, &mut p));
             assert_eq!(p.get("thinking"), Some(&json!({"type": "disabled"})), "{model}");
@@ -779,6 +833,38 @@ mod tests {
         let mut p = Map::new();
         apply_thinking("claude-haiku-4-5", &kw, &mut p);
         assert_eq!(p.get("thinking"), None);
+    }
+
+    /// Sonnet 5.5 rejects `disabled` with a 400; its off switch is
+    /// `between_tools`, which takes no other field.
+    #[test]
+    fn thinking_none_on_sonnet_5_5_sends_between_tools() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("off"))].into_iter().collect();
+        for model in ["claude-sonnet-5-5", "claude-sonnet-5-5-20261101", "anthropic.claude-sonnet-5-5", "us.anthropic.claude-sonnet-5-5-v1:0", "claude-sonnet-5-5@20261101"] {
+            let mut p = Map::new();
+            assert!(!apply_thinking(model, &kw, &mut p));
+            assert_eq!(p.get("thinking"), Some(&json!({"type": "between_tools"})), "{model}");
+            assert_eq!(p.get("output_config"), None, "{model}");
+        }
+    }
+
+    /// Models that cannot turn thinking off get no `thinking` field, and low
+    /// effort so a small `max_tokens` is not all spent thinking.
+    #[test]
+    fn thinking_none_on_models_that_cannot_disable_asks_for_low_effort() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("none"))].into_iter().collect();
+        for model in ["claude-opus-5-5", "claude-fable-5-2", "claude-mythos-5", "claude-mythos-preview"] {
+            let mut p = Map::new();
+            assert!(!apply_thinking(model, &kw, &mut p));
+            assert_eq!(p.get("thinking"), None, "{model}");
+            assert_eq!(p.get("output_config"), Some(&json!({"effort": "low"})), "{model}");
+        }
+        // Models that think only when asked are left alone.
+        for model in ["claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5"] {
+            let mut p = Map::new();
+            apply_thinking(model, &kw, &mut p);
+            assert!(p.is_empty(), "{model}: {p:?}");
+        }
     }
 
     #[test]

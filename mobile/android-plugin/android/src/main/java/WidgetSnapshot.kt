@@ -6,7 +6,10 @@ package app.openagentd.shell
 
 import android.content.Context
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 
 internal data class WidgetSession(
@@ -16,6 +19,8 @@ internal data class WidgetSession(
     /** "needs_input", "running" or "idle". */
     val state: String,
     val lastMessageAt: Long?,
+    /** The folder's path on its server, on the last session only (Quick start's New session). */
+    val path: String? = null,
 )
 
 internal data class WidgetTask(
@@ -38,18 +43,69 @@ internal object WidgetStore {
     private const val PREFS = "openagentd_widgets"
     private const val KEY = "snapshot"
 
+    /** An empty string deletes it: the server the widgets showed is gone. */
     fun save(context: Context, json: String) {
         // commit, not apply: the providers read it right after this returns.
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).commit()
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (json.isEmpty()) edit.remove(KEY) else edit.putString(KEY, json)
+        edit.commit()
     }
 
+    private fun raw(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+
     fun load(context: Context): WidgetSnapshot? {
-        val json = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return null
+        val json = raw(context) ?: return null
         return try {
             parse(JSONObject(json))
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Move "as of" to now as the app leaves: it showed this until then, and
+     * the page's own push at that moment may not run. False with nothing stored.
+     */
+    fun restamp(context: Context, now: Long): Boolean {
+        val root = raw(context)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        save(context, root.put("updatedAt", format.format(Date(now))).toString())
+        return true
+    }
+
+    /**
+     * A push about `session` (`kind`: needs_you, done or failed) changes that
+     * row's state, and a row that needs you moves first. Only a session the
+     * widgets already show: a push from another computer must not add a row
+     * filed under this server's token. True when something changed.
+     */
+    fun mark(context: Context, session: String, kind: String): Boolean {
+        val state = when (kind) {
+            "needs_you" -> "needs_input"
+            "done", "failed" -> "idle"
+            else -> return false
+        }
+        val root = raw(context)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
+        var changed = false
+        fun mark(row: JSONObject?): Boolean {
+            if (row == null || row.optString("id") != session) return false
+            if (row.optString("state") != state) changed = true
+            row.put("state", state)
+            return true
+        }
+        mark(root.optJSONObject("lastSession"))
+        val inbox = root.optJSONArray("inbox")
+        if (inbox != null) {
+            val rows = (0 until inbox.length()).mapNotNull { inbox.optJSONObject(it) }
+            val hit = rows.indexOfFirst { mark(it) }
+            if (hit >= 0 && state == "needs_input") {
+                val ordered = listOf(rows[hit]) + rows.filterIndexed { index, _ -> index != hit }
+                root.put("inbox", org.json.JSONArray(ordered))
+            }
+        }
+        if (changed) save(context, root.toString())
+        return changed
     }
 
     private fun parse(root: JSONObject): WidgetSnapshot {
@@ -71,6 +127,7 @@ internal object WidgetStore {
         workspace = item.optStringOrNull("workspace"),
         state = item.optString("state", "idle"),
         lastMessageAt = parseIsoMillis(item.optStringOrNull("lastMessageAt")),
+        path = item.optStringOrNull("path"),
     )
 
     private fun parseTask(item: JSONObject): WidgetTask? {

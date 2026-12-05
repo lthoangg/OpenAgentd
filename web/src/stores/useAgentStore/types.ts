@@ -11,13 +11,20 @@ import type { OrphanToolResult } from '@/utils/messages'
 import type { QuestionCard } from './question-state'
 import type { SessionRun } from './run-state'
 import type { StreamLink } from './link-state'
+import type { Revert } from './revert-state'
+import type { QueuedMessage } from './queued-message-state'
+import type { Failures } from './failure-state'
+import type { ModeSwitch } from './mode-switch-state'
+import type { SessionSettings } from './run-settings-state'
+import type { StreamReplay } from './replay-state'
+import type { StreamResync } from './resync-state'
 
 /**
  * The session states the backend sends as ``agent_status``, in the order of
  * ``appv3/crates/agent/data/session_states.json`` (held to it by
  * ``__tests__/api/session-states-contract.test.ts``).
  */
-export const SESSION_STATUSES = ['idle', 'working', 'waiting_input', 'waiting_lead', 'error', 'offline'] as const
+export const SESSION_STATUSES = ['idle', 'working', 'waiting_input', 'error', 'offline'] as const
 export type SessionStatus = (typeof SESSION_STATUSES)[number]
 
 export interface AgentError {
@@ -41,7 +48,7 @@ export interface PendingMessage {
   sentFromWorkspace?: string
   /** The sending session and its workspace path (``extra.sent_from``), so the queue can open it. */
   sentFromSession?: { sessionId: string; workspace: string }
-  /** Waits for the running turn to end instead of being read before the next step (``extra.hold_until_turn_end``). */
+  /** Waits for the running turn to end instead of being read before the next step (the row's ``queued_held`` kind). */
   heldUntilTurnEnd?: boolean
   /** Files @-mentioned in it (``extra.mentions``), so a called-off message comes back with them attached. */
   mentions?: string[]
@@ -55,7 +62,8 @@ export type CacheInvalidation =
   | { kind: 'todos'; sessionId: string }
   /** The session plan may have changed (``plan`` tool, closed plan review). */
   | { kind: 'plan'; sessionId: string }
-  | { kind: 'subagents'; sessionId: string }
+  /** The session handed work to another agent (``team`` tool): its roster, waiting list, and the session list changed. */
+  | { kind: 'team'; sessionId: string }
   /**
    * A turn started or finished for ``sessionId``. Patches that row's
    * ``running`` flag in place instead of refetching the whole (infinite,
@@ -96,36 +104,18 @@ export interface AgentStream {
    * ``waiting_input`` mirrors the backend's ``waiting_input`` member state: the
    * agent is suspended on an ``ask_user`` call. It is *live* (the turn
    * has not ended) but not *working* (no tokens are coming), so spinners should
-   * treat it as busy while progress indicators should not. ``waiting_lead``
-   * is a member whose turn ended on a question to its lead: not working.
+   * treat it as busy while progress indicators should not.
    */
   status: SessionStatus
   usage: AgentUsage
-  _turnStartedAt?: number | null
-  /**
-   * `currentBlocks.length` at the moment the turn was restarted with no new
-   * user message — an answered `ask_user`, or `/continue` — or `null` when no
-   * restart is outstanding.
-   *
-   * An interactive send shows "about to respond" dots because its optimistic user
-   * block is the only thing in `currentBlocks`. A restart adds no block and
-   * `currentBlocks` still holds the turn it is resuming, so neither dots
-   * condition fires and the UI looks frozen until the first token.
-   *
-   * Stored as a mark rather than a boolean so that "still waiting" is
-   * *derived* — see {@link isAwaitingRestartOutput}. Any content arriving moves
-   * `currentBlocks.length` off the mark and the condition goes false on its
-   * own, so there is no clear-the-flag path to forget on the half-dozen ways a
-   * restarted turn can end (first token, buffered delta, status change, `done`,
-   * or a reconcile that is the only surviving signal after a daemon restart).
-   */
-  _restartedAtBlockCount?: number | null
   model: string | null
   lastError: string | null
-  revertedCount?: number
-  revertedMessages?: Array<{ role: string; content: string; attachments?: MessageAttachment[] }>
-  _revertedSuffix?: ContentBlock[]
   /**
+   * Reconcile bookkeeping, not revert state: ``appendLocalBlocks`` tags every
+   * locally produced block (a compaction divider, an error) whether or not
+   * anything is undone, and ``reconcileTurnTail`` reads it. Undo and redo only
+   * clear it, since their cut makes the tags stale.
+   *
    * Ids of blocks committed from the live stream that the server has not yet
    * confirmed. ``reconcileTurnTail`` drops exactly these and re-appends the
    * canonical rows from the delta, so the splice needs no index or timestamp
@@ -143,20 +133,6 @@ export interface AgentStream {
    * prepended pages, ``reconcileTurnTail`` for already-confirmed cards.
    */
   _orphanToolResults?: Record<string, OrphanToolResult>
-  /**
-   * Per-kind "the next streamed chunk may be a full replay snapshot" flag.
-   *
-   * ``memory_stream_store.attach`` replays the whole accumulated turn text as
-   * a single ``thinking`` / ``message`` event (at most one of each per agent)
-   * before forwarding live events. Only for that first chunk may the reducer
-   * treat a prefix match as a replay to be *replaced*; for every later chunk a
-   * prefix match is just a genuine delta that happens to repeat what came
-   * before (``"-"`` then ``"-"``), and replacing it would drop real tokens.
-   *
-   * Set on every ``connectStream`` (each attach means a fresh replay), then
-   * cleared per kind as soon as that kind's first chunk lands.
-   */
-  _replayPending?: { message: boolean; thinking: boolean }
 }
 
 export interface AgentStoreState {
@@ -178,6 +154,11 @@ export interface AgentStoreState {
    * authorised under.
    */
   sessionPendingInteractionMode: SessionInteractionMode | null
+  /**
+   * A mode switch in flight (``mode-switch-state.ts``). Read it with
+   * ``isModeSwitching``; change it only with ``applyModeSwitch``.
+   */
+  modeSwitch: ModeSwitch
   sessionModel: string | null
   sessionThinkingLevel: string | null
   /**
@@ -186,9 +167,12 @@ export interface AgentStoreState {
    * draft holds it locally and sends it with the first message.
    */
   sessionCredentialId: string | null
-  /** True while model/thinking settings are local overrides not yet confirmed by the server. */
-  _sessionSettingsDirty: boolean
-  _sessionSettingsVersion: number
+  /**
+   * Whether the model, thinking level and credential above are saved
+   * (``run-settings-state.ts``). Read it with ``isSettingsConfirmed``;
+   * change it only with ``applySettings``.
+   */
+  runSettingsState: SessionSettings
   sessionFastMode: boolean
   /**
    * Whether a turn is live in this session (``run-state.ts``). Read it with
@@ -215,10 +199,31 @@ export interface AgentStoreState {
    * change it only with ``applyLink``.
    */
   streamLink: StreamLink
-  error: AgentError | string | null
+  /**
+   * The reload-and-reattach in flight, and the question-card grace timer
+   * (``resync-state.ts``). Change it only with ``applyResync``.
+   */
+  streamResync: StreamResync
+  /**
+   * What the live feed does after it attaches: the window for a replayed
+   * injection and the first text chunk of each kind (``replay-state.ts``).
+   * Change it only with ``applyReplay``.
+   */
+  streamReplay: StreamReplay
+  /**
+   * What went wrong, one slot per lifecycle (``failure-state.ts``). Read a
+   * slot with ``failureOf``; change it only with ``applyFailure``.
+   */
+  failureSlots: Failures
   setupRequired: SetupRequiredNotice | null
   pendingDraft: { content: string; attachments?: MessageAttachment[] } | null
   _pendingMessages: PendingMessage[]
+  /**
+   * Queued messages with a cancel out, by id (``queued-message-state.ts``);
+   * no entry means the message is just queued. Read it with ``isCancelling``;
+   * change it only with ``applyQueuedMessage``.
+   */
+  queuedCancels: Record<string, QueuedMessage>
   _sessionGeneration: number
   hasMore: boolean
   nextCursor: string | null
@@ -229,9 +234,12 @@ export interface AgentStoreState {
    * never set it.
    */
   isLoadingHistory: boolean
-  _leadRevertTime: number | null
-  /** The staged undo moved messages only; Redo leaves files alone too. */
-  revertKeepsFiles: boolean
+  /**
+   * Whether messages are undone, and whether an undo or redo is out
+   * (``revert-state.ts``). Read it with ``revertBoundaryTime``,
+   * ``revertKeepsFiles`` and ``isRevertBusy``; change it only with ``applyRevert``.
+   */
+  revertState: Revert
   /**
    * ISO ``created_at`` of the newest message the server has confirmed across the
    * lead and every member session. Cursor for ``reconcileTurnTail``; ``null``
@@ -316,6 +324,8 @@ export interface AgentStoreActions {
    * blocks it already holds are dropped.
    */
   connectStream: (options?: { holdUntil?: Promise<unknown> }) => AbortController
+  /** Close the live connection: abort it and close the link. The only way a view drops it. */
+  disconnect: () => void
   /**
    * Whether the attached live feed delivered a frame at or after ``since``
    * (a ``Date.now()`` time): it is proven live since then, so attaching
@@ -414,13 +424,6 @@ export interface AgentStoreActions {
   _handleSSEEvent: (type: string, data: unknown) => void
   _drainCacheInvalidations: () => CacheInvalidation[]
   _abortController: AbortController | null
-  /**
-   * True from a stream attach until its first content frame (text, thinking,
-   * a tool event or ``done``): the window in which the server replays the
-   * running turn, starting with ``queued_turn_start`` for a message it
-   * injected. Unset outside a stream.
-   */
-  _attachReplay?: boolean
   _reconnectTimer: ReturnType<typeof setTimeout> | null
 }
 

@@ -22,6 +22,8 @@ import {
   extractToolPaths,
 } from './helpers'
 import { endAttachReplay } from './sse-turn'
+import { applyReplay, mayReplayText } from './replay-state'
+import { applyRun, runSince } from './run-state'
 import type { CacheInvalidation, AgentStore, StoreGet, StoreSet } from './types'
 import { canonicalToolName } from '@/utils/tool-names'
 import type { ContentBlock } from '@/api/types'
@@ -37,10 +39,9 @@ export function isBufferedSSEDelta(type: string): type is BufferedSSEDelta['type
   return type === 'message' || type === 'thinking' || type === 'tool_output_delta'
 }
 
-function markTurnStarted(draft: AgentStore, agent: string, startedAt = Date.now()) {
-  ensureAgent(draft, agent)
-  const stream = draft.agentStreams[agent]
-  if (stream._turnStartedAt === undefined || stream._turnStartedAt === null) stream._turnStartedAt = startedAt
+/** The first frame of a live turn that has no start yet marks it (``mark_turn``); a run that is not live has no turn to mark. */
+function markTurnStarted(draft: AgentStore) {
+  if (runSince(draft.sessionRun) === null) applyRun(draft, { type: 'mark_turn', at: Date.now() })
 }
 
 /** The ``model`` / ``thinking_level`` a live event names, as a block's ``extra``. */
@@ -59,17 +60,14 @@ function appendStreamingText(
   const name = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'openagentd'
   ensureAgent(draft, name)
   const stream = draft.agentStreams[name]
-  if (stream._turnStartedAt === undefined || stream._turnStartedAt === null) stream._turnStartedAt = Date.now()
+  markTurnStarted(draft)
   // Only the first chunk of each kind after an attach can be a replay
-  // snapshot; consume the flag so later deltas concatenate unconditionally
-  // (see `_replayPending` in types.ts and `isReplaySnapshot` in blocks.ts).
-  //
-  // Absent flag (a stream built outside `createDefaultAgentStream`, e.g. by a
-  // test fixture) defaults to *not* deduping: the worst case is then visibly
-  // doubled text that a reload clears, rather than silently swallowed tokens.
-  if (!stream._replayPending) stream._replayPending = { message: false, thinking: false }
-  const replayPossible = stream._replayPending[kind]
-  if (replayPossible) stream._replayPending[kind] = false
+  // snapshot; spending it makes later deltas concatenate unconditionally
+  // (see ``replay-state.ts`` and `isReplaySnapshot` in blocks.ts). With no
+  // attach there is no replay: the worst case is then visibly doubled text
+  // that a reload clears, rather than silently swallowed tokens.
+  const replayPossible = mayReplayText(draft.streamReplay, name, kind)
+  if (replayPossible) applyReplay(draft, { type: 'text_chunk', agent: name, text: kind })
   const blockType = kind === 'thinking' ? 'thinking' : 'text'
   appendStreamedInto(stream.currentBlocks, blockType, text, replayPossible)
   const last = stream.currentBlocks[stream.currentBlocks.length - 1]
@@ -144,7 +142,8 @@ export function onToolCall(set: StoreSet, d: Record<string, unknown>) {
   set((draft) => {
     endAttachReplay(draft)
     const agent = (d.agent as string) || draft.leadName || Object.keys(draft.agentStreams)[0] || 'openagentd'
-    markTurnStarted(draft, agent)
+    ensureAgent(draft, agent)
+    markTurnStarted(draft)
     // Replay after a mid-turn reconcile: the card already lives in the
     // confirmed rows — recreating it live would render a duplicate.
     if (findConfirmedTool(draft, agent, d.tool_call_id as string | undefined)) return
@@ -169,7 +168,8 @@ export function onToolStart(set: StoreSet, d: Record<string, unknown>) {
   set((draft) => {
     endAttachReplay(draft)
     const agent = (d.agent as string) || draft.leadName || Object.keys(draft.agentStreams)[0] || 'openagentd'
-    markTurnStarted(draft, agent)
+    ensureAgent(draft, agent)
+    markTurnStarted(draft)
     const toolCallId = d.tool_call_id as string | undefined
     // Mirrors addTool's own match condition.
     const hasLive = readBlocks(draft.agentStreams[agent].currentBlocks).some(
@@ -303,9 +303,9 @@ function queueToolEndInvalidations(
     // Starting a new plan drops the finished tasks from the board.
     if (sid && typeof result === 'string' && result.startsWith('Started a new plan')) events.push({ kind: 'todos', sessionId: sid })
   }
-  if (tool === 'team' || tool.startsWith('team_')) {
+  if (tool === 'team') {
     const sid = get().sessionId
-    if (sid) events.push({ kind: 'subagents', sessionId: sid })
+    if (sid) events.push({ kind: 'team', sessionId: sid })
   }
   if (events.length > 0) {
     set((draft) => { draft.cacheInvalidations.push(...events) })

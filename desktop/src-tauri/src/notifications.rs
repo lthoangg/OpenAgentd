@@ -301,7 +301,7 @@ fn wait_on_thread<F: std::future::Future>(wait: Duration, work: F) -> Option<F::
 /// router fails, bring the asking window (or any) forward.
 fn open_from_notification(app: &AppHandle, sender: &str, server: ServerId, session_id: Option<&str>) {
     if let Some(session_id) = session_id {
-        let opened = crate::island::open_session(app, server, session_id, crate::island::OpenIn::Existing, false);
+        let opened = crate::island::router::open_session(app, server, session_id, crate::island::router::OpenIn::Existing, false);
         match tauri::async_runtime::block_on(opened) {
             Ok(()) => return,
             Err(error) => log::warn!("desktop_notification_open_failed error={error:#}"),
@@ -346,7 +346,7 @@ pub fn show_desktop_notification(
     }
     // The desktop pet is on screen and shows this kind in its bubble
     // instead (its own feed gets the same event; each shows once).
-    let bubble = crate::pet::bubble_from_request(
+    let bubble = crate::pet::bubbles::bubble_from_request(
         &payload.kind,
         payload.notification_id.as_deref(),
         payload.session_id.as_deref(),
@@ -369,7 +369,7 @@ pub fn show_desktop_notification(
     let server = crate::servers::window_server(&sender, &crate::servers::external_map(&app));
     // The OS notification alone says which computer: the pet's bubble and
     // the island keep the title as the server sent it.
-    let summary = crate::servers::notification_title(&app, &server, &crate::pet::display_title(&payload.kind, &payload.title));
+    let summary = crate::servers::notification_title(&app, &server, &crate::pet::bubbles::display_title(&payload.kind, &payload.title));
     std::thread::spawn(move || {
         #[cfg(target_os = "macos")]
         ensure_notification_application(&app);

@@ -59,8 +59,7 @@ mock.module('@/components/settings/pages/settings.general', () => ({
   GeneralSettingsPage: () => <div>general<span>Text size</span><button role="radio" aria-checked="false">Compact</button></div>,
 }))
 mock.module('@/components/settings/pages/settings.switch_computer', () => ({ SwitchComputerSettingsPage: () => <div>connection</div> }))
-mock.module('@/components/settings/pages/settings.agents', () => ({ AgentsListPage: () => <div>agents</div> }))
-mock.module('@/components/settings/pages/settings.agents.$name', () => ({ AgentEditorPage: () => <div>agent-edit</div> }))
+mock.module('@/components/settings/pages/settings.agents', () => ({ AgentEditorPage: () => <div>agents</div> }))
 mock.module('@/components/settings/pages/settings.skills', () => ({ SkillsListPage: () => <div>skills</div> }))
 mock.module('@/components/settings/pages/settings.skills.new', () => ({ NewSkillPage: () => <div>new-skill</div> }))
 mock.module('@/components/settings/pages/settings.skills.$name', () => ({ SkillEditorPage: () => <div>skill-edit</div> }))

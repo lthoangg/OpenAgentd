@@ -1,9 +1,9 @@
-// size-ceiling: 1016 — split writes from the reads that build the model's window
 //! `session_messages` queries. Ordering is always `(seq, id)`.
 
 use crate::codec::{db_id, json_col, json_db, new_id, now_db, parse_dt, py_isoformat};
 use crate::models::{kind, ChatSession, SessionMessage, ToolPairRow, SEQ_STEP};
 use crate::pool::DbPool;
+use crate::queries::queued::{enqueue, may_cancel, promote, revert_tail, QueuedEvent, QUEUED_KINDS_SQL};
 use crate::queries::sessions::{bump_history_revision, get_session};
 use anyhow::Result;
 use serde_json::{Map, Value};
@@ -288,7 +288,7 @@ impl LlmWindow {
     fn sql(&self, columns: &str, extra_filter: &str) -> String {
         let mut sql = format!("SELECT {columns} FROM session_messages WHERE session_id = ? AND kind != 'reverted'");
         if self.exclude_queued {
-            sql.push_str(" AND kind != 'queued'");
+            sql.push_str(&format!(" AND kind NOT IN {QUEUED_KINDS_SQL}"));
         }
         if self.summary.is_some() {
             sql.push_str(" AND (pinned = 1 OR (seq, id) >= (?, ?)) AND (kind != 'summary' OR id = ?)");
@@ -335,10 +335,10 @@ fn usage_totals_sql(marks: &str) -> String {
 
 /// Probed before every model call; answered from an index, not by scanning
 /// the session.
-const HAS_QUEUED_SQL: &str = "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued')";
+const HAS_QUEUED_SQL: &str = "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('queued', 'queued_held'))";
 
 /// Queued rows in transcript order (listing and promotion).
-const QUEUED_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND kind = 'queued' ORDER BY seq ASC, id ASC";
+const QUEUED_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND kind IN ('queued', 'queued_held') ORDER BY seq ASC, id ASC";
 
 /// Newest-first page, returned chronological. `(rows, has_more, boundary)`.
 pub async fn history_page(pool: &DbPool, session_id: &str, before: Option<(i64, Option<String>)>) -> Result<(Vec<SessionMessage>, bool, Option<SessionMessage>)> {
@@ -560,16 +560,7 @@ pub async fn cleanup_reverted_tail(pool: &DbPool, session_id: &str) -> Result<u6
     let Some(session) = get_session(pool, &sid).await? else { return Ok(0) };
     let Some(boundary) = revert_boundary(pool, &session).await? else { return Ok(0) };
     let mut tx = pool.begin().await?;
-    let cleaned = sqlx::query(
-        "UPDATE session_messages SET kind = 'reverted' WHERE session_id = ? \
-         AND (seq, id) >= (?, ?) AND kind != 'queued'",
-    )
-    .bind(&sid)
-    .bind(boundary.seq)
-    .bind(&boundary.id)
-    .execute(&mut *tx)
-    .await?
-    .rows_affected();
+    let cleaned = revert_tail(&mut tx, &sid, boundary.seq, &boundary.id).await?;
     sqlx::query("UPDATE chat_sessions SET revert = 'null', updated_at = ? WHERE id = ?").bind(now_db()).bind(&sid).execute(&mut *tx).await?;
     tx.commit().await?;
     if cleaned > 0 {
@@ -635,10 +626,20 @@ pub async fn exclude_messages_before_summary(pool: &DbPool, session_id: &str, su
 
 /// Save a user message in the queue.
 pub async fn save_queued_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>) -> Result<SessionMessage> {
+    enqueue_user_message(pool, session_id, content, extra, false).await
+}
+
+/// [`save_queued_user_message`] for a message that waits for the running
+/// turn to end: the mid-turn read skips it; turn-end activation and Stop
+/// release it.
+pub async fn save_held_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>) -> Result<SessionMessage> {
+    enqueue_user_message(pool, session_id, content, extra, true).await
+}
+
+async fn enqueue_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>, held: bool) -> Result<SessionMessage> {
     let mut e = extra.unwrap_or_default();
-    e.insert("queue_status".into(), Value::String("queued".into()));
     e.insert("queued_at".into(), Value::String(py_isoformat(&chrono::Utc::now())));
-    save_message(pool, session_id, NewMessage { kind: Some(kind::QUEUED.into()), extra: Some(e), ..NewMessage::user(content) }).await
+    save_message(pool, session_id, NewMessage { kind: Some(enqueue(held).into()), extra: Some(e), ..NewMessage::user(content) }).await
 }
 
 /// True when the session has any queued user rows awaiting promotion.
@@ -646,15 +647,9 @@ pub async fn has_queued_user_messages(pool: &DbPool, session_id: &str) -> Result
     Ok(sqlx::query_scalar(HAS_QUEUED_SQL).bind(db_id(session_id)).fetch_one(pool).await?)
 }
 
-/// `extra` key on a queued row that waits for the running turn to end: the
-/// mid-turn injection skips it, turn-end activation and stop release it.
-pub const HOLD_UNTIL_TURN_END: &str = "hold_until_turn_end";
-
-const HAS_QUEUED_STEERS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued' \
-     AND COALESCE(json_extract(extra, '$.hold_until_turn_end'), 0) NOT IN (1, 'true'))";
-const QUEUED_STEER_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued' \
-     AND COALESCE(json_extract(extra, '$.hold_until_turn_end'), 0) NOT IN (1, 'true') ORDER BY seq ASC, id ASC";
-const QUEUED_ALL_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued' ORDER BY seq ASC, id ASC";
+const HAS_QUEUED_STEERS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued')";
+const QUEUED_STEER_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued' ORDER BY seq ASC, id ASC";
+const QUEUED_ALL_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('queued', 'queued_held') ORDER BY seq ASC, id ASC";
 
 /// Whether the session has a queued row a running turn may read before its
 /// next step (every queued row except those held until the turn ends).
@@ -703,22 +698,15 @@ pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, 
             Some(Value::Object(m)) => m,
             _ => Map::new(),
         };
-        extra.remove("queue_status");
         extra.remove("queued_at");
-        extra.remove(HOLD_UNTIL_TURN_END);
         if let Some(s) = snapshot {
             extra.insert("snapshot".into(), Value::String(s.into()));
         }
         let extra_v = if extra.is_empty() { None } else { Some(Value::Object(extra)) };
         // A row cancelled since the read above updates nothing and is skipped.
-        let Some(promoted) = sqlx::query_as::<_, SessionMessage>("UPDATE session_messages SET kind = 'chat', seq = ?, created_at = ?, extra = ? WHERE id = ? RETURNING *")
-            .bind(next_seq)
-            .bind(crate::codec::dt_db(&(released + chrono::Duration::microseconds(moved))))
-            .bind(json_db(extra_v.as_ref()))
-            .bind(&row.id)
-            .fetch_optional(&mut *tx)
-            .await?
-        else {
+        let event = if include_held { QueuedEvent::Release } else { QueuedEvent::Steer };
+        let created = crate::codec::dt_db(&(released + chrono::Duration::microseconds(moved)));
+        let Some(promoted) = promote(&mut tx, row, event, next_seq, &created, extra_v.as_ref()).await? else {
             continue;
         };
         next_seq += SEQ_STEP;
@@ -757,7 +745,7 @@ pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, 
 pub async fn cancel_queued_user_message(pool: &DbPool, session_id: &str, message_id: &str) -> Result<bool> {
     let sid = db_id(session_id);
     let Some(row) = get_message(pool, message_id).await? else { return Ok(false) };
-    if row.session_id != sid || row.kind != kind::QUEUED {
+    if row.session_id != sid || !may_cancel(&row) {
         return Ok(false);
     }
     if let Some(Value::Array(atts)) = row.extra_json().and_then(|e| e.get("attachments").cloned()) {
@@ -855,41 +843,7 @@ pub async fn turn_prompt_authors(pool: &DbPool, session_id: &str, after_seq: i64
     Ok(TurnPromptAuthors { user: rows.iter().any(SessionMessage::is_from_user), workspace_agent: rows.iter().any(sent) })
 }
 
-/// Whether the newest row by `(seq, id)` ends a turn: a chat reply from the
-/// assistant with no tool calls that was not interrupted. Any other last row
-/// (a prompt, a tool result, a pending call, a note) does not.
-pub async fn transcript_ends_with_answer(pool: &DbPool, session_id: &str) -> Result<bool> {
-    let last = sqlx::query_as::<_, SessionMessage>("SELECT * FROM session_messages WHERE session_id = ? ORDER BY seq DESC, id DESC LIMIT 1")
-        .bind(db_id(session_id))
-        .fetch_optional(pool)
-        .await?;
-    let Some(m) = last else { return Ok(false) };
-    let no_calls = match m.tool_calls_json() {
-        None | Some(Value::Null) => true,
-        Some(Value::Array(a)) => a.is_empty(),
-        Some(_) => false,
-    };
-    let interrupted = m.extra_json().and_then(|e| e.get("interrupted").and_then(Value::as_bool)).unwrap_or(false);
-    Ok(m.role == "assistant" && m.kind == kind::CHAT && no_calls && !interrupted)
-}
-
 // ── Workspace messages (`extra.sent_from`) ───────────────────────────────────
-
-/// Requests from another workspace that asked for a reply and have not had
-/// their final answer yet, in transcript order. Queued, reverted and
-/// summary rows are not pending.
-pub async fn pending_reply_requests(pool: &DbPool, session_id: &str) -> Result<Vec<SessionMessage>> {
-    Ok(sqlx::query_as::<_, SessionMessage>(
-        "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'chat' \
-         AND extra LIKE '%\"sent_from\"%' \
-         AND json_extract(extra, '$.sent_from.reply') = 1 \
-         AND json_extract(extra, '$.sent_from.replied_at') IS NULL \
-         ORDER BY seq ASC, id ASC",
-    )
-    .bind(db_id(session_id))
-    .fetch_all(pool)
-    .await?)
-}
 
 /// Only `extra` of rows that may carry a snapshot, in transcript order.
 pub(crate) const SNAPSHOT_MARKS_SQL: &str = "SELECT extra FROM session_messages WHERE session_id = ? AND extra LIKE '%\"snapshot\"%' ORDER BY seq ASC, id ASC";
@@ -902,36 +856,46 @@ pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<St
     Ok(rows.into_iter().filter_map(|(extra,)| crate::codec::json_col(extra.as_deref())?.get("snapshot")?.as_str().filter(|s| !s.is_empty()).map(str::to_string)).collect())
 }
 
-/// Reads `ix_session_messages_reply_requests` (only rows that asked for a
-/// reply); without it the server walked every message on each start.
-pub(crate) const REPLY_REQUESTS_IN_FLIGHT_SQL: &str = "SELECT session_id, json_extract(extra, '$.sent_from.session_id') FROM session_messages \
-     WHERE json_extract(extra, '$.sent_from.reply') = 1 \
-     AND role = 'user' AND kind IN ('chat', 'queued') \
-     AND json_extract(extra, '$.sent_from.replied_at') IS NULL \
-     AND json_extract(extra, '$.sent_from.error_notified_at') IS NULL \
-     ORDER BY session_id ASC, seq ASC, id ASC";
-
-/// Every request for a reply that has had neither its answer nor a failure
-/// notice, as `(target session, sender session)`, the target as an API id.
-/// What a server that just started is still owed; a request still queued
-/// counts, since it runs once the target is free.
-pub async fn reply_requests_in_flight(pool: &DbPool) -> Result<Vec<(String, String)>> {
-    let rows: Vec<(String, Option<String>)> = sqlx::query_as(REPLY_REQUESTS_IN_FLIGHT_SQL).fetch_all(pool).await?;
-    Ok(rows.into_iter().filter_map(|(target, source)| Some((crate::codec::api_uuid(&target), source?))).collect())
-}
-
 /// `extra.sent_from` of the newest user row that came from another
 /// workspace (for hop counting), queued rows included.
 pub async fn latest_sent_from(pool: &DbPool, session_id: &str) -> Result<Option<Value>> {
     let row: Option<(Option<String>,)> = sqlx::query_as(
         "SELECT json_extract(extra, '$.sent_from') FROM session_messages WHERE session_id = ? AND role = 'user' \
-         AND kind IN ('chat', 'queued') AND extra LIKE '%\"sent_from\"%' \
+         AND kind IN ('chat', 'queued', 'queued_held') AND extra LIKE '%\"sent_from\"%' \
          AND json_extract(extra, '$.sent_from') IS NOT NULL ORDER BY seq DESC, id DESC LIMIT 1",
     )
     .bind(db_id(session_id))
     .fetch_optional(pool)
     .await?;
     Ok(row.and_then(|r| r.0).and_then(|s| serde_json::from_str(&s).ok()))
+}
+
+/// The text of the newest message `sender` (an API id) sent `session_id`,
+/// queued ones included: what it asked the session last.
+pub async fn latest_request_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<Option<String>> {
+    let row: Option<(Option<String>,)> = sqlx::query_as(
+        "SELECT content FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('chat', 'queued', 'queued_held') \
+         AND json_extract(extra, '$.sent_from.session_id') = ? ORDER BY seq DESC, id DESC LIMIT 1",
+    )
+    .bind(db_id(session_id))
+    .bind(sender)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.and_then(|r| r.0))
+}
+
+/// Whether `session_id` holds a queued message that `sender` (an API id)
+/// sent it: work for that sender a later turn of the session runs.
+pub async fn has_queued_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<bool> {
+    let found: Option<i64> = sqlx::query_scalar(
+        "SELECT 1 FROM session_messages WHERE session_id = ? AND kind IN ('queued', 'queued_held') AND role = 'user' \
+         AND json_extract(extra, '$.sent_from.session_id') = ? LIMIT 1",
+    )
+    .bind(db_id(session_id))
+    .bind(sender)
+    .fetch_optional(pool)
+    .await?;
+    Ok(found.is_some())
 }
 
 /// First `role='tool'` row for *tool_call_id* in a session (bound MCP app lookup).

@@ -62,7 +62,8 @@ export const queryKeys = {
     // endpoint, or the ``workspace_files`` invalidation will only reach one of
     // them and the expensive directory walk will run twice.
     files: (sessionId: string) => ['session', 'files', sessionId] as const,
-    subagents: (sessionId: string) => ['session', 'subagents', sessionId] as const,
+    /** The sessions it handed work to (`listTeam`). */
+    team: (sessionId: string) => ['session', 'team', sessionId] as const,
     /** What a finished turn still waits for; `waitingAll` is the prefix of every session's. */
     waiting: (sessionId: string) => ['session', 'waiting', sessionId] as const,
     waitingAll: () => ['session', 'waiting'] as const,
@@ -94,7 +95,6 @@ export const queryKeys = {
   },
   agentFiles: {
     all: () => ['agentFiles'] as const,
-    list: () => ['agentFiles', 'list'] as const,
     detail: (name: string) => ['agentFiles', 'detail', name] as const,
     registry: () => ['agentFiles', 'registry'] as const,
   },
@@ -156,7 +156,6 @@ export const queryKeys = {
     sandbox: () => ['settings', 'denied-paths'] as const,
     summarization: () => ['settings', 'summarization'] as const,
     titleGeneration: () => ['settings', 'titleGeneration'] as const,
-    workspaceMessages: () => ['settings', 'workspaceMessages'] as const,
     goals: () => ['settings', 'goals'] as const,
     telemetry: () => ['settings', 'telemetry'] as const,
     multimodal: () => ['settings', 'multimodal'] as const,

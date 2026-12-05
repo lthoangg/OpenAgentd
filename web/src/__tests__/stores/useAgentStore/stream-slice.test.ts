@@ -6,8 +6,9 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, mockSessionHistory, makeStream, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
+import { runOf, isRunLive, isLeadWorking, stopPhase } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(resetAsyncStore)
 
@@ -38,6 +39,65 @@ describe("stopAgent", () => {
     await useAgentStore.getState().stopAgent({ keepGoal: true })
 
     expect(mockPostAgentChat.mock.calls[0]).toEqual([null, "session-a", true, "/repo/a", undefined, undefined, undefined, false, undefined, undefined, true])
+  })
+
+  it("moves Stop to interrupting while the interrupt is in flight, and a second click sends nothing", async () => {
+    let land!: () => void
+    mockPostAgentChat.mockImplementationOnce(() => new Promise((resolve) => { land = () => resolve({ status: "ok", session_id: "session-a" }) }))
+    useAgentStore.setState({ sessionId: "session-a", sessionRun: runOf(true), _workspace: "/repo/a" })
+
+    const first = useAgentStore.getState().stopAgent()
+    expect(stopPhase(useAgentStore.getState().sessionRun)).toBe("interrupting")
+    await useAgentStore.getState().stopAgent()
+    await useAgentStore.getState().stopAgent({ keepGoal: true })
+    expect(mockPostAgentChat).toHaveBeenCalledTimes(1)
+
+    land()
+    await first
+    expect(mockPostAgentChat).toHaveBeenCalledTimes(1)
+  })
+
+  it("opens Stop again when the reload says the turn still runs", async () => {
+    mockSessionHistory.mockImplementation(() => Promise.resolve({
+      lead: { id: "l", agent_name: "lead", title: null, created_at: null, updated_at: null, running: true, sub_sessions: [], messages: [] },
+      members: [], has_more: false, next_cursor: null,
+    }))
+    useAgentStore.setState({ sessionId: "session-a", sessionRun: runOf(true), _workspace: "/repo/a" })
+
+    await useAgentStore.getState().stopAgent()
+
+    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
+    expect(stopPhase(useAgentStore.getState().sessionRun)).toBe("none")
+  })
+
+  it("shows a failed Stop and allows another try", async () => {
+    mockPostAgentChat.mockImplementationOnce(() => Promise.reject(new Error("server unreachable")))
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    useAgentStore.setState({ sessionId: "session-a", sessionRun: runOf(true), _workspace: "/repo/a" })
+
+    await useAgentStore.getState().stopAgent()
+
+    expect(stopPhase(useAgentStore.getState().sessionRun)).toBe("failed")
+    expect(failureOf(useAgentStore.getState(), 'run')).toEqual({ title: "Couldn't stop", message: "server unreachable" })
+    expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
+    warn.mockRestore()
+
+    await useAgentStore.getState().stopAgent()
+    expect(mockPostAgentChat).toHaveBeenCalledTimes(2)
+    expect(stopPhase(useAgentStore.getState().sessionRun)).toBe("none")
+  })
+
+  it("fails Stop with a message when the session has no workspace", async () => {
+    useAgentStore.setState({ sessionId: "session-a", sessionRun: runOf(true), _workspace: null })
+    await useAgentStore.getState().stopAgent()
+    expect(mockPostAgentChat).not.toHaveBeenCalled()
+    expect(stopPhase(useAgentStore.getState().sessionRun)).toBe("failed")
+  })
+
+  it("sends nothing when no turn runs", async () => {
+    useAgentStore.setState({ sessionId: "session-a", sessionRun: runOf(false), _workspace: "/repo/a" })
+    await useAgentStore.getState().stopAgent()
+    expect(mockPostAgentChat).not.toHaveBeenCalled()
   })
 
   it("does not duplicate message A + the agent's turn when Stop is clicked mid-stream", async () => {
@@ -257,6 +317,24 @@ describe("connectStream", () => {
     expect(abortSpy).toHaveBeenCalledTimes(1)
   })
 
+  it("disconnect() closes the live connection: aborts it, closes the link, forgets the controller", () => {
+    useAgentStore.setState({ sessionId: "stream-sid" })
+    const abort = useAgentStore.getState().connectStream()
+    expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(true)
+
+    useAgentStore.getState().disconnect()
+
+    expect(abort.signal.aborted).toBe(true)
+    expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(false)
+    expect(useAgentStore.getState()._abortController).toBeNull()
+  })
+
+  it("disconnect() with nothing open changes nothing", () => {
+    useAgentStore.setState({ sessionId: "stream-sid", _abortController: null, streamLink: linkOf(false, 2) })
+    useAgentStore.getState().disconnect()
+    expect(useAgentStore.getState().streamLink).toEqual(linkOf(false, 2))
+  })
+
   it("passes an AbortSignal to agentStream", () => {
     useAgentStore.setState({ sessionId: "stream-sid" })
     useAgentStore.getState().connectStream()
@@ -270,7 +348,7 @@ describe("connectStream", () => {
     mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
     useAgentStore.getState().connectStream()
     callbacks.onError(new Error("SSE parser failed"))
-    expect(useAgentStore.getState().error).toBe("SSE parser failed")
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBe("SSE parser failed")
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(false)
   })
 
@@ -280,7 +358,7 @@ describe("connectStream", () => {
     mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
     useAgentStore.getState().connectStream()
     callbacks.onError(new TypeError("Load failed"))
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBeNull()
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(false)
     expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
   })
@@ -414,7 +492,7 @@ describe("connectStream", () => {
     mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
     useAgentStore.getState().connectStream()
     callbacks.onError(new Error("NetworkError when attempting to fetch resource"))
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBeNull()
     expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(true)
   })
 
@@ -424,8 +502,91 @@ describe("connectStream", () => {
     mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
     useAgentStore.getState().connectStream()
     callbacks.onEvent("error", { message: "Error in input stream" })
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'stream')).toBeNull()
     expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
+  })
+
+  // A failure the link cannot recover from ends the run with it: left live,
+  // Undo was refused and the spinner stayed for a turn nothing would finish,
+  // and the next send read the lead as working and queued behind it without
+  // opening a link.
+  describe("a fatal stream error", () => {
+    const connectAndFail = () => {
+      let callbacks!: { onError: (err: Error) => void }
+      mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
+      useAgentStore.getState().connectStream()
+      callbacks.onError(new Error("Unexpected server failure"))
+    }
+
+    it("ends the run in the same move that closes the link", () => {
+      useAgentStore.setState({ sessionId: "s1", leadName: "lead", sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) } })
+
+      connectAndFail()
+
+      const s = useAgentStore.getState()
+      expect(failureOf(s, 'stream')).toBe("Unexpected server failure")
+      expect(isLinkOpen(s.streamLink)).toBe(false)
+      expect(isRunLive(s.sessionRun)).toBe(false)
+      expect(isLeadWorking(s)).toBe(false)
+    })
+
+    it("lets the next send start a turn and open a link, not queue behind the dead one", async () => {
+      useAgentStore.setState({ sessionId: "s1", leadName: "lead", sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) } })
+      connectAndFail()
+      expect(mockTeamStream).toHaveBeenCalledTimes(1)
+
+      let resolvePost!: (v: object) => void
+      mockPostAgentChat.mockImplementationOnce(() => new Promise((res) => { resolvePost = res }))
+      const sending = useAgentStore.getState().sendMessage("try again", undefined, { workspace: "/repo/a" })
+      // A new turn shows its bubble before the POST answers; a steer would not.
+      expect(useAgentStore.getState().agentStreams.lead.currentBlocks.filter((b) => b.type === "user")).toHaveLength(1)
+      resolvePost({ status: "ok", session_id: "s1", message_id: "srv-1" })
+      await sending
+
+      const s = useAgentStore.getState()
+      expect(s._pendingMessages).toHaveLength(0)
+      expect(s.agentStreams.lead.currentBlocks.filter((b) => b.type === "user")).toHaveLength(1)
+      expect(mockTeamStream).toHaveBeenCalledTimes(2)
+      expect(isLinkOpen(s.streamLink)).toBe(true)
+    })
+  })
+
+  it("a steer sent while the link is closed opens one", async () => {
+    // The turn runs and the lead works, but the link dropped (a detach in the
+    // background): the queued message must not leave the session unwatched.
+    mockPostAgentChat.mockImplementationOnce(() =>
+      Promise.resolve({ status: "queued", session_id: "s1", message_id: "pm-1" }),
+    )
+    useAgentStore.setState({
+      sessionId: "s1",
+      leadName: "lead",
+      sessionRun: runOf(true),
+      streamLink: linkOf(false, 0),
+      agentStreams: { lead: makeStream({ status: "working" as const }) },
+    })
+
+    await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
+
+    expect(useAgentStore.getState()._pendingMessages.map((m) => m.id)).toEqual(["pm-1"])
+    expect(mockTeamStream).toHaveBeenCalledTimes(1)
+    expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(true)
+  })
+
+  it("a steer sent over an open link does not reattach", async () => {
+    mockPostAgentChat.mockImplementationOnce(() =>
+      Promise.resolve({ status: "queued", session_id: "s1", message_id: "pm-1" }),
+    )
+    useAgentStore.setState({
+      sessionId: "s1",
+      leadName: "lead",
+      sessionRun: runOf(true),
+      streamLink: linkOf(true, 0),
+      agentStreams: { lead: makeStream({ status: "working" as const }) },
+    })
+
+    await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
+
+    expect(mockTeamStream).not.toHaveBeenCalled()
   })
 
   it("onDone sets isConnected=false and patches the session running flag", () => {

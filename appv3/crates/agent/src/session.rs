@@ -2,14 +2,15 @@
 
 mod control;
 mod idle;
+mod origin;
 mod provider;
 mod questions;
 mod turn;
 
 use questions::Suspension;
 
-use self::control::{Control, ControlState, SessionStatus, Transition, TurnWork};
-use self::provider::TurnSettings;
+use self::control::{Control, ControlState, SessionStatus, Stop, Transition};
+pub use self::origin::{TurnOptions, TurnOrigin};
 use crate::agent::Agent;
 use crate::events::{self, Envelope};
 use crate::hooks::HookRef;
@@ -68,40 +69,6 @@ pub fn session_uploads_dir(session_id: &str, workspace: Option<&str>) -> PathBuf
     session_workspace_dir(session_id, workspace).join("uploads")
 }
 
-/// Options for one `_run_turn`.
-#[derive(Default, Clone)]
-pub struct TurnOptions {
-    /// This turn starts a new run (a message the user or a schedule sent, a
-    /// Continue, a `/compact`), so it picks up agent config edited since the
-    /// last one. Every other turn continues the current run (a queued steer
-    /// or member report, an answered question, idle compaction) and keeps the
-    /// agent it started with: switching the default model in Settings must
-    /// not switch a session that is still running.
-    pub starts_run: bool,
-    pub force_compaction: bool,
-    /// A background compaction started by the idle timer (see
-    /// [`crate::idle_compaction`]); it sends no desktop notification.
-    pub idle_compaction: bool,
-    pub question_resume: bool,
-    /// A scheduled task started this turn, so nobody is there to answer a
-    /// question or review a plan (see [`crate::agent::UNATTENDED_META`]).
-    pub unattended: bool,
-    /// `agentd run` sent this turn through a server (see [`crate::agent::ONE_SHOT_RUN_EXTRA`]).
-    pub one_shot_run: bool,
-    pub runtime_model: Option<String>,
-    pub runtime_thinking_level: Option<String>,
-    pub queued_activation_event: Option<Value>,
-    /// A restart is continuing the turn the last server process left
-    /// running (see [`crate::restart_resume`]).
-    pub restart_resume: bool,
-}
-
-impl TurnOptions {
-    fn work(&self) -> TurnWork {
-        TurnWork::from_compaction(self.force_compaction, self.idle_compaction)
-    }
-}
-
 /// `handle_user_message` arguments.
 #[derive(Default, Clone)]
 pub struct UserMessage {
@@ -147,22 +114,23 @@ pub struct AgentSession {
     pub provider_factory: ProviderFactory,
     pub parent_session_id: Option<String>,
     control: Mutex<ControlState>,
+    /// Signals the running turn waits on, projected from the machine's Stop
+    /// ([`Self::signal_stop`]).
     cancel: Event,
     hard_cancel: Event,
-    /// The shutdown token: set with `cancel` when the server's own shutdown
-    /// stops the turn ([`Self::stop_for_shutdown`]), so the turn keeps its
-    /// in-flight mark and the next start continues it.
-    shutdown: Event,
     pub user_message_lock: tokio::sync::Mutex<()>,
     command_lock: tokio::sync::Mutex<()>,
     /// When a turn last started or ended; the manager counts idle time
     /// from here as well as from the last lookup.
     last_turn_activity: Mutex<std::time::Instant>,
-    active_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// The running turn's task, kept only so Stop can abort one stuck past
+    /// its grace period. Whether a turn is alive is `control`'s ownership,
+    /// never this handle.
+    turn_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     turn_generation: tokio::sync::watch::Sender<u64>,
     config_dirty: AtomicBool,
     /// What the running turn will pause on when it ends, from its run
-    /// metadata (an `ask_user` question wins over an `ask_lead` request).
+    /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
     turn_suspension: Mutex<Suspension>,
     /// Held while a turn that asked a question decides how it ends, and
@@ -171,11 +139,9 @@ pub struct AgentSession {
     /// arrive while that turn still runs.
     question_gate: tokio::sync::Mutex<()>,
     /// The question (on-disk id) whose answer the turn that asked it already
-    /// continued with; that answer's own resume call must start nothing.
-    continued_question: Mutex<Option<String>>,
-    /// A member's turn already reported to its lead before a queued follow-up
-    /// that then did not start; its close must not report it again.
-    reported_to_lead: AtomicBool,
+    /// continued with; that answer's own resume call must start nothing
+    /// (see [`crate::question::QuestionState`]).
+    question_track: Mutex<crate::question::Tracked>,
     last_error: Mutex<Option<String>>,
     /// The last failed turn's `format_agent_error` (message, title, code,
     /// category), which a member's failure report hands to its lead.
@@ -256,17 +222,15 @@ impl AgentSession {
             control: Mutex::new(ControlState::default()),
             cancel: Event::new(),
             hard_cancel: Event::new(),
-            shutdown: Event::new(),
             user_message_lock: tokio::sync::Mutex::new(()),
             command_lock: tokio::sync::Mutex::new(()),
             last_turn_activity: Mutex::new(std::time::Instant::now()),
-            active_task: Mutex::new(None),
+            turn_task: Mutex::new(None),
             turn_generation: tokio::sync::watch::channel(0).0,
             config_dirty: AtomicBool::new(false),
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
-            continued_question: Mutex::new(None),
-            reported_to_lead: AtomicBool::new(false),
+            question_track: Mutex::new(Default::default()),
             last_error: Mutex::new(None),
             last_error_info: Mutex::new(None),
             pending_interaction_mode: Mutex::new(None),
@@ -316,7 +280,6 @@ impl AgentSession {
             agent_name: name,
             workspace,
             agent_mode,
-            lead: self.parent_session_id.as_deref(),
             pool: &self.pool,
             provider_factory: &self.provider_factory,
             session: &self.me,
@@ -361,13 +324,21 @@ impl AgentSession {
         self.move_by(event, true);
     }
 
+    /// Claim the session for queued messages (`Claim`): `None` when refused,
+    /// else whether the caller's turn owned it already (read in the same
+    /// step, so a claim made here is told from one handed on).
+    fn try_claim(&self) -> Option<bool> {
+        self.move_by(Transition::Claim, false).map(|from| from.contains("+owned"))
+    }
+
     /// Make `event` when the table allows it now; `false`, and nothing
     /// changes, when it does not (a refusal that is an ordinary answer).
     fn try_transition(&self, event: Transition) -> bool {
-        self.move_by(event, false)
+        self.move_by(event, false).is_some()
     }
 
-    fn move_by(&self, event: Transition, must: bool) -> bool {
+    /// The kind of state the move left, when it moved.
+    fn move_by(&self, event: Transition, must: bool) -> Option<&'static str> {
         let (from, to, owns_turn, moved) = {
             let mut control = self.control.lock().unwrap();
             let from = Control::state_kind(&control);
@@ -379,10 +350,11 @@ impl AgentSession {
             } else {
                 false
             };
-            // A new claim starts with no Stop pending. Under the control lock,
-            // so `is_stopping` never sees the claim with the last Stop still set.
-            if moved && matches!(event, Transition::Begin | Transition::Resume | Transition::Claim) {
-                self.clear_cancel();
+            // The signals the running turn waits on follow the machine's
+            // Stop, under the control lock: set by a Stop, cleared by a new
+            // claim, and never touched anywhere else.
+            if moved {
+                self.signal_stop(control.stop());
             }
             (from, Control::state_kind(&control), control.owns_turn(), moved)
         };
@@ -391,7 +363,7 @@ impl AgentSession {
             self.turn_generation.send_modify(|generation| *generation += 1);
         }
         tracing::debug!(session_id = %self.session_id(), event = Control::event_kind(&event), from, to, owns_turn, moved, "session_transition");
-        moved
+        moved.then_some(from)
     }
 
     /// Claim a free session for a new turn (`Begin`): the busy check and the
@@ -407,36 +379,25 @@ impl AgentSession {
         self.transition(Transition::Abandon);
     }
 
-    /// Put the session in a status directly (tests only), as a session
-    /// that got there by its own moves would be, without a turn task.
-    #[cfg(test)]
-    pub(crate) fn set_state(&self, s: &str) {
-        let status = match s {
-            "idle" => SessionStatus::Idle,
-            "working" => SessionStatus::Working,
-            "waiting_input" => SessionStatus::WaitingInput { question: Value::Null },
-            "waiting_lead" => SessionStatus::WaitingLead { lead: Value::Null },
-            "error" => SessionStatus::Error,
-            "offline" => SessionStatus::Offline,
-            _ => panic!("unknown test session state: {s}"),
-        };
-        *self.control.lock().unwrap() = ControlState::forced(status, false);
-    }
     pub fn last_error(&self) -> Option<String> {
         self.last_error.lock().unwrap().clone()
     }
     pub fn last_error_info(&self) -> Option<Value> {
         self.last_error_info.lock().unwrap().clone()
     }
-    /// The request a member waiting on its lead sent it.
-    pub fn lead_suspended(&self) -> Option<Value> {
-        match self.control.lock().unwrap().status() {
-            SessionStatus::WaitingLead { lead } => Some(lead.clone()),
-            _ => None,
-        }
-    }
     pub fn is_busy(&self) -> bool {
         self.control.lock().unwrap().is_busy()
+    }
+    /// Busy, or waiting for a background command whose end report will start
+    /// a turn (see [`control::Jobs`]).
+    pub fn is_active(&self) -> bool {
+        self.control.lock().unwrap().is_active()
+    }
+    /// Follow the background commands this session waits for: called when one
+    /// starts or ends, and when the session is bound to its id.
+    pub(crate) fn sync_jobs(&self) {
+        let waits = appv3_tools::jobs::has_waited(&self.session_id());
+        self.control.lock().unwrap().project_jobs(waits);
     }
     pub fn has_active_user_turn(&self) -> bool {
         self.is_busy()
@@ -447,20 +408,26 @@ impl AgentSession {
     pub fn pending_interaction_mode(&self) -> Option<String> {
         self.pending_interaction_mode.lock().unwrap().clone()
     }
-    pub fn queue_interaction_mode(&self, mode: &str) {
+    /// Queue a mode switch for the end of the turn on the session.
+    /// Checked and stored under the control lock, so a switch queued
+    /// while the turn winds down is applied once it is released (see
+    /// `end_turn`). `false`: nothing runs, and the caller switches now.
+    pub fn queue_interaction_mode(&self, mode: &str) -> bool {
+        let control = self.control.lock().unwrap();
+        if !control.is_busy() {
+            return false;
+        }
         *self.pending_interaction_mode.lock().unwrap() = Some(interaction_mode::normalize(mode).to_string());
+        true
     }
     /// Drop a mode switch queued while the turn was busy; plan approval
     /// sets the mode itself and must not be undone when the turn ends.
     pub fn clear_pending_interaction_mode(&self) {
         *self.pending_interaction_mode.lock().unwrap() = None;
     }
+    /// A Stop was requested and no turn has started since.
     pub fn is_cancelled(&self) -> bool {
-        self.cancel.is_set()
-    }
-    /// Whether the spawned turn task is finished (or none was spawned).
-    pub fn active_task_done(&self) -> bool {
-        self.active_task.lock().unwrap().as_ref().map(|h| h.is_finished()).unwrap_or(true)
+        self.control.lock().unwrap().stop() != Stop::Live
     }
     /// Resolve when the current turn's task (and any chained queued activation) finishes.
     pub async fn wait_turn_finished(&self) {
@@ -473,10 +440,9 @@ impl AgentSession {
     }
 
     /// A stop was requested and the stopped turn is still winding down (a
-    /// cancelled tool can take seconds to drain and reap). `cancel` stays set
-    /// after the turn ends, so the active turn is what marks the stop pending.
+    /// cancelled tool can take seconds to drain and reap).
     pub fn is_stopping(&self) -> bool {
-        self.control.lock().unwrap().is_stopping(self.cancel.is_set())
+        self.control.lock().unwrap().is_stopping()
     }
 
     /// Wait up to `limit` for the current turn to end; `true` when none is active.
@@ -488,15 +454,25 @@ impl AgentSession {
         self.me.upgrade().expect("session alive")
     }
 
-    fn clear_cancel(&self) {
-        self.cancel.clear();
-        self.hard_cancel.clear();
-        self.shutdown.clear();
+    /// Set or clear the stop signals to match `stop` (only [`Self::move_by`]
+    /// calls this). There is no soft phase: `hard_cancel` arms the grace
+    /// period that force-ends a turn stuck where no await is reached.
+    fn signal_stop(&self, stop: Stop) {
+        match stop {
+            Stop::Live => {
+                self.cancel.clear();
+                self.hard_cancel.clear();
+            }
+            Stop::Requested(_) => {
+                self.cancel.set();
+                self.hard_cancel.set();
+            }
+        }
     }
 
     /// The server's shutdown stopped the current turn.
     pub(crate) fn stopped_for_shutdown(&self) -> bool {
-        self.cancel.is_set() && self.shutdown.is_set()
+        self.control.lock().unwrap().stop() == Stop::Requested(StopCause::Shutdown)
     }
 
     /// When a turn last started or ended (session creation before any turn).
@@ -508,7 +484,7 @@ impl AgentSession {
         self.cancel_idle_timer();
         let me = self.arc();
         let h = appv3_core::otel::spawn(async move { me.run_turn(opts).await });
-        *self.active_task.lock().unwrap() = Some(h);
+        *self.turn_task.lock().unwrap() = Some(h);
     }
 
     /// Override [`STOP_GRACE`] (tests only).
@@ -521,6 +497,15 @@ impl AgentSession {
     #[doc(hidden)]
     pub fn push_test_hook(&self, hook: HookRef) {
         self.test_hooks.lock().unwrap().push(hook);
+    }
+
+    /// Read as paused on `question_id`, as a turn that asked it leaves the
+    /// session, without running one (tests only).
+    #[doc(hidden)]
+    pub fn suspend_on_question(&self, question_id: &str) {
+        for t in [Transition::Begin, Transition::WaitForQuestion(question_id.into()), Transition::ReleaseTurn] {
+            self.transition(t);
+        }
     }
 
     /// Resolves [`STOP_GRACE`] after a hard stop.
@@ -548,29 +533,25 @@ impl AgentSession {
     }
 
     async fn stop_with(&self, cause: StopCause) {
-        if cause == StopCause::Shutdown {
-            self.shutdown.set();
-        }
         self.cancel_idle_timer();
-        self.cancel.set();
-        self.hard_cancel.set();
-        let handle = self.active_task.lock().unwrap().take();
-        if let Some(mut h) = handle {
-            if !h.is_finished() {
-                // The turn force-ends itself after the grace period; abort is
-                // the last resort for one stuck where no await is reached.
-                let limit = *self.stop_grace.lock().unwrap() + Duration::from_secs(5);
-                if tokio::time::timeout(limit, &mut h).await.is_err() {
-                    tracing::warn!("agent_turn_aborted session_id={}", self.session_id());
-                    h.abort();
-                }
+        self.try_transition(Transition::RequestStop(cause));
+        // The turn force-ends itself after the grace period; abort is the
+        // last resort for one stuck where no await is reached.
+        let limit = *self.stop_grace.lock().unwrap() + Duration::from_secs(5);
+        if !self.wait_for_stop(limit).await {
+            tracing::warn!("agent_turn_aborted session_id={}", self.session_id());
+            if let Some(h) = self.turn_task.lock().unwrap().take() {
+                h.abort();
             }
-        }
-        if self.parent_session_id.is_none() {
-            crate::subagents::stop_subagents(&self.session_id(), cause).await;
         }
         self.transition(Transition::GoOffline);
         tracing::info!("agent_session_stopped session_id={}", self.session_id());
+    }
+
+    /// `agent_status` with the status the machine is in now: the wire never
+    /// says anything the state does not.
+    fn emit_status(&self, extra: Option<Map<String, Value>>) {
+        self.emit("agent_status", Some(&self.state()), extra);
     }
 
     fn emit(&self, event: &str, status: Option<&str>, extra: Option<Map<String, Value>>) {
@@ -593,6 +574,7 @@ impl AgentSession {
         if let Some(w) = workspace {
             *self.workspace.lock().unwrap() = w.to_string();
         }
+        self.sync_jobs();
         self.ensure_db_session(title).await
     }
 
@@ -730,34 +712,7 @@ impl AgentSession {
         // is saved and the turn starts, so no edit can land before the snapshot.
         let ws = self.workspace();
         let ws_dir = session_workspace_dir(&sid, Some(&ws));
-        let prepare = async {
-            crate::history::heal_orphaned_tool_calls(&self.pool, &sid).await?;
-            // A switch queued while the last turn was paused on a question
-            // (the review this message just superseded) applies to this turn,
-            // not after it. A turn still winding down applies its own.
-            if self.active_task_done() {
-                self.apply_pending_interaction_mode().await;
-            }
-            let mut runtime = (m.model.clone().filter(|_| m.model_provided), m.thinking_level.clone().filter(|_| m.thinking_level_provided));
-            if let Some(row) = db::get_session(&self.pool, &sid).await? {
-                let mode = interaction_mode::follow_lead(&self.pool, &sid, &row).await?;
-                if mode == "plan" {
-                    interaction_mode::ensure_prompt(&self.pool, &sid, mode).await?;
-                }
-                let mut upd = db::SessionUpdate { workspace: Some(ws.clone()), ..Default::default() };
-                if m.model_provided {
-                    upd.model = Some(m.model.clone());
-                }
-                if m.thinking_level_provided {
-                    upd.thinking_level = Some(m.thinking_level.clone());
-                }
-                let row = db::update_session(&self.pool, &sid, upd).await?.unwrap_or(row);
-                runtime = (row.model, row.thinking_level);
-            }
-            db::cleanup_reverted_tail(&self.pool, &sid).await?;
-            Ok::<_, SessionError>(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
-        };
-        let (snapshot, prepared) = tokio::join!(crate::snapshot::track(&sid, &ws_dir), prepare);
+        let (snapshot, prepared) = tokio::join!(crate::snapshot::track(&sid, &ws_dir), self.prepare_user_turn(&sid, &ws, &m));
         let settings = prepared?;
 
         let mut extra = m.extra.clone().unwrap_or_default();
@@ -818,60 +773,65 @@ impl AgentSession {
         store().init_turn(&sid, true);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
         let one_shot_run = m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
-        self.spawn_turn(TurnOptions { starts_run: true, unattended: m.origin == "scheduler", one_shot_run, ..Default::default() });
+        self.spawn_turn(TurnOptions::of(TurnOrigin::Message { unattended: m.origin == "scheduler", one_shot: one_shot_run }));
         Ok((sid, db::codec::api_uuid(&persisted.id)))
     }
 
     pub async fn handle_stop(&self) -> bool {
-        self.handle_stop_with(false).await
+        self.handle_stop_with(false, StopCause::User).await
     }
 
     /// Stop & send: the user stops the turn only to add context, so the goal
     /// stays active and the message that follows is its next turn.
     pub async fn handle_stop_keeping_goal(&self) -> bool {
-        self.handle_stop_with(true).await
+        self.handle_stop_with(true, StopCause::User).await
     }
 
-    /// Stop the turn because the server shuts down (a member, from
-    /// `stop_all_members`): as [`Self::handle_stop`], with the shutdown token.
+    /// Stop the turn because the server shuts down: as [`Self::handle_stop`],
+    /// with the shutdown token.
     pub async fn handle_stop_for_shutdown(&self) -> bool {
-        self.shutdown.set();
-        self.handle_stop_with(false).await
+        self.handle_stop_with(false, StopCause::Shutdown).await
     }
 
-    async fn handle_stop_with(&self, keep_goal: bool) -> bool {
+    async fn handle_stop_with(&self, keep_goal: bool, cause: StopCause) -> bool {
         let sid = self.session_id();
-        // A turn task still running is stopped even if the state already
-        // reads idle, or nothing could ever reach it.
-        if !self.is_busy() && self.active_task_done() {
+        // Ownership, not the status, says a turn is alive: Stop reads idle
+        // while the task drains, and a second Stop must still reach it.
+        if !self.is_busy() {
             // No turn runs, but a background command the session waits for
             // would start one when it ends: Stop ends it, and pauses the
             // goal that waited for it.
-            if self.parent_session_id.is_some() || crate::background_commands::stop_waited(&sid).await == 0 {
+            if crate::background_commands::stop_waited(&sid).await == 0 {
                 return false;
+            }
+            // Its turn already ended waiting for them: no turn will end
+            // now, so the senders it works for hear here that it stopped.
+            if cause == StopCause::User {
+                crate::workspace_messages::on_turn_closed(&self.pool, &sid, crate::delegation::state::TurnOutcome::Stopped, None).await;
             }
             if !keep_goal {
                 self.pause_goal_on_stop(&sid).await;
             }
             return true;
         }
-        self.cancel.set();
-        self.hard_cancel.set();
-        if self.parent_session_id.is_none() {
-            Box::pin(crate::subagents::stop_all_subagents(&sid)).await;
-            // Their results would start the turn the user just stopped.
-            // Commands the session does not wait for (servers) keep running.
-            crate::background_commands::stop_waited(&sid).await;
-            if keep_goal {
-                self.drop_goal_reminders_on_stop(&sid).await;
-            } else {
-                self.pause_goal_on_stop(&sid).await;
-            }
+        // First, so a turn ending meanwhile cannot hand the session to queued
+        // messages (its claim is refused while the Stop is pending). Stop
+        // leaves the session idle, whatever it waited for.
+        let moved = self.try_transition(Transition::RequestStop(cause));
+        // Whoever this session handed work to stops too, down the tree.
+        Box::pin(crate::delegation::stop_all(&self.pool, &sid)).await;
+        // Their results would start the turn the user just stopped.
+        // Commands the session does not wait for (servers) keep running.
+        crate::background_commands::stop_waited(&sid).await;
+        if keep_goal {
+            self.drop_goal_reminders_on_stop(&sid).await;
+        } else {
+            self.pause_goal_on_stop(&sid).await;
         }
         self.dismiss_pending_question("dismissed", None).await;
-        // A stopped member no longer waits on its lead: Stop leaves it idle.
-        self.try_transition(Transition::RequestStop);
-        self.emit("agent_status", Some("idle"), None);
+        if moved {
+            self.emit_status(None);
+        }
         true
     }
 
@@ -890,7 +850,7 @@ impl AgentSession {
             return Err(e.into());
         }
         store().init_turn(session_id, true);
-        self.spawn_turn(TurnOptions { starts_run: true, runtime_model: model, runtime_thinking_level: thinking_level, ..Default::default() });
+        self.spawn_turn(TurnOptions { runtime_model: model, runtime_thinking_level: thinking_level, ..TurnOptions::of(TurnOrigin::Continue) });
         Ok((session_id.to_string(), uuid::Uuid::new_v4().to_string()))
     }
 
@@ -903,7 +863,7 @@ impl AgentSession {
             return Err(e.into());
         }
         store().init_turn(session_id, true);
-        self.spawn_turn(TurnOptions { starts_run: true, force_compaction: true, ..Default::default() });
+        self.spawn_turn(TurnOptions::of(TurnOrigin::Compact));
         Ok(session_id.to_string())
     }
 
@@ -917,7 +877,7 @@ impl AgentSession {
             return Err(SessionError::precondition(format!("Cannot {verb} while agent is busy.")));
         }
         if self.parent_session_id.is_none() {
-            crate::subagents::stop_all_subagents(session_id).await;
+            crate::delegation::stop_all(&self.pool, session_id).await;
         }
         let _g = self.command_lock.lock().await;
         let shift = op(self.pool.clone(), session_id.to_string()).await?;
@@ -929,12 +889,20 @@ impl AgentSession {
 
     /// `_activate_queued_user_messages`.
     pub async fn activate_queued_user_messages(&self, session_id: &str) -> bool {
-        self.activate_queued_with(session_id, TurnOptions::default()).await
+        self.activate_queued_with(session_id, TurnOrigin::Queued).await
     }
 
-    /// Start a turn on the queued rows with `opts` (its activation event is
-    /// filled in here). `false` when nothing was queued.
-    pub(crate) async fn activate_queued_with(&self, session_id: &str, opts: TurnOptions) -> bool {
+    /// Start a turn on the queued rows (`Queued`, or a restart's
+    /// `RestartResume`); its activation event is filled in here. `false`
+    /// when nothing was queued.
+    pub(crate) async fn activate_queued_with(&self, session_id: &str, origin: TurnOrigin) -> bool {
+        debug_assert!(origin.implies().from_queue, "{origin:?} does not start on queued rows");
+        // Claimed before the rows are released, so a Stop pending on the
+        // turn that is ending (which refuses the claim) leaves them queued.
+        let Some(was_owned) = self.try_claim() else {
+            tracing::info!("activate_queued_refused session_id={} state={}", session_id, Control::state_kind(&self.control.lock().unwrap()));
+            return false;
+        };
         if self.session_id() != session_id {
             *self.session_id.lock().unwrap() = session_id.to_string();
         }
@@ -942,10 +910,14 @@ impl AgentSession {
             Ok(q) => q,
             Err(e) => {
                 tracing::warn!("activate_queued_failed session_id={} error={}", session_id, e);
-                return false;
+                Vec::new()
             }
         };
         if queued.is_empty() {
+            // Hand back a claim this call made; one it found is the caller's.
+            if !was_owned {
+                self.transition(Transition::ReleaseTurn);
+            }
             return false;
         }
         // The UI shows only what the user wrote; the turn reads the rest from history.
@@ -953,8 +925,10 @@ impl AgentSession {
         let ids: Vec<String> = visible.iter().map(|r| db::codec::api_uuid(&r.id)).collect();
         let data: Vec<Value> =
             visible.iter().map(|r| json!({"id": db::codec::api_uuid(&r.id), "content": r.content.clone().unwrap_or_default(), "extra": r.extra_json()})).collect();
-        self.transition(Transition::Claim);
-        self.spawn_turn(TurnOptions { queued_activation_event: Some(json!({"type": "queued_turn_start", "agent": self.name(), "message_ids": ids, "messages": data})), ..opts });
+        self.spawn_turn(TurnOptions {
+            queued_activation_event: Some(json!({"type": "queued_turn_start", "agent": self.name(), "message_ids": ids, "messages": data})),
+            ..TurnOptions::of(origin)
+        });
         true
     }
 

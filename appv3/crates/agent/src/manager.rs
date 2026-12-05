@@ -101,9 +101,11 @@ pub fn validate_agents_dir(dir: Option<&Path>) -> Result<bool, String> {
     Ok(true)
 }
 
+/// `is_active` covers working, waiting on a question and waiting for a
+/// background command: unloading the session would drop what its end report
+/// starts a turn on.
 fn evictable(s: &AgentSession) -> bool {
-    let st = s.state();
-    st != "working" && st != "waiting_input" && !s.is_busy()
+    !s.is_active()
 }
 
 pub async fn evict_idle_sessions(now: Option<Instant>) {
@@ -114,9 +116,6 @@ pub async fn evict_idle_sessions(now: Option<Instant>) {
     // turn can run far longer than the cutoff without any lookup, and
     // evicting right after it ends would drop its idle-compaction timer.
     let idle = |k: &Key, s: &AgentSession, last: &HashMap<Key, Instant>| last.get(k).is_some_and(|t| now.saturating_duration_since((*t).max(s.last_turn_activity())) >= cutoff);
-    // A lead whose subagents are still working is not idle: stopping it
-    // would cancel them, and a cancelled member never reports back.
-    let idle = |k: &Key, s: &AgentSession, last: &HashMap<Key, Instant>| idle(k, s, last) && !crate::subagents::has_working_subagents(&s.session_id());
     let to_stop: Vec<Arc<AgentSession>> = {
         let _g = m.lock.lock().await;
         let mut sessions = m.sessions.lock().unwrap();
@@ -173,7 +172,7 @@ pub fn all_sessions() -> Vec<Arc<AgentSession>> {
 /// Live sessions whose workspace `under` accepts, split into the busy ones
 /// (working, waiting on the user, or holding work) and the idle ones.
 pub fn live_sessions_in(under: impl Fn(&str) -> bool) -> (Vec<Arc<AgentSession>>, Vec<Arc<AgentSession>>) {
-    all_sessions().into_iter().filter(|s| under(&s.workspace())).partition(|s| !evictable(s) || crate::subagents::has_working_subagents(&s.session_id()))
+    all_sessions().into_iter().filter(|s| under(&s.workspace())).partition(|s| !evictable(s))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -201,18 +200,26 @@ pub async fn get_or_start_agent_session(workspace: &str, session_id: Option<&str
     let _sg = start_lock.lock().await;
     let now = Instant::now();
     evict_idle_sessions(Some(now)).await;
-    crate::subagents::unload_finished(now).await;
     if let Some(s) = m.sessions.lock().unwrap().get(&key).cloned() {
         m.last_used.lock().unwrap().insert(key, now);
         return Ok(Some(s));
     }
-    let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
-        return Ok(None);
+    let row = match session_id.filter(|s| appv3_db::codec::parse_uuid(s).is_some()) {
+        Some(sid) => {
+            check_session_workspace(&m.pool, sid, &resolved).await?;
+            appv3_db::get_session(&m.pool, sid).await?
+        }
+        None => None,
     };
-    if let Some(sid) = session_id.filter(|s| appv3_db::codec::parse_uuid(s).is_some()) {
-        check_session_workspace(&m.pool, sid, &resolved).await?;
-    }
-    let session = AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), None);
+    // A delegated session is a copy of its sender: the same agent, tools and
+    // prompt; only its parent link differs.
+    let parent = row.as_ref().and_then(|r| r.parent_session_id.clone());
+    let session = {
+        let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
+            return Ok(None);
+        };
+        AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), parent)
+    };
     if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
         session.attach_to_session(sid, None).await?;
     }

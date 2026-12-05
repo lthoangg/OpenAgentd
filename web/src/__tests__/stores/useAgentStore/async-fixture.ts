@@ -12,6 +12,13 @@ import { useAgentStore } from "@/stores/useAgentStore"
 import type { ContentBlock } from "@/api/types"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
+import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
+import { SETTINGS_CONFIRMED } from '@/stores/useAgentStore/run-settings-state'
+import { RESYNC_IDLE } from '@/stores/useAgentStore/resync-state'
+import { REPLAY_SETTLED } from '@/stores/useAgentStore/replay-state'
+import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 // NOTE on isolation: ``mock.module("@/api/client", …)`` below patches
 // Bun's global module registry and ``mock.restore()`` does NOT undo
@@ -82,22 +89,24 @@ export const INITIAL_STATE = {
   liveAgentNames: null,
   sidebarOpen: false,
   sessionId: null,
-  _sessionSettingsDirty: false,
-  _sessionSettingsVersion: 0,
+  runSettingsState: SETTINGS_CONFIRMED,
+  modeSwitch: MODE_SETTLED,
   sessionRun: runOf(false),
   isContinuing: false,
   streamLink: linkOf(false, 0),
-  error: null,
+  streamResync: RESYNC_IDLE,
+  failureSlots: NO_FAILURES,
   _pendingMessages: [] as import('@/stores/useAgentStore').PendingMessage[],
+  queuedCancels: NO_QUEUED_CHANGES,
   _sessionGeneration: 0,
   hasMore: false,
   nextCursor: null,
   isLoadingHistory: false,
-  _leadRevertTime: null,
+  revertState: REVERT_LIVE,
   _workspace: null,
   // Set by connectStream until the first content frame; leaking it between
   // tests turns a later queued_turn_start into an attach replay.
-  _attachReplay: false,
+  streamReplay: REPLAY_SETTLED,
   _loadingOlder: false,
   pinnedPrompt: null,
   _resolvedSessionReadyId: null,

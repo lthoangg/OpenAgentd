@@ -43,9 +43,6 @@ export const modelSchema = z
     "Expected 'provider:model' (e.g. 'openai:gpt-5.4')"
   )
 
-/** Agent role — lead for the coding lead, member for subagents. */
-export const roleSchema = z.enum(['lead', 'member'])
-
 /** Thinking level — empty string means "unset". */
 export const thinkingLevelSchema = z.string()
 
@@ -105,7 +102,6 @@ export function validateSkillForm(
  */
 export const agentFrontmatterSchema = z.object({
   name: agentNameSchema,
-  role: roleSchema,
   description: descriptionSchema.nullable().optional(),
   model: modelSchema,
   thinking_level: thinkingLevelSchema.nullable().optional(),

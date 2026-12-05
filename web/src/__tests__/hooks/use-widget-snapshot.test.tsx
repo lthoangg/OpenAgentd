@@ -196,6 +196,61 @@ describe('useWidgetSnapshot', () => {
     expect(pushes()).toHaveLength(2)
     expect(pushed().inbox.map((row) => row.id)).toEqual(['a'])
   })
+
+  // Every streamed message moved `last_message_at` by milliseconds and woke
+  // all three widgets; they show ages to the minute.
+  it('does not push for a newer message within the same minute', async () => {
+    const client = setup()
+    act(() => {
+      client.setQueryData(queryKeys.session.sessions.workspace('__all_coding__', 'activity'), sessionPages(['a'], { last_message_at: '2026-10-25T11:59:10.000Z' }))
+    })
+    await settle()
+    const sent = pushes().length
+
+    act(() => {
+      client.setQueryData(queryKeys.session.sessions.workspace('__all_coding__', 'activity'), sessionPages(['a'], { last_message_at: '2026-10-25T11:59:40.250Z' }))
+    })
+    await settle()
+    expect(pushes()).toHaveLength(sent)
+
+    act(() => {
+      client.setQueryData(queryKeys.session.sessions.workspace('__all_coding__', 'activity'), sessionPages(['a'], { last_message_at: '2026-10-25T12:00:05.000Z' }))
+    })
+    await settle()
+    expect(pushes()).toHaveLength(sent + 1)
+  })
+
+  // A shell from before v3.67 refuses a field it does not know: the widgets
+  // still get the rows, without the folder path.
+  it('sends the snapshot again without new fields when an older shell refuses it', async () => {
+    let refusedOnce = false
+    invoke.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] === 'widget_update_snapshot') {
+        const snapshot = (args[1] as { snapshot: { lastSession?: Record<string, unknown> } }).snapshot
+        if (snapshot.lastSession && 'path' in snapshot.lastSession) {
+          refusedOnce = true
+          throw new Error('unknown field `path`')
+        }
+        return undefined
+      }
+      return args[0] === 'app_backend_status' ? backendStatus : undefined
+    })
+    try {
+      setup()
+      timers.tick(WIDGET_PUSH_DEBOUNCE_MS)
+      await flushImport()
+
+      expect(refusedOnce).toBe(true)
+      expect(pushes()).toHaveLength(2)
+      expect(pushed().lastSession).toMatchObject({ id: 'a' })
+      expect(pushed().lastSession).not.toHaveProperty('path')
+    } finally {
+      invoke.mockImplementation(async (...args: unknown[]) => {
+        if (args[0] === 'widget_update_snapshot' && failPush) throw new Error('no widget storage')
+        return args[0] === 'app_backend_status' ? backendStatus : undefined
+      })
+    }
+  })
 })
 
 describe('forgetWidgetServer', () => {

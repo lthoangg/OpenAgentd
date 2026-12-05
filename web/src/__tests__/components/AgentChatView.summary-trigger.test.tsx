@@ -147,6 +147,7 @@ mock.module('@/queries/useAgentsQuery', () => ({
 function makeStore(sessionModel: string | null) {
   const state = {
     connectStream: () => null,
+    disconnect: () => {},
     loadAgentStatus: async () => {},
     loadSession: async () => {},
     sendMessage: async () => {},
@@ -163,8 +164,6 @@ function makeStore(sessionModel: string | null) {
         currentBlocks: [],
         status: 'idle',
         lastError: null,
-        revertedCount: 0,
-        revertedMessages: [],
         // Non-zero usage so headerTokens is defined and trigger is passed through
         usage: { promptTokens: 10_000, completionTokens: 500, totalTokens: 10_500, cachedTokens: 0 },
       },
@@ -180,6 +179,9 @@ function makeStore(sessionModel: string | null) {
     sessionFastMode: false,
     leadName: 'lead',
     streamLink: linkOf(true),
+    modeSwitch: MODE_SETTLED,
+    revertState: REVERT_LIVE,
+    queuedCancels: NO_QUEUED_CHANGES,
   }
   return {
     useAgentStore: Object.assign(
@@ -197,6 +199,9 @@ afterEach(() => {
 import { AgentChatView } from '@/components/AgentChatView'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
+import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
+import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
 
 describe('ContextMeter trigger — model switch', () => {
   it('uses the agent config model trigger when no session override', () => {

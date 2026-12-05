@@ -81,7 +81,7 @@ flow) is a state machine, written out rather than spread over flags.
 
 - **Shape.** A discriminated union of states (`kind`, with each state's data
   inside it), a union of events (`type`), and a table made with
-  `defineMachine` (`lib/machine.ts`): for each state kind, the events it
+  `defineMachine` (`utils/machine.ts`): for each state kind, the events it
   takes and the pure function that makes the next state. Name the file
   `<name>-state.ts` next to the store or hook that holds it.
 - **One field.** The store (or hook) keeps the state in one field and

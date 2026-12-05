@@ -271,7 +271,7 @@ pub struct SummarizationHook {
     /// Session artifacts directory holding `plan.md`; see [`crate::plan`].
     plan_dir: Option<PathBuf>,
     on_summary: Option<OnSummary>,
-    /// A member keeps its task brief (its first message) verbatim.
+    /// A delegated session keeps its task brief verbatim.
     keep_brief: bool,
 }
 
@@ -450,19 +450,23 @@ fn carry_plan(state: &mut AgentState, summary_at: usize, note: Option<String>) -
     true
 }
 
-/// `extra` key of the note [`carry_commands`] writes.
+/// `extra` key of the note about background commands still running.
 pub const BACKGROUND_COMMANDS_KEY: &str = "background_commands";
+/// `extra` key of the note that restates the task board in a session
+/// without a plan.
+pub const TASK_BOARD_KEY: &str = "task_board";
 
-/// Place `note` (the background commands still running) right after the
-/// newest summary. It is not pinned: the next compaction summarises it and
-/// writes a fresh one for what still runs then.
-fn carry_commands(state: &mut AgentState, note: Option<String>) -> bool {
+/// Place `note` (what only the runtime knows is still under way: background
+/// commands, delegated work) right after the newest summary, marked with
+/// `key`. It is not pinned: the next compaction summarises it and writes a
+/// fresh one for what is still under way then.
+fn carry_after_summary(state: &mut AgentState, note: Option<String>, key: &str) -> bool {
     let (Some(note), Some(summary_at)) = (note, state.messages.iter().rposition(|m| m.meta().is_summary())) else {
         return false;
     };
     let mut extra = Map::new();
     extra.insert("hidden_from_user".into(), json!(true));
-    extra.insert(BACKGROUND_COMMANDS_KEY.into(), json!(true));
+    extra.insert(key.into(), json!(true));
     let meta = MessageMeta { kind: "note".into(), extra: Some(extra), ..Default::default() };
     state.messages.insert(summary_at + 1, ChatMessage::User { content: Some(note), parts: None, meta });
     true
@@ -484,8 +488,8 @@ impl SummarizationHook {
         self
     }
 
-    /// For a member: its brief from the lead stays in context, verbatim,
-    /// through every summary.
+    /// For a delegated session: the task its sender gave it stays in
+    /// context, verbatim, through every summary.
     pub fn keeping_brief(mut self) -> Self {
         self.keep_brief = true;
         self
@@ -675,10 +679,14 @@ impl SummarizationHook {
         let to_ids = expand_tool_pairs(&state.messages, &eligible, seed);
         let mut retained = skill_tool_pairs(&state.messages, &eligible);
         if self.keep_brief {
-            // The lead's task message: the first chat message the member got.
-            let brief = eligible.iter().copied().find(
-                |&i| matches!(&state.messages[i], ChatMessage::User { meta, .. } if meta.kind == appv3_db::kind::CHAT && !extra_truthy(&state.messages[i], "hidden_from_user")),
-            );
+            // The sender's task: the first chat message the session got
+            // itself. A fork's copied rows come before it and are not it.
+            let brief = eligible.iter().copied().find(|&i| {
+                let m = &state.messages[i];
+                matches!(m, ChatMessage::User { meta, .. } if meta.kind == appv3_db::kind::CHAT)
+                    && !extra_truthy(m, "hidden_from_user")
+                    && m.meta().extra.as_ref().is_none_or(|e| !e.contains_key(crate::delegation::engine::FORKED_FROM))
+            });
             retained.extend(brief.filter(|i| to_ids.contains(i)));
         }
         // A mode note already in the kept window stays where it is; retaining
@@ -694,6 +702,7 @@ impl SummarizationHook {
         let has_prior = to_summarise.iter().any(|&i| state.messages[i].meta().is_summary());
         let request_line = prompts::s(if has_prior { "summary_merge" } else { "summary_request" });
         let plan_note = self.plan_dir.as_deref().and_then(plan::carry_note);
+        let board_note = if plan_note.is_none() { self.plan_dir.as_deref().and_then(plan::board_note) } else { None };
         let mut prefix = Vec::new();
         if !system_prompt.is_empty() {
             prefix.push(ChatMessage::system(system_prompt));
@@ -788,11 +797,18 @@ impl SummarizationHook {
         }
         state.messages.insert(first_kept, ChatMessage::User { content: Some(text.clone()), parts: None, meta });
         let plan_carried = carry_plan(state, first_kept, plan_note);
-        carry_commands(state, ctx.session_id.as_deref().and_then(crate::background_commands::carry_note));
+        let delegated = match ctx.session_id.as_deref() {
+            Some(sid) => crate::delegation::carry::note(sid).await,
+            None => None,
+        };
+        carry_after_summary(state, delegated, crate::delegation::carry::KEY);
+        carry_after_summary(state, ctx.session_id.as_deref().and_then(crate::background_commands::carry_note), BACKGROUND_COMMANDS_KEY);
+        let board_carried = carry_after_summary(state, board_note, TASK_BOARD_KEY);
         *self.at_last_summary.lock().unwrap() = state.messages.len();
         span.set_attr("summarization.summary_length", text.chars().count());
         span.set_attr("summarization.kept", eligible.len() - to_summarise.len());
         span.set_attr("summarization.plan_carried", plan_carried);
+        span.set_attr("summarization.board_carried", board_carried);
         span.set_ok();
 
         if let Some(sid) = &ctx.session_id {

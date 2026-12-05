@@ -7,7 +7,7 @@ use crate::ui::{self, dim, tilde, tilde_text, Checks};
 use anyhow::Result;
 use appv3_core::runtime_settings::ServerYaml;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -36,19 +36,9 @@ fn key_source(provider: &str, var: &str) -> Option<&'static str> {
     appv3_core::credentials::stored(Some(provider), var).map(|_| "credentials.yaml")
 }
 
-fn md_files(dir: &Path) -> Vec<PathBuf> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
-    let mut v: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "md")).collect();
-    v.sort();
-    v
-}
-
-/// Provider prefix of the lead agent's `model:` (`code.md`, else the first agent).
+/// Provider prefix of the agent's `model:` (`code.md`).
 fn read_lead_provider(agents_dir: &Path) -> Option<String> {
-    let candidates = md_files(agents_dir);
-    let lead = agents_dir.join("code.md");
-    let target = if lead.is_file() { lead } else { candidates.first()?.clone() };
-    let text = std::fs::read_to_string(target).ok()?;
+    let text = std::fs::read_to_string(agents_dir.join("code.md")).ok()?;
     let mut lines = text.lines().map(str::trim);
     if lines.next()? != "---" {
         return None;
@@ -272,7 +262,7 @@ pub fn doctor() -> Result<ExitCode> {
         checks.warn(&format!("Database not found: {}  (created on first start)", tilde(&s.database_path)));
     }
     // Agents.
-    if !md_files(&s.agents_dir).is_empty() {
+    if s.agents_dir.join("code.md").is_file() {
         checks.ok(&format!("Agents: {}", tilde(&s.agents_dir)));
     } else {
         checks.fail(&format!("Agents not found: {}  (start the server to restore the defaults)", tilde(&s.agents_dir)));
@@ -305,18 +295,18 @@ pub fn doctor() -> Result<ExitCode> {
         let n = oauth_accounts(p);
         if n > 0 {
             let more = if n > 1 { format!(" ({n} accounts)") } else { String::new() };
-            checks.ok(&format!("Main agent provider '{p}' is logged in{more}"));
+            checks.ok(&format!("Default agent provider '{p}' is logged in{more}"));
         } else {
-            checks.fail(&format!("Main agent provider '{p}' is not logged in — run `agentd auth {p}`"));
+            checks.fail(&format!("Default agent provider '{p}' is not logged in — run `agentd auth {p}`"));
         }
     } else if let Some(p) = lead.as_deref() {
         if lead_keyless {
-            checks.ok(&format!("Main agent provider '{p}' needs no API key"));
+            checks.ok(&format!("Default agent provider '{p}' needs no API key"));
         } else {
             match key_vars.iter().find(|(id, _)| id == p).map(|(_, v)| v.as_str()) {
-                None => checks.warn(&format!("Main agent uses an unknown provider: {p}")),
-                Some(k) if found.contains(&k) => checks.ok(&format!("Main agent key is set: {k}")),
-                Some(k) => checks.fail(&format!("Main agent uses '{p}' but {k} is not set")),
+                None => checks.warn(&format!("Default agent uses an unknown provider: {p}")),
+                Some(k) if found.contains(&k) => checks.ok(&format!("Default agent key is set: {k}")),
+                Some(k) => checks.fail(&format!("Default agent uses '{p}' but {k} is not set")),
             }
         }
     }
@@ -361,7 +351,10 @@ mod tests {
     fn lead_provider_comes_from_code_md_frontmatter() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(read_lead_provider(dir.path()), None);
+        // Only `code.md` counts: another agent file is not the agent.
         std::fs::write(dir.path().join("a.md"), "---\nname: a\nmodel: \"anthropic:claude\"\n---\nbody\n").unwrap();
+        assert_eq!(read_lead_provider(dir.path()), None);
+        std::fs::write(dir.path().join("code.md"), "---\nname: code\nmodel: \"anthropic:claude\"\n---\nbody\n").unwrap();
         assert_eq!(read_lead_provider(dir.path()).as_deref(), Some("anthropic"));
         std::fs::write(dir.path().join("code.md"), "---\r\nname: code\r\nmodel: openai:gpt-5.5\r\n---\r\nbody model: x:y\r\n").unwrap();
         assert_eq!(read_lead_provider(dir.path()).as_deref(), Some("openai"));

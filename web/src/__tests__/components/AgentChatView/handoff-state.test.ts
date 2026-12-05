@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { DRAFTING, IN_CHAT, handoffMachine, type HandoffEvent, type HandoffState } from '@/components/AgentChatView/handoff-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const STATES: HandoffState[] = [DRAFTING, { kind: 'playing', snapshot: null }, IN_CHAT]
 const EVENTS: HandoffEvent[] = [{ type: 'leave', play: true, snapshot: null }, { type: 'enter' }, { type: 'settle' }]

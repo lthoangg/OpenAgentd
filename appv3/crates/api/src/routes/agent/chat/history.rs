@@ -39,7 +39,9 @@ pub(super) async fn tool_call_arguments(State(st): State<AppState>, AxPath((raw,
 }
 
 async fn ensure_agent_ready(root: &db::ChatSession) -> ApiResult<()> {
-    if !root.workspace.is_empty() && root.parent_session_id.is_none() {
+    // A delegated session starts like any other (its own profile), so the
+    // user can open it and write in it.
+    if !root.workspace.is_empty() {
         // A session whose folder was moved or deleted stays readable: its
         // history lives in the database, only a new turn needs the folder.
         if manager::validate_workspace(&root.workspace, false).is_ok_and(|p| !std::path::Path::new(&p).is_dir()) {
@@ -95,12 +97,14 @@ struct HistoryBody<'a> {
 /// A member as the lead's history shows it: who, whether it works, and its
 /// usage. Its rows stay out (`messages` is empty, kept for older clients):
 /// the lead's view never renders them, and opening a member loads its own
-/// session.
-fn member_part(statuses: &[(String, String)], sub: &db::ChatSession, totals: &UsageTotals) -> MemberPart<'static> {
+/// session. It works when its own session's turn runs: a copy carries its
+/// lead's name, so the lead's agent statuses cannot tell the two apart.
+fn member_part(sub: &db::ChatSession, totals: &UsageTotals) -> MemberPart<'static> {
     let name = sub.agent_name.clone().unwrap_or_else(|| db::codec::api_uuid(&sub.id));
     let (cost, completion) = totals.get(&sub.id).copied().unwrap_or((0.0, 0));
-    let running = statuses.iter().any(|(n, s)| *n == name && s == "working");
-    MemberPart { name, session_id: db::codec::api_uuid(&sub.id), messages: MessagesView(&[]), running, estimated_cost_usd: cost, completion_tokens: completion }
+    let session_id = db::codec::api_uuid(&sub.id);
+    let running = store().is_running(&session_id);
+    MemberPart { name, session_id, messages: MessagesView(&[]), running, estimated_cost_usd: cost, completion_tokens: completion }
 }
 
 /// The lead's part of a history response. `totals` is `None` on older pages:
@@ -225,9 +229,8 @@ async fn agent_history_page(State(st): State<AppState>, AxPath(raw): AxPath<Stri
         let subs = db::list_child_sessions(pool, std::slice::from_ref(&sid)).await?;
         ensure_agent_ready(&root).await?;
         let totals = usage_totals(pool, &root, &subs).await?;
-        let statuses = store().get_agent_statuses(&sid);
         let lead = lead_part(&root, &lead_rows, Some(&totals), sender_of(pool, &root).await?);
-        let members = subs.iter().map(|sub| member_part(&statuses, sub, &totals)).collect();
+        let members = subs.iter().map(|sub| member_part(sub, &totals)).collect();
         return Ok(json_status(StatusCode::OK, &HistoryBody { lead, members, has_more: false, next_cursor: None, truncated, pending_question: None, latest_prompt: None }));
     }
 
@@ -267,11 +270,10 @@ async fn agent_history_page(State(st): State<AppState>, AxPath(raw): AxPath<Stri
             Ok::<_, ApiError>(db::get_pending_question(pool, &sid).await?.map(|q| db::api::pending_question_response(&q)))
         })
         .await?;
-    let statuses = store().get_agent_statuses(&sid);
     let db::FirstHistoryPage { rows: lead_rows, has_more, boundary, latest_prompt } = page;
     log_page_breakdown(&sid, &lead_rows);
     let next_cursor = boundary.map(|b| format!("{}|{}", b.seq, db::codec::api_uuid(&b.id)));
-    let members = subs.iter().map(|sub| member_part(&statuses, sub, &totals)).collect();
+    let members = subs.iter().map(|sub| member_part(sub, &totals)).collect();
     let lead = lead_part(&root, &lead_rows, Some(&totals), sender_of(pool, &root).await?);
     let latest_prompt = latest_prompt.as_ref().map(MessageView);
     Ok(json_status(StatusCode::OK, &HistoryBody { lead, members, has_more, next_cursor, truncated: false, pending_question: pending, latest_prompt }))

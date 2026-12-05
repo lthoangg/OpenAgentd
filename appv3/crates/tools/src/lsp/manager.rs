@@ -9,10 +9,8 @@ use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tokio::task::JoinHandle;
 
 const USER_PATH_TIMEOUT: Duration = Duration::from_secs(3);
 const CLIENT_START_TIMEOUT: Duration = Duration::from_secs(15);
@@ -446,8 +444,9 @@ fn client_key(ws: &str, lang_id: &str, cmd: &[String]) -> ClientKey {
 pub struct LspManager {
     clients: Mutex<Vec<(ClientKey, Arc<LspClient>)>>,
     init_locks: Mutex<Vec<(InitKey, Arc<tokio::sync::Mutex<()>>)>>,
-    cleanup: Mutex<Option<JoinHandle<()>>>,
-    stopping: AtomicBool,
+    life: lifecycle::Lifecycle,
+    /// One stop at a time: a second waits for the first, then finds nothing left.
+    stop_lock: tokio::sync::Mutex<()>,
     unsupported: Mutex<HashMap<String, Instant>>,
 }
 
@@ -464,7 +463,13 @@ impl Default for LspManager {
 
 impl LspManager {
     pub fn new() -> Self {
-        Self { clients: Mutex::new(vec![]), init_locks: Mutex::new(vec![]), cleanup: Mutex::new(None), stopping: AtomicBool::new(false), unsupported: Mutex::new(HashMap::new()) }
+        Self {
+            clients: Mutex::new(vec![]),
+            init_locks: Mutex::new(vec![]),
+            life: lifecycle::Lifecycle::new(),
+            stop_lock: tokio::sync::Mutex::new(()),
+            unsupported: Mutex::new(HashMap::new()),
+        }
     }
 
     fn get_client(&self, key: &ClientKey) -> Option<Arc<LspClient>> {
@@ -508,17 +513,15 @@ impl LspManager {
     }
 
     pub fn start(&'static self) {
-        let mut g = self.cleanup.lock().unwrap();
-        if g.is_none() {
-            *g = Some(tokio::spawn(async move { self.cleanup_loop().await }));
-        }
+        let task = tokio::spawn(async move { self.cleanup_loop().await });
+        self.life.start(task.abort_handle());
     }
 
     async fn cleanup_loop(&self) {
         loop {
             tokio::time::sleep(CLEANUP_INTERVAL).await;
             self.cleanup_once(IDLE_STOP).await;
-            if self.stopping.load(Ordering::SeqCst) {
+            if !self.life.cleans_up() {
                 return;
             }
         }
@@ -530,7 +533,7 @@ impl LspManager {
         let locks: Vec<(InitKey, Arc<tokio::sync::Mutex<()>>)> = self.init_locks.lock().unwrap().clone();
         for (init_key, lock) in locks {
             let _g = lock.lock().await;
-            if self.stopping.load(Ordering::SeqCst) {
+            if !self.life.accepts_work() {
                 return;
             }
             let mut to_remove = vec![];
@@ -634,7 +637,7 @@ impl LspManager {
         let ws = workspace_root.to_string_lossy().into_owned();
         let lock = self.init_lock((ws.clone(), server_lang(lang_id).to_string()));
         let _g = lock.lock().await;
-        if self.stopping.load(Ordering::SeqCst) {
+        if !self.life.accepts_work() {
             return vec![];
         }
         let cmds = self.detect_commands(lang_id, Some(workspace_root), semantic_only).await;
@@ -835,12 +838,8 @@ impl LspManager {
     }
 
     pub async fn stop(&self) {
-        self.stopping.store(true, Ordering::SeqCst);
-        let task = self.cleanup.lock().unwrap().take();
-        if let Some(t) = task {
-            t.abort();
-            let _ = t.await;
-        }
+        let _one_at_a_time = self.stop_lock.lock().await;
+        let _stopping = self.life.begin_stop();
         let locks: Vec<(InitKey, Arc<tokio::sync::Mutex<()>>)> = self.init_locks.lock().unwrap().clone();
         for (init_key, lock) in locks {
             let _g = lock.lock().await;
@@ -851,7 +850,6 @@ impl LspManager {
                 self.pop_client_if(&k, &c);
             }
         }
-        self.stopping.store(false, Ordering::SeqCst);
     }
 }
 
@@ -1063,5 +1061,6 @@ pub async fn check_lsp_diagnostics(file_path: &Path, workspace_root: &Path) -> O
     format_diagnostics(&diagnostics, file_path, workspace_root)
 }
 
+mod lifecycle;
 #[cfg(test)]
 mod tests;

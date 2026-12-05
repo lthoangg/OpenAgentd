@@ -336,13 +336,16 @@ pub fn result_text(host: &str, decision: &Decision, saved: Option<&Result<String
 /// Close the open card `question_id` with `answers`. `None` when it was no
 /// longer open (already answered, or the user moved on).
 pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers: &[Vec<String>]) -> anyhow::Result<Option<String>> {
+    // Held from the check to the close, so an "Always" rule is saved only
+    // for a card this answer closes.
+    let hold = db::hold_question(question_id).await;
     let Some(row) = db::get_question(pool, question_id).await?.filter(|r| r.status == "pending") else { return Ok(None) };
     let host = host_of(&row).unwrap_or_default();
     let decision = if host.is_empty() { Decision::Decline(None) } else { decision(answers) };
     let saved = matches!(decision, Decision::Always).then(|| store().allow(&host));
     let text = result_text(&host, &decision, saved.as_ref());
     let av = json!(answers);
-    if db::resolve_pending_question_with(pool, question_id, "answered", Some(&av), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &av, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     // Kept only once the card is closed by this answer.

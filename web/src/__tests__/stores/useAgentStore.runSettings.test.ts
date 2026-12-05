@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { SETTINGS_CONFIRMED } from '@/stores/useAgentStore/run-settings-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 type RunBody = { model?: string | null; thinking_level?: string | null; credential_id?: string | null }
 const saveRunSettings = async (...args: unknown[]) => {
@@ -36,8 +38,9 @@ beforeEach(() => {
     sessionModel: 'agy:claude',
     sessionThinkingLevel: null,
     sessionCredentialId: null,
+    runSettingsState: SETTINGS_CONFIRMED,
     sessionRun: runOf(false),
-    error: null,
+    failureSlots: NO_FAILURES,
     _pendingMessages: [],
     _abortController: null,
     _reconnectTimer: null,
@@ -72,6 +75,48 @@ describe('setSessionRunSettings', () => {
     await Promise.resolve()
     expect(updateSessionRunSettings).toHaveBeenLastCalledWith('session-1', { credential_id: 'cred-off' })
     expect(useAgentStore.getState().sessionCredentialId).toBe('cred-off')
+  })
+
+  it('an older save that fails after a newer one succeeded does not roll the newer one back', async () => {
+    const replies: Array<{ ok: boolean; body: RunBody }> = []
+    let release!: Array<() => void>
+    release = []
+    updateSessionRunSettings.mockImplementation((...args: unknown[]) => new Promise((resolve, reject) => {
+      const body = args[1] as RunBody
+      release.push(() => {
+        replies.push({ ok: body.credential_id === 'cred-b', body })
+        if (body.credential_id === 'cred-b') resolve({ id: 'session-1', model: 'agy:claude', thinking_level: null, credential_id: 'cred-b' })
+        else reject(new Error('turned off'))
+      })
+    }) as never)
+    const a = useAgentStore.getState().setSessionRunSettings({ credentialId: 'cred-a' })
+    const b = useAgentStore.getState().setSessionRunSettings({ credentialId: 'cred-b' })
+    release[1]()
+    expect(await b).toBe(true)
+    release[0]()
+    expect(await a).toBe(false)
+    expect(useAgentStore.getState().sessionCredentialId).toBe('cred-b')
+    expect(useAgentStore.getState().runSettingsState.kind).toBe('confirmed')
+    updateSessionRunSettings.mockImplementation(saveRunSettings)
+  })
+
+  it('the newest save failing puts back the last settings the server confirmed', async () => {
+    let release!: Array<() => void>
+    release = []
+    updateSessionRunSettings.mockImplementation((...args: unknown[]) => new Promise((resolve, reject) => {
+      const body = args[1] as RunBody
+      release.push(() => (body.credential_id === 'cred-a'
+        ? resolve({ id: 'session-1', model: 'agy:claude', thinking_level: null, credential_id: 'cred-a' })
+        : reject(new Error('turned off'))))
+    }) as never)
+    const a = useAgentStore.getState().setSessionRunSettings({ credentialId: 'cred-a' })
+    const b = useAgentStore.getState().setSessionRunSettings({ credentialId: 'cred-b' })
+    release[0]()
+    await a
+    release[1]()
+    expect(await b).toBe(false)
+    expect(useAgentStore.getState().sessionCredentialId).toBe('cred-a')
+    updateSessionRunSettings.mockImplementation(saveRunSettings)
   })
 
   it('keeps a new-session draft local and sends the account with the first message', async () => {

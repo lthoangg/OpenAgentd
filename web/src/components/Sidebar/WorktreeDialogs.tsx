@@ -18,11 +18,11 @@ import { WorktreeFields } from './WorktreeFields'
 import type { WorktreeActions } from './useWorktreeActions'
 
 export function CreateWorktreeDialog({ worktrees, error }: { worktrees: WorktreeActions; error: string | null }) {
-  const { worktreeTarget, setWorktreeTarget, worktreeName, setWorktreeName, worktreeBranch, setWorktreeBranch, worktreeLoading, submitWorktree } = worktrees
+  const { worktreeTarget, closeWorktreeDialog, worktreeName, setWorktreeName, worktreeBranch, setWorktreeBranch, worktreeLoading, submitWorktree } = worktrees
   return (
     <Dialog
       open={worktreeTarget !== null}
-      onOpenChange={(open) => { if (!open) setWorktreeTarget(null) }}
+      onOpenChange={(open) => { if (!open) closeWorktreeDialog() }}
     >
       <DialogContent size="lg">
         <form onSubmit={submitWorktree} className="space-y-3">
@@ -59,7 +59,7 @@ export function CreateWorktreeDialog({ worktrees, error }: { worktrees: Worktree
             {error && <p className="mt-2 text-xs text-(--color-error)">{error}</p>}
           </div>
           <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setWorktreeTarget(null)}>Cancel</Button>
+            <Button type="button" variant="default" onClick={closeWorktreeDialog}>Cancel</Button>
             <Button variant="primary" type="submit" disabled={worktreeLoading}>
               {worktreeLoading ? 'Creating…' : 'Create and open'}
             </Button>
@@ -71,11 +71,11 @@ export function CreateWorktreeDialog({ worktrees, error }: { worktrees: Worktree
 }
 
 export function RenameWorktreeDialog({ worktrees, error }: { worktrees: WorktreeActions; error: string | null }) {
-  const { worktreeEditTarget, setWorktreeEditTarget, worktreeEditTitle, setWorktreeEditTitle, worktreeEditLoading, worktreeEditInputRef, submitWorktreeTitle } = worktrees
+  const { worktreeEditTarget, closeWorktreeDialog, worktreeEditTitle, setWorktreeEditTitle, worktreeEditLoading, worktreeEditInputRef, submitWorktreeTitle } = worktrees
   return (
     <Dialog
       open={worktreeEditTarget !== null}
-      onOpenChange={(open) => { if (!open) setWorktreeEditTarget(null) }}
+      onOpenChange={(open) => { if (!open) closeWorktreeDialog() }}
     >
       <DialogContent size="xs" padding="compact">
         <form onSubmit={submitWorktreeTitle} className="space-y-3">
@@ -108,7 +108,7 @@ export function RenameWorktreeDialog({ worktrees, error }: { worktrees: Worktree
             {error && <p className="mt-2 text-xs text-(--color-error)">{error}</p>}
           </div>
           <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setWorktreeEditTarget(null)}>Cancel</Button>
+            <Button type="button" variant="default" onClick={closeWorktreeDialog}>Cancel</Button>
             <Button variant="primary" type="submit" disabled={!worktreeEditTitle.trim() || worktreeEditLoading}>
               {worktreeEditLoading ? 'Saving…' : 'Save'}
             </Button>

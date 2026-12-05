@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "bun:test"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 /**
  * Coding-mode workspace invalidation.
@@ -43,7 +44,7 @@ function resetStore(overrides: Partial<ReturnType<typeof useAgentStore.getState>
     sessionTitle: null,
     sessionRun: runOf(false),
     streamLink: linkOf(false),
-    error: null,
+    failureSlots: NO_FAILURES,
     _pendingMessages: [],
     _sessionGeneration: 0,
     cacheInvalidations: [],

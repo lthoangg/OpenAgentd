@@ -257,7 +257,7 @@ describe("useAgentStore — ask_user", () => {
     expect(pending?.planRevision).toBeUndefined()
   })
 
-  it("refreshes the plan once when a plan review closes", () => {
+  it("refreshes the plan and the task board once when a plan review closes", () => {
     ask({ kind: "plan_review", plan_revision: 2 })
     // Opening the review refreshed it already (covered above); count the close.
     useAgentStore.setState({ cacheInvalidations: [] })
@@ -270,7 +270,10 @@ describe("useAgentStore — ask_user", () => {
       answers: [["Approve"]],
     })
 
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "plan", sessionId: SESSION_ID }])
+    expect(useAgentStore.getState().cacheInvalidations).toEqual([
+      { kind: "plan", sessionId: SESSION_ID },
+      { kind: "todos", sessionId: SESSION_ID },
+    ])
   })
 
   it("does not refresh the plan when an ask_user question closes", () => {
@@ -342,7 +345,7 @@ describe("useAgentStore — ask_user", () => {
      * of deriving the answer is that none of them needs its own bookkeeping.
      */
     function awaitingRestart(): boolean {
-      return isAwaitingRestartOutput(useAgentStore.getState().agentStreams.openagentd)
+      return isAwaitingRestartOutput(useAgentStore.getState())
     }
 
     function suspend() {

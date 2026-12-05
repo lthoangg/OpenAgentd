@@ -26,6 +26,7 @@ import { useSessionBootstrap } from '@/components/AgentChatView/useSessionBootst
 import type { InputComposerHandle } from '@/components/InputComposer'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 const BASE = process.env.OAD_BENCH_URL ?? ''
 const SESSIONS = (process.env.OAD_BENCH_SESSIONS ?? '').split(',').filter(Boolean)
@@ -125,7 +126,7 @@ describe('open a long session (bench)', () => {
         await useAgentStore.getState().loadSession(sessionId, WORKSPACE)
         load.push(performance.now() - started)
         const state = useAgentStore.getState()
-        expect(state.error).toBeNull()
+        expect(failureOf(state, 'load')).toBeNull()
         const lead = state.leadName ? state.agentStreams[state.leadName] : undefined
         const mountStarted = performance.now()
         render(<AgentView blocks={lead?.blocks ?? []} currentBlocks={lead?.currentBlocks ?? []} isWorking={false} />)
@@ -158,7 +159,7 @@ describe('open a long session (bench)', () => {
       })
       const timeout = new Promise<void>((resolve) => setTimeout(resolve, 30_000))
       await Promise.race([seen, timeout])
-      expect(useAgentStore.getState().error).toBeNull()
+      expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
       expect(frames.live).toBeDefined()
       history.push(frames.history ?? NaN)
       live.push(frames.live ?? NaN)

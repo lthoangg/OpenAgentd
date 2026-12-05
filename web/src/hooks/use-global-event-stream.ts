@@ -8,7 +8,7 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { sendDesktopNotification } from '@/lib/desktop-notifications'
 import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
-import { appendSubagent, bumpSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
+import { bumpSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import type { SessionGoalResponse } from '@/api/types'
 import { isSessionGoal } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -220,12 +220,12 @@ async function handleEvent(
       return false
     }
     markSessionRunning(queryClient, sessionId, true)
-    // A subagent turn starting (a follow-up from its lead, or an answer to
-    // its question) changes what the lead's member list reports; the row
-    // reads it from there while that lead or one of its subagents is open.
+    // A delegated session's turn starting (a follow-up from its sender, or
+    // the user chatting in it) changes what the sender's team roster
+    // reports; the row reads it from there while that sender is open.
     const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
     if (parentSessionId) {
-      queryClient.invalidateQueries({ queryKey: queryKeys.session.subagents(parentSessionId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
     }
 
     const before = useAgentStore.getState()
@@ -261,12 +261,12 @@ async function handleEvent(
     markSessionRunning(queryClient, sessionId, false)
     const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
     if (parentSessionId) {
-      queryClient.invalidateQueries({ queryKey: queryKeys.session.subagents(parentSessionId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
     }
-    queryClient.invalidateQueries({ queryKey: queryKeys.session.subagents(sessionId) })
+    queryClient.invalidateQueries({ queryKey: queryKeys.session.team(sessionId) })
 
     const before = useAgentStore.getState()
-    // Subagent output surfaces through its lead, a stopped turn is the
+    // A delegated session's output surfaces through its sender, a stopped turn is the
     // user's own doing, an idle compaction only summarises what was
     // already read, and a quiet turn only agents worked in (another
     // workspace's request) is theirs to read; none has anything new for the user.
@@ -310,46 +310,6 @@ async function handleEvent(
     markAutoTitle(sessionId, title)
     if (useAgentStore.getState().sessionId === sessionId) useAgentStore.setState({ sessionTitle: title })
     patchSessionTitle(queryClient, sessionId, title)
-    return true
-  }
-
-  if (type === 'subagent_spawned') {
-    const leadId = typeof event.lead_session_id === 'string' ? event.lead_session_id : null
-    const subSessionId = typeof event.session_id === 'string' ? event.session_id : null
-    const handle = typeof event.handle === 'string' ? event.handle : null
-    const title = typeof event.title === 'string' ? event.title : (handle ?? 'Subagent')
-    const workspace = typeof event.workspace === 'string' ? event.workspace : ''
-    if (leadId && subSessionId) {
-      appendSubagent(queryClient, leadId, {
-        id: subSessionId,
-        title,
-        agent_name: handle,
-        workspace,
-        running: true,
-      })
-      queryClient.invalidateQueries({ queryKey: queryKeys.session.subagents(leadId) })
-    } else {
-      queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
-    }
-    return true
-  }
-
-  if (type === 'subagent_status') {
-    const leadId = typeof event.lead_session_id === 'string' ? event.lead_session_id : null
-    const subSessionId = typeof event.session_id === 'string' ? event.session_id : null
-    const status = typeof event.status === 'string' ? event.status : null
-    if (subSessionId && status) {
-      const isWorking = status === 'working'
-      const isWaiting = status === 'waiting_lead'
-      const found = patchSessionRunning(queryClient, subSessionId, isWorking, isWaiting)
-      if (!found) {
-        queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
-      }
-    }
-    if (leadId) {
-      queryClient.invalidateQueries({ queryKey: queryKeys.session.subagents(leadId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.session.waiting(leadId) })
-    }
     return true
   }
 

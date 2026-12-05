@@ -1,12 +1,12 @@
 //! Changes the user confirms on a card (`appv3_agent::confirm`), end to end
-//! through `workspace(action='set_groups')`: the call pauses the turn, only
+//! through `team(action='set_groups')`: the call pauses the turn, only
 //! **Apply** changes anything, it applies once, and it re-checks the state
 //! it was proposed against.
 
 use appv3_agent::confirm::{self, CONFIRM_DEFERRED, CONFIRM_KIND};
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::tools::workspace::WorkspaceTool;
+use appv3_agent::tools::team::TeamTool;
 use appv3_agent::Agent;
 use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::{ChatMessage, LlmProvider};
@@ -95,7 +95,7 @@ async fn harness(name: &str, turns: Vec<MockTurn>) -> Harness {
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
-    let tool = Arc::new(WorkspaceTool::new(sid.clone(), pool.clone()));
+    let tool = Arc::new(TeamTool::new(sid.clone(), pool.clone()));
     let agent = Agent::new(p, "code", "You are a test agent.", vec![tool], Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(repos.api.clone()), pool.clone(), factory, None);
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: repos.api.clone(), ..Default::default() }).await.unwrap();
@@ -144,11 +144,11 @@ async fn a_group_brief_is_set_with_the_group_and_rechecked() {
         "brief",
         vec![
             // A new group created with its brief.
-            MockProvider::tool_call("c1", "workspace", &with_brief("api", "backend", "api = Rust backend")),
+            MockProvider::tool_call("c1", "team", &with_brief("api", "backend", "api = Rust backend")),
             // Only the brief of a group api is already in.
-            MockProvider::tool_call("c2", "workspace", &with_brief("api", "backend", "api = Rust backend, web = Next.js")),
+            MockProvider::tool_call("c2", "team", &with_brief("api", "backend", "api = Rust backend, web = Next.js")),
             // The brief is edited elsewhere while this card is open.
-            MockProvider::tool_call("c3", "workspace", &with_brief("api", "backend", "")),
+            MockProvider::tool_call("c3", "team", &with_brief("api", "backend", "")),
             MockProvider::text("OK."),
         ],
     )
@@ -189,7 +189,7 @@ async fn a_brief_names_one_group_and_fits_the_limit() {
     let r = repos(&pool, "brief-args").await;
     let sid = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: r.api.clone(), ..Default::default() }).await.unwrap();
-    let tool = WorkspaceTool::new(sid.to_string(), pool.clone());
+    let tool = TeamTool::new(sid.to_string(), pool.clone());
     let c = ctx(&r.api, &sid.to_string(), None);
     let t = text(&tool, &c, json!({"action": "set_groups", "workspace": "api", "join": ["a", "b"], "brief": "x"})).await;
     assert!(t.contains("brief describes one group"), "{t}");
@@ -203,7 +203,7 @@ async fn a_brief_names_one_group_and_fits_the_limit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_group_change_waits_for_apply_and_applies_once() {
     let wt = root().join("apply").join("api-wt").display().to_string();
-    let h = harness("apply", vec![MockProvider::tool_call("c1", "workspace", &join(&wt, &["acme"])), MockProvider::text("Grouped.")]).await;
+    let h = harness("apply", vec![MockProvider::tool_call("c1", "team", &join(&wt, &["acme"])), MockProvider::text("Grouped.")]).await;
     assert_eq!(appv3_db::resolve_path(&wt), h.repos.api_wt);
     h.send("Group this repo with web.").await;
 
@@ -229,7 +229,7 @@ async fn a_group_change_waits_for_apply_and_applies_once() {
 async fn cancel_or_a_typed_answer_changes_nothing() {
     let h = harness(
         "cancel",
-        vec![MockProvider::tool_call("c1", "workspace", &join("api", &["acme"])), MockProvider::tool_call("c2", "workspace", &join("api", &["acme"])), MockProvider::text("OK.")],
+        vec![MockProvider::tool_call("c1", "team", &join("api", &["acme"])), MockProvider::tool_call("c2", "team", &join("api", &["acme"])), MockProvider::text("OK.")],
     )
     .await;
     h.send("Group api with web.").await;
@@ -250,11 +250,7 @@ async fn cancel_or_a_typed_answer_changes_nothing() {
 async fn apply_rechecks_what_the_card_showed() {
     let h = harness(
         "recheck",
-        vec![
-            MockProvider::tool_call("c1", "workspace", &join("api", &["acme"])),
-            MockProvider::tool_call("c2", "workspace", &join("api", &["backend"])),
-            MockProvider::text("OK."),
-        ],
+        vec![MockProvider::tool_call("c1", "team", &join("api", &["acme"])), MockProvider::tool_call("c2", "team", &join("api", &["backend"])), MockProvider::text("OK.")],
     )
     .await;
     h.send("Group api with web.").await;
@@ -281,9 +277,7 @@ async fn apply_rechecks_what_the_card_showed() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_change_is_confirmed_at_a_time() {
-    let h =
-        harness("two", vec![MockProvider::tool_calls(&[("c1", "workspace", &join("api", &["acme"])), ("c2", "workspace", &join("web", &["backend"]))]), MockProvider::text("OK.")])
-            .await;
+    let h = harness("two", vec![MockProvider::tool_calls(&[("c1", "team", &join("api", &["acme"])), ("c2", "team", &join("web", &["backend"]))]), MockProvider::text("OK.")]).await;
     h.send("Group them.").await;
     let row = h.card().await;
     assert_eq!(row.tool_call_id, "c1");
@@ -312,7 +306,7 @@ fn ctx(ws: &str, sid: &str, mode: Option<&str>) -> ToolContext {
     }
 }
 
-async fn text(tool: &WorkspaceTool, c: &ToolContext, args: Value) -> String {
+async fn text(tool: &TeamTool, c: &ToolContext, args: Value) -> String {
     match tool.run(c, args).await {
         Ok(o) => format!("{o:?}"),
         Err(ToolError::Suspended(_)) => "suspended".into(),
@@ -327,7 +321,7 @@ async fn unregistered_chat_and_plan_mode_are_refused() {
     let r = repos(&pool, "refused").await;
     let sid = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: r.api.clone(), ..Default::default() }).await.unwrap();
-    let tool = WorkspaceTool::new(sid.to_string(), pool.clone());
+    let tool = TeamTool::new(sid.to_string(), pool.clone());
     let code = ctx(&r.api, &sid.to_string(), None);
 
     let unregistered: PathBuf = root.join("refused").join("elsewhere");
@@ -346,10 +340,10 @@ async fn unregistered_chat_and_plan_mode_are_refused() {
 
     let plan = ctx(&r.api, &sid.to_string(), Some("plan"));
     let t = text(&tool, &plan, json!({"action": "set_groups", "workspace": "api", "join": ["acme"]})).await;
-    assert!(t.contains("unavailable in Plan mode; only action='list' is"), "{t}");
-    let t = text(&tool, &plan, json!({"workspace": "web", "message": "hi"})).await;
-    assert!(t.contains("unavailable in Plan mode"), "{t}");
+    assert!(t.contains("Changes are unavailable in Plan mode"), "{t}");
+    let t = text(&tool, &plan, json!({"worktree": "spike", "message": "hi"})).await;
+    assert!(t.contains("a worktree cannot be created or used in Plan mode"), "{t}");
     let t = text(&tool, &plan, json!({"action": "list"})).await;
-    assert!(t.contains("Workspaces you can message"), "{t}");
+    assert!(t.contains("No agent works for this session yet.") && t.contains("Workspaces you can message"), "{t}");
     assert!(groups_of(&pool, &r.api).await.is_empty());
 }

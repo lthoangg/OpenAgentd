@@ -1,36 +1,14 @@
 import { describe, expect, it, mock } from 'bun:test'
 import {
-  beginWorktreeTitleEdit,
-  buildOpenWorktreeDialogState,
   prepareWorktreeRename,
   submitWorktreeRename,
 } from '@/components/Sidebar/worktree-dialog'
 
 describe('Sidebar helpers', () => {
   it('exports worktree dialog helpers used by the component', async () => {
-    expect(buildOpenWorktreeDialogState('/repo/project')).toEqual({
-      target: '/repo/project',
-      name: '',
-      branch: '',
-      removing: null,
-      error: null,
-    })
-
-    const editState = beginWorktreeTitleEdit({
-      name: 'task-a',
-      directory: '/repo/project/task-a',
-      branch: 'feat',
-      managed: true,
-    })
-    expect(editState).toEqual({
-      target: {
-        name: 'task-a',
-        directory: '/repo/project/task-a',
-        branch: 'feat',
-        managed: true,
-      },
-      title: 'task-a',
-    })
+    const editState = {
+      target: { name: 'task-a', directory: '/repo/project/task-a', branch: 'feat', managed: true },
+    }
 
     expect(prepareWorktreeRename(editState.target, '  Review UI  ')).toEqual({
       directory: '/repo/project/task-a',

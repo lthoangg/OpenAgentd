@@ -7,6 +7,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { OPEN_SESSION_EVENT } from '@/utils/workspace-messages'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
 
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
 const { Composer } = await import('@/components/composer/Composer')
@@ -240,7 +241,7 @@ describe('PendingMessageQueue', () => {
 
     expect(restoreListener).not.toHaveBeenCalled()
     expect(useAgentStore.getState()._pendingMessages).toEqual([])
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'queue')).toBeNull()
     expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['Already sent to the agent'])
     window.removeEventListener('queue:restore-draft', restoreListener)
   })
@@ -252,7 +253,7 @@ describe('PendingMessageQueue', () => {
     answerCancel(500)
     useAgentStore.setState({
       sessionId: 'session-1',
-      error: null,
+      failureSlots: NO_FAILURES,
       _pendingMessages: [{ id: 'pending-1', sessionId: 'session-1', content: 'Still queued' }],
     })
 
@@ -261,7 +262,7 @@ describe('PendingMessageQueue', () => {
 
     expect(restoreListener).not.toHaveBeenCalled()
     expect(useAgentStore.getState()._pendingMessages.map((m) => m.id)).toEqual(['pending-1'])
-    expect(useAgentStore.getState().error).toBeTruthy()
+    expect(failureOf(useAgentStore.getState(), 'queue')).toBeTruthy()
     window.removeEventListener('queue:restore-draft', restoreListener)
   })
 
@@ -343,7 +344,7 @@ describe('PendingMessageQueue', () => {
       answerCancel(500)
       useAgentStore.setState({
         sessionId: 'session-1',
-        error: null,
+        failureSlots: NO_FAILURES,
         _pendingMessages: [{ id: 'pending-1', sessionId: 'session-1', content: 'Still queued' }],
       })
 
@@ -351,7 +352,7 @@ describe('PendingMessageQueue', () => {
       await user.click(screen.getByRole('button', { name: 'Remove queued message' }))
 
       expect(useAgentStore.getState()._pendingMessages.map((m) => m.id)).toEqual(['pending-1'])
-      expect(useAgentStore.getState().error).toBeTruthy()
+      expect(failureOf(useAgentStore.getState(), 'queue')).toBeTruthy()
       // The failure is the store's to report; nothing claims the message was removed.
       expect(useToastStore.getState().toasts.map((t) => t.title)).not.toContain('Queued message removed')
     })
@@ -675,5 +676,27 @@ describe('PendingMessageQueue look', () => {
 
     expect(screen.queryByText('Steer this way')).toBeNull()
     expect(document.querySelector('[data-composer-queue]')).toBeNull()
+  })
+})
+
+describe('PendingMessageQueue while a remove is out', () => {
+  it('disables Edit and Remove until the server answers, and sends one cancel', async () => {
+    let answer!: (res: Response) => void
+    const fetchMock = mock(() => new Promise<Response>((resolve) => { answer = resolve }))
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+    useAgentStore.setState({
+      sessionId: 'session-1',
+      sessionRun: runOf(true),
+      _pendingMessages: [{ id: 'busy-1', sessionId: 'session-1', content: 'steer me' }],
+    })
+    render(<PendingMessageQueue />)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Remove queued message' }))
+    expect(screen.getByRole('button', { name: 'Remove queued message' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Edit queued message' }).hasAttribute('disabled')).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => { answer(new Response(null, { status: 204 })) })
+    expect(screen.queryByRole('button', { name: 'Remove queued message' })).toBeNull()
   })
 })

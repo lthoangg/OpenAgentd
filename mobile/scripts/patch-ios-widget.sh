@@ -9,9 +9,10 @@
 #   Swift bridge the Rust shell calls to store the widget snapshot);
 # * an App Group, `group.<app bundle id>`, on both, so they share storage.
 # * an `OpenAgentdNotifications` Notification Service Extension target
-#   (ios-widget/NotificationService), embedded in the app with the same App
-#   Group. It opens the end-to-end encrypted letters of OpenAgentd Cloud
-#   pushes; its Keychain access group is the App Group
+#   (ios-widget/NotificationService + ios-widget/Shared), embedded in the app
+#   with the same App Group. It opens the end-to-end encrypted letters of
+#   OpenAgentd Cloud pushes, and updates the widgets' row for that session;
+#   its Keychain access group is the App Group
 #   (ios-widget/App/KeychainBridge.swift).
 # * `aps-environment = development` on the app, so Xcode-signed builds
 #   (`make ios-dev*`, automatic signing) can register for push
@@ -167,6 +168,7 @@ extension = f"""{BEGIN}  {EXT_TARGET}:
     deploymentTarget: "15.0"
     sources:
       - path: ../../../ios-widget/NotificationService
+      - path: ../../../ios-widget/Shared
     info:
       path: {NSE_TARGET}/Info.plist
       properties:
@@ -184,6 +186,7 @@ extension = f"""{BEGIN}  {EXT_TARGET}:
           - group.$(OA_APP_BUNDLE_ID)
     dependencies:
       - sdk: UserNotifications.framework
+      - sdk: WidgetKit.framework
     settings:
       base:
         OA_APP_BUNDLE_ID: {app_id}
@@ -212,10 +215,10 @@ pbxproj="src-tauri/gen/apple/openagentd-mobile.xcodeproj/project.pbxproj"
 if [ "$status" -ne 0 ] && [ "$status" -ne 10 ]; then
   exit "$status"
 fi
-# A Swift file added under ios-widget/App since the last
+# A Swift file added under ios-widget/App or ios-widget/Shared since the last
 # generation is missing from it too.
 missing_source=0
-for source in ios-widget/App/*.swift; do
+for source in ios-widget/App/*.swift ios-widget/Shared/*.swift; do
   [ -e "$source" ] || continue
   grep -q "$(basename "$source")" "$pbxproj" 2>/dev/null || missing_source=1
 done

@@ -159,6 +159,12 @@ agnostic by design.
   in dollars, and falls back to the legacy monthly limit. Token refresh
   retries transient failures and keeps the saved session unless xAI rejects
   the grant `[v3.29.0]`.
+- **One prompt cache for a conversation's agents** `[v3.67.0]` — every session
+  of one conversation tree (a session and the agents it started, down the
+  chain) sends the root session's id as `prompt_cache_key` to Codex/ChatGPT and
+  Grok, as the Codex CLI does, so a copy that starts from its sender's system
+  prompt and conversation reads the sender's cached prefix. Each session keeps
+  its own `session_id`.
 - **Codex usage monitor** `[v1.32.0, v1.131.0, v1.131.1]` — Settings → Models shows live Codex
   OAuth usage windows, resets, credits, unlimited plans, and spend-cap/limit states.
   Workspace spend caps report used/limit/remaining amounts and a reset time — the only
@@ -193,7 +199,8 @@ agnostic by design.
   the new first ready credential at once. Cooldowns are shared by every
   session and subagent, and title and summary calls skip cooling credentials.
   Only when every credential is cooling down does the agent wait for the
-  earliest reset. Keys in one organization often share limits, so extra keys
+  earliest reset; an account at its spend cap is left out of that wait, since
+  its cap does not lift with time `[v3.67.0]`. Keys in one organization often share limits, so extra keys
   don't always add quota. A key exported in the server's environment pins the
   provider and shows as a read-only "From environment" row. Bedrock and
   Vertex AI keep a single credential. Provider plugins keep one too, unless

@@ -235,19 +235,43 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
     if let Some(Value::Object(r)) = extra.get("reply_from") {
         let status = s(r, "status");
         let what = if status == "completed" { "Reply" } else { "Status update" };
-        return Some(format!("[{what} from the agent in workspace '{}' ({}), session {}, status {status}]:", s(r, "workspace_name"), s(r, "workspace"), s(r, "session_id")));
+        // Replies saved since the team merge name the delegate by its handle.
+        let who = match s(r, "handle") {
+            h if h.is_empty() => "the agent".to_string(),
+            h => h,
+        };
+        return Some(format!("[{what} from {who} in workspace '{}' ({}), session {}, status {status}]:", s(r, "workspace_name"), s(r, "workspace"), s(r, "session_id")));
     }
     let Some(Value::Object(f)) = extra.get("sent_from") else { return None };
     let reply = f.get("reply").is_some_and(crate::util::truthy);
-    // Requests saved since v3.50.0 (`v: 2`) also say how to get a decision;
-    // older rows keep their text, so their sessions keep their prompt cache.
-    let asks_sender = f.get("v").and_then(Value::as_i64).is_some_and(|v| v >= 2);
-    let tail = match (reply, asks_sender) {
-        (true, false) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.",
-        (true, true) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `workspace` to reply.",
-        (false, false) => "No reply is expected.",
-        (false, true) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
+    // Requests saved since v3.50.0 (`v: 2`) also say how to get a decision,
+    // and since `v: 3` when the reply goes out; older rows keep their text,
+    // so their sessions keep their prompt cache.
+    let v = f.get("v").and_then(Value::as_i64).unwrap_or(1);
+    let tail = match (reply, v) {
+        (true, ..=1) => "Your final answer is delivered back to it automatically, so end with a self-contained summary; do not call `workspace` to reply.",
+        (true, 2) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply.",
+        (true, _) => "The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply. It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started): you may end a turn while one runs, and the turn its result starts answers.",
+        (false, ..=1) => "No reply is expected.",
+        (false, _) => "No reply is expected. The user is not following this session: decide on reasonable assumptions and state them in your answer.",
     };
+    // The request that started a copy of its sender (`team`) says what the
+    // copy is; the copy's prompt is its sender's, so this is the only place.
+    if let Some(start) = f.get("start").and_then(Value::as_str) {
+        let who = match start {
+            "fork" => format!("You are a fork of the conversation above: the agent in session {} started you to do one task, the message below, while it goes on with its own work. From here on, work only on that task.", s(f, "session_id")),
+            _ => format!(
+                "You are a copy of the agent in workspace '{}' ({}), session {}, started to do one task for it: the message below. You did not see its conversation, so this message is all you know.",
+                s(f, "workspace_name"),
+                s(f, "workspace"),
+                s(f, "session_id")
+            ),
+        };
+        return Some(format!(
+            "[{who} {tail} Lead with the result and cite path:line instead of pasting large blocks: it receives at most {} characters. Other agents may be changing this checkout: edit only what your task covers, and when a build or test fails in code you did not touch, say so instead of fixing it.]",
+            appv3_core::pystr::thousands(crate::delegation::engine::MAX_REPORT_CHARS)
+        ));
+    }
     // Written once when the request is saved, so a row renders the same forever.
     let stopped = if f.get("stopped_turn").is_some_and(crate::util::truthy) { " It stopped your previous turn to send this." } else { "" };
     Some(format!(
@@ -570,6 +594,18 @@ mod tests {
         assert!(c.contains("The user is not following this session") && c.contains("end with the question as your final answer"), "{c}");
         let c = new(false);
         assert!(c.contains("No reply is expected.") && c.contains("decide on reasonable assumptions and state them"), "{c}");
+        assert!(!new(true).contains("nothing you wait for"), "a v2 request changed its text");
+    }
+
+    /// A request saved since `v: 3` says its reply waits for what the
+    /// session waits for; a request without a reply is as in `v: 2`.
+    #[test]
+    fn a_v3_request_says_the_reply_waits_for_running_work() {
+        let with = |reply: bool, v: i64| user_with(json!({"sent_from": {"session_id": "s1", "workspace": "/r/app", "workspace_name": "app", "reply": reply, "v": v}}));
+        let c = with(true, 3);
+        assert!(c.contains("end with the question as your final answer"), "{c}");
+        assert!(c.contains("It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started)"), "{c}");
+        assert_eq!(with(false, 3), with(false, 2));
     }
 
     /// A request's header is fixed when it is saved: fields stamped later
@@ -588,7 +624,7 @@ mod tests {
         let mut stamped = base.clone();
         stamped["replied_at"] = json!("2026-01-01T00:00:00Z");
         stamped["error_notified_at"] = json!("2026-01-01T00:00:01Z");
-        assert_eq!(user_with(json!({"sent_from": stamped, "hold_until_turn_end": true, "queue_status": "queued"})), plain);
+        assert_eq!(user_with(json!({"sent_from": stamped})), plain);
         let mut stopped = base;
         stopped["stopped_turn"] = json!(true);
         let c = user_with(json!({"sent_from": stopped}));

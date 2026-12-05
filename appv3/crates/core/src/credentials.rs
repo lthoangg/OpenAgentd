@@ -458,12 +458,18 @@ pub fn rotate_from<'a>(provider_id: &str, failed_id: &str, enabled: &[&'a Creden
 }
 
 /// Seconds until the earliest cooling credential (other than `except`)
-/// recovers; `None` when one is ready now or none is cooling.
+/// recovers; `None` when one is ready now or none is cooling. A spend cap
+/// does not lift with time, so credentials cooling for one are left out:
+/// with only those left, there is nothing to wait for.
 pub fn earliest_recovery(provider_id: &str, enabled: &[&Credential], except: Option<&str>) -> Option<f64> {
     let now = now_s();
     let mut best: Option<f64> = None;
     for c in enabled.iter().filter(|c| Some(c.id.as_str()) != except) {
-        let wait = cooldown(provider_id, &c.id).map(|cd| cd.until - now)?;
+        let cd = cooldown(provider_id, &c.id)?;
+        if cd.reason == "spend_limit" {
+            continue;
+        }
+        let wait = cd.until - now;
         best = Some(best.map_or(wait, |b: f64| b.min(wait)));
     }
     best
@@ -680,6 +686,23 @@ mod tests {
         let wait = earliest_recovery(pid, &enabled, None).unwrap();
         assert!((25.0..=30.0).contains(&wait), "{wait}");
         assert!(earliest_recovery(pid, &enabled, Some("b")).unwrap() > 500.0);
+    }
+
+    /// A spend cap does not lift with time, so it never sets the wait: the
+    /// pool waits for the first account that will reset, and with only
+    /// capped accounts left there is nothing to wait for.
+    #[test]
+    fn a_spend_capped_credential_is_not_waited_for() {
+        let pid = "test-recovery-spend-cap";
+        let (a, b, c) = (cred("a", "1"), cred("b", "2"), cred("c", "3"));
+        set_cooldown(pid, "a", now_s() + 2958.0, "quota");
+        set_cooldown(pid, "b", now_s() + 600.0, "spend_limit");
+        set_cooldown(pid, "c", now_s() + 12000.0, "quota");
+        let wait = earliest_recovery(pid, &[&a, &b, &c], None).unwrap();
+        assert!((2950.0..=2958.0).contains(&wait), "{wait}");
+        assert_eq!(earliest_recovery(pid, &[&b], None), None, "only a capped account");
+        let d = cred("d", "4");
+        assert_eq!(earliest_recovery(pid, &[&b, &d], None), None, "a ready account");
     }
 
     #[test]

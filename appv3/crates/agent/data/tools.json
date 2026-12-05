@@ -5,16 +5,17 @@
     "read", "grep", "glob", "patch", "shell", "web_search", "web_fetch",
     "generate_image", "generate_video",
     "mcp",
-    "ask_user", "team", "plan", "update_goal", "browser", "ask_lead", "workspace",
+    "ask_user", "team", "plan", "update_goal", "browser",
     "secret"
   ],
   "former_names": {
     "todo_manage": "todo",
     "schedule_task": "schedule",
-    "send_to_workspace": "workspace",
+    "send_to_workspace": "team",
+    "workspace": "team",
     "delegate": "team",
     "submit_plan": "plan",
     "preview": "browser"
   },
-  "retired": ["lsp"]
+  "retired": ["lsp", "ask_lead"]
 }

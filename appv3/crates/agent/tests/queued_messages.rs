@@ -86,10 +86,10 @@ impl Harness {
     }
 
     /// Every user row the model reads on later turns (hidden context notes
-    /// included), in transcript order.
+    /// included, the `<workspace>` note left out), in transcript order.
     async fn stored_model_user_texts(&self) -> Vec<String> {
         let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
-        rows.into_iter().filter(|r| r.role == "user").filter_map(|r| r.content).collect()
+        rows.into_iter().filter(|r| r.role == "user" && !r.extra_json().is_some_and(|e| e.get(appv3_db::WORKSPACE_NOTE_KEY).is_some())).filter_map(|r| r.content).collect()
     }
 
     /// Stored roles in transcript order.

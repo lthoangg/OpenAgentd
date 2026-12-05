@@ -8,12 +8,15 @@ import { sessionHistory } from '@/api/client'
 import { takePrefetchedHistory } from '@/lib/session-prefetch'
 import { readBlocks } from '@/utils/blocks'
 import { isTransientNetworkError } from '@/utils/errors'
-import { parseAgentBlocks, sumUsageFromMessages } from '@/utils/messages'
+import { isQueuedKind, parseAgentBlocks, sumUsageFromMessages } from '@/utils/messages'
 import type { OrphanToolResult } from '@/utils/messages'
+import { applyFailure } from './failure-state'
 import { createDefaultAgentStream } from './defaults'
-import { applyRevertBoundary, revokeBlobUrlsFromBlocks } from './helpers'
+import { memberStreamKey, revokeBlobUrlsFromBlocks, splitAtBoundary } from './helpers'
 import { applyQuestion, applyQuestionResolution, openQuestion } from './question-state'
-import { applyRun, isRunLive, markRowRunning, markRowStopped, reconcileSnapshot, setAgentStatus } from './run-state'
+import { settingsMovedSince } from './run-settings-state'
+import { applyRevert } from './revert-state'
+import { applyRun, isRunLive, markRowRunning, markRowStopped, reconcileSnapshot, runSince, setAgentStatus } from './run-state'
 import {
   dropSnapshotAlignedPrefix,
   dropSnapshotCoveredBlocks,
@@ -46,7 +49,7 @@ function installPage(
   keepLive: boolean,
   revertTime: number | null,
   boundary: { boundaryId?: string; boundaryContent?: string | null },
-) {
+): ContentBlock[] {
   const localErrors = [...stream.blocks, ...stream.currentBlocks].filter(
     (b) => b.type === 'provider_status' && (b.extra?.status === 'error' || b.extra?.status === 'exhausted' || b.extra?.category === 'provider'),
   )
@@ -61,8 +64,7 @@ function installPage(
     const toKeep = localErrors.filter((b) => !existingIds.has(b.id))
     stream.blocks = [...stream.blocks, ...toKeep]
   }
-  stream._revertedSuffix = []
-  applyRevertBoundary(stream, revertTime, boundary)
+  return splitAtBoundary(stream, [], revertTime, boundary)
 }
 
 /**
@@ -119,7 +121,7 @@ async function loadSessionImpl(
   options?: LoadSessionOptions,
 ): Promise<void> {
   const gen = get()._sessionGeneration
-  const settingsVersion = get()._sessionSettingsVersion
+  const settingsSeq = get().runSettingsState.seq
   // A fresh open (history not here yet) may take the page a sidebar hover
   // prefetched. Its earlier start time only treats more live content as
   // newer than the page, which keeps it.
@@ -152,17 +154,13 @@ async function loadSessionImpl(
       draft.sessionSentFrom = history.lead.sent_from ?? null
       draft.sessionInteractionMode = history.lead.interaction_mode ?? 'code'
       draft.sessionPendingInteractionMode = history.lead.pending_interaction_mode ?? null
-      if (!draft._sessionSettingsDirty && draft._sessionSettingsVersion === settingsVersion) {
+      if (!settingsMovedSince(draft.runSettingsState, settingsSeq)) {
         draft.sessionModel = history.lead.model ?? null
         draft.sessionThinkingLevel = history.lead.thinking_level ?? null
         draft.sessionCredentialId = history.lead.credential_id ?? null
       }
       draft.sessionFastMode = fastModeFromMessages(history.lead.messages)
-      draft.error = null
-      Object.values(draft.agentStreams).forEach((stream) => {
-        stream.revertedCount = 0
-        stream.revertedMessages = []
-      })
+      applyFailure(draft, 'load', { type: 'clear' })
 
       const memberNames = history.members.map((m) => m.name)
       const isSubagentSession = Boolean(history.lead.parent_session_id)
@@ -175,7 +173,7 @@ async function loadSessionImpl(
       draft.agentNames = allNames
 
       // Prune streams from previously viewed sessions that do not belong here
-      const validStreamNames = new Set([leadName, ...memberNames])
+      const validStreamNames = new Set([leadName, ...memberNames.map((name) => memberStreamKey(leadName, name))])
       Object.keys(draft.agentStreams).forEach((streamName) => {
         if (!validStreamNames.has(streamName)) {
           delete draft.agentStreams[streamName]
@@ -186,6 +184,8 @@ async function loadSessionImpl(
       const boundaryId = history.lead.revert?.message_id
       const boundaryMsg = boundaryId ? history.lead.messages.find((msg) => msg.id === boundaryId) : undefined
       const boundary = { boundaryId, boundaryContent: boundaryMsg?.content }
+      // What each stream's page cuts off at the boundary, for the revert machine.
+      const hiddenByStream: Record<string, ContentBlock[]> = {}
 
       // The client's run state lags the server: after a /stop the
       // backend keeps unwinding for seconds before its trailing `done` clears
@@ -210,7 +210,7 @@ async function loadSessionImpl(
         Object.entries(draft.agentStreams).forEach(([name, stream]) => {
           dropSnapshotCoveredBlocks(
             stream,
-            snapshotCoverableCount(stream, fetchStartedAt, liveCountsAtFetch.get(name) ?? 0, 0),
+            snapshotCoverableCount(runSince(draft.sessionRun), fetchStartedAt, liveCountsAtFetch.get(name) ?? 0, 0),
           )
         })
       }
@@ -250,7 +250,6 @@ async function loadSessionImpl(
       // the durable half, so it wins (``reconcileSnapshot``).
       const verdict = reconcileSnapshot({
         leadRunning: turnStillRunning,
-        memberRunning: history.members.some((m) => m.running === true),
         awaitingAnswer,
         leadKeepsLive: leadHadNewerActivity,
         believedRunning,
@@ -263,7 +262,7 @@ async function loadSessionImpl(
           draft.agentStreams[leadName] = createDefaultAgentStream()
         }
         const leadStream = draft.agentStreams[leadName]
-        installPage(leadStream, history.lead.messages, leadHadNewerActivity, leadRevertTime, boundary)
+        hiddenByStream[leadName] = installPage(leadStream, history.lead.messages, leadHadNewerActivity, leadRevertTime, boundary)
         if (leadHadNewerActivity) {
           // A running turn keeps its live tail (the in-flight part is not in
           // the snapshot yet), so strip whatever the snapshot already covers
@@ -272,7 +271,7 @@ async function loadSessionImpl(
             dropSnapshotAlignedPrefix(
               leadStream,
               snapshotCoverableCount(
-                leadStream,
+                runSince(draft.sessionRun),
                 fetchStartedAt,
                 liveCountsAtFetch.get(leadName) ?? 0,
                 leadStream.currentBlocks.length,
@@ -293,8 +292,7 @@ async function loadSessionImpl(
           // never closed), but it is waiting, not working — so the question is
           // what distinguishes the two here, not the ``running`` flag.
           if (verdict.leadStatus) setAgentStatus(leadStream, verdict.leadStatus)
-          leadStream._turnStartedAt =
-            history.lead.running === true && !awaitingAnswer ? Date.now() : null
+          applyRun(draft, { type: 'mark_turn', at: history.lead.running === true && !awaitingAnswer ? Date.now() : null })
         }
         // A turn that just ended keeps its live ids, so it is not rebuilt.
         keepLiveIds(leadStream, shownBefore.get(leadName))
@@ -308,7 +306,7 @@ async function loadSessionImpl(
       }
 
       const confirmedUser = history.lead.messages.filter(
-        (m) => m.role === 'user' && m.kind !== 'queued' && m.extra?.queue_status !== 'queued',
+        (m) => m.role === 'user' && !isQueuedKind(m.kind),
       )
       // Queued messages always carry their server id, so they are matched by
       // id alone: matching text dropped any queued "yes" or "continue" the
@@ -329,21 +327,23 @@ async function loadSessionImpl(
       ]
 
       history.members.forEach((member) => {
-        const existingStatus = draft.agentStreams[member.name]?.status
+        // A member named like the session keeps a stream of its own.
+        const streamKey = memberStreamKey(leadName, member.name)
+        const existingStatus = draft.agentStreams[streamKey]?.status
         const isLiveMember = liveNames === null || liveNames.includes(member.name)
-        if (!draft.agentStreams[member.name]) {
-          draft.agentStreams[member.name] = createDefaultAgentStream()
+        if (!draft.agentStreams[streamKey]) {
+          draft.agentStreams[streamKey] = createDefaultAgentStream()
         }
-        const memberStream = draft.agentStreams[member.name]
+        const memberStream = draft.agentStreams[streamKey]
         const memberHadNewerActivity = hasLiveContent(memberStream, isRunLive(draft.sessionRun), fetchStartedAt)
-        installPage(memberStream, member.messages, memberHadNewerActivity, leadRevertTime, boundary)
+        hiddenByStream[streamKey] = installPage(memberStream, member.messages, memberHadNewerActivity, leadRevertTime, boundary)
         if (memberHadNewerActivity && turnStillRunning) {
           dropSnapshotAlignedPrefix(
             memberStream,
             snapshotCoverableCount(
-              memberStream,
+              runSince(draft.sessionRun),
               fetchStartedAt,
-              liveCountsAtFetch.get(member.name) ?? 0,
+              liveCountsAtFetch.get(streamKey) ?? 0,
               memberStream.currentBlocks.length,
             ),
           )
@@ -361,9 +361,8 @@ async function loadSessionImpl(
                 ? 'working'
                 : existingStatus === 'offline' || existingStatus === 'error' ? existingStatus : 'idle',
           )
-          memberStream._turnStartedAt = member.running === true ? Date.now() : null
         }
-        keepLiveIds(memberStream, shownBefore.get(member.name))
+        keepLiveIds(memberStream, shownBefore.get(streamKey))
         restoreUsage(memberStream, messagesBeforeTime(member.messages, leadRevertTime), member, memberHadNewerActivity)
       })
 
@@ -371,8 +370,7 @@ async function loadSessionImpl(
       draft.nextCursor = history.next_cursor
       draft.pinnedPrompt = history.latest_prompt ? parseAgentBlocks([history.latest_prompt])[0] ?? null : null
       draft.isLoadingHistory = false
-      draft._leadRevertTime = leadRevertTime
-      draft.revertKeepsFiles = history.lead.revert?.keep_files === true
+      applyRevert(draft, { type: 'sync', boundary: leadRevertTime, keepsFiles: history.lead.revert?.keep_files === true, hidden: hiddenByStream })
       // Everything in this response is server-confirmed, so nothing is
       // pending reconciliation and the watermark advances to its newest row.
       draft._syncedThrough = newestMessageAt(history)
@@ -400,7 +398,7 @@ async function loadSessionImpl(
     set((draft) => {
       // A dropped connection is the banner's to report, and the reconnect
       // reloads this session: an error here stayed on screen after both.
-      if (!isTransientNetworkError(err)) draft.error = err instanceof Error ? err.message : "Couldn't load session"
+      if (!isTransientNetworkError(err)) applyFailure(draft, 'load', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't load session" })
       draft.isLoadingHistory = false
     })
   }

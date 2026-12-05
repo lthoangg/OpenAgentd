@@ -55,6 +55,20 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   a widget placed before the app has synced says to open OpenAgentd instead
   of "Nothing needs you right now"; and a snapshot whose time cannot be
   read counts as not synced instead of showing "as of 20000d ago".
+  Since `[v3.67.0]` **Needs you** stays on a row until the question is
+  answered, with "Waiting since 14:02" once the snapshot is over 30
+  minutes old; only **Running** turns into an age. A push about a session
+  the widgets show updates its row while the app is closed (Needs you, or
+  no longer running; only the state, never text). The "as of" time is
+  stamped by the app itself as it goes to the background. **New session**
+  starts in the folder Quick start names, and **Next task** opens that task,
+  when the app is on the server the widget synced from (on another server
+  they open the last folder and the whole scheduler). Next task shows
+  **Due** once its time has passed instead of a stale countdown. Removing
+  the server the widgets show, or signing out, asks to open the app instead
+  of reading "Nothing needs you"; an empty Sessions widget says "No
+  sessions yet". One unreadable time no longer blanks every iPhone widget,
+  and a newer page's snapshot is no longer refused by an older app.
 - **Phones: everything fits, nothing twice** `[v3.41.0]`:
   - Typing in the composer keeps the caret at the end of the text; it used
     to drift further from it with every letter.

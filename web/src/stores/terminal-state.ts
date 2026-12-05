@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * Why a session is `exited`: the shell exited, was closed for idling, is gone

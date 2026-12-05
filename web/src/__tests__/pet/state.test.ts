@@ -1,38 +1,42 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  SLEEP_AFTER_MS,
+  petPose,
+  reactionFor,
+  type BubbleTone,
+  type PetBubble,
+  type PoseInput,
+} from '@/pet/state'
+import {
+  TOP_ROOM,
+  clampX,
+  clampY,
+  followLedge,
+  ledges,
+  nextTarget,
+  sitPause,
+  startX,
+  startY,
+  withinPounce,
+  zoomDelay,
+  zoomsWhenDone,
+} from '@/pet/motion'
+import {
   BUBBLE_ROOM,
   BUBBLE_WIDTH,
   EMPTY_BUBBLES,
   MAX_UNREAD,
-  SLEEP_AFTER_MS,
-  TOP_ROOM,
   badgeCount,
   badgeLabel,
   bubbleBelow,
   bubbleLeft,
   bubbleReducer,
-  clampX,
-  clampY,
-  fitEveryMs,
-  followLedge,
-  ledges,
-  nextTarget,
-  petPose,
-  reactionFor,
   reportOnDismiss,
   shownQuestion,
-  sitPause,
-  startX,
-  startY,
   visibleBubble,
-  withinPounce,
-  zoomDelay,
-  zoomsWhenDone,
   type BubbleState,
-  type BubbleTone,
-  type PetBubble,
-  type PoseInput,
-} from '@/pet/state'
+} from '@/pet/bubbles'
+import { fitEveryMs } from '@/pet/frame'
 
 const bubble = (id: string, tone: BubbleTone, sessionId: string | null = `s-${id}`): PetBubble => ({
   id,

@@ -27,13 +27,41 @@ pub(super) fn untrusted_note(entry: &Entry) -> &'static str {
     }
 }
 
-/// The width and height the Browser tab's preset of that name lays a page out at.
-pub(super) fn device_size(device: &str) -> (u32, u32) {
-    match device {
+/// The width and height the Browser tab's preset of that name lays a page
+/// out at: taller than wide for `portrait`, wider for `landscape` (the
+/// tab's Rotate), else the device's own way up.
+pub(super) fn device_size(device: &str, orientation: Option<&str>) -> (u32, u32) {
+    let (w, h) = match device {
         "phone" => (390, 844),
         "tablet" => (768, 1024),
         _ => (1440, 900),
+    };
+    match orientation {
+        Some("portrait") => (w.min(h), w.max(h)),
+        Some("landscape") => (w.max(h), w.min(h)),
+        _ => (w, h),
     }
+}
+
+/// How an `open` answer names the size it asked for: ` at phone size,
+/// landscape (844×390)`, or nothing without a device.
+pub(super) fn size_phrase(device: Option<&str>, orientation: Option<&str>) -> String {
+    let Some(d) = device else { return String::new() };
+    let (w, h) = device_size(d, orientation);
+    let way = orientation.map(|o| format!(", {o}")).unwrap_or_default();
+    format!(" at {d} size{way} ({w}×{h})")
+}
+
+/// The target an `open` records for the app: `target` with the device and
+/// orientation asked for, which the Browser tab and the hidden copy follow.
+pub(super) fn sized_target(mut target: Value, device: Option<&str>, orientation: Option<&str>) -> Value {
+    if let Some(d) = device {
+        target["device"] = json!(d);
+        if let Some(o) = orientation {
+            target["orientation"] = json!(o);
+        }
+    }
+    target
 }
 
 /// The path part of a served path (`/a?b#c` → `/a`).
@@ -223,6 +251,39 @@ mod tests {
         assert_eq!(cmds[2], cmds[0]);
         page.abort();
         global().close(&entry.id);
+    }
+
+    #[tokio::test]
+    async fn open_turns_the_device_on_its_side_when_asked() {
+        let _clients = crate::broadcaster::TEST_CLIENTS_LOCK.lock().await;
+        let window = global().page_loader();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("wide.html"), "<html></html>").unwrap();
+        let c = ctx(dir.path());
+        let ws = workspace_of(dir.path());
+        let info = global().ensure(&ws, static_backend(Path::new(&ws)), None).await.unwrap();
+        let entry = global().get(&info.id).unwrap();
+        let (page, seen) = fake_page(entry.clone(), |_| Ok(snapshot_of("/wide.html")));
+        while !entry.agent.connected() {
+            tokio::task::yield_now().await;
+        }
+        let out = text(run_with(&c, json!({"action": "open", "path": "wide.html", "device": "phone", "orientation": "landscape"}), Duration::from_secs(5)).await);
+        drop(window);
+        assert!(out.starts_with("Opening wide.html at phone size, landscape (844×390) in the user's Browser tab"), "{out}");
+        assert_eq!(entry.agent_page(), Some(json!({"kind": "file", "path": "wide.html", "device": "phone", "orientation": "landscape"})));
+        // The page is read as laid out on its side.
+        assert_eq!(seen.lock().unwrap()[0]["width"], json!(844));
+        page.abort();
+        global().close(&entry.id);
+    }
+
+    #[test]
+    fn orientation_makes_a_device_tall_or_wide() {
+        assert_eq!(device_size("phone", None), (390, 844));
+        assert_eq!(device_size("phone", Some("landscape")), (844, 390));
+        assert_eq!(device_size("desktop", Some("landscape")), (1440, 900));
+        assert_eq!(device_size("desktop", Some("portrait")), (900, 1440));
+        assert_eq!(device_size("tablet", Some("portrait")), (768, 1024));
     }
 
     #[tokio::test]

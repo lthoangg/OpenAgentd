@@ -1,4 +1,4 @@
-//! `workspace(action='set_groups')`: the lead proposes groups for a
+//! `team(action='set_groups')`: the agent proposes groups for a
 //! repository to join or leave, and the user confirms them on a card
 //! ([`crate::confirm`]). Its other groups stay as they are: a lead may not
 //! see them (`list` shows only what it can reach). Groups decide which
@@ -25,7 +25,7 @@ fn looks_like_path(q: &str) -> bool {
 pub fn resolve_repo(targets: &[Target], query: &str) -> Result<Target, String> {
     let q = query.trim();
     if q.is_empty() {
-        return Err("workspace is required for action='set_groups'.".into());
+        return Err("workspace is required for team(action='set_groups').".into());
     }
     let found: Vec<&Target> = if looks_like_path(q) {
         let resolved = db::resolve_path(q);
@@ -96,7 +96,7 @@ fn brief_text(b: &str) -> String {
 /// when nothing would.
 pub async fn propose(pool: &DbPool, workspace: &str, join: &[String], leave: &[String], brief: Option<&str>) -> Result<Option<Proposal>, String> {
     if join.is_empty() && leave.is_empty() {
-        return Err("action='set_groups' needs group names in join, leave, or both.".into());
+        return Err("team(action='set_groups') needs group names in join, leave, or both.".into());
     }
     if let Some(n) = join.iter().find(|j| leave.iter().any(|l| l.eq_ignore_ascii_case(j))) {
         return Err(format!("'{n}' is in both join and leave."));
@@ -202,7 +202,7 @@ pub async fn apply(pool: &DbPool, change: &Value) -> Result<String, String> {
     let before: BTreeSet<String> = change["before"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
     let current: BTreeSet<String> = repo.groups.iter().cloned().collect();
     if before != current {
-        return Err(format!("the groups of '{}' changed since this was proposed. Check them with action='list' and propose again.", repo.name));
+        return Err(format!("the groups of '{}' changed since this was proposed. Check them with team(action='list') and propose again.", repo.name));
     }
     let groups = db::list_workspace_groups(pool).await.map_err(|e| e.to_string())?;
     let leave: BTreeSet<&str> = change["leave"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
@@ -244,8 +244,13 @@ pub async fn apply(pool: &DbPool, change: &Value) -> Result<String, String> {
     let reachable: Vec<String> = reach(&targets, &repo.path, &now).into_iter().collect();
     tracing::info!("workspace_groups_set repo={} groups={} brief={}", repo.path, now.iter().map(|g| codec::api_uuid(g)).collect::<Vec<_>>().join(","), brief.is_some());
     let groups_text = if group_names.is_empty() { "no group".to_string() } else { format!("groups: {}", group_names.join(", ")) };
-    let reach_text =
-        if reachable.is_empty() { "It shares a group with no other repository.".to_string() } else { format!("It can message (and be messaged by): {}.", reachable.join(", ")) };
+    // One card changes one repository, so a model asked to group two of them
+    // must learn here that the second needs its own call.
+    let reach_text = if reachable.is_empty() {
+        "It shares a group with no other repository: to put another repository in it, call team(action='set_groups') again with that repository as workspace.".to_string()
+    } else {
+        format!("It can message (and be messaged by): {}.", reachable.join(", "))
+    };
     let brief_text = match brief {
         Some(b) if b["after"].is_string() => format!(" The brief of '{}' is set.", b["name"].as_str().unwrap_or_default()),
         Some(b) => format!(" The brief of '{}' is cleared.", b["name"].as_str().unwrap_or_default()),

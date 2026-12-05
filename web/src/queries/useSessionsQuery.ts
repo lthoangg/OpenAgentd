@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQueryClient, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query'
-import { listSessions, deleteSession, updateSessionTitle, listSubagents, listWaiting, setSessionPinned, stopCommand } from '@/api/client'
+import { listSessions, deleteSession, updateSessionTitle, listTeam, listWaiting, setSessionPinned, stopCommand } from '@/api/client'
 import type { SessionPageResponse, SessionResponse, WaitingItem } from '@/api/types'
 import { queryKeys } from './keys'
 import { applyOptimisticTitle, applySessionRename } from './session-rename'
@@ -289,26 +289,27 @@ export function useDeleteSessionMutation() {
     },
     onError: (_error, _target, context) => {
       for (const [key, data] of context?.lists ?? []) queryClient.setQueryData(key, data)
-      queryClient.invalidateQueries({ queryKey: ['session', 'subagents'] })
+      queryClient.invalidateQueries({ queryKey: ['session', 'team'] })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all(), refetchType: 'none' })
-      queryClient.invalidateQueries({ queryKey: ['session', 'subagents'] })
+      queryClient.invalidateQueries({ queryKey: ['session', 'team'] })
     },
   })
 }
 
-export function useSessionSubagentsQuery(sessionId: string | null | undefined, enabled = true) {
+/** The agents a session handed work to (its team roster), with each one's link state. */
+export function useSessionTeamQuery(sessionId: string | null | undefined, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.session.subagents(sessionId ?? ''),
-    queryFn: () => listSubagents(sessionId!),
+    queryKey: queryKeys.session.team(sessionId ?? ''),
+    queryFn: () => listTeam(sessionId!),
     enabled: Boolean(sessionId) && enabled,
     staleTime: 5000,
   })
 }
 
 /**
- * The sessions a finished turn still waits for. Turn and subagent events
+ * The sessions a finished turn still waits for. Turn and team events
  * invalidate it (`use-global-event-stream`, `cache-invalidation-bridge`), so
  * it is never polled. A server too old to have the route answers 404: no
  * retry, and the line it feeds stays hidden.

@@ -482,6 +482,32 @@ describe('App backend bootstrap', () => {
     }
   })
 
+  it('forgets a phone\'s Servers screen once the app ran: a later drop shows the loading screen again', async () => {
+    isPhone = true
+    const timers = useFakeTimers()
+    try {
+      statusPayload = { base_url: TEST_BACKEND_URL, token: 'desktop-token', sidecar_running: false, external: false, backend_starting: true }
+      render(<App />)
+      await act(async () => { await Promise.resolve() })
+      await act(async () => { timers.tick(10_000) })
+      expect(screen.getByTestId('servers-screen')).toBeTruthy()
+
+      // The server comes up after all, and the app starts.
+      statusPayload = { base_url: TEST_BACKEND_URL, token: 'desktop-token', sidecar_running: true, external: false }
+      await act(async () => { timers.tick(400) })
+      for (let i = 0; i < 10 && !routerMounted; i++) await act(async () => { await Promise.resolve() })
+      expect(routerMounted).toBe(true)
+      expect(screen.queryByTestId('servers-screen')).toBeNull()
+
+      // The backend dies later: the loading screen, not the Servers screen the first wait left behind.
+      await act(async () => { backendErrorListener?.({ payload: { message: 'The local backend stopped unexpectedly.' } }) })
+      expect(screen.queryByTestId('servers-screen')).toBeNull()
+      expect(screen.getByRole('status', { name: 'Loading OpenAgentd' })).toBeTruthy()
+    } finally {
+      timers.restore()
+    }
+  })
+
   it('says it is starting, with the way to another computer as a link', async () => {
     statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false }
     render(<App />)

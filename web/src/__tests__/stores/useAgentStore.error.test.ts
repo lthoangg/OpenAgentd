@@ -4,6 +4,7 @@ import { inferErrorTitle, useAgentStore } from "@/stores/useAgentStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { NO_FAILURES, failureOf, failuresWith } from '@/stores/useAgentStore/failure-state'
 
 const INITIAL_TEAM_STATE = {
   agentStreams: {},
@@ -15,7 +16,7 @@ const INITIAL_TEAM_STATE = {
   sessionTitle: null,
   sessionRun: runOf(false),
   streamLink: linkOf(false),
-  error: null,
+  failureSlots: NO_FAILURES,
   _pendingMessages: [],
   _abortController: null,
   _reconnectTimer: null as ReturnType<typeof setTimeout> | null,
@@ -121,8 +122,8 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ error: null });
-    useAgentStore.setState({ error: "boom" });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
+    useAgentStore.setState({ failureSlots: failuresWith('stream', "boom") });
 
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith({
@@ -136,9 +137,9 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ error: null });
-    useAgentStore.setState({ error: "boom" });
-    useAgentStore.setState({ error: "boom" });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
+    useAgentStore.setState({ failureSlots: failuresWith('stream', "boom") });
+    useAgentStore.setState({ failureSlots: failuresWith('stream', "boom") });
 
     expect(push).toHaveBeenCalledTimes(1);
   });
@@ -147,9 +148,9 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ error: null });
-    useAgentStore.setState({ error: "boom" });
-    useAgentStore.setState({ error: null });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
+    useAgentStore.setState({ failureSlots: failuresWith('stream', "boom") });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
 
     expect(push).toHaveBeenCalledTimes(1);
   });
@@ -158,14 +159,14 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ error: null });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
     useAgentStore.setState({
-      error: {
+      failureSlots: failuresWith('stream', {
         title: "Tool Execution Failed",
         message: "Command execution timed out after 60s",
         category: "system",
         code: "tool_execution_failed",
-      },
+      }),
     });
 
     expect(push).toHaveBeenCalledTimes(1);
@@ -180,14 +181,14 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ error: null });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
     useAgentStore.setState({
-      error: {
+      failureSlots: failuresWith('stream', {
         title: "Rate Limit Exceeded",
         message: "429 Too Many Requests from Anthropic API",
         category: "provider",
         code: "provider_rate_limit",
-      },
+      }),
     });
 
     expect(push).not.toHaveBeenCalled();
@@ -217,7 +218,7 @@ describe("team error toast subscriber", () => {
     const push = makePush();
     useToastStore.setState({ ...useToastStore.getState(), push });
 
-    useAgentStore.setState({ error: { title: "Couldn't send the message", message: "Couldn't send the message" } });
+    useAgentStore.setState({ failureSlots: failuresWith('send', { title: "Couldn't send the message", message: "Couldn't send the message" }) });
 
     expect(push).toHaveBeenCalledWith({ tone: "error", title: "Couldn't send the message" });
   });
@@ -240,7 +241,7 @@ describe("inferErrorTitle", () => {
 
 describe("_handleSSEEvent structured error handling", () => {
   it("parses structured error events into store state", () => {
-    useAgentStore.setState({ error: null, sessionRun: runOf(true) });
+    useAgentStore.setState({ failureSlots: NO_FAILURES, sessionRun: runOf(true) });
 
     useAgentStore.getState()._handleSSEEvent("error", {
       title: "Provider Connection Failed",
@@ -249,7 +250,7 @@ describe("_handleSSEEvent structured error handling", () => {
       code: "provider_connection_failed",
     });
 
-    const err = useAgentStore.getState().error;
+    const err = failureOf(useAgentStore.getState(), 'stream');
     expect(typeof err).toBe("object");
     expect(err).toEqual({
       title: "Provider Connection Failed",
@@ -262,7 +263,7 @@ describe("_handleSSEEvent structured error handling", () => {
   });
 
   it("surfaces agent_status error into store error state when not set", () => {
-    useAgentStore.setState({ error: null });
+    useAgentStore.setState({ failureSlots: NO_FAILURES });
 
     useAgentStore.getState()._handleSSEEvent("agent_status", {
       agent: "executor#1",
@@ -275,7 +276,7 @@ describe("_handleSSEEvent structured error handling", () => {
       },
     });
 
-    const err = useAgentStore.getState().error;
+    const err = failureOf(useAgentStore.getState(), 'stream');
     expect(typeof err).toBe("object");
     expect(err).toEqual({
       title: "Tool Execution Failed",
@@ -380,7 +381,7 @@ describe("_handleSSEEvent structured error handling", () => {
     useAgentStore.getState()._handleSSEEvent("error", failure);
     expect(useAgentStore.getState().agentStreams["code"].blocks[0].extra?.details).toBe(failure.details);
 
-    useAgentStore.setState({ error: null, leadName: "code", agentStreams: { code: stream() } });
+    useAgentStore.setState({ failureSlots: NO_FAILURES, leadName: "code", agentStreams: { code: stream() } });
     useAgentStore.getState()._handleSSEEvent("agent_status", { agent: "code", status: "error", metadata: failure });
     expect(useAgentStore.getState().agentStreams["code"].blocks[0].extra?.details).toBe(failure.details);
   });

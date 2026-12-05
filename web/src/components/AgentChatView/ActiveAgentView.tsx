@@ -41,7 +41,7 @@ export const ActiveAgentView = memo(function ActiveAgentView({
   const activeCurrentBlocks = activeStream?.currentBlocks ?? EMPTY_BLOCKS
   const activeStatus = activeStream?.status ?? 'idle'
   const activeLastError = activeStream?.lastError ?? null
-  const activeAwaitingRestart = isAwaitingRestartOutput(activeStream)
+  const activeAwaitingRestart = useAgentStore(isAwaitingRestartOutput)
 
   return (
     <AgentView

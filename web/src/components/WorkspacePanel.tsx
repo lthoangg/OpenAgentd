@@ -102,6 +102,7 @@ import {
   resolveFileTabInfo,
 } from './WorkspacePanel/dock-tabs'
 import type { Axis, PaneId } from './WorkspacePanel/dock-panes'
+import type { DockRequestSlot } from './WorkspacePanel/dock-requests-state'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
 import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, GoalTabView, PlanTabView, SchedulerDockView, TerminalSubPanel } from './WorkspacePanel/lazy-tab-views'
 
@@ -122,21 +123,14 @@ export function WorkspacePanel({
   selectedFilePath = null,
   selectedFileOpenKey = 0,
   terminalOpenKey = 0,
-  handledTerminalOpenKeyRef: parentHandledTerminalOpenKeyRef,
   terminalRunRequest = null,
-  handledTerminalRunKeyRef,
   viewRequest = null,
-  handledViewRequestKeyRef: parentHandledViewRequestKeyRef,
   diffRequest = null,
-  handledDiffRequestKeyRef,
   previewRequest = null,
-  handledPreviewRequestKeyRef,
   attachmentRequest = null,
-  handledAttachmentRequestKeyRef,
   layoutRequest = null,
-  handledLayoutRequestKeyRef,
   launcherFocusKey = 0,
-  handledLauncherFocusKeyRef: parentHandledLauncherFocusKeyRef,
+  onRequestHandled,
   onActiveViewChange,
   todos = EMPTY_TODOS,
   sessionId = null,
@@ -168,33 +162,29 @@ export function WorkspacePanel({
   selectedFilePath?: string | null
   selectedFileOpenKey?: number
   terminalOpenKey?: number
-  handledTerminalOpenKeyRef?: React.RefObject<number | null>
   /** Shell request to run a shell code block's command in a terminal. */
   terminalRunRequest?: TerminalRunRequest | null
-  handledTerminalRunKeyRef?: React.RefObject<number>
   /** Shell request to open (or focus) the Tasks / Schedule / Plan tab. */
   viewRequest?: DockViewRequest | null
-  /** Parent-owned so a remounted dock does not replay a handled request. */
-  handledViewRequestKeyRef?: React.RefObject<number>
   /** Shell request to open (or focus) a diff tab. */
   diffRequest?: DiffTabRequest | null
-  handledDiffRequestKeyRef?: React.RefObject<number>
   /** Shell request to open (or focus) a web preview tab. */
   previewRequest?: PreviewTabRequest | null
-  handledPreviewRequestKeyRef?: React.RefObject<number>
   /** Shell request to open (or focus) a message attachment's tab. */
   attachmentRequest?: AttachmentTabRequest | null
-  handledAttachmentRequestKeyRef?: React.RefObject<number>
   /** Shell request to split the focused pane or show/hide the terminal panes. */
   layoutRequest?: DockLayoutRequest | null
-  handledLayoutRequestKeyRef?: React.RefObject<number>
   /**
    * Grows when the user opens the panel (⌘D, the header button): if it opens
-   * empty, the launcher's first row takes focus. Parent-owned handled key,
-   * so a remount does not replay it.
+   * empty, the launcher's first row takes focus.
    */
   launcherFocusKey?: number
-  handledLauncherFocusKeyRef?: React.RefObject<number>
+  /**
+   * The dock took a shell request above up (its slot and key). The shell
+   * stops offering it, so a dock that mounts later does not replay it
+   * (``dock-requests-state``).
+   */
+  onRequestHandled?: (slot: DockRequestSlot, key: number) => void
   /** Reports the focused view tab (``null`` for other tabs or on unmount). */
   onActiveViewChange?: (view: DockView | null) => void
   /** Agent task list for the Tasks tab. */
@@ -287,20 +277,14 @@ export function WorkspacePanel({
     noGit,
     onFileSelect,
     terminalOpenKey,
-    handledTerminalOpenKeyRef: parentHandledTerminalOpenKeyRef,
     terminalRunRequest,
-    handledTerminalRunKeyRef,
     viewRequest,
-    handledViewRequestKeyRef: parentHandledViewRequestKeyRef,
     onActiveViewChange,
     diffRequest,
-    handledDiffRequestKeyRef,
     previewRequest,
-    handledPreviewRequestKeyRef,
     attachmentRequest,
-    handledAttachmentRequestKeyRef,
     layoutRequest,
-    handledLayoutRequestKeyRef,
+    onRequestHandled,
     onTabClosed: handleTabClosed,
     focusTab: (id) => requestAnimationFrame(() => {
       const button = tabButtonRefs.current.get(id)
@@ -336,7 +320,7 @@ export function WorkspacePanel({
     tabButtonRefs,
     tabCount: visibleTabs.length,
     launcherFocusKey,
-    handledLauncherFocusKeyRef: parentHandledLauncherFocusKeyRef,
+    onLauncherFocusHandled: (key) => onRequestHandled?.('launcherFocus', key),
   })
 
   // ── Server state ──────────────────────────────────────────────────────────
@@ -405,7 +389,7 @@ export function WorkspacePanel({
   // Side questions once the session has one (the palette opens either before).
   const hasGoal = goal !== null && goal.status !== 'cleared'
   const sideQuestions = useSideQuestions(sessionId, { countEnabled: open && !mobile, listEnabled: false })
-  const hasSideQuestions = sideQuestions.total > 0 || sideQuestions.liveAnswer !== null
+  const hasSideQuestions = sideQuestions.total > 0 || sideQuestions.live !== null
   // The tab strip's "+" menu: every view and tool this dock can open, so one
   // is a tap away while other tabs are open. Tasks and side questions open
   // above the chat on phones, so only desktop lists them here; the plan and

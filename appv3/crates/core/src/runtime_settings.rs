@@ -64,24 +64,6 @@ impl SummarizationSettings {
     }
 }
 
-/// `workspace_messages` — the lead's `workspace` tool (v3 only).
-/// Written only when it differs from the default, so files stay unchanged.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct WorkspaceMessagesSettings {
-    pub enabled: bool,
-}
-impl Default for WorkspaceMessagesSettings {
-    fn default() -> Self {
-        Self { enabled: true }
-    }
-}
-impl WorkspaceMessagesSettings {
-    fn is_default(&self) -> bool {
-        *self == Self::default()
-    }
-}
-
 /// `goals` — limits of the goal an approved plan runs ("Keep going until
 /// done"), whether goal turns may ask questions, and whether the review
 /// starts with Keep going ticked (v3 only). Written only when it differs
@@ -193,8 +175,6 @@ pub struct RuntimeSettings {
     pub server: Option<LegacyServerBlock>,
     pub providers: IndexMap<String, ProviderUiSettings>,
     pub lsp: IndexMap<String, Vec<String>>,
-    #[serde(skip_serializing_if = "WorkspaceMessagesSettings::is_default")]
-    pub workspace_messages: WorkspaceMessagesSettings,
     #[serde(skip_serializing_if = "GoalSettings::is_default")]
     pub goals: GoalSettings,
     #[serde(skip_serializing_if = "TelemetrySettings::is_default")]
@@ -229,12 +209,6 @@ pub fn save_runtime_settings_to(cfg: &RuntimeSettings, path: &Path) -> Result<()
 
 pub fn save_runtime_settings(cfg: &RuntimeSettings) -> Result<()> {
     save_runtime_settings_to(cfg, &settings().runtime_settings_path())
-}
-
-/// Whether lead agents get `workspace` (default on; unreadable
-/// settings fall back to the default).
-pub fn workspace_messages_enabled() -> bool {
-    load_runtime_settings().map(|c| c.workspace_messages.enabled).unwrap_or(true)
 }
 
 /// Goal settings (defaults when the file is unreadable).
@@ -653,20 +627,17 @@ mod tests {
         assert_eq!(cfg.title_generation.model.as_deref(), Some("codex:gpt-5.4-mini"));
         assert!(cfg.title_generation.enabled);
         assert_eq!(cfg.server.unwrap().access_key.as_deref(), Some("k"));
-        assert!(cfg.workspace_messages.enabled, "workspace messages default on");
     }
 
+    /// Messages between workspaces have no switch any more: a file that
+    /// still turns them off loads, and the next save drops the key.
     #[test]
-    fn workspace_messages_written_only_when_disabled() {
-        let mut cfg = RuntimeSettings::default();
-        assert!(!to_pyyaml(&cfg).unwrap().contains("workspace_messages"));
-        cfg.workspace_messages.enabled = false;
-        let text = to_pyyaml(&cfg).unwrap();
-        assert!(text.ends_with("workspace_messages:\n  enabled: false\n"), "{text}");
+    fn an_old_workspace_messages_switch_is_read_and_dropped() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
-        std::fs::write(&p, &text).unwrap();
-        assert!(!load_runtime_settings_from(&p).unwrap().workspace_messages.enabled);
+        std::fs::write(&p, "workspace_messages:\n  enabled: false\n").unwrap();
+        let cfg = load_runtime_settings_from(&p).unwrap();
+        assert!(!to_pyyaml(&cfg).unwrap().contains("workspace_messages"));
     }
 
     /// The title wait is gone: a file that still sets it loads, and the next

@@ -14,6 +14,8 @@ pub(super) const PAGE_ACTIONS: [&str; 8] = ["snapshot", "click", "fill", "press"
 const PLAN_MODE_BLOCKED: [&str; 3] = ["click", "fill", "press"];
 /// Screen sizes `open` takes (`device`).
 pub(super) const DEVICES: [&str; 3] = ["phone", "tablet", "desktop"];
+/// Which way up `open` lays a `device` out (`orientation`).
+pub(super) const ORIENTATIONS: [&str; 2] = ["portrait", "landscape"];
 /// Longest `text` of a handoff (what the user is asked to do).
 const MAX_HANDOFF_CHARS: usize = 500;
 
@@ -23,10 +25,12 @@ pub(super) enum Target {
 }
 
 pub(super) enum Args {
-    /// Load `target`, at the screen size `device` names when given.
+    /// Load `target`, at the screen size `device` names when given, made
+    /// tall or wide by `orientation` (none: the device's own way up).
     Open {
         target: Target,
         device: Option<&'static str>,
+        orientation: Option<&'static str>,
     },
     Logs {
         target: Option<Target>,
@@ -89,7 +93,16 @@ pub(super) fn parse_args(args: &Value) -> Result<Args, Vec<String>> {
                 None => None,
                 Some(d) => Some(*DEVICES.iter().find(|x| x.eq_ignore_ascii_case(&d)).ok_or_else(|| vec![format!("device: Input should be one of {}", DEVICES.join(", "))])?),
             };
-            Ok(Args::Open { target, device })
+            let orientation = match str_arg(args, "orientation").map_err(|e| vec![e])? {
+                None => None,
+                Some(o) => Some(
+                    *ORIENTATIONS.iter().find(|x| x.eq_ignore_ascii_case(&o)).ok_or_else(|| vec![format!("orientation: Input should be one of {}", ORIENTATIONS.join(", "))])?,
+                ),
+            };
+            if orientation.is_some() && device.is_none() {
+                return Err(vec![format!("orientation needs a device ({}): without one the page fills the panel", DEVICES.join(", "))]);
+            }
+            Ok(Args::Open { target, device, orientation })
         }
         Some("handoff") => {
             let message =
@@ -227,13 +240,20 @@ mod tests {
             json!({"action": "inspect", "ref": 3}),
             json!({"action": "chain", "steps": [{"action": "snapshot"}]}),
             json!({"action": "open", "path": "a.html", "device": "watch"}),
+            json!({"action": "open", "path": "a.html", "device": "phone", "orientation": "sideways"}),
+            // Responsive (no device) follows the panel: it has no side to turn on.
+            json!({"action": "open", "path": "a.html", "orientation": "landscape"}),
             json!({"action": "handoff"}),
             json!({"action": "handoff", "text": "x".repeat(501)}),
         ] {
             assert!(parse_args(&bad).is_err(), "{bad}");
         }
-        let Args::Open { device, .. } = parse_args(&json!({"action": "open", "path": "a.html", "device": "Phone"})).unwrap() else { panic!() };
-        assert_eq!(device, Some("phone"));
+        let Args::Open { device, orientation, .. } = parse_args(&json!({"action": "open", "path": "a.html", "device": "Phone"})).unwrap() else { panic!() };
+        assert_eq!((device, orientation), (Some("phone"), None));
+        let Args::Open { device, orientation, .. } = parse_args(&json!({"action": "open", "path": "a.html", "device": "tablet", "orientation": "Landscape"})).unwrap() else {
+            panic!()
+        };
+        assert_eq!((device, orientation), (Some("tablet"), Some("landscape")));
         let Args::Handoff { command, message, .. } = parse_args(&json!({"action": "handoff", "text": "Sign in", "ref": "e4"})).unwrap() else { panic!() };
         assert_eq!((command, message.as_str()), (json!({"action": "handoff", "text": "Sign in", "ref": "e4"}), "Sign in"));
         assert!(matches!(parse_args(&json!({"action": "logs", "limit": "9999"})).unwrap(), Args::Logs { limit: MAX_LIMIT, .. }));

@@ -4,21 +4,23 @@
  * area points (the pixels everything else is in).
  */
 import { describe, expect, it } from 'bun:test'
+import type { Box } from '@/pet/state'
+import { BUBBLE_ROOM } from '@/pet/bubbles'
 import {
-  BUBBLE_ROOM,
   FRAME_ABOVE,
   FRAME_BELOW,
   FRAME_SHRINK_MIN,
   frameCovers,
   fullFrame,
   growFrame,
+  hitLead,
+  leadRect,
   laneFrame,
   neededFrame,
   originMoves,
   shrinkable,
   toArea,
-  type Box,
-} from '@/pet/state'
+} from '@/pet/frame'
 
 const area = { width: 1440, height: 800 }
 const pet = (y = 752): Box => ({ x: 300, y, width: 64, height: 48 })
@@ -125,5 +127,22 @@ describe('growing and shrinking the frame', () => {
     expect(originMoves(low, { ...low, height: low.height - 30 })).toBe(false)
     expect(originMoves(low, { ...low, width: 1000 })).toBe(false)
     expect(originMoves(low, { ...low, x: 40 })).toBe(true)
+  })
+})
+
+// At zoomies speed the hit area could be 80 px behind the pet, so a click on
+// its front edge went through to the app below.
+describe('hitLead', () => {
+  it('reaches as far ahead as the pet runs before the shell reads the pointer again', () => {
+    expect(hitLead(320, true)).toBe(48)
+    expect(hitLead(320, false)).toBe(160)
+    expect(hitLead(0, true)).toBe(0)
+  })
+
+  it('stretches the hit area the way the pet is going, and only that way', () => {
+    const pet = { x: 100, y: 10, width: 64, height: 48 }
+    expect(leadRect(pet, 48)).toEqual({ x: 100, y: 10, width: 112, height: 48 })
+    expect(leadRect(pet, -48)).toEqual({ x: 52, y: 10, width: 112, height: 48 })
+    expect(leadRect(pet, 0)).toEqual(pet)
   })
 })

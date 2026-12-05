@@ -629,6 +629,20 @@ describe('PreviewTabView', () => {
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
   })
 
+  it('shows a page the agent opened in landscape on its side', async () => {
+    await renderView({ kind: 'url', url: 'http://localhost:5173/pricing', device: 'phone', orientation: 'landscape' })
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('844 × 390'))
+    expect(screen.getByRole('button', { name: 'Rotate' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('follows an orientation the agent asks for while the tab is open', async () => {
+    usePreviewKeepAliveStore.getState().reset()
+    await renderView()
+    act(() => usePreviewKeepAliveStore.getState().registerAgent(WS, { kind: 'url', url: 'http://localhost:5173/pricing', device: 'tablet', orientation: 'landscape' }))
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toMatch(/^1024 × 768/))
+    usePreviewKeepAliveStore.getState().reset()
+  })
+
   it('follows a size the agent asks for while the tab is open, before its call ends', async () => {
     usePreviewKeepAliveStore.getState().reset()
     await renderView()

@@ -1,17 +1,25 @@
 /**
  * State machines guard (``web/src/AGENTS.md`` → State machines). A
  * lifecycle lives in one state field and changes only through its machine's
- * ``transition`` (``lib/machine.ts``); flags such as "working" or "connected"
+ * ``transition`` (``utils/machine.ts``); flags such as "working" or "connected"
  * are derived from it with a selector, never stored beside it.
  *
  * ``MACHINES`` lists every machine: the file that defines it and the store
  * fields that hold its state. A ``defineMachine(`` in a file not listed here
  * fails, so a new machine is registered here first. A write to a listed
- * field that is not ``<machine>.transition(…)`` fails too (``initial`` names
- * the files that may set the first value).
+ * field that is not ``<machine>.transition(…)`` fails too. The first value
+ * is set either by a whole file (``initial``) or, tighter, by naming the
+ * constant or constructor the machine module exports (``initialValues``:
+ * ``liveAnswer: NO_ANSWER`` passes, ``liveAnswer: null`` does not).
  *
  * ``SINGLE_WRITER`` names data a machine reads that has one writer (an
  * agent's status, set only by ``setAgentStatus``).
+ *
+ * A machine a component holds with ``useReducer`` names that component in
+ * ``heldIn``, with every other ``useState`` there and why it is not part of
+ * the machine. A new ``useState`` beside it fails until it is listed, and an
+ * in-flight flag (``loading``, ``busy``, ``pending`` …) cannot be listed: it
+ * is a phase, so it belongs in a machine.
  */
 import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -37,6 +45,21 @@ interface MachineEntry {
   fields: string[]
   /** Files that may write a field's first value (defaults, a reset). */
   initial: string[]
+  /**
+   * Constants or constructors, exported by the machine module, that a write
+   * may assign as the first value (``liveAnswer: NO_ANSWER``). Narrower than
+   * ``initial``: only that expression is allowed, in any file.
+   */
+  initialValues?: string[]
+  /** The component that holds it with ``useReducer`` (``heldIn`` above). */
+  heldIn?: ReducerHost
+}
+
+interface ReducerHost {
+  /** The file of the component or hook that calls ``useReducer``. */
+  file: string
+  /** Every other ``useState`` in that component, by name, with why it is not part of the machine. */
+  siblings: Record<string, string>
 }
 
 export const MACHINES: Record<string, MachineEntry> = {
@@ -59,18 +82,42 @@ export const MACHINES: Record<string, MachineEntry> = {
     file: 'hooks/follow-state.ts',
     fields: ['followMode.current'],
     initial: [],
+    heldIn: {
+      file: 'hooks/useAutoFollowScroll.ts',
+      siblings: { showScrollBtn: 'whether the jump-to-latest button shows, drawn from the scroll position' },
+    },
   },
   'cloud pairing ui': {
     file: 'components/settings/pages/pairing-ui-state.ts',
     // Held by ``useReducer(pairingStep)``, so it has no write to look for.
     fields: ['pairingUi'],
     initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.remote.tsx',
+      siblings: {
+        seenStatus: 'the last cloud status handed to the machine, kept to notice the next one during render',
+        roles: 'the roles picked before signing in: form input, not a phase',
+      },
+    },
   },
   'server form': {
-    file: 'components/server-form-state.ts',
+    file: 'components/servers/server-form-state.ts',
     // Held by ``useReducer(serverFormStep)``.
     fields: ['formState'],
     initial: [],
+    heldIn: {
+      file: 'components/AppBackendPanel.tsx',
+      siblings: {
+        panelView: 'the mirror of serverPanel.current for drawing, written only by sendPanel',
+        confirm: 'which confirmation dialog is open (stop, remove): a toggle',
+        rowSheet: "the open row's action sheet on touch: a toggle",
+        details: 'which computer Details is on: a target',
+        detailsOpen: 'whether Details is open: a toggle',
+        serverHealth: 'the last ping of each listed address: status data',
+        listError: 'the last failed list action, shown under the list: data',
+        watchStates: "the desktop's background connection state of each server: status data",
+      },
+    },
   },
   'terminal shell': {
     file: 'stores/terminal-state.ts',
@@ -84,12 +131,21 @@ export const MACHINES: Record<string, MachineEntry> = {
     // Held by ``useReducer(handoffStep)``.
     fields: ['handoffState'],
     initial: [],
+    heldIn: { file: 'components/AgentChatView/useDraftHandoff.ts', siblings: {} },
   },
   'btw answer': {
     file: 'stores/btw-state.ts',
     fields: ['liveAnswer'],
-    // The store starts an answer and drops it (cleared, or handed to the stored row).
-    initial: ['stores/useBtwStore.ts'],
+    initial: [],
+    // A session starts with no answer; every other write is a transition.
+    initialValues: ['NO_ANSWER'],
+  },
+  'outgoing message': {
+    file: 'stores/useAgentStore/outgoing-state.ts',
+    // A local of ``sendMessage``, not a store field; it starts from ``beginSend``.
+    fields: ['outbound'],
+    initial: [],
+    initialValues: ['beginSend'],
   },
   'server update': {
     file: 'stores/server-update-state.ts',
@@ -106,41 +162,255 @@ export const MACHINES: Record<string, MachineEntry> = {
     // Held by ``useReducer(approvalTapStep)``.
     fields: ['approvalTap'],
     initial: [],
+    heldIn: { file: 'hooks/use-phone-cloud-sync.tsx', siblings: {} },
   },
   'terminal touch': {
     file: 'components/Terminal/terminal-touch-state.ts',
     fields: ['touchGesture.current'],
     initial: [],
+    heldIn: { file: 'components/Terminal/use-terminal-touch.ts', siblings: {} },
+  },
+  'mode switch': {
+    file: 'stores/useAgentStore/mode-switch-state.ts',
+    fields: ['modeSwitch'],
+    initial: ['stores/useAgentStore/session-slice.ts'],
+  },
+  revert: {
+    file: 'stores/useAgentStore/revert-state.ts',
+    fields: ['revertState'],
+    initial: ['stores/useAgentStore/session-slice.ts'],
+  },
+  'queued message': {
+    file: 'stores/useAgentStore/queued-message-state.ts',
+    // One machine per message id, in a map: a write to the field is the whole map.
+    fields: ['queuedCancels'],
+    initial: [],
+    initialValues: ['NO_QUEUED_CHANGES'],
+  },
+  failure: {
+    file: 'stores/useAgentStore/failure-state.ts',
+    // One machine per source, in a record: a write to the field is the whole record.
+    fields: ['failureSlots'],
+    initial: [],
+    initialValues: ['NO_FAILURES'],
+  },
+  'run settings': {
+    file: 'stores/useAgentStore/run-settings-state.ts',
+    fields: ['runSettingsState'],
+    initial: ['stores/useAgentStore/session-slice.ts'],
+  },
+  'stream resync': {
+    file: 'stores/useAgentStore/resync-state.ts',
+    fields: ['streamResync'],
+    initial: ['stores/useAgentStore/stream-slice.ts'],
+  },
+  'stream replay': {
+    file: 'stores/useAgentStore/replay-state.ts',
+    fields: ['streamReplay'],
+    initial: ['stores/useAgentStore/stream-slice.ts'],
+  },
+  'approval sheet': {
+    file: 'components/account/approval-sheet-state.ts',
+    // A ref beside a state that mirrors it for drawing (``ApprovalSheet``).
+    fields: ['sheet.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/account/ApprovalSheet.tsx',
+      siblings: {
+        state: 'the mirror of sheet.current for drawing, set only by move',
+        roles: "the person's choice of roles: form input",
+        approver: 'whether the new device may approve others: form input',
+      },
+    },
+  },
+  'approval watch': {
+    file: 'components/account/approval-watch-state.ts',
+    fields: ['watch.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/account/DesktopApprovalWatcher.tsx',
+      siblings: { state: 'the mirror of watch.current for drawing, set only by move' },
+    },
+  },
+  'question submission': {
+    file: 'components/AskUser/question-submission-state.ts',
+    fields: ['submission.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/AskUser/useQuestionResolver.ts',
+      siblings: { state: 'the mirror of submission.current for drawing, set only by move' },
+    },
+  },
+  'question surface': {
+    file: 'stores/question-surface-state.ts',
+    fields: ['questionSurface'],
+    initial: ['stores/useQuestionSurfaceStore.ts'],
+  },
+  'desktop update': {
+    file: 'components/desktop-update-state.ts',
+    fields: ['desktopUpdate.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/UpdateCard.tsx',
+      siblings: {
+        update: 'the mirror of desktopUpdate.current for drawing, set only by move',
+        tauriReady: "whether the shell's updater is listening; the card and the timer need it",
+        nextAutomaticCheckAt: 'when the next automatic check is due: a timer deadline',
+      },
+    },
+  },
+  startup: {
+    file: 'startup-state.ts',
+    // Held by ``useReducer(startupStep)`` in ``App``.
+    fields: ['startup'],
+    initial: [],
+    heldIn: {
+      file: 'App.tsx',
+      siblings: { backendDialogOpen: 'whether the server picker dialog is open: a toggle' },
+    },
+  },
+  'worktree removal': {
+    file: 'components/Sidebar/worktree-removal-state.ts',
+    // The sidebar's map of removals by directory, held by ``useReducer(removalsStep)``.
+    fields: ['worktreeRemovals'],
+    initial: [],
+    heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
+  },
+  'plan editor': {
+    file: 'components/WorkspacePanel/plan-editor-state.ts',
+    // Held by ``useReducer(planEditorStep)`` in ``PlanTabView``.
+    fields: ['planEditor'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/PlanTabView.tsx',
+      siblings: {
+        anchored: "where the comment's passage ends on screen: a layout measure",
+        heldSelection: 'the last selection, held briefly on touch so the Comment action survives the tap',
+        showComments: 'whether saved comments are unfolded on a phone: a toggle',
+        turnsFocused: 'focus in the turns field, which keeps its row mounted',
+        copied: 'the Copied tick, shown for a moment',
+        confirmClear: 'whether the clear confirmation is open: a toggle',
+        appendixFor: 'the session whose Appendix fold was read, to reread it on a switch',
+        appendixOpen: 'whether the Appendix is unfolded: a toggle',
+        pendingQuote: 'an Appendix passage to scroll to once the Appendix shows: a target, not a request',
+      },
+    },
+  },
+  'dock request': {
+    file: 'components/WorkspacePanel/dock-requests-state.ts',
+    // The overlay state's map of requests by slot, held by ``useReducer(dockRequestsStep)``.
+    fields: ['dockRequests'],
+    initial: [],
+    heldIn: {
+      file: 'components/AgentChatView/useOverlayState.ts',
+      siblings: {
+        mobileSidebarOpen: 'whether the phone sidebar is open: a toggle',
+        workspacePanel: 'which Review panel view shows, if any',
+        fileViewer: 'the file open in the viewer',
+        fileOpenKey: 'a counter that reopens the viewer on the same file',
+        dockActiveView: 'the dock view in front',
+        sidebarDrawerOpen: 'whether the sidebar drawer is open: a toggle',
+        openWorkspaceDialogKey: 'a counter bumped by the open-workspace shortcut',
+        searchSessionsKey: 'a counter bumped by the session-search shortcut',
+        showTodos: 'whether the todo list is shown: a toggle',
+        dockRestored: 'the Review panel was restored once on this window; set once, never cleared',
+      },
+    },
+  },
+  'server panel': {
+    file: 'components/servers/server-panel-state.ts',
+    // A ref in ``AppBackendPanel``, so an async flow reads the state as it is
+    // now; ``panelView`` mirrors it for drawing.
+    fields: ['serverPanel.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/AppBackendPanel.tsx',
+      siblings: {
+        panelView: 'the mirror of serverPanel.current for drawing, written only by sendPanel',
+        confirm: 'which confirmation dialog is open (stop, remove): a toggle',
+        rowSheet: "the open row's action sheet on touch: a toggle",
+        details: 'which computer Details is on: a target',
+        detailsOpen: 'whether Details is open: a toggle',
+        serverHealth: 'the last ping of each listed address: status data',
+        listError: 'the last failed list action, shown under the list: data',
+        watchStates: "the desktop's background connection state of each server: status data",
+      },
+    },
+  },
+  'worktree dialog': {
+    file: 'components/Sidebar/worktree-dialog-state.ts',
+    // The Create, Rename and removal-confirmation dialogs as one state, held by
+    // ``useReducer(worktreeDialogMachine.transition)`` beside the removals map.
+    fields: ['worktreeDialog'],
+    initial: [],
+    heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
   },
 }
 
 /**
  * Fields with one writer: data a machine reads, set only through the named
- * function in the named file. An agent's status mirrors the backend's member
- * state, so any status may follow any other, but it is still written in one
- * place, beside the session run it feeds.
+ * function in the named file: any ``x.<field> = …`` elsewhere under
+ * ``under`` fails. An agent's status mirrors the backend's member state, so
+ * any status may follow any other, but it is still written in one place,
+ * beside the session run it feeds.
  */
-const SINGLE_WRITER: Record<string, { pattern: RegExp; under: string; file: string }> = {
+const SINGLE_WRITER: Record<string, { field: string; under: string; file: string }> = {
   'agent status (setAgentStatus)': {
-    pattern: /\.status\s*=(?![=>])/g,
+    field: 'status',
     under: 'stores/useAgentStore/',
     file: 'stores/useAgentStore/run-state.ts',
   },
 }
 
-function count(pattern: RegExp, under: string): Record<string, number> {
-  const counts: Record<string, number> = {}
-  for (const { rel, text } of FILES) {
-    if (!rel.startsWith(under)) continue
-    const n = text.match(pattern)?.length ?? 0
-    if (n) counts[rel] = n
-  }
-  return counts
+type SourceFile = { rel: string; text: string }
+
+/** The files under ``under`` that assign ``x.<field> = …`` (not ``==``, not ``=>``). */
+function writersOf(field: string, under: string, files: SourceFile[]): string[] {
+  const write = new RegExp(`\\.${field}\\s*=(?![=>])`)
+  return files.filter(({ rel, text }) => rel.startsWith(under) && write.test(text)).map(({ rel }) => rel)
+}
+
+/**
+ * The ``useState`` names in the component that holds ``field``, with
+ * ``useReducer`` (``const [field, send] = useReducer(``) or in a ref
+ * (``name.current``: ``const name = useRef(``): from the top-level
+ * ``function`` above that line to the ``}`` that closes it. ``null`` when the
+ * file has no such line.
+ */
+function siblingStates(text: string, field: string): string[] | null {
+  const lines = text.split('\n')
+  const ref = field.match(/^(\w+)\.current$/)?.[1]
+  const held = ref ? new RegExp(`const ${ref}\\s*=\\s*useRef\\b`) : new RegExp(`const \\[${field},\\s*\\w+\\]\\s*=\\s*useReducer\\(`)
+  const at = lines.findIndex((line) => held.test(line))
+  if (at < 0) return null
+  let start = at
+  while (start > 0 && !/^(?:export\s+)?(?:default\s+)?function\s/.test(lines[start])) start--
+  let end = at
+  while (end < lines.length && !lines[end].startsWith('}')) end++
+  return lines
+    .slice(start, end)
+    .map((line) => line.match(/const \[(\w+),\s*\w+\]\s*=\s*useState\b/)?.[1])
+    .filter((name): name is string => !!name)
+}
+
+/** A ``useState`` name that reads as an in-flight phase, which belongs in a machine. */
+const IN_FLIGHT = /(?:loading|busy|pending|saving|scanning|submitting|sending|fetching|inflight)$/i
+
+/** What a reducer host breaks: an unlisted sibling, a listed one that is gone, or an in-flight one. */
+function hostProblems(text: string, field: string, siblings: Record<string, string>): string[] {
+  const found = siblingStates(text, field)
+  if (!found) return [`no \`useReducer\` or \`useRef\` holding \`${field}\``]
+  const listed = Object.keys(siblings)
+  return [
+    ...found.filter((name) => !listed.includes(name)).map((name) => `unlisted useState \`${name}\``),
+    ...listed.filter((name) => !found.includes(name)).map((name) => `listed but gone \`${name}\``),
+    ...listed.filter((name) => IN_FLIGHT.test(name)).map((name) => `in-flight flag \`${name}\` belongs in the machine`),
+  ]
 }
 
 describe('state machines', () => {
   it('every defineMachine is registered in MACHINES', () => {
-    const defining = FILES.filter(({ rel, text }) => rel !== 'lib/machine.ts' && /\bdefineMachine\s*[<(]/.test(text)).map(({ rel }) => rel)
+    const defining = FILES.filter(({ rel, text }) => rel !== 'utils/machine.ts' && /\bdefineMachine\s*[<(]/.test(text)).map(({ rel }) => rel)
     expect(defining.sort()).toEqual(Object.values(MACHINES).map((m) => m.file).sort())
   })
 
@@ -149,8 +419,10 @@ describe('state machines', () => {
       const offenders: string[] = []
       for (const field of machine.fields) {
         const name = field.replace(/\./g, '\\.')
+        const first = (machine.initialValues ?? []).map((v) => `${v}\\b`).join('|')
+        const firstValue = first ? `(?!\\s*(?:${first}))` : ''
         // ``field = x`` or ``field: x`` (in a set/patch object), unless x is a transition.
-        const write = new RegExp(`(?<![\\w.])(?:\\w+\\.)?${name}\\s*(?:=(?![=>])|:(?!:))(?!\\s*[\\w.]*\\.transition\\()`, 'g')
+        const write = new RegExp(`(?<![\\w.])(?:\\w+\\.)?${name}\\s*(?:=(?![=>])|:(?!:))(?!\\s*[\\w.]*\\.transition\\()${firstValue}`, 'g')
         for (const { rel, text } of FILES) {
           if (machine.initial.includes(rel)) continue
           for (const line of text.split('\n')) {
@@ -169,7 +441,77 @@ describe('state machines', () => {
 
   for (const [name, rule] of Object.entries(SINGLE_WRITER)) {
     it(`${name}: written only in ${rule.file}`, () => {
-      expect(Object.keys(count(rule.pattern, rule.under))).toEqual([rule.file])
+      expect(writersOf(rule.field, rule.under, FILES)).toEqual([rule.file])
     })
   }
+
+  it('a single-writer rule catches a write to its own field, whatever it is called', () => {
+    const files = [
+      { rel: 'stores/x/owner.ts', text: 'run.phase = next' },
+      { rel: 'stores/x/other.ts', text: "stream.phase = 'done'\nstream.status = 'idle'" },
+      { rel: 'stores/x/reader.ts', text: "if (run.phase === 'done') stop()\nconst f = (s) => s.phase" },
+    ]
+    expect(writersOf('phase', 'stores/x/', files)).toEqual(['stores/x/owner.ts', 'stores/x/other.ts'])
+    expect(writersOf('status', 'stores/x/', files)).toEqual(['stores/x/other.ts'])
+  })
+
+  it('every machine held by useReducer or in a ref names the component that holds it', () => {
+    const steps = new Set(
+      Object.values(MACHINES).flatMap((m) => {
+        const text = FILES.find(({ rel }) => rel === m.file)?.text ?? ''
+        return [...text.matchAll(/export\s+(?:const|function)\s+(\w+)/g)].map((match) => match[1])
+      }),
+    )
+    const held: string[] = []
+    for (const { rel, text } of FILES) {
+      for (const match of text.matchAll(/const \[(\w+),\s*\w+\]\s*=\s*useReducer\((\w+)/g)) {
+        if (steps.has(match[2])) held.push(`${rel}: ${match[1]}`)
+      }
+    }
+    // A ref field (``sheet.current``) is held where its ``useRef`` is.
+    for (const m of Object.values(MACHINES)) {
+      for (const field of m.fields.filter((f) => f.endsWith('.current'))) {
+        const ref = new RegExp(`const ${field.slice(0, -'.current'.length)}\\s*=\\s*useRef\\b`)
+        for (const { rel, text } of FILES) if (ref.test(text)) held.push(`${rel}: ${field}`)
+      }
+    }
+    const named = Object.values(MACHINES).flatMap((m) => (m.heldIn ? m.fields.map((field) => `${m.heldIn!.file}: ${field}`) : []))
+    expect(held.sort()).toEqual(named.sort())
+  })
+
+  it('every ref stepped by a transition is a registered field', () => {
+    const fields = new Set(Object.values(MACHINES).flatMap((m) => m.fields))
+    const stepped = FILES.flatMap(({ rel, text }) =>
+      [...text.matchAll(/(?<![\w.])(\w+)\.current\s*=\s*[\w.]*\.transition\(/g)].map((match) => `${rel}: ${match[1]}.current`),
+    )
+    expect(stepped.filter((entry) => !fields.has(entry.split(': ')[1]))).toEqual([])
+  })
+
+  for (const [name, machine] of Object.entries(MACHINES)) {
+    if (!machine.heldIn) continue
+    const host = machine.heldIn
+    it(`${name}: every other useState in ${host.file} is listed, and none is in flight`, () => {
+      const text = FILES.find(({ rel }) => rel === host.file)?.text ?? ''
+      expect(machine.fields.flatMap((field) => hostProblems(text, field, host.siblings))).toEqual([])
+    })
+  }
+
+  it('a reducer host fails on a useState beside the machine that is not listed, or is in flight', () => {
+    const component = [
+      'export function Panel() {',
+      '  const [form, send] = useReducer(formStep, CLOSED)',
+      '  const [open, setOpen] = useState(false)',
+      '  const [busy, setBusy] = useState(false)',
+      '  return null',
+      '}',
+      'function Other() {',
+      '  const [unrelated, setUnrelated] = useState(0)',
+      '}',
+    ].join('\n')
+    expect(hostProblems(component, 'form', { open: 'a toggle' })).toEqual(['unlisted useState `busy`'])
+    expect(hostProblems(component, 'form', { open: 'a toggle', busy: 'the save runs' })).toEqual([
+      'in-flight flag `busy` belongs in the machine',
+    ])
+    expect(hostProblems(component, 'form', { open: 'a toggle', busy: 'x', gone: 'y' })).toContain('listed but gone `gone`')
+  })
 })

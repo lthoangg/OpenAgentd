@@ -44,7 +44,7 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
   block: ContentBlock
   isStreaming: boolean
   sessionId?: string
-  /** The open session's parent, when it is a subagent: names the lead for its untagged messages. */
+  /** The open session's parent, when delegated: names the sender for old untagged ``[Lead]:`` rows (older sessions only). */
   leadSessionId?: string
   /** Rewind to a prompt the user wrote; ignored for agent reports. */
   onEdit?: (blockId: string) => void
@@ -73,11 +73,12 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       // A background command's end report: drawn as a terminal result, not as prose.
       const exit = commandExit(block.extra)
       if (exit) return <CommandReport exit={exit} content={block.content} timestamp={block.timestamp} />
-      // The lead's message to this subagent: its prefix is the chip's job, and
-      // Edit would rewind the subagent, which the lead directs.
-      const lead = fromAgent ? null : fromLead(block.extra, block.content, leadSessionId)
-      // Another workspace's agent sent it: rewinding it is that agent's call.
+      // A session handed this one work (``extra.sent_from``, any workspace,
+      // the parent included): rewinding it is that agent's call.
       const sender = sentFrom(block.extra)
+      // Old sessions only: the lead's message as a ``from_lead`` tag or a
+      // ``[Lead]:`` prefix. Newer rows carry ``sent_from`` instead.
+      const lead = fromAgent || sender ? null : fromLead(block.extra, block.content, leadSessionId)
       const editable = Boolean(onEdit) && !fromAgent && !lead && !sender
       const revert = (keepFiles: boolean) => { void useAgentStore.getState().revertToMessage(block.id, { restoreDraft: false, keepFiles }) }
       // Chat never rolls files back, so its plain Undo already keeps them.

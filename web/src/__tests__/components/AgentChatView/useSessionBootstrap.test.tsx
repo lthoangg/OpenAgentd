@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createRef } from 'react'
 import type { RefObject } from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -21,7 +23,8 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { createDefaultAgentStream } from '@/stores/useAgentStore/defaults'
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
-import { linkOf } from '@/stores/useAgentStore/link-state'
+import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
+import { revertedAt } from '@/stores/useAgentStore/revert-state'
 
 /** The load of a chat that just came on screen waits for its first paint. */
 const FIRST_PAINT_HOLD = { holdUntil: expect.any(Promise) }
@@ -352,7 +355,7 @@ describe('useSessionBootstrap session switch', () => {
 })
 
 describe('useSessionBootstrap undo draft-restore', () => {
-  // Regression: `revertedMessages` is a *display* preview where every entry
+  // Regression: the reverted-message preview is a *display* list where every entry
   // (including a reverted `compaction` block) is normalized to
   // `role: 'user'` for RevertNotice's rendering — so `.find(m => m.role ===
   // 'user')` always matches the first entry regardless of its real type. If
@@ -378,20 +381,13 @@ describe('useSessionBootstrap undo draft-restore', () => {
     const loadSession = mock(async () => {
       useAgentStore.setState({
         leadName: 'lead',
-        agentStreams: {
-          lead: {
-            ...createDefaultAgentStream(),
-            revertedCount: 2,
-            revertedMessages: [
-              { role: 'user', content: 'Earlier messages summarized' },
-              { role: 'user', content: 'the real undone message' },
-            ],
-            _revertedSuffix: [
-              { id: 'c1', type: 'compaction', content: 'ignored body' },
-              { id: 'u2', type: 'user', content: 'the real undone message' },
-            ],
-          },
-        },
+        agentStreams: { lead: createDefaultAgentStream() },
+        revertState: revertedAt(null, false, {
+          lead: [
+            { id: 'c1', type: 'compaction', content: 'ignored body' },
+            { id: 'u2', type: 'user', content: 'the real undone message' },
+          ],
+        }),
       })
     })
     const connectStream = mock(() => new AbortController())
@@ -588,6 +584,30 @@ describe('useSessionBootstrap remount on screen switch', () => {
     expect(loadSession).not.toHaveBeenCalled()
     expect(connectStream).not.toHaveBeenCalled()
     expect(liveController.signal.aborted).toBe(false)
+  })
+})
+
+describe('useSessionBootstrap live connection', () => {
+  it('leaves the live connection to the store: unmounting drops the one the store holds', async () => {
+    // The hook keeps no controller of its own. The store replaced the one it
+    // opened (a send, an answer), and unmounting must still close the live one.
+    const opened = new AbortController()
+    const replacement = new AbortController()
+    const connectStream = mock(() => opened)
+    const view = render(<Harness loadSession={mock(async () => {})} connectStream={connectStream} />)
+    await waitFor(() => expect(connectStream).toHaveBeenCalledTimes(1))
+    useAgentStore.setState({ _abortController: replacement, streamLink: linkOf(true) })
+
+    view.unmount()
+
+    expect(replacement.signal.aborted).toBe(true)
+    expect(isLinkOpen(useAgentStore.getState().streamLink)).toBe(false)
+    expect(useAgentStore.getState()._abortController).toBeNull()
+  })
+
+  it('keeps no controller of its own', async () => {
+    const source = readFileSync(fileURLToPath(new URL('../../../components/AgentChatView/useSessionBootstrap.ts', import.meta.url)), 'utf8')
+    expect(source).not.toContain('abortRef')
   })
 })
 

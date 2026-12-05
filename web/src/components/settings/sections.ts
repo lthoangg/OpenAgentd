@@ -89,7 +89,7 @@ const SECTION_DEFS = {
   media: { label: 'Image and video', description: 'Image and video models and defaults', keywords: ['media'], icon: Image, group: 'basics' },
   desktop: { label: 'Desktop', description: 'Opening at login, the notch and the desktop pet', keywords: ['startup', 'autostart'], icon: Monitor, group: 'basics', desktopOnly: true },
   // Agent
-  agents: { label: 'Agents', description: 'The main agent and its subagents', icon: Wrench, group: 'agent' },
+  agents: { label: 'Agents', description: 'Prompt, model and tools', icon: Wrench, group: 'agent' },
   skills: { label: 'Skills', description: 'Reusable instruction packs', icon: Sparkles, group: 'agent' },
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'agent' },
   plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', icon: Puzzle, group: 'agent', capability: 'api.plugins' },

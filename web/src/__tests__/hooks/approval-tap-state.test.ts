@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import type { PendingRow } from '@/api/phone-cloud'
 import { NO_TAP, approvalTapMachine, type ApprovalTap, type ApprovalTapEvent } from '@/hooks/approval-tap-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const ROW = { id: 'r1' } as unknown as PendingRow
 const STATES: ApprovalTap[] = [NO_TAP, { kind: 'tapped' }, { kind: 'reviewing', row: ROW }]

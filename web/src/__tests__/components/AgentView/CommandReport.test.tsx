@@ -58,6 +58,21 @@ describe('a background command report', () => {
     expect(el.textContent).toContain('No output')
   })
 
+  it('shows a check-in as a command that still runs, with its output so far', () => {
+    const block: ContentBlock = {
+      id: 'r2',
+      type: 'user',
+      content: '[Background command 3 is still running after 30m, with no result yet. …]\nmake build\nLast 2 of 9 lines so far (full output: /a/commands/3.log):\nstep 8\nstep 9',
+      extra: { from_agent: 'shell', command_running: { number: 3, command: 'make build', description: '', ran_seconds: 1800, lines: 9, shown_lines: 2, log_path: '/a/commands/3.log' } },
+    }
+    const el = renderReport(block)
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake buildstill running· 30m')
+    expect(screen.getByText('still running').className).toContain('text-(--color-text-muted)')
+    expect(el.querySelector('pre')?.textContent).toBe('step 8\nstep 9')
+    expect(el.textContent).toContain('Last 2 of 9 lines so far')
+    expect(el.textContent).not.toContain('[Background command 3')
+  })
+
   it('opens the full output of its command in the dock of a workspace session', () => {
     useAgentStore.setState({ sessionId: 'sess-1' })
     useCommandTabStore.setState({ request: null })

@@ -64,7 +64,7 @@ pub fn opens(name: &str, arguments: &str) -> bool {
     let action = serde_json::from_str::<Value>(arguments).ok().and_then(|a| a.get("action").and_then(Value::as_str).map(|s| s.trim().to_string())).unwrap_or_default();
     match name {
         "mcp" => matches!(action.as_str(), "save" | "remove"),
-        "workspace" => action == "set_groups",
+        "team" => action == "set_groups",
         // Not a change to apply, but a card that pauses the turn the same way.
         crate::tools::secret::SECRET_TOOL => action == "request",
         _ => false,
@@ -157,10 +157,11 @@ pub fn change_of(row: &PendingQuestion) -> Option<Value> {
 
 /// Close the open card `question_id` with `answers`, applying its change on
 /// **Apply**. `None` when it was no longer open (already answered, or the
-/// user moved on). One answer runs at a time, so a change applies at most once.
+/// user moved on). The card is held from the check to the close
+/// ([`db::hold_question`]), so a change applies at most once and only on a
+/// card nothing else closed meanwhile.
 pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers: &[Vec<String>]) -> anyhow::Result<Option<String>> {
-    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _g = LOCK.lock().await;
+    let hold = db::hold_question(question_id).await;
     let Some(row) = db::get_question(pool, question_id).await?.filter(|r| r.status == "pending") else { return Ok(None) };
     let decision = decision(answers);
     let applied = match decision {
@@ -169,7 +170,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     };
     let text = result_text(&decision, applied.as_ref());
     let av = json!(answers);
-    if db::resolve_pending_question_with(pool, question_id, "answered", Some(&av), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &av, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     tracing::info!("confirm_change_answered session_id={} question_id={} applied={}", session_id, question_id, matches!(applied, Some(Ok(_))));
@@ -220,7 +221,7 @@ mod tests {
         assert!(opens("mcp", r#"{"action": "remove"}"#));
         assert!(!opens("mcp", r#"{"action": "servers"}"#));
         assert!(!opens("mcp", r#"{"action": "call"}"#));
-        assert!(opens("workspace", r#"{"action": "set_groups"}"#));
+        assert!(opens("team", r#"{"action": "set_groups"}"#));
         assert!(!opens("workspace", r#"{"action": "list"}"#));
         assert!(!opens("workspace", "not json"));
         assert!(!opens("shell", r#"{"action": "save"}"#));

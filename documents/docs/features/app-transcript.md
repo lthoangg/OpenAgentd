@@ -78,6 +78,13 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Since `[v3.32.0]` the plan reads **Done** once its goal is achieved or,
     without a goal, once every task is finished, and approving a plan asks
     the agent for one task per milestone, named after it.
+    Since `[v3.67.0]` approving fills the task board itself, one task per
+    numbered step under the plan's **Approach** (the first in progress), so
+    the Tasks tab shows them at once and the agent only updates their status.
+    Open tasks from before a revised plan stay for the agent to reconcile;
+    a plan without numbered Approach steps still asks the agent for them.
+    Compaction in a session without a plan now restates the task board
+    after the summary while a task is open.
     Since `[v3.49.0]` the review footer (comments and its actions) lines up
     with the plan's text column instead of
     stretching across a wide or maximized Review panel.
@@ -140,7 +147,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     goal, Plan mode and running subagents make it wait, and since
     `[v3.34.0]` a goal keeps running across a server or app restart: its
     cut-off turn continues, and it pauses (reason "restart") only when that
-    turn cannot be continued. Approving another plan with
+    turn cannot be continued; a goal you cleared is not paused again by a
+    restart `[v3.67.0]`. Approving another plan with
     Keep going replaces the goal. A scheduled task that runs in the goal's
     session skips each run that comes due while the goal works (the scheduler
     skips busy sessions) and fires again at its next scheduled time. Undoing a
@@ -217,7 +225,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     row carries it instead: a small state chip with ↗ after the target opens
     the session, with no extra row. A subagent's question lists its
     options, says the main agent answers it, and offers **Open subagent
-    session**.
+    session**. *(Since v3.67.0 every `team` call draws one row per session
+    it reaches, and a delegate asks by ending its turn with the question;
+    see "Delegated sessions are ordinary sessions" below.)*
   - Copy buttons on code blocks, tool arguments, commands and output are
     always visible and say "Copied"; a bare code fence gets the same header.
     Tool section headers are real buttons.
@@ -261,7 +271,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     back; sending a new message discards them.", then **Redo**, **Redo all**
     and **Show messages**.
   - Deleting all side questions asks first, in a dialog.
-  - A subagent's session offers **Return to main agent**.
+  - A subagent's session offers **Return to main agent**. *(deprecated in
+    v3.67.0: replaced by the **Started by** strip above the composer.)*
   - Every heading level in an answer reads as a heading: `####` and below
     were plain text, and `###` was fainter than the text under it. A task
     list shows its checkboxes in place of bullets, in the theme's colour.
@@ -331,7 +342,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Since `[v3.50.0]` a session opened from the notch or the pet comes
     forward without putting focus in its composer; a system notification
     still starts there.
-- **Back to the lead agent in one click** `[v3.42.0]`:
+- **Back to the lead agent in one click** `[v3.42.0]` *(partly deprecated
+  in v3.67.0: the banner and the **From lead** chip give way to the
+  **Started by** strip; the ↰ header button stays)*:
   - A subagent's session has an **Open the lead agent** button (↰) in its
     header, before the title, on desktop and phones, next to the existing
     **Return to main agent** banner.
@@ -371,6 +384,20 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   `https://…` or `<https://…>` URL in a response is a link, like a
   Markdown link; the period or comma after it stays text. URLs in code stay
   code, and an `ask_user` question still shows links as their text.
+- **Delegated sessions are ordinary sessions** `[v3.67.0]` — a session
+  another session handed work to with `team` has the composer, so you can
+  chat in it, and a **Started by <parent title>** strip above it that
+  opens the parent. The `team` call's row shows each session it reached by
+  handle (`agent#1`) with its state (Running, Done, Needs you, Failed,
+  Stopped) and opens it, in whichever workspace it runs. The sidebar nests
+  it under its parent the same way, and **Waiting for…** lists it by
+  handle. Old sessions still render, `ask_lead` rows and handles such as
+  `explorer#1` included.
+- **Forked sessions show where they began** `[v3.67.0]` — a session started
+  with `team` and `fork` true opens with a **Forked from <sender> · N
+  messages** divider in place of the N messages it copied from its sender, so
+  its transcript starts at its own task. The copied messages are not shown
+  again.
 - **Long prompts fold to six lines** `[v3.21.0]` — a sent prompt longer than
   eight lines on screen folds to its first six, with an expand button. Lines
   are counted as they wrap, so the fold follows the chat width: opening the
@@ -556,7 +583,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     A subagent's report that arrives while the lead works folds into the
     same row ("… 1 report") instead of splitting the turn, so the lead's
     answer after it reads as the turn's answer under one footer; while the
-    lead picks up after it, the row reads "Working · Report from explorer#1".
+    lead picks up after it, the row reads "Working · Report from agent#1".
   - A finished turn lists the files its `patch` calls changed, with line
     counts; each opens its git diff in the review dock. Since `[v3.1.0]` the list starts
     closed behind its "N files changed" header.

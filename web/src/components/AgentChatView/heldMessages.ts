@@ -1,6 +1,6 @@
 /**
  * How a composer message reaches the agent while a turn runs. "Queue until
- * done" is held on the server (``hold_until_turn_end``): the running turn does
+ * done" is held on the server (a ``queued_held`` row): the running turn does
  * not read it, and it starts a turn of its own once that one ends, whether or
  * not this client is still open. Queued messages go back to the composer
  * whenever sending them would no longer be what the user asked for.

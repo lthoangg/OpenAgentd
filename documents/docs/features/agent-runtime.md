@@ -12,24 +12,81 @@ executes tools, manages its task list, and inspects workspace repositories.
 
 - **Single-agent cockpit** `[since v1.0, updated v2.1.0]` — exactly one primary agent
   configuration (`agents/code.md`) drives every conversation.
-- **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` — the lead coding agent can spawn,
-  coordinate, and supervise specialized subagents via the unified `delegate` tool
-  loaded from markdown profiles (`agents/*.md`). Profiles and descriptions are dynamically
-  reflected in the `delegate` tool description with CommonMark list separation. Subagents run asynchronously in the background,
-  automatically returning their deliverables or clarifying questions back to the lead session as
-  user messages tagged with `from_agent`. Spawns use monotonic
-  instance handles (`profile#N`, e.g. `explorer#1`, `explorer#2`) permitting multiple concurrent
-  instances of the same profile. Communication follows a strict hub-and-spoke topology: subagents
-  interact exclusively with the lead (`ask_lead`, direct deliverables) and inherit the lead's active
-  model fallback and interaction mode (including Plan mode read-only invariants `[v2.17.0]`). Clarifying
-  questions via `ask_lead` preserve tool call IDs across turn suspensions, ensuring tool response
-  messages persist reliably to the child session database upon lead reply `[v2.17.0]`. Deliverables rendered in the lead chat view are minimized by default with expandable preview toggles to keep transcripts compact. Stopping the lead cascades cancellation to all active child sessions.
-  A lead stays loaded while its subagents work, so a job longer than 30 minutes
-  still reports back instead of being cancelled when the idle lead was unloaded `[v3.24.0]`.
-  Every subagent can load skills with `skill`, just like the lead, so a delegated
-  job follows the same testing, review or release procedures. A member file can
-  also list `todo` to give the member its own task list, and Settings → Agents
-  offers each kind of agent only the tools it can list `[v3.65.0]`.
+- **One `team` tool hands out every job** `[v3.67.0]` — the agent hands work to
+  another agent with one tool, whether the job stays in this checkout, goes to a
+  worktree of its own, or goes to another workspace. `workspace` and `ask_lead`
+  are gone; a session that calls `workspace`, `send_to_workspace` or `delegate`
+  is told to use `team`.
+  - `team(message=…)` starts a copy of the agent that calls it: the same
+    system prompt, tools, skills, model and thinking level. There is one agent
+    (`agents/code.md`), so the call takes no `profile` and no `model`; an old
+    call that passes them still works and the fields are ignored. The copy
+    runs here, in a worktree (`worktree='auth'` creates branch `oad/auth` when
+    it does not exist), or in a workspace that shares a group
+    (`workspace='infra'`). Its final answer comes back as a message and starts
+    the sender's next turn; `reply=false` hands it off with no report. New
+    agents are named `agent#1`, `agent#2`, …; old transcripts keep handles
+    such as `explorer#1`.
+  - `fork` decides what the copy starts with. `fork=true`, the default when it
+    works in this checkout, starts it with a copy of the sender's conversation
+    so far (minus the step that is calling `team`), so it reads the sender's
+    prompt cache and the message only needs the task. `fork=false`, the default
+    with `worktree` or `workspace`, starts it with only the message. Copied
+    messages do not count toward the fork's cost, and its transcript shows a
+    **Forked from <sender> · N messages** divider in place of them.
+  - A copy on a worktree of the same repository keeps its sender's system
+    prompt (`AGENTS.md` as the sender saw it), so the prompt cache still hits.
+    The workspace path is not in the system prompt: every session learns it
+    from a hidden `<workspace>` note, and a copy on another folder gets a note
+    naming its own path. A copy in another repository's workspace uses its own
+    prompt.
+  - `target` (its handle, such as `agent#1`, or its session id) sends a
+    follow-up, which a working agent reads before its next step; `interrupt`
+    replaces its current step, `stop` ends its work without a report, `list`
+    shows the agents this session started with their state, the workspaces it
+    can reach and their groups' briefs, and `set_groups` proposes workspace
+    groups on a **Confirm change** card.
+  - Every agent it starts is an ordinary session listed under its sender in the
+    sidebar, also when it runs in another workspace (it no longer shows in that
+    workspace's own list). You can open it and type into it. It is unattended:
+    `ask_user` and plan submission stay listed, so its prompt matches its
+    sender's, but both are refused when called. When it needs a decision it
+    ends its turn with the question, which reaches the sender like a report,
+    and the sender answers with a follow-up.
+  - A failed or stopped run tells the sender once, and the answer still follows
+    if it is retried. One that cannot reach its model for 2 minutes tells the
+    sender once. A server restart continues its turn, and the answer still
+    reaches the sender.
+  - **Stop** on a session also stops every agent it started, down the chain.
+  - The read-only "explorer" safety is gone. To make copies read-only, put the
+    sender in Plan mode: copies follow the sender's mode, and in Plan mode the
+    sender cannot create a worktree or change groups.
+  - Limits: a chain is at most three agents deep, one conversation has at
+    most 20 agents working at once (counted over every agent its agents
+    started), and a turn sends at most 20 messages.
+  - A field that cannot work does not fail the call: a `target` named before
+    any agent exists starts a new one, a `target` that names a workspace is
+    read as `workspace`, and `workspace`/`worktree` values that mean
+    "here" are dropped; the result says what was dropped.
+  - Settings → Agents is one editor for the default agent; creating and
+    deleting agent profiles is gone *(deprecated in v3.67.0: there is one
+    agent)*. `/api/agents` lists only `code`, and the endpoints that created,
+    changed and deleted member agents are gone. Files left in the agents
+    folder from earlier profiles are ignored: not deleted, not reconfigured.
+    `agentd doctor` checks only `code.md`.
+  - Messages between workspaces are always on: workspace groups alone decide
+    which workspaces reach each other. The **Let agents message other
+    workspaces** switch is gone, and `workspace_messages` left in
+    `settings.yaml` is ignored and dropped on the next save.
+- **Hub-and-Spoke agent teams** `[v2.16.0, updated v2.17.0]` *(deprecated in v3.67.0: replaced by **One `team` tool hands out every job**; agent profiles are gone, so `agents/*.md` files other than `code.md` are ignored)* — the lead agent
+  spawned subagents from markdown profiles with the `delegate` tool. They ran
+  asynchronously and returned their deliverables or questions to the lead as
+  user messages tagged with `from_agent`, under handles such as `explorer#1`,
+  and asked the lead with `ask_lead`. They inherited the lead's interaction mode
+  (Plan mode stayed read-only `[v2.17.0]`). Stopping the lead cancels all its
+  active child sessions, and a lead stays loaded while its subagents work, so a
+  job longer than 30 minutes still reports back `[v3.24.0]`. Every subagent
+  can load skills with `skill` `[v3.65.0]`.
 - **Lead control over its subagents** `[v3.30.0]` — `team` takes an `action`:
   `interrupt` cuts one subagent's current step short and starts it on a new task at
   once, `stop` ends one subagent's work without a report (a later task resumes it with
@@ -43,24 +100,38 @@ executes tools, manages its task list, and inspects workspace repositories.
   From `[v3.63.0]` a follow-up sent while the subagent works no longer swallows
   its report: the lead receives the task's report first, then the reply to the
   follow-up.
-- **Reading goes to an explorer** `[v3.63.0]` — when understanding something
-  takes more than about five files the lead will not edit, the lead sends an
-  explorer one precise question instead of reading them on its own, costlier
-  model; files it will edit or needs verbatim it still reads itself. Explorers
-  read the lines around a match rather than whole files. After 8 model steps in
-  a row that only read, search or list, the lead gets a note, once per turn,
-  that an explorer can take the rest. Nothing is forced, and subagents never
-  see the note.
+- **Reading goes to an explorer** `[v3.63.0]` *(deprecated in v3.67.0: there is no explorer profile and the "N read-only calls" note is gone)* — when understanding something
+  takes more than about five files the lead will not edit, the lead sends one
+  precise question to another agent instead of reading them on its own; files
+  it will edit or needs verbatim it still reads itself. Since v3.67.0 that
+  agent is a copy of the lead (with `fork=false` it starts from the question
+  alone), on the lead's model.
+- **Parallel work that shares a checkout** `[v3.67.0]` — subagents work in the
+  lead's own folder, and the agent is now told what follows from that.
+  - A copy has the sender's tools, so no task is handed to an agent that
+    cannot do it.
+  - The lead runs parts in parallel when none needs another's result. Parts
+    that only read always can; subagents that edit each get files nobody else
+    is changing, and a whole feature goes to its own worktree.
+  - Every subagent is told that others may be changing the same checkout. When
+    a build or test fails in code it did not touch, it says so in its report
+    instead of fixing it.
+  - While a subagent works, the lead does other work or ends its turn; the
+    report starts its next one.
+  - After a long session is summarized, a note lists the subagents still
+    working (with the first line of what each was asked) and the sessions in
+    other workspaces that still owe a reply, so the lead neither hands the work
+    out again nor lists them to find out.
+  - The agent knows a new worktree starts from the last commit, without
+    uncommitted changes, installed dependencies or build output.
 - **Finished subagents leave memory** `[v3.56.0]` — a subagent whose turn completed
   is unloaded 5 minutes after its report reached the lead; before, it stayed loaded
   until its lead was deleted. `team(action='list')` and the app still show it as
-  done, and a message to its handle (`team(target='explorer#1', task='…')`) loads the
+  done, and a message to its handle (`team(target='agent#1', message='…')`) loads the
   same session back with its whole conversation. A subagent that failed, was stopped
   or waits on the lead's answer stays loaded.
   - After a restart, the list also shows the lead's earlier subagents; it used to
     say "No subagents yet."
-  - A profile name alone (`target='explorer'`) finds only a loaded subagent; the
-    handle always works.
   - A report longer than 32,000 characters is cut, and its notice now tells the
     lead to ask the subagent for the rest by its handle. It used to point at the
     subagent's session, which the lead cannot read.
@@ -81,7 +152,8 @@ executes tools, manages its task list, and inspects workspace repositories.
   - Delegated agents (`explorer`, `researcher`) get their own Plan and Code notes
     instead of the lead's instructions for tools they lack. They are told they see
     only the task the lead sent, and that the lead receives at most 32,000
-    characters of their deliverable.
+    characters of their deliverable. *(deprecated in v3.67.0: a delegated agent
+    is a copy of its sender and uses the sender's prompt)*
   - A member file that an earlier release wrote and you never edited now follows the
     built-in prompt, so prompt updates reach existing installs. New installs write
     member files with frontmatter only. A prompt you edited is kept.
@@ -114,7 +186,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   From `[v3.63.0]` it counts the background commands the session waits for too
   ("Waiting for 2 sessions and 1 command"), and reads "1 command running" when
   only a server is left. Each command in the list has **Stop**.
-- **Background commands report back** `[v3.63.0]` — a `shell` command the agent
+- **Background commands report back** `[v3.63.0, updated v3.67.0]` — a `shell` command the agent
   starts in the background gets a number and a log of its output under the
   session's data (the newest 10 MB is kept). When it exits, the agent gets a
   message with its exit code, how long it ran and its last 40 lines, so it no
@@ -128,7 +200,11 @@ executes tools, manages its task list, and inspects workspace repositories.
     `wait`. The session then counts as working until it ends: an idle session
     starts its next turn on the result, a goal holds its next turn, the sidebar
     keeps the session on its active list, and "Done" is not sent before it. A
-    waited command still running after 2 hours is ended and reported as timed out.
+    waited command is never ended for running long: every 30 minutes it still
+    runs, the agent gets a message saying so with its output so far and how to
+    end it, which starts a turn on an idle session, so the agent decides whether
+    to keep waiting or end a stuck command. The transcript shows that message as
+    the command marked "still running".
   - A command without `wait` (a dev server) never starts a turn. If it exits
     while the agent works, the agent reads that before its next step; otherwise
     at the start of its next turn.
@@ -141,16 +217,20 @@ executes tools, manages its task list, and inspects workspace repositories.
   - The goal check's record shows how a background command ended ("background
     command 3 ended: failed, exit code 101"), a goal's reminder lists the
     commands still running, and so does a note after compaction.
-  - A subagent's background command gets the number and the log, but no
-    message: a subagent's turn end is its report.
-  - **Watch a command's output in a tab** `[v3.66.0]` — click a command in the
+  - A subagent, or a session another workspace's message started, waits for
+    its commands like any session `[updated v3.67.0]`: a waited command's
+    result starts its next turn, and its report to the sender waits for it
+    (see **Cross-workspace messages**).
+  - **Watch a command's output in a tab** `[v3.66.0, updated v3.67.0]` — click a command in the
     waiting list, **Open output** on its tool card, or the open button on its
     end report, and the Review panel opens a tab with the command, whether it
     is running or how it ended, its clock, **Stop**, and its log, which
     updates every second while it runs. Progress lines that redraw in place
     show their last state, and stored secrets are masked. Needs a session in
-    a workspace.
-- **Cross-workspace messages** `[v3.9.0, updated v3.35.0]` — the lead agent's `send_to_workspace`
+    a workspace. From `[v3.67.0]` the tab reads like a shell: the command, in
+    full and highlighted, is the first line of the log after a `$ `, and the
+    tab's bar names only what the agent called it.
+- **Cross-workspace messages** `[v3.9.0, updated v3.35.0]` *(deprecated in v3.67.0: `team` with `workspace` replaces the `workspace` tool, without `delivery` or `mode`)* — the lead agent's `send_to_workspace`
   tool sends a request to an agent session in another workspace you have opened
   that shares a workspace group (see **Workspace groups** below) with its own (a related
   repository, a worktree of its repository, or Chat), for example from an app
@@ -170,8 +250,12 @@ executes tools, manages its task list, and inspects workspace repositories.
   `reply: true`, the other session's final answer comes back as a **Workspace
   reply** report that starts the sender's next turn and links to the replying
   session:
-  - The answer waits until that session's subagents finish, and until any
-    question or plan review it raises is answered.
+  - The answer waits until that session's subagents finish, until the
+    background commands it waits for (`wait=true`) end `[v3.67.0]`, and until
+    any question or plan review it raises is answered. A turn that ends with
+    "the build is running" sends nothing; the turn the build's result starts
+    sends the answer. **Stop** on that session while it only waits for a
+    command sends the sender the interim "stopped" notice.
   - A failed or stopped run sends one interim notice, and the answer still
     follows if it is retried.
   - You get one completion notification, from the sender, instead of one from
@@ -189,6 +273,10 @@ executes tools, manages its task list, and inspects workspace repositories.
     which goes back to the sending agent to answer with a follow-up, or,
     when no reply was asked for, to decide and state its assumptions. Once
     you write into the turn, its questions reach you as usual.
+    Since `[v3.67.0]` the same holds for a plan the agent submits there in
+    Plan mode: no review card waits on you; the plan stays saved, and the
+    agent ends with it so it goes back to the sending agent (or, with no
+    reply asked for, says where it is saved for you).
 
   When the session it continues is busy, `delivery` picks how the message lands,
   the same three ways you can send while a turn runs `[v3.35.0]`:
@@ -212,8 +300,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   the agent it can propose a shared group (see **Workspace groups** below)
   `[v3.35.0]`. Limits: a request can pass through at most
   three workspaces, a turn can make at most ten sends, and a reply is trimmed to
-  32,000 characters. **Settings → Workspaces → Messages** turns the
-  tool off for every agent; replies already on their way still arrive.
+  32,000 characters.
 
   **Worktrees from chat** `[v3.36.0]` — to run several features in one
   repository at once, the agent can send work to another checkout of the same
@@ -248,7 +335,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   name, any colour (from the colour picker, or typed or pasted as a hex code
   such as `#3b82f6`), and a **brief** (a short note such as "web = Next.js
   frontend, api = Rust backend" that agents see in `send_to_workspace`
-  listings), and add or remove its repositories, all on one screen. A
+  listings, `team(action='list')` since v3.67.0), and add or remove its repositories, all on one screen. A
   repository can be in several groups. Its actions menu in the sidebar
   (right-click, **…**, or long-press on phones) has a checkbox per group for
   quick tagging and **Manage groups…** to open the settings. Each sidebar
@@ -265,7 +352,8 @@ executes tools, manages its task list, and inspects workspace repositories.
     still gets its answer back.
   - **Group repositories from chat** `[v3.35.0]` — ask the agent ("group this
     repo with infra") and it proposes the groups one repository joins or
-    leaves (`workspace` with `action: "set_groups"`; a new name creates the
+    leaves (`team` with `action: "set_groups"`, `workspace` before
+    `[v3.67.0]`; a new name creates the
     group, its other groups stay). Nothing changes until you choose **Apply**
     on a **Confirm change** card that names the repositories that will be able
     to message each other. The change is checked again when you apply it: if
@@ -278,13 +366,13 @@ executes tools, manages its task list, and inspects workspace repositories.
     in `join`), when the group is created or on its own; the card shows the
     brief before and after, and an edit made in Settings meanwhile is not
     overwritten.
-- **System prompt editor and profile-scoped tools** `[v2.17.0]` — Agent settings
+- **System prompt editor** `[v2.17.0, updated v3.67.0]` — Agent settings
   features a dedicated System prompt card with a monospace textarea bound to the
-  Markdown prompt body across all agent profiles (both the lead coding agent and member subagents).
-  For the lead agent, a "Load default prompt" action populates the built-in instructions into
-  the editor for customized tuning. Member agent configuration isolates profile-scoped tools,
-  filtering out lead-only orchestration tools (`delegate`, `todo_manage`, `schedule_task`,
-  `note`) and providing fallback toolsets and default instructions when omitted from disk.
+  Markdown prompt body of the default agent (`agents/code.md`). A "Load default
+  prompt" action populates the built-in instructions into the editor for
+  customized tuning. Profile-scoped tools for member agents, which filtered out
+  lead-only tools and supplied fallback toolsets for them, are gone *(deprecated
+  in v3.67.0: agent profiles are removed; a copy has its sender's tools)*.
 - **Clean taskboard checklist** `[v1.127.0, updated v2.1.0]` — the todo taskboard
   serves as a flat, user-readable checklist of tasks and statuses (`pending`,
   `in_progress`, `completed`, `cancelled`). A `clear` without a status empties
@@ -361,6 +449,13 @@ executes tools, manages its task list, and inspects workspace repositories.
   blank "Model error" card. An account spend cap (such as Anthropic's monthly
   spend limit) is not waited out: the turn fails at once and says to raise
   the limit or switch model `[v3.30.0]`.
+  Since `[v3.67.0]` that holds only when no other account will reset: when
+  the last account a turn tries is at its spend cap and another is just at
+  its usage limit, the turn waits for that reset like any quota wait instead
+  of stopping. A 429 that says to retry in exactly 60 s is waited out instead
+  of ending the turn, and "usage credits are required for this model" moves
+  to another account or fails at once with "needs usage credits on this
+  account".
   Since `[v3.54.0]` a provider that still fails after its retries ends in a
   "*model* is unavailable" card that says how often it failed and that your
   messages and changed files are kept, with the same Retry, Switch model and
@@ -395,7 +490,9 @@ executes tools, manages its task list, and inspects workspace repositories.
   commands, and the background commands the session waits for before the request
   returns (from `[v3.63.0]`; before, v3 left every background command running).
   A background command the session does not wait for, such as a dev server,
-  keeps running. Queued and late mailbox work cannot restart the stopped turn.
+  keeps running. Queued and late mailbox work cannot restart the stopped turn,
+  and a Stop that lands while a turn hands the session to its queued messages
+  always wins: the next turn does not start `[v3.67.0]`.
   A tool that was still running keeps the output it had streamed, followed by
   "Cancelled by user after N seconds.", both in its card and in what the
   agent sees next turn `[v3.0.0]`.
@@ -421,14 +518,15 @@ executes tools, manages its task list, and inspects workspace repositories.
   Since `[v3.40.0]` the choice is made in the run picker under the composer,
   saved on the session as soon as it is picked (not on the next send), and
   can include the account to run on.
-- **Coding agent profile** `[since v1.0, updated v2.1.0]` — `agents/code.md` is the
- root profile tuned for workspace-aware coding sessions.
-- **Built-in first-party agent profile** `[v1.23.0, v1.118.0, v2.14.0]` — the default `code`
+- **Coding agent file** `[since v1.0, updated v2.1.0, v3.67.0]` — `agents/code.md` is the
+ one agent file, tuned for workspace-aware coding sessions; other files in the
+ agents folder are ignored.
+- **Built-in first-party agent** `[v1.23.0, v1.118.0, v2.14.0]` — the default `code`
  agent keeps its core prompts, tools, and descriptions versioned in code; generated/user
  `.md` files remain lightweight extension points for model knobs, thinking levels,
  and extra capabilities, while custom instructions are maintained in global and
  repository `AGENTS.md` files.
 - **Automatic first-run materialization** `[v1.37.0, v1.118.0]` — application
- startup creates missing first-party agent profile and editable runtime
+ startup creates a missing `agents/code.md` and editable runtime
  configuration directly from code. No separate initialization command or
  downloaded template bundle is required, and existing user files are preserved.

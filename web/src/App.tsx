@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react'
 import { RouterProvider } from '@tanstack/react-router'
 import { Seal } from '@/components/brand/Logo'
 import type { AppBackendPrefill } from '@/components/AppBackendDialog'
@@ -21,6 +21,7 @@ import { clearBackendSwitchHandoff, endLandedBackendSwitch, pendingBackendSwitch
 import { openServersScreen } from '@/stores/useServersScreenStore'
 import { useAppBackendBootstrap } from './hooks/use-app-backend-bootstrap'
 import { router } from './router'
+import { canLeaveSwitch, initialStartup, isRunning, showsServers, startupStep } from './startup-state'
 
 /**
  * A phone with a saved server is ready as soon as the shell reports it: an
@@ -50,9 +51,15 @@ function App() {
   const { ready, unavailable, failed, failureMessage, retrying, retry } = useAppBackendBootstrap()
   const [backendDialogOpen, setBackendDialogOpen] = useState(false)
   const isPhone = useIsPhone()
-  // A phone has one server picker, its Servers screen: shown in place of the
-  // loading logo once connecting takes a moment, or at once for a link.
-  const [phoneServers, setPhoneServers] = useState(false)
+  // What the window shows until the app runs (``startup-state``): the
+  // loading screen, a phone's Servers screen (its one server picker, shown in
+  // place of the loading logo once connecting takes a moment, or at once for
+  // a link), or the app. It also holds the server switch that reloaded the
+  // window, so the startup screen keeps saying where it is going. It follows
+  // ``ready``, moved in render so the first frame is right.
+  const [startup, send] = useReducer(startupStep, undefined, () => initialStartup(pendingBackendSwitch()))
+  if (ready !== isRunning(startup)) send({ type: ready ? 'ready' : 'unready' })
+  const switchingTo = startup.handoff
   // The phone and its account computers (`lib/account-route`): at launch
   // the computer last opened is opened again through its link; the shell
   // is told (`cloud_poke`) when the app comes back (also when this page
@@ -68,7 +75,7 @@ function App() {
         stop = module.startAccountRouteWatch()
         return module.checkRouteAtLaunch()
       })
-      .then((outcome) => { if (outcome === 'failed') setPhoneServers(true) })
+      .then((outcome) => { if (outcome === 'failed') send({ type: 'slow' }) })
       .catch(() => {})
     return () => {
       cancelled = true
@@ -93,17 +100,14 @@ function App() {
     if (!isPhone || ready) return
     let cancelled = false
     void getAppBackendStatus().then((status) => {
-      if (!cancelled && !status?.base_url) setPhoneServers(true)
+      if (!cancelled && !status?.base_url) send({ type: 'slow' })
     }).catch(() => {})
-    const timer = setTimeout(() => setPhoneServers(true), PHONE_SERVERS_AFTER_MS)
+    const timer = setTimeout(() => send({ type: 'slow' }), PHONE_SERVERS_AFTER_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
   }, [isPhone, ready])
-  // A server switch reloaded the window: the startup screen keeps saying
-  // where it is going, and forgets once the new server is up.
-  const [switchingTo, setSwitchingTo] = useState(pendingBackendSwitch)
   // A layout effect: it runs in the same commit that mounts the router, so
   // nothing that sees the app running can still find the hand-off (a passive
   // effect could land a tick later on a busy main thread).
@@ -120,9 +124,8 @@ function App() {
   const backFromSwitch = () => {
     const from = switchingTo?.from
     clearBackendSwitchHandoff()
-    setSwitchingTo(null)
+    send({ type: 'leave', toServers: isPhone })
     if (isPhone) {
-      setPhoneServers(true)
       return
     }
     void import('@/lib/backend-switch')
@@ -130,8 +133,7 @@ function App() {
       .then((outcome) => { if (outcome === 'failed') setBackendDialogOpen(true) })
       .catch(() => setBackendDialogOpen(true))
   }
-  const handoffBack = !ready && switchingTo !== null && !(isPhone && phoneServers)
-  useBackHandler(handoffBack, backFromSwitch)
+  useBackHandler(canLeaveSwitch(startup, isPhone), backFromSwitch)
   // A scanned `openagentd://connect` link opens the dialog prefilled, in
   // the loading screen (no server yet) and in the running app alike.
   const { request: connectRequest, clear: clearConnectRequest } = useConnectLink()
@@ -143,7 +145,7 @@ function App() {
     if (!isPhone || !connectRequest) return
     openServersScreen(connectRequest)
     clearConnectRequest()
-    if (!ready) setPhoneServers(true)
+    send({ type: 'slow' })
   }, [isPhone, connectRequest, clearConnectRequest, ready])
 
   let screen: ReactNode
@@ -162,7 +164,7 @@ function App() {
     )
   } else if (!isPhone) {
     screen = <AppLoadingScreen switchingTo={switchingTo} onSwitchBack={backFromSwitch} unavailable={unavailable} failed={failed} failureMessage={failureMessage} retrying={retrying} onRetry={retry} onChooseServer={() => setBackendDialogOpen(true)} backendDialogOpen={backendDialogOpen || connectRequest !== null} onBackendDialogOpenChange={onBackendDialogOpenChange} backendPrefill={connectRequest} />
-  } else if (phoneServers) {
+  } else if (showsServers(startup, isPhone)) {
     screen = (
       <div className="mobile-safe-shell mobile-viewport h-dvh">
         <ServersScreen active />

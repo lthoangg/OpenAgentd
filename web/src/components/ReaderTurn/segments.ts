@@ -157,9 +157,10 @@ export const STEP_KIND: Record<string, StepKind> = {
   todo: 'plans',
   schedule: 'plans',
   ask_user: 'questions',
+  // Retired, but old transcripts hold it.
   ask_lead: 'questions',
+  // ``workspace`` and ``delegate`` calls in old transcripts canonicalize to ``team``.
   team: 'delegations',
-  workspace: 'delegations',
   browser: 'previews',
   mcp: 'mcpCalls',
   generate_image: 'generations',

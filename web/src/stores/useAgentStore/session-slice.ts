@@ -12,7 +12,14 @@ import { createDefaultAgentStream } from './defaults'
 import { applyQuestion } from './question-state'
 import { applyRun, isRunLive, setAgentStatus } from './run-state'
 import { applyLink } from './link-state'
+import { applyFailure, clearFailures } from './failure-state'
+import { REVERT_LIVE, applyRevert } from './revert-state'
+import { resetQueuedMessages } from './queued-message-state'
+import { MODE_SETTLED, applyModeSwitch } from './mode-switch-state'
+import { SETTINGS_CONFIRMED, applySettings, applySettingsFailed, applySettingsSave, applySettingsSaved, isSettingsConfirmed } from './run-settings-state'
 import { clearReconnectTimer } from './stream-slice'
+import { applyReplay } from './replay-state'
+import { resetResync } from './stream-watch'
 import type { AgentStream, AgentStore } from './types'
 import type { SessionInteractionMode } from '@/api/types'
 
@@ -45,19 +52,22 @@ function resetSessionState(
   state.sessionModel = options.model ?? null
   state.sessionThinkingLevel = options.thinkingLevel ?? null
   state.sessionCredentialId = options.credentialId ?? null
-  state._sessionSettingsDirty = false
-  state._sessionSettingsVersion = (state._sessionSettingsVersion ?? 0) + 1
+  applySettings(state, { type: 'reset' })
   state.sessionFastMode = options.fastMode ?? false
   applyRun(state, { type: 'reset' })
   applyQuestion(state, { type: 'reset' })
   state.resolvedQuestions = {}
   applyLink(state, { type: 'reset' })
-  state.error = null
+  applyModeSwitch(state, { type: 'reset' })
+  clearFailures(state)
   state.setupRequired = null
   state.pendingDraft = null
   state._abortController = null
   state._pendingMessages = []
+  resetQueuedMessages(state)
   clearReconnectTimer(state)
+  resetResync(state)
+  applyReplay(state, { type: 'reset' })
   // A session whose feed failed on the shared connection got its own; the
   // next visit tries the shared one again.
   state._directStreamSession = null
@@ -69,8 +79,7 @@ function resetSessionState(
   state.pinnedPrompt = null
   // A saved session's history is not here yet; a draft has none to wait for.
   state.isLoadingHistory = options.sessionId !== null
-  state._leadRevertTime = null
-  state.revertKeepsFiles = false
+  applyRevert(state, { type: 'reset' })
   state._syncedThrough = null
   state._workspace = options.workspace ?? null
   state._loadingOlder = false
@@ -90,13 +99,6 @@ function resetSessionState(
     setAgentStatus(state.agentStreams[name], 'idle')
     state.agentStreams[name].lastError = null
     state.agentStreams[name].usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 }
-    state.agentStreams[name]._turnStartedAt = null
-    // The lead stream object is reused across sessions — a restart pending in
-    // the session being left would otherwise show dots on the one being opened.
-    state.agentStreams[name]._restartedAtBlockCount = null
-      state.agentStreams[name].revertedCount = 0
-      state.agentStreams[name].revertedMessages = []
-      state.agentStreams[name]._revertedSuffix = []
       state.agentStreams[name]._unsyncedBlockIds = []
       state.agentStreams[name]._orphanToolResults = {}
   })
@@ -113,15 +115,14 @@ export type SessionSlice = Pick<
   | 'sessionSentFrom'
   | 'sessionInteractionMode'
   | 'sessionPendingInteractionMode'
+  | 'modeSwitch'
   | 'sessionModel'
   | 'sessionThinkingLevel'
   | 'sessionCredentialId'
-  | '_sessionSettingsDirty'
-  | '_sessionSettingsVersion'
+  | 'runSettingsState'
   | 'sessionFastMode'
   | '_sessionGeneration'
-  | '_leadRevertTime'
-  | 'revertKeepsFiles'
+  | 'revertState'
   | '_workspace'
   | '_resolvedSessionReadyId'
   | 'newSession'
@@ -149,15 +150,14 @@ export const createSessionSlice: StateCreator<
   sessionSentFrom: null,
   sessionInteractionMode: 'code',
   sessionPendingInteractionMode: null,
+  modeSwitch: MODE_SETTLED,
   sessionModel: null,
   sessionThinkingLevel: null,
   sessionCredentialId: null,
-  _sessionSettingsDirty: false,
-  _sessionSettingsVersion: 0,
+  runSettingsState: SETTINGS_CONFIRMED,
   sessionFastMode: false,
   _sessionGeneration: 0,
-  _leadRevertTime: null,
-  revertKeepsFiles: false,
+  revertState: REVERT_LIVE,
   _workspace: null,
   _resolvedSessionReadyId: null,
 
@@ -179,7 +179,7 @@ export const createSessionSlice: StateCreator<
     // treats them as newer local content) under the new session id.
     const staysOnSameSession =
       get().sessionId === null || get().sessionId === sessionId
-    const preserveLocalSettings = staysOnSameSession && get()._sessionSettingsDirty
+    const preserveLocalSettings = staysOnSameSession && !isSettingsConfirmed(get().runSettingsState)
     const isWorkingOrHasBlocks =
       isRunLive(get().sessionRun) ||
       Boolean(
@@ -219,7 +219,7 @@ export const createSessionSlice: StateCreator<
         state._resolvedSessionReadyId = sessionId
         state.isLoadingHistory = false
       }
-      if (preserveLocalSettings) state._sessionSettingsDirty = true
+      if (preserveLocalSettings) applySettings(state, { type: 'edit' })
     })
   },
 
@@ -250,28 +250,26 @@ export const createSessionSlice: StateCreator<
     set((draft) => {
       draft.sessionModel = model
       draft.sessionThinkingLevel = thinkingLevel
-      draft._sessionSettingsDirty = true
-      draft._sessionSettingsVersion += 1
+      applySettings(draft, { type: 'edit' })
       if (fastMode !== undefined) draft.sessionFastMode = fastMode
     })
   },
 
   setSessionRunSettings: async (patch) => {
-    const before = {
-      model: get().sessionModel,
-      thinkingLevel: get().sessionThinkingLevel,
-      credentialId: get().sessionCredentialId,
-    }
-    set((draft) => {
-      if (patch.model !== undefined) draft.sessionModel = patch.model
-      if (patch.thinkingLevel !== undefined) draft.sessionThinkingLevel = patch.thinkingLevel
-      if (patch.credentialId !== undefined) draft.sessionCredentialId = patch.credentialId
-      draft._sessionSettingsDirty = true
-      draft._sessionSettingsVersion += 1
-    })
     const sessionId = get().sessionId
     // A new-session draft has nothing to save yet: the first message carries it.
-    if (!sessionId) return true
+    if (!sessionId) {
+      set((draft) => {
+        if (patch.model !== undefined) draft.sessionModel = patch.model
+        if (patch.thinkingLevel !== undefined) draft.sessionThinkingLevel = patch.thinkingLevel
+        if (patch.credentialId !== undefined) draft.sessionCredentialId = patch.credentialId
+        applySettings(draft, { type: 'edit' })
+      })
+      return true
+    }
+    set((draft) => applySettingsSave(draft, patch))
+    // Only the newest save may adopt the server's word or roll the choice back.
+    const seq = get().runSettingsState.seq
     const body: { model?: string | null; thinking_level?: string | null; credential_id?: string | null } = {}
     if (patch.model !== undefined) body.model = patch.model
     if (patch.thinkingLevel !== undefined) body.thinking_level = patch.thinkingLevel
@@ -279,20 +277,15 @@ export const createSessionSlice: StateCreator<
     try {
       const saved = await updateSessionRunSettings(sessionId, body)
       if (get().sessionId !== sessionId) return true
-      set((draft) => {
-        draft.sessionModel = saved.model ?? null
-        draft.sessionThinkingLevel = saved.thinking_level ?? null
-        draft.sessionCredentialId = saved.credential_id ?? null
-        draft._sessionSettingsDirty = false
-      })
+      set((draft) => applySettingsSaved(draft, seq, {
+        model: saved.model ?? null,
+        thinkingLevel: saved.thinking_level ?? null,
+        credentialId: saved.credential_id ?? null,
+      }))
       return true
     } catch (err) {
       if (get().sessionId !== sessionId) return false
-      set((draft) => {
-        draft.sessionModel = before.model
-        draft.sessionThinkingLevel = before.thinkingLevel
-        draft.sessionCredentialId = before.credentialId
-      })
+      set((draft) => { applySettingsFailed(draft, seq) })
       // A toast, not `error`: the choice is put back, and Retry sends it again.
       useToastStore.getState().push({
         tone: 'error',
@@ -318,21 +311,28 @@ export const createSessionSlice: StateCreator<
     }
     const effective = get().sessionPendingInteractionMode ?? get().sessionInteractionMode
     if (mode === effective) return true
+    set((draft) => applyModeSwitch(draft, { type: 'request', mode }))
+    // Only the newest request may adopt its reply or report its failure.
+    const seq = get().modeSwitch.seq
     try {
       const session = await updateSessionInteractionMode(sessionId, mode)
       set((draft) => {
-        if (draft.sessionId !== sessionId) return
+        const latest = draft.modeSwitch.kind === 'switching' && draft.modeSwitch.seq === seq
+        applyModeSwitch(draft, { type: 'reply', seq })
+        if (!latest || draft.sessionId !== sessionId) return
         draft.sessionInteractionMode = session.interaction_mode ?? mode
         // The backend queues a switch requested mid-turn rather than stopping
         // the turn, so the toggle tracks the queued mode until it lands.
         draft.sessionPendingInteractionMode = session.pending_interaction_mode ?? null
         applyRun(draft, { type: 'snapshot', live: session.running === true })
-        draft.error = null
+        applyFailure(draft, 'mode', { type: 'clear' })
       })
       return true
     } catch (err) {
       set((draft) => {
-        draft.error = err instanceof Error ? err.message : "Couldn't switch interaction mode"
+        const latest = draft.modeSwitch.kind === 'switching' && draft.modeSwitch.seq === seq
+        applyModeSwitch(draft, { type: 'fail', seq })
+        if (latest) applyFailure(draft, 'mode', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't switch interaction mode" })
       })
       return false
     }
@@ -378,7 +378,7 @@ export const createSessionSlice: StateCreator<
       if (expectedGeneration !== undefined && get()._sessionGeneration !== expectedGeneration) return
       if (isTransientNetworkError(err)) return
       set((draft) => {
-        draft.error = err instanceof Error ? err.message : "Couldn't load agent status"
+        applyFailure(draft, 'load', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't load agent status" })
       })
     }
   },

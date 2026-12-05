@@ -91,6 +91,6 @@ async fn refusal_ends_turn_with_error_and_drops_the_response() {
     assert_eq!(session.state(), "error");
 
     let rows = appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap();
-    let roles: Vec<&str> = rows.iter().map(|r| r.role.as_str()).collect();
-    assert_eq!(roles, vec!["user"], "refused response must not be saved");
+    let rows: Vec<(&str, &str)> = rows.iter().map(|r| (r.role.as_str(), r.kind.as_str())).collect();
+    assert_eq!(rows, vec![("user", "note"), ("user", "chat")], "refused response must not be saved (the note is the `<workspace>` note)");
 }

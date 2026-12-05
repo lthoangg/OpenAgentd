@@ -4,7 +4,7 @@
  * Both surfaces go through here so an answer is recorded, the draft dropped,
  * and a question another device already closed handled the same way.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { answerQuestion, answerSecretRequest, saveSecret } from '@/api/client'
 import type { PendingQuestion, SecretAnswer } from '@/api/question-types'
@@ -12,6 +12,13 @@ import { softHapticFeedback } from '@/lib/haptics'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { forgetQuestionDraft } from './draft-cache'
+import {
+  NOT_SUBMITTING,
+  isSubmitting,
+  questionSubmissionMachine as machine,
+  submissionError,
+  type QuestionSubmissionEvent,
+} from './question-submission-state'
 
 function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof Error && cause.message ? cause.message : fallback
@@ -37,8 +44,14 @@ export function useQuestionResolver(question: PendingQuestion | null) {
   const sessionId = useAgentStore((state) => state.sessionId)
   const resolveQuestion = useAgentStore((state) => state.resolveQuestion)
   const markTurnResuming = useAgentStore((state) => state.markTurnResuming)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // The machine sits in a ref so a second tap in the same tick reads where it
+  // is now, not what the render saw; the state mirrors it for drawing.
+  const submission = useRef(NOT_SUBMITTING)
+  const [state, setState] = useState(NOT_SUBMITTING)
+  const move = (event: QuestionSubmissionEvent) => {
+    submission.current = machine.transition(submission.current, event)
+    setState(submission.current)
+  }
 
   const resolve = async (
     questionId: string,
@@ -46,9 +59,8 @@ export function useQuestionResolver(question: PendingQuestion | null) {
     failure: string,
     answers: string[][],
   ) => {
-    if (submitting) return
-    setSubmitting(true)
-    setError(null)
+    if (!machine.can(submission.current, { type: 'send' })) return
+    move({ type: 'send' })
     try {
       const outcome = await action()
       forgetQuestionDraft(questionId)
@@ -76,19 +88,20 @@ export function useQuestionResolver(question: PendingQuestion | null) {
       if (isAlreadyResolved(cause)) {
         forgetQuestionDraft(questionId)
         resolveQuestion(questionId, null, 'resolved_elsewhere')
+        move({ type: 'settled' })
         return
       }
       // Keep the form and the draft: the selection is still valid and the user
       // should be able to retry without re-picking anything.
-      setError(errorMessage(cause, failure))
-    } finally {
-      setSubmitting(false)
+      move({ type: 'failed', message: errorMessage(cause, failure) })
+      return
     }
+    move({ type: 'settled' })
   }
 
   return {
-    submitting,
-    error,
+    submitting: isSubmitting(state),
+    error: submissionError(state),
     /** ``options.keepGoing``: a plan approval that also starts a goal (see ``answerQuestion``). */
     answer: (answers: string[][], options?: { keepGoing?: { maxTurns?: number } }) => {
       if (!question || !sessionId) return

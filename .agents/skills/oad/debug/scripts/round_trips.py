@@ -119,7 +119,12 @@ class Step:
 
 
 def role_of(parent: str | None, agent: str | None) -> str:
-    """``main agent``, or a subagent's profile: ``explorer#3`` is an ``explorer``."""
+    """``main agent``, or a subagent's handle without its number.
+
+    Since v3.67.0 every new subagent is a copy of its sender named ``agent#N``,
+    so it reads ``agent``; ``explorer#3`` from older data is an ``explorer``, and
+    a subagent with no name is a ``subagent``.
+    """
     if not parent:
         return "main agent"
     return re.sub(r"#\d+$", "", agent or "") or "subagent"
@@ -457,7 +462,7 @@ def main() -> None:
     print(f"  context re-read by lookup-only steps: {tokens_lookup / 1e6:,.0f}M of {tokens_all / 1e6:,.0f}M input tokens ({pct(tokens_lookup, tokens_all)})")
     print(f"  from a lookup-only step to the next model reply: median {median(gaps_lookup):.1f} s, total {sum(gaps_lookup) / 3600:,.1f} h over {len(gaps_lookup):,} steps")
 
-    print("\n--- By role (main agent, or the subagent profile) ---")
+    print("\n--- By role (main agent, or the subagent handle: agent, or an older profile) ---")
     print("  cost is the provider's estimate; for a subscription it is a measure of quota, not a bill")
     header = f"  {'role':<12}{'steps':>8}{'lookup':>8}{'$/lookup':>10}{'$ lookup':>10}{'$ all':>9}{'in 5+ row':>11}{'$ 5+ row':>10}{'reads':>8}{'whole':>7}"
     print(header)

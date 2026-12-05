@@ -45,7 +45,7 @@ interface EditorSubHeaderProps {
   mode?: 'form' | 'raw'
   onModeChange?: (next: 'form' | 'raw') => void
   /** Called when the back arrow is clicked. */
-  onBack: () => void
+  onBack?: () => void
 }
 
 export function EditorSubHeader({
@@ -71,22 +71,24 @@ export function EditorSubHeader({
         the width instead of a few characters. */}
     <header className="flex min-h-14 items-center gap-2 px-2 max-sm:flex-wrap max-sm:py-2 sm:h-14 sm:gap-3 sm:px-4 md:px-6">
       {/* Title block ─────────────────────────────────────────────── */}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="md:size-7"
-              onClick={onBack}
-              aria-label="Back to list"
-            >
-              <ArrowLeft size={14} />
-            </Button>
-          }
-        />
-        <TooltipContent>Back</TooltipContent>
-      </Tooltip>
+      {onBack && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="md:size-7"
+                onClick={onBack}
+                aria-label="Back to list"
+              >
+                <ArrowLeft size={14} />
+              </Button>
+            }
+          />
+          <TooltipContent>Back</TooltipContent>
+        </Tooltip>
+      )}
 
       {leading}
       <div className="min-w-0 flex-1">

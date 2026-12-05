@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { AppBackendDialog } from '@/components/AppBackendDialog'
@@ -376,6 +376,23 @@ describe('AppBackendDialog', () => {
 
     await waitFor(() => expect(useCalls()).toHaveLength(1))
     expect(useCalls()[0].args).toMatchObject({ baseUrl: 'http://127.0.0.1:4082', persist: true })
+  })
+
+  it('refuses a second Connect that arrives before the first one has painted its busy state', async () => {
+    const user = userEvent.setup()
+    render(<AppBackendDialog open onOpenChange={() => {}} />)
+    await openAddForm(user)
+    await user.click(screen.getByLabelText('Address'))
+    await user.paste('http://127.0.0.1:4082')
+
+    // Both submits land in one batch: the form still renders "not pending", so only the panel's own state can refuse the second.
+    const form = screen.getByRole('group', { name: 'Add a computer by address' })
+    await act(async () => {
+      fireEvent.submit(form)
+      fireEvent.submit(form)
+    })
+
+    await waitFor(() => expect(useCalls()).toHaveLength(1))
   })
 
   it('renames a computer in place from Edit in its Details, without switching to it', async () => {

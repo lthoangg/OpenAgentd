@@ -12,6 +12,9 @@ streams.
   then the server's reason.
 - The transcript: the prompt bubble, the streamed reply, the turn footer.
 - The session takes a title from its first prompt.
+- The model request: the system prompt names no workspace; a hidden
+  `<workspace>` message naming the folder comes before the first prompt, and
+  the transcript does not show it.
 
 ## How to get to it (user POV)
 

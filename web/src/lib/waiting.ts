@@ -1,13 +1,13 @@
 /**
  * What a session still waits for, counted and put in words. Sessions
- * (subagents, other workspaces) and background commands the session waits
+ * (the agents it handed work to, in any workspace) and background commands the session waits
  * for start its next turn when they report back. A command it does not
  * wait for (a server) only keeps running: it is listed, never "waited for".
  */
 import type { WaitingItem } from '@/api/types'
 
 export interface WaitingCounts {
-  /** Subagents and other workspaces' sessions, running or stopped on the person. */
+  /** Sessions this one handed work to (any workspace), running or stopped on the person. */
   sessions: number
   /** Background commands whose result the session waits for. */
   commands: number

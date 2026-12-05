@@ -10,6 +10,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { gitDiffResponse } from '../git-diff-mock'
+import { useDockHost } from './dock-request-host'
 import type React from 'react'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -197,24 +198,27 @@ describe('WorkspacePanel terminal tabs', () => {
   })
 
   it('closing a terminal tab and reopening panel keeps terminal closed', async () => {
-    const handledRef = { current: 0 }
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-    // Open terminal via terminalOpenKey bump = 1
-    let view: ReturnType<typeof render>
-    await act(async () => {
-      view = render(
+    // The shell keeps the request across the panel unmounting; open terminal asks for one.
+    function Host({ mounted }: { mounted: boolean }) {
+      const host = useDockHost([{ slot: 'terminalOpen', type: 'post', payload: {} }])
+      return (
         <QueryClientProvider client={queryClient}>
-          <WorkspacePanel
-            workspace={WORKSPACE}
-            open
-            terminalOpenKey={1}
-            handledTerminalOpenKeyRef={handledRef}
-          />
-        </QueryClientProvider>,
+          {mounted && (
+            <WorkspacePanel
+              workspace={WORKSPACE}
+              open
+              terminalOpenKey={host.panelProps.terminalOpenKey}
+              onRequestHandled={host.panelProps.onRequestHandled}
+            />
+          )}
+        </QueryClientProvider>
       )
-    })
+    }
+    let view!: ReturnType<typeof render>
+    await act(async () => { view = render(<Host mounted />) })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Terminal 1' })).toBeTruthy())
 
     // Close the terminal tab
@@ -225,21 +229,10 @@ describe('WorkspacePanel terminal tabs', () => {
     expect(useTerminalStore.getState().sessionsForContext(WORKSPACE)).toHaveLength(0)
 
     // Close panel (unmount)
-    view!.unmount()
+    await act(async () => { view.rerender(<Host mounted={false} />) })
 
-    // Reopen panel (terminalOpenKey remains 1 in parent state)
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel
-            workspace={WORKSPACE}
-            open
-            terminalOpenKey={1}
-            handledTerminalOpenKeyRef={handledRef}
-          />
-        </QueryClientProvider>,
-      )
-    })
+    // Reopen panel (the shell holds the request as delivered)
+    await act(async () => { view.rerender(<Host mounted />) })
 
     // Terminal tab should NOT reopen
     expect(screen.queryByRole('button', { name: /Close Terminal/ })).toBeNull()
@@ -276,14 +269,14 @@ describe('WorkspacePanel run in terminal', () => {
     return { id, input }
   }
 
-  async function renderRun(command: string, key = 1, handledRef = { current: 0 }) {
+  async function renderRun(command: string) {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     let result: ReturnType<typeof render>
     await act(async () => {
       result = render(
         <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open terminalRunRequest={{ command, key }} handledTerminalRunKeyRef={handledRef} />
+          <WorkspacePanel workspace={WORKSPACE} open terminalRunRequest={{ command, key: 1 }} />
         </QueryClientProvider>,
       )
     })
@@ -335,16 +328,34 @@ describe('WorkspacePanel run in terminal', () => {
 
   it('runs each request once, even when the panel is closed and reopened', async () => {
     const shell = await connectShell(false)
-    const handled = { current: 0 }
+    const { WorkspacePanel } = await import('@/components/WorkspacePanel')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let host!: ReturnType<typeof useDockHost>
+    function Host({ mounted }: { mounted: boolean }) {
+      host = useDockHost([{ slot: 'terminalRun', type: 'post', payload: { command: 'echo hi' } }])
+      return (
+        <QueryClientProvider client={queryClient}>
+          {mounted && (
+            <WorkspacePanel
+              workspace={WORKSPACE}
+              open
+              terminalRunRequest={host.panelProps.terminalRunRequest}
+              onRequestHandled={host.panelProps.onRequestHandled}
+            />
+          )}
+        </QueryClientProvider>
+      )
+    }
 
-    const view = await renderRun('echo hi', 1, handled)
+    let view!: ReturnType<typeof render>
+    await act(async () => { view = render(<Host mounted />) })
     await waitFor(() => expect(shell.input).toEqual(['echo hi', '\r']))
-    view.unmount()
-    await renderRun('echo hi', 1, handled)
+    await act(async () => { view.rerender(<Host mounted={false} />) })
+    await act(async () => { view.rerender(<Host mounted />) })
     expect(shell.input).toEqual(['echo hi', '\r'])
 
-    cleanup()
-    await renderRun('echo hi', 2, handled)
+    // A new request is a new key, and runs.
+    await act(async () => { host.post({ slot: 'terminalRun', type: 'post', payload: { command: 'echo hi' } }) })
     await waitFor(() => expect(shell.input).toEqual(['echo hi', '\r', 'echo hi', '\r']))
   })
 })

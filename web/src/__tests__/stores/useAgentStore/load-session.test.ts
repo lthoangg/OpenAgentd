@@ -8,6 +8,8 @@ import { mockPostAgentChat, mockTeamStream, mockAgentStatus, mockSessionHistory,
 import { useAgentStore } from "@/stores/useAgentStore"
 import { useToastStore } from "@/stores/useToastStore"
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
+import { failureOf, failuresWith } from '@/stores/useAgentStore/failure-state'
+import { revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
 
 beforeEach(resetAsyncStore)
 
@@ -293,7 +295,7 @@ describe("loadSession", () => {
           updated_at: null,
           sub_sessions: [],
           messages: [
-            makeMessageResponse({ id: "q1", role: "user", content: "queued", extra: { queue_status: "queued" } }),
+            makeMessageResponse({ id: "q1", role: "user", content: "queued", kind: "queued" }),
             makeMessageResponse({ id: "a1", role: "assistant", content: "response" }),
           ],
         },
@@ -325,7 +327,7 @@ describe("loadSession", () => {
           updated_at: null,
           sub_sessions: [],
           messages: [
-            makeMessageResponse({ id: "q1", role: "user", content: "queued with file", extra: { queue_status: "queued" }, attachments }),
+            makeMessageResponse({ id: "q1", role: "user", content: "queued with file", kind: "queued", attachments }),
           ],
         },
         members: [],
@@ -352,11 +354,11 @@ describe("loadSession", () => {
           updated_at: null,
           sub_sessions: [],
           messages: [
-            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { queue_status: "queued", from_agent: "explorer#1" } }),
-            makeMessageResponse({ id: "routed", role: "user", content: "old format", kind: "queued", extra: { queue_status: "queued", routing: { from_agents: ["worker"] } } }),
-            makeMessageResponse({ id: "prompt", role: "user", content: "please look", kind: "queued", extra: { queue_status: "queued", sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
-            makeMessageResponse({ id: "held", role: "user", content: "then deploy", kind: "queued", extra: { queue_status: "queued", hold_until_turn_end: true, sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
-            makeMessageResponse({ id: "steer", role: "user", content: "my steer", kind: "queued", extra: { queue_status: "queued" } }),
+            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
+            makeMessageResponse({ id: "routed", role: "user", content: "old format", kind: "queued", extra: { routing: { from_agents: ["worker"] } } }),
+            makeMessageResponse({ id: "prompt", role: "user", content: "please look", kind: "queued", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
+            makeMessageResponse({ id: "held", role: "user", content: "then deploy", kind: "queued_held", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
+            makeMessageResponse({ id: "steer", role: "user", content: "my steer", kind: "queued", extra: {} }),
           ],
         },
         members: [],
@@ -387,7 +389,7 @@ describe("loadSession", () => {
           sub_sessions: [],
           running: true,
           messages: [
-            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { queue_status: "queued", from_agent: "explorer#1" } }),
+            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
           ],
         },
         members: [],
@@ -447,21 +449,17 @@ describe("loadSession", () => {
   })
 
   it("clears reverted state from previous session when loading another", async () => {
-    // Regression: revertedCount/revertedMessages are keyed by agent name in
-    // agentStreams, so without an explicit reset session A's "N messages
-    // reverted" banner leaks into session B when both share a lead.
+    // Regression: the undo notice is keyed by agent name, so without a reset
+    // session A's "N messages reverted" banner leaks into session B when both
+    // share a lead.
     useAgentStore.setState({
-      agentStreams: {
-        lead: makeStream({
-          revertedCount: 3,
-          revertedMessages: [{ role: "user", content: "leak" }],
-        }),
-      },
+      agentStreams: { lead: makeStream() },
+      revertState: revertedAt(null, false, { lead: [{ id: "leak", type: "user", content: "leak" }] }),
     })
     await useAgentStore.getState().loadSession("sess-1")
-    const stream = useAgentStore.getState().agentStreams["lead"]
-    expect(stream.revertedCount).toBe(0)
-    expect(stream.revertedMessages).toEqual([])
+    const { revertState } = useAgentStore.getState()
+    expect(revertedCountOf(revertState, "lead")).toBe(0)
+    expect(revertedMessagesOf(revertState, "lead")).toEqual([])
   })
 
   it("sets error when sessionHistory throws", async () => {
@@ -469,20 +467,20 @@ describe("loadSession", () => {
       Promise.reject(new Error("History unavailable"))
     )
     await useAgentStore.getState().loadSession("sess-1")
-    expect(useAgentStore.getState().error).toBe("History unavailable")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("History unavailable")
   })
 
   it("stays quiet when sessionHistory fails for a dropped connection", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject(new TypeError("Load failed")))
     await useAgentStore.getState().loadSession("sess-1")
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
     expect(useAgentStore.getState().isLoadingHistory).toBe(false)
   })
 
   it("sets fallback error for non-Error throws", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject("timeout"))
     await useAgentStore.getState().loadSession("sess-1")
-    expect(useAgentStore.getState().error).toBe("Couldn't load session")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("Couldn't load session")
   })
 
   // Coming back to the phone app: the real store and the real toast store,
@@ -513,7 +511,7 @@ describe("loadSession", () => {
       mockAgentStatus.mockImplementation(() => Promise.reject(new TypeError("Could not connect to the server.")))
       await useAgentStore.getState().loadAgentStatus()
       expect(toasts()).toEqual([])
-      expect(useAgentStore.getState().error).toBeNull()
+      expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
       // Still a running turn, with a reconnect waiting.
       expect(isRunLive(useAgentStore.getState().sessionRun)).toBe(true)
       expect(useAgentStore.getState()._reconnectTimer).not.toBeNull()
@@ -568,7 +566,7 @@ describe("loadSession", () => {
     })
 
     it("names the server, not the provider, when the user's own action finds no connection", () => {
-      useAgentStore.setState({ error: "Load failed" })
+      useAgentStore.setState({ failureSlots: failuresWith('load', "Load failed") })
       expect(toasts().map((t) => t.title)).toEqual(["Can't reach the server"])
     })
   })
@@ -621,7 +619,7 @@ describe("loadSession", () => {
     await loadPromise
 
     // Stale error discarded
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
   })
 
   it("preserves SSE events dispatched AFTER loadSession resolves (reload mid-stream)", async () => {
@@ -1139,7 +1137,7 @@ describe("loadSession", () => {
     expect(allBlocks.some((b) => b.type === "tool" && b.toolCallId === "call_1")).toBe(true)
     expect(allBlocks.some((b) => b.type === "text" && b.content === "Running tests...")).toBe(true)
   })
-  it("restores running state for members on loadSession and keeps isAgentWorking=true", async () => {
+  it("shows a running member as working, without a live run for the idle lead", async () => {
     mockSessionHistory.mockResolvedValueOnce({
       lead: {
         id: "sess-running",
@@ -1163,7 +1161,8 @@ describe("loadSession", () => {
     await useAgentStore.getState().loadSession("sess-running")
 
     const state = useAgentStore.getState()
-    expect(isRunLive(state.sessionRun)).toBe(true)
+    // The member works in a session of its own; this one has no turn to stop.
+    expect(isRunLive(state.sessionRun)).toBe(false)
     expect(state.agentStreams.worker?.status).toBe("working")
   })
 })

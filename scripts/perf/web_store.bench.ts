@@ -31,7 +31,6 @@ function seed() {
         lastError: null,
         currentText: '',
         currentThinking: '',
-        _replayPending: { message: false, thinking: false },
       },
     },
     cacheInvalidations: [],

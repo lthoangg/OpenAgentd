@@ -17,6 +17,7 @@ import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { REPLAY_SETTLED, applyReplay } from '@/stores/useAgentStore/replay-state'
 
 const realLoadSession = useAgentStore.getState().loadSession
 afterAll(() => useAgentStore.setState({ loadSession: realLoadSession }))
@@ -25,7 +26,7 @@ beforeEach(() => {
   useAgentStore.setState({
     loadSession: mock(async () => {}),
     _pendingMessages: [],
-    _attachReplay: false,
+    streamReplay: REPLAY_SETTLED,
     agentStreams: {},
     agentNames: [],
     leadName: "lead",
@@ -58,15 +59,7 @@ function thinkingOf(agent = "lead"): string {
 
 /** Arm the replay guard exactly the way `connectStream` does on attach. */
 function simulateAttach() {
-  useAgentStore.setState((state) => ({
-    _attachReplay: true,
-    agentStreams: Object.fromEntries(
-      Object.entries(state.agentStreams).map(([name, stream]) => [
-        name,
-        { ...stream, _replayPending: { message: true, thinking: true } },
-      ]),
-    ),
-  }))
+  useAgentStore.setState((draft) => { applyReplay(draft, { type: "attach" }) })
 }
 
 describe("streamed text accumulation", () => {

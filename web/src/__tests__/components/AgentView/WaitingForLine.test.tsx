@@ -15,10 +15,10 @@ import { OPEN_SESSION_EVENT, type OpenSessionRequest } from '@/utils/workspace-m
 
 afterEach(cleanup)
 
-const WORKER: WaitingItem = { kind: 'subagent', session_id: 'sub-1', title: 'Port the settings tests', label: 'worker#1', workspace: '', state: 'working' }
-const EXPLORER: WaitingItem = { kind: 'subagent', session_id: 'sub-2', title: 'Map the retry paths', label: 'explorer#1', workspace: '', state: 'working' }
-const CLOUD: WaitingItem = { kind: 'session', session_id: 'other-1', title: 'Add the offer route', label: 'agentd-cloud', workspace: '/r/agentd-cloud', state: 'needs_input' }
-const IDLE: WaitingItem = { kind: 'subagent', session_id: 'sub-3', title: 'Finished the audit', label: 'explorer#2', workspace: '', state: 'idle' }
+const WORKER: WaitingItem = { kind: 'session', session_id: 'sub-1', title: 'Port the settings tests', label: 'worker#1', workspace: '/repo', state: 'working' }
+const EXPLORER: WaitingItem = { kind: 'session', session_id: 'sub-2', title: 'Map the retry paths', label: 'explorer#1', workspace: '/repo', state: 'working' }
+const CLOUD: WaitingItem = { kind: 'session', session_id: 'other-1', title: 'Add the offer route', label: 'code#1', workspace: '/r/agentd-cloud', state: 'needs_input' }
+const IDLE: WaitingItem = { kind: 'session', session_id: 'sub-3', title: 'Finished the audit', label: 'explorer#2', workspace: '/repo', state: 'idle' }
 const startedAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds
 const BUILD: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 3, title: 'Run the backend check', label: 'make verify-v3', workspace: '', state: 'working', waited: true, started_at: startedAgo(134) }
 const SERVER: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 2, title: null, label: 'make dev', workspace: '', state: 'working', waited: false, started_at: startedAgo(720) }
@@ -34,7 +34,7 @@ const line = () => screen.queryByRole('button', { name: /^Waiting for/ })
 const list = () => screen.queryByRole('dialog', { name: 'Waiting for' })
 
 describe('WaitingForLine', () => {
-  it('counts subagents and other workspaces as sessions, and says how many need you', () => {
+  it('counts every session it handed work to, in any workspace, and says how many need you', () => {
     renderLine([WORKER, EXPLORER, CLOUD])
     expect(line()?.textContent).toBe('Waiting for 3 sessions · 1 needs you')
   })
@@ -49,13 +49,13 @@ describe('WaitingForLine', () => {
     expect(line()).toBeNull()
   })
 
-  it('lists each session with where it runs and its state', () => {
+  it('lists each session with its handle and state', () => {
     renderLine([WORKER, CLOUD])
     fireEvent.click(line()!)
     const rows = within(list()!).getAllByRole('button')
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Port the settings testsSubagent · worker#1Running',
-      'Add the offer routeagentd-cloudNeeds you',
+      'Port the settings testsworker#1Running',
+      'Add the offer routecode#1Needs you',
     ])
   })
 
@@ -76,7 +76,7 @@ describe('WaitingForLine', () => {
     fireEvent.click(line()!)
     act(() => client.setQueryData(queryKeys.session.waiting('lead-1'), { items: [WORKER, { ...EXPLORER, state: 'idle' }] }))
     await waitFor(() => expect(line()?.textContent).toBe('Waiting for 1 session'))
-    expect(within(list()!).getAllByRole('button').map((row) => row.textContent)).toEqual(['Port the settings testsSubagent · worker#1Running'])
+    expect(within(list()!).getAllByRole('button').map((row) => row.textContent)).toEqual(['Port the settings testsworker#1Running'])
   })
 
   it('opens the list in a popover outside the transcript, and closes it on Escape', async () => {
@@ -91,7 +91,7 @@ describe('WaitingForLine', () => {
     await waitFor(() => expect(line()?.getAttribute('aria-expanded')).toBe('false'))
   })
 
-  it('opens a subagent in this workspace and another session in its own', () => {
+  it('opens each session in the workspace it runs in', () => {
     const opened: OpenSessionRequest[] = []
     const listen = (event: Event) => opened.push((event as CustomEvent<OpenSessionRequest>).detail)
     window.addEventListener(OPEN_SESSION_EVENT, listen)
@@ -107,7 +107,7 @@ describe('WaitingForLine', () => {
       window.removeEventListener(OPEN_SESSION_EVENT, listen)
     }
     expect(opened).toEqual([
-      { sessionId: 'sub-1', workspace: '' },
+      { sessionId: 'sub-1', workspace: '/repo' },
       { sessionId: 'other-1', workspace: '/r/agentd-cloud' },
     ])
   })
@@ -115,7 +115,7 @@ describe('WaitingForLine', () => {
   it('names a session that has no title yet', () => {
     renderLine([{ ...CLOUD, title: null, state: 'working' }])
     fireEvent.click(line()!)
-    expect(screen.getByRole('button', { name: /Untitled session/ }).textContent).toBe('Untitled sessionagentd-cloudRunning')
+    expect(screen.getByRole('button', { name: /Untitled session/ }).textContent).toBe('Untitled sessioncode#1Running')
   })
 
   it('counts a background command the session waits for beside its sessions', () => {

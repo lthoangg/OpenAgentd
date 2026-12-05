@@ -1,11 +1,11 @@
-//! Worktrees and the `workspace` tool, end to end on a real git repo:
+//! Worktrees and the `team` tool, end to end on a real git repo:
 //! folders file under their repository by git's own link, a lead opens a
 //! worktree per feature with `worktree='<name>'`, follow-ups reuse it, and a
 //! worktree session reaches the main checkout with `worktree='main'`.
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
-use appv3_agent::tools::workspace::WorkspaceTool;
+use appv3_agent::tools::team::TeamTool;
 use appv3_agent::workspace_messages::{self as wm, Delivery, SendRequest};
 use appv3_agent::worktrees::{self as wt, Placement};
 use appv3_providers::mock::MockProvider;
@@ -113,6 +113,8 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
         MockProvider::text("Got billing."),
         MockProvider::text("Logout added."),
         MockProvider::text("Merged on main."),
+        MockProvider::text("Mapped here."),
+        MockProvider::text("Notes read."),
     ]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
@@ -147,28 +149,29 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
 
     // ── the lead opens a worktree per feature ───────────────────────────
     let app_sid = new_session(&pool, &app_ws).await;
-    let tool = WorkspaceTool::new(app_sid.clone(), pool.clone());
+    let tool = TeamTool::new(app_sid.clone(), pool.clone());
     let c = ctx(&app_ws, &app_sid);
     let mut sessions = vec![];
     for (feature, reply) in [("auth", "Auth done."), ("billing", "Billing done.")] {
         let out = text(tool.run(&c, json!({"worktree": feature, "message": format!("Build {feature}."), "reply": true})).await.unwrap());
         assert!(out.contains(&format!("Created worktree '{feature}' on branch oad/{feature}")), "{out}");
+        assert!(out.starts_with(&format!("agent#{} started in '{feature}'", sessions.len() + 1)), "{out}");
         let dir = appv3_db::list_visible_coding_workspaces(&pool).await.unwrap().into_iter().find(|r| r.name.as_deref() == Some(feature)).expect("registered");
         assert_eq!((dir.kind.as_str(), dir.source_path.as_deref(), dir.managed), ("worktree", Some(app_ws.as_str()), true));
         assert_eq!(git(Path::new(&dir.path), &["rev-parse", "--abbrev-ref", "HEAD"]), format!("oad/{feature}"));
         assert!(Path::new(&dir.path).starts_with(wt::resolve(&root.join("worktrees"))), "new worktrees go to the worktrees dir: {}", dir.path);
-        let sid = appv3_db::list_sessions_page(&pool, None, 5, &appv3_db::SessionListFilter { workspaces: std::slice::from_ref(&dir.path), ..Default::default() })
-            .await
-            .unwrap()
-            .0
-            .remove(0)
-            .id;
-        let sid = appv3_db::codec::api_uuid(&sid);
+        // A delegated session lists under its sender, so its link names it.
+        let handle = out.split(' ').next().unwrap();
+        let link = appv3_db::get_delegation_by_handle(&pool, &app_sid, handle).await.unwrap().expect("a link");
+        let sid = appv3_db::codec::api_uuid(&link.session_id);
+        let row = appv3_db::get_session(&pool, &sid).await.unwrap().unwrap();
+        assert_eq!((row.workspace.as_str(), row.agent_name.as_deref()), (dir.path.as_str(), Some(handle)));
         wait_turn(&dir.path, &sid).await;
         wait_turn(&app_ws, &app_sid).await;
         let replies: Vec<_> = user_rows(&pool, &app_sid).await.into_iter().filter(|r| r.1["reply_from"]["session_id"] == sid.as_str()).collect();
         assert_eq!(replies.len(), 1, "{feature} reports back");
         assert_eq!(replies[0].0, reply);
+        assert_eq!(replies[0].1["from_agent"], handle, "the report names the agent that wrote it");
         sessions.push((dir.path, sid));
     }
 
@@ -204,38 +207,38 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
     git(&app, &["worktree", "remove", "--force", legacy.to_str().unwrap()]);
 
     // ── a worktree session reaches the main checkout ────────────────────
-    let wt_tool = WorkspaceTool::new(fix_sid.clone(), pool.clone());
+    let wt_tool = TeamTool::new(fix_sid.clone(), pool.clone());
     let out = text(wt_tool.run(&ctx(&fix_ws, &fix_sid), json!({"worktree": "main", "message": "Merge fix."})).await.unwrap());
-    assert!(out.contains(&format!("Sent to 'app' ({app_ws})")) && !out.contains("Created worktree"), "{out}");
-    let main_sid = appv3_db::list_sessions_page(&pool, None, 5, &appv3_db::SessionListFilter { workspaces: std::slice::from_ref(&app_ws), ..Default::default() })
-        .await
-        .unwrap()
-        .0
-        .into_iter()
-        .map(|s| appv3_db::codec::api_uuid(&s.id))
-        .find(|id| *id != app_sid)
-        .expect("a new session on the main checkout");
+    assert!(out.starts_with("agent#1 started in 'app'") && out.contains(&format!("({app_ws})")) && !out.contains("Created worktree"), "{out}");
+    let main_sid = appv3_db::codec::api_uuid(&appv3_db::get_delegation_by_handle(&pool, &fix_sid, "agent#1").await.unwrap().expect("a link").session_id);
+    assert_eq!(appv3_db::get_session(&pool, &main_sid).await.unwrap().unwrap().workspace, app_ws, "a new session on the main checkout");
     wait_turn(&app_ws, &main_sid).await;
 
     // ── guards ──────────────────────────────────────────────────────────
     let notes_ws = manager::validate_workspace(&plain.display().to_string(), true).unwrap();
     wt::register_workspace(&pool, &notes_ws).await.unwrap();
     let notes_sid = new_session(&pool, &notes_ws).await;
-    let notes_tool = WorkspaceTool::new(notes_sid.clone(), pool.clone());
+    let notes_tool = TeamTool::new(notes_sid.clone(), pool.clone());
     let out = text(notes_tool.run(&ctx(&notes_ws, &notes_sid), json!({"worktree": "x", "message": "y"})).await.unwrap());
     assert!(out.contains("not a git repository, so it cannot have worktrees"), "{out}");
-    let e = wm::send(
-        &pool,
-        SendRequest {
-            source_session_id: app_sid.clone(),
-            source_workspace: app_ws.clone(),
-            workspace: "app".into(),
-            worktree: Some("main".into()),
-            message: "x".into(),
-            ..Default::default()
-        },
-    )
-    .await
-    .unwrap_err();
-    assert!(e.contains("is this checkout"), "{e}");
+
+    // ── a call with every field filled in, as models write them ─────────
+    // Naming this workspace and its own checkout ('main') means here.
+    let app_tool = TeamTool::new(app_sid.clone(), pool.clone());
+    let filled = json!({"action": "send", "message": "Map the callers.", "target": "", "profile": "explorer", "workspace": app_ws, "worktree": "main", "model": "", "reply": true, "join": [], "leave": [], "brief": ""});
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), filled).await.unwrap());
+    assert!(out.starts_with("agent#") && out.contains(&format!("started in 'app' ({app_ws})")) && !out.contains("Created worktree"), "{out}");
+    let here_sid = out.split("session ").nth(1).unwrap().split('.').next().unwrap().to_string();
+    wait_turn(&app_ws, &here_sid).await;
+    // 'main' in a folder that is no repository also means that folder.
+    let out = text(notes_tool.run(&ctx(&notes_ws, &notes_sid), json!({"workspace": "notes", "worktree": "main", "message": "Read the notes."})).await.unwrap());
+    assert!(out.starts_with("agent#1 started in 'notes'"), "{out}");
+    let notes_child = out.split("session ").nth(1).unwrap().split('.').next().unwrap().to_string();
+    wait_turn(&notes_ws, &notes_child).await;
+    // `list` naming this workspace shows the team, not this folder's sessions.
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"action": "list", "workspace": app_ws, "worktree": "main"})).await.unwrap());
+    assert!(out.starts_with("Your team") && out.contains("- agent#"), "{out}");
+    // A handle it never had says how to start one.
+    let out = text(app_tool.run(&ctx(&app_ws, &app_sid), json!({"target": "explorer#1", "message": "Map it."})).await.unwrap());
+    assert!(out.contains("No agent called 'explorer#1' works for this session (yours: agent#") && out.contains("To start a new agent, call team again without target."), "{out}");
 }

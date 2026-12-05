@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import type { AgentCommandResponse, ContentBlock, MessageResponse } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 const postAgentCommand = mock(async (): Promise<AgentCommandResponse> => ({ status: 'accepted', session_id: 'session-1', command: 'undo' }))
 const postAgentChat = mock(async (..._args: unknown[]) => ({ status: 'accepted', session_id: 'session-1', message_id: 'm-new' }))
@@ -52,7 +53,7 @@ beforeEach(() => {
     sessionThinkingLevel: 'high',
     sessionFastMode: false,
     sessionRun: runOf(false),
-    error: null,
+    failureSlots: NO_FAILURES,
     pendingDraft: null,
     _pendingMessages: [],
     _workspace: '/repo',

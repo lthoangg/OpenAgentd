@@ -8,21 +8,21 @@
  */
 import { create } from 'zustand'
 import { askSideQuestion, clearSideQuestions, stopSideQuestion } from '@/api/client'
-import { btwAnswerMachine, streamingAnswer, type BtwAnswerEvent, type BtwLive } from '@/stores/btw-state'
+import { NO_ANSWER, btwAnswerMachine, type BtwAnswer, type BtwAnswerEvent } from '@/stores/btw-state'
 
-export type { BtwLive } from '@/stores/btw-state'
+export type { BtwAnswer, BtwLive } from '@/stores/btw-state'
 
 export interface BtwSessionState {
   open: boolean
   /** Index into the panel's exchanges; ``null`` follows the newest. */
   view: number | null
   /** The answer streaming in this tab (``btw-state.ts``). */
-  liveAnswer: BtwLive | null
+  liveAnswer: BtwAnswer
   /** Bumped whenever stored side questions changed. */
   revision: number
 }
 
-export const EMPTY_BTW: BtwSessionState = { open: false, view: null, liveAnswer: null, revision: 0 }
+export const EMPTY_BTW: BtwSessionState = { open: false, view: null, liveAnswer: NO_ANSWER, revision: 0 }
 
 interface BtwStore {
   sessions: Record<string, BtwSessionState>
@@ -69,12 +69,12 @@ export const useBtwStore = create<BtwStore>()((set, get) => {
       // Only the newest ask of a session writes its live answer.
       const update = (event: BtwAnswerEvent) => {
         if (!current()) return
-        patch(sessionId, (cur) => (cur.liveAnswer ? { liveAnswer: btwAnswerMachine.transition(cur.liveAnswer, event) } : {}))
+        patch(sessionId, (cur) => ({ liveAnswer: btwAnswerMachine.transition(cur.liveAnswer, event) }))
       }
-      patch(sessionId, () => ({
+      patch(sessionId, (cur) => ({
         open: true,
         view: null,
-        liveAnswer: streamingAnswer(question),
+        liveAnswer: btwAnswerMachine.transition(cur.liveAnswer, { type: 'ask', question }),
       }))
       try {
         await askSideQuestion(
@@ -102,9 +102,7 @@ export const useBtwStore = create<BtwStore>()((set, get) => {
         // The stream ended without a final event (the connection dropped):
         // the server still finishes and stores the answer, so show the
         // stored row from here on.
-        if (current() && get().sessions[sessionId]?.liveAnswer?.kind === 'streaming') {
-          patch(sessionId, () => ({ liveAnswer: null }))
-        }
+        if (current()) update({ type: 'hand_over' })
       } catch (err) {
         update({ type: 'failed', message: err instanceof Error ? err.message : String(err) })
       } finally {
@@ -133,7 +131,7 @@ export const useBtwStore = create<BtwStore>()((set, get) => {
       // stays done: only a streaming answer becomes stopped (``btw-state.ts``).
       controllers.get(sessionId)?.abort()
       controllers.delete(sessionId)
-      patch(sessionId, (cur) => (cur.liveAnswer ? { liveAnswer: btwAnswerMachine.transition(cur.liveAnswer, { type: 'stop' }) } : {}))
+      patch(sessionId, (cur) => ({ liveAnswer: btwAnswerMachine.transition(cur.liveAnswer, { type: 'stop' }) }))
       bump(sessionId)
     },
 
@@ -148,7 +146,7 @@ export const useBtwStore = create<BtwStore>()((set, get) => {
       try {
         await clearSideQuestions(sessionId)
       } finally {
-        patch(sessionId, (cur) => ({ liveAnswer: null, view: null, revision: cur.revision + 1 }))
+        patch(sessionId, (cur) => ({ liveAnswer: btwAnswerMachine.transition(cur.liveAnswer, { type: 'clear' }), view: null, revision: cur.revision + 1 }))
       }
     },
   }

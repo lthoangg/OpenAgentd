@@ -191,11 +191,79 @@ fn state_line(st: &ServerStatus) -> String {
     line
 }
 
-/// `mcp(action='servers')`: every configured server, its state and its
-/// config with secrets masked, then the servers plugins provide (the user
-/// manages those in Settings → Plugins).
-pub fn servers_text(m: &McpManager) -> String {
-    servers_text_for(m, cfgmod::load_config())
+/// What `mcp(action='servers')` lists: its `status` argument. `active` is
+/// every enabled server whatever its state (ready, starting, failing,
+/// waiting for sign-in or approval), `disabled` the ones turned off, and
+/// `available` the gallery's connectors not added yet. Without `status`
+/// it lists the added servers, and the gallery shrinks to one line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ServersView {
+    pub active: bool,
+    pub disabled: bool,
+    pub available: bool,
+}
+
+impl Default for ServersView {
+    fn default() -> Self {
+        Self { active: true, disabled: true, available: false }
+    }
+}
+
+impl ServersView {
+    pub const STATUSES: [&'static str; 3] = ["active", "disabled", "available"];
+
+    /// The view a `status` argument asks for: a list of [`Self::STATUSES`],
+    /// or one of them as a string (also comma-separated, or a JSON-encoded
+    /// list). Missing, null or empty means the default.
+    pub fn parse(v: Option<&Value>) -> Result<Self, String> {
+        let bad = |what: &str| format!("status {what}: use a list of 'active', 'disabled' and 'available', e.g. status=['active', 'available'].");
+        let words: Vec<String> = match v {
+            None | Some(Value::Null) => vec![],
+            Some(Value::String(s)) => match serde_json::from_str::<Value>(s.trim()) {
+                Ok(Value::Array(items)) => return Self::parse(Some(&Value::Array(items))),
+                _ => s.split(',').map(|w| w.trim().to_string()).filter(|w| !w.is_empty()).collect(),
+            },
+            Some(Value::Array(items)) => items.iter().map(|i| i.as_str().map(|s| s.trim().to_string()).ok_or_else(|| bad("must hold strings"))).collect::<Result<_, _>>()?,
+            Some(_) => return Err(bad("must be a list")),
+        };
+        if words.is_empty() {
+            return Ok(Self::default());
+        }
+        let mut view = Self { active: false, disabled: false, available: false };
+        for w in &words {
+            match w.to_lowercase().as_str() {
+                "active" => view.active = true,
+                "disabled" => view.disabled = true,
+                "available" => view.available = true,
+                _ => return Err(bad(&format!("has an unknown value '{w}'"))),
+            }
+        }
+        Ok(view)
+    }
+
+    fn shows(&self, st: &ServerStatus) -> bool {
+        if st.enabled {
+            self.active
+        } else {
+            self.disabled
+        }
+    }
+
+    /// Whether it lists any added server.
+    pub fn added(&self) -> bool {
+        self.active || self.disabled
+    }
+}
+
+/// `mcp(action='servers')`: the configured servers `view` asks for, their
+/// state and their config with secrets masked, then the servers plugins
+/// provide (the user manages those in Settings → Plugins). Empty when
+/// `view` lists no added server.
+pub fn servers_text(m: &McpManager, view: ServersView) -> String {
+    if !view.added() {
+        return String::new();
+    }
+    servers_list_text(m, cfgmod::load_config(), view)
 }
 
 // ── the gallery, for the agent ──────────────────────────────────────────────
@@ -234,16 +302,27 @@ fn same_address(a: &str, b: &str) -> bool {
     a.trim().trim_end_matches('/').eq_ignore_ascii_case(b.trim().trim_end_matches('/'))
 }
 
-/// The gallery's connectors that are not configured yet, and how to add each.
-fn gallery_text(cfg: Option<&cfgmod::McpConfig>) -> Option<String> {
-    gallery_text_from(&gallery_source().get()?(), cfg)
+/// What `mcp(action='servers')` says about the gallery's connectors not
+/// added yet: each and how to add it when `view` asks for `available`,
+/// else one line counting them (nothing when none is left).
+pub fn gallery_text(view: ServersView) -> Option<String> {
+    let hints = gallery_source().get().map(|f| f()).unwrap_or_default();
+    gallery_text_from(&hints, cfgmod::load_config().ok().as_ref(), view.available)
 }
 
-fn gallery_text_from(hints: &[GalleryHint], cfg: Option<&cfgmod::McpConfig>) -> Option<String> {
+fn gallery_text_from(hints: &[GalleryHint], cfg: Option<&cfgmod::McpConfig>, full: bool) -> Option<String> {
     let configured = |url: &str| cfg.is_some_and(|c| c.servers.values().any(|sc| matches!(sc, ServerConfig::Http { url: u, .. } if same_address(u, url))));
-    let lines: Vec<String> = hints
-        .iter()
-        .filter(|h| !configured(&h.url))
+    let left: Vec<&GalleryHint> = hints.iter().filter(|h| !configured(&h.url)).collect();
+    if !full {
+        let n = left.len();
+        let (is, it) = if n == 1 { ("is", "it") } else { ("are", "them") };
+        return (n > 0).then(|| format!("{n} ready-made connector{} {is} not added yet (Settings → Connectors shows {it} too): list {it} with status=['available'].", plural(n)));
+    }
+    if left.is_empty() {
+        return Some(if hints.is_empty() { "No ready-made connectors are available.".into() } else { "Every ready-made connector is already added.".into() });
+    }
+    let lines: Vec<String> = left
+        .into_iter()
         .map(|h| {
             let how = match h.auth {
                 GalleryAuth::None => format!("free, no account: add it with action='save', server='{}', config={{\"url\": \"{}\"}}", h.id, h.url),
@@ -255,27 +334,27 @@ fn gallery_text_from(hints: &[GalleryHint], cfg: Option<&cfgmod::McpConfig>) -> 
             format!("- {} ({}) — {how}", h.name, h.id)
         })
         .collect();
-    (!lines.is_empty()).then(|| format!("Ready-made connectors the user can turn on (Settings → Connectors shows them too):\n{}", lines.join("\n")))
+    Some(format!("Ready-made connectors the user can turn on (Settings → Connectors shows them too):\n{}", lines.join("\n")))
 }
 
-/// [`servers_text`] for a loaded `mcp.json`.
-fn servers_text_for(m: &McpManager, cfg: Result<cfgmod::McpConfig, String>) -> String {
-    let gallery = gallery_text(cfg.as_ref().ok());
-    let text = servers_list_text(m, cfg);
-    match gallery {
-        Some(g) => format!("{text}\n{g}"),
-        None => text,
+fn plural(n: usize) -> &'static str {
+    if n == 1 {
+        ""
+    } else {
+        "s"
     }
 }
 
-fn servers_list_text(m: &McpManager, cfg: Result<cfgmod::McpConfig, String>) -> String {
-    let plugin_servers = m.plugin_servers();
+/// [`servers_text`] for a loaded `mcp.json`.
+fn servers_list_text(m: &McpManager, cfg: Result<cfgmod::McpConfig, String>, view: ServersView) -> String {
+    let all_plugin_servers = m.plugin_servers();
+    let plugin_servers: Vec<_> = all_plugin_servers.iter().filter(|(st, _)| view.shows(st)).collect();
     let mut lines = match cfg {
         Err(e) => vec![format!("mcp.json is invalid, so no server runs from it: {e}")],
-        Ok(cfg) if cfg.servers.is_empty() && plugin_servers.is_empty() => return "No MCP servers are configured. Add one with action='save'.".into(),
+        Ok(cfg) if cfg.servers.is_empty() && all_plugin_servers.is_empty() => return "No MCP servers are configured. Add one with action='save'.".into(),
         Ok(cfg) if cfg.servers.is_empty() => vec!["No MCP servers are configured in mcp.json. Add one with action='save'.".to_string()],
         Ok(cfg) => {
-            let mut lines = vec!["MCP servers (secrets show as ********; send them back unchanged to keep them):".to_string()];
+            let mut shown = vec![];
             for (name, sc) in &cfg.servers {
                 let st = m.get_status(name).unwrap_or_else(|| ServerStatus {
                     name: name.clone(),
@@ -288,15 +367,21 @@ fn servers_list_text(m: &McpManager, cfg: Result<cfgmod::McpConfig, String>) -> 
                     plugin: None,
                     project: None,
                 });
-                lines.push(state_line(&st));
-                lines.push(format!("  config: {}", agent_view(sc)));
+                if view.shows(&st) {
+                    shown.push(state_line(&st));
+                    shown.push(format!("  config: {}", agent_view(sc)));
+                }
             }
-            lines
+            if shown.is_empty() {
+                vec![format!("No {} MCP servers in mcp.json.", if view.active { "enabled" } else { "disabled" })]
+            } else {
+                std::iter::once("MCP servers (secrets show as ********; send them back unchanged to keep them):".to_string()).chain(shown).collect()
+            }
         }
     };
     if !plugin_servers.is_empty() {
         lines.push("Servers from plugins (read-only: save and remove do not apply to them; the user manages them in Settings → Plugins):".to_string());
-        for (st, sc) in &plugin_servers {
+        for (st, sc) in plugin_servers {
             lines.push(state_line(st));
             lines.push(format!("  config: {}", agent_view(sc)));
         }
@@ -312,14 +397,17 @@ fn clip(s: &str, max: usize) -> String {
 }
 
 /// What `mcp(action='servers')` adds in `workspace`: its project's servers
-/// (named as the agent knows them), or why its `.agents/mcp.json` is unusable.
-/// Empty when the project ships none.
-pub fn project_servers_text(m: &McpManager, workspace: &str) -> String {
+/// `view` asks for (named as the agent knows them), or why its
+/// `.agents/mcp.json` is unusable. Empty when there is nothing to say.
+pub fn project_servers_text(m: &McpManager, workspace: &str, view: ServersView) -> String {
     let mut lines = vec![];
+    if !view.added() {
+        return String::new();
+    }
     if let Some(e) = m.project_error(workspace) {
         lines.push(format!("This project's .agents/mcp.json is invalid, so none of its servers run: {e}"));
     }
-    let servers = m.project_servers(workspace);
+    let servers: Vec<_> = m.project_servers(workspace).into_iter().filter(|(st, _)| view.shows(st)).collect();
     if !servers.is_empty() {
         lines.push(
             "Servers from this project's .agents/mcp.json (this workspace only; each runs once the user approves it, and save and remove do not apply: edit the file):".to_string(),

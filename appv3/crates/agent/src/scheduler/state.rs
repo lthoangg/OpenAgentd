@@ -148,6 +148,15 @@ impl Machine for TaskMachine {
 }
 
 impl TaskState {
+    /// A task as created (before its first save): on its schedule when switched on.
+    pub fn created(enabled: bool) -> TaskState {
+        if enabled {
+            TaskState::Pending
+        } else {
+            TaskState::Paused
+        }
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             TaskState::Pending => "pending",

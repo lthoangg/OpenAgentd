@@ -16,7 +16,7 @@ import {
   throwVelocity,
   throwsAllowed,
   type Ledge,
-} from '@/pet/state'
+} from '@/pet/motion'
 
 /** Pointer samples every 16 ms moving `dx`, `dy` px per sample, ending at `end` ms. */
 const fling = (dx: number, dy: number, count = 8, end = 1000) =>

@@ -113,6 +113,12 @@ OpenAgentd carries context across sessions via rolling-window summarization.
 - **Workspace root injected into coding-mode system prompt** `[v1.133.0]` —
   coding agents are told their workspace's absolute
   path unconditionally, not only when an `AGENTS.md` happens to
-  exist.
+  exist. Since `[v3.67.0]` the path is no longer in the system prompt: a hidden
+  `<workspace>` message before the session's first prompt names it. When the
+  workspace changes, the agent gets one more message saying where it works now.
+  That covers a member started on another worktree, a fork, a repository moved
+  with Locate folder, and a message sent from another folder. The same rule
+  applies to every agent, the system prompt stays the same bytes wherever the
+  session works, and undo leaves these messages in place.
 - **Per-message provider metadata** `[v1.17.0]` — assistant messages persist
   the model that generated each reply (visible in inspector).

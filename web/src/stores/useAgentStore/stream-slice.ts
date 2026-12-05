@@ -1,10 +1,15 @@
 import type { StateCreator } from 'zustand'
 import { postAgentChat, postAgentCommand, agentStream } from '@/api/client'
 import { restoredPromptText } from '@/lib/goal'
-import { actionError, applyRevertBoundary, isDirectUserBlock, markRestartPending } from './helpers'
+import { NO_FAILURES, applyFailure } from './failure-state'
+import { actionError, isDirectUserBlock } from './helpers'
 import { NO_QUESTION, applyQuestionResolution, openQuestion } from './question-state'
-import { RUN_IDLE, applyRun, isRunLive, markRowStopped, setAgentStatus } from './run-state'
+import { applyRevert, cutStreams, revertMachine } from './revert-state'
+import { RUN_IDLE, applyRun, canRequestStop, isRunLive, markRowStopped, setAgentStatus } from './run-state'
 import { LINK_CLOSED, applyLink, isLinkOpen } from './link-state'
+import { RESYNC_IDLE } from './resync-state'
+import { STREAM_SILENCE_MS, createResyncActions, streamWatchClock } from './stream-watch'
+import { REPLAY_SETTLED, applyReplay } from './replay-state'
 import { applySSEDeltaBatch, isBufferedSSEDelta, type BufferedSSEDelta } from './sse-content'
 import { createSSEHandler } from './sse-reducer'
 import { isTransientNetworkError } from '@/utils/errors'
@@ -32,37 +37,6 @@ const replacedControllers = new WeakSet<AbortController>()
 
 /** Frames of the step in progress: the first one after an attach ends its replay. */
 const STEP_CONTENT_FRAMES = new Set(['message', 'thinking', 'tool_call', 'tool_start', 'tool_output_delta', 'tool_end'])
-
-/**
- * How long a feed may stay silent when it should be talking: right after it
- * attaches to a working turn (the server replays the agent status at once),
- * or after a turn started. Longer silence means the feed is not delivering.
- */
-export const STREAM_SILENCE_MS = 10_000
-/** How long after a global "needs input" the question card may take to arrive. */
-export const QUESTION_GRACE_MS = 3_000
-/** Past this many silent attempts in a row, stop reloading: the logs say why. */
-const MAX_SILENT_ATTEMPTS = 4
-
-const realSetTimeout = globalThis.setTimeout.bind(globalThis)
-const realClearTimeout = globalThis.clearTimeout.bind(globalThis)
-
-/**
- * Timers for the silence checks. Captured at load so tests that stub the
- * global timers for reconnect back-off do not see these; tests of the checks
- * replace them here.
- */
-export const streamWatchClock = {
-  set: (callback: () => void, ms: number): ReturnType<typeof setTimeout> => {
-    const handle = realSetTimeout(callback, ms)
-    // A watch never keeps a process (or a test worker) alive on its own.
-    ;(handle as { unref?: () => void }).unref?.()
-    return handle
-  },
-  clear: (handle: ReturnType<typeof setTimeout> | null) => {
-    if (handle !== null) realClearTimeout(handle)
-  },
-}
 
 /** The live connection's silence check, so a turn start can re-arm it. */
 let activeWatch: { abort: AbortController; arm: () => void } | null = null
@@ -114,7 +88,9 @@ export type StreamSlice = Pick<
   | 'questionCard'
   | 'resolvedQuestions'
   | 'streamLink'
-  | 'error'
+  | 'streamResync'
+  | 'streamReplay'
+  | 'failureSlots'
   | 'setupRequired'
   | '_abortController'
   | '_reconnectTimer'
@@ -132,6 +108,7 @@ export type StreamSlice = Pick<
   | 'setPendingDraft'
   | 'stopAgent'
   | 'connectStream'
+  | 'disconnect'
   | 'streamLiveSince'
   | 'expectStreamActivity'
   | 'expectQuestion'
@@ -154,7 +131,9 @@ export const createStreamSlice: StateCreator<
   questionCard: NO_QUESTION,
   resolvedQuestions: {},
   streamLink: LINK_CLOSED,
-  error: null,
+  streamResync: RESYNC_IDLE,
+  streamReplay: REPLAY_SETTLED,
+  failureSlots: NO_FAILURES,
   setupRequired: null,
   pendingDraft: null,
   _abortController: null,
@@ -167,7 +146,7 @@ export const createStreamSlice: StateCreator<
   compactAgent: async () => {
     const { sessionId, _sessionGeneration: generation } = get()
     if (!sessionId) {
-      set((draft) => { draft.error = 'No active session to compact' })
+      set((draft) => { applyFailure(draft, 'run', { type: 'fail', error: 'No active session to compact' }) })
       return
     }
 
@@ -175,26 +154,19 @@ export const createStreamSlice: StateCreator<
       const submittedAt = Date.now()
       set((draft) => {
         applyRun(draft, { type: 'start' })
-        draft.error = null
-        if (draft.leadName && draft.agentStreams[draft.leadName]) {
-          draft.agentStreams[draft.leadName]._turnStartedAt = submittedAt
-        }
+        applyFailure(draft, 'run', { type: 'clear' })
+        applyRun(draft, { type: 'mark_turn', at: submittedAt })
       })
       await postAgentCommand('compact', sessionId)
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
-        draft._leadRevertTime = null
-        Object.values(draft.agentStreams).forEach((stream) => {
-          stream._revertedSuffix = []
-          stream.revertedCount = 0
-          stream.revertedMessages = []
-        })
+        applyRevert(draft, { type: 'clear' })
       })
       get().connectStream()
     } catch (err) {
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
-        draft.error = err instanceof Error ? err.message : "Couldn't compact"
+        applyFailure(draft, 'run', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't compact" })
         applyRun(draft, { type: 'end' })
       })
     }
@@ -203,38 +175,39 @@ export const createStreamSlice: StateCreator<
   undoAgent: async ({ restoreDraft = true, keepFiles = false } = {}) => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
     if (!sessionId) {
-      set((draft) => { draft.error = { title: "Couldn't undo", message: 'No active session to undo' } })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'No active session to undo' } }) })
       return
     }
     // Reverting mid-stream orphans the in-flight assistant tokens
-    // (currentBlocks gets spliced into _revertedSuffix while SSE keeps
+    // (currentBlocks gets spliced into the hidden tail while SSE keeps
     // pushing deltas). Force the user to /stop first — matches the
     // backend precondition in AgentSession.handle_undo.
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        draft.error = { title: "Couldn't undo", message: 'Cannot undo while agents are working — /stop first' }
+        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'Cannot undo while agents are working — /stop first' } })
       })
       return
     }
+    // An undo or redo is already out: a second one would race it.
+    if (!revertMachine.can(get().revertState, { type: 'undo_start' })) return
 
     try {
-      set((draft) => { draft.error = null })
+      set((draft) => {
+        applyFailure(draft, 'revert', { type: 'clear' })
+        applyRevert(draft, { type: 'undo_start' })
+      })
       const response = await postAgentCommand('undo', sessionId, { keepFiles })
       enqueueWorkspaceInvalidation(set, workspace, sessionId, mergeChangedPaths(response.changed_paths))
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
       set((draft) => {
-        draft._leadRevertTime = boundaryTime
-        draft.revertKeepsFiles = response.keep_files === true
-        Object.values(draft.agentStreams).forEach((stream) => {
-          stream._unsyncedBlockIds = []
-          applyRevertBoundary(stream, boundaryTime, {
-            includeCurrent: true,
-            boundaryId: response.message?.id ?? null,
-            boundaryContent: response.message?.content ?? null,
-          })
+        const hidden = cutStreams(draft, boundaryTime, {
+          includeCurrent: true,
+          boundaryId: response.message?.id ?? null,
+          boundaryContent: response.message?.content ?? null,
         })
+        applyRevert(draft, { type: 'undone', boundary: boundaryTime, keepsFiles: response.keep_files === true, hidden })
         const restored = restoreDraft && response.message?.role === 'user' && response.message.kind !== 'summary'
           ? restoredPromptText(response.message.content ?? '', response.message.extra)
           : null
@@ -246,7 +219,8 @@ export const createStreamSlice: StateCreator<
     } catch (err) {
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
-        draft.error = actionError("Couldn't undo", err)
+        applyFailure(draft, 'revert', { type: 'fail', error: actionError("Couldn't undo", err) })
+        applyRevert(draft, { type: 'fail' })
       })
       return undefined
     }
@@ -262,7 +236,7 @@ export const createStreamSlice: StateCreator<
     const target = blocks[index]
     if (!target || !isDirectUserBlock(target)) return null
     if (isRunLive(get().sessionRun)) {
-      set((draft) => { draft.error = { title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working — /stop first' } })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working — /stop first' } }) })
       return null
     }
     // The server only steps back one prompt (or compaction) per undo, so walk
@@ -301,33 +275,33 @@ export const createStreamSlice: StateCreator<
   redoAgent: async () => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
     if (!sessionId) {
-      set((draft) => { draft.error = { title: "Couldn't redo", message: 'No active session to redo' } })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'No active session to redo' } }) })
       return undefined
     }
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        draft.error = { title: "Couldn't redo", message: 'Cannot redo while agents are working — /stop first' }
+        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working — /stop first' } })
       })
       return undefined
     }
+    if (!revertMachine.can(get().revertState, { type: 'redo_start' })) return undefined
 
     try {
-      set((draft) => { draft.error = null })
+      set((draft) => {
+        applyFailure(draft, 'revert', { type: 'clear' })
+        applyRevert(draft, { type: 'redo_start' })
+      })
       const response = await postAgentCommand('redo', sessionId)
       enqueueWorkspaceInvalidation(set, workspace, sessionId, mergeChangedPaths(response.changed_paths))
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
       set((draft) => {
-        draft._leadRevertTime = boundaryTime
-        draft.revertKeepsFiles = response.keep_files === true
-        Object.values(draft.agentStreams).forEach((stream) => {
-          stream._unsyncedBlockIds = []
-          applyRevertBoundary(stream, boundaryTime, {
-            boundaryId: response.message?.id ?? null,
-            boundaryContent: response.message?.content ?? null,
-          })
+        const hidden = cutStreams(draft, boundaryTime, {
+          boundaryId: response.message?.id ?? null,
+          boundaryContent: response.message?.content ?? null,
         })
+        applyRevert(draft, { type: 'redone', boundary: boundaryTime, keepsFiles: response.keep_files === true, hidden })
       })
       return response
     } catch (err) {
@@ -335,15 +309,14 @@ export const createStreamSlice: StateCreator<
       const message = err instanceof Error ? err.message : String(err)
       if (message.includes('No undone message to redo')) {
         set((draft) => {
-          draft._leadRevertTime = null
-          Object.values(draft.agentStreams).forEach((stream) => {
-            stream._unsyncedBlockIds = []
-            applyRevertBoundary(stream, null)
-          })
+          // Everything comes back; the cut reads the tail before the machine drops it.
+          cutStreams(draft, null)
+          applyRevert(draft, { type: 'nothing_to_redo' })
         })
       } else {
         set((draft) => {
-          draft.error = { title: "Couldn't redo", message }
+          applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message } })
+          applyRevert(draft, { type: 'fail' })
         })
       }
       return undefined
@@ -353,27 +326,28 @@ export const createStreamSlice: StateCreator<
   redoAllAgent: async () => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
     if (!sessionId) {
-      set((draft) => { draft.error = { title: "Couldn't redo", message: 'No active session to redo' } })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'No active session to redo' } }) })
       return
     }
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        draft.error = { title: "Couldn't redo", message: 'Cannot redo while agents are working — /stop first' }
+        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working — /stop first' } })
       })
       return
     }
+    if (!revertMachine.can(get().revertState, { type: 'redo_start' })) return
 
     try {
-      set((draft) => { draft.error = null })
+      set((draft) => {
+        applyFailure(draft, 'revert', { type: 'clear' })
+        applyRevert(draft, { type: 'redo_start' })
+      })
       const response = await postAgentCommand('redo-all', sessionId)
       enqueueWorkspaceInvalidation(set, workspace, sessionId, mergeChangedPaths(response.changed_paths))
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
-        draft._leadRevertTime = null
-        Object.values(draft.agentStreams).forEach((stream) => {
-          stream._unsyncedBlockIds = []
-          applyRevertBoundary(stream, null)
-        })
+        const hidden = cutStreams(draft, null)
+        applyRevert(draft, { type: 'redone', boundary: null, keepsFiles: false, hidden })
       })
       return response
     } catch (err) {
@@ -381,15 +355,14 @@ export const createStreamSlice: StateCreator<
       const message = err instanceof Error ? err.message : String(err)
       if (message.includes('No undone message to redo')) {
         set((draft) => {
-          draft._leadRevertTime = null
-          Object.values(draft.agentStreams).forEach((stream) => {
-            stream._unsyncedBlockIds = []
-            applyRevertBoundary(stream, null)
-          })
+          // Everything comes back; the cut reads the tail before the machine drops it.
+          cutStreams(draft, null)
+          applyRevert(draft, { type: 'nothing_to_redo' })
         })
       } else {
         set((draft) => {
-          draft.error = { title: "Couldn't redo", message }
+          applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message } })
+          applyRevert(draft, { type: 'fail' })
         })
       }
       return undefined
@@ -413,7 +386,7 @@ export const createStreamSlice: StateCreator<
       // The answer restarts the turn with no new user message, so nothing else
       // marks it live until the first token — which can be seconds away.
       applyRun(draft, { type: 'start' })
-      markRestartPending(lead)
+      applyRun(draft, { type: 'restart', atBlocks: lead.currentBlocks.length })
       if (lead.status === 'waiting_input') setAgentStatus(lead, 'working')
     })
     // Treat an answer as a stream handoff, even when the link still reads
@@ -426,20 +399,39 @@ export const createStreamSlice: StateCreator<
 
   stopAgent: async (options) => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
-    if (!sessionId || !isRunLive(get().sessionRun)) return
+    // Nothing runs, or an interrupt is already in flight: a second click sends nothing.
+    if (!sessionId || !canRequestStop(get().sessionRun)) return
+    const current = () => get().sessionId === sessionId && get()._sessionGeneration === generation
+    const fail = (message: string) => {
+      if (!current()) return
+      set((draft) => {
+        applyRun(draft, { type: 'stop_failed', message })
+        applyFailure(draft, 'run', { type: 'fail', error: { title: "Couldn't stop", message } })
+      })
+    }
 
+    set((draft) => {
+      applyRun(draft, { type: 'stop_requested' })
+      applyFailure(draft, 'run', { type: 'clear' })
+    })
     try {
-      if (!workspace) return
+      if (!workspace) {
+        fail('No workspace for this session')
+        return
+      }
       await postAgentChat(null, sessionId, true, workspace, undefined, undefined, undefined, false, undefined, undefined, options?.keepGoal === true)
-      if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
+      if (!current()) return
       // Reloads immediately. The interrupt POST only *signals* cancellation, so
       // the trailing `done` can still be seconds away (a cancelled shell tool
       // alone can spend 2s draining stdout plus 5s reaping) — but the reload no
       // longer trusts the stale client-side run state, so it adopts the
       // server's finished turn cleanly instead of racing that `done`.
       await get().loadSession(sessionId, workspace)
+      // The server says the turn still runs: the interrupt is over, Stop is open again.
+      if (current()) set((draft) => { applyRun(draft, { type: 'stop_settled' }) })
     } catch (err) {
       console.warn('stopAgent failed', err)
+      fail(err instanceof Error ? err.message : "Couldn't stop the agent")
     }
   },
 
@@ -459,17 +451,14 @@ export const createStreamSlice: StateCreator<
       clearReconnectTimer(draft)
       applyLink(draft, { type: 'open' })
       draft._abortController = abort
-      draft._attachReplay = true
+      applyReplay(draft, { type: 'attach' })
       // The global stream may have patched the row while this one was down.
       applyRun(draft, { type: 'row_unmarked' })
       // Every attach replays the accumulated turn text as one snapshot chunk
-      // per kind before live events resume, so re-arm the replay guard for all
-      // known streams. Without this a reconnect mid-turn doubles the visible
+      // per kind before live events resume, so the attach re-arms the replay
+      // for every agent. Without this a reconnect mid-turn doubles the visible
       // text; with it armed *only* here, ordinary deltas that happen to repeat
       // their prefix are no longer mistaken for replays and dropped.
-      for (const stream of Object.values(draft.agentStreams)) {
-        stream._replayPending = { message: true, thinking: true }
-      }
     })
 
     // Providers can emit dozens of text/tool-output deltas per second. Applying
@@ -635,7 +624,14 @@ export const createStreamSlice: StateCreator<
             set((draft) => { applyLink(draft, { type: 'close' }) })
             return
           }
-          set((draft) => { draft.error = decision.message; applyLink(draft, { type: 'close' }) })
+          // Nothing reconnects after this, so the run it fed ends with the
+          // link: left live, Undo is refused, the spinner stays, and a send
+          // would queue behind a turn no link delivers.
+          set((draft) => {
+            applyFailure(draft, 'stream', { type: 'fail', error: decision.message })
+            applyLink(draft, { type: 'close' })
+            applyRun(draft, { type: 'end' })
+          })
     }
     const onDone = () => {
           disarmWatch()
@@ -734,6 +730,17 @@ export const createStreamSlice: StateCreator<
     return abort
   },
 
+  disconnect: () => {
+    // The abort listener `connectStream` registered closes the link as well;
+    // this covers a controller that was set without one.
+    get()._abortController?.abort()
+    set((draft) => {
+      clearReconnectTimer(draft)
+      applyLink(draft, { type: 'close' })
+      draft._abortController = null
+    })
+  },
+
   streamLiveSince: (since) => {
     const s = get()
     const frame = lastFrame
@@ -747,33 +754,7 @@ export const createStreamSlice: StateCreator<
     watch.arm()
   },
 
-  expectQuestion: (questionId) => {
-    const { sessionId, _sessionGeneration: generation } = get()
-    if (!sessionId) return
-    streamWatchClock.set(() => {
-      const s = get()
-      if (s.sessionId !== sessionId || s._sessionGeneration !== generation || s._unloading) return
-      if (openQuestion(s)?.id === questionId) return
-      void s.resyncStream('a question opened but its card never arrived')
-    }, QUESTION_GRACE_MS)
-  },
-
-  resyncStream: async (reason) => {
-    const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
-    if (!sessionId) return
-    const attempts = get()._silentStreamAttempts + 1
-    if (attempts > MAX_SILENT_ATTEMPTS) return
-    console.warn(`[agent-stream] ${reason}; reloading session ${sessionId} and reattaching (attempt ${attempts})`)
-    set((draft) => {
-      draft._silentStreamAttempts = attempts
-      // The shared connection keeps failing this session: give it its own.
-      if (attempts >= 2) draft._directStreamSession = sessionId
-    })
-    await get().loadSession(sessionId, workspace)
-    const after = get()
-    if (after.sessionId !== sessionId || after._sessionGeneration !== generation) return
-    if (isRunLive(after.sessionRun)) after.connectStream()
-  },
+  ...createResyncActions(set, get),
 
   dismissSetupRequired: () => {
     set((draft) => { draft.setupRequired = null })

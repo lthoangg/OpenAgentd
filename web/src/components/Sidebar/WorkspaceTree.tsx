@@ -24,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CountChip } from './CountChip'
 import { groupColor } from './groupColor'
 import { checkoutCountLabel, orderWorkspacePaths, repositoryCheckouts, sessionActivityTime, sourceWorkspacePaths } from './helpers'
+import { isRemoving, type Removals } from './worktree-removal-state'
 import { MissingBadge } from './MissingBadge'
 import { SessionStatusMark } from './SessionStatusMark'
 import { SidebarLoadError } from './SidebarLoadError'
@@ -45,7 +46,7 @@ export function WorkspaceTree({
   onOpenWorkspace,
   sessionsByWorkspace,
   removedWorktreePaths,
-  worktreeRemoving,
+  removals,
   checkoutFilter,
   selectCheckout,
   checkoutMenuRepo,
@@ -72,8 +73,8 @@ export function WorkspaceTree({
   sessionsByWorkspace: Map<string, SessionResponse[]>
   /** Worktrees deleted here, kept off the rows while a stale tree lists them. */
   removedWorktreePaths: Set<string>
-  /** The worktree being deleted, whose repository's chip spins. */
-  worktreeRemoving: string | null
+  /** Every worktree removal, by directory: a repository's chip spins while one of its checkouts is being deleted. */
+  removals: Removals
   /** Repository path → the one checkout its list shows. */
   checkoutFilter: Record<string, string>
   selectCheckout: (repository: string, checkout: string | null) => void
@@ -187,7 +188,7 @@ export function WorkspaceTree({
         const sourceIsActive = path === activeWorkspace || path === activeWorktreeSource
         const sourceIsExpanded = expandedWorkspaces.has(path)
         const sourceIsPending = pendingWorkspace !== null && allCheckoutPaths.includes(pendingWorkspace)
-        const worktreeIsRemoving = worktreeRemoving !== null && allCheckoutPaths.includes(worktreeRemoving)
+        const worktreeIsRemoving = allCheckoutPaths.some((checkout) => isRemoving(removals, checkout))
         const sourceRunningSessions = checkouts.listPaths
           .flatMap((checkout) => sessionsByWorkspace.get(checkout) ?? [])
           .filter(sessionWorking)

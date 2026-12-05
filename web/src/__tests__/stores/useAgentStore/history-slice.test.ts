@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { mockSessionHistory, makeStream, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 beforeEach(resetAsyncStore)
 
@@ -43,7 +44,7 @@ describe("isLoadingHistory", () => {
     await useAgentStore.getState().loadSession("session-b", "/repo")
 
     expect(useAgentStore.getState().isLoadingHistory).toBe(false)
-    expect(useAgentStore.getState().error).toBe("offline")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("offline")
   })
 
   it("is never set for a session created here, which has no history to wait for", () => {

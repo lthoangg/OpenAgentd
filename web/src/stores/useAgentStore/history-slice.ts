@@ -6,10 +6,13 @@
 import type { StateCreator } from 'zustand'
 import { sessionHistory, sessionHistorySince } from '@/api/client'
 import { readBlocks } from '@/utils/blocks'
-import { applyOrphanToolResults, isPromptMessage, parseAgentBlocks } from '@/utils/messages'
+import { applyOrphanToolResults, isPromptMessage, isQueuedKind, parseAgentBlocks } from '@/utils/messages'
+import { applyFailure } from './failure-state'
 import { createDefaultAgentStream } from './defaults'
-import { adoptLiveBlockIds } from './helpers'
+import { adoptLiveBlockIds, memberStreamKey } from './helpers'
 import { applyRun, isRunLive } from './run-state'
+import { settingsMovedSince } from './run-settings-state'
+import { revertBoundaryTime } from './revert-state'
 import { dropSnapshotAlignedPrefix } from './history-alignment'
 import { deltaRows, holdsUnseenRows, messagesBeforeTime, newestMessageAt, queuedMessagesFromHistory, toolResultsOf } from './history-rows'
 import { forgetInflightLoad, loadSessionOnce } from './load-session'
@@ -42,7 +45,7 @@ function prependOlderPage(draft: AgentStore, history: SessionHistoryResponse, re
   // add. Accumulating the page's messages would double-count the cost/tokens
   // the server total already includes.
   for (const member of history.members) {
-    const stream = draft.agentStreams[member.name]
+    const stream = draft.agentStreams[memberStreamKey(draft.leadName, member.name)]
     if (stream) prepend(stream, member.messages)
   }
 }
@@ -196,7 +199,7 @@ export const createHistorySlice: StateCreator<
     }
 
     const gen = state._sessionGeneration
-    const settingsVersion = state._sessionSettingsVersion
+    const settingsSeq = state.runSettingsState.seq
     let delta: Awaited<ReturnType<typeof sessionHistorySince>>
     try {
       delta = await sessionHistorySince(sessionId, since)
@@ -235,14 +238,14 @@ export const createHistorySlice: StateCreator<
       draft.sessionTitle = delta.lead.title ?? draft.sessionTitle
       draft.sessionSentFrom = delta.lead.sent_from ?? draft.sessionSentFrom
       draft.sessionInteractionMode = delta.lead.interaction_mode ?? draft.sessionInteractionMode
-      if (!draft._sessionSettingsDirty && draft._sessionSettingsVersion === settingsVersion) {
+      if (!settingsMovedSince(draft.runSettingsState, settingsSeq)) {
         draft.sessionModel = delta.lead.model ?? draft.sessionModel
         draft.sessionThinkingLevel = delta.lead.thinking_level ?? draft.sessionThinkingLevel
       }
       applyRun(draft, { type: 'snapshot', live: delta.lead.running === true })
-      draft.error = null
+      applyFailure(draft, 'load', { type: 'clear' })
 
-      const revertTime = draft._leadRevertTime
+      const revertTime = revertBoundaryTime(draft.revertState)
       // A concurrent /undo may have moved the boundary while the delta was in
       // flight; keep reverted rows from resurfacing.
       const visible = (blocks: ReturnType<typeof parseAgentBlocks>) =>
@@ -311,12 +314,13 @@ export const createHistorySlice: StateCreator<
         estimated_cost_usd?: number | null
         completion_tokens?: number | null
       }) => {
-        if (!draft.agentStreams[member.name]) {
-          draft.agentStreams[member.name] = createDefaultAgentStream()
+        const streamKey = memberStreamKey(leadName, member.name)
+        if (!draft.agentStreams[streamKey]) {
+          draft.agentStreams[streamKey] = createDefaultAgentStream()
           if (!draft.agentNames.includes(member.name)) draft.agentNames.push(member.name)
         }
-        swapTail(member.name, member.messages)
-        const memberStream = draft.agentStreams[member.name]
+        swapTail(streamKey, member.messages)
+        const memberStream = draft.agentStreams[streamKey]
         if (typeof member.estimated_cost_usd === 'number') {
           memberStream.usage.estimatedCostUsd = Math.round(Math.max(
             memberStream.usage.estimatedCostUsd ?? 0,
@@ -336,7 +340,7 @@ export const createHistorySlice: StateCreator<
       // left the queue. Queued messages always carry their server id, so the
       // match is by id: by text, a repeated "yes" lost its duplicate.
       const confirmedUser = delta.lead.messages.filter(
-        (m) => m.role === 'user' && m.kind !== 'queued' && m.extra?.queue_status !== 'queued',
+        (m) => m.role === 'user' && !isQueuedKind(m.kind),
       )
       const confirmedUserIds = new Set(confirmedUser.map((m) => m.id))
       if (confirmedUserIds.size > 0) {
@@ -361,7 +365,7 @@ export const createHistorySlice: StateCreator<
       //  * usage: maintained live by SSE `usage` events; recomputing from a
       //    partial message set would undercount. Re-derived on the next full load.
       //  * hasMore / nextCursor: describe *older* history, which a delta never sees.
-      //  * _leadRevertTime: its boundary message is usually outside the delta,
+      //  * the revert boundary: its boundary message is usually outside the delta,
       //    so recomputing would clear the boundary and resurrect reverted blocks.
       const newest = newestMessageAt(delta)
       if (newest !== null && (draft._syncedThrough === null || newest > draft._syncedThrough)) {
@@ -371,14 +375,15 @@ export const createHistorySlice: StateCreator<
   },
 
   loadOlderMessages: async () => {
-    const { sessionId, nextCursor, hasMore, _leadRevertTime, _loadingOlder } = get()
+    const { sessionId, nextCursor, hasMore, _loadingOlder } = get()
+    const boundaryTime = revertBoundaryTime(get().revertState)
     if (!sessionId || !hasMore || !nextCursor || _loadingOlder) return
     set((draft) => { draft._loadingOlder = true })
     try {
       const history = await sessionHistory(sessionId, nextCursor)
       set((draft) => {
         draft._loadingOlder = false
-        prependOlderPage(draft, history, _leadRevertTime)
+        prependOlderPage(draft, history, boundaryTime)
       })
     } catch (err) {
       set((draft) => { draft._loadingOlder = false })
@@ -387,7 +392,8 @@ export const createHistorySlice: StateCreator<
   },
 
   loadOlderUntilPrompt: async (maxPages = OLDER_PROMPT_PAGE_LIMIT) => {
-    const { sessionId, nextCursor, hasMore, _leadRevertTime, _loadingOlder, _sessionGeneration: generation } = get()
+    const { sessionId, nextCursor, hasMore, _loadingOlder, _sessionGeneration: generation } = get()
+    const boundaryTime = revertBoundaryTime(get().revertState)
     if (!sessionId || !hasMore || !nextCursor || _loadingOlder) return false
     set((draft) => { draft._loadingOlder = true })
     const pages: SessionHistoryResponse[] = []
@@ -400,7 +406,7 @@ export const createHistorySlice: StateCreator<
         const history = await sessionHistory(sessionId, cursor)
         if (get()._sessionGeneration !== generation) return false
         pages.push(history)
-        found = messagesBeforeTime(history.lead.messages, _leadRevertTime).some(isPromptMessage)
+        found = messagesBeforeTime(history.lead.messages, boundaryTime).some(isPromptMessage)
         cursor = history.has_more ? history.next_cursor : null
       }
     } finally {
@@ -408,7 +414,7 @@ export const createHistorySlice: StateCreator<
       set((draft) => {
         if (draft._sessionGeneration !== generation) return
         draft._loadingOlder = false
-        for (const history of pages) prependOlderPage(draft, history, _leadRevertTime)
+        for (const history of pages) prependOlderPage(draft, history, boundaryTime)
       })
     }
     return found

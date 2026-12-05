@@ -187,8 +187,9 @@ fn summary_lines(o: &Outcome, declined: bool, replace: bool) -> Vec<String> {
 /// Close the open secret card `question_id` with `a`. Returns the tool
 /// result the agent reads, or `None` when the card was no longer open.
 pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, a: &SecretAnswer) -> anyhow::Result<Option<String>> {
-    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _g = LOCK.lock().await;
+    // Held from the check to the close, so a key saved here is never
+    // saved for a card that something else closed meanwhile.
+    let hold = db::hold_question(question_id).await;
     let Some(row) = db::get_question(pool, question_id).await?.filter(|r| r.status == "pending" && r.kind().as_deref() == Some(SECRET_KIND)) else { return Ok(None) };
     let card = row.secret_request().unwrap_or_default();
     let project = card["project"].as_str().unwrap_or_default().to_string();
@@ -237,7 +238,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, a: &Secr
         t
     };
     let summary = json!([summary_lines(&o, a.declined, replace)]);
-    if db::resolve_pending_question_with(pool, question_id, "answered", Some(&summary), Some(&text)).await?.is_none() {
+    if crate::question::answer(pool, &hold, &summary, Some(&text)).await?.is_none() {
         return Ok(None);
     }
     tracing::info!("secret_request_answered session_id={} question_id={} declined={}", session_id, question_id, a.declined);

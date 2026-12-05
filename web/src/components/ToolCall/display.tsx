@@ -505,58 +505,42 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── Team and Subagent coordination tools ─────────────────────────
+  // ── team: hand work to a copy of this agent, which may run in another workspace ──
+  // A send without a ``target`` starts a copy of the sender (``fork``: with
+  // a copy of its conversation); with one it messages that agent. Old
+  // ``workspace`` / ``delegate`` calls canonicalize to ``team``; their
+  // ``task`` argument is the old name of ``message``.
   if (name === 'team') {
-    const profile = str(parsed, 'profile') || 'subagent'
+    const action = str(parsed, 'action') || 'send'
     const target = str(parsed, 'target')
-    const task = str(parsed, 'task')
-    const action = str(parsed, 'action')
-    if (action === 'list') {
-      return { header: <Arg>list</Arg>, headerTitle: 'list', formattedArgs: null }
-    }
-    if (target && (action === 'stop' || action === 'interrupt')) {
-      const verb = action === 'stop' ? 'stop' : 'interrupt'
-      return {
-        header: <>{verb} <Arg>{target}</Arg></>,
-        headerTitle: `${verb} ${target}`,
-        formattedArgs: action === 'stop' ? null : task,
-      }
-    }
-    return {
-      header: target ? <>send <Arg>{target}</Arg></> : <>spawn <Arg>{profile}</Arg></>,
-      headerTitle: target ? `send ${target}` : `spawn ${profile}`,
-      formattedArgs: task,
-    }
-  }
-
-  // ── workspace: another workspace's agent session ──────────────────
-  if (name === 'workspace') {
+    const message = str(parsed, 'message') ?? str(parsed, 'task')
     const workspace = str(parsed, 'workspace')
-    const label = workspace ? trunc(pathBasename(workspace) || workspace) : null
-    if (str(parsed, 'action') === 'list') {
-      return {
-        header: <Arg>{label ? `list ${label}` : 'list'}</Arg>,
-        headerTitle: label ? `list ${label}` : 'list',
-        formattedArgs: null,
-      }
-    }
-    const waits = parsed.reply === true ? ' · awaiting reply' : ''
+    const workspaceLabel = workspace ? trunc(pathBasename(workspace) || workspace) : null
     const worktree = str(parsed, 'worktree')
     const checkout = worktree ? (worktree.toLowerCase() === 'main' ? 'main workspace' : `worktree ${trunc(worktree)}`) : null
-    if (checkout) {
-      const where = label ? `${label} · ${checkout}` : checkout
-      return {
-        header: <>→ <Arg>{where}</Arg>{waits}</>,
-        headerTitle: `→ ${where}${waits}`,
-        formattedArgs: str(parsed, 'message'),
-      }
+    const where = [workspaceLabel && `in ${workspaceLabel}`, checkout].filter(Boolean).join(' · ')
+    const quiet = parsed.reply === false || parsed.reply === 'false' ? 'no reply' : null
+    const starting = action === 'send' && !target
+    const forked = parsed.fork === true || parsed.fork === 'true'
+    const subject = action === 'list' || action === 'set_groups' || starting ? null : target
+    const verb = starting ? (forked ? 'start fork' : 'start copy') : action
+    const tail = [where, action === 'send' ? quiet : null].filter(Boolean).join(' · ')
+    const title = [subject ? `${verb} ${subject}` : verb, tail].filter(Boolean).join(' · ')
+    const header = (
+      <>
+        {verb}
+        {subject && <> <Arg>{subject}</Arg></>}
+        {tail && ` · ${tail}`}
+      </>
+    )
+    let formattedArgs: string | null = null
+    if (action === 'send' || action === 'interrupt') formattedArgs = message
+    else if (action === 'set_groups') {
+      const groups: Record<string, unknown> = {}
+      for (const key of ['join', 'leave', 'brief']) if (parsed[key] !== undefined) groups[key] = parsed[key]
+      formattedArgs = Object.keys(groups).length > 0 ? JSON.stringify(groups, null, 2) : null
     }
-    const target = label ?? 'workspace'
-    return {
-      header: <>→ <Arg>{target}</Arg>{waits}</>,
-      headerTitle: `→ ${target}${waits}`,
-      formattedArgs: str(parsed, 'message'),
-    }
+    return { header, headerTitle: title, formattedArgs }
   }
 
   if (name === 'secret') { // a request has its own card; this is its row
@@ -585,11 +569,12 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
+  // ── ask_lead: retired; kept so old sessions still show the question ──
   if (name === 'ask_lead') {
     const question = str(parsed, 'question')
     return {
       header: question ? <Arg>{`"${trunc(question, 50)}"`}</Arg> : null,
-      headerTitle: question ? `Question for the main agent: ${question}` : null,
+      headerTitle: question ? `Question for the parent agent: ${question}` : null,
       formattedArgs: question,
     }
   }

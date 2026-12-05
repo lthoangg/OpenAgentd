@@ -17,7 +17,9 @@
 
 use super::browser_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
 use super::browser_site::{self, site_of};
-use super::browser_view::{bare_path, device_size, navigated_path, page_view, returns_page_content, step_text, untrusted_note, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER};
+use super::browser_view::{
+    bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, untrusted_note, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER,
+};
 use super::invalid_args;
 use appv3_preview::agent::AgentError;
 use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry};
@@ -127,30 +129,27 @@ fn something_loads_pages() -> bool {
     global().page_loader_present() || appv3_core::auth::is_desktop_session()
 }
 
-async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'static str>, connect_wait: Duration) -> ToolResult {
+async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'static str>, orientation: Option<&'static str>, connect_wait: Duration) -> ToolResult {
     if let Target::Url(u) = &target {
         if let Some((site, url)) = site_of(u) {
             let backend = Backend::Site(site.clone());
-            let mut text = match browser_site::open(ctx, ws, site, url.clone()).await? {
+            let text = match browser_site::open(ctx, ws, site, url.clone(), device, orientation).await? {
                 ToolOutput::Text(t) => t,
                 other => return Ok(other),
             };
-            if device.is_some() {
-                text.push_str(" The device size applies to local pages and workspace files only; a site shows at the Browser tab's size.");
-            }
             // This site's page (not `matching`: a local server's address is not the site's).
             let entry = agents_latest(&global().list(Some(ws)).into_iter().filter(|e| e.backend == backend).collect::<Vec<_>>());
             // Only the desktop app shows a site: a browser window cannot.
             if let Some(entry) = entry.filter(|e| appv3_core::auth::is_desktop_session() || e.agent.connected()) {
                 let site = browser_site::allowed_host(ctx, &entry).await.ok().flatten();
                 let path = url.split_once("://").map(|(_, rest)| bare_path(rest.find('/').map(|i| &rest[i..]).unwrap_or("/")));
-                let view = page_view(&entry, site.as_deref(), path, None, None, connect_wait).await;
+                let view = page_view(&entry, site.as_deref(), path, None, device.map(|d| device_size(d, orientation).0), connect_wait).await;
                 return Ok(ToolOutput::text(with_view(text, &entry, view, "")));
             }
             return Ok(ToolOutput::text(text));
         }
     }
-    let (backend, path, shown, mut wanted) = match target {
+    let (backend, path, shown, wanted) = match target {
         Target::Url(u) => {
             let (t, path) = parse_url_target(&u).map_err(ToolError::exec)?;
             let shown = format!("{}{path}", t.origin());
@@ -163,9 +162,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
             (static_backend(Path::new(ws)), url_path(&rel), rel, wanted)
         }
     };
-    if let Some(d) = device {
-        wanted["device"] = json!(d);
-    }
+    let wanted = sized_target(wanted, device, orientation);
     let info = global().ensure(ws, backend, None).await.map_err(ToolError::exec)?;
     let entry = global().get(&info.id);
     if let Some(e) = &entry {
@@ -175,17 +172,13 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     // end or for its session to be on screen.
     crate::broadcaster::publish(AGENT_PAGES_EVENT, json!({"workspace": ws, "preview_id": info.id}));
     let errors = entry.map(|e| e.console_error_count()).unwrap_or(0);
-    let size = device.map(|d| {
-        let (w, h) = device_size(d);
-        format!(" at {d} size ({w}×{h})")
-    });
     let text = format!(
         "Opening {shown}{} in the user's Browser tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call browser with action 'logs' after it loads.",
-        size.unwrap_or_default(),
+        size_phrase(device, orientation),
         info.origin
     );
     let Some(entry) = global().get(&info.id).filter(|_| something_loads_pages()) else { return Ok(ToolOutput::text(text)) };
-    let view = page_view(&entry, None, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d).0), connect_wait).await;
+    let view = page_view(&entry, None, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d, orientation).0), connect_wait).await;
     Ok(ToolOutput::text(with_view(text, &entry, view, "The page has not loaded yet; take a snapshot to read it.")))
 }
 
@@ -251,12 +244,13 @@ impl Tool for BrowserTool {
     fn definition(&self) -> Value {
         let mut properties = json!({
             "action": {"type": "string", "enum": ["open", "close", "logs", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect", "handoff"], "description": "See the tool description."},
-            "url": {"type": "string", "default": null, "description": "Local dev server URL (localhost, 127.0.0.1, ::1) or a public http(s) URL. For other actions, picks the open page; defaults to the one you used last."},
-            "path": {"type": "string", "default": null, "description": "Workspace-relative HTML file to open instead of a URL (or, for page actions, logs and close, to pick that file's page)."},
-            "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size for a local page or file."},
+            "url": {"type": "string", "default": null, "description": "A local dev server (localhost, 127.0.0.1, ::1) or public http(s) URL. For other actions, picks the open page (default: the last one used)."},
+            "path": {"type": "string", "default": null, "description": "Workspace HTML file to open instead of a URL; for other actions, picks that file's page."},
+            "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size to lay the page out at."},
+            "orientation": {"type": "string", "enum": ["portrait", "landscape"], "default": null, "description": "[open, with device] Default: the device's usual way up."},
             "level": {"type": "string", "enum": ["error", "all"], "default": "all", "description": "[logs] 'error' returns only errors."},
             "limit": {"type": "integer", "default": DEFAULT_LIMIT, "minimum": 1, "maximum": MAX_LIMIT, "description": "[logs] Most entries to return per page."},
-            "clear": {"type": "boolean", "default": false, "description": "[logs] Clear the console after reading, so the next call shows only new entries."}
+            "clear": {"type": "boolean", "default": false, "description": "[logs] Clear the console after reading."}
         });
         if let Some(p) = properties.as_object_mut() {
             p.extend(page_action_props());
@@ -290,9 +284,9 @@ pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Durat
     }
     let ws = workspace(ctx)?;
     match parsed {
-        Args::Open { target, device } => {
+        Args::Open { target, device, orientation } => {
             let _opening = Opening::start(&ws);
-            open(ctx, &ws, target, device, connect_wait).await
+            open(ctx, &ws, target, device, orientation, connect_wait).await
         }
         Args::Logs { target, errors_only, limit, clear } => logs(ctx, &ws, target, errors_only, limit, clear).await,
         Args::Page { target, command, timeout } => page(ctx, &ws, target, command, timeout, connect_wait).await,
@@ -334,12 +328,12 @@ fn page_action_props() -> Map<String, Value> {
         "ref": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, handoff] Element ref from the latest snapshot, e.g. e3."},
         "selector": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, wait, snapshot, handoff] CSS selector instead of a ref. For snapshot, limits the outline to that element."},
         "value": {"type": "string", "default": null, "description": "[fill] Text for a field, an option's value or label for a select, or true/false for a checkbox."},
-        "key": {"type": "string", "default": null, "description": "[press] Key name, e.g. Enter, Escape, Tab, ArrowDown, or a character. Goes to ref/selector, else the focused element."},
+        "key": {"type": "string", "default": null, "description": "[press] Key name (Enter, Escape, Tab, ArrowDown) or a character; goes to ref/selector, else the focused element."},
         "to": {"type": "string", "default": null, "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."},
-        "dy": {"type": "number", "default": null, "description": "[scroll] Pixels to scroll down (negative scrolls up); defaults to most of a screen."},
+        "dy": {"type": "number", "default": null, "description": "[scroll] Pixels down (negative: up); default most of a screen."},
         "text": {"type": "string", "default": null, "description": "[wait] Text to wait for. [handoff] What the user should do."},
         "gone": {"type": "boolean", "default": false, "description": "[wait] Wait for the text or selector to disappear instead."},
-        "timeout_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": MAX_WAIT_MS, "description": "[wait] How long to wait; with neither text nor selector, simply waits this long."}
+        "timeout_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": MAX_WAIT_MS, "description": "[wait] How long to wait; with neither text nor selector, just waits."}
     });
     match props {
         Value::Object(m) => m,

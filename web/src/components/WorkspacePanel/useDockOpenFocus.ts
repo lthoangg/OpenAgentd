@@ -14,7 +14,7 @@ export function useDockOpenFocus({
   tabButtonRefs,
   tabCount,
   launcherFocusKey,
-  handledLauncherFocusKeyRef: parentHandledLauncherFocusKeyRef,
+  onLauncherFocusHandled,
 }: {
   open: boolean
   /** The panel covers the chat. */
@@ -23,10 +23,10 @@ export function useDockOpenFocus({
   tabButtonRefs: React.RefObject<Map<string, HTMLButtonElement>>
   /** Tabs open in the panel. */
   tabCount: number
-  /** Grows when the user opens the panel. */
+  /** Grows when the user opens the panel; ``0`` once the shell has been told it was taken up. */
   launcherFocusKey: number
-  /** Parent-owned, so a remounted panel does not replay a handled open. */
-  handledLauncherFocusKeyRef?: React.RefObject<number>
+  /** Tells the shell the open was taken up, so a remounted panel does not replay it. */
+  onLauncherFocusHandled?: (key: number) => void
 }) {
   // Covering the chat makes it inert, which drops its focus onto <body>:
   // take it on the active tab, or the launcher's first row when empty.
@@ -35,8 +35,9 @@ export function useDockOpenFocus({
   // Opened by the user with nothing in it, the launcher is the choice to
   // make: its first row takes focus, so ↓ and Return pick. Not when the
   // panel comes back open with the window, nor when it opens on a tab.
-  const localHandledLauncherFocusKeyRef = useRef(0)
-  const handledLauncherFocusKeyRef = parentHandledLauncherFocusKeyRef ?? localHandledLauncherFocusKeyRef
+  const handledLauncherFocusKeyRef = useRef(0)
+  const handledCallback = useRef(onLauncherFocusHandled)
+  handledCallback.current = onLauncherFocusHandled
   const tabCountRef = useRef(tabCount)
   tabCountRef.current = tabCount
   useEffect(() => {
@@ -46,11 +47,12 @@ export function useDockOpenFocus({
       frame = requestAnimationFrame(() => {
         // Marked here, not before: a cancelled run (Strict Mode) must not use it up.
         handledLauncherFocusKeyRef.current = launcherFocusKey
+        handledCallback.current?.(launcherFocusKey)
         if (tabCountRef.current > 0) return
         const row = document.querySelector<HTMLElement>('[data-dock-launcher] button')
         if (row && !row.closest('[inert]')) row.focus()
       })
     })
     return () => cancelAnimationFrame(frame)
-  }, [open, launcherFocusKey, handledLauncherFocusKeyRef])
+  }, [open, launcherFocusKey])
 }

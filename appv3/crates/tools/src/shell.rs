@@ -588,7 +588,7 @@ impl Tool for ShellTool {
                 description: &description,
                 wait,
                 reports,
-                limit: wait.then_some(jobs::WAIT_LIMIT),
+                check_in: wait.then(jobs::check_in_every),
             };
             let job = jobs::start(cmd, spec).map_err(|e| ToolError::Execution(format!("Command execution failed: {e}")))?;
             return Ok(ToolOutput::Text(jobs::started_text(&job)));

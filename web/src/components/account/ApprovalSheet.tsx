@@ -10,12 +10,21 @@
  * asks for Face ID or Touch ID where the device has it; "Don't match" rejects
  * the request and says what that may mean. Closing the sheet any other way
  * without confirming rejects the request too: an approval is never left half
- * open.
+ * open. A confirm or a reject in flight decides by itself, so Close waits for
+ * it (``approval-sheet-state.ts``).
  */
 import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
 import type { ApprovalView, Roles } from '@/api/cloud'
+import {
+  IDLE_SHEET,
+  approvalSheetMachine,
+  approvalView,
+  closeRejects,
+  isApprovalBusy,
+  type ApprovalSheetEvent,
+} from '@/components/account/approval-sheet-state'
 import { RolesChoice } from '@/components/account/RolesChoice'
 import { groupCode } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
@@ -25,7 +34,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { outcomeHapticFeedback } from '@/lib/haptics'
 
 interface Mutation<V, R = unknown> {
-  mutate: (variables: V, options?: { onSuccess?: (data: R) => void }) => void
+  mutate: (variables: V, options?: { onSuccess?: (data: R) => void; onError?: (error: Error) => void }) => void
   data?: R
   error: Error | null
   isPending: boolean
@@ -50,28 +59,42 @@ export function ApprovalSheet({
   onClose: () => void
 }) {
   const { begin, confirm, reject } = actions
-  const [rejected, setRejected] = useState(false)
   /** The person's choices, once the requested roles are known. */
   const [roles, setRoles] = useState<Roles | null>(null)
   const [approver, setApprover] = useState<boolean | null>(null)
-  const started = useRef(false)
-  /** Confirmed or rejected: closing then changes nothing. */
-  const settled = useRef(false)
+  // The machine sits in a ref so a handler (and strict mode's second effect
+  // run) reads where it is now, not what the last render saw; the state
+  // mirrors it for drawing.
+  const sheet = useRef(IDLE_SHEET)
+  const [state, setState] = useState(IDLE_SHEET)
+  const move = (event: ApprovalSheetEvent) => {
+    sheet.current = approvalSheetMachine.transition(sheet.current, event)
+    setState(sheet.current)
+  }
   const { mutate: startApproval } = begin
 
-  // Once per sheet: a strict-mode remount must not start a second approval.
+  // Once per sheet: the machine refuses a second start, so a strict-mode
+  // remount does not begin a second approval. The other device's code moves
+  // the machine from the request's own completion.
   useEffect(() => {
-    if (started.current) return
-    started.current = true
-    startApproval(enrollmentId)
+    if (!approvalSheetMachine.can(sheet.current, { type: 'start' })) return
+    move({ type: 'start' })
+    startApproval(enrollmentId, {
+      onSuccess: (view) => {
+        const event: ApprovalSheetEvent = { type: 'began', view }
+        // Not a bug when the sheet already ended (rejected while it was out).
+        if (approvalSheetMachine.can(sheet.current, event)) move(event)
+      },
+    })
   }, [startApproval, enrollmentId])
 
-  const view = begin.data ?? null
+  const view = approvalView(state)
   const asked: Roles | null = view ? { server: view.server, client: view.client } : null
   const chosen = roles ?? asked
   // A device that opens sessions has someone at its screen: it approves too by default.
   const approves = approver ?? Boolean(asked?.client)
-  const busy = confirm.isPending || reject.isPending
+  const busy = isApprovalBusy(state)
+  const rejected = state.kind === 'rejected'
   const failure = begin.error ?? confirm.error ?? reject.error
 
   // Face ID and the sheet closing by itself say little: a phone gives the
@@ -82,31 +105,34 @@ export function ApprovalSheet({
   }, [refused])
 
   const close = () => {
-    // A confirm in flight (Face ID, Touch ID) decides by itself; do not race it.
-    if (!settled.current && !busy) {
-      settled.current = true
+    // A confirm (Face ID, Touch ID) or a reject in flight decides by itself:
+    // the sheet stays until it lands, so a failed confirm can still be rejected.
+    if (isApprovalBusy(sheet.current)) return
+    if (closeRejects(sheet.current)) {
+      move({ type: 'reject' })
       reject.mutate(enrollmentId)
     }
     onClose()
   }
 
   const dontMatch = () => {
+    move({ type: 'reject' })
     reject.mutate(enrollmentId, {
-      onSuccess: () => {
-        settled.current = true
-        setRejected(true)
-      },
+      onSuccess: () => move({ type: 'rejected' }),
+      onError: () => move({ type: 'rejectFailed' }),
     })
   }
 
   const codesMatch = () => {
     if (!chosen) return
+    move({ type: 'confirm' })
     confirm.mutate({ enrollmentId, approver: approves, roles: chosen }, {
       onSuccess: () => {
-        settled.current = true
+        move({ type: 'confirmed' })
         outcomeHapticFeedback('success')
         onClose()
       },
+      onError: () => move({ type: 'confirmFailed' }),
     })
   }
 

@@ -1,8 +1,9 @@
 use super::*;
 use crate::hooks::Hook;
 use appv3_providers::mock::{MockProvider, MockTurn};
-use appv3_providers::ChatCompletionDelta;
+use appv3_providers::{ChatCompletionDelta, ChunkStream};
 use async_trait::async_trait;
+use futures::StreamExt;
 use std::sync::Mutex;
 
 #[test]
@@ -361,9 +362,9 @@ fn a_provider_that_keeps_failing_is_reported_in_plain_words() {
     let info = crate::errors::format_agent_error(&error, None);
     assert_eq!(info["title"], "mock:mock is unavailable");
     assert_eq!(
-            info["message"],
-            "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. Your messages and the files changed so far are kept."
-        );
+        info["message"],
+        "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. Your messages and the files changed so far are kept."
+    );
     assert_eq!(info["details"], "builder error: relative URL without a base");
 }
 
@@ -689,6 +690,138 @@ async fn a_spend_limit_429_fails_at_once_with_what_to_do() {
     assert!(message.contains("spend limit"), "{message}");
     assert!(message.contains("claude:claude-opus"), "{message}");
     assert!(log.0.lock().unwrap().iter().all(|s| s.status != "waiting_quota"), "it waited for a quota reset");
+}
+
+/// The production case of 2026-12-04 13:20: account "a" hit its usage
+/// limit (resets in 49 min), the turn moved to "b", and "b" answered with
+/// its monthly spend limit while every other account was cooling. The turn
+/// stopped, while sessions that hit "a" at the same time waited. A spend
+/// cap that another account's reset will route around is waited out like
+/// any quota.
+struct QuotaThenSpendCap {
+    started: Instant,
+    /// When "a" resets.
+    resets_after: Duration,
+    calls: Mutex<Vec<&'static str>>,
+    ok: MockProvider,
+    kw: Kwargs,
+}
+
+#[async_trait]
+impl LlmProvider for QuotaThenSpendCap {
+    fn model(&self) -> &str {
+        "claude-opus"
+    }
+    fn provider_name(&self) -> Option<&str> {
+        Some("claude")
+    }
+    fn base_kwargs(&self) -> &Kwargs {
+        &self.kw
+    }
+    async fn chat(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> appv3_providers::ProviderResult<AssistantMessage> {
+        unreachable!()
+    }
+    async fn stream(&self, m: &[ChatMessage], t: Option<&[ToolSpec]>, k: &Kwargs) -> appv3_providers::ProviderResult<ChunkStream> {
+        let first = self.calls.lock().unwrap().is_empty();
+        let tagged = |body: &str, cred: &str, retry_after: Option<&str>| {
+            let mut headers = vec![(appv3_providers::pool::CREDENTIAL_HEADER.to_string(), cred.to_string())];
+            headers.extend(retry_after.map(|r| ("retry-after".to_string(), r.to_string())));
+            Err(ProviderError::http(429, "https://api.anthropic.com/v1/messages", body.into(), headers))
+        };
+        if self.started.elapsed() >= self.resets_after {
+            self.calls.lock().unwrap().push("a");
+            return self.ok.stream(m, t, k).await;
+        }
+        if first {
+            self.calls.lock().unwrap().push("a");
+            let body = r#"{"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."}}"#;
+            return tagged(body, "a", Some(&self.resets_after.as_secs().to_string()));
+        }
+        self.calls.lock().unwrap().push("b");
+        let body = r#"{"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's monthly spend limit. Please try again later."}}"#;
+        tagged(body, "b", None)
+    }
+    fn rotate_credential(&self, err: &ProviderError, _reason: &str, _cooldown: f64) -> Option<String> {
+        // "a" moves on to "b"; after "b" every account is cooling.
+        (err.header(appv3_providers::pool::CREDENTIAL_HEADER) == Some("a") && self.started.elapsed() < self.resets_after && self.calls.lock().unwrap().len() == 1)
+            .then(|| "Work".into())
+    }
+    /// What the pool answers: "a" recovers first ("b"'s cap is left out).
+    fn credential_recovery_secs(&self) -> Option<f64> {
+        Some(self.resets_after.saturating_sub(self.started.elapsed()).as_secs_f64())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_spend_cap_on_the_last_account_waits_for_another_accounts_reset() {
+    let provider = Arc::new(QuotaThenSpendCap {
+        started: Instant::now(),
+        resets_after: Duration::from_secs(2958),
+        calls: Mutex::default(),
+        ok: MockProvider::new(vec![MockProvider::text("after the reset")]),
+        kw: Kwargs::new(),
+    });
+    let log = Arc::new(StatusLog::default());
+    let hooks: Vec<HookRef> = vec![log.clone()];
+    let ctx = ctx();
+    let messages = vec![ChatMessage::user("hi")];
+    let mut rs = RetryStream::new(provider.clone(), "claude:claude-opus", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None).retry_network_indefinitely();
+
+    let started = Instant::now();
+    assert_eq!(drain(&mut rs).await.unwrap(), "after the reset");
+    let waited = started.elapsed().as_secs_f64();
+    assert!((2958.0..2970.0).contains(&waited), "waited {waited}s");
+    assert_eq!(*provider.calls.lock().unwrap(), ["a", "b", "a"]);
+    assert_eq!(statuses_of(&log), ["switched_credential", "waiting_quota"]);
+    let statuses = log.0.lock().unwrap();
+    let msg = statuses[1].message.as_deref().unwrap();
+    assert!(msg.starts_with("Every account for claude:claude-opus is at its usage limit. Waiting 49m"), "{msg}");
+}
+
+/// A 429 that says to retry in exactly 60 s is waited out, not final.
+#[tokio::test(start_paused = true)]
+async fn a_429_with_a_60_second_reset_waits_and_retries() {
+    let limited = MockTurn::Error(http(429, "{}", Some("60")));
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![limited, MockProvider::text("after a minute")]));
+    let log = Arc::new(StatusLog::default());
+    let hooks: Vec<HookRef> = vec![log.clone()];
+    let ctx = ctx();
+    let messages = vec![ChatMessage::user("hi")];
+    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None).retry_network_indefinitely();
+
+    let started = Instant::now();
+    assert_eq!(drain(&mut rs).await.unwrap(), "after a minute");
+    let waited = started.elapsed().as_secs_f64();
+    assert!((60.0..61.0).contains(&waited), "waited {waited}s");
+    assert_eq!(statuses_of(&log), ["retrying"]);
+}
+
+/// Pooled accounts all cooling, and the next one recovers in 60 s (the
+/// cooldown a 429 without a reset gets): wait for it.
+#[test]
+fn every_account_recovering_in_a_minute_is_waited_for() {
+    let limited = http(429, r#"{"error":{"type":"rate_limit_error"}}"#, None);
+    let p = plan_recovery(&limited, Spent::default(), None, || Some(59.97), "mock:mock");
+    assert!(matches!(p.recovery, Recovery::Wait(Wait::Http { retry_after: 60, .. })), "{p:?}");
+}
+
+/// Anthropic's answer when the account must turn on usage credits for the
+/// model (seen 2026-12-03 for Fable): an account cap, like a spend limit.
+const CREDITS_REQUIRED: &str = r#"{"type":"error","error":{"type":"rate_limit_error","message":"Usage credits are required for this model.","details":{"error_code":"credits_required","can_user_purchase_credits":false,"disabled_reason":"org_level_disabled","exhausted_included_allowance":false,"model":"claude-fable-5-2"}}}"#;
+
+#[tokio::test(start_paused = true)]
+async fn a_credits_required_429_fails_at_once_and_says_so() {
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockTurn::Error(http(429, CREDITS_REQUIRED, None)), MockProvider::text("too late")]));
+    let messages = vec![ChatMessage::user("hi")];
+    let mut rs = RetryStream::new(provider, "claude:claude-fable", &messages, None, Kwargs::new(), None, None).retry_network_indefinitely();
+
+    let started = Instant::now();
+    let err = drain(&mut rs).await.unwrap_err();
+    assert!(started.elapsed() < Duration::from_secs(1), "waited {:?}", started.elapsed());
+    let ModelError::Agent(AgentError::RateLimit(message)) = err else { panic!("{err:?}") };
+    assert!(message.contains("claude:claude-fable needs usage credits on this account"), "{message}");
+    // A pool takes it to another account, as for a spend limit.
+    assert_eq!(credential_cooldown(&http(429, CREDITS_REQUIRED, None)).map(|(r, _)| r), Some("spend_limit"));
 }
 
 /// Answers after `latency`, then streams each chunk after its delay.

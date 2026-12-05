@@ -1,16 +1,18 @@
-//! Members (subagents) compact their context like the lead does: past the
+//! Delegated sessions compact their context like any other: past the
 //! prompt-token threshold mid-turn, and when idle if
-//! `summarization.idle_compaction` is on. A member's task brief survives a
-//! summary verbatim, and an idle compaction is not a report to the lead.
+//! `summarization.idle_compaction` is on. A delegate's task brief survives a
+//! summary verbatim, and an idle compaction is not a report to the sender.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
-use appv3_agent::session::UserMessage;
-use appv3_agent::{manager, subagents};
+use appv3_agent::manager;
+use appv3_agent::tools::team::TeamTool;
 use appv3_core::runtime_settings::{load_runtime_settings, save_runtime_settings};
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::ChatMessage;
+use appv3_tools::denied::DeniedPaths;
+use appv3_tools::{Tool, ToolContext, ToolOutput};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +22,7 @@ use common::{wait_until, wait_until_async};
 fn setup_roots(root: &Path) {
     common::setup_roots(root);
     let agents = appv3_core::settings::settings().agents_dir.clone();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:member\ntools:\n  - shell\n---\nYou run builds.\n").unwrap();
+    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
 }
 
 /// The mock reports 10 prompt tokens per call.
@@ -54,14 +56,13 @@ async fn count_rows(pool: &appv3_db::DbPool, sid: &str, summary: bool, like: &st
 
 struct Team {
     pool: appv3_db::DbPool,
-    factory: ProviderFactory,
     ws: String,
+    dir: std::path::PathBuf,
     sid: String,
 }
 
 async fn start_lead(root: &Path, member: Arc<MockProvider>, lead: Arc<MockProvider>) -> Team {
-    let (m, l): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (member, lead);
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model.is_some_and(|m| m.ends_with("member")) { m.clone() } else { l.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(lead, member);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     manager::init(pool.clone(), factory.clone());
     let dir = root.join("project");
@@ -70,10 +71,28 @@ async fn start_lead(root: &Path, member: Arc<MockProvider>, lead: Arc<MockProvid
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    let session = manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    session.handle_user_message(UserMessage { content: "build it".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
-    tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("lead turn finishes");
-    Team { pool, factory, ws, sid }
+    manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
+    Team { pool, ws, dir, sid }
+}
+
+impl Team {
+    /// The sender hands `message` to a new copy of itself; returns the delegate's session id.
+    async fn delegate(&self, message: &str) -> String {
+        let ctx = ToolContext {
+            session_id: Some(self.sid.clone()),
+            agent_name: "code".into(),
+            tool_call_id: "c1".into(),
+            denied: Arc::new(DeniedPaths::new(&self.dir, Some(self.sid.clone()))),
+            workspace: Some(self.ws.clone()),
+            output: None,
+            metadata: Default::default(),
+            messages: None,
+        };
+        let out = TeamTool::new(self.sid.clone(), self.pool.clone()).run(&ctx, serde_json::json!({"message": message})).await.expect("team ran");
+        assert!(matches!(&out, ToolOutput::Text(t) if t.starts_with("agent#1 started")), "{out:?}");
+        let link = appv3_db::get_delegation_by_handle(&self.pool, &self.sid, "agent#1").await.unwrap().expect("a link");
+        appv3_db::codec::api_uuid(&link.session_id)
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -89,19 +108,18 @@ async fn a_member_past_the_threshold_summarizes_and_keeps_its_brief() {
         MockProvider::text("SUMMARY-OF-THE-WORK"),
         MockProvider::text("REPORT-OF-THE-TASK"),
     ]));
-    let lead = Arc::new(MockProvider::new(vec![MockProvider::text("delegated")]));
+    let lead = Arc::new(MockProvider::new(vec![]));
     let team = start_lead(root, member.clone(), lead.clone()).await;
 
-    subagents::spawn_subagent(&team.sid, "worker", "BRIEF-BUILD-THE-APP", &team.ws, &team.pool, &team.factory).await.expect("member spawned");
+    let member_sid = team.delegate("BRIEF-BUILD-THE-APP").await;
     wait_until("the lead to read the report", || lead.calls.lock().unwrap().iter().any(|(m, _, _)| user_texts(m).iter().any(|t| t.contains("REPORT-OF-THE-TASK")))).await;
 
-    let member_sid = subagents::with_instance(&team.sid, "worker#1", |i| i.session_id.clone()).expect("member registered");
     assert_eq!(count_rows(&team.pool, &member_sid, true, "%SUMMARY-OF-THE-WORK%").await, 1, "the member summarised");
     let calls = member.calls.lock().unwrap();
     assert_eq!(calls.len(), 3, "tool call, summary, answer");
     let after = user_texts(&calls[2].0).join("\n");
     assert!(after.contains("SUMMARY-OF-THE-WORK"), "{after}");
-    assert!(after.contains("[Task from Lead]: BRIEF-BUILD-THE-APP"), "the brief was summarised away: {after}");
+    assert!(after.contains("BRIEF-BUILD-THE-APP"), "the brief was summarised away: {after}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -115,12 +133,12 @@ async fn an_idle_member_compacts_without_reporting_again() {
     let build = serde_json::json!({ "command": common::wait_for_file(&release, "built") }).to_string();
     let member =
         Arc::new(MockProvider::new(vec![MockProvider::tool_call("call_1", "shell", &build), MockProvider::text("REPORT-OF-THE-TASK"), MockProvider::text("MEMBER-IDLE-SUMMARY")]));
-    let lead = Arc::new(MockProvider::new(vec![MockProvider::text("delegated")]));
+    let lead = Arc::new(MockProvider::new(vec![]));
     let team = start_lead(root, member.clone(), lead.clone()).await;
 
-    subagents::spawn_subagent(&team.sid, "worker", "run the build", &team.ws, &team.pool, &team.factory).await.expect("member spawned");
+    let member_sid = team.delegate("run the build").await;
     wait_until("the member's build to start", || !member.calls.lock().unwrap().is_empty()).await;
-    let (member_sid, session) = subagents::with_instance(&team.sid, "worker#1", |i| (i.session_id.clone(), i.session.clone())).expect("member registered");
+    let session = manager::find_live_session_serving_session(&member_sid).expect("the delegate is live");
     session.set_idle_compaction_delay(Duration::from_millis(150));
     std::fs::write(&release, "").unwrap();
 

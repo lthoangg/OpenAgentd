@@ -1,4 +1,4 @@
-// size-ceiling: 931 — move ServerRow into a file of its own
+// size-ceiling: 839 — move the list's actions (use, save, remove) into a hook of their own
 /**
  * AppBackendPanel — choose which computer's OpenAgentd this app talks to.
  *
@@ -31,7 +31,7 @@
  * back up to its session list, and a tap on a row uses it; ⋯ holds the rest.
  */
 import { Fragment, useEffect, useImperativeHandle, useReducer, useRef, useState, type ReactNode, type Ref } from 'react'
-import { ChevronRight, Info, MoreHorizontal, Pencil, Plus, ScanQrCode, Trash2 } from 'lucide-react'
+import { ChevronRight, Info, Pencil, Plus, ScanQrCode, Trash2 } from 'lucide-react'
 import { cancelQrScan, canScanQr, scanQrCode } from '@/lib/qr-scan'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { parseConnectLink } from '@/lib/connect-link'
@@ -39,10 +39,7 @@ import { pickReachableUrl } from '@/hooks/useConnectLink'
 
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
-import { StatusChip } from '@/components/ui/chip'
-import { STATUS } from '@/lib/status'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NetworkAccessCard } from '@/components/NetworkAccessCard'
 import { ComputerDetailsDialog } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
@@ -51,9 +48,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/settings/tokens'
 import { ComputersList, ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import { isDesktopShell } from '@/lib/desktop-shell'
-import { useLongPress } from '@/hooks/use-long-press'
 import { useTouchFirst } from '@/hooks/use-touch-first'
-import { mediumHapticFeedback } from '@/lib/haptics'
 import { checkServerAuth, pingServer } from '@/lib/server-probe'
 import { cn } from '@/lib/utils'
 import { NAME_NEEDS_UPDATE, RENAME_ON_ITSELF, renameComputerInUse, serverInUseKeepsName } from '@/lib/computer-rename'
@@ -84,8 +79,24 @@ import {
   type ServerWatchState,
 } from '@/lib/app-backend'
 import { useAppStatusWithNames } from '@/lib/account-computers'
-import { ServerForm } from '@/components/ServerForm'
-import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/server-form-state'
+import { ServerForm } from '@/components/servers/ServerForm'
+import { ServerRow, healthWord, type Health } from '@/components/servers/ServerRow'
+import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/servers/server-form-state'
+import {
+  PANEL_LOADING,
+  isPanelLoaded,
+  isPanelLocked,
+  isPanelScanning,
+  panelActionId,
+  panelRev,
+  panelStatus,
+  serverPanelMachine,
+  type PanelOp,
+  type ServerPanelEvent,
+} from '@/components/servers/server-panel-state'
+
+// The phone's account rows draw with it.
+export { ServerRow }
 
 const DEFAULT_SERVERS: SavedAppServer[] = [{ base_url: 'http://127.0.0.1:4082', name: 'Local server' }]
 
@@ -125,15 +136,6 @@ export interface AppBackendPrefill {
   accessKey: string
 }
 
-type Health = 'checking' | 'online' | 'offline'
-
-/** A saved server's one status line: what its dot says. */
-function healthWord(health: Health | undefined): string {
-  if (health === 'online') return 'Online'
-  if (health === 'offline') return "Can't reach"
-  return 'Checking…'
-}
-
 interface AppBackendPanelProps {
   /** Loads status and probes servers when it turns true (dialog open, page shown). */
   active: boolean
@@ -169,13 +171,50 @@ export interface AppBackendPanelControl {
 }
 
 export function AppBackendPanel({ active, prefill = null, showNetworkAccess = false, accountRows = null, untitled = false, onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
-  const [status, setStatus] = useState<AppBackendStatus | null>(null)
+  // The list's own life (``server-panel-state.ts``): not loaded until the
+  // shell has answered once (a phone with no server would flash the browser
+  // build's placeholder rows), then idle or running one action. The machine
+  // lives in a ref, so an async flow reads the state as it is and not as it
+  // was when it was rendered; ``panelView`` mirrors it for drawing and is
+  // written only by ``sendPanel``.
+  const serverPanel = useRef(PANEL_LOADING)
+  const [panelView, setPanelView] = useState(PANEL_LOADING)
+  const sendPanel = (event: ServerPanelEvent) => {
+    serverPanel.current = serverPanelMachine.transition(serverPanel.current, event)
+    setPanelView(serverPanel.current)
+  }
+  const status = panelStatus(panelView)
+  const loaded = isPanelLoaded(panelView)
+  const pending = isPanelLocked(panelView)
+  const qrScanning = isPanelScanning(panelView)
+  /** Takes the list a read returned, unless an action's newer status overtook it; the list as it stands. */
+  const landList = (reply: AppBackendStatus | null, startedAt: number): AppBackendStatus | null => {
+    sendPanel({ type: 'loaded', status: reply, rev: startedAt })
+    return panelStatus(serverPanel.current)
+  }
+  /**
+   * Starts an action, or says no: only one runs at a time, and the machine
+   * decides, so a second click that lands before the buttons repaint is
+   * refused too. The id is the action's own; it ends with it.
+   */
+  const startAction = (event: Extract<ServerPanelEvent, { type: 'begin' | 'scan' }>): number | null => {
+    if (!serverPanelMachine.can(serverPanel.current, event)) return null
+    sendPanel(event)
+    return panelActionId(serverPanel.current)
+  }
+  /** Runs ``run`` as the one action; ``commit`` ends it early with the status it made. Undefined when refused. */
+  async function runAction<T>(op: PanelOp, run: (commit: (next: AppBackendStatus | null) => void) => Promise<T>): Promise<T | undefined> {
+    const id = startAction({ type: 'begin', op })
+    if (id === null) return undefined
+    try {
+      return await run((next) => sendPanel({ type: 'commit', id, status: next }))
+    } finally {
+      sendPanel({ type: 'settle', id })
+    }
+  }
   // The names the app remembers, kept current while the list is shown: one
   // read after this list loaded (a server just added) reaches its row.
   const names = useAppStatusWithNames()?.computer_names ?? status?.computer_names
-  // Nothing is listed until the shell has answered once: before that a
-  // phone with no server would flash the browser build's placeholder rows.
-  const [loaded, setLoaded] = useState(false)
   const [confirm, setConfirm] = useState<{ kind: 'stop' } | { kind: 'remove'; baseUrl: string; label: string } | null>(null)
   // The open form: adding a computer (at the end of the list, from "Add a
   // computer by address"), or editing one (right under its row, from Edit in
@@ -200,11 +239,8 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
   const [details, setDetails] = useState<'builtin' | 'unlisted' | { saved: string }>('builtin')
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [serverHealth, setServerHealth] = useState<Record<string, Health>>({})
-  const [pending, setPending] = useState(false)
   /** A list action that failed (Use, Start, Stop, Remove, Enabled). */
   const [listError, setListError] = useState<string | null>(null)
-  // The camera viewfinder is up (Scan QR code).
-  const [qrScanning, setQrScanning] = useState(false)
   const [watchStates, setWatchStates] = useState<Record<string, ServerWatchState>>({})
   const watchable = isDesktopShell() && status?.supports_bundled !== false
   // Where focus goes back to when a form closes: Add, or the row's Details.
@@ -231,10 +267,10 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
   useEffect(() => {
     if (!active) return
     let cancelled = false
-    void getAppBackendStatus().then((next) => {
+    const startedAt = panelRev(serverPanel.current)
+    void getAppBackendStatus().then((read) => {
       if (cancelled) return
-      setStatus(next)
-      setLoaded(true)
+      const next = landList(read, startedAt)
       setListError(null)
       // A scanned link opens the add form, filled in and tested; otherwise no form is open.
       if (prefill) fillForm({ kind: 'add' }, prefill.baseUrl, hostnameOf(prefill.baseUrl), prefill.accessKey, { scanned: true })
@@ -257,8 +293,8 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
 
   useImperativeHandle(controlRef, () => ({
     async refresh() {
-      const next = await getAppBackendStatus()
-      setStatus(next)
+      const startedAt = panelRev(serverPanel.current)
+      const next = landList(await getAppBackendStatus(), startedAt)
       setListError(null)
       const servers = next?.servers ?? DEFAULT_SERVERS
       const unlisted = unlistedConnectedUrl(next, servers)
@@ -313,8 +349,9 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
    */
   async function scanConnectCode() {
     setListError(null)
-    setQrScanning(true)
-    const outcome = await scanQrCode().finally(() => setQrScanning(false))
+    const id = startAction({ type: 'scan' })
+    if (id === null) return
+    const outcome = await scanQrCode().finally(() => sendPanel({ type: 'settle', id }))
     if (outcome.kind === 'denied') {
       setListError('Camera access is off. Turn it on for OpenAgentd in Settings to scan a code.')
     } else if (outcome.kind === 'scanned') {
@@ -329,8 +366,14 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
     }
   }
 
-  async function connectExternal(nextBaseUrl: string, nextName: string, typedKey: string, onError: (error: string) => void) {
-    setPending(true)
+  /** Switches the app to a computer, inside the action that runs it (``commit`` hands over the new status). */
+  async function connectStep(
+    nextBaseUrl: string,
+    nextName: string,
+    typedKey: string,
+    onError: (error: string) => void,
+    commit: (next: AppBackendStatus | null) => void,
+  ) {
     setListError(null)
     setFormError(null)
     const result = await connectExternalBackend({
@@ -338,29 +381,32 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
       name: nextName,
       persist: true,
       accessKey: typedKey,
-      currentBaseUrl: currentBackendOrigin(status),
+      currentBaseUrl: currentBackendOrigin(panelStatus(serverPanel.current)),
       onHealth: (target, online) => setServerHealth((prev) => ({ ...prev, [target]: online ? 'online' : 'offline' })),
     })
-    setPending(false)
     if (!result.ok) {
       // Back on the switching screen: nothing to say, the list is as it was.
       if (!result.cancelled) onError(result.error)
       return false
     }
-    setStatus(result.status)
+    commit(result.status)
     if (result.reload) reloadForBackendSwitch()
     return true
   }
 
+  /** Use, on a listed computer: the one action of that click. */
+  async function switchToServer(nextBaseUrl: string, nextName: string) {
+    await runAction('use', (commit) => connectStep(nextBaseUrl, nextName, '', setListError, commit))
+  }
+
   /** Checks the address answers and takes the key; says why in the form when it does not. */
-  async function testConnection(rawBaseUrl: string = baseUrl, rawAccessKey: string = accessKey): Promise<boolean> {
+  async function testStep(rawBaseUrl: string, rawAccessKey: string): Promise<boolean> {
     const target = normalizeServerBaseUrl(rawBaseUrl)
     const validationError = validateServerUrl(target)
     if (validationError) {
       setFormError(validationError)
       return false
     }
-    setPending(true)
     setFormError(null)
     try {
       const online = await pingServer(target)
@@ -381,22 +427,25 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
     } catch (err) {
       setFormError(err instanceof Error ? err.message : String(err))
       return false
-    } finally {
-      setPending(false)
     }
   }
 
+  /** The test as an action of its own (a scanned or linked computer); the form's Connect and Save run it inside theirs. */
+  async function testConnection(rawBaseUrl: string = baseUrl, rawAccessKey: string = accessKey): Promise<boolean> {
+    return (await runAction('test', () => testStep(rawBaseUrl, rawAccessKey))) ?? false
+  }
+
   async function connectBundled() {
-    setPending(true)
-    setListError(null)
-    const result = await connectBundledBackend(currentBackendOrigin(status))
-    setPending(false)
-    if (!result.ok) {
-      if (!result.cancelled) setListError(result.error)
-      return
-    }
-    setStatus(result.status)
-    if (result.reload) reloadForBackendSwitch()
+    await runAction('use', async (commit) => {
+      setListError(null)
+      const result = await connectBundledBackend(currentBackendOrigin(panelStatus(serverPanel.current)))
+      if (!result.ok) {
+        if (!result.cancelled) setListError(result.error)
+        return
+      }
+      commit(result.status)
+      if (result.reload) reloadForBackendSwitch()
+    })
   }
 
   async function stopBundled() {
@@ -405,9 +454,11 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
 
   /** The add form's Connect: test the address and key, then store it and switch the app to it. */
   async function saveAndConnect() {
-    const target = normalizeServerBaseUrl(baseUrl)
-    if (testedBaseUrl !== target && !await testConnection()) return
-    if (await connectExternal(target, serverName, accessKey, setFormError)) closeFormNow()
+    await runAction('connect', async (commit) => {
+      const target = normalizeServerBaseUrl(baseUrl)
+      if (testedBaseUrl !== target && !await testStep(baseUrl, accessKey)) return
+      if (await connectStep(target, serverName, accessKey, setFormError, commit)) closeFormNow()
+    })
   }
 
   /**
@@ -417,79 +468,79 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
    */
   async function saveEdit() {
     if (form?.kind !== 'edit') return
-    const target = normalizeServerBaseUrl(baseUrl)
-    const moved = target !== form.baseUrl
-    const keyChanged = accessKey.trim() !== (original?.accessKey ?? '').trim()
-    if ((moved || keyChanged) && testedBaseUrl !== target && !await testConnection()) return
-    if (moved && form.inUse) {
-      // The app talks to it: switch to the new address, then drop the old one.
-      if (!await connectExternal(target, serverName, accessKey, setFormError)) return
-      await removeAppBackendServer(form.baseUrl).catch(() => undefined)
-      closeFormNow()
-      return
-    }
-    setPending(true)
-    setFormError(null)
-    try {
-      let next = await saveAppBackendServer(target, serverName)
-      if (moved) next = await removeAppBackendServer(form.baseUrl)
-      setStatus(next)
-      closeForm()
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setPending(false)
-    }
+    const edited = form
+    await runAction('save', async (commit) => {
+      const target = normalizeServerBaseUrl(baseUrl)
+      const moved = target !== edited.baseUrl
+      const keyChanged = accessKey.trim() !== (original?.accessKey ?? '').trim()
+      if ((moved || keyChanged) && testedBaseUrl !== target && !await testStep(baseUrl, accessKey)) return
+      if (moved && edited.inUse) {
+        // The app talks to it: switch to the new address, then drop the old one.
+        if (!await connectStep(target, serverName, accessKey, setFormError, commit)) return
+        await removeAppBackendServer(edited.baseUrl).catch(() => undefined)
+        closeFormNow()
+        return
+      }
+      setFormError(null)
+      try {
+        let next = await saveAppBackendServer(target, serverName)
+        if (moved) next = await removeAppBackendServer(edited.baseUrl)
+        commit(next)
+        closeForm()
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : String(err))
+      }
+    })
   }
 
   async function toggleEnabled(server: SavedAppServer, enabled: boolean) {
-    setListError(null)
-    try {
-      setStatus(await setAppBackendServerEnabled(normalizeServerBaseUrl(server.base_url), enabled))
-      setWatchStates(await getServerWatchStates())
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : String(err))
-    }
+    await runAction('enable', async (commit) => {
+      setListError(null)
+      try {
+        commit(await setAppBackendServerEnabled(normalizeServerBaseUrl(server.base_url), enabled))
+        setWatchStates(await getServerWatchStates())
+      } catch (err) {
+        setListError(err instanceof Error ? err.message : String(err))
+      }
+    })
   }
 
   async function removeServer(baseUrl: string) {
-    setPending(true)
-    setListError(null)
-    try {
-      const next = await removeAppBackendServer(baseUrl)
-      if (next.base_url) setApiBaseUrl(next.base_url)
-      await refreshBackendQueries()
-      setStatus(next)
-      setServerHealth((prev) => {
-        const { [baseUrl]: _removed, ...rest } = prev
-        return rest
-      })
-      if (form?.kind === 'edit' && form.baseUrl === normalizeServerBaseUrl(baseUrl)) closeFormNow()
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setPending(false)
-    }
+    await runAction('remove', async (commit) => {
+      setListError(null)
+      try {
+        const next = await removeAppBackendServer(baseUrl)
+        if (next.base_url) setApiBaseUrl(next.base_url)
+        await refreshBackendQueries()
+        commit(next)
+        setServerHealth((prev) => {
+          const { [baseUrl]: _removed, ...rest } = prev
+          return rest
+        })
+        if (form?.kind === 'edit' && form.baseUrl === normalizeServerBaseUrl(baseUrl)) closeFormNow()
+      } catch (err) {
+        setListError(err instanceof Error ? err.message : String(err))
+      }
+    })
   }
 
   async function runConnectionSwitch(
     action: () => Promise<void>,
   ): Promise<AppBackendStatus | null> {
-    setPending(true)
-    setListError(null)
-    try {
-      await action()
-      const next = await getAppBackendStatus()
-      if (next?.base_url) setApiBaseUrl(next.base_url)
-      await refreshBackendQueries()
-      setStatus(next)
-      return next
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : String(err))
-      return null
-    } finally {
-      setPending(false)
-    }
+    return (await runAction('stop', async (commit) => {
+      setListError(null)
+      try {
+        await action()
+        const next = await getAppBackendStatus()
+        if (next?.base_url) setApiBaseUrl(next.base_url)
+        await refreshBackendQueries()
+        commit(next)
+        return next
+      } catch (err) {
+        setListError(err instanceof Error ? err.message : String(err))
+        return null
+      }
+    })) ?? null
   }
 
   const servers = loaded ? status?.servers ?? DEFAULT_SERVERS : []
@@ -628,7 +679,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
                 note={note}
                 origin="added by address"
                 inUse={active}
-                onOpen={touch && !pending ? (active ? onOpenInUse : () => { void connectExternal(normalizedServerUrl, server.name ?? '', '', setListError) }) : undefined}
+                onOpen={touch && !pending ? (active ? onOpenInUse : () => { void switchToServer(normalizedServerUrl, server.name ?? '') }) : undefined}
                 onMore={touch ? () => setRowSheet({
                   title: label,
                   // No Open or Use here: a tap on the row already does it.
@@ -644,7 +695,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
                     variant="subtle"
                     size="sm"
                     aria-label={`Use ${label}`}
-                    onClick={() => { void connectExternal(normalizedServerUrl, server.name ?? '', '', setListError) }}
+                    onClick={() => { void switchToServer(normalizedServerUrl, server.name ?? '') }}
                     disabled={pending}
                   >
                     Use
@@ -678,7 +729,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
               Add a computer by address
             </Button>
             {canScanQr() && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
                 <ScanQrCode size={ICON_SIZE_INLINE} aria-hidden="true" />
                 Scan QR code
               </Button>
@@ -712,7 +763,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
           name: (details === 'builtin' ? builtinName : unlistedName) ?? '',
           save: async (name) => {
             const next = await renameComputerInUse(status, name)
-            if (next) setStatus(next)
+            if (next) landList(next, panelRev(serverPanel.current))
           },
         } : null}
         renameHint={detailsSaved ? undefined : detailsInUse ? NAME_NEEDS_UPDATE : RENAME_ON_ITSELF}
@@ -778,133 +829,10 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
   )
 }
 
-export function ServerRow({
-  health,
-  title,
-  subtitle,
-  mono = false,
-  note = null,
-  origin,
-  inUse,
-  onMore,
-  onOpen,
-  children,
-}: {
-  /** `null`: no status dot (an account computer has no address to ping). */
-  health: Health | null | undefined
-  title: string
-  subtitle?: string
-  /** Title is a URL. */
-  mono?: boolean
-  /** Background connection state, under the subtitle. */
-  note?: { text: string; tone: 'ok' | 'warn' | 'error' | 'muted' } | null
-  /** Where the row comes from ("added by address"), after its status line. */
-  origin?: string
-  /** The app talks to this computer now. */
-  inUse: boolean
-  /** Touch: open the row's action sheet, from a long press or its ⋯. */
-  onMore?: () => void
-  /** Touch: a tap on the row's name opens it (Use, or Sessions when in use). */
-  onOpen?: () => void
-  children: React.ReactNode
-}) {
-  // The click that ends a long press must not also open the row.
-  const heldRef = useRef(false)
-  const longPress = useLongPress(Boolean(onMore), () => {
-    heldRef.current = true
-    mediumHapticFeedback()
-    onMore?.()
-  })
-  return (
-    <div
-      data-server-row=""
-      {...(onMore ? longPress : {})}
-      className={cn(
-        'flex min-h-(--phone-control) flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 md:min-h-14',
-        ROW_PAD,
-        // The server's update (`ServerUpdateOnRow`) is part of this row: the
-        // list's hairline, this row's bottom edge, goes under the update.
-        'has-[+[data-server-update-on-row]]:border-b-0!',
-        // Touch: one line, the button beside the name; no iOS callout on a hold.
-        onMore && 'flex-row! items-center gap-3 [-webkit-touch-callout:none] select-none',
-      )}
-    >
-      <div
-        // The tap target is the row's full height: it takes over the row's
-        // own vertical padding (``ROW_PAD``).
-        className={cn('flex min-w-0 flex-1 items-center gap-3', onOpen && '-my-2.5 cursor-pointer self-stretch py-2.5 md:-my-3.5 md:py-3.5')}
-        {...(onOpen ? {
-          role: 'button',
-          tabIndex: 0,
-          'aria-label': `Open ${title}`,
-          'data-server-open': '',
-          onClick: () => {
-            if (heldRef.current) { heldRef.current = false; return }
-            onOpen()
-          },
-          onKeyDown: (event: React.KeyboardEvent) => {
-            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpen() }
-          },
-        } : {})}
-      >
-        {health === null ? null : <ServerStatusDot status={health} />}
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className={cn('truncate', TEXT.label, mono && 'font-mono')}>{title}</span>
-            {inUse ? <StatusChip status={STATUS.inUse} /> : null}
-          </span>
-          {subtitle ? (
-            <span className={cn('mt-0.5 block truncate', TEXT.hint, subtitle.includes('://') && 'font-mono')}>
-              {subtitle}{origin ? ` · ${origin}` : ''}
-            </span>
-          ) : null}
-          {note ? (
-            <span
-              className={cn(
-                'mt-0.5 block truncate',
-                TEXT.hint,
-                note.tone === 'ok' && 'text-(--accent-green-text)',
-                note.tone === 'warn' && 'text-(--accent-orange-text)',
-                note.tone === 'error' && 'text-(--color-error)',
-              )}
-            >
-              {note.text}
-              {origin ? <span className="text-(--color-text-muted)">{` · ${origin}`}</span> : null}
-            </span>
-          ) : null}
-        </span>
-      </div>
-      <div className={cn('flex shrink-0 flex-wrap items-center gap-1.5', onMore ? 'pl-0' : 'pl-5 sm:pl-0')}>
-        {children}
-        {onMore ? (
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`More actions for ${title}`} onClick={onMore} className="text-(--color-text-muted)">
-            <MoreHorizontal size={16} aria-hidden="true" />
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
 function hostnameOf(baseUrl: string): string {
   try {
     return new URL(baseUrl).hostname
   } catch {
     return ''
   }
-}
-
-function ServerStatusDot({ status }: { status: Health | undefined }) {
-  const className = status === 'online'
-    ? 'bg-(--accent-green-text)'
-    : status === 'offline'
-      ? 'bg-(--color-error)'
-      : 'oa-breathe bg-(--color-text-muted)'
-  const label = status === 'online' ? 'Online' : status === 'offline' ? "Can't reach" : 'Checking'
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className={`size-2 shrink-0 rounded-full ${className}`} aria-label={label} />} />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
 }

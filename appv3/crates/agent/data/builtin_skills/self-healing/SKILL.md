@@ -2,7 +2,7 @@
 name: self-healing
 description: >-
   Change the agent's own OpenAgentd setup on request — model or thinking
-  level, tools, member (delegate) agents, MCP servers, skills (install from a
+  level, tools, the default agent's prompt, MCP servers, skills (install from a
   URL or write one), slash commands, workspace groups, plugins, and
   image/video generation. Use for requests like "switch your model to X",
   "install this skill", "add the GitHub MCP", "make a /review command",
@@ -19,11 +19,11 @@ one holds the file formats, recipes, and when changes take effect.
 
 | Topic | Read | Covers |
 |-------|------|--------|
-| Agents | `{SKILL_DIR}/references/agents.md` | `code.md` and member agents: model, thinking level, tools, system prompt |
+| Agents | `{SKILL_DIR}/references/agents.md` | `code.md`, the one agent file: model, thinking level, tools, system prompt |
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
 | Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |
-| Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may message each other; join or leave a group |
+| Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
 | Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools), `agentd plugin add/check/disable`, single-file provider and hook plugins |
 | Plugin API types | `{SKILL_DIR}/references/openagentd.d.ts` | full `openagentd` module typings — read when writing a plugin |
 | Image / video | `{SKILL_DIR}/references/media.md` | `multimodal.yaml` for `generate_image` / `generate_video` |
@@ -46,7 +46,7 @@ References use these placeholders; substitute the real paths:
 
 ## Rules for every topic
 
-- Change configuration files, or use the `mcp` and `workspace` tools where a
+- Change configuration files, or use the `mcp` and `team` tools where a
   reference says so — no OpenAgentd code changes.
 - Never restart OpenAgentd from `shell`; it ends the current turn. When a
   change needs a restart, tell the user.

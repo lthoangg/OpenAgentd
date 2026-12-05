@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils'
 import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { DEVICE_PRESETS, type DevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
+import { DEVICE_PRESETS, type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { PreviewAddress } from './PreviewAddress'
 import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, feedbackMatchesTarget, restoreComments } from './preview-comments'
 import { PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
@@ -56,7 +56,8 @@ const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 export interface BrowserTabViewProps {
   workspace: string
   tabId: string
-  target: { kind: 'url'; url: string }
+  /** The site, at the device size (and way up) the agent asked for, if any. */
+  target: { kind: 'url'; url: string } & Pick<PreviewTarget, 'device' | 'orientation'>
   /** Grows when the tab is asked to show ``target`` again. */
   navKey: number
   /** Hands the comments to the composer as a design feedback chip. */
@@ -72,9 +73,29 @@ export interface BrowserTabViewProps {
 /**
  * Where `stage` is in the window, or null when the page cannot show there:
  * the stage has no size, or something of the app is drawn over it.
+ *
+ * `handles` are the resize handles drawn over the stage's edges (the dock's
+ * edge, a bar between panes). The page is a window above the app, so where
+ * it covered one the handle could not be grabbed: the area stops short of them.
  */
-export function stageFrame(stage: HTMLElement, viewport: { width: number; height: number }, elementAt: (x: number, y: number) => Element | null): ViewFrame | null {
-  const rect = stage.getBoundingClientRect()
+export function stageFrame(
+  stage: HTMLElement,
+  viewport: { width: number; height: number },
+  elementAt: (x: number, y: number) => Element | null,
+  handles: readonly DOMRectReadOnly[] = [],
+): ViewFrame | null {
+  const box = stage.getBoundingClientRect()
+  let { left, top, right, bottom } = box
+  for (const h of handles) {
+    if (h.left >= right || h.right <= left || h.top >= bottom || h.bottom <= top) continue
+    // A bar standing upright trims the side it is nearer; a lying one, the top or bottom.
+    if (h.height >= h.width) {
+      if (h.left + h.right < left + right) left = Math.max(left, h.right)
+      else right = Math.min(right, h.left)
+    } else if (h.top + h.bottom < top + bottom) top = Math.max(top, h.bottom)
+    else bottom = Math.min(bottom, h.top)
+  }
+  const rect = { left, top, width: right - left, height: bottom - top }
   if (rect.width < 1 || rect.height < 1 || viewport.width < 1 || viewport.height < 1) return null
   for (const fx of PROBES) {
     for (const fy of PROBES) {
@@ -116,6 +137,13 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
   const [consoleOpen, setConsoleOpen] = useState(false)
   const [deviceId, setDeviceId] = useState<DevicePreset['id']>('responsive')
   const [rotated, setRotated] = useState(false)
+  // The agent asked for this page at a screen size: show it at that size, that way up.
+  useEffect(() => {
+    const asked = agentDevicePreset(target.device)
+    if (!asked) return
+    setDeviceId(asked.id)
+    setRotated(agentRotated(target.device, target.orientation))
+  }, [target.device, target.orientation, navKey])
   const [mode, setMode] = useState<InspectMode>('browse')
   const [comments, setComments] = useState<PreviewComment[]>([])
   const [draft, setDraft] = useState<ElementDescriptor | null>(null)
@@ -146,7 +174,8 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
     const zoom = sizedRef.current
     const area = zoom === null ? stageRef.current : frameBoxRef.current
     if (!area || !activeRef.current) return null
-    const frame = stageFrame(area, { width: window.innerWidth, height: window.innerHeight }, (x, y) => document.elementFromPoint(x, y))
+    const handles = Array.from(document.querySelectorAll('[data-resize-handle]'), (el) => el.getBoundingClientRect())
+    const frame = stageFrame(area, { width: window.innerWidth, height: window.innerHeight }, (x, y) => document.elementFromPoint(x, y), handles)
     // A device size larger than the tab is drawn smaller, at its own width.
     return frame && zoom !== null && zoom < 1 ? { ...frame, zoom: Math.round(zoom * 1000) / 1000 } : frame
   }, [])
@@ -180,6 +209,17 @@ function SiteTab({ workspace, tabId, target, navKey, onSendComments, onOpenTarge
     usePreviewKeepAliveStore.getState().showTab(shownToken, listenerKey, previewId)
   }, [shownToken, listenerKey, previewId])
   useEffect(() => () => usePreviewKeepAliveStore.getState().hideTab(shownToken), [shownToken])
+  // The agent opened this site at a screen size since the tab opened (the
+  // server's list says so, before its call ends): follow it.
+  const agentTarget = usePreviewKeepAliveStore((s) => Object.values(s.agent).find((e) => (previewId !== undefined && e.previewId === previewId) || e.key === listenerKey)?.target)
+  const agentDevice = agentTarget?.device
+  const agentOrientation = agentTarget?.orientation
+  useEffect(() => {
+    const asked = agentDevicePreset(agentDevice)
+    if (!asked) return
+    setDeviceId(asked.id)
+    setRotated(agentRotated(agentDevice, agentOrientation))
+  }, [agentDevice, agentOrientation])
 
   // ── Comments ─────────────────────────────────────────────────────────────
   const designDisabled = !state.ready

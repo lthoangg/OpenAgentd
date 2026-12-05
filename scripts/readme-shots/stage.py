@@ -105,7 +105,7 @@ def stage_all() -> dict[str, str]:
     )
     sessions["audit"] = chat(
         LINKLY,
-        "Delegate this to the explorer subagent: audit how slugs are generated and validated in src/slug.ts and "
+        "Hand this to the explorer agent: audit how slugs are generated and validated in src/slug.ts and "
         "src/server.ts. Can collisions, modulo bias, or ambiguous characters slip through? Wait for its report "
         "without messaging it again, then summarise the findings for me with file:line references. Don't change "
         "any code.",
@@ -122,7 +122,7 @@ def stage_all() -> dict[str, str]:
     reports = [m for m in messages if m["role"] == "user" and (m.get("extra") or {}).get("from_agent")]
     if len(reports) != 1:
         sys.exit(
-            f"audit session got {len(reports)} subagent reports instead of 1 (the lead kept messaging it). "
+            f"audit session got {len(reports)} agent reports instead of 1 (the lead kept messaging it). "
             "Start over: scripts/readme-shots/run.sh up && scripts/readme-shots/run.sh stage"
         )
 

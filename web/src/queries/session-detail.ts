@@ -29,7 +29,8 @@ interface CachedSessionPages {
 
 /**
  * The folder of `sessionId` as the loaded session list knows it: a row's own,
- * or for a subagent under a row its own or else its lead's.
+ * or for a delegated child under a row its own (it may run in another
+ * workspace than its sender) else its sender's.
  */
 export function cachedSessionWorkspace(queryClient: QueryClient, sessionId: string): string | null {
   const cached = queryClient.getQueryData<CachedSessionPages>(queryKeys.session.sessions.infinite())
@@ -37,7 +38,7 @@ export function cachedSessionWorkspace(queryClient: QueryClient, sessionId: stri
     for (const session of page.data) {
       if (session.id === sessionId) return session.workspace ?? null
       const sub = session.subagents?.find((candidate) => candidate.id === sessionId)
-      if (sub) return sub.workspace ?? session.workspace ?? null
+      if (sub) return sub.workspace || session.workspace || null
     }
   }
   return null

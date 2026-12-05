@@ -455,6 +455,7 @@ async fn queued_messages_promote_to_tail() {
     save_message(&pool, &s.id, NewMessage::user("first")).await.unwrap();
     let q = save_queued_user_message(&pool, &s.id, "later", None).await.unwrap();
     assert_eq!(q.kind, "queued");
+    assert!(q.extra_json().is_none_or(|e| e.get("queue_status").is_none()), "the status lives in `kind` alone");
     assert!(llm_window_rows(&pool, &s.id, true).await.unwrap().iter().all(|r| r.kind != "queued"));
     save_message(&pool, &s.id, NewMessage::assistant(Some("reply".into()))).await.unwrap();
     let released = release_queued_user_messages(&pool, &s.id, Some("snap1")).await.unwrap();
@@ -466,16 +467,15 @@ async fn queued_messages_promote_to_tail() {
 
 /// A message held until the turn ends is skipped by a running turn's read,
 /// released with everything else at turn end, and appended at the tail (no
-/// earlier row moves). The hold flag is gone once it is in history.
+/// earlier row moves). It is a chat row once it is in history.
 #[tokio::test]
 async fn held_messages_wait_for_the_turn_to_end() {
     let (_d, pool) = fresh().await;
     let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
     save_message(&pool, &s.id, NewMessage::user("first")).await.unwrap();
     async fn held(pool: &appv3_db::DbPool, sid: &str, text: &str) {
-        let mut extra = serde_json::Map::new();
-        extra.insert(HOLD_UNTIL_TURN_END.into(), serde_json::json!(true));
-        save_queued_user_message(pool, sid, text, Some(extra)).await.unwrap();
+        let row = save_held_user_message(pool, sid, text, None).await.unwrap();
+        assert_eq!(row.kind, "queued_held");
     }
     held(&pool, &s.id, "held one").await;
     assert!(has_queued_user_messages(&pool, &s.id).await.unwrap());
@@ -490,7 +490,7 @@ async fn held_messages_wait_for_the_turn_to_end() {
     held(&pool, &s.id, "held two").await;
     let released = release_queued_user_messages(&pool, &s.id, None).await.unwrap();
     assert_eq!(released.iter().map(|r| r.content.clone().unwrap()).collect::<Vec<_>>(), ["held one", "held two"]);
-    assert!(released.iter().all(|r| r.extra_json().is_none_or(|e| e.get(HOLD_UNTIL_TURN_END).is_none())));
+    assert!(released.iter().all(|r| r.kind == "chat"), "a held message is a chat row once it is in history");
     let after: Vec<_> = llm_window_rows(&pool, &s.id, true).await.unwrap().into_iter().map(|r| (r.id, r.seq, r.content)).collect();
     assert_eq!(&after[..before.len()], &before[..], "an earlier row moved");
     assert_eq!(after.len(), before.len() + 2);

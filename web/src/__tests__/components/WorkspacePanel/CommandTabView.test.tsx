@@ -1,6 +1,7 @@
 /**
- * A command tab: the command's output as it comes in, its state, and Stop,
- * after which the tab shows how it ended.
+ * A command tab: read like a shell — the command on a `$ ` line, then its
+ * output as it comes in — with its state and Stop, after which the tab shows
+ * how it ended.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -12,15 +13,17 @@ import { CommandTabView, commandEndView } from '@/components/WorkspacePanel/Comm
 const realFetch = globalThis.fetch
 let requests: string[] = []
 let stopped = false
+let description = 'Dev server'
 
 const running = (text: string, next: number): CommandOutputResponse => ({
-  number: 2, command: 'make dev', description: 'Dev server', started_at: Math.floor(Date.now() / 1000) - 5, waited: false, running: true, outcome: null,
+  number: 2, command: 'make dev', description, started_at: Math.floor(Date.now() / 1000) - 5, waited: false, running: true, outcome: null,
   output: { text, from: 0, next, size: next, earlier_hidden: false, reset: false },
 })
 
 beforeEach(() => {
   requests = []
   stopped = false
+  description = 'Dev server'
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     requests.push(`${init?.method ?? 'GET'} ${url.replace(/^.*\/api/, '')}`)
@@ -45,14 +48,35 @@ function renderTab() {
   return render(<QueryClientProvider client={client}><CommandTabView sessionId="s1" number={2} title="Dev server" workspace="/w" active /></QueryClientProvider>)
 }
 
+const outputText = () => document.querySelector('[data-command-text]')?.textContent
+const toolbarText = () => document.querySelector('[data-command-tab] > div')?.textContent
+
 describe('CommandTabView', () => {
   it('shows a running command by its name, with its output and Stop', async () => {
     renderTab()
-    await waitFor(() => expect(document.querySelector('[data-command-output]')?.textContent).toBe('listening :5173\n'))
+    await waitFor(() => expect(outputText()).toBe('listening :5173\n'))
     expect(screen.getByText('Dev server')).toBeTruthy()
     expect(screen.getByText('Running')).toBeTruthy()
     expect(document.querySelector('[data-command-tab]')?.textContent).toMatch(/Command 2 · \d\d:\d\d/)
     expect(requests[0]).toBe('GET /agent/sessions/s1/commands/2/output')
+  })
+
+  it('prints the command above its output, as a shell does, and not in the toolbar', async () => {
+    renderTab()
+    await waitFor(() => expect(outputText()).toBe('listening :5173\n'))
+    expect(document.querySelector('[data-command-line]')?.textContent).toBe('$ make dev')
+    expect(document.querySelector('[data-command-output]')?.textContent).toBe('$ make devlistening :5173\n')
+    expect(toolbarText()).not.toContain('make dev')
+  })
+
+  it('names nothing in the toolbar for a command the agent gave no description', async () => {
+    description = ''
+    renderTab()
+    await waitFor(() => expect(outputText()).toBe('listening :5173\n'))
+    expect(screen.queryByText('Dev server')).toBeNull()
+    // The toolbar opens on the command's number, with no name before it.
+    expect(toolbarText()).toMatch(/^Command 2 · \d\d:\d\d/)
+    expect(document.querySelector('[data-command-line]')?.textContent).toBe('$ make dev')
   })
 
   it('stops the command and then shows how it ended, with the rest of its output', async () => {
@@ -62,7 +86,7 @@ describe('CommandTabView', () => {
     await waitFor(() => expect(screen.getByText('stopped')).toBeTruthy())
     expect(requests).toContain('POST /agent/sessions/s1/commands/2/stop')
     expect(requests).toContain('GET /agent/sessions/s1/commands/2/output?from=12')
-    expect(document.querySelector('[data-command-output]')?.textContent).toBe('listening :5173\nbye\n')
+    expect(outputText()).toBe('listening :5173\nbye\n')
     expect(screen.queryByRole('button', { name: 'Stop command 2' })).toBeNull()
     expect(document.querySelector('[data-command-tab]')?.textContent).toContain('ran 9s')
   })

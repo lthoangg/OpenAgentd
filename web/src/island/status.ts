@@ -49,6 +49,8 @@ export interface IslandStatus {
   unread: IslandSession[]
   /** Servers that dropped off; absent from older shells. */
   unreachable?: UnreachableServer[]
+  /** Finished sessions past the ones in `unread` ("+N more"); absent from older shells. */
+  moreUnread?: number
 }
 
 export interface NotchGeometry {

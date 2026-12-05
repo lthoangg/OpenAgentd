@@ -389,6 +389,30 @@ pub async fn bump_history_revision<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &
     Ok(())
 }
 
+/// Move `chat_sessions.announced_workspace` from `from` to `to` and save
+/// `note` with it, in one transaction: the column never says the agent was
+/// told something its history does not hold. `false`, with nothing
+/// written, when the column no longer holds `from` (another caller moved
+/// it first). Only `agent::workspace_note::transition` calls this.
+pub async fn move_announced_workspace(pool: &DbPool, session_id: &str, from: Option<&str>, to: &str, note: Option<crate::NewMessage>) -> Result<bool> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let moved = sqlx::query("UPDATE chat_sessions SET announced_workspace = ? WHERE id = ? AND announced_workspace IS ?")
+        .bind(to)
+        .bind(db_id(session_id))
+        .bind(from)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+        == 1;
+    if moved {
+        if let Some(note) = note {
+            crate::save_message_id(&mut tx, session_id, note).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(moved)
+}
+
 /// Session plus all descendants (recursive), in the on-disk id form.
 pub async fn session_descendants(pool: &DbPool, id: &str) -> Result<Vec<(String, String)>> {
     Ok(sqlx::query_as::<_, (String, String)>(

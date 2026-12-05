@@ -8,9 +8,14 @@ import { buildWidgetSnapshot, pushWidgetSnapshot, type WidgetSnapshot } from '@/
 /** Coalesces the burst of list patches one turn produces. */
 export const WIDGET_PUSH_DEBOUNCE_MS = 1000
 
+/** To the minute: the widgets show ages no finer, so a newer message within it changes nothing they draw. */
+function toMinute(at: string | null): string | null {
+  return at ? at.slice(0, 16) : at
+}
+
 function contentKey(snapshot: WidgetSnapshot): string {
   const { updatedAt: _updatedAt, ...content } = snapshot
-  return JSON.stringify(content)
+  return JSON.stringify(content, (key, value: unknown) => (key === 'lastMessageAt' && typeof value === 'string' ? toMinute(value) : value))
 }
 
 /**

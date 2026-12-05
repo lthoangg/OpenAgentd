@@ -45,6 +45,8 @@ export interface ViewFrame {
   height: number
   /** Scale of the page inside the view; 1 when absent. */
   zoom?: number
+  /** Lay the page out there without showing it (the agent's page while no tab shows it). */
+  hidden?: boolean
 }
 
 export type BrowserViewEvent =

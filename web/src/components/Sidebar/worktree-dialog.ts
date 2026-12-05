@@ -1,31 +1,6 @@
 import type { WorktreeInfo } from '@/api/types'
 import { renameWorktree } from '@/api/client'
 
-export interface OpenWorktreeDialogState {
-  target: string
-  name: string
-  branch: string
-  removing: string | null
-  error: string | null
-}
-
-export function buildOpenWorktreeDialogState(path: string): OpenWorktreeDialogState {
-  return {
-    target: path,
-    name: '',
-    branch: '',
-    removing: null,
-    error: null,
-  }
-}
-
-export function beginWorktreeTitleEdit(item: WorktreeInfo): { target: WorktreeInfo; title: string } {
-  return {
-    target: item,
-    title: item.name,
-  }
-}
-
 export function prepareWorktreeRename(
   target: WorktreeInfo | null,
   title: string,

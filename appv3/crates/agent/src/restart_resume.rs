@@ -6,23 +6,25 @@
 //! SIGKILL cut off, so the rows left at the next start are the turns that
 //! were running. [`resume_after_restart`] then:
 //!
-//! - continues each lead session's turn once: cut-off tool calls get a
+//! - continues each session's turn once, a delegated session's too (its
+//!   link then answers its sender as after any turn): cut-off tool calls get a
 //!   result saying a restart stopped them, and a note (`extra.restart_resume`)
 //!   tells the agent and the transcript what happened. A turn that a restart
 //!   already continued is not continued again, so a turn that brings the
 //!   server down cannot restart it forever;
-//! - tells each lead whose member (subagent) was cut off, so the lead is
-//!   not left waiting for a report that never comes (members are tracked in
-//!   memory only, so they are not restarted themselves). Each such member is
-//!   listed again as stopped, so a message from its lead resumes it with
-//!   its transcript (see [`crate::subagents::rehydrate_member`]);
 //! - keeps active goals running (see [`crate::goal::continue_after_restart`]).
 //!
 //! A turn the user stopped clears its row like any other ending, so it is
-//! never continued. A row whose session already ends on a finished answer is
-//! only cleared: that turn was over, and its mark was left behind.
+//! never continued. A row that says its turn ended (`Ended{outcome}`: the
+//! server went down between the turn's end and the clearing of its mark) is
+//! only cleared: the row, not the transcript, says the turn was over.
 
-use crate::session::TurnOptions;
+mod state;
+
+pub use state::{transition, InflightEvent, InflightState};
+
+use crate::delegation::state::TurnOutcome;
+use crate::session::TurnOrigin;
 use appv3_db::{self as db, DbPool, NewMessage};
 use serde_json::{json, Map};
 use std::time::Duration;
@@ -58,8 +60,6 @@ pub struct Report {
     /// Lead sessions whose turn stays stopped (continued once already, or
     /// no agent could run it).
     pub not_continued: Vec<String>,
-    /// Members whose lead was told they were stopped.
-    pub members_reported: Vec<String>,
 }
 
 enum Outcome {
@@ -67,33 +67,29 @@ enum Outcome {
     NotContinued,
     /// Parked on a question: not running, and its answer resumes it.
     Parked,
-    /// The turn had already answered; only its mark was left behind.
-    Answered,
+    /// The turn had already ended; only its mark was left behind.
+    Ended,
 }
 
 /// What to do with a lead turn a restart left marked, decided from what is
 /// stored before any agent is started. Checked in this order: an open
-/// question parks it (its answer resumes the turn); a transcript that ends on
-/// a finished answer means the turn was over (a legacy build could leave its
-/// mark behind); a turn already continued [`MAX_RESUMES`] times is not
-/// continued again; anything else is continued.
+/// question parks it (its answer resumes the turn); a mark that says the turn
+/// ended means it was over; a turn already continued [`MAX_RESUMES`] times is
+/// not continued again; anything else is continued.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Resume {
     Park,
-    AlreadyAnswered,
+    AlreadyEnded(TurnOutcome),
     LimitReached,
     Continue,
 }
 
-fn resume_decision(pending_question: bool, ends_with_answer: bool, resumes: i64) -> Resume {
-    if pending_question {
-        Resume::Park
-    } else if ends_with_answer {
-        Resume::AlreadyAnswered
-    } else if resumes >= MAX_RESUMES {
-        Resume::LimitReached
-    } else {
-        Resume::Continue
+fn resume_decision(pending_question: bool, mark: InflightState) -> Resume {
+    match (pending_question, mark) {
+        (true, _) => Resume::Park,
+        (false, InflightState::Ended { outcome }) => Resume::AlreadyEnded(outcome),
+        (false, InflightState::Running { resumes }) if resumes >= MAX_RESUMES => Resume::LimitReached,
+        (false, InflightState::Running { .. } | InflightState::Absent) => Resume::Continue,
     }
 }
 
@@ -108,7 +104,6 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
         }
     };
     let mut report = Report::default();
-    let mut members = vec![];
     let mut spaced = false;
     for row in rows {
         let sid = db::codec::api_uuid(&row.session_id);
@@ -123,88 +118,37 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
                 continue;
             }
         };
-        if let Some(lead) = session.parent_session_id.clone() {
-            members.push((sid, db::codec::api_uuid(&lead), session.agent_name.clone()));
-            continue;
-        }
         if spaced {
             tokio::time::sleep(RESUME_SPACING).await;
         }
         spaced = true;
-        match resume_lead(pool, &sid, &session, row.restart_resumes).await {
+        match resume_lead(pool, &sid, &session, InflightState::of(Some(&row))).await {
             Outcome::Continued => report.continued.push(sid),
             Outcome::NotContinued => report.not_continued.push(sid),
-            Outcome::Parked | Outcome::Answered => {}
-        }
-    }
-    // After the leads: a report to a lead that is running again joins its turn.
-    for (sid, lead, handle) in members {
-        clear(pool, &sid).await;
-        if let Err(e) = crate::history::heal_orphaned_tool_calls_with(pool, &sid, RESTART_TOOL_RESULT).await {
-            tracing::warn!("restart_resume_heal_failed session_id={} error={}", sid, e);
-        }
-        let handle = handle.filter(|h| !h.is_empty()).unwrap_or_else(|| format!("subagent-{}", crate::util::head_chars(&sid, 8)));
-        let resumable = match crate::manager::try_provider_factory() {
-            Some(factory) => match crate::subagents::rehydrate_member(&lead, &handle, pool, &factory, true).await {
-                Ok(_) => true,
-                Err(e) => {
-                    tracing::warn!("restart_member_rehydrate_failed lead={} handle={} error={}", lead, handle, e);
-                    false
-                }
-            },
-            None => false,
-        };
-        let notice = if resumable { member_notice(&handle) } else { member_lost_notice(&handle) };
-        match crate::subagents::report::deliver_message_to_lead(&lead, &handle, &notice, pool).await {
-            Ok(()) => {
-                tracing::info!("restart_member_reported lead={} handle={} session_id={}", lead, handle, sid);
-                report.members_reported.push(sid);
-            }
-            Err(e) => tracing::warn!("restart_member_report_failed lead={} handle={} error={}", lead, handle, e),
+            Outcome::Parked | Outcome::Ended => {}
         }
     }
     crate::goal::continue_after_restart(pool, &report.continued, &report.not_continued).await;
-    if !report.continued.is_empty() || !report.not_continued.is_empty() || !report.members_reported.is_empty() {
-        tracing::info!("restart_resume_done continued={} not_continued={} members_reported={}", report.continued.len(), report.not_continued.len(), report.members_reported.len());
+    if !report.continued.is_empty() || !report.not_continued.is_empty() {
+        tracing::info!("restart_resume_done continued={} not_continued={}", report.continued.len(), report.not_continued.len());
     }
     report
 }
 
-/// The report a lead gets for a member a restart stopped: messaging it
-/// resumes it.
-pub fn member_notice(handle: &str) -> String {
-    format!(
-        "{handle} was stopped by a server restart before it finished its task. Its work so far is kept. \
-To continue, send it a message: team(target='{handle}', task='continue')."
-    )
-}
-
-/// The report for a stopped member that cannot be resumed (its profile is
-/// gone, say).
-pub fn member_lost_notice(handle: &str) -> String {
-    format!(
-        "{handle} was stopped by a server restart before it finished its task, and it cannot be resumed. Its session and work so far are kept. \
-To finish its task, delegate it again (a new member starts)."
-    )
-}
-
-async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, resumes: i64) -> Outcome {
+async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, mark: InflightState) -> Outcome {
     if let Err(e) = crate::history::heal_orphaned_tool_calls_with(pool, sid, RESTART_TOOL_RESULT).await {
         tracing::warn!("restart_resume_heal_failed session_id={} error={}", sid, e);
     }
     let pending_question = db::get_pending_question(pool, sid).await.ok().flatten().is_some();
-    // A turn that ends on a finished answer was over: an older build could
-    // leave its mark behind, and running it again repeats finished work.
-    let ends_with_answer = !pending_question && db::transcript_ends_with_answer(pool, sid).await.unwrap_or(false);
-    match resume_decision(pending_question, ends_with_answer, resumes) {
+    match resume_decision(pending_question, mark) {
         Resume::Park => {
             clear(pool, sid).await;
             return Outcome::Parked;
         }
-        Resume::AlreadyAnswered => {
+        Resume::AlreadyEnded(outcome) => {
             clear(pool, sid).await;
-            tracing::info!("restart_resume_skipped session_id={} reason=turn_finished", sid);
-            return Outcome::Answered;
+            tracing::info!("restart_resume_skipped session_id={} reason=turn_finished outcome={:?}", sid, outcome);
+            return Outcome::Ended;
         }
         Resume::LimitReached => {
             clear(pool, sid).await;
@@ -228,7 +172,7 @@ async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, resumes: i
             return Outcome::NotContinued;
         }
     };
-    if let Err(e) = db::count_restart_resume(pool, sid).await {
+    if let Err(e) = transition(pool, sid, InflightEvent::Resume).await {
         tracing::warn!("restart_resume_count_failed session_id={} error={}", sid, e);
     }
     let mut extra = Map::new();
@@ -249,8 +193,8 @@ async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, resumes: i
             tracing::warn!("restart_resume_attach_failed session_id={} error={}", sid, e);
         }
     }
-    let opts = TurnOptions { restart_resume: true, unattended: row.scheduled_task_name.is_some(), ..Default::default() };
-    if agent.activate_queued_with(sid, opts).await {
+    let origin = TurnOrigin::RestartResume { unattended: row.scheduled_task_name.is_some() };
+    if agent.activate_queued_with(sid, origin).await {
         tracing::info!("restart_resume_continued session_id={}", sid);
         Outcome::Continued
     } else {
@@ -268,7 +212,7 @@ async fn save_note(pool: &DbPool, sid: &str, text: &str, continued: bool) {
 }
 
 async fn clear(pool: &DbPool, sid: &str) {
-    if let Err(e) = db::clear_turn_in_flight(pool, sid).await {
+    if let Err(e) = transition(pool, sid, InflightEvent::Clear).await {
         tracing::warn!("turn_in_flight_clear_failed session_id={} error={}", sid, e);
     }
 }
@@ -280,15 +224,17 @@ mod tests {
     #[test]
     fn a_marked_turn_is_parked_skipped_or_continued_in_order() {
         use Resume::*;
+        let running = |resumes| InflightState::Running { resumes };
+        let ended = InflightState::Ended { outcome: TurnOutcome::Completed };
         // An open question wins: its answer resumes the turn, whatever else holds.
-        assert_eq!(resume_decision(true, true, MAX_RESUMES), Park);
-        assert_eq!(resume_decision(true, false, 0), Park);
-        // A finished answer means the turn was over, even past the limit.
-        assert_eq!(resume_decision(false, true, 0), AlreadyAnswered);
-        assert_eq!(resume_decision(false, true, MAX_RESUMES), AlreadyAnswered);
-        assert_eq!(resume_decision(false, false, MAX_RESUMES), LimitReached);
-        assert_eq!(resume_decision(false, false, MAX_RESUMES + 3), LimitReached);
-        assert_eq!(resume_decision(false, false, 0), Continue);
+        assert_eq!(resume_decision(true, ended), Park);
+        assert_eq!(resume_decision(true, running(0)), Park);
+        // A mark that says the turn ended means it was over, even past the limit.
+        assert_eq!(resume_decision(false, ended), AlreadyEnded(TurnOutcome::Completed));
+        assert_eq!(resume_decision(false, InflightState::Ended { outcome: TurnOutcome::Failed }), AlreadyEnded(TurnOutcome::Failed));
+        assert_eq!(resume_decision(false, running(MAX_RESUMES)), LimitReached);
+        assert_eq!(resume_decision(false, running(MAX_RESUMES + 3)), LimitReached);
+        assert_eq!(resume_decision(false, running(0)), Continue);
         assert_eq!(MAX_RESUMES, 1, "a restart continues the same turn once");
     }
 }

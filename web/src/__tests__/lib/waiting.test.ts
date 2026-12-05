@@ -1,6 +1,6 @@
 /**
- * What a session still waits for, in words: sessions (subagents and other
- * workspaces), background commands it waits for, and commands that only
+ * What a session still waits for, in words: sessions it handed work to (any
+ * workspace), background commands it waits for, and commands that only
  * keep running.
  */
 import { describe, expect, it } from 'bun:test'
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'bun:test'
 import type { WaitingItem } from '@/api/types'
 import { countWaiting, waitingText } from '@/lib/waiting'
 
-const session = (state: WaitingItem['state'] = 'working'): WaitingItem => ({ kind: 'subagent', session_id: `s-${state}`, title: null, label: 'worker#1', workspace: '', state })
+const session = (state: WaitingItem['state'] = 'working'): WaitingItem => ({ kind: 'session', session_id: `s-${state}`, title: null, label: 'worker#1', workspace: '/repo', state })
 const command = (number: number, waited: boolean): WaitingItem => ({ kind: 'command', session_id: 'lead', number, title: null, label: 'make verify', workspace: '', state: 'working', waited, started_at: 0 })
 
 describe('countWaiting', () => {

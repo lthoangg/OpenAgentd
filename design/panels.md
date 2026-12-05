@@ -48,8 +48,8 @@ primitives in `components/ui/`:
   connect?" (not stdio / HTTP / SSE). Settings search and the palette still
   find each page by its earlier word.
   Words that only exist inside this codebase never reach the UI: say
-  "this computer" not "builtin", "main agent / subagent" not
-  "lead / member", "summarize" not "compact", `exit 0` not `[Succeeded]`.
+  "this computer" not "builtin", "default agent / agent profile / parent
+  agent" not "lead / member / subagent", "summarize" not "compact", `exit 0` not `[Succeeded]`.
   A model on its own shows as `provider:model` in mono
   (`anthropic:claude-sonnet-4-6`); when space runs out the `provider:` part
   gives way first (it ellipsizes), and the full ID is in the tooltip. In a
@@ -95,7 +95,7 @@ primitives in `components/ui/`:
   Uncommitted and History inside), Side questions, Find file, Session,
   Computer and This computer (not server; a browser page says "This
   server" of the one it was loaded from), Models, Connectors, Blocked files,
-  Main agent / Subagent, Run now, Usage (the spend and trace overlay), Usage
+  Default agent / agent profile, Run now, Usage (the spend and trace overlay), Usage
   limits (a provider's quota), Detail: Simple / Full, Summarize, Comment (on
   a Preview page), Needs you / Running / Done / Failed / Can't reach
   (session states). Sending while the agent works is Steer, Queue until

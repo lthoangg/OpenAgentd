@@ -1,15 +1,15 @@
 /**
  * WaitingForLine — at the live end of a session's transcript while it has
- * work coming back to it: subagents still running, sessions in other
- * workspaces that owe it a reply, and background commands it waits for. It
+ * work coming back to it: agents it handed work to (in this workspace or
+ * another) that owe it a reply, and background commands it waits for. It
  * shows while the turn runs and stays after it closes, so the reader sees
  * what is still out: "Waiting for 3 sessions and 1 command", with a list
  * that opens each session and stops each command: a popover on desktop, a
  * sheet on a phone.
  *
  * Only sessions running or stopped on the person count (``activeWaiting``).
- * A subagent is a session you can open too, so both kinds count as
- * sessions, and the list says which is which. A command the session does
+ * A delegated agent is a session you can open too: a session row shows its
+ * handle (``code#1``) and opens in the workspace it runs in. A command the session does
  * not wait for (a server) is listed so it can be stopped, but the line
  * never says it waits for one: with only servers left it reads "1 command
  * running". Nothing renders when nothing runs.
@@ -19,7 +19,7 @@ import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
 import type { WaitingItem } from '@/api/types'
-import { useElapsedClock } from '@/components/ToolCall/SubagentRow'
+import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -119,7 +119,7 @@ function WaitingRows({ items, onOpen, onOpenCommand, onStop, stopping }: { items
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-medium text-(--color-text)">{item.title || 'Untitled session'}</span>
-                <span className="block truncate text-meta text-(--color-text-muted)">{item.kind === 'subagent' ? `Subagent · ${item.label}` : item.label}</span>
+                <span className="block truncate text-meta text-(--color-text-muted)">{item.label}</span>
               </span>
               <Chip tone={status.tone} spinner={status.spinner} dot={item.state === 'needs_input'}>{status.label}</Chip>
             </button>
@@ -165,7 +165,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
         </button>
         <BottomSheet open={open} onClose={() => setOpen(false)} label={listLabel}>
           <div data-waiting-sheet="" className="flex flex-col gap-2 px-2 pb-4">
-            {awaiting && <p className="px-2 text-xs text-(--color-text-muted)">The main agent goes on when these report back.</p>}
+            {awaiting && <p className="px-2 text-xs text-(--color-text-muted)">This session goes on when these report back.</p>}
             {rows}
           </div>
         </BottomSheet>

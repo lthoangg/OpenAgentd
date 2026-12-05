@@ -18,7 +18,7 @@ afterEach(() => {
 
 describe('useUpdateAgentMutation', () => {
   it('shows the saved file at once instead of waiting for the refetch', async () => {
-    const saved = { name: 'helper', path: '/cfg/agents/helper.md', content: '---\nname: helper\n---\nnew' }
+    const saved = { name: 'code', path: '/cfg/agents/code.md', content: '---\nname: code\n---\nnew' }
     globalThis.fetch = mock(async (_input: unknown, init: unknown) =>
       (init as RequestInit | undefined)?.method === 'PUT'
         ? new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -26,12 +26,12 @@ describe('useUpdateAgentMutation', () => {
         : new Promise<Response>(() => {}),
     ) as typeof fetch
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    queryClient.setQueryData(queryKeys.agentFiles.detail('helper'), { ...saved, content: 'old' })
+    queryClient.setQueryData(queryKeys.agentFiles.detail('code'), { ...saved, content: 'old' })
 
-    const { result } = renderHook(() => useUpdateAgentMutation('helper'), { wrapper: createWrapper(queryClient) })
+    const { result } = renderHook(() => useUpdateAgentMutation(), { wrapper: createWrapper(queryClient) })
     await act(async () => { await result.current.mutateAsync({ content: saved.content }) })
 
-    expect(queryClient.getQueryData(queryKeys.agentFiles.detail('helper'))).toEqual(saved)
+    expect(queryClient.getQueryData(queryKeys.agentFiles.detail('code'))).toEqual(saved)
   })
 })
 

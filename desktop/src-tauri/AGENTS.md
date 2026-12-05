@@ -82,7 +82,7 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
 - `src/notifications.rs`: `show_desktop_notification`: the OS notification
   for a finished turn or a question (one request per notification id, the
   pet's bubble instead while it is on screen, a question's options as
-  buttons, a click routed through `island::open_session`). A session has
+  buttons, a click routed through `island::router::open_session`). A session has
   one notification at a time (`Board`): the earlier one is taken down
   before a newer one shows, and `island::mark_session_read` takes it down
   through `session_read`. Taking one down is per platform: on macOS
@@ -102,7 +102,14 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   server are left alone.
 - `src/menu.rs`: tray/menu construction, polling, and event routing. Usage
   snapshots, errors and alert dedup are kept per server (`usage::UsageCache`).
-- `src/island.rs`: the macOS notch island (`web/island.html`): follows the
+- `src/island.rs` (+ `src/island/`: `feeds.rs` the multi-server state and
+  unread model, `stream.rs` the SSE follower and its supervisor (per-server
+  wakes; reconnects on a changed key or a system wake), `clock.rs` its pure
+  deadlines and retry counts, `router.rs` the session → window router,
+  `session_menu.rs` a row's open and right-click actions and Mark all read,
+  `commands.rs` the island's other IPC commands and its settings,
+  `geometry.rs` notch/canvas/pointer arithmetic, `native.rs` AppKit): the
+  macOS notch island (`web/island.html`): follows the
   event stream of every server with a window open and every enabled saved
   server (one task per server, started and stopped by a 2 s supervisor,
   woken by `servers_changed` when the saved list changes), refetches each one's
@@ -116,7 +123,7 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   (`window::is_overlay_window`).
   The feed runs on every platform, always: the tray's Needs you mark (a
   count on the icon and in its tooltip; the tray lists no sessions) reads
-  it too. Its `open_session` is the one session → window router:
+  it too. Its `router::open_session` (`island/router.rs`) is the one session → window router:
   every way to open a session (island, pet, tray, OS notification, "Open in
   new window", `app_new_window` with a session path) focuses the window that
   already shows it (every app window reports its session through
@@ -145,10 +152,19 @@ native backend sidecar (`sidecar-bundle/bin/agentd`, built from `appv3/`).
   pointer to switch click-through, like the island. It gets the island
   feed's status and `desktop_notification` events, and
   `show_desktop_notification` asks `pet::take_banner` first: the pet takes
-  a banner only while it is on screen. Its webview has its own capability
+  a banner only while it is on screen and its page has said it listens
+  (`pet_state` with `listening`). Its webview has its own capability
   (`capabilities/pet.json`) and never gets the backend token.
   A question stays with the pet until it is answered ("Later" folds it behind
   the badge); the right-click menu lists questions first.
+  Split in `src/pet/`: `settings.rs` (saved choices and their patch; a
+  position names its display by name and work-area origin),
+  `bubbles.rs` (whether it takes a notification, and what a bubble says),
+  `commands.rs` (the page's state, hit areas, open and dismiss),
+  `geometry.rs` (pure placement, frame and hit testing), `menu.rs` (the
+  right-click menu, with Bring It Home and Show on Display to recover a
+  stranded pet), and `native_{macos,windows,other}.rs` (the platform
+  window calls, one chosen as `pet::native`). Tests: `src/tests/pet.rs`.
 - `src/usage.rs`: usage formatting and shared HTTP client.
 - `src/updater.rs`: update checks, download/install preconditions, and install.
 - `src/diagnostics.rs`: Help → Export Diagnostics: copies the desktop and

@@ -36,6 +36,7 @@ mock.module('@/lib/open-external', () => ({ openExternalUrl: openedOutside }))
 import { BrowserTabView, stageFrame } from '@/components/Preview/BrowserTabView'
 import { browserViewId } from '@/lib/browser-view'
 import type { DesignFeedback } from '@/lib/design-feedback'
+import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 
 const ORIGIN = 'https://shop.example'
 const originalFetch = globalThis.fetch
@@ -76,7 +77,7 @@ const emit = (id: string, event: Record<string, unknown>) => act(() => {
 })
 const pageSays = (id: string, message: Record<string, unknown>) => emit(id, { kind: 'page', url: `${ORIGIN}/cart`, messages: [{ ns: 'openagentd-preview', v: 1, ...message }] })
 
-function renderTab(over: { onOpenTarget?: (target: unknown) => void; onSendComments?: (feedback: DesignFeedback) => void; onRequestClose?: (id: string) => void } = {}) {
+function renderTab(over: { target?: { kind: 'url'; url: string; device?: 'phone' | 'tablet' | 'desktop'; orientation?: 'portrait' | 'landscape' }; onOpenTarget?: (target: unknown) => void; onSendComments?: (feedback: DesignFeedback) => void; onRequestClose?: (id: string) => void } = {}) {
   const workspace = `/code/browser-tab-${++workspaceCount}`
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
@@ -112,6 +113,20 @@ describe('stageFrame', () => {
     const menu = document.createElement('div')
     // A menu over one corner is enough: the page would cover it.
     expect(stageFrame(stage, viewport, (x, y) => (x > 950 && y < 120 ? menu : stage))).toBeNull()
+  })
+
+  it('leaves resize handles over the area uncovered, so they can still be dragged', () => {
+    const stage = box(500, 80, 500, 720)
+    // The dock's edge handle (6px inside its left edge) and a split bar under the page's bottom edge.
+    const edge = box(500, 0, 6, 800).getBoundingClientRect()
+    const split = box(500, 797, 500, 7).getBoundingClientRect()
+    const probed: number[] = []
+    const frame = stageFrame(stage, viewport, (x) => { probed.push(x); return stage }, [edge, split])
+    expect(frame).toEqual({ x: 0.506, y: 0.1, width: 0.494, height: 0.89625 })
+    // The page is checked for overlaps only where it would show.
+    expect(Math.min(...probed)).toBeGreaterThanOrEqual(506)
+    // A handle elsewhere changes nothing.
+    expect(stageFrame(stage, viewport, () => stage, [box(100, 0, 6, 800).getBoundingClientRect()])).toEqual({ x: 0.5, y: 0.1, width: 0.5, height: 0.9 })
   })
 })
 
@@ -167,6 +182,21 @@ describe('BrowserTabView', () => {
     fireEvent.click(await screen.findByRole('option', { name: /^Mobile/ }))
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
     expect(screen.getByRole('button', { name: 'Rotate' })).toBeTruthy()
+  })
+
+  it('shows a site the agent opened at the device size and way up it asked for', async () => {
+    renderTab({ target: { kind: 'url', url: `${ORIGIN}/cart`, device: 'phone', orientation: 'landscape' } })
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('844 × 390'))
+    expect(screen.getByRole('button', { name: 'Rotate' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('follows a size the agent asks for while the tab is open', async () => {
+    usePreviewKeepAliveStore.getState().reset()
+    const { workspace } = renderTab()
+    expect(document.querySelector('[data-frame-caption]')).toBeNull()
+    act(() => usePreviewKeepAliveStore.getState().registerAgent(workspace, { kind: 'url', url: `${ORIGIN}/orders`, device: 'tablet' }))
+    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('768 × 1024'))
+    usePreviewKeepAliveStore.getState().reset()
   })
 
   it('collects comments on picked elements and hands them to the composer', async () => {

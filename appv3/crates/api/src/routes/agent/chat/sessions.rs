@@ -34,10 +34,9 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     workspaces.extend(q.get_all("workspaces"));
     let running = running_set();
     let awaiting = db::sessions_awaiting_input(&st.pool).await?;
-    // Leads whose turn ended while subagents (or another workspace) still
-    // work for them: not finished, so the active list keeps them.
-    let pending = appv3_agent::subagents::sessions_with_pending_work();
-    let waiting_on_lead = appv3_agent::subagents::subagents_waiting_on_lead();
+    // Sessions whose turn ended while delegates (or background commands)
+    // still work for them: not finished, so the active list keeps them.
+    let pending = appv3_agent::delegation::sessions_with_pending_work(&st.pool).await;
     // `sort` and `pinned` are v3 additions (the sidebar's view options); v2
     // ignores them. `sort=activity` orders by `last_message_at`; `pinned=true` is
     // every pinned session in one page, `pinned=false` leaves them out.
@@ -85,7 +84,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     let goals = db::live_goal_summaries(&st.pool, &ids).await?;
     let overlay = |s: &db::ChatSession| SessionOverlay {
         running: running.contains(&db::codec::api_uuid(&s.id)),
-        needs_input: awaiting.contains(&s.id) || awaiting.contains(&db::codec::api_uuid(&s.id)) || waiting_on_lead.contains(&db::codec::api_uuid(&s.id)),
+        needs_input: awaiting.contains(&s.id) || awaiting.contains(&db::codec::api_uuid(&s.id)),
         background_work: pending.contains(&db::codec::api_uuid(&s.id)),
         goal_status: goals.get(&s.id).map(|g| g.status.clone()),
         goal_turns: goals.get(&s.id).map(|g| (g.turns_used, g.max_turns)),
@@ -287,9 +286,11 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
         Some(p) => db::set_session_pinned(&st.pool, &sid, p).await?.unwrap_or(row),
         None => row,
     };
-    if let Some(live) = live.filter(|l| l.is_busy()) {
-        let m = mode.clone().unwrap();
-        live.queue_interaction_mode(&m);
+    let queued = match (&live, &mode) {
+        (Some(l), Some(m)) => l.queue_interaction_mode(m).then(|| m.clone()),
+        _ => None,
+    };
+    if let Some(m) = queued {
         let mut row = row;
         if let Some(t) = clean_title(&title)? {
             row = db::update_session(&st.pool, &sid, db::SessionUpdate::user_title(t)).await?.unwrap_or(row);
@@ -369,16 +370,13 @@ pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult
     let ids: HashSet<String> = tree.iter().map(|(id, _)| db::codec::api_uuid(id)).collect();
     manager::evict_sessions(&ids).await;
     for sid in &ids {
-        appv3_agent::subagents::stop_all_subagents(sid).await;
-        appv3_agent::subagents::remove_subagent(sid);
-        appv3_agent::subagents::cleanup_lead_session(sid);
+        // Its delegates stop with it; their links go with its row.
+        appv3_agent::delegation::stop_all(pool, sid).await;
         appv3_agent::side_question::stop_session(sid);
         // Its background commands end with it, before their logs go.
         appv3_agent::background_commands::stop_for_deleted_session(sid).await;
         // Its browser pages stop running out of sight, unless another session uses them.
         appv3_agent::tools::browser::release_session(sid);
-        // A deleted session answers nobody: its senders stop waiting on it.
-        appv3_agent::workspace_messages::forget_outstanding_target(sid);
     }
     let pages = appv3_agent::mcp_apps::pages_of(pool, &ids.iter().cloned().collect::<Vec<_>>()).await;
     db::delete_session_rows(pool, session_id).await?;
@@ -437,14 +435,32 @@ pub(super) async fn delete_session_route(State(st): State<AppState>, AxPath(raw)
     }))
 }
 
-pub(super) async fn session_subagents(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
+/// `GET /sessions/{id}/team` (v3 addition): every session this one handed
+/// work to, oldest first, with its link's status (`delegations.status`),
+/// whether a turn runs now, its title and where it runs.
+pub(super) async fn session_team(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &raw)?;
-    Ok(json(appv3_agent::subagents::list_subagents(&sid, &st.pool).await))
+    let links = db::delegations_from(&st.pool, &sid).await?;
+    let ids: Vec<String> = links.iter().map(|d| db::codec::api_uuid(&d.session_id)).collect();
+    let rows = db::get_sessions_by_ids(&st.pool, &ids).await?;
+    let running = running_set();
+    let mut team = vec![];
+    for (link, id) in links.iter().zip(&ids) {
+        let row = rows.iter().find(|r| db::codec::api_uuid(&r.id) == *id);
+        let ws = row.map(|r| r.workspace.clone()).unwrap_or_default();
+        let mut o = link.to_api();
+        o["running"] = json!(running.contains(id));
+        o["title"] = json!(row.and_then(|r| r.title.clone()));
+        o["workspace"] = json!(ws);
+        o["workspace_name"] = json!(appv3_agent::workspace_messages::workspace_name(&st.pool, &ws).await);
+        team.push(o);
+    }
+    Ok(json(json!({"team": team})))
 }
 
-/// What a session whose turn ended still waits for (v3 addition): its
-/// subagents still running, the sessions in other workspaces that owe it a
-/// reply, then its background `shell` commands still running. The same work
+/// What a session whose turn ended still waits for (v3 addition): the
+/// delegates that owe it a report (`label` is the handle), then its
+/// background `shell` commands still running. The same work
 /// `background_work` reports as one flag, as rows a person can open. `state`
 /// is `working`, `needs_input` (stopped on a question or a plan review) or
 /// `idle` (not running: stopped, failed, or not started yet). A command row
@@ -453,30 +469,26 @@ pub(super) async fn session_subagents(State(st): State<AppState>, AxPath(raw): A
 /// stopped, but not counted in `background_work`.
 pub(super) async fn session_waiting(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &raw)?;
-    let members = appv3_agent::subagents::working_members(&sid);
-    let targets = appv3_agent::workspace_messages::outstanding_targets(&sid);
-    let ids: Vec<String> = members.iter().map(|(_, id)| id.clone()).chain(targets.iter().cloned()).collect();
-    let rows = db::get_sessions_by_ids(&st.pool, &ids).await?;
+    // A deleted session's links go with its row, so nobody waits on it.
+    let links = appv3_agent::delegation::waiting_on(&st.pool, &sid).await;
+    let targets: Vec<String> = links.iter().map(|d| db::codec::api_uuid(&d.session_id)).collect();
+    let rows = db::get_sessions_by_ids(&st.pool, &targets).await?;
     let row = |id: &str| rows.iter().find(|r| db::codec::api_uuid(&r.id) == id);
     let title = |id: &str| row(id).and_then(|r| r.title.clone()).filter(|t| !t.trim().is_empty());
-    let mut items: Vec<Value> = members
-        .iter()
-        .map(|(handle, id)| json!({"kind": "subagent", "session_id": id, "title": title(id).unwrap_or_else(|| handle.clone()), "label": handle, "workspace": "", "state": "working"}))
-        .collect();
+    let mut items: Vec<Value> = vec![];
     if !targets.is_empty() {
         let running = running_set();
         let awaiting = db::sessions_awaiting_input(&st.pool).await?;
-        for id in &targets {
+        for (link, id) in links.iter().zip(&targets) {
             let Some(r) = row(id) else { continue };
             let state = if awaiting.contains(&r.id) || awaiting.contains(id) {
                 "needs_input"
-            } else if running.contains(id) || appv3_agent::subagents::has_pending_work(id) {
+            } else if running.contains(id) || appv3_agent::delegation::has_pending_work(&st.pool, id).await {
                 "working"
             } else {
                 "idle"
             };
-            let label = appv3_agent::workspace_messages::workspace_name(&st.pool, &r.workspace).await;
-            items.push(json!({"kind": "session", "session_id": id, "title": title(id), "label": label, "workspace": r.workspace, "state": state}));
+            items.push(json!({"kind": "session", "session_id": id, "title": title(id), "label": link.handle, "workspace": r.workspace, "state": state}));
         }
     }
     items.extend(appv3_agent::background_commands::running(&sid).iter().map(|c| {

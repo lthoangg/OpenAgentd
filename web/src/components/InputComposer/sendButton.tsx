@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { DELIVERIES, type SendDelivery } from './deliveries'
 import { DeliveryMenu } from './deliveryMenu'
 import type { KeepKeyboardHandlers } from './keepKeyboard'
+import type { StopKind } from '@/stores/useAgentStore/run-state'
 
 /** The chevron half of the split Send pill. */
 const DELIVERY_TRIGGER_CLASS =
@@ -30,6 +31,7 @@ const DELIVERY_TRIGGER_CLASS =
 export function SendButton({
   hasMessage,
   isStreaming,
+  stopPhase,
   disabled,
   sendBlockedReason,
   onStop,
@@ -42,6 +44,8 @@ export function SendButton({
   /** The draft has text or design feedback to send. */
   hasMessage: boolean
   isStreaming: boolean
+  /** Where the Stop stands: pending locks the button, failed says so. */
+  stopPhase: StopKind
   disabled?: boolean
   sendBlockedReason: string | null
   onStop?: () => void
@@ -84,18 +88,31 @@ export function SendButton({
   })
 
   // Send ↔ Stop: the new icon springs up in the slot (not on first render).
-  const sendState = canStop && !hasMessage ? 'stop' : splitSend ? 'steer' : disabled ? 'busy' : 'send'
+  const stopping = stopPhase === 'interrupting'
+  const sendState = canStop && !hasMessage ? (stopping ? 'stopping' : 'stop') : splitSend ? 'steer' : disabled ? 'busy' : 'send'
   const iconIn = useHasSwapped(sendState) ? 'oa-icon-in' : undefined
 
   return canStop && !hasMessage ? (
     <button
       type="button"
       {...keepKeyboard}
-      onClick={(e) => { stopClick(e); mediumHapticFeedback(); onStop?.(); refocusAfterTap() }}
-      aria-label="Stop generation"
-      className={cn(sendSlotClass, sendSize, sendPillClass)}
+      // A second click while the interrupt is in flight does nothing.
+      onClick={(e) => {
+        stopClick(e)
+        if (stopping) return
+        mediumHapticFeedback()
+        onStop?.()
+        refocusAfterTap()
+      }}
+      aria-disabled={stopping || undefined}
+      aria-busy={stopping || undefined}
+      aria-label={stopping ? 'Stopping…' : stopPhase === 'failed' ? "Couldn't stop. Try again" : 'Stop generation'}
+      title={stopPhase === 'failed' ? "Couldn't stop. Try again" : undefined}
+      className={cn(sendSlotClass, sendSize, sendPillClass, stopping && 'cursor-progress opacity-70', stopPhase === 'failed' && 'ring-2 ring-(--color-error)')}
     >
-      <Square size={12} fill="currentColor" aria-hidden="true" className={iconIn} />
+      {stopping
+        ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+        : <Square size={12} fill="currentColor" aria-hidden="true" className={iconIn} />}
     </button>
   ) : splitSend && isPhone ? (
     <>

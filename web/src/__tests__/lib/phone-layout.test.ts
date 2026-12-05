@@ -35,12 +35,6 @@ describe('phone layout contracts', () => {
     expect(src('Telemetry/SpanDetailPanel.tsx')).toMatch(/<dd className="[^"]*\[overflow-wrap:anywhere\][^"]*md:truncate"/)
   })
 
-  it('wraps the subagent banner on phones instead of truncating its sentence', () => {
-    const view = src('AgentChatView/SubagentBanner.tsx')
-    expect(view).toMatch(/data-subagent-banner="" className="flex flex-wrap [^"]*sm:flex-nowrap"/)
-    expect(view).toContain('<span className="sm:truncate">The main agent directs this subagent.')
-  })
-
   it('keeps long paths and workspace names inside their cards', () => {
     expect(src('AgentChatView/MissingFolderBanner.tsx')).toContain('<span className="font-mono [overflow-wrap:anywhere]">{workspace}</span>')
     expect(src('AgentView/UserBubble.tsx')).toMatch(/className="min-w-0 max-w-\[60%\] shrink-0 truncate font-mono[^"]*">\{source\.workspaceName\}/)

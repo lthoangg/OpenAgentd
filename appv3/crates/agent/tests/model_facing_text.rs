@@ -105,9 +105,11 @@ fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_tool_definition_belongs_to_a_tool_an_agent_gets() {
     let (_, lead) = first_call("lead-tools", false).await;
-    let (_, member) = first_call("member-tools", true).await;
+    let (_, delegated) = first_call("delegated-tools", true).await;
+    // A delegated session is a copy of its sender: the same tools.
+    assert_eq!(tool_names(&lead), tool_names(&delegated));
     let mut live = tool_names(&lead);
-    live.extend(tool_names(&member));
+    live.extend(tool_names(&delegated));
     // Opt-in tools a lead adds through `tools:` in its agent file.
     live.extend(default_tool_registry().into_keys());
 
@@ -121,10 +123,10 @@ async fn every_tool_definition_belongs_to_a_tool_an_agent_gets() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_tool_schema_reaches_every_provider_intact() {
     let (_, lead) = first_call("lead-schema", false).await;
-    let (_, member) = first_call("member-schema", true).await;
+    let (_, delegated) = first_call("delegated-schema", true).await;
     let defined: serde_json::Map<String, Value> = serde_json::from_str(TOOL_DEFINITIONS).unwrap();
 
-    let problems: Vec<String> = lead.iter().chain(&member).chain(defined.values()).flat_map(appv3_tools::schema_problems).collect();
+    let problems: Vec<String> = lead.iter().chain(&delegated).chain(defined.values()).flat_map(appv3_tools::schema_problems).collect();
 
     assert!(problems.is_empty(), "{problems:#?}");
 }
@@ -207,7 +209,36 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// `schedule` to send waiting to shell and say where recurring runs land:
 /// agents polled a background PID or a job's result file with a 30-second
 /// `schedule` task (three tasks in ten minutes for one login).
-const LEAD_ALWAYS_ON_CHARS: usize = 45_787;
+/// Raised by 163 to the measured size: `browser`'s `orientation` argument
+/// (a device opened in portrait or landscape) added 172, and the app guide
+/// lost 9 when bare URLs became clickable. Neither change moved the number.
+/// Raised by 369 for parallel work: `team` lists each profile's tools and
+/// says that subagents share the lead's files and what to do while one
+/// works, the Delegating rule says which parallel edits go to subagents and
+/// which to a worktree, and `workspace` says what a new worktree starts
+/// without. In 30 days of sessions, 23% of the reports from workers that ran
+/// side by side named another agent's unfinished work (3% for workers alone),
+/// explorers were handed `git show` with no shell, 23% of what a lead read
+/// while an explorer ran that explorer read too, and 70% of worktree
+/// sessions began with an install or a cold build.
+/// Lowered by 1,219 to the measured size when `workspace` and `team` merged
+/// into one `team` tool: the `workspace` definition and its `delivery` and
+/// `mode` arguments are gone, the shared parts are stated once, and the
+/// Delegating rule names `team(worktree=…)` for a worktree.
+/// Raised by 37 to the measured size when `team` started a copy of its sender
+/// instead of an agent profile: the `fork` argument and the copy/fork text
+/// replaced the profile list and the `profile` and `model` arguments, and the
+/// memory rules became one text.
+/// Lowered by 3,072 (45,120 measured before) to the measured size when the
+/// text caught up with copies: the Delegating rule left `fork`'s mechanics
+/// to `team`, `team` stated its actions once, and parameter descriptions
+/// that repeated their schema (defaults, ranges, enums) or the tool's own
+/// description were cut.
+/// Raised by 73 for `todo` to say it goes alongside the next tool call (a
+/// `todo` call alone in a response costs a model call of its own; see
+/// `todo_usage.py`), and `runtime_notes` naming the `<task_board>` note
+/// compaction now writes.
+const LEAD_ALWAYS_ON_CHARS: usize = 42_121;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
@@ -264,22 +295,44 @@ async fn shell_and_team_text_steer_away_from_common_waste() {
     assert!(script.contains("shell with background=true and wait=true"), "{script}");
     let schedule = describe("schedule").expect("a lead gets schedule");
     assert!(schedule.contains("To wait for a command, process, file or CI run to finish, use shell with background=true and wait=true"), "{schedule}");
-    let team = describe("team").unwrap_or_else(appv3_agent::tools::team::delegate_description);
+    let team = describe("team").unwrap_or_else(appv3_agent::tools::team::description);
     assert!(
-        team.contains("To run independent tasks concurrently, call team multiple times in the same turn; when tasks share an interface, decide it first and put it in every brief"),
+        team.contains("To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message"),
         "{team}"
     );
+}
+
+/// What 30 days of sessions showed the text left out: copies that ran side
+/// by side tripped over each other's unfinished edits (nothing said they
+/// share the lead's files), leads re-read what a running copy was reading
+/// (nothing said what to do meanwhile), and most worktree sessions began
+/// with an install or a cold build nobody had told the lead about.
+#[test]
+fn team_text_says_what_parallel_work_shares() {
+    root();
+    let team = appv3_agent::tools::team::description();
+    assert!(team.starts_with("Start a copy of yourself"), "{team}");
+    // The copy has the sender's tools and skills, so nothing lists profiles.
+    assert!(team.contains("same tools, skills and model"), "{team}");
+    assert!(!team.contains("profile"), "{team}");
+    assert!(team.contains("A fork (the default in this checkout) starts with this conversation so far"), "{team}");
+    assert!(team.contains("with fork=false (the default elsewhere) it sees only your message"), "{team}");
+    assert!(team.contains("in this checkout unless workspace names another workspace or worktree a checkout of this repo"), "{team}");
+    assert!(team.contains("so do not poll: do other work or end your turn"), "{team}");
+    assert!(team.contains("Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing."), "{team}");
+    assert!(team.contains("which keeps its context"), "{team}");
+    assert!(team.contains("from the last commit, without uncommitted changes, installed dependencies or build output"), "{team}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn model_facing_text_names_no_missing_tool_or_command() {
     let (lead_prompt, lead_tools) = first_call("lead-text", false).await;
-    let (member_prompt, member_tools) = first_call("member-text", true).await;
-    let mut texts = vec![lead_prompt, member_prompt];
+    let (delegated_prompt, delegated_tools) = first_call("delegated-text", true).await;
+    let mut texts = vec![lead_prompt, delegated_prompt];
     texts.extend([appv3_agent::agent::TRUNCATED_TOOL_CALL_NOTICE, appv3_agent::agent::TRUNCATED_REPLY_NOTICE].map(String::from));
     strings(prompts::contract(), &mut texts);
     strings(&Value::Array(lead_tools), &mut texts);
-    strings(&Value::Array(member_tools), &mut texts);
+    strings(&Value::Array(delegated_tools), &mut texts);
     strings(&serde_json::from_str::<Value>(TOOL_DEFINITIONS).unwrap(), &mut texts);
     let mut skill_files = vec![];
     files_under(&Path::new(env!("CARGO_MANIFEST_DIR")).join("data/builtin_skills"), &mut skill_files);
@@ -292,9 +345,15 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
         ("send_to_lead", "never registered; members answer in their final reply"),
         ("`lsp`", "the lsp tool is not registered"),
         ("skill-installer", "removed skill"),
+        ("ask_lead", "removed tool; a delegate asks by ending its turn with a question, which is its report"),
+        ("workspace(", "removed tool; its actions are `team` calls"),
         ("edit/patch", "there is no edit tool"),
         ("then read the file back", "patch reports failures; re-reading wastes a call"),
         ("`SKILL.md` back", "patch reports failures; re-reading wastes a call"),
+        ("code#", "handles are `agent#n`: every agent `team` starts is a copy of its sender"),
+        ("its lead", "an agent `team` starts is a copy of its sender: it works for the agent that started it"),
+        ("Your lead", "an agent `team` starts is a copy of its sender: it works for the agent that started it"),
+        ("subagent", "agents `team` starts are copies of their sender, not subagent profiles"),
     ];
     for (needle, why) in stale {
         let hits: Vec<String> = texts.iter().filter(|t| t.contains(needle)).map(|t| t.chars().take(120).collect()).collect();

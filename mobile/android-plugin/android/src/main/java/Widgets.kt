@@ -4,6 +4,7 @@
 
 package app.openagentd.shell
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -16,7 +17,10 @@ import android.text.format.DateUtils
 import android.view.View
 import android.widget.RemoteViews
 
-/** After this long, "Needs you" / "Running" may be over: show a plain age instead. */
+/**
+ * After this long, "Running" may be over: show a plain age instead. "Needs
+ * you" stays until answered, with the time it has waited since.
+ */
 private const val STATUS_FRESH_MS = 30 * 60_000L
 private const val SCHEME = "openagentd"
 
@@ -58,10 +62,36 @@ internal object Widgets {
      */
     fun sessionUrl(id: String, server: String?) =
         "$SCHEME://session/${Uri.encode(id)}" + (server?.let { "?srv=${Uri.encode(it)}" } ?: "")
-    fun newSessionUrl() = "$SCHEME://new"
+
+    /** "New session" in the folder Quick start names (`path`, on `server`). */
+    fun newSessionUrl(path: String?, server: String?) =
+        if (path == null) "$SCHEME://new"
+        else "$SCHEME://new?workspace=${Uri.encode(path)}" + (server?.let { "&srv=${Uri.encode(it)}" } ?: "")
     fun appUrl() = "$SCHEME://session"
-    fun schedulerUrl(taskId: String?) =
-        if (taskId == null) "$SCHEME://scheduler" else "$SCHEME://scheduler?task=${Uri.encode(taskId)}"
+    fun schedulerUrl(taskId: String?, server: String?) =
+        if (taskId == null) "$SCHEME://scheduler"
+        else "$SCHEME://scheduler?task=${Uri.encode(taskId)}" + (server?.let { "&srv=${Uri.encode(it)}" } ?: "")
+
+    /**
+     * Redraw Next task when its task is due, so it stops counting down to a
+     * time that has passed. Inexact: no exact-alarm permission is needed.
+     */
+    fun redrawNextTaskAt(context: Context, at: Long?) {
+        val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, NextTaskWidget::class.java))
+        val update = Intent(context, NextTaskWidget::class.java)
+            .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+        val pending = PendingIntent.getBroadcast(
+            context, 0, update, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (at == null || at <= System.currentTimeMillis() || ids.isEmpty()) {
+            alarms.cancel(pending)
+        } else {
+            alarms.set(AlarmManager.RTC, at, pending)
+        }
+    }
 
     /** "now", "5m", "2h", "3d". */
     fun age(now: Long, at: Long?): String {
@@ -125,7 +155,7 @@ class QuickStartWidget : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(
                 R.id.openagentd_widget_quick_new,
-                Widgets.link(context, Widgets.newSessionUrl(), Widgets.requestCode(id, 1)),
+                Widgets.link(context, Widgets.newSessionUrl(snapshot?.lastSession?.path, snapshot?.server), Widgets.requestCode(id, 1)),
             )
             manager.updateAppWidget(id, views)
         }
@@ -171,15 +201,26 @@ class InboxWidget : AppWidgetProvider() {
                 }
                 views.setViewVisibility(row.row, View.VISIBLE)
                 views.setTextViewText(row.title, session.title)
-                views.setTextViewText(row.meta, session.workspace ?: "")
+                // An old snapshot: say since when the question has waited.
+                val waiting = if (!fresh && session.state == "needs_input" && session.lastMessageAt != null) {
+                    context.getString(
+                        R.string.openagentd_widget_waiting_since,
+                        DateUtils.formatDateTime(context, session.lastMessageAt, DateUtils.FORMAT_SHOW_TIME),
+                    )
+                } else {
+                    null
+                }
+                views.setTextViewText(row.meta, listOfNotNull(session.workspace, waiting).joinToString(" · "))
                 val (label, background, textColor) = when {
-                    fresh && session.state == "needs_input" ->
+                    session.state == "needs_input" ->
                         Triple(context.getString(R.string.openagentd_widget_needs_you), R.drawable.openagentd_widget_pill_needs, R.color.openagentd_widget_needs_text)
                     fresh && session.state == "running" ->
                         Triple(context.getString(R.string.openagentd_widget_running), R.drawable.openagentd_widget_pill_running, R.color.openagentd_widget_running_text)
                     else -> Triple(Widgets.age(now, session.lastMessageAt), R.drawable.openagentd_widget_pill_idle, R.color.openagentd_widget_idle_text)
                 }
                 views.setTextViewText(row.pill, label)
+                // No time to age by: no empty pill.
+                views.setViewVisibility(row.pill, if (label.isEmpty()) View.GONE else View.VISIBLE)
                 views.setInt(row.pill, "setBackgroundResource", background)
                 Widgets.pillTextColor(context, views, row.pill, textColor)
                 views.setOnClickPendingIntent(
@@ -219,7 +260,8 @@ class NextTaskWidget : AppWidgetProvider() {
                     if (task.nextFireAt > now) {
                         DateUtils.getRelativeTimeSpanString(task.nextFireAt, now, DateUtils.MINUTE_IN_MILLIS)
                     } else {
-                        ""
+                        // Past its time: the app knows the run after it once opened.
+                        context.getString(R.string.openagentd_widget_due)
                     },
                 )
                 views.setViewVisibility(R.id.openagentd_widget_task_last_row, if (task.lastRunOk == null) View.GONE else View.VISIBLE)
@@ -243,9 +285,10 @@ class NextTaskWidget : AppWidgetProvider() {
             }
             views.setOnClickPendingIntent(
                 R.id.openagentd_widget_task_root,
-                Widgets.link(context, Widgets.schedulerUrl(task?.id), Widgets.requestCode(id, 0)),
+                Widgets.link(context, Widgets.schedulerUrl(task?.id, snapshot?.server), Widgets.requestCode(id, 0)),
             )
             manager.updateAppWidget(id, views)
         }
+        Widgets.redrawNextTaskAt(context, task?.nextFireAt)
     }
 }

@@ -33,11 +33,13 @@
  * sidebar's Scheduled section, the command palette, the menu and ⌘ shortcut,
  * a ``/scheduler`` or deep link) goes through the same opener, so scheduled
  * tasks never open as an overlay while a Review panel can: the overlay is
- * only for a window with no workspace. The request mirrors
- * the terminal pattern: a keyed request plus a parent-owned "handled" ref, so
- * a dock that mounts in response still honours it, and a later ⌘D does not
- * replay it. The dock reports its active view back so a second press of the
- * same shortcut hides the dock (VS Code's panel toggle).
+ * only for a window with no workspace. Every request to the dock (a view, a
+ * diff, a preview, an attachment, a terminal, a split, the launcher's focus)
+ * is a slot of one machine (``dock-requests-state``): pending until the dock
+ * takes it up, so a dock that mounts in response still honours it, and
+ * delivered after, so a later ⌘D does not replay it. The dock reports its
+ * active view back so a second press of the same shortcut hides the dock
+ * (VS Code's panel toggle).
  *
  * Phones with a workspace open the scheduler in the dock sheet as well: it
  * is full-screen either way, and the sheet adds swipe-to-close and the
@@ -60,7 +62,7 @@
  * the Review panel is open is remembered per window. Splitting the Review panel
  * and opening a terminal reach the dock as keyed requests, like views.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { listCodingWorkspaceFiles } from '@/api/client'
@@ -85,6 +87,14 @@ import { useTerminalFinishedNotice } from '../Terminal/use-terminal-finished-not
 import { useBackHandler } from '@/lib/back-button'
 import type { WorkspaceFileInfo } from '@/api/types'
 import type { AttachmentTabRequest, DiffTabRequest, DockLayoutRequest, DockView, DockViewRequest, PreviewTabRequest, TerminalRunRequest } from '../WorkspacePanel/dock-tabs'
+import {
+  NO_DOCK_REQUESTS,
+  dockRequestsStep,
+  pendingKey,
+  pendingRequest,
+  type DockRequestSlot,
+  type DockRequestsEvent,
+} from '../WorkspacePanel/dock-requests-state'
 import type { FileLightboxItem } from '../FileLightbox'
 import type { PreviewTarget } from '@/api/preview'
 import type { ChangedFileStatus } from '../WorkspacePanel/diff-helpers'
@@ -134,25 +144,20 @@ export interface UseOverlayStateResult {
   setFileViewer: Dispatch<SetStateAction<WorkspaceFileInfo | null>>
   fileOpenKey: number
   setFileOpenKey: Dispatch<SetStateAction<number>>
+  /** The dock has not yet opened a terminal asked for; ``0`` when none waits. */
   terminalOpenKey: number
-  handledTerminalOpenKeyRef: React.RefObject<number>
   /** Run in terminal: a shell code block's command, for the dock to run. */
   terminalRunRequest: TerminalRunRequest | null
-  handledTerminalRunKeyRef: React.RefObject<number>
   dockViewRequest: DockViewRequest | null
-  handledDockViewKeyRef: React.RefObject<number>
   dockDiffRequest: DiffTabRequest | null
-  handledDockDiffRequestKeyRef: React.RefObject<number>
   dockPreviewRequest: PreviewTabRequest | null
-  handledDockPreviewRequestKeyRef: React.RefObject<number>
   dockAttachmentRequest: AttachmentTabRequest | null
-  handledDockAttachmentRequestKeyRef: React.RefObject<number>
   /** Split requests for the dock (⌘\, ⌘⇧\). */
   dockLayoutRequest: DockLayoutRequest | null
-  handledDockLayoutKeyRef: React.RefObject<number>
   /** Grows when the user opens the Review panel; an empty one focuses its launcher. */
   dockLauncherFocusKey: number
-  handledDockLauncherFocusKeyRef: React.RefObject<number>
+  /** The dock took the request with this key up: it is no longer offered (a remounted dock does not replay it). */
+  onDockRequestHandled: (slot: DockRequestSlot, key: number) => void
   /** Dock view tab currently focused in the mounted dock, else ``null``. */
   dockActiveView: DockView | null
   setDockActiveView: Dispatch<SetStateAction<DockView | null>>
@@ -242,23 +247,20 @@ export function useOverlayState({
   const [workspacePanel, setWorkspacePanel] = useState<null | 'changed' | 'files'>(null)
   const [fileViewer, setFileViewer] = useState<WorkspaceFileInfo | null>(null)
   const [fileOpenKey, setFileOpenKey] = useState(0)
-  // Terminal is available once a workspace is attached.
-  const [terminalOpenKey, setTerminalOpenKey] = useState(0)
-  const handledTerminalOpenKeyRef = useRef(0)
-  const [terminalRunRequest, setTerminalRunRequest] = useState<TerminalRunRequest | null>(null)
-  const handledTerminalRunKeyRef = useRef(0)
-  const [dockViewRequest, setDockViewRequest] = useState<DockViewRequest | null>(null)
-  const handledDockViewKeyRef = useRef(0)
-  const [dockDiffRequest, setDockDiffRequest] = useState<DiffTabRequest | null>(null)
-  const handledDockDiffRequestKeyRef = useRef(0)
-  const [dockPreviewRequest, setDockPreviewRequest] = useState<PreviewTabRequest | null>(null)
-  const handledDockPreviewRequestKeyRef = useRef(0)
-  const [dockAttachmentRequest, setDockAttachmentRequest] = useState<AttachmentTabRequest | null>(null)
-  const handledDockAttachmentRequestKeyRef = useRef(0)
-  const [dockLayoutRequest, setDockLayoutRequest] = useState<DockLayoutRequest | null>(null)
-  const handledDockLayoutKeyRef = useRef(0)
-  const [dockLauncherFocusKey, setDockLauncherFocusKey] = useState(0)
-  const handledDockLauncherFocusKeyRef = useRef(0)
+  // Everything asked of the Review panel (a terminal needs an attached
+  // workspace): pending until the dock takes it up, then delivered.
+  const [dockRequests, moveDockRequest] = useReducer(dockRequestsStep, NO_DOCK_REQUESTS)
+  const terminalOpenKey = pendingKey(dockRequests, 'terminalOpen')
+  const terminalRunRequest = pendingRequest(dockRequests, 'terminalRun')
+  const dockViewRequest = pendingRequest(dockRequests, 'view')
+  const dockDiffRequest = pendingRequest(dockRequests, 'diff')
+  const dockPreviewRequest = pendingRequest(dockRequests, 'preview')
+  const dockAttachmentRequest = pendingRequest(dockRequests, 'attachment')
+  const dockLayoutRequest = pendingRequest(dockRequests, 'layout')
+  const dockLauncherFocusKey = pendingKey(dockRequests, 'launcherFocus')
+  const onDockRequestHandled = useCallback((slot: DockRequestSlot, key: number) => {
+    moveDockRequest({ slot, type: 'deliver', key } as DockRequestsEvent)
+  }, [])
   const [dockActiveView, setDockActiveView] = useState<DockView | null>(null)
   const dockViewsEnabled = !isMobile && Boolean(workspace)
   // A phone opens Scheduled tasks as a sheet over whatever is on screen
@@ -346,7 +348,7 @@ export function useOverlayState({
   const handleWorkspaceFiles = useCallback(() => {
     if (workspace) {
         if (isMobile) { setMobileSidebarOpen(false); closeOtherMobileOverlays('workspace-panel') }
-        if (workspacePanel === null) setDockLauncherFocusKey((key) => key + 1)
+        if (workspacePanel === null) moveDockRequest({ slot: 'launcherFocus', type: 'post', payload: {} })
         setWorkspacePanel((value) => (value === null ? 'changed' : null))
       } else {
         revealSidebar()
@@ -382,7 +384,7 @@ export function useOverlayState({
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockViewRequest((prev) => ({ view: 'review', key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'review' } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   const handleOpenWorkspaceDialog = useCallback(() => {
@@ -447,7 +449,7 @@ export function useOverlayState({
     if (!expanded.includes(path)) {
       state.setExpandedDiffs(workspace, [...expanded, path])
     }
-    setDockDiffRequest((prev) => ({ path, status, key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'diff', type: 'post', payload: { path, status } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   const handleDiffOpen = useCallback((ref: FileRef & { status?: ChangedFileStatus }) => {
@@ -461,7 +463,7 @@ export function useOverlayState({
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockPreviewRequest((prev) => ({ target, key: (prev?.key ?? 0) + 1, ...(options?.focusOnly ? { focusOnly: true } : {}) }))
+    moveDockRequest({ slot: 'preview', type: 'post', payload: { target, ...(options?.focusOnly ? { focusOnly: true } : {}) } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   const handleOpenAttachment = useCallback((item: FileLightboxItem) => {
@@ -469,7 +471,7 @@ export function useOverlayState({
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockAttachmentRequest((prev) => ({ item, key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'attachment', type: 'post', payload: { item } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   const handleMentionFileOpen = useCallback(async (path: string) => {
@@ -522,7 +524,7 @@ export function useOverlayState({
     }
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockViewRequest((prev) => ({ view, key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view } })
   }, [closeOtherMobileOverlays, workspacePanel, dockActiveView])
 
   const handleToggleScheduler = useCallback(() => {
@@ -538,7 +540,7 @@ export function useOverlayState({
     if (schedulerInDock) {
       closeOtherMobileOverlays('workspace-panel')
       setWorkspacePanel((value) => value ?? 'changed')
-      setDockViewRequest((prev) => ({ view: 'schedule', key: (prev?.key ?? 0) + 1 }))
+      moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'schedule' } })
       return
     }
     if (useUIStore.getState().schedulerOpen) return
@@ -607,7 +609,7 @@ export function useOverlayState({
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockViewRequest((prev) => ({ view: 'plan', key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'plan' } })
   }, [closeOtherMobileOverlays, handleSetShowTodos, isMobile, workspace])
 
   const handleOpenSideQuestions = useCallback((sessionId: string) => {
@@ -616,7 +618,7 @@ export function useOverlayState({
       return
     }
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockViewRequest((prev) => ({ view: 'btw', key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'btw' } })
   }, [dockViewsEnabled])
 
   // The session's goal: the dock's Goal tab, in the drawer on phones (as the
@@ -626,7 +628,7 @@ export function useOverlayState({
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    setDockViewRequest((prev) => ({ view: 'goal', key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'goal' } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   // A new plan review brings the plan forward on desktop, once per review; on phones the transcript card opens it.
@@ -646,7 +648,7 @@ export function useOverlayState({
   const handleOpenTerminal = useCallback(() => {
     if (!workspace) return
     setWorkspacePanel((prev) => prev ?? 'files')
-    setTerminalOpenKey((k) => k + 1)
+    moveDockRequest({ slot: 'terminalOpen', type: 'post', payload: {} })
   }, [workspace])
 
   // "Command finished" notices for this workspace's hidden terminals; Show
@@ -664,12 +666,12 @@ export function useOverlayState({
     if (!workspace) return
     return registerTerminalRunner((command) => {
       setWorkspacePanel((prev) => prev ?? 'files')
-      setTerminalRunRequest((prev) => ({ command, key: (prev?.key ?? 0) + 1 }))
+      moveDockRequest({ slot: 'terminalRun', type: 'post', payload: { command } })
     })
   }, [workspace])
 
   const requestDockLayout = useCallback((action: DockLayoutRequest['action']) => {
-    setDockLayoutRequest((prev) => ({ action, key: (prev?.key ?? 0) + 1 }))
+    moveDockRequest({ slot: 'layout', type: 'post', payload: { action } })
   }, [])
 
   // ⌘\ / ⌘⇧\ — split the focused pane right or down, as often as there is
@@ -764,21 +766,14 @@ export function useOverlayState({
     fileOpenKey,
     setFileOpenKey,
     terminalOpenKey,
-    handledTerminalOpenKeyRef,
     terminalRunRequest,
-    handledTerminalRunKeyRef,
     dockViewRequest,
-    handledDockViewKeyRef,
     dockDiffRequest,
-    handledDockDiffRequestKeyRef,
     dockPreviewRequest,
-    handledDockPreviewRequestKeyRef,
     dockAttachmentRequest,
-    handledDockAttachmentRequestKeyRef,
     dockLayoutRequest,
-    handledDockLayoutKeyRef,
     dockLauncherFocusKey,
-    handledDockLauncherFocusKeyRef,
+    onDockRequestHandled,
     dockActiveView,
     setDockActiveView,
     dockViewsEnabled,

@@ -26,16 +26,16 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 // test file. Tests can mutate the inner arrays freely; the mocked hooks
 // always return live references.
 const registryFixture: {
-  tools: { name: string; description: string; lead?: boolean; member?: boolean }[]
+  tools: { name: string; description: string; lead?: boolean }[]
   skills: { name: string; description: string }[]
   providers: string[]
   models: { id: string; provider: string; model: string; vision: boolean; thinking_levels?: string[] }[]
 } = {
   tools: [
-    { name: 'shell', description: 'Run a shell command', lead: true, member: true },
-    { name: 'read', description: 'Read a file', lead: true, member: true },
-    { name: 'todo', description: 'Track tasks', lead: false, member: true },
-    { name: 'generate_image', description: 'Make an image', lead: true, member: false },
+    { name: 'shell', description: 'Run a shell command', lead: true },
+    { name: 'read', description: 'Read a file', lead: true },
+    { name: 'todo', description: 'Track tasks', lead: false },
+    { name: 'generate_image', description: 'Make an image', lead: true },
     { name: 'skill', description: 'Load skill instructions' },
     { name: 'todo_manage', description: 'Manage tasks' },
     { name: 'schedule_task', description: 'Schedule reminders' },
@@ -133,19 +133,18 @@ You are code.`
     expect(written).toContain('tools:\n  - read')
   })
 
-  it('preserves name and role for member agent profiles', () => {
+  it('writes the name it is given and no role', () => {
     const fm: AgentFrontmatter = {
-      name: 'explorer',
-      role: 'member',
-      description: 'Explores code',
+      name: 'code',
+      description: 'Writes code',
       model: 'openai:gpt-4o',
     }
     const yaml = buildFrontmatter(fm)
-    expect(yaml).toContain('name: explorer')
-    expect(yaml).toContain('role: member')
+    expect(yaml).toContain('name: code')
+    expect(yaml).not.toContain('role')
   })
 
-  it('parses name and role from member profile markdown', () => {
+  it('parses an old file that still carries role, and drops it on write', () => {
     const raw = `---
 name: researcher
 role: member
@@ -155,15 +154,15 @@ description: Research agent
 Prompt body`
     const { fm, body } = parseFormState(raw)
     expect(fm.name).toBe('researcher')
-    expect(fm.role).toBe('member')
+    expect('role' in fm).toBe(false)
     expect(body).toBe('Prompt body')
+    expect(combine(fm, body)).not.toContain('role')
   })
 
   it('survives a combine → split round-trip', () => {
     const raw = combine(
       {
         name: 'code',
-        role: 'lead',
         model: 'openai:gpt-5.4',
         tools: ['read'],
       },
@@ -315,7 +314,7 @@ describe('AgentForm — Capabilities card', () => {
     expect(within(listbox).queryByText('submit_plan')).toBeNull()
   })
 
-  it('treats the code profile as additive over built-in defaults', () => {
+  it('treats the agent file as additive over built-in defaults', () => {
     renderForm(`---
 name: code
 role: lead
@@ -323,7 +322,8 @@ model: openai:gpt-5.4
 ---
 `)
 
-    expect(screen.getByText('Built-in OpenAgentd profile')).toBeTruthy()
+    expect(screen.getByText('Built-in defaults')).toBeTruthy()
+    expect(screen.queryByText(/profile/i)).toBeNull()
     expect(screen.queryByText(/Extra prompt/)).toBeNull()
     expect(screen.getByText(/Built-in tools are always included/i)).toBeTruthy()
   })
@@ -425,42 +425,10 @@ System prompt here
     }
   })
 
-  it('renders member profile with explicit tools and without lead-only built-in tools', () => {
-    const memberRaw = `---
-name: explorer
-role: member
-model: openai:gpt-5.4
-tools:
-  - read
----
-
-You are explorer. Inspect the codebase thoroughly.
-`
-    render(
-      <AgentForm
-        initial={memberRaw}
-        agentName="explorer"
-        effectiveTools={['read']}
-        onChange={() => {}}
-        mode="form"
-        onModeChange={() => {}}
-      />
-    )
-
-    expect(screen.queryByText('Built-in OpenAgentd profile')).toBeNull()
-    expect(screen.queryByText('Built-in tools')).toBeNull()
-    // shell, read and todo: the registry marks which tools a member can list.
-    expect(screen.getByText(/1 selected of 3 available/i)).toBeTruthy()
-
-    const promptArea = screen.getByLabelText('System prompt') as HTMLTextAreaElement
-    expect(promptArea.value.trim()).toBe('You are explorer. Inspect the codebase thoroughly.')
-  })
-
   it('allows viewing and editing the system prompt in form mode', async () => {
     const user = userEvent.setup()
-    const memberRaw = `---
-name: explorer
-role: member
+    const raw = `---
+name: code
 model: openai:gpt-5.4
 tools:
   - read
@@ -471,8 +439,7 @@ Initial prompt
     const onChange = mock(() => {})
     render(
       <AgentForm
-        initial={memberRaw}
-        agentName="explorer"
+        initial={raw}
         onChange={onChange}
         mode="form"
         onModeChange={() => {}}
@@ -503,7 +470,6 @@ model: openai:gpt-5.4
     render(
       <AgentForm
         initial={codeRaw}
-        agentName="code"
         defaultPrompt="You are OpenAgentd built-in coding agent."
         onChange={onChange}
         mode="form"

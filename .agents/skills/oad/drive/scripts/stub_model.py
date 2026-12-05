@@ -33,6 +33,11 @@ message:
 - a user message holding ``drive:grep <JSON arguments>``: one ``grep`` tool
   call with those arguments, e.g. ``{"pattern": "TODO", "context": 2}`` (only
   when the request offers ``grep``)
+- a user message holding ``drive:team <JSON arguments>``: one ``team`` tool
+  call with those arguments, e.g. ``{"message": "…"}``
+  (only when the request offers ``team``). In a delegated copy's message only
+  the text after its ``[You are a fork/copy of …]`` header counts, so a fork
+  does not repeat its sender's directive.
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
   arguments, e.g. ``{"command": "echo $K", "secrets": ["K"]}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
@@ -42,6 +47,9 @@ message:
 - any other user message: ``Stub reply (<protocol>): <the message>``, streamed
   word by word; the first 200 characters of the message, or as many as
   ``--reply-chars`` says (a benchmark streams a long answer)
+- a ``<workspace>…</workspace>`` note never counts: the backend sends the
+  session's workspace as a hidden note merged into the user message after
+  it, and the stub answers what the user wrote
 - a request without ``stream``: the title request's own ``<message>`` text,
   cut to 40 characters, so each session is titled after its first prompt;
   ``Drive session`` for any other such request
@@ -64,10 +72,19 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep|team)\s+(.+)")
+# Directives whose input is the tool call's JSON arguments as written.
+JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team")
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
+# The header a delegated copy's task starts with. A fork's task follows the
+# sender's last prompt in one user message; the stub answers the task only,
+# so a copied `drive:team` does not start the fork's own agent.
+COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
+# The hidden note naming the session's workspace. It goes out merged into the
+# next user message, so the stub drops it and answers what the user wrote.
+WORKSPACE_NOTE = re.compile(r"<workspace>.*?</workspace>\s*", re.S)
 # How much of a user message a reply echoes (`--reply-chars`).
 REPLY_CHARS = 200
 # Each tool call gets its own id, so a session with several calls can read
@@ -114,6 +131,10 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
     after_tool, user, offered = read_request(protocol, body)
     if after_tool:
         return "text", f"Stub ({protocol}): the tool finished."
+    headers = list(COPY_HEADER.finditer(user))
+    if headers:
+        user = user[headers[-1].end() :]
+    user = WORKSPACE_NOTE.sub("", user)
     directive = DIRECTIVE.search(user)
     if directive and directive.group(1) in offered:
         return directive.group(1), directive.group(2).strip()
@@ -122,7 +143,7 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
 
 def tool_arguments(kind: str, value: str) -> str:
     """The JSON arguments of the tool call a directive asks for."""
-    if kind in ("browser", "secret", "plan", "read", "grep") or (kind == "shell" and value.lstrip().startswith("{")):
+    if kind in JSON_DIRECTIVES or (kind == "shell" and value.lstrip().startswith("{")):
         return json.dumps(json.loads(value))
     return json.dumps({"command": value} if kind == "shell" else {"description": "Drive script", "code": value})
 

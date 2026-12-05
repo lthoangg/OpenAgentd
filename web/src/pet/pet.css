@@ -828,6 +828,13 @@ button:focus-visible {
   box-shadow: inset 0 0 0 1px var(--color-border-strong);
 }
 
+/* The list's rows scroll; with its padding the bubble stays within BUBBLE_ROOM (bubbles.ts). */
+.pet-list-rows {
+  max-height: 156px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .pet-list-row {
   display: flex;
   align-items: center;

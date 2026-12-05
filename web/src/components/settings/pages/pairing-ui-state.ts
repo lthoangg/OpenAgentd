@@ -1,5 +1,5 @@
 import type { CloudNotice, CloudPending, CloudStatus } from '@/api/cloud'
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * What the Remote control page has open besides the account status: the

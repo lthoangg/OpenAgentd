@@ -27,7 +27,7 @@ mock.module('@tauri-apps/api/event', () => ({
 }))
 
 import { browserViewId } from '@/lib/browser-view'
-import { TAKEN_NOTICE, sitePage, siteTiming } from '@/components/Preview/site-pages'
+import { TAKEN_NOTICE, outOfSightFrame, sitePage, siteTiming } from '@/components/Preview/site-pages'
 
 const ORIGIN = 'https://shop.example'
 const originalFetch = globalThis.fetch
@@ -349,6 +349,39 @@ describe('SitePage', () => {
     release()
   })
 
+  it('lays a page out of sight at the size the agent asked for', async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    const phone = outOfSightFrame({ width: 390, height: 844 }, { width: 1000, height: 800 })
+    p.layOutOutOfSight(phone)
+    await p.open(`${ORIGIN}/cart`, null)
+    await settle()
+    expect(calls('browser_view_open')).toEqual([{ id: viewId, url: `${ORIGIN}/cart`, frame: phone }])
+    // Another size moves the view, still out of sight.
+    const wide = outOfSightFrame({ width: 844, height: 390 }, { width: 1000, height: 800 })
+    p.layOutOutOfSight(wide)
+    p.layOutOutOfSight(wide && { ...wide })
+    await settle()
+    expect(calls('browser_view_frame')).toEqual([{ id: viewId, frame: wide }])
+    release()
+  })
+
+  it('lays a page out of sight where a tab shows it, once the tab hides it', async () => {
+    const { p, viewId } = page()
+    const release = p.retain()
+    const frame = { x: 0.5, y: 0.1, width: 0.5, height: 0.9 }
+    await p.open(`${ORIGIN}/cart`, frame)
+    const phone = outOfSightFrame({ width: 390, height: 844 }, { width: 1000, height: 800 })
+    // Shown in a tab: the tab's place wins.
+    p.layOutOutOfSight(phone)
+    await settle()
+    expect(calls('browser_view_frame')).toEqual([])
+    p.place(null)
+    await settle()
+    expect(calls('browser_view_frame')).toEqual([{ id: viewId, frame: phone }])
+    release()
+  })
+
   it('loads no copy out of sight while another window drives the page, and takes over where that page was', async () => {
     const { p, viewId } = page()
     otherDrives = `${ORIGIN}/orders/7`
@@ -442,4 +475,14 @@ describe('SitePage', () => {
     // (Pages of the tests before this one close in the same seconds.)
     expect(released.filter((url) => url.endsWith(`/preview/p1/driver?driver=${driver}`))).toHaveLength(1)
   }, 10_000)
+})
+
+describe('outOfSightFrame', () => {
+  it('fits the device in the window, drawn smaller when larger, never shown', () => {
+    expect(outOfSightFrame({ width: 390, height: 844 }, { width: 1000, height: 800 })).toEqual({ x: 0, y: 0, width: 0.36967, height: 1, zoom: 0.948, hidden: true })
+    expect(outOfSightFrame({ width: 500, height: 400 }, { width: 1000, height: 800 })).toEqual({ x: 0, y: 0, width: 0.5, height: 0.5, hidden: true })
+    // No device: the whole window, at its own size.
+    expect(outOfSightFrame(null, { width: 1000, height: 800 })).toEqual({ x: 0, y: 0, width: 1, height: 1, hidden: true })
+    expect(outOfSightFrame(null, { width: 0, height: 0 })).toBeNull()
+  })
 })

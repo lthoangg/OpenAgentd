@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import type { AgentCommandResponse, ContentBlock } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { REVERT_LIVE, hiddenTail, revertBoundaryTime, revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
+import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
 
 const postAgentCommand = mock(async (): Promise<AgentCommandResponse> => ({
   status: 'accepted',
@@ -62,10 +64,10 @@ beforeEach(() => {
     sessionInteractionMode: 'code',
     sessionRun: runOf(false),
     streamLink: linkOf(false),
-    error: null,
+    failureSlots: NO_FAILURES,
     pendingDraft: null,
     _workspace: null,
-    _leadRevertTime: null,
+    revertState: REVERT_LIVE,
     _pendingMessages: [],
     _sessionGeneration: 0,
     cacheInvalidations: [],
@@ -104,13 +106,13 @@ describe('setSessionInteractionMode', () => {
     updateSessionInteractionMode.mockImplementation(async () => {
       throw new Error('Network error')
     })
-    useAgentStore.setState({ sessionId: 'session-1', sessionInteractionMode: 'plan', error: null })
+    useAgentStore.setState({ sessionId: 'session-1', sessionInteractionMode: 'plan', failureSlots: NO_FAILURES })
 
     const result = await useAgentStore.getState().setSessionInteractionMode('code')
 
     expect(result).toBe(false)
     expect(useAgentStore.getState().sessionInteractionMode).toBe('plan')
-    expect(useAgentStore.getState().error).toBe('Network error')
+    expect(failureOf(useAgentStore.getState(), 'mode')).toBe('Network error')
   })
 
   it('keeps the pick locally on the new-session draft, before a session exists', async () => {
@@ -150,14 +152,9 @@ describe('compactAgent', () => {
       sessionId: 'session-1',
       leadName: 'lead',
       agentNames: ['lead'],
-      _leadRevertTime: 1234,
+      revertState: revertedAt(1234, false, { lead: [reverted] }),
       agentStreams: {
-        lead: makeStream({
-          blocks: [visible],
-          _revertedSuffix: [reverted],
-          revertedCount: 1,
-          revertedMessages: [{ role: 'user', content: 'second' }],
-        }),
+        lead: makeStream({ blocks: [visible] }),
       },
     })
 
@@ -165,11 +162,11 @@ describe('compactAgent', () => {
 
     expect(postAgentCommand).toHaveBeenCalledWith('compact', 'session-1')
     const state = useAgentStore.getState()
-    expect(state._leadRevertTime).toBeNull()
+    expect(revertBoundaryTime(state.revertState)).toBeNull()
     expect(state.agentStreams.lead.blocks).toEqual([visible])
-    expect(state.agentStreams.lead._revertedSuffix).toEqual([])
-    expect(state.agentStreams.lead.revertedCount).toBe(0)
-    expect(state.agentStreams.lead.revertedMessages).toEqual([])
+    expect(hiddenTail(state.revertState, 'lead')).toEqual([])
+    expect(revertedCountOf(state.revertState, 'lead')).toBe(0)
+    expect(revertedMessagesOf(state.revertState, 'lead')).toEqual([])
   })
 })
 
@@ -192,16 +189,13 @@ describe('commands completing after session navigation', () => {
             sessionId: nextSession,
             _sessionGeneration: 1,
             _workspace: '/second',
-            _leadRevertTime: 1234,
+            revertState: revertedAt(1234, false, { lead: [{ id: 'hidden', type: 'user', content: 'second turn' }] }),
             sessionRun: runOf(false),
             streamLink: linkOf(false),
-            error: null,
+            failureSlots: NO_FAILURES,
             pendingDraft: { content: 'second draft', attachments: [] },
             agentStreams: {
-              lead: makeStream({
-                _revertedSuffix: [{ id: 'hidden', type: 'user', content: 'second turn' }],
-                revertedCount: 1,
-              }),
+              lead: makeStream(),
             },
           }
           useAgentStore.setState(nextState)

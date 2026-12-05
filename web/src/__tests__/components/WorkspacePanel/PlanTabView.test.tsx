@@ -348,6 +348,27 @@ describe('PlanTabView', () => {
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('has one owner for the half-written comment, the review draft: a change made there shows here', () => {
+    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+    const { container } = renderTab()
+    selectText(planItem(container, 'Write the migration'))
+    fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
+    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'typed here' } })
+    expect(readPlanReviewDraft('q-1').composer).toEqual({ quote: 'Write the migration', text: 'typed here' })
+
+    // Another writer of the same record (a restore, the transcript card).
+    act(() => {
+      writePlanReviewDraft('q-1', { ...readPlanReviewDraft('q-1'), composer: { quote: 'Write the migration', text: 'changed in the draft' } })
+    })
+    expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe('changed in the draft')
+
+    // Dropped from the record, the box closes.
+    act(() => {
+      writePlanReviewDraft('q-1', { ...readPlanReviewDraft('q-1'), composer: null })
+    })
+    expect(screen.queryByRole('group', { name: 'New comment' })).toBeNull()
+  })
+
   it('disables Approve while there are comments, or one is still being written', () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()

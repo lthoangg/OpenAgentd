@@ -3,14 +3,19 @@
  * `extra.command_exit` says which command ended and how. The row's text is
  * what the agent reads (the outcome, the command, a caption, then the last
  * lines of output); the transcript draws it from `command_exit` instead.
+ * A check-in on a command the session waits for (`extra.command_running`)
+ * is laid out the same way and drawn as one that is still running.
  */
 
 export interface CommandExit {
   number: number
   command: string
   description: string
-  /** It ended by itself, ran into its limit, or the user stopped it. */
-  end: 'exited' | 'timed_out' | 'stopped_by_user'
+  /**
+   * It ended by itself, ran into the limit older versions had, or the user
+   * stopped it; `running` for a check-in, which has no end yet.
+   */
+  end: 'exited' | 'timed_out' | 'stopped_by_user' | 'running'
   succeeded: boolean
   /** `null` when a signal ended it or it never exited by itself. */
   exitCode: number | null
@@ -37,15 +42,19 @@ export function isShellNote(block: { type: string; extra?: Record<string, unknow
   return block.type === 'user' && block.extra?.from_agent === 'shell'
 }
 
-/** How a background command ended, when the row is its end report. */
+/**
+ * How a background command ended, when the row is its end report, or that
+ * it still runs (`end: 'running'`), when the row is a check-in.
+ */
 export function commandExit(extra: unknown): CommandExit | null {
-  const raw = record(record(extra)?.command_exit)
+  const running = record(record(extra)?.command_running)
+  const raw = running ?? record(record(extra)?.command_exit)
   if (!raw || typeof raw.number !== 'number') return null
   return {
     number: raw.number,
     command: text(raw.command),
     description: text(raw.description),
-    end: raw.end === 'timed_out' || raw.end === 'stopped_by_user' ? raw.end : 'exited',
+    end: running ? 'running' : raw.end === 'timed_out' || raw.end === 'stopped_by_user' ? raw.end : 'exited',
     succeeded: raw.succeeded === true,
     exitCode: typeof raw.exit_code === 'number' ? raw.exit_code : null,
     ranSeconds: count(raw.ran_seconds),
@@ -57,6 +66,7 @@ export function commandExit(extra: unknown): CommandExit | null {
 
 /** The outcome as a terminal shows it: `exit 0`, `exit 101`, or why it has no exit code. */
 export function commandOutcome(exit: CommandExit): { text: string; tone: 'ok' | 'error' | 'neutral' } {
+  if (exit.end === 'running') return { text: 'still running', tone: 'neutral' }
   if (exit.end === 'stopped_by_user') return { text: 'stopped', tone: 'neutral' }
   if (exit.end === 'timed_out') return { text: 'timed out', tone: 'error' }
   if (exit.exitCode === null) return { text: 'failed', tone: 'error' }

@@ -1,4 +1,7 @@
-//! `/api/agents` — agent definition files.
+//! `/api/agents` — the agent file (`code.md`): the prompt, model and
+//! tools of the agent every session runs (delegated sessions are copies of
+//! it). Other files in the agents folder are former agent profiles, which
+//! nothing reads.
 
 use crate::error::{ApiError, ApiResult};
 use crate::providers::{self as prov, s};
@@ -10,25 +13,16 @@ use appv3_agent::loader::{self, AgentConfig};
 use appv3_agent::prompts;
 use appv3_core::runtime_settings as rs;
 use appv3_core::settings;
-use axum::extract::Path as AxPath;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use bytes::Bytes;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/", get(list_agents).post(create_agent))
-        // Static segments shadow `/{name}` in axum; FastAPI falls through to
-        // `/{name}` for the other methods, so forward them explicitly.
-        .route("/registry", get(get_registry).put(|b: Bytes| update_by_name("registry".into(), b)).delete(|| delete_by_name("registry".into())))
-        .route("/members", get(list_members).post(create_member).put(|b: Bytes| update_by_name("members".into(), b)).delete(|| delete_by_name("members".into())))
-        .route("/code", get(get_code).put(update_code).delete(|| delete_by_name("code".into())))
-        .route("/members/{name}", get(get_member).put(update_member).delete(delete_member))
-        .route("/{name}", get(get_by_name).put(|AxPath(n): AxPath<String>, b: Bytes| update_by_name(n, b)).delete(|AxPath(n): AxPath<String>| delete_by_name(n)))
+    Router::new().route("/", get(list_agents)).route("/registry", get(get_registry)).route("/code", get(get_code).put(update_code))
 }
 
 // ── agent_fs ────────────────────────────────────────────────────────────────
@@ -36,21 +30,19 @@ pub fn router() -> Router<AppState> {
 enum FsError {
     Path(String),
     NotFound(String),
-    Conflict(String),
 }
 
 impl FsError {
     fn msg(&self) -> String {
         match self {
-            FsError::Path(m) | FsError::NotFound(m) | FsError::Conflict(m) => m.clone(),
+            FsError::Path(m) | FsError::NotFound(m) => m.clone(),
         }
     }
-    /// Standard mapping: path → 400, not found → 404, conflict → 409.
+    /// Standard mapping: path → 400, not found → 404.
     fn api(self) -> ApiError {
         match self {
             FsError::Path(m) => ApiError::bad_request(m),
             FsError::NotFound(m) => ApiError::not_found(m),
-            FsError::Conflict(m) => ApiError::conflict(m),
         }
     }
 }
@@ -104,38 +96,6 @@ fn agent_file(name: &str) -> Result<PathBuf, FsError> {
     Ok(file)
 }
 
-fn list_agent_names() -> Vec<String> {
-    let root = agents_dir();
-    if !root.exists() {
-        return vec![];
-    }
-    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(rd) = std::fs::read_dir(d) else { return };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.extension().map(|x| x == "md").unwrap_or(false) && p.file_stem().is_some() {
-                out.push(p.clone());
-            }
-            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-                walk(&p, out);
-            }
-        }
-    }
-    let mut files = vec![];
-    walk(&root, &mut files);
-    let mut names: Vec<String> = files
-        .iter()
-        .filter_map(|p| {
-            let rel = p.strip_prefix(&root).ok()?;
-            let mut s = rel.to_string_lossy().replace('\\', "/");
-            s.truncate(s.len() - 3);
-            (!s.is_empty()).then_some(s)
-        })
-        .collect();
-    names.sort();
-    names
-}
-
 fn read_agent(name: &str) -> Result<Record, FsError> {
     let file = agent_file(name)?;
     if !file.is_file() {
@@ -145,24 +105,11 @@ fn read_agent(name: &str) -> Result<Record, FsError> {
     Ok(Record { name: name.into(), path: pstr(&file), content })
 }
 
-fn write_agent(name: &str, content: &str, create: bool) -> Result<Record, FsError> {
+fn write_agent(name: &str, content: &str) -> Result<Record, FsError> {
     let file = agent_file(name)?;
-    if create && file.exists() {
-        return Err(FsError::Conflict(format!("Agent '{name}' already exists.")));
-    }
     appv3_core::secret_files::write_atomic(&file, content).map_err(|e| FsError::Path(e.to_string()))?;
     tracing::info!("agent_fs_write name={} bytes={}", name, content.chars().count());
     Ok(Record { name: name.into(), path: pstr(&file), content: content.into() })
-}
-
-fn delete_agent_file(name: &str) -> Result<(), FsError> {
-    let file = agent_file(name)?;
-    if !file.is_file() {
-        return Err(FsError::NotFound(format!("Agent '{name}' not found.")));
-    }
-    std::fs::remove_file(&file).map_err(|e| FsError::Path(e.to_string()))?;
-    tracing::info!("agent_fs_delete name={}", name);
-    Ok(())
 }
 
 // ── parsing & effective config ──────────────────────────────────────────────
@@ -184,8 +131,8 @@ fn check_escaping(content: &str) -> ApiResult<()> {
     }
 }
 
-/// Parse an agent file's frontmatter and body into an `AgentConfig`.
-fn parse_content(content: &str, expected_name: Option<&str>) -> Result<AgentConfig, String> {
+/// Parse the agent file's frontmatter and body into an `AgentConfig`.
+fn parse_content(content: &str) -> Result<AgentConfig, String> {
     let Some((block, body, _)) = loader::split_frontmatter(content) else {
         return Err("Missing YAML frontmatter. Expected '---\\n<yaml>\\n---\\n<system prompt>'.".into());
     };
@@ -198,28 +145,8 @@ fn parse_content(content: &str, expected_name: Option<&str>) -> Result<AgentConf
         raw = Value::Object(Map::new());
     }
     let Value::Object(mut meta) = raw else { return Err("Frontmatter must be a YAML mapping.".into()) };
-    match expected_name.filter(|n| !n.is_empty()) {
-        Some(expected) => {
-            let stem = path_parts(expected).last().cloned().unwrap_or_default();
-            if let Some(actual) = meta.get("name").filter(|v| appv3_core::pyjson::truthy(v)) {
-                let ok = matches!(actual, Value::String(a) if a == expected || *a == stem);
-                if !ok {
-                    let shown = match actual {
-                        Value::String(a) => a.clone(),
-                        other => appv3_agent::pystr::py_str(other),
-                    };
-                    return Err(format!("Agent profile declared name '{shown}', expected '{expected}'"));
-                }
-            }
-            if !meta.contains_key("name") {
-                meta.insert("name".into(), json!(stem));
-            }
-        }
-        None => {
-            if !meta.contains_key("name") {
-                meta.insert("name".into(), json!("code"));
-            }
-        }
+    if !meta.contains_key("name") {
+        meta.insert("name".into(), json!("code"));
     }
     let body = py_strip(&body);
     meta.insert("system_prompt".into(), json!(if body.is_empty() { "You are a helpful assistant.".to_string() } else { body }));
@@ -238,33 +165,21 @@ fn or_empty(v: &Option<String>, fallback: &str) -> Option<String> {
     }
 }
 
-/// `_effective_config(cfg, mode="coding")`.
+/// `_effective_config(cfg, mode="coding")`: the tools and prompt the agent
+/// gets on top of what its file says.
 fn effective_config(cfg: &AgentConfig) -> AgentConfig {
     let mut d = cfg.clone();
-    if d.role == "lead" {
-        let mut tools: Vec<String> = ["skill", "todo", "schedule", "note"].map(String::from).to_vec();
-        tools.append(&mut d.tools);
-        d.tools = tools;
-        if d.name == "code" {
-            d.description = or_empty(&d.description, prompts::coding_description());
-            if d.system_prompt.is_empty() {
-                d.system_prompt = prompts::coding_prompt().to_string();
-            }
-            let mut t = prompts::coding_tools();
-            t.append(&mut d.tools);
-            d.tools = dedup(t);
+    let mut tools: Vec<String> = ["skill", "todo", "schedule", "note"].map(String::from).to_vec();
+    tools.append(&mut d.tools);
+    d.tools = tools;
+    if d.name == "code" {
+        d.description = or_empty(&d.description, prompts::coding_description());
+        if d.system_prompt.is_empty() {
+            d.system_prompt = prompts::coding_prompt().to_string();
         }
-    } else if d.role == "member" {
-        if let Some(bp) = prompts::member_profiles().get(&d.name) {
-            let bs = |k: &str| bp.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
-            d.description = or_empty(&d.description, &bs("description"));
-            if d.system_prompt.is_empty() || prompts::is_shipped_member_prompt(&d.name, &d.system_prompt) {
-                d.system_prompt = bs("prompt");
-            }
-            if d.tools.is_empty() {
-                d.tools = bp.get("tools").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
-            }
-        }
+        let mut t = prompts::coding_tools();
+        t.append(&mut d.tools);
+        d.tools = t;
     }
     d.tools = dedup(std::mem::take(&mut d.tools));
     d
@@ -275,51 +190,27 @@ fn detail(r: &Record, config: Option<Value>, error: Option<String>) -> Value {
 }
 
 /// Read + parse into an `AgentDetail` (parse errors land in `error`).
-fn read_detail(r: &Record, expected: Option<&str>) -> Value {
-    match parse_content(&r.content, expected) {
+fn read_detail(r: &Record) -> Value {
+    match parse_content(&r.content) {
         Ok(cfg) => detail(r, Some(effective_config(&cfg).dump_exclude_none()), None),
         Err(e) => detail(r, None, Some(e)),
     }
 }
 
-/// Validate the written agent file, restoring the rollback copy on failure.
-fn validate_or_restore(rollback_name: Option<&str>, rollback_content: Option<&str>) -> ApiResult<()> {
-    let dir = match rollback_name {
-        None => agents_dir(),
-        Some(n) => {
-            let parts = path_parts(n);
-            if parts.len() <= 1 {
-                agents_dir()
-            } else {
-                let mut d = agents_dir();
-                for p in &parts[..parts.len() - 1] {
-                    d.push(p);
-                }
-                d
-            }
-        }
-    };
+/// Validate the written agent file, restoring `previous` on failure.
+fn validate_or_restore(previous: &str) -> ApiResult<()> {
+    let dir = agents_dir();
     let check = || -> Result<(), String> {
         let resolved = resolve(&dir);
         let target = resolved.join("code.md");
         if !resolved.exists() || !target.is_file() {
-            return Err(format!("No agents would remain in '{}'. At least one .md file is required.", pstr(&dir)));
+            return Err(format!("No agent file would remain in '{}'.", pstr(&dir)));
         }
         loader::validate_canonical_code_profile(&target).map(|_| ())
     };
     if let Err(e) = check() {
-        match (rollback_name, rollback_content) {
-            (Some(n), Some(c)) => {
-                if let Err(err) = write_agent(n, c, false) {
-                    tracing::error!("agents_rollback_failed name={} error={}", n, err.msg());
-                }
-            }
-            (Some(n), None) => {
-                if let Err(err) = delete_agent_file(n) {
-                    tracing::error!("agents_rollback_delete_failed name={} error={}", n, err.msg());
-                }
-            }
-            _ => {}
+        if let Err(err) = write_agent("code", previous) {
+            tracing::error!("agents_rollback_failed name=code error={}", err.msg());
         }
         return Err(ApiError::unprocessable(e));
     }
@@ -371,17 +262,11 @@ async fn warm_provider_model_cache() -> ApiResult<()> {
     Ok(())
 }
 
-fn member_entries() -> Vec<Value> {
-    let mut profiles = loader::load_member_profiles(&agents_dir());
-    profiles.sort_by(|a, b| a.1.name.cmp(&b.1.name));
-    profiles.into_iter().map(|(_, p)| json!({"name": p.name, "description": p.description, "tools": p.tools, "model": p.model})).collect()
-}
-
 /// Built-in and MCP tools agents can enable, sorted, minus the ones the
-/// runtime injects on its own. `lead` and `member` say which kind of agent
-/// file can list each one.
+/// runtime injects on its own (`lead: false`: the agent has it without
+/// listing it).
 fn tool_catalog() -> Vec<Value> {
-    use appv3_agent::tool_registry::{given_without_listing, member_can_list};
+    use appv3_agent::tool_registry::given_without_listing;
     let mut catalog: Vec<(String, String)> = loader::default_tool_registry()
         .into_values()
         .map(|tool| {
@@ -389,10 +274,10 @@ fn tool_catalog() -> Vec<Value> {
             (tool.name().to_string(), desc)
         })
         // The tools the runtime gives an agent on its own are not offered.
-        .filter(|(n, _)| !given_without_listing(n) || member_can_list(n))
+        .filter(|(n, _)| !given_without_listing(n))
         .collect();
     catalog.sort_by(|a, b| a.0.cmp(&b.0));
-    catalog.into_iter().map(|(n, d)| json!({"name": n, "description": d, "lead": !given_without_listing(&n), "member": member_can_list(&n)})).collect()
+    catalog.into_iter().map(|(n, d)| json!({"name": n, "description": d, "lead": !given_without_listing(&n)})).collect()
 }
 
 async fn get_registry() -> ApiResult<Response> {
@@ -476,12 +361,7 @@ async fn get_registry() -> ApiResult<Response> {
     }
     models.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
     let models: Vec<Value> = models.into_iter().map(|(_, _, v)| v).collect();
-    let members = blocking(member_entries).await;
-    Ok(json(json!({"tools": tools, "skills": skills, "providers": providers, "models": models, "member_profiles": members})))
-}
-
-async fn list_members() -> Response {
-    json(Value::Array(blocking(member_entries).await))
+    Ok(json(json!({"tools": tools, "skills": skills, "providers": providers, "models": models})))
 }
 
 // ── CRUD ────────────────────────────────────────────────────────────────────
@@ -489,7 +369,7 @@ async fn list_members() -> Response {
 async fn get_code() -> ApiResult<Response> {
     let r = read_agent("code").map_err(FsError::api)?;
     check_escaping(&r.content)?;
-    Ok(json(read_detail(&r, None)))
+    Ok(json(read_detail(&r)))
 }
 
 async fn update_code(raw: Bytes) -> ApiResult<Response> {
@@ -504,121 +384,34 @@ fn do_update_code(bname: String, content: String) -> ApiResult<Response> {
     }
     let previous = read_agent(name).map_err(FsError::api)?;
     check_escaping(&content)?;
-    let cfg = parse_content(&content, None).map_err(ApiError::unprocessable)?;
-    let record = write_agent(name, &content, false).map_err(FsError::api)?;
-    validate_or_restore(Some(name), Some(&previous.content))?;
+    let cfg = parse_content(&content).map_err(ApiError::unprocessable)?;
+    let record = write_agent(name, &content).map_err(FsError::api)?;
+    validate_or_restore(&previous.content)?;
     Ok(json(detail(&record, Some(cfg.dump_exclude_none()), None)))
-}
-
-async fn get_member(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    let r = read_agent(&name).map_err(FsError::api)?;
-    check_escaping(&r.content)?;
-    Ok(json(read_detail(&r, Some(&name))))
-}
-
-async fn update_member(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
-    let (bname, content) = write_body(&raw)?;
-    do_update_member(&name, bname, content)
-}
-
-fn do_update_member(name: &str, bname: String, content: String) -> ApiResult<Response> {
-    if bname != name {
-        return Err(ApiError::unprocessable(format!("URL name '{name}' does not match body name '{bname}'.")));
-    }
-    let previous = read_agent(name).map_err(FsError::api)?;
-    check_escaping(&content)?;
-    let cfg = parse_content(&content, Some(name)).map_err(ApiError::unprocessable)?;
-    let record = write_agent(name, &content, false).map_err(FsError::api)?;
-    validate_or_restore(Some(name), Some(&previous.content))?;
-    loader::clear_member_profiles_cache();
-    Ok(json(detail(&record, Some(cfg.dump_exclude_none()), None)))
-}
-
-async fn create_member(raw: Bytes) -> ApiResult<Response> {
-    let (bname, content) = write_body(&raw)?;
-    do_create_member(bname, content)
-}
-
-fn do_create_member(bname: String, content: String) -> ApiResult<Response> {
-    let name = py_strip(&bname);
-    check_escaping(&content)?;
-    let cfg = parse_content(&content, Some(&name)).map_err(ApiError::unprocessable)?;
-    let record = write_agent(&name, &content, true).map_err(FsError::api)?;
-    validate_or_restore(Some(&name), None)?;
-    loader::clear_member_profiles_cache();
-    Ok(json_code(201, detail(&record, Some(effective_config(&cfg).dump_exclude_none()), None)))
-}
-
-async fn delete_member(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    do_delete_member(&name)
-}
-
-fn do_delete_member(name: &str) -> ApiResult<Response> {
-    if name == "code" {
-        return Err(ApiError::bad_request("Cannot delete canonical coding agent 'code'."));
-    }
-    delete_agent_file(name).map_err(FsError::api)?;
-    loader::clear_member_profiles_cache();
-    Ok(no_content())
 }
 
 fn summary(name: &str) -> Value {
-    let fallback_role = if name == "code" { "lead" } else { "member" };
-    let res = read_agent(name).map_err(|e| e.msg()).and_then(|r| parse_content(&r.content, Some(name)));
-    match res {
+    match read_agent(name).map_err(|e| e.msg()).and_then(|r| parse_content(&r.content)) {
         Ok(cfg) => {
             let eff = effective_config(&cfg);
-            let role = if cfg.role.is_empty() { fallback_role.to_string() } else { cfg.role.clone() };
-            json!({"name": name, "role": role, "description": eff.description, "model": eff.model, "tools": eff.tools, "valid": true, "error": null})
+            json!({"name": name, "description": eff.description, "model": eff.model, "tools": eff.tools, "valid": true, "error": null})
         }
-        Err(e) => json!({"name": name, "role": fallback_role, "description": null, "model": null, "tools": [], "valid": false, "error": e}),
+        Err(e) => json!({"name": name, "description": null, "model": null, "tools": [], "valid": false, "error": e}),
     }
 }
 
+/// The agent, as a one-item list (the shape the agents page reads).
 async fn list_agents() -> ApiResult<Response> {
     let agents = blocking(|| -> Result<Vec<Value>, String> {
         let root = agents_dir();
         if root.exists() {
             loader::ensure_builtin_code_agent(&root).map_err(|e| e.to_string())?;
-            loader::ensure_builtin_member_agents(&root).map_err(|e| e.to_string())?;
         }
-        let names = list_agent_names();
-        let mut ordered: Vec<&String> = names.iter().filter(|n| *n == "code").take(1).collect();
-        ordered.extend(names.iter().filter(|n| *n != "code"));
-        Ok(ordered.into_iter().map(|n| summary(n)).collect())
+        Ok(vec![summary("code")])
     })
     .await
     .map_err(ApiError::internal)?;
     Ok(json(json!({"agents": agents})))
-}
-
-async fn create_agent(raw: Bytes) -> ApiResult<Response> {
-    let (bname, content) = write_body(&raw)?;
-    if py_strip(&bname) == "code" {
-        return Err(ApiError::conflict("Canonical coding agent 'code' already exists."));
-    }
-    do_create_member(bname, content)
-}
-
-async fn get_by_name(AxPath(name): AxPath<String>) -> ApiResult<Response> {
-    if name == "code" {
-        return get_code().await;
-    }
-    let r = read_agent(&name).map_err(|e| ApiError::not_found(e.msg()))?;
-    check_escaping(&r.content)?;
-    Ok(json(read_detail(&r, Some(&name))))
-}
-
-async fn update_by_name(name: String, raw: Bytes) -> ApiResult<Response> {
-    let (bname, content) = write_body(&raw)?;
-    if name == "code" {
-        return do_update_code(bname, content);
-    }
-    do_update_member(&name, bname, content)
-}
-
-async fn delete_by_name(name: String) -> ApiResult<Response> {
-    do_delete_member(&name)
 }
 
 #[cfg(test)]
@@ -637,36 +430,32 @@ mod tests {
             assert!(!t["description"].as_str().unwrap().is_empty(), "{n}");
         }
         assert!(names.iter().all(|n| !["skill", "schedule", "script"].contains(n)), "{names:?}");
-        let flags = |n: &str| tools.iter().find(|t| t["name"] == n).map(|t| (t["lead"].as_bool().unwrap(), t["member"].as_bool().unwrap()));
-        assert_eq!(flags("todo"), Some((false, true)), "a lead always has todo; a member lists it");
-        assert_eq!(flags("shell"), Some((true, true)));
-        assert_eq!(flags("generate_image"), Some((true, false)));
+        assert!(!names.contains(&"todo"), "every agent has todo: {names:?}");
+        assert!(tools.iter().all(|t| t["lead"] == true && t.get("member").is_none()), "{tools:?}");
     }
 
     #[test]
     fn parse_content_rules() {
-        assert_eq!(parse_content("nope", None).unwrap_err(), "Missing YAML frontmatter. Expected '---\\n<yaml>\\n---\\n<system prompt>'.");
-        let c = parse_content("---\nrole: member\n---\n", Some("x")).unwrap();
-        assert_eq!(c.name, "x");
+        assert_eq!(parse_content("nope").unwrap_err(), "Missing YAML frontmatter. Expected '---\\n<yaml>\\n---\\n<system prompt>'.");
+        let c = parse_content("---\nrole: member\n---\n").unwrap();
+        assert_eq!(c.name, "code");
         assert_eq!(c.system_prompt, "You are a helpful assistant.");
-        assert_eq!(parse_content("---\nname: y\n---\nhi", Some("x")).unwrap_err(), "Agent profile declared name 'y', expected 'x'");
-        assert_eq!(parse_content("---\n- a\n---\n", None).unwrap_err(), "Frontmatter must be a YAML mapping.");
-        let e = parse_content("---\nmodel: bad\ntools: 3\n---\n", None).unwrap_err();
+        assert_eq!(parse_content("---\n- a\n---\n").unwrap_err(), "Frontmatter must be a YAML mapping.");
+        let e = parse_content("---\nmodel: bad\ntools: 3\n---\n").unwrap_err();
         assert_eq!(e, "Input should be a valid list");
-        let e = parse_content("---\nmodel: bad\n---\n", None).unwrap_err();
+        let e = parse_content("---\nmodel: bad\n---\n").unwrap_err();
         assert!(e.starts_with("Value error, Agent 'code': invalid model 'bad'"), "{e}");
-        let c = parse_content("---\n---\n", None);
+        let c = parse_content("---\n---\n");
         assert!(c.is_err() || c.unwrap().name == "code");
     }
 
     #[test]
     fn effective_lead_tools() {
-        let c = parse_content("---\nname: other\ntools: [read, skill]\n---\nx", None).unwrap();
+        let c = parse_content("---\nname: code\ntools: [read, skill]\n---\nx").unwrap();
         let e = effective_config(&c);
-        assert_eq!(e.tools, vec!["skill", "todo", "schedule", "note", "read"]);
-        let dump = e.dump_exclude_none();
-        let keys: Vec<&String> = dump.as_object().unwrap().keys().collect();
-        assert_eq!(keys, vec!["name", "role", "system_prompt", "tools"]);
+        let keys: Vec<String> = e.dump_exclude_none().as_object().unwrap().keys().cloned().collect();
+        assert!(!keys.contains(&"role".to_string()), "{keys:?}");
+        assert!(["skill", "todo", "schedule", "note", "read"].iter().all(|t| e.tools.iter().any(|x| x == t)), "{:?}", e.tools);
     }
 
     /// `mcp` and `responses_api` were frontmatter fields nothing used. A file
@@ -674,12 +463,12 @@ mod tests {
     /// reported back.
     #[test]
     fn retired_frontmatter_fields_are_ignored() {
-        let c = parse_content("---\nname: code\nmodel: openai:gpt-5\nmcp:\n  - docs\nresponses_api: true\n---\nx", None).unwrap();
+        let c = parse_content("---\nname: code\nmodel: openai:gpt-5\nmcp:\n  - docs\nresponses_api: true\n---\nx").unwrap();
         let dump = c.dump_exclude_none();
         assert_eq!(dump.get("mcp"), None);
         assert_eq!(dump.get("responses_api"), None);
         assert_eq!(dump["model"], "openai:gpt-5");
-        assert!(parse_content("---\nname: code\nmodel: openai:gpt-5\nmcp: 3\nresponses_api: maybe\n---\nx", None).is_ok());
+        assert!(parse_content("---\nname: code\nmodel: openai:gpt-5\nmcp: 3\nresponses_api: maybe\n---\nx").is_ok());
     }
 
     #[test]

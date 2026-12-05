@@ -1,7 +1,7 @@
 /** The desktop app's watch for devices waiting to join the account. */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
 
@@ -54,10 +54,20 @@ function serve(status: CloudStatus, pending: () => Response) {
   )
 }
 
+let client: QueryClient
+
 function renderWatcher() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}><DesktopApprovalWatcher /></QueryClientProvider>)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return render(<QueryClientProvider client={client}><DesktopApprovalWatcher /></QueryClientProvider>)
 }
+
+/** The next 30 s poll of the pending list, or a status read, without the wait. */
+const refetch = (key: 'pending' | 'status') => act(async () => { await client.refetchQueries({ queryKey: ['cloud', key] })
+  // The query's notice to the component is batched on a timer.
+  await new Promise((resolve) => setTimeout(resolve, 10))
+})
+
+const ROW2: CloudPending = { ...ROW, enrollment_id: 'enr-2', fingerprint: 'D4E5 F6A7', created_at: Date.now() } as CloudPending
 
 describe('DesktopApprovalWatcher', () => {
   it('notifies with fixed text naming no device, and Review opens the approval sheet', async () => {
@@ -94,5 +104,62 @@ describe('DesktopApprovalWatcher', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(pendingAsked).toBe(1)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('prompts for a second approval that arrived while the first prompt was open, after Not now', async () => {
+    let rows: CloudPending[] = [ROW]
+    serve(SIGNER, () => HttpResponse.json(rows))
+    renderWatcher()
+    const first = await screen.findByRole('dialog')
+    expect(within(first).getByText(/9C02 E1B7/)).toBeTruthy()
+
+    rows = [ROW, ROW2]
+    await refetch('pending')
+    expect(sendDesktopNotification).toHaveBeenCalledTimes(2)
+    fireEvent.click(within(first).getByRole('button', { name: 'Not now' }))
+
+    const second = await screen.findByText(/D4E5 F6A7/)
+    expect(second).toBeTruthy()
+    // The one dismissed is not asked about again.
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await refetch('pending')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('prompts again for a new approval after Not now', async () => {
+    let rows: CloudPending[] = [ROW]
+    serve(SIGNER, () => HttpResponse.json(rows))
+    renderWatcher()
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    rows = [ROW, ROW2]
+    await refetch('pending')
+    expect(await screen.findByText(/D4E5 F6A7/)).toBeTruthy()
+  })
+
+  it('asks again once this computer approves again after a 403', async () => {
+    let status: CloudStatus = SIGNER
+    let forbidden = true
+    server.use(http.get(STATUS_URL, () => HttpResponse.json(status)))
+    server.use(
+      http.get(PENDING_URL, () => {
+        pendingAsked += 1
+        return forbidden ? HttpResponse.json({ detail: 'no' }, { status: 403 }) : HttpResponse.json([ROW])
+      }),
+    )
+    renderWatcher()
+    await waitFor(() => expect(pendingAsked).toBe(1))
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(pendingAsked).toBe(1)
+
+    status = { ...SIGNER, signer: false } as CloudStatus
+    await refetch('status')
+    status = SIGNER
+    forbidden = false
+    await refetch('status')
+
+    expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 })

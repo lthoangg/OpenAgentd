@@ -24,7 +24,7 @@ function num(source: string, pattern: RegExp): number {
 
 describe('the notch', () => {
   const css = read('web/src/island/island.css')
-  const rust = read('desktop/src-tauri/src/island.rs')
+  const rust = read('desktop/src-tauri/src/island/geometry.rs')
 
   it('draws its ears and wings at the widths the page measures with', () => {
     expect(num(css, /--island-ear:\s*(\d+)px/)).toBe(EAR_WIDTH)
@@ -46,7 +46,7 @@ describe('the notch', () => {
 
 describe('the pet', () => {
   const css = read('web/src/pet/pet.css')
-  const rust = read('desktop/src-tauri/src/pet.rs')
+  const rust = read('desktop/src-tauri/src/pet/geometry.rs')
 
   it('animates for as long as the page waits', () => {
     expect(num(css, /--pet-fold:\s*(\d+)ms/)).toBe(FOLD_MS)
@@ -86,10 +86,10 @@ describe('the tray popup', () => {
 })
 
 describe('the widgets', () => {
-  it('trust "Needs you" and "Running" for the same time on both phones', () => {
-    const swift = read('mobile/ios-widget/Extension/OpenAgentdWidgets.swift')
+  it('trust "Running" for the same time on both phones', () => {
+    const swift = read('mobile/ios-widget/Shared/WidgetRules.swift')
     const kotlin = read('mobile/android-plugin/android/src/main/java/Widgets.kt')
-    const iosMinutes = num(swift, /private let statusFreshFor: TimeInterval = (\d+) \* 60\b/)
+    const iosMinutes = num(swift, /let widgetStatusFreshFor: TimeInterval = (\d+) \* 60\b/)
     const androidMinutes = num(kotlin, /private const val STATUS_FRESH_MS = (\d+) \* 60_000L/)
     expect(iosMinutes).toBe(30)
     expect(androidMinutes).toBe(iosMinutes)

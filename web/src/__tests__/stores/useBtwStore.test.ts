@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { setApiBaseUrl } from '@/api/base-url'
 import type { SideQuestion } from '@/api/types'
 import { mergeLive } from '@/queries/useSideQuestionsQuery'
+import { NO_ANSWER } from '@/stores/btw-state'
 import { EMPTY_BTW, useBtwStore } from '@/stores/useBtwStore'
 
 const originalFetch = globalThis.fetch
@@ -77,7 +78,7 @@ describe('useBtwStore', () => {
     )
     // No final event: the connection dropped, so the stored row takes over.
     await useBtwStore.getState().ask(S, 'q')
-    expect(state().liveAnswer).toBeNull()
+    expect(state().liveAnswer).toEqual(NO_ANSWER)
   })
 
   it('keeps errors and stops with their partial answer', async () => {
@@ -193,7 +194,7 @@ describe('useBtwStore', () => {
     useBtwStore.setState({ sessions: { [S]: { open: true, view: 2, liveAnswer: { id: 'q', question: 'q', text: 'a', kind: 'done' }, revision: 3 } } })
     await useBtwStore.getState().clear(S)
     expect(calls[0]).toMatchObject({ url: '/api/agent/sessions/s1/btw', method: 'DELETE' })
-    expect(state()).toMatchObject({ open: true, view: null, liveAnswer: null, revision: 4 })
+    expect(state()).toMatchObject({ open: true, view: null, liveAnswer: NO_ANSWER, revision: 4 })
   })
 })
 

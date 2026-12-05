@@ -65,7 +65,7 @@ async fn tool_turn_persists_and_streams_like_v2() {
     // A read's text stays on the server until the user opens the call.
     assert!(!tool_end.1.contains("hello world") && tool_end.1.contains("\"result_omitted\":true"), "{}", tool_end.1);
 
-    let rows = appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap();
+    let rows = crate::common::without_workspace_notes(appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap());
     let roles: Vec<&str> = rows.iter().map(|r| r.role.as_str()).collect();
     assert_eq!(roles, vec!["user", "assistant", "tool", "assistant"]);
     assert_eq!(appv3_db::codec::api_uuid(&rows[0].id), mid);

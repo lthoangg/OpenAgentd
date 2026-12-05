@@ -101,7 +101,9 @@ def test_adds_the_widget_extension_embedded_in_the_app(tmp_path: Path):
     assert "      - target: OpenAgentdWidgets # openagentd-widgets\n" in yml
     assert "      - path: ../../../ios-widget/App # openagentd-widgets\n" in yml
     assert "      - path: ../../../ios-widget/Extension\n" in yml
-    assert yml.count("      - path: ../../../ios-widget/Shared") == 2
+    # The app, the widgets and the Notification Service (which updates the
+    # widgets from a push) all read the snapshot.
+    assert yml.count("      - path: ../../../ios-widget/Shared") == 3
     assert "        NSExtensionPointIdentifier: com.apple.widgetkit-extension\n" in yml
     # The template's last line is not glued to the appended block.
     assert "libapp.a\n  # >>> OpenAgentdWidgets" in yml

@@ -29,8 +29,6 @@ export const SSE_EVENT_TYPES = [
   'summarization_start',
   'summarization_content',
   'summarization_end',
-  'subagent_spawned',
-  'subagent_status',
 ] as const
 
 export type SSEEventType = (typeof SSE_EVENT_TYPES)[number]

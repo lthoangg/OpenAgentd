@@ -68,7 +68,7 @@ function historyWithQuestion(overrides: object = {}) {
 }))
 
 import { useAgentStore, isAwaitingRestartOutput } from '@/stores/useAgentStore'
-import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { isRunLive, runSince } from '@/stores/useAgentStore/run-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 
 beforeEach(() => {
@@ -103,7 +103,7 @@ describe('loadSession — pending question hydration', () => {
   it('does not start a progress timer for a turn that is not producing tokens', async () => {
     await useAgentStore.getState().loadSession('lead-sess')
 
-    expect(useAgentStore.getState().agentStreams.lead._turnStartedAt).toBeNull()
+    expect(runSince(useAgentStore.getState().sessionRun)).toBeNull()
   })
 
   it('leaves the card closed when the session has no open question', async () => {
@@ -141,12 +141,14 @@ describe('loadSession — pending question hydration', () => {
    */
   describe('a restart pending across the reload', () => {
     function suspendAndResume() {
+      // The session is already open: a load of another one would reset the run.
+      useAgentStore.setState({ sessionId: 'lead-sess' })
       useAgentStore.getState()._handleSSEEvent('agent_status', {
         agent: 'lead',
         status: 'waiting_input',
       })
       useAgentStore.getState().markTurnResuming()
-      expect(isAwaitingRestartOutput(useAgentStore.getState().agentStreams.lead)).toBe(true)
+      expect(isAwaitingRestartOutput(useAgentStore.getState())).toBe(true)
     }
 
     it('stops awaiting the restart when the fetch says the turn ended', async () => {
@@ -157,7 +159,7 @@ describe('loadSession — pending question hydration', () => {
 
       await useAgentStore.getState().loadSession('lead-sess')
 
-      expect(isAwaitingRestartOutput(useAgentStore.getState().agentStreams.lead)).toBe(false)
+      expect(isAwaitingRestartOutput(useAgentStore.getState())).toBe(false)
     })
 
     it('keeps awaiting the restart while the fetch says the turn is still open', async () => {
@@ -170,7 +172,7 @@ describe('loadSession — pending question hydration', () => {
 
       await useAgentStore.getState().loadSession('lead-sess')
 
-      expect(isAwaitingRestartOutput(useAgentStore.getState().agentStreams.lead)).toBe(true)
+      expect(isAwaitingRestartOutput(useAgentStore.getState())).toBe(true)
     })
 
     it('stops awaiting the restart when the turn parks on another question', async () => {
@@ -178,7 +180,7 @@ describe('loadSession — pending question hydration', () => {
 
       await useAgentStore.getState().loadSession('lead-sess')
 
-      expect(isAwaitingRestartOutput(useAgentStore.getState().agentStreams.lead)).toBe(false)
+      expect(isAwaitingRestartOutput(useAgentStore.getState())).toBe(false)
       expect(useAgentStore.getState().agentStreams.lead.status).toBe('waiting_input')
     })
   })

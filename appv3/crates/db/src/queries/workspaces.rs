@@ -1,9 +1,11 @@
 //! `coding_workspaces` queries.
 
-use crate::codec::{new_id, now_db};
+use super::workspace_state::{enter, transition, NewRow, WorkspaceEvent, WorkspaceState};
+use crate::codec::now_db;
 use crate::models::CodingWorkspace;
 use crate::pool::DbPool;
 use anyhow::Result;
+use sqlx::SqliteConnection;
 use std::path::Path;
 
 /// `Path(p).expanduser().resolve()` — resolves symlinks when the path exists,
@@ -41,125 +43,100 @@ pub async fn get_workspace_by_path(pool: &DbPool, path: &str) -> Result<Option<C
     Ok(sqlx::query_as::<_, CodingWorkspace>("SELECT * FROM coding_workspaces WHERE path = ?").bind(path).fetch_optional(pool).await?)
 }
 
+async fn get_in(conn: &mut SqliteConnection, path: &str) -> Result<Option<CodingWorkspace>> {
+    Ok(sqlx::query_as::<_, CodingWorkspace>("SELECT * FROM coding_workspaces WHERE path = ?").bind(path).fetch_optional(conn).await?)
+}
+
+/// Run `body` in a transaction that takes the write lock first (`BEGIN
+/// IMMEDIATE`). Filing a row reads the path, then inserts or moves what it
+/// found: under a plain transaction two callers could both read "no row" (the
+/// second insert then fails on the unique path), or the second's write fail
+/// as a stale snapshot, which the busy timeout does not retry.
+async fn exclusive<T>(pool: &DbPool, body: impl for<'c> AsyncFnOnce(&'c mut SqliteConnection) -> Result<T>) -> Result<T> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let out = body(&mut tx).await?;
+    tx.commit().await?;
+    Ok(out)
+}
+
+/// File `new` in the state `event` leads to, or move the row already at its
+/// path by the same event. Registering the same path twice, at once or not,
+/// is one row.
+async fn file_or_move(conn: &mut SqliteConnection, new: &NewRow<'_>, event: WorkspaceEvent, now: &str) -> Result<()> {
+    match get_in(conn, new.path).await? {
+        Some(row) => transition(conn, &row, event, now).await.map(drop),
+        None => enter(conn, new, event, now).await.map(drop),
+    }
+}
+
 /// Upsert a coding workspace (preserves an existing worktree row when a
-/// plain repo upsert without source arrives).
+/// plain repo upsert without source arrives). Idempotent: the row a first
+/// registration made is the one a concurrent second finds.
 pub async fn upsert_coding_workspace(pool: &DbPool, path: &str, kind: &str, source_path: Option<&str>, name: Option<&str>, managed: bool, hidden: bool) -> Result<CodingWorkspace> {
     let resolved = resolve_path(path);
     let source = source_path.map(resolve_path);
     let now = now_db();
-    match get_workspace_by_path(pool, &resolved).await? {
-        None => {
-            sqlx::query(
-                "INSERT INTO coding_workspaces (id, path, kind, source_path, name, managed, hidden, deleted_at, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
-            )
-            .bind(new_id())
-            .bind(&resolved)
-            .bind(kind)
-            .bind(&source)
-            .bind(name.map(str::to_string).unwrap_or_else(|| basename(&resolved)))
-            .bind(managed)
-            .bind(hidden)
-            .bind(&now)
-            .bind(&now)
-            .execute(pool)
-            .await?;
-        }
-        Some(row) => {
-            let preserve = row.kind == "worktree" && kind == "repo" && source.is_none();
-            if !preserve {
-                sqlx::query("UPDATE coding_workspaces SET kind = ?, source_path = ?, name = ?, managed = ?, hidden = ?, deleted_at = NULL, updated_at = ? WHERE id = ?")
-                    .bind(kind)
-                    .bind(&source)
-                    .bind(name.map(str::to_string).unwrap_or_else(|| basename(&resolved)))
-                    .bind(managed)
-                    .bind(hidden)
-                    .bind(&now)
-                    .bind(&row.id)
-                    .execute(pool)
-                    .await?;
-            } else {
-                let new_name = name.map(str::to_string).or(row.name.clone());
-                sqlx::query("UPDATE coding_workspaces SET name = ?, hidden = ?, deleted_at = NULL, updated_at = ? WHERE id = ?")
-                    .bind(new_name)
-                    .bind(hidden)
-                    .bind(&now)
-                    .bind(&row.id)
-                    .execute(pool)
-                    .await?;
+    let event = WorkspaceEvent::Register { hidden };
+    exclusive(pool, async |conn| {
+        match get_in(conn, &resolved).await? {
+            None => {
+                let new = NewRow { path: &resolved, kind, source_path: source.as_deref(), name: name.map(str::to_string).unwrap_or_else(|| basename(&resolved)), managed };
+                enter(conn, &new, event, &now).await?;
+            }
+            Some(row) => {
+                let preserve = row.kind == "worktree" && kind == "repo" && source.is_none();
+                if !preserve {
+                    sqlx::query("UPDATE coding_workspaces SET kind = ?, source_path = ?, name = ?, managed = ? WHERE id = ?")
+                        .bind(kind)
+                        .bind(&source)
+                        .bind(name.map(str::to_string).unwrap_or_else(|| basename(&resolved)))
+                        .bind(managed)
+                        .bind(&row.id)
+                        .execute(&mut *conn)
+                        .await?;
+                } else {
+                    let new_name = name.map(str::to_string).or(row.name.clone());
+                    sqlx::query("UPDATE coding_workspaces SET name = ? WHERE id = ?").bind(new_name).bind(&row.id).execute(&mut *conn).await?;
+                }
+                transition(conn, &row, event, &now).await?;
             }
         }
-    }
+        Ok(())
+    })
+    .await?;
     Ok(get_workspace_by_path(pool, &resolved).await?.expect("upserted"))
 }
 
 pub async fn hide_coding_workspace(pool: &DbPool, path: &str) -> Result<u64> {
     let resolved = resolve_path(path);
-    let n = sqlx::query("UPDATE coding_workspaces SET hidden = 1, updated_at = ? WHERE path = ?").bind(now_db()).bind(&resolved).execute(pool).await?.rows_affected();
-    if n > 0 {
-        return Ok(n);
-    }
     let now = now_db();
-    sqlx::query(
-        "INSERT INTO coding_workspaces (id, path, kind, source_path, name, managed, hidden, deleted_at, created_at, updated_at) \
-         VALUES (?, ?, 'repo', NULL, ?, 0, 1, NULL, ?, ?)",
-    )
-    .bind(new_id())
-    .bind(&resolved)
-    .bind(basename(&resolved))
-    .bind(&now)
-    .bind(&now)
-    .execute(pool)
-    .await?;
+    let new = NewRow { path: &resolved, kind: "repo", source_path: None, name: basename(&resolved), managed: false };
+    exclusive(pool, async |conn| file_or_move(conn, &new, WorkspaceEvent::Hide, &now).await).await?;
     Ok(1)
 }
 
 pub async fn mark_coding_workspace_deleted(pool: &DbPool, path: &str) -> Result<u64> {
     let resolved = resolve_path(path);
     let now = now_db();
-    let n = sqlx::query("UPDATE coding_workspaces SET hidden = 1, deleted_at = ?, updated_at = ? WHERE path = ?")
-        .bind(&now)
-        .bind(&now)
-        .bind(&resolved)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    if n > 0 {
-        return Ok(n);
-    }
-    sqlx::query(
-        "INSERT INTO coding_workspaces (id, path, kind, source_path, name, managed, hidden, deleted_at, created_at, updated_at) \
-         VALUES (?, ?, 'worktree', NULL, ?, 0, 1, ?, ?, ?)",
-    )
-    .bind(new_id())
-    .bind(&resolved)
-    .bind(basename(&resolved))
-    .bind(&now)
-    .bind(&now)
-    .bind(&now)
-    .execute(pool)
-    .await?;
+    let new = NewRow { path: &resolved, kind: "worktree", source_path: None, name: basename(&resolved), managed: false };
+    exclusive(pool, async |conn| file_or_move(conn, &new, WorkspaceEvent::Delete, &now).await).await?;
     Ok(1)
 }
 
 pub async fn rename_coding_workspace(pool: &DbPool, path: &str, name: &str) -> Result<CodingWorkspace> {
     let resolved = resolve_path(path);
     let now = now_db();
-    if get_workspace_by_path(pool, &resolved).await?.is_some() {
-        sqlx::query("UPDATE coding_workspaces SET name = ?, updated_at = ? WHERE path = ?").bind(name).bind(&now).bind(&resolved).execute(pool).await?;
-    } else {
-        sqlx::query(
-            "INSERT INTO coding_workspaces (id, path, kind, source_path, name, managed, hidden, deleted_at, created_at, updated_at) \
-             VALUES (?, ?, 'worktree', NULL, ?, 0, 0, NULL, ?, ?)",
-        )
-        .bind(new_id())
-        .bind(&resolved)
-        .bind(name)
-        .bind(&now)
-        .bind(&now)
-        .execute(pool)
-        .await?;
-    }
+    exclusive(pool, async |conn| {
+        if get_in(conn, &resolved).await?.is_some() {
+            sqlx::query("UPDATE coding_workspaces SET name = ?, updated_at = ? WHERE path = ?").bind(name).bind(&now).bind(&resolved).execute(conn).await?;
+        } else {
+            // A name for a folder with no row lists it: the user is using it.
+            let new = NewRow { path: &resolved, kind: "worktree", source_path: None, name: name.to_string(), managed: false };
+            enter(conn, &new, WorkspaceEvent::Register { hidden: false }, &now).await?;
+        }
+        Ok(())
+    })
+    .await?;
     Ok(get_workspace_by_path(pool, &resolved).await?.expect("row exists"))
 }
 
@@ -271,7 +248,7 @@ pub async fn relocate_summary(pool: &DbPool, from: &str, to: &str) -> Result<Rel
     .await?;
     s.target_sessions = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_sessions WHERE workspace = ? AND parent_session_id IS NULL").bind(to).fetch_one(pool).await?;
     let target_row = get_workspace_by_path(pool, to).await?;
-    s.merge = target_row.is_some_and(|r| !r.hidden && r.deleted_at.is_none()) || s.target_sessions > 0;
+    s.merge = target_row.is_some_and(|r| r.state() == WorkspaceState::Live) || s.target_sessions > 0;
     Ok(s)
 }
 
@@ -324,10 +301,10 @@ pub async fn relocate_workspace(pool: &DbPool, from: &str, to: &str) -> Result<(
     }
     for row in &rows {
         let Some(new_path) = rebase_path(&row.path, from, to) else { continue };
-        let existing: Option<String> = sqlx::query_scalar("SELECT id FROM coding_workspaces WHERE path = ?").bind(&new_path).fetch_optional(&mut *tx).await?;
+        let existing = get_in(&mut tx, &new_path).await?;
         match existing {
-            Some(id) => {
-                sqlx::query("UPDATE coding_workspaces SET hidden = 0, deleted_at = NULL, updated_at = ? WHERE id = ?").bind(&now).bind(&id).execute(&mut *tx).await?;
+            Some(target) => {
+                transition(&mut tx, &target, WorkspaceEvent::Register { hidden: false }, &now).await?;
                 sqlx::query("DELETE FROM coding_workspaces WHERE id = ?").bind(&row.id).execute(&mut *tx).await?;
             }
             None => {
@@ -336,13 +313,8 @@ pub async fn relocate_workspace(pool: &DbPool, from: &str, to: &str) -> Result<(
                     Some(n) if n == basename(&row.path) => basename(&new_path),
                     Some(n) => n.to_string(),
                 };
-                sqlx::query("UPDATE coding_workspaces SET path = ?, name = ?, hidden = 0, deleted_at = NULL, updated_at = ? WHERE id = ?")
-                    .bind(&new_path)
-                    .bind(renamed)
-                    .bind(&now)
-                    .bind(&row.id)
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query("UPDATE coding_workspaces SET path = ?, name = ? WHERE id = ?").bind(&new_path).bind(renamed).bind(&row.id).execute(&mut *tx).await?;
+                transition(&mut tx, row, WorkspaceEvent::Register { hidden: false }, &now).await?;
             }
         }
     }
@@ -353,6 +325,7 @@ pub async fn relocate_workspace(pool: &DbPool, from: &str, to: &str) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::codec::new_id;
 
     async fn fresh() -> (tempfile::TempDir, DbPool) {
         let dir = tempfile::tempdir().unwrap();
@@ -400,6 +373,89 @@ mod tests {
     fn sorted(mut v: Vec<String>) -> Vec<String> {
         v.sort();
         v
+    }
+
+    async fn count_rows(pool: &DbPool, path: &str) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM coding_workspaces WHERE path = ?").bind(path).fetch_one(pool).await.unwrap()
+    }
+
+    /// Two first sends in one new workspace register it at once: both succeed
+    /// and share the one row (the second used to fail on the unique path).
+    #[tokio::test]
+    async fn concurrent_first_registrations_of_one_path_make_one_row() {
+        let (d, pool) = fresh().await;
+        let ws = at(&d, "newproj");
+        let tasks: Vec<_> = (0..8)
+            .map(|_| {
+                let (pool, ws) = (pool.clone(), ws.clone());
+                tokio::spawn(async move { upsert_coding_workspace(&pool, &ws, "repo", None, None, false, false).await })
+            })
+            .collect();
+        for t in tasks {
+            let row = t.await.unwrap().expect("a concurrent registration must not fail");
+            assert_eq!(row.state(), WorkspaceState::Live);
+        }
+        assert_eq!(count_rows(&pool, &ws).await, 1);
+    }
+
+    /// Hide and remove racing end the same way whoever lands first: removed.
+    #[tokio::test]
+    async fn hide_and_delete_racing_end_deleted() {
+        for _ in 0..10 {
+            let (d, pool) = fresh().await;
+            let ws = at(&d, "gone");
+            upsert_coding_workspace(&pool, &ws, "worktree", Some(&at(&d, "src")), None, false, false).await.unwrap();
+            let (p1, p2, w1, w2) = (pool.clone(), pool.clone(), ws.clone(), ws.clone());
+            let (a, b) =
+                tokio::join!(tokio::spawn(async move { hide_coding_workspace(&p1, &w1).await }), tokio::spawn(async move { mark_coding_workspace_deleted(&p2, &w2).await }));
+            a.unwrap().unwrap();
+            b.unwrap().unwrap();
+            assert_eq!(get_workspace_by_path(&pool, &ws).await.unwrap().unwrap().state(), WorkspaceState::Deleted);
+            assert_eq!(count_rows(&pool, &ws).await, 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_moves_leave_the_row_in_the_state_the_table_says() {
+        let (d, pool) = fresh().await;
+        let ws = at(&d, "life");
+        let state = |pool: &DbPool, ws: &str| {
+            let (pool, ws) = (pool.clone(), ws.to_string());
+            async move { WorkspaceState::of(get_workspace_by_path(&pool, &ws).await.unwrap().as_ref()) }
+        };
+        assert_eq!(state(&pool, &ws).await, WorkspaceState::Absent);
+        hide_coding_workspace(&pool, &ws).await.unwrap();
+        assert_eq!(state(&pool, &ws).await, WorkspaceState::Hidden, "hiding an unknown folder files it hidden");
+        upsert_coding_workspace(&pool, &ws, "repo", None, None, false, false).await.unwrap();
+        assert_eq!(state(&pool, &ws).await, WorkspaceState::Live);
+        mark_coding_workspace_deleted(&pool, &ws).await.unwrap();
+        assert_eq!(state(&pool, &ws).await, WorkspaceState::Deleted);
+        hide_coding_workspace(&pool, &ws).await.unwrap();
+        assert_eq!(state(&pool, &ws).await, WorkspaceState::Deleted, "hiding a removed row does not bring it back");
+        let row = rename_coding_workspace(&pool, &ws, "Renamed").await.unwrap();
+        assert_eq!((row.state(), row.name.as_deref()), (WorkspaceState::Deleted, Some("Renamed")), "a rename changes no state");
+        upsert_coding_workspace(&pool, &ws, "repo", None, None, false, false).await.unwrap();
+        assert_eq!(state(&pool, &ws).await, WorkspaceState::Live, "opening a removed folder again lists it");
+    }
+
+    /// `hidden` and `deleted_at` encode one `WorkspaceState`, written only by
+    /// `workspace_state` (`appv3/AGENTS.md` → State machines).
+    #[test]
+    fn only_the_workspace_machine_writes_hidden_or_deleted_at() {
+        let src = include_str!("workspaces.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap();
+        let writes: Vec<&str> = code
+            .lines()
+            .filter(|l| {
+                let l = l.trim_start();
+                !l.starts_with("//")
+                    && (l.contains("INSERT INTO coding_workspaces")
+                        || (l.contains("SET ") && (l.contains("hidden") || l.contains("deleted_at")))
+                        || l.contains("hidden = ?")
+                        || l.contains("deleted_at = ?"))
+            })
+            .collect();
+        assert!(writes.is_empty(), "write through workspace_state instead: {writes:#?}");
     }
 
     #[test]

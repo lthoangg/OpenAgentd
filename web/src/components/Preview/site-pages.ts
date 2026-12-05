@@ -146,7 +146,23 @@ function newDriverId(): string {
 
 function sameFrame(a: ViewFrame | null, b: ViewFrame | null): boolean {
   if (a === null || b === null) return a === b
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height && (a.zoom ?? 1) === (b.zoom ?? 1)
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height && (a.zoom ?? 1) === (b.zoom ?? 1) && !a.hidden === !b.hidden
+}
+
+/**
+ * Where a page out of sight is laid out: at `size` (the device the agent
+ * asked for), fitted in the window's top-left corner and drawn smaller when
+ * larger than the window, as a tab draws it; with no size, the whole window.
+ * Null while the window has no size.
+ */
+export function outOfSightFrame(size: { width: number; height: number } | null, viewport: { width: number; height: number }): ViewFrame | null {
+  if (viewport.width < 1 || viewport.height < 1) return null
+  if (!size) return { x: 0, y: 0, width: 1, height: 1, hidden: true }
+  // The view takes zooms from 0.1.
+  const zoom = Math.max(0.1, Math.min(1, viewport.width / size.width, viewport.height / size.height))
+  const fraction = (value: number) => Math.round(Math.min(1, value) * 1e5) / 1e5
+  const frame: ViewFrame = { x: 0, y: 0, width: fraction((size.width * zoom) / viewport.width), height: fraction((size.height * zoom) / viewport.height), hidden: true }
+  return zoom < 1 ? { ...frame, zoom: Math.round(zoom * 1000) / 1000 } : frame
 }
 
 /** A command the view was given and has not answered. */
@@ -174,6 +190,8 @@ export class SitePage {
   /** The native view exists. */
   private opened = false
   private frame: ViewFrame | null = null
+  /** Where the view is laid out while no tab shows it (`layOutOutOfSight`); null leaves it where it was. */
+  private outOfSight: ViewFrame | null = null
   private readonly pending = new Map<string, Pending>()
   private reportedUrl = ''
   private doc: string | null = null
@@ -296,7 +314,7 @@ export class SitePage {
     const answers = this.answers
     this.set({ url, loading: true, error: null, notice: null })
     try {
-      await openBrowserView(this.viewId, url, frame)
+      await openBrowserView(this.viewId, url, frame ?? this.outOfSight)
       this.opened = true
       this.yielded = false
       // Only now: what the view said before it was sent was about the page before.
@@ -323,8 +341,19 @@ export class SitePage {
       return
     }
     this.frame = frame
-    if (this.opened) void setBrowserViewFrame(this.viewId, frame).catch(() => {})
+    if (this.opened) void setBrowserViewFrame(this.viewId, frame ?? this.outOfSight).catch(() => {})
     this.shownChanged(wasShown)
+  }
+
+  /**
+   * Where the page is laid out while no tab shows it (`outOfSightFrame`):
+   * the copy kept for the agent sets it to the device size the agent asked
+   * for, so the agent reads the page at that size.
+   */
+  layOutOutOfSight(frame: ViewFrame | null): void {
+    if (sameFrame(frame, this.outOfSight)) return
+    this.outOfSight = frame
+    if (frame && this.opened && this.frame === null) void setBrowserViewFrame(this.viewId, frame).catch(() => {})
   }
 
   /** The page came into the user's sight or left it: the server's rules for who drives depend on it. */

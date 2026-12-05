@@ -19,9 +19,9 @@ describe('workspace message parsers', () => {
   it('reads reply_from and labels it by status', () => {
     const done = replyFrom({ from_agent: 'infra', reply_from: { session_id: 's2', workspace: '/r/infra', workspace_name: 'infra', status: 'completed' } })
     expect(done).toEqual({ sessionId: 's2', workspace: '/r/infra', workspaceName: 'infra', status: 'completed' })
-    expect(replyLabel(done!)).toBe('Workspace reply')
-    expect(replyLabel(replyFrom({ reply_from: { session_id: 's2', status: 'error' } })!)).toBe('Workspace update · failed')
-    expect(replyLabel(replyFrom({ reply_from: { session_id: 's2', status: 'stopped' } })!)).toBe('Workspace update · stopped')
+    expect(replyLabel(done!)).toBe('Reply')
+    expect(replyLabel(replyFrom({ reply_from: { session_id: 's2', status: 'error' } })!)).toBe('Update · failed')
+    expect(replyLabel(replyFrom({ reply_from: { session_id: 's2', status: 'stopped' } })!)).toBe('Update · stopped')
     expect(replyFrom({ from_agent: 'explorer#1' })).toBeNull()
   })
 })

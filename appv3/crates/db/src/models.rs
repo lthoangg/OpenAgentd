@@ -9,11 +9,19 @@ use uuid::Uuid;
 /// Sparse allocation step for `session_messages.seq`.
 pub const SEQ_STEP: i64 = 1024;
 
+/// `extra` key of a `<workspace>` note (`agent::workspace_note`): the path
+/// it names. Such a note records where the session works, not what was
+/// said, so an undo leaves it (`queries::queued::revert_tail`) and
+/// `chat_sessions.announced_workspace` stays true to the history.
+pub const WORKSPACE_NOTE_KEY: &str = "workspace_note";
+
 /// `session_messages.kind` values.
 pub mod kind {
     pub const CHAT: &str = "chat";
     pub const NOTE: &str = "note";
     pub const QUEUED: &str = "queued";
+    /// A queued message that waits for the running turn to end.
+    pub const QUEUED_HELD: &str = "queued_held";
     pub const SUMMARY: &str = "summary";
     pub const REVERTED: &str = "reverted";
 }
@@ -48,6 +56,10 @@ pub struct ChatSession {
     /// The session in another workspace whose `workspace` send started this
     /// one; `None` for every other session.
     pub sent_from_session_id: Option<String>,
+    /// The workspace the agent was last told it works in (a `<workspace>`
+    /// note); `None` until the first. Written only by
+    /// `agent::workspace_note::transition`.
+    pub announced_workspace: Option<String>,
 }
 
 impl ChatSession {

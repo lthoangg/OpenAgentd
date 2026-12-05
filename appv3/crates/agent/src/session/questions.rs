@@ -17,7 +17,7 @@ impl AgentSession {
         match db::get_pending_question(&self.pool, &sid).await {
             Ok(Some(q)) => {
                 let status = normalize_question_status(reason);
-                match db::resolve_pending_question(&self.pool, &q.id, status, None).await {
+                match crate::question::close(&self.pool, &q.id, crate::question::Closed::from_reason(reason)).await {
                     Ok(Some(_)) => {
                         // Tell every connected client, or the card stays open
                         // and answerable (the answer would 409).
@@ -41,7 +41,7 @@ impl AgentSession {
     }
 
     pub async fn handle_question_answer(&self, question_id: &str, answers: &Value) -> anyhow::Result<()> {
-        if db::resolve_pending_question(&self.pool, question_id, "answered", Some(answers)).await?.is_some() {
+        if crate::question::answer_by_id(&self.pool, question_id, answers).await?.is_some() {
             self.resume_after_answer(question_id).await;
         }
         Ok(())
@@ -53,14 +53,7 @@ impl AgentSession {
     pub async fn resume_after_answer(&self, question_id: &str) {
         let _gate = self.question_gate.lock().await;
         let qid = db::codec::db_id(question_id);
-        let continued = {
-            let mut slot = self.continued_question.lock().unwrap();
-            let hit = slot.as_deref() == Some(qid.as_str());
-            if hit {
-                *slot = None;
-            }
-            hit
-        };
+        let continued = self.question_track.lock().unwrap().resume_is_spent(&qid);
         if continued || self.owns_turn() {
             tracing::info!("question_answer_left_to_running_turn session_id={} question_id={}", self.session_id(), question_id);
             return;
@@ -84,12 +77,12 @@ impl AgentSession {
             tracing::info!("question_resume_skipped session_id={} state={}", self.session_id(), self.state());
             return;
         }
-        self.emit("agent_status", Some("working"), None);
-        self.spawn_turn(TurnOptions { question_resume: true, ..Default::default() });
+        self.emit_status(None);
+        self.spawn_turn(TurnOptions::of(TurnOrigin::QuestionResume));
     }
 
     pub async fn handle_question_dismiss(&self, question_id: &str, reason: &str) -> anyhow::Result<()> {
-        if db::resolve_pending_question(&self.pool, question_id, normalize_question_status(reason), None).await?.is_none() {
+        if crate::question::close(&self.pool, question_id, crate::question::Closed::from_reason(reason)).await?.is_none() {
             return Ok(());
         }
         self.turn_suspension.lock().unwrap().clear_question();
@@ -97,7 +90,7 @@ impl AgentSession {
         // while the turn's other tools still run is left to that turn, which
         // reads the closed question when it ends.
         if self.try_transition(Transition::DismissQuestion) {
-            self.emit("agent_status", Some("idle"), None);
+            self.emit_status(None);
         }
         Ok(())
     }
@@ -108,21 +101,16 @@ impl AgentSession {
 pub(super) enum Suspension {
     #[default]
     None,
-    /// An `ask_user` question: `{question_id, session_id}`.
-    Question(Value),
-    /// An `ask_lead` request (a member only).
-    Lead(Value),
+    /// A question the turn asked: its id.
+    Question(String),
 }
 
 impl Suspension {
-    /// Record what the run's metadata says it paused on; a question wins
-    /// over a lead request, and the first of each is kept.
-    pub(super) fn record(&mut self, question: Option<Value>, lead: Option<Value>) {
-        match (&*self, question, lead) {
-            (Suspension::Question(_), _, _) => {}
-            (_, Some(q), _) => *self = Suspension::Question(q),
-            (Suspension::None, None, Some(l)) => *self = Suspension::Lead(l),
-            _ => {}
+    /// Record the question the run's metadata says it paused on; the
+    /// first is kept.
+    pub(super) fn record(&mut self, question: Option<String>) {
+        if let (Suspension::None, Some(q)) = (&*self, question) {
+            *self = Suspension::Question(q);
         }
     }
 

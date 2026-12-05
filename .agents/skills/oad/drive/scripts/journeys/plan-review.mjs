@@ -1,13 +1,14 @@
 // A plan review: comments on the plan go to the chat box with Reply in chat
 // and are sent as a normal message with a Plan comments card; a resubmitted
-// plan is approved with Keep going.
+// plan is approved with Keep going, and the approval fills the task board
+// from the plan's Approach steps.
 // Feature notes: ../../features/plan-review.md
 
 export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone }) {
   const passage = `Write the migration ${run}`
   const planArgs = (rev) => JSON.stringify({
     action: "write",
-    content: `# Ship it ${run}\n\n**Outcome:** the endpoint ships (${rev}).\n\n1. ${passage}\n2. Wire the endpoint\n\n**Done when:** the endpoint answers ${run}.`,
+    content: `# Ship it ${run}\n\n**Outcome:** the endpoint ships (${rev}).\n\n## Approach\n\n1. ${passage}\n2. **Wire the endpoint ${run}.** Route it. *Checkpoint:* it answers.\n\n**Done when:** the endpoint answers ${run}.`,
     submit: true,
   })
   const review = page.getByText("Needs you · a plan to review").first()
@@ -105,5 +106,27 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)
     expect(goal?.max_turns).toBe(1)
     expect(goal?.objective).toContain(`the endpoint answers ${run}`)
+  })
+
+  await step("the Tasks view already lists the plan's steps, the first in progress", async () => {
+    // The phone's plan sheet covers the chat; go back to reach its header.
+    if (phone) await page.getByRole("button", { name: "Back to Chat" }).click()
+    // The phone header counts open tasks; the desktop topbar shows done/total.
+    const tasksButton = phone
+      ? page.getByRole("button", { name: "Tasks, 2 open", exact: true })
+      : page.getByRole("button", { name: "Tasks", exact: true })
+    await expect(tasksButton).toContainText(phone ? "2" : "0/2")
+    await tasksButton.click()
+    const list = page.getByRole("list", { name: "Tasks" }).last()
+    const items = list.getByRole("listitem")
+    await expect(items).toHaveCount(2)
+    // In-progress tasks sort first.
+    await expect(items.first()).toContainText(passage)
+    await expect(items.nth(1)).toContainText(`Wire the endpoint ${run}`)
+    // The server seeded the board, and the model was told not to create the tasks again.
+    const { todos } = await api("GET", `/agent/sessions/${sessionId()}/todos`)
+    expect(todos.map((t) => [t.content, t.status])).toEqual([[passage, "in_progress"], [`Wire the endpoint ${run}`, "pending"]])
+    const resumed = JSON.stringify(modelRequests().filter((r) => r.stream).map((r) => r.request))
+    expect(resumed).toContain("Do not create these tasks again")
   })
 }

@@ -146,9 +146,9 @@ async fn steer_queue_and_stop_and_send_reach_a_busy_session() {
         message: message.into(),
         session_id,
         reply: false,
-        mode: None,
         delivery,
         worktree: None,
+        ..Default::default()
     };
     let calls = || mock.calls.lock().unwrap().len();
 
@@ -180,7 +180,9 @@ async fn steer_queue_and_stop_and_send_reach_a_busy_session() {
     assert!(!has_user(&before, "Also lint.") && has_user(&after, "Also lint."));
     assert_prefix(&before, &after);
     // What the model read mid-turn is what a reload renders (same bytes later).
-    let reloaded = appv3_agent::history::rows_to_llm_messages(appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap());
+    // Consecutive user rows (the `<workspace>` note and the task) go out as one.
+    let reloaded =
+        appv3_agent::streaming::merge_consecutive_user_messages(appv3_agent::history::rows_to_llm_messages(appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap()));
     let render =
         |msgs: &[ChatMessage]| -> Vec<String> { msgs.iter().filter_map(|m| if let ChatMessage::User { content: Some(c), .. } = m { Some(c.clone()) } else { None }).collect() };
     let live_users: Vec<String> = after.iter().filter(|(r, _)| r == "user").map(|(_, c)| c.clone()).collect();

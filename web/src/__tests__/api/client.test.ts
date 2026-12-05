@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import {
-  cancelQueuedMessage, createAgent, createWorktree, deleteAgent, getAgent,
-  listAgentFiles, listMemberProfiles, listSubagents, listWaiting, postAgentChat,
-  resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateAgent,
+  cancelQueuedMessage, createWorktree, getCodeAgent, getRegistry,
+  listTeam, listWaiting, postAgentChat,
+  resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateCodeAgent,
   submitOAuthCallback, updateSessionTitle, workspaceMediaUrl,
 } from '@/api/client'
+import * as api from '@/api/client'
 
 const originalFetch = globalThis.fetch
 
@@ -359,21 +360,19 @@ describe('updateSessionTitle', () => {
   })
 })
 
-describe('subagents API', () => {
-  it('fetches subagents for a session', async () => {
+describe('team API', () => {
+  it('fetches the sessions a session handed work to', async () => {
     let url = ''
     globalThis.fetch = mock((input) => {
       url = String(input)
       return Promise.resolve(new Response(JSON.stringify({
-        available_profiles: [{ name: 'explorer', tools: ['read'] }],
-        live_members: [{ member_id: 'explorer#1', status: 'working' }],
+        team: [{ session_id: 'c1', handle: 'explorer#1', status: 'working' }],
       })))
     }) as typeof fetch
 
-    const res = await listSubagents('session-123')
-    expect(url).toBe('/api/agent/sessions/session-123/subagents')
-    expect(res.available_profiles.length).toBe(1)
-    expect(res.live_members[0].member_id).toBe('explorer#1')
+    const res = await listTeam('session-123')
+    expect(url).toBe('/api/agent/sessions/session-123/team')
+    expect(res.team[0].handle).toBe('explorer#1')
   })
 
   it('fetches what a session still waits for', async () => {
@@ -381,7 +380,7 @@ describe('subagents API', () => {
     globalThis.fetch = mock((input) => {
       url = String(input)
       return Promise.resolve(new Response(JSON.stringify({
-        items: [{ kind: 'subagent', session_id: 'c1', title: 'Map the code', label: 'explorer#1', workspace: '', state: 'working' }],
+        items: [{ kind: 'session', session_id: 'c1', title: 'Map the code', label: 'explorer#1', workspace: '/repo', state: 'working' }],
       })))
     }) as typeof fetch
 
@@ -404,66 +403,29 @@ describe('subagents API', () => {
     expect(await stopCommand('session-123', 3)).toBe(false)
   })
 
-  it('fetches member profiles from /agents/members', async () => {
-    let url = ''
-    globalThis.fetch = mock((input) => {
-      url = String(input)
-      return Promise.resolve(new Response(JSON.stringify([
-        { name: 'explorer', tools: ['glob', 'read'] },
-        { name: 'researcher', tools: ['web_search'] },
-      ])))
-    }) as typeof fetch
-
-    const res = await listMemberProfiles()
-    expect(url).toBe('/api/agents/members')
-    expect(res.length).toBe(2)
-    expect(res[0].name).toBe('explorer')
-  })
-
-  it('lists agent files via /agents', async () => {
-    let url = ''
-    globalThis.fetch = mock((input) => {
-      url = String(input)
-      return Promise.resolve(new Response(JSON.stringify({
-        agents: [
-          { name: 'code', role: 'lead' },
-          { name: 'explorer', role: 'member' },
-        ],
-      })))
-    }) as typeof fetch
-
-    const res = await listAgentFiles()
-    expect(url).toBe('/api/agents')
-    expect(res.agents.length).toBe(2)
-    expect(res.agents[0].name).toBe('code')
-    expect(res.agents[1].name).toBe('explorer')
-  })
-
-  it('manages agents via CRUD methods', async () => {
+  it('reads and saves the one agent, `code`, and reads the registry', async () => {
     const calls: { url: string; method?: string }[] = []
-    globalThis.fetch = mock((input: any, init?: any) => {
-      calls.push({ url: String(input), method: init?.method })
+    globalThis.fetch = mock((input: unknown, init?: unknown) => {
+      calls.push({ url: String(input), method: (init as RequestInit | undefined)?.method })
       return Promise.resolve(new Response(JSON.stringify({
-        name: 'reviewer',
-        path: '/tmp/reviewer.md',
-        content: '---\nname: reviewer\n---\nPrompt',
+        name: 'code',
+        path: '/tmp/code.md',
+        content: '---\nname: code\n---\nPrompt',
+        tools: [], skills: [], providers: [], models: [],
       })))
     }) as typeof fetch
 
-    await getAgent('reviewer')
-    expect(calls[0]).toEqual({ url: '/api/agents/reviewer', method: undefined })
+    await getCodeAgent()
+    expect(calls[0]).toEqual({ url: '/api/agents/code', method: undefined })
+    await updateCodeAgent('updated content')
+    expect(calls[1]).toEqual({ url: '/api/agents/code', method: 'PUT' })
+    await getRegistry()
+    expect(calls[2]).toEqual({ url: '/api/agents/registry', method: undefined })
+  })
 
-    await createAgent('reviewer', 'content')
-    expect(calls[1]).toEqual({ url: '/api/agents', method: 'POST' })
-
-    await updateAgent('reviewer', 'updated content')
-    expect(calls[2]).toEqual({ url: '/api/agents/reviewer', method: 'PUT' })
-
-    globalThis.fetch = mock((input: any, init?: any) => {
-      calls.push({ url: String(input), method: init?.method })
-      return Promise.resolve(new Response(null, { status: 204 }))
-    }) as typeof fetch
-    await deleteAgent('reviewer')
-    expect(calls[3]).toEqual({ url: '/api/agents/reviewer', method: 'DELETE' })
+  it('has no client for agent profiles: the server has only the one agent', () => {
+    for (const removed of ['listAgentFiles', 'getAgent', 'createAgent', 'updateAgent', 'deleteAgent']) {
+      expect(removed in api).toBe(false)
+    }
   })
 })

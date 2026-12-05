@@ -13,6 +13,8 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
   const panel = page.getByRole("complementary", { name: "Review panel" })
   const tab = page.locator("[data-command-tab]")
   const output = page.locator("[data-command-output]")
+  const commandLine = page.locator("[data-command-line]")
+  const toolbar = page.locator("[data-command-tab] > div").first()
   const tabButton = page.getByRole("button", { name: `Command 1: Ticker ${run}`, exact: true })
   const runningLine = page.getByRole("button", { name: /^1 command running/ })
   // A phone shows the panel over the chat: back to the chat before the next click there.
@@ -42,6 +44,25 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
     await expect(tab.getByText(`Ticker ${run}`)).toBeVisible()
     await expect(tab.getByText("Running", { exact: true })).toBeVisible()
     await expect(output).toContainText(ready)
+  })
+
+  await step("the tab reads like a shell: the command on a $ line above its output, the toolbar names it", async () => {
+    await expect(commandLine).toHaveText(`$ ${ticker.command}`)
+    // The command line comes first, then what it printed.
+    expect((await output.textContent()).startsWith(`$ ${ticker.command}${ready}`)).toBe(true)
+    await expect(toolbar).toContainText(`Ticker ${run}`)
+    await expect(toolbar).not.toContainText(ticker.command)
+  })
+
+  await step("the same tab in the dark theme", async () => {
+    await page.emulateMedia({ colorScheme: "dark" })
+    await expect(page.locator("html")).toHaveClass(/dark/)
+    await expect(commandLine).toBeVisible()
+  })
+
+  await step("back to the light theme", async () => {
+    await page.emulateMedia({ colorScheme: "light" })
+    await expect(page.locator("html")).not.toHaveClass(/dark/)
   })
 
   await step("the output grows while the command runs", async () => {

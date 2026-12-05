@@ -1405,8 +1405,9 @@
         if (typeof cmd.path === 'string' && cmd.path && w.location.pathname !== cmd.path) {
           throw new Error('The page is at ' + w.location.pathname + ', not ' + cmd.path + ' yet.');
         }
-        // The app is still laying the page out at the size the agent asked for.
-        if (typeof cmd.width === 'number' && w.innerWidth !== cmd.width) {
+        // The app is still laying the page out at the size the agent asked
+        // for. A page drawn scaled (a site's view) may be a pixel off.
+        if (typeof cmd.width === 'number' && Math.abs(w.innerWidth - cmd.width) > 1) {
           throw new Error('The page is ' + w.innerWidth + 'px wide, not ' + cmd.width + 'px yet.');
         }
         var root = cmd.selector ? targetOf({ selector: cmd.selector }) : doc.body || doc.documentElement;

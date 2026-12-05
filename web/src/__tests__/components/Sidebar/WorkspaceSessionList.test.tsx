@@ -85,6 +85,35 @@ describe('WorkspaceSessionList — first load', () => {
   })
 })
 
+/** A delegated session as the session list carries it (a child row of its sender). */
+const childRow = (id: string, parent: string, handle: string, title: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
+  id,
+  parent_session_id: parent,
+  title,
+  workspace: '/test/workspace',
+  interaction_mode: 'code',
+  created_at: new Date().toISOString(),
+  updated_at: null,
+  agent_name: handle,
+  ...extra,
+})
+/** The team roster entry for it (`GET /sessions/{id}/team`). */
+const member = (id: string, sender: string, handle: string, status = 'answered', extra: Record<string, unknown> = {}) => ({
+  id: `link-${id}`,
+  sender_session_id: sender,
+  session_id: id,
+  handle,
+  status,
+  detail: null,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+  running: false,
+  title: null,
+  workspace: '/test/workspace',
+  workspace_name: 'workspace',
+  ...extra,
+})
+
 describe('WorkspaceSessionList — subagent sessions', () => {
   it('renders subagent sessions directly indented under parent session and selects them on click', async () => {
     const queryClient = new QueryClient({
@@ -93,6 +122,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 
     const parentSession: SessionResponse = {
       id: 'parent-123',
+      subagents: [childRow('sub-456', 'parent-123', 'explorer#1', 'Audit authentication routes')],
       title: 'Implement feature X',
       workspace: '/test/workspace',
       interaction_mode: 'code',
@@ -111,21 +141,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     )
 
     queryClient.setQueryData(
-      queryKeys.session.subagents('parent-123'),
-      {
-        available_profiles: [{ name: 'explorer' }],
-        live_members: [
-          {
-            session_id: 'sub-456',
-            member_id: 'explorer#1',
-            profile: 'explorer',
-            title: 'explorer#1: Audit authentication routes',
-            status: 'completed',
-            created_at: new Date().toISOString(),
-            has_pending_question: false,
-          },
-        ],
-      }
+      queryKeys.session.team('parent-123'),
+      { team: [member('sub-456', 'parent-123', 'explorer#1')] }
     )
 
     const handleSelect = mock(() => {})
@@ -147,7 +164,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     // Subagents start collapsed, even under the open session.
     expect(screen.getByText('Implement feature X')).toBeTruthy()
     expect(screen.queryByText('Audit authentication routes')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     expect(screen.getByText('explorer#1')).toBeTruthy()
     expect(screen.getByText('Audit authentication routes')).toBeTruthy()
 
@@ -157,7 +174,42 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     const selectedArg = handleSelect.mock.calls[0][0] as SessionResponse
     expect(selectedArg.id).toBe('sub-456')
     expect(selectedArg.parent_session_id).toBe('parent-123')
-    expect(selectedArg.title).toBe('explorer#1: Audit authentication routes')
+    expect(selectedArg.title).toBe('Audit authentication routes')
+    expect(handleSelect.mock.calls[0][1]).toBe('/test/workspace')
+  })
+
+  it('opens a delegated session that runs in another workspace in that workspace, named by its handle from the roster', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const parentSession: SessionResponse = {
+      id: 'parent-far',
+      title: 'Ship the orders API',
+      workspace: '/test/workspace',
+      interaction_mode: 'code',
+      created_at: new Date().toISOString(),
+      updated_at: null,
+      agent_name: 'code',
+      // The row has no agent name yet: the roster supplies the handle.
+      subagents: [childRow('far-1', 'parent-far', '', 'Add the queue', { workspace: '/other/infra', agent_name: null })],
+    }
+    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
+      pages: [{ data: [parentSession], has_more: false, next_cursor: null }],
+      pageParams: [null],
+    })
+    queryClient.setQueryData(queryKeys.session.team('parent-far'), {
+      team: [member('far-1', 'parent-far', 'code#1', 'working', { workspace: '/other/infra', workspace_name: 'infra' })],
+    })
+    const handleSelect = mock(() => {})
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceSessionList path="/test/workspace" currentSessionId="parent-far" onSessionSelect={handleSelect} onSessionDelete={() => {}} onSessionEdit={() => {}} onSessionLongPress={() => {}} onSessionContextActions={() => {}} />
+      </QueryClientProvider>
+    )
+
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
+    fireEvent.click(screen.getByText('code#1'))
+    expect(handleSelect).toHaveBeenCalledTimes(1)
+    expect((handleSelect.mock.calls[0][0] as SessionResponse).id).toBe('far-1')
+    expect(handleSelect.mock.calls[0][1]).toBe('/other/infra')
   })
 
   it('allows collapsing and expanding subagents via the count pill', async () => {
@@ -167,6 +219,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 
     const parentSession: SessionResponse = {
       id: 'parent-collapse-test',
+      subagents: [childRow('sub-789', 'parent-collapse-test', 'explorer#1', 'Trace AST nodes')],
       title: 'Refactor parser',
       workspace: '/test/workspace',
       interaction_mode: 'code',
@@ -184,21 +237,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     )
 
     queryClient.setQueryData(
-      queryKeys.session.subagents('parent-collapse-test'),
-      {
-        available_profiles: [{ name: 'explorer' }],
-        live_members: [
-          {
-            session_id: 'sub-789',
-            member_id: 'explorer#1',
-            profile: 'explorer',
-            title: 'explorer#1: Trace AST nodes',
-            status: 'completed',
-            created_at: new Date().toISOString(),
-            has_pending_question: false,
-          },
-        ],
-      }
+      queryKeys.session.team('parent-collapse-test'),
+      { team: [member('sub-789', 'parent-collapse-test', 'explorer#1')] }
     )
 
     render(
@@ -217,7 +257,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 
     // Collapsed by default, even though it is currentSessionId
     expect(screen.queryByText('Trace AST nodes')).toBeNull()
-    const toggleBtn = screen.getByLabelText('Expand 1 subagents')
+    const toggleBtn = screen.getByLabelText('Expand 1 agent')
     expect(toggleBtn).toBeTruthy()
     // The pill is its own control beside the title, not nested in the row
     // button, and there is no chevron gutter before the title.
@@ -232,8 +272,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     // Collapse again: the rows fold away (out of reach at once), then go.
     const timers = useFakeTimers()
     try {
-      fireEvent.click(screen.getByLabelText('Collapse 1 subagents'))
-      expect(screen.getByLabelText('Expand 1 subagents')).toBeTruthy()
+      fireEvent.click(screen.getByLabelText('Collapse 1 agent'))
+      expect(screen.getByLabelText('Expand 1 agent')).toBeTruthy()
       expect(screen.getByText('Trace AST nodes').closest('[inert]')).toBeTruthy()
       act(() => timers.tick(300))
       expect(screen.queryByText('Trace AST nodes')).toBeNull()
@@ -249,6 +289,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 
     const parentSession: SessionResponse = {
       id: 'parent-open-child',
+      subagents: [childRow('sub-open-1', 'parent-open-child', 'explorer#1', 'Read the routes')],
       title: 'Port the router',
       workspace: '/test/workspace',
       interaction_mode: 'code',
@@ -266,21 +307,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     )
 
     queryClient.setQueryData(
-      queryKeys.session.subagents('parent-open-child'),
-      {
-        available_profiles: [{ name: 'explorer' }],
-        live_members: [
-          {
-            session_id: 'sub-open-1',
-            member_id: 'explorer#1',
-            profile: 'explorer',
-            title: 'explorer#1: Read the routes',
-            status: 'completed',
-            created_at: new Date().toISOString(),
-            has_pending_question: false,
-          },
-        ],
-      }
+      queryKeys.session.team('parent-open-child'),
+      { team: [member('sub-open-1', 'parent-open-child', 'explorer#1')] }
     )
 
     render(
@@ -298,7 +326,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     )
 
     expect(screen.getByText('Read the routes')).toBeTruthy()
-    expect(screen.getByLabelText('Collapse 1 subagents').getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Collapse 1 agent').getAttribute('aria-expanded')).toBe('true')
   })
 
   it('opens the row actions for a subagent from its More button', async () => {
@@ -308,6 +336,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 
     const parentSession: SessionResponse = {
       id: 'parent-del-test',
+      subagents: [childRow('sub-del-1', 'parent-del-test', 'explorer#1', 'Check schema')],
       title: 'Database migration',
       workspace: '/test/workspace',
       interaction_mode: 'code',
@@ -325,21 +354,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
     )
 
     queryClient.setQueryData(
-      queryKeys.session.subagents('parent-del-test'),
-      {
-        available_profiles: [{ name: 'explorer' }],
-        live_members: [
-          {
-            session_id: 'sub-del-1',
-            member_id: 'explorer#1',
-            profile: 'explorer',
-            title: 'explorer#1: Check schema',
-            status: 'completed',
-            created_at: new Date().toISOString(),
-            has_pending_question: false,
-          },
-        ],
-      }
+      queryKeys.session.team('parent-del-test'),
+      { team: [member('sub-del-1', 'parent-del-test', 'explorer#1')] }
     )
 
     const handleActions = mock(() => {})
@@ -358,12 +374,12 @@ describe('WorkspaceSessionList — subagent sessions', () => {
       </QueryClientProvider>
     )
 
-    fireEvent.click(screen.getByLabelText('Expand 1 subagents'))
-    const subMore = screen.getByLabelText('More actions for subagent explorer#1')
+    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
+    const subMore = screen.getByLabelText('More actions for agent explorer#1')
     // Row actions and the subagent pill grow on touch (DESIGN.md touch parity).
     expect(subMore.className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^More actions for (?!subagent)/).className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^(Collapse|Expand) 1 subagents$/).className).toContain('pointer-coarse:h-9')
+    expect(screen.getByLabelText(/^More actions for (?!agent )/).className).toContain('pointer-coarse:size-9')
+    expect(screen.getByLabelText(/^(Collapse|Expand) 1 agent$/).className).toContain('pointer-coarse:h-9')
     fireEvent.click(subMore)
     expect(handleActions).toHaveBeenCalledTimes(1)
     const target = handleActions.mock.calls[0][0] as SessionResponse
@@ -478,6 +494,63 @@ describe('WorkspaceSessionList — the open session', () => {
 
     expect(await screen.findByText('Opened from a link')).toBeTruthy()
     expect(screen.getByText('Recent one')).toBeTruthy()
+  })
+
+  it('lists an open delegated session only under its parent, not again at the top level', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const parent: SessionResponse = { ...session('lead-1', 'Port the router'), subagents: [childRow('child-1', 'lead-1', 'explorer#1', 'Read the routes')] }
+    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
+      pages: [{ data: [parent], has_more: true, next_cursor: 'c1' }],
+      pageParams: [null],
+    })
+    queryClient.setQueryData(queryKeys.session.team('lead-1'), { team: [member('child-1', 'lead-1', 'explorer#1')] })
+    queryClient.setQueryData(queryKeys.session.sessions.detail('child-1'), {
+      ...session('child-1', 'explorer#1: Read the routes'),
+      parent_session_id: 'lead-1',
+      messages: [],
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceSessionList
+          path="/test/workspace"
+          currentSessionId="child-1"
+          onSessionSelect={() => {}}
+          onSessionDelete={() => {}}
+          onSessionEdit={() => {}}
+          onSessionLongPress={() => {}}
+          onSessionContextActions={() => {}}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Read the routes')).toBeTruthy()
+    expect(screen.queryByText('explorer#1: Read the routes')).toBeNull()
+  })
+
+  it('does not list a running delegated session at the top level', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
+      pages: [{ data: [session('lead-2', 'Port the router')], has_more: false, next_cursor: null }],
+      pageParams: [null],
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceSessionList
+          path="/test/workspace"
+          runningSessions={[{ ...session('child-2', 'explorer#1: Scan'), parent_session_id: 'lead-2', running: true }]}
+          onSessionSelect={() => {}}
+          onSessionDelete={() => {}}
+          onSessionEdit={() => {}}
+          onSessionLongPress={() => {}}
+          onSessionContextActions={() => {}}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Port the router')).toBeTruthy()
+    expect(screen.queryByText('explorer#1: Scan')).toBeNull()
   })
 
   it('puts an open session beyond the loaded page first when it has the newest activity', async () => {

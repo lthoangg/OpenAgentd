@@ -1,6 +1,12 @@
 //! Tests of `island.rs`: kept beside it so the module stays readable.
 
+use super::geometry::*;
+use super::feeds::*;
+use super::stream::*;
+use super::router::*;
+use super::clock::*;
 use super::*;
+use std::time::Instant;
 
 fn row(id: &str, title: Option<&str>, running: bool, needs_input: bool) -> SessionRow {
     SessionRow {
@@ -582,23 +588,32 @@ fn a_goal_s_last_turn_says_what_became_of_the_goal() {
 fn unread_is_newest_first_and_skips_the_session_on_screen() {
     let mut unread = vec![session("old", SessionState::Done)];
     let finished = vec![session("a", SessionState::Done), session("seen", SessionState::Failed)];
-    assert!(merge_unread(&mut unread, finished, &[], Some(&id_key("seen"))));
+    assert!(merge_unread(&mut unread, finished, &[], Some(&id_key("seen")), &mut 0));
     let ids: Vec<&str> = unread.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["a", "old"]);
 
-    assert!(!merge_unread(&mut unread, vec![], &[], None), "nothing changed");
+    assert!(!merge_unread(&mut unread, vec![], &[], None, &mut 0), "nothing changed");
 }
 
 #[test]
 fn unread_drops_a_session_that_runs_again_and_keeps_the_newest_few() {
     let mut unread = vec![session("a", SessionState::Done)];
-    assert!(merge_unread(&mut unread, vec![], &[session("a", SessionState::Running)], None));
+    assert!(merge_unread(&mut unread, vec![], &[session("a", SessionState::Running)], None, &mut 0));
     assert!(unread.is_empty());
 
     let finished: Vec<IslandSession> = (0..MAX_UNREAD + 2).map(|i| session(&format!("s{i}"), SessionState::Done)).collect();
-    merge_unread(&mut unread, finished, &[], None);
+    let mut dropped = 0;
+    merge_unread(&mut unread, finished, &[], None, &mut dropped);
     assert_eq!(unread.len(), MAX_UNREAD);
     assert_eq!(unread[0].id, "s0");
+    // The seventh finished session used to vanish without a trace.
+    assert_eq!(dropped, 2, "what fell off the end is counted");
+}
+
+#[test]
+fn the_island_is_told_how_many_finished_rows_did_not_fit() {
+    let status = IslandStatus { more_unread: 3, ..IslandStatus::default() };
+    assert_eq!(serde_json::to_value(&status).unwrap()["moreUnread"], 3);
 }
 
 #[test]
@@ -1002,10 +1017,165 @@ fn workspace_labels_are_the_folder_name() {
 fn the_pointer_is_read_less_often_the_further_it_is_from_the_island() {
     let canvas = Rect { x: 526.0, y: 602.0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
     let at = |inside, x, y| Some(PointerPayload { inside, x, y });
-    assert_eq!(pointer_poll_interval(&canvas, at(true, 230.0, 20.0)), POINTER_POLL_INSIDE, "over the pill");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 100.0)), POINTER_POLL, "just below the canvas");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, -100.0, 10.0)), POINTER_POLL, "beside it in the menu bar");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 600.0)), POINTER_FAR_POLL, "down in a window");
-    assert_eq!(pointer_poll_interval(&canvas, at(false, CANVAS_WIDTH + 500.0, 10.0)), POINTER_FAR_POLL, "far along the menu bar");
-    assert_eq!(pointer_poll_interval(&canvas, None), POINTER_POLL, "not read yet");
+    assert_eq!(pointer_poll_interval(&canvas, at(true, 230.0, 20.0), 0), POINTER_POLL_INSIDE, "over the pill");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 100.0), 0), POINTER_POLL, "just below the canvas");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, -100.0, 10.0), 0), POINTER_POLL, "beside it in the menu bar");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, 230.0, CANVAS_HEIGHT + 600.0), 0), POINTER_FAR_POLL, "down in a window");
+    assert_eq!(pointer_poll_interval(&canvas, at(false, CANVAS_WIDTH + 500.0, 10.0), 0), POINTER_FAR_POLL, "far along the menu bar");
+    assert_eq!(pointer_poll_interval(&canvas, None, 0), POINTER_POLL, "not read yet");
+}
+
+// One slow session list (over 10 s under load) used to drop the live
+// stream: every row of that server vanished, and two in a row announced
+// "Can't reach" for a server that was up.
+#[test]
+fn a_failed_list_keeps_the_stream_and_retries_the_list_on_its_own_backoff() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    let first = clock.list_failed(start);
+    let second = clock.list_failed(start + first);
+    assert!(second > first, "the list backs off: {first:?} then {second:?}");
+    assert!(!clock.quiet(start + first), "a failed list is not a dead stream");
+    assert!(!clock.refresh_due(start + first + second - Duration::from_millis(1), false));
+    assert!(clock.refresh_due(start + first + second, false), "the list is tried again when its delay is up");
+    clock.list_ok();
+    assert_eq!(clock.list_failed(start), LIST_RETRY_BASE.saturating_mul(2), "a good list starts the count over");
+}
+
+#[test]
+fn an_event_during_a_list_backoff_does_not_bring_the_retry_forward() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    let delay = clock.list_failed(start);
+    clock.refresh_soon(start);
+    assert!(!clock.refresh_due(start + REFRESH_DEBOUNCE, false));
+    assert!(clock.refresh_due(start + delay, false));
+}
+
+#[test]
+fn the_stream_is_dead_after_a_long_silence_and_bytes_keep_it_alive() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    clock.bytes(start + Duration::from_secs(30));
+    assert!(!clock.quiet(start + STREAM_IDLE_LIMIT));
+    assert!(clock.quiet(start + Duration::from_secs(30) + STREAM_IDLE_LIMIT));
+}
+
+#[test]
+fn an_active_server_is_listed_again_on_the_safety_interval_without_events() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    assert!(!clock.refresh_due(start + SAFETY_REFRESH - Duration::from_millis(1), true));
+    assert!(!clock.refresh_due(start + SAFETY_REFRESH, false), "an idle server is not");
+    assert!(clock.refresh_due(start + SAFETY_REFRESH, true));
+    assert!(!clock.refresh_due(start + SAFETY_REFRESH, true), "once");
+}
+
+// The loop woke every second per followed server even with nothing due.
+#[test]
+fn the_stream_loop_sleeps_until_its_next_deadline() {
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    assert_eq!(clock.next_wake(start, false), STREAM_IDLE_LIMIT, "idle: only the silence limit");
+    assert_eq!(clock.next_wake(start, true), SAFETY_REFRESH, "active: the safety list comes first");
+    clock.refresh_soon(start);
+    assert_eq!(clock.next_wake(start, true), REFRESH_DEBOUNCE);
+    assert_eq!(clock.next_wake(start + Duration::from_secs(60), false), Duration::ZERO, "overdue: at once");
+}
+
+// A server that accepted the stream and dropped it straight away retried
+// every 4 s forever: the count reset on every connect.
+#[test]
+fn the_retry_count_starts_over_only_after_the_stream_stayed_up() {
+    assert_eq!(failures_after(0, None), 1, "never connected");
+    assert_eq!(failures_after(3, Some(Duration::from_secs(1))), 4, "connected and dropped at once: keeps growing");
+    assert_eq!(failures_after(3, Some(STABLE_AFTER)), 1, "stayed up: a new outage");
+    assert_eq!(failures_after(u32::MAX, None), u32::MAX);
+}
+
+// A revoked key during a live stream read as "Reconnecting" and retried
+// every few seconds; it is "Access key rejected" now, wherever it shows.
+#[test]
+fn a_list_refused_for_the_key_is_a_rejected_key_not_an_outage() {
+    assert_eq!(rejected_key(reqwest::StatusCode::UNAUTHORIZED).map(|e| e.0), Some(401));
+    assert_eq!(rejected_key(reqwest::StatusCode::FORBIDDEN).map(|e| e.0), Some(403));
+    assert!(rejected_key(reqwest::StatusCode::INTERNAL_SERVER_ERROR).is_none());
+    assert!(rejected_key(reqwest::StatusCode::OK).is_none());
+}
+
+// Instant stops while the Mac sleeps; the wall clock does not. A gap
+// between them means the computer slept, and a stream that looked alive
+// before may be half open.
+#[test]
+fn a_wall_clock_far_ahead_of_the_monotonic_one_means_the_computer_slept() {
+    let tick = Duration::from_secs(2);
+    assert!(!slept(tick, tick));
+    assert!(!slept(tick + Duration::from_secs(1), tick), "a little drift or an NTP nudge");
+    assert!(slept(Duration::from_secs(600), tick));
+    assert!(!slept(Duration::ZERO, tick), "the wall clock set back");
+}
+
+// The island may read the pointer less often once it has stayed far away
+// and still for a while: an unread row kept the canvas up for hours, and
+// the main thread woke 6 times a second for nothing.
+#[test]
+fn a_far_pointer_that_stays_still_is_read_less_often() {
+    let canvas = Rect { x: 526.0, y: 602.0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+    let far = Some(PointerPayload { inside: false, x: 230.0, y: CANVAS_HEIGHT + 600.0 });
+    let near = Some(PointerPayload { inside: false, x: 230.0, y: CANVAS_HEIGHT + 100.0 });
+    assert_eq!(pointer_poll_interval(&canvas, far, POINTER_STILL_AFTER - 1), POINTER_FAR_POLL);
+    assert_eq!(pointer_poll_interval(&canvas, far, POINTER_STILL_AFTER), POINTER_IDLE_POLL);
+    assert_eq!(pointer_poll_interval(&canvas, near, 1_000), POINTER_POLL, "near it stays quick, still or not");
+    assert!(POINTER_IDLE_POLL <= Duration::from_millis(400), "a hover from afar is still caught within 0.4 s");
+}
+
+/// Wakeups of one loop over an idle hour: `next` gives how long it sleeps
+/// after a wakeup at `t` (from the start).
+fn wakeups_per_hour(mut next: impl FnMut(Duration) -> Duration) -> u32 {
+    let hour = Duration::from_secs(3600);
+    let (mut t, mut count) = (Duration::ZERO, 0);
+    while t < hour {
+        t += next(t).max(Duration::from_millis(1));
+        count += 1;
+    }
+    count
+}
+
+/// The measurement behind "idle notch and pet show fewer wakeups": one idle
+/// hour (one followed server pinging every 15 s, nothing active; the island
+/// up for an unread row with the pointer far away and still), counted with
+/// the loops' own interval functions before and after this change. Run with
+/// `-- --nocapture` to see the table.
+#[test]
+fn an_idle_hour_wakes_the_island_far_less() {
+    let ping = Duration::from_secs(15);
+    let to_ping = |t: Duration| ping - Duration::from_nanos((t.as_nanos() % ping.as_nanos()) as u64);
+    // v3.66.0: the stream loop slept at most 1 s, whatever was due.
+    let stream_before = wakeups_per_hour(|t| to_ping(t).min(Duration::from_secs(1)));
+    let start = Instant::now();
+    let mut clock = StreamClock::new(start);
+    let stream_after = wakeups_per_hour(|t| {
+        let now = start + t;
+        let _ = clock.refresh_due(now, false);
+        let step = clock.next_wake(now, false).min(to_ping(t));
+        if step == to_ping(t) {
+            clock.bytes(now + step);
+        }
+        step
+    });
+    let canvas = Rect { x: 526.0, y: 602.0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT };
+    let far = Some(PointerPayload { inside: false, x: 230.0, y: CANVAS_HEIGHT + 600.0 });
+    // v3.66.0 had no stillness count: the same function at 0.
+    let pointer_before = wakeups_per_hour(|_| pointer_poll_interval(&canvas, far, 0));
+    let mut still = 0;
+    let pointer_after = wakeups_per_hour(|_| {
+        let wait = pointer_poll_interval(&canvas, far, still);
+        still += 1;
+        wait
+    });
+    println!("idle hour, island    before  after");
+    println!("  stream loop        {stream_before:>6}  {stream_after:>5}");
+    println!("  pointer watch      {pointer_before:>6}  {pointer_after:>5}");
+    assert!(stream_after * 10 < stream_before, "{stream_after} vs {stream_before}");
+    assert!(pointer_after * 2 < pointer_before, "{pointer_after} vs {pointer_before}");
 }

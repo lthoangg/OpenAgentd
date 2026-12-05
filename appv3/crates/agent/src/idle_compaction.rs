@@ -91,30 +91,15 @@ pub async fn resume_after_restart(pool: &DbPool) -> usize {
         }
         let Some(ended) = db::codec::parse_dt(&created_at) else { continue };
         let sid = db::codec::api_uuid(&id);
-        let session = match parent.filter(|p| !p.is_empty()) {
-            // A member comes back under its lead, as a message to it would.
-            Some(lead) => {
-                let lead = db::codec::api_uuid(&lead);
-                let (Some(handle), Some(factory)) = (handle.filter(|h| !h.is_empty()), crate::manager::try_provider_factory()) else { continue };
-                match crate::subagents::rehydrate_member(&lead, &handle, pool, &factory, false).await {
-                    Ok(h) => match crate::subagents::with_instance(&lead, &h, |i| i.session.clone()) {
-                        Some(s) => s,
-                        None => continue,
-                    },
-                    Err(e) => {
-                        tracing::debug!("idle_compaction_resume_member_skipped session_id={} error={}", sid, e);
-                        continue;
-                    }
-                }
+        // A delegated session starts from its row like any other (its profile).
+        let _ = (&parent, &handle);
+        let session = match crate::manager::get_or_start_agent_session(&workspace, Some(&sid)).await {
+            Ok(Some(s)) => s,
+            Ok(None) => break, // no code agent configured: nothing can run
+            Err(e) => {
+                tracing::warn!("idle_compaction_resume_failed session_id={} error={}", sid, e);
+                continue;
             }
-            None => match crate::manager::get_or_start_agent_session(&workspace, Some(&sid)).await {
-                Ok(Some(s)) => s,
-                Ok(None) => break, // no code agent configured: nothing can run
-                Err(e) => {
-                    tracing::warn!("idle_compaction_resume_failed session_id={} error={}", sid, e);
-                    continue;
-                }
-            },
         };
         let idle_for = (chrono::Utc::now() - ended).to_std().unwrap_or_default();
         if session.resume_idle_compaction(idle_for) {

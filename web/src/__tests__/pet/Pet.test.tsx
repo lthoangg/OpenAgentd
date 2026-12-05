@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { Profiler } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import {
   DEFAULT_PET_SETTINGS,
   DUST_MS,
-  FRAME_SETTLE_MS,
-  FRAME_SHRINK_AFTER_MS,
-  FRAME_WAIT_MS,
   JUMP_CROUCH_MS,
   JUMP_LOOK_MS,
   LAND_MS,
-  fallMs,
-  jumpMs,
-  throwPath,
+  SLEEP_AFTER_MS,
   type PetBubble,
   type PetSettings,
   type PetView,
 } from '@/pet/state'
+import { fallMs, jumpMs, throwPath } from '@/pet/motion'
+import { FRAME_SETTLE_MS, FRAME_SHRINK_AFTER_MS, FRAME_WAIT_MS } from '@/pet/frame'
 import { useFakeTimers } from '../fake-timers'
 
 type Call = [string, Record<string, unknown> | undefined]
@@ -30,10 +28,13 @@ const handlers = new Map<string, (event: { payload: unknown }) => void>()
  */
 let clock = 0
 const realNow = performance.now.bind(performance)
+/** Whether the page listened for notifications when it told the shell it does. */
+let listeningWhenSaid: boolean | null = null
 
 mock.module('@tauri-apps/api/core', () => ({
   invoke: async (cmd: string, args?: Record<string, unknown>) => {
     calls.push([cmd, args])
+    if (cmd === 'pet_state' && args?.listening) listeningWhenSaid = handlers.has('pet-notification')
     if (cmd === 'pet_state') return view
     // The shell answers once the menu closes.
     if (cmd === 'pet_menu') return new Promise<void>((resolve) => (closeMenu = resolve))
@@ -99,6 +100,14 @@ afterEach(() => {
 })
 
 describe('Pet', () => {
+  // A notification sent while the page was still loading reached neither
+  // the bubble (no listener yet) nor the OS banner (the shell gave it here).
+  it('tells the shell it listens for notifications once it does', async () => {
+    listeningWhenSaid = null
+    await mount()
+    await waitFor(() => expect(listeningWhenSaid).toBe(true))
+  })
+
   it('draws nothing while the pet is off or hidden', async () => {
     await mount({ settings: settings({ enabled: false }) })
     expect(screen.queryByRole('img')).toBeNull()
@@ -360,6 +369,36 @@ describe('Pet', () => {
     expect(calls.filter(([cmd]) => cmd !== 'pet_fit' && cmd !== 'pet_state')).toEqual([])
   })
 
+  // A poke used to wake it only for its 1.7 s hop; then it curled up again.
+  it('stays awake after a poke wakes it', async () => {
+    let at = 1_000_000
+    const realDateNow = Date.now
+    const realInterval = window.setInterval
+    let tickClock = () => {}
+    Date.now = () => at
+    window.setInterval = ((callback: () => void, ms?: number) => {
+      // The pet's clock (it only matters for falling asleep).
+      if (ms === 30_000) tickClock = callback
+      return 1
+    }) as unknown as typeof window.setInterval
+    try {
+      await mount()
+      await waitFor(() => expect(petEl()).toBeInTheDocument())
+      at += SLEEP_AFTER_MS + 1000
+      act(() => tickClock())
+      expect(petEl()).toHaveClass('pet--sleep')
+      fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
+      fireEvent.pointerUp(petEl(), { clientX: 10, clientY: 10 })
+      expect(petEl()).toHaveClass('pet--hop')
+      await waitFor(() => expect(petEl()).not.toHaveClass('pet--hop'), { timeout: 3000 })
+      act(() => tickClock())
+      expect(petEl()).not.toHaveClass('pet--sleep')
+    } finally {
+      Date.now = realDateNow
+      window.setInterval = realInterval
+    }
+  })
+
   it('opens its menu on a right-click, listing what it missed', async () => {
     await mount()
     await waitFor(() => expect(petEl()).toBeInTheDocument())
@@ -526,6 +565,22 @@ describe('Pet', () => {
     expect(petEl().classList.contains('pet--left')).toBe(before)
     emit('pet-pointer', { x: x + 150, y })
     expect(petEl().classList.contains('pet--left')).toBe(before)
+  })
+
+  // Each reading (20 a second near the pet) re-rendered the pet and rebuilt
+  // its sprite, asleep or not.
+  it('renders nothing for a pointer moving near it', async () => {
+    let commits = 0
+    view = { ...view, settings: settings({ movement: 'calm' }) }
+    render(<Profiler id="pet" onRender={() => { commits += 1 }}><Pet /></Profiler>)
+    await waitFor(() => expect(handlers.has('pet-pointer')).toBe(true))
+    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    const { x, y } = petAt()
+    emit('pet-pointer', { x: x - 300, y })
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve() })
+    const before = commits
+    for (let i = 0; i < 10; i += 1) emit('pet-pointer', { x: x - 300 + i, y })
+    expect(commits).toBe(before)
   })
 
   it('pounces at a pointer that rests beside it', async () => {
@@ -717,6 +772,34 @@ describe('Pet changing height', () => {
       jumpThrough(timers, { x: petAt().x, y: 400 - 48 })
       expect(petAt().y).toBe(ground.y)
     })
+  })
+
+  // A sleeping pet used to get up and leap onto a window.
+  it('stays put while asleep, with a window to jump onto', async () => {
+    let at = 1_000_000
+    const realDateNow = Date.now
+    const realInterval = window.setInterval
+    let tickClock = () => {}
+    Date.now = () => at
+    window.setInterval = ((callback: () => void, ms?: number) => {
+      if (ms === 30_000) tickClock = callback
+      return 1
+    }) as unknown as typeof window.setInterval
+    try {
+      await scene({ settings: playful() }, (timers, ground) => {
+        at += SLEEP_AFTER_MS + 1000
+        act(() => tickClock())
+        expect(petEl()).toHaveClass('pet--sleep')
+        emit('pet-windows', [ledgeWindow])
+        act(() => timers.tick(10_000))
+        expect(jumping()).toBe(false)
+        expect(petAt()).toEqual(ground)
+        expect(petEl()).toHaveClass('pet--sleep')
+      })
+    } finally {
+      Date.now = realDateNow
+      window.setInterval = realInterval
+    }
   })
 
   it('jumps in phases: looks up, crouches, leaps along an arc, lands in dust, then walks on', async () => {
@@ -1274,6 +1357,19 @@ describe('Pet changing height', () => {
     })
 
     it('drags in area pixels, so the lane growing under the pointer does not move the pet', async () => {
+      await scene(inLane(), () => {
+        fireEvent.pointerDown(petEl(), { button: 0, clientX: 310, clientY: 56 + 10, screenX: 310, screenY: 664 + 66 })
+        fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 56 - 20, screenX: 310, screenY: 664 + 36 })
+        expect(petAt().y).toBe(720 - 30)
+        // The window has grown to the whole area, but the page has not heard
+        // of its new origin yet: a move read in the new window pixels against
+        // the old origin threw the pet off screen. The screen says where it is.
+        fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 664 + 56 - 20 - 100, screenX: 310, screenY: 664 + 56 - 20 - 100 })
+        expect(petAt().y).toBe(720 - 130)
+      })
+    })
+
+    it('drags in area pixels with synthetic events too, so the lane growing under the pointer does not move the pet', async () => {
       await scene(inLane(), (timers) => {
         fireEvent.pointerDown(petEl(), { button: 0, clientX: 310, clientY: 56 + 10 })
         fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 56 - 20 })

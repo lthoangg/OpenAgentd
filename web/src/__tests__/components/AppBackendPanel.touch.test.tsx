@@ -8,6 +8,8 @@ import '@testing-library/jest-dom'
 
 const haptics: string[] = []
 const calls: string[] = []
+/** Holds the shell's status read until a test lets it through. */
+let holdStatus: Promise<void> | null = null
 const realHaptics = await import('@/lib/haptics')
 mock.module('@/lib/haptics', () => ({ ...realHaptics, mediumHapticFeedback: () => { haptics.push('medium') } }))
 mock.module('@/hooks/use-touch-first', () => ({ useTouchFirst: () => true }))
@@ -29,7 +31,10 @@ const status = {
 mock.module('@tauri-apps/api/core', () => ({
   invoke: async (command: string) => {
     calls.push(command)
-    if (command === 'app_backend_status') return status
+    if (command === 'app_backend_status') {
+      await holdStatus
+      return status
+    }
     if (command === 'app_server_watch_states') return {}
     return null
   },
@@ -46,6 +51,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  holdStatus = null
   globalThis.fetch = originalFetch
   delete window.__OAD_API_BASE_URL__
 })
@@ -58,6 +64,20 @@ describe('Servers rows on touch', () => {
     expect(screen.getByRole('status', { name: 'Loading computers' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'More actions for Local CLI' })).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: 'Loading computers' })).toBeNull()
+  })
+
+  it('shows the placeholders, and takes no scan, until the first read lands', async () => {
+    let release = () => {}
+    holdStatus = new Promise<void>((resolve) => { release = resolve })
+    render(<AppBackendPanel active />)
+    expect(screen.getByRole('status', { name: 'Loading computers' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Scan QR code' })).toBeDisabled()
+    expect(document.querySelector('[data-server-row]')).toBeNull()
+
+    release()
+    expect(await screen.findByRole('button', { name: 'More actions for Local CLI' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading computers' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Scan QR code' })).toBeEnabled()
   })
 
   it('keeps no buttons on the row: a tap opens it, Edit and Remove are in the sheet', async () => {

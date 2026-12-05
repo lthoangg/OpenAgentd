@@ -96,12 +96,9 @@ const BUILTIN: &[Spec] = &[
             })
         }),
     },
-    // A lead's Stop only signals its members; their last saves must land
-    // before the database closes.
-    Spec { id: "subagents", deps: &[], critical: false, start: None, stop: Some(|| Box::pin(appv3_agent::subagents::stop_all_members(Duration::from_secs(5)))) },
     Spec {
         id: "sessions",
-        deps: &["workspace", "subagents"],
+        deps: &["workspace"],
         critical: true,
         start: Some(|pool| {
             Box::pin(async move {
@@ -240,11 +237,9 @@ const BUILTIN: &[Spec] = &[
                 tokio::spawn(async move { appv3_agent::worktrees::reclassify_workspaces(&p).await });
                 // Continue the turns the last server process left running,
                 // with their goals; a member it cut off reports that to its
-                // lead. First read back which sessions still wait on a reply
-                // from another workspace, before any of those turns can
-                // answer one.
+                // lead. Who waits on whom is read from `delegations` as
+                // each turn ends, so nothing is restored first.
                 tokio::spawn(async move {
-                    appv3_agent::workspace_messages::restore_outstanding(&pool).await;
                     appv3_agent::restart_resume::resume_after_restart(&pool).await;
                     // After the cut-off turns are continued, so a session
                     // reads the note in the turn that goes on.
@@ -319,7 +314,7 @@ mod tests {
     #[tokio::test]
     async fn builtin_modules_stop_in_the_servers_shutdown_order() {
         let (_, stops) = run_recorded().await;
-        assert_eq!(stops, ["cloud", "model_registry", "terminal", "preview", "scheduler", "snapshots", "sessions", "subagents", "commands", "mcp", "lsp", "otel"]);
+        assert_eq!(stops, ["cloud", "model_registry", "terminal", "preview", "scheduler", "snapshots", "sessions", "commands", "mcp", "lsp", "otel"]);
     }
 
     #[tokio::test]

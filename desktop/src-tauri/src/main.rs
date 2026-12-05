@@ -691,7 +691,7 @@ fn main() {
         .manage(preview_relay::PreviewRelays::default())
         .manage(browser_view::BrowserViews::default())
         .on_menu_event(|app, event| {
-            if !island::handle_menu_event(app, event.id().as_ref()) && !pet::handle_menu_event(app, event.id().as_ref()) {
+            if !island::session_menu::handle_menu_event(app, event.id().as_ref()) && !pet::menu::handle_menu_event(app, event.id().as_ref()) {
                 handle_desktop_menu(app, event.id().as_ref());
             }
         })
@@ -746,23 +746,24 @@ fn main() {
             tray_popup::get_tray_usage_summary,
             tray_popup::tray_action,
             tray_popup::tray_fit,
-            island::island_state,
-            island::island_fit,
-            island::island_open_session,
-            island::island_retry,
-            island::island_fix_key,
-            island::island_context_menu,
-            island::island_viewing,
-            island::session_read,
-            island::island_settings,
-            island::island_update_settings,
-            island::app_server_watch_states,
-            pet::pet_state,
-            pet::pet_fit,
-            pet::pet_open,
-            pet::pet_dismiss,
+            island::commands::island_state,
+            island::commands::island_fit,
+            island::session_menu::island_open_session,
+            island::commands::island_retry,
+            island::commands::island_fix_key,
+            island::session_menu::island_context_menu,
+            island::session_menu::island_mark_all_read,
+            island::commands::island_viewing,
+            island::commands::session_read,
+            island::commands::island_settings,
+            island::commands::island_update_settings,
+            island::commands::app_server_watch_states,
+            pet::commands::pet_state,
+            pet::commands::pet_fit,
+            pet::commands::pet_open,
+            pet::commands::pet_dismiss,
             pet::pet_drag_end,
-            pet::pet_menu,
+            pet::menu::pet_menu,
             pet::pet_settings,
             pet::pet_update_settings,
             updater::updater_check,

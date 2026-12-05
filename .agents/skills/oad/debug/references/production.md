@@ -41,6 +41,8 @@ python3 .agents/skills/oad/debug/scripts/query_otel.py --days 7     # span, turn
 python3 .agents/skills/oad/debug/scripts/tool_usage.py --days 7     # per-tool volume, latency, errors, shell intent
 python3 .agents/skills/oad/debug/scripts/tool_followups.py --days 7 # bad results by class + the reasoning/next call after each
 python3 .agents/skills/oad/debug/scripts/round_trips.py --days 14   # model calls that only look things up, and what follows a read or grep
+python3 .agents/skills/oad/debug/scripts/parallel_work.py --days 30 # team children, here and in other workspaces: split, collisions, waits, what a summary loses (reads pre- and post-v3.67 data)
+python3 .agents/skills/oad/debug/scripts/todo_usage.py --days 30   # the todo board: adoption, calls that took a model call of their own, batched completions, tasks re-created after a plan, compactions that carried the board
 ```
 
 `tool_usage.py` joins spans to `tool_start` / `tool_error` log records by call id.

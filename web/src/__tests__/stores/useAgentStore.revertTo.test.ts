@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import type { AgentCommandResponse, ContentBlock, MessageResponse } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
 
 const postAgentCommand = mock(async (): Promise<AgentCommandResponse> => ({
   status: 'accepted',
@@ -52,7 +53,7 @@ beforeEach(() => {
     agentNames: ['lead'],
     sessionId: 'session-1',
     sessionRun: runOf(false),
-    error: null,
+    failureSlots: NO_FAILURES,
     pendingDraft: null,
     _workspace: '/repo',
     _sessionGeneration: 0,
@@ -101,7 +102,7 @@ describe('revertToMessage', () => {
 
     expect(await useAgentStore.getState().revertToMessage('m2')).toBeNull()
     expect(postAgentCommand).not.toHaveBeenCalled()
-    expect(useAgentStore.getState().error).toEqual({ title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working — /stop first' })
+    expect(failureOf(useAgentStore.getState(), 'revert')).toEqual({ title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working — /stop first' })
   })
 
   it('stops at the first failed undo', async () => {
@@ -109,7 +110,7 @@ describe('revertToMessage', () => {
 
     expect(await useAgentStore.getState().revertToMessage('m1')).toBeNull()
     expect(postAgentCommand).toHaveBeenCalledTimes(1)
-    expect(useAgentStore.getState().error).toEqual({ title: "Couldn't undo", message: 'snapshot failed' })
+    expect(failureOf(useAgentStore.getState(), 'revert')).toEqual({ title: "Couldn't undo", message: 'snapshot failed' })
   })
 
   it('ignores a message that is not a visible prompt', async () => {

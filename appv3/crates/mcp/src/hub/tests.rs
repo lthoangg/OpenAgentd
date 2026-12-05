@@ -389,3 +389,14 @@ fn a_projects_server_replaces_a_same_named_one_in_its_workspace_only() {
     assert_eq!(m.list_status().len(), 1, "the global list leaves the project's out");
     assert_eq!(m.ready_tools_in(None, Some("/repo"))[0].runner, key, "an app calls back through the project's runner");
 }
+
+#[tokio::test]
+async fn servers_refuses_an_unknown_status_and_says_what_it_takes() {
+    let hub = McpHubTool::new(Arc::new(McpManager::default()));
+    let e = run(&hub, false, json!({"action": "servers", "status": ["enabled"]})).await.unwrap_err();
+    assert!(e.contains("status has an unknown value 'enabled'") && e.contains("'active', 'disabled' and 'available'"), "{e}");
+    let e = run(&hub, false, json!({"action": "servers", "status": 3})).await.unwrap_err();
+    assert!(e.contains("status must be a list"), "{e}");
+    let def = definition("Servers: x.");
+    assert_eq!(def["function"]["parameters"]["properties"]["status"]["items"]["enum"], json!(["active", "disabled", "available"]));
+}

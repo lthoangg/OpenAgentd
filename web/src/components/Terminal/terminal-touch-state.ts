@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import { LONG_PRESS_MOVE_TOLERANCE } from '@/hooks/use-long-press'
 
 /**

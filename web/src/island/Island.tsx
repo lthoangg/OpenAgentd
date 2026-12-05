@@ -54,6 +54,9 @@ const ENTER_DELAY_MS = 34
  * as long as that takes (`--motion-base` on the closed pill in island.css).
  */
 const EXIT_MS = DURATIONS_S.base * 1000
+const NO_HOVER = { inside: false, hit: null }
+const MARK_ALL_READ_COMMAND = 'island_mark_all_read'
+const MARK_ALL_READ_HIT = 'mark-all-read'
 /** A list opened by a click closes once the pointer has been away this long. */
 const PINNED_LEAVE_MS = 2500
 /** A failed first read of the shell's state is tried again this often, this many times. */
@@ -212,7 +215,12 @@ export function Island() {
   const [status, setStatus] = useState<IslandStatus | null>(null)
   const [geometry, setGeometry] = useState<NotchGeometry | null>(null)
   const [settings, setSettings] = useState<IslandSettings>(DEFAULT_ISLAND_SETTINGS)
-  const [pointer, setPointer] = useState<IslandPointer | null>(null)
+  /**
+   * Whether the pointer is over the pill, and over which control: the shell
+   * sends a reading up to 25 times a second, and only a change of these
+   * renders again.
+   */
+  const [hover, setHover] = useState<{ inside: boolean; hit: string | null }>(NO_HOVER)
   const [menuStatus, setMenuStatus] = useState<IslandStatus | null>(null)
   const [listHeight, setListHeight] = useState(0)
   /** The pill is out of the notch (false while it grows out or shrinks back). */
@@ -247,7 +255,12 @@ export function Island() {
   useShellEvent<IslandStatus>(STATUS_EVENT, receive)
   useShellEvent<NotchGeometry>(GEOMETRY_EVENT, setGeometry)
   useShellEvent<IslandSettings>(ISLAND_SETTINGS_EVENT, setSettings)
-  useShellEvent<IslandPointer>(POINTER_EVENT, setPointer)
+  const onPointer = useCallback((pointer: IslandPointer) => {
+    const inside = pointer?.inside ?? false
+    const hit = hitAt(pointer)
+    setHover((current) => (current.inside === inside && current.hit === hit ? current : { inside, hit }))
+  }, [])
+  useShellEvent<IslandPointer>(POINTER_EVENT, onPointer)
 
   useEffect(() => {
     let cancelled = false
@@ -278,12 +291,13 @@ export function Island() {
   const allSessions = displayedStatus?.sessions ?? NO_SESSIONS
   const allUnread = displayedStatus?.unread ?? NO_SESSIONS
   const allServers = displayedStatus?.unreachable ?? NO_SERVERS
+  const moreUnread = displayedStatus?.moreUnread ?? 0
   // What is on show: rows put off for later stay away until something about
   // them changes.
   const sessions = useMemo(() => withoutLater(allSessions, later), [allSessions, later])
   const unread = useMemo(() => withoutLater(allUnread, later), [allUnread, later])
   const servers = useMemo(() => serversWithoutLater(allServers, later), [allServers, later])
-  const hovered = menuStatus !== null || (pointer?.inside ?? false)
+  const hovered = menuStatus !== null || hover.inside
   const mode = islandMode(sessions, unread, hovered, settings, pinned, servers)
   const wantVisible = mode !== 'hidden'
 
@@ -345,7 +359,7 @@ export function Island() {
   useLayoutEffect(() => {
     if (mode !== 'expanded' || !listRef.current) return
     setListHeight(listRef.current.scrollHeight)
-  }, [mode, sessions, unread, servers])
+  }, [mode, sessions, unread, servers, moreUnread])
 
   const sizeMode: IslandMode = open ? mode : 'hidden'
   const width = geometry ? islandWidth(sizeMode, geometry) : 0
@@ -360,7 +374,7 @@ export function Island() {
     void invoke(FIT_COMMAND, { width: hit.width, height, visible, shift: hit.shift }).catch(() => {})
   }, [geometry, width, height, visible])
 
-  const hit = hitAt(pointer)
+  const hit = hover.hit
 
   const putOff = useCallback((key: string, signature: string) => {
     setLater((current) => new Map(current).set(key, signature))
@@ -405,7 +419,8 @@ export function Island() {
         <div className="island-body">
           <button type="button" className="island-bar" onClick={onBar} onContextMenu={(event) => onMenu(event, primary)} aria-label={wantVisible ? label : 'No active sessions'} aria-expanded={mode === 'expanded'} tabIndex={wantVisible ? 0 : -1}>
             <span className="island-lead" role="status" aria-live="polite">
-              {barMode !== 'hidden' && (
+              {/* Gone with the canvas: a spinner left mounted spins on in a hidden window. */}
+              {barMode !== 'hidden' && visible && (
                 <span key={barMode} className="island-swap island-lead-inner">
                   <StateMark mode={barMode} failed={failed} goal={barGoal} />
                   {lead && <span className="island-text">{lead}</span>}
@@ -427,11 +442,26 @@ export function Island() {
                   key={server.id}
                   server={server}
                   hit={hit}
-                  onRetry={() => void invoke(RETRY_COMMAND).catch(() => {})}
+                  onRetry={() => void invoke(RETRY_COMMAND, { server: server.id }).catch(() => {})}
                   onFixKey={() => void invoke(FIX_KEY_COMMAND).catch(() => {})}
                   onLater={(item) => putOff(`server:${item.id}`, serverSignature(item))}
                 />
               ))}
+              {(unread.length > 1 || moreUnread > 0) && (
+                <li className="island-foot">
+                  {/* Finished rows past the few kept: they are not lost without a word. */}
+                  {moreUnread > 0 && <span className="island-more">+{moreUnread} more finished</span>}
+                  <button
+                    type="button"
+                    className="island-mark-read"
+                    data-hit={MARK_ALL_READ_HIT}
+                    data-hover={hit === MARK_ALL_READ_HIT ? '' : undefined}
+                    onClick={() => void invoke(MARK_ALL_READ_COMMAND).catch(() => {})}
+                  >
+                    Mark all read
+                  </button>
+                </li>
+              )}
             </ul>
           )}
         </div>

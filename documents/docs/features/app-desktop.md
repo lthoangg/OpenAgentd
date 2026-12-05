@@ -202,6 +202,53 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     over it.
   - A question with several answers allowed shows checkboxes without the
     1–9 digit beside each; the digit keys still pick options.
+- **The notch and the pet hold up** `[v3.67.0]`:
+  - A slow or failed session list no longer empties the notch: the rows
+    stay and the list is tried again on its own while the connection
+    holds, so a busy server is not announced as Can't reach.
+  - A server that accepts the connection and drops it straight away is
+    retried less and less often, instead of every 4 seconds with the rows
+    flickering.
+  - A refused access key reads **Access key rejected** even when it is
+    revoked mid-session, and a key changed in Settings is used at once.
+  - After the Mac wakes from sleep, the notch reconnects and is placed
+    again within a couple of seconds, instead of showing old rows for up
+    to 45 seconds; with no display at all, it hides.
+  - Retrying one server, answering a question or switching the pet on no
+    longer wakes every unreachable server at once.
+  - With two monitors of the same model, the pet stays on the one it was
+    dropped on instead of snapping back to the other.
+  - A running pet can be grabbed by its front edge: where it can be clicked
+    reaches ahead of it.
+  - A notification that arrives while the pet is still appearing shows as
+    the system banner instead of being lost.
+  - A long list of waiting questions and unread turns scrolls inside the
+    bubble, so it never runs off the top of the screen with its × out of
+    reach.
+  - A poke wakes a sleeping pet for good, and a sleeping pet no longer
+    leaps onto windows.
+  - A drag follows the pointer on the screen, so the pet no longer jumps
+    when its window grows under the first move.
+  - The pet's settings are saved whole; a file that cannot be read is kept
+    aside as `desktop-pet.json.unreadable` instead of silently turning the
+    pet off. Two quick changes in Settings → Desktop pet keep the second
+    even when the first fails late.
+  - Both do far less while nothing happens. In an idle hour the notch's
+    connection wakes 240 times instead of 3,600 and its pointer check
+    about 9,000 times instead of 22,500 (it slows down once the pointer
+    stays still and far away); the pet hidden behind OpenAgentd no longer
+    ticks every second or reads the Dock settings every 15 seconds. A
+    pointer moving near the pet or the notch no longer redraws them, a
+    hidden notch stops its spinner, and turning the pet off frees its
+    window.
+  - The notch says how many finished sessions it has no room for
+    (**+N more finished**), and **Mark all read** clears them all, there,
+    on the pet and in every window, instead of the oldest dropping off
+    without a trace.
+  - A pet that went off screen comes back from its right-click menu:
+    **Bring It Home** puts it back at the bottom of the main display, and
+    **Show on Display** (with more than one display) moves it to the one
+    you pick.
 - **Desktop app polish** `[v3.5.0]` — in the desktop app, dragging across UI
   chrome no longer highlights it (chat, code, diffs and the terminal still
   select), buttons use the arrow cursor, links and images cannot be dragged

@@ -216,7 +216,7 @@ pub async fn app_remember_computer_name(
     let key = normalize_external_base_url(&key).unwrap_or(key);
     let path = crate::config::computer_names_path(&app).map_err(|e| format!("{e:#}"))?;
     openagentd_shell_core::remember_computer_name_at(&path, &key, name.as_deref()).map_err(|e| format!("{e:#}"))?;
-    crate::island::servers_changed(&app);
+    crate::island::stream::servers_changed(&app);
     app_backend_status_for_window(app.clone(), app.state(), window.label())
         .await
         .map_err(|e| format!("{e:#}"))
@@ -237,7 +237,7 @@ pub async fn app_save_backend_server(
         false,
     )
     .map_err(|e| format!("{e:#}"))?;
-    crate::island::servers_changed(&app);
+    crate::island::stream::servers_changed(&app);
     app_backend_status_for_window(app.clone(), app.state(), window.label())
         .await
         .map_err(|e| format!("{e:#}"))
@@ -254,7 +254,7 @@ pub async fn app_set_backend_server_enabled(
 ) -> Result<AppBackendStatus, String> {
     let normalized = normalize_external_base_url(&base_url).map_err(|e| format!("{e:#}"))?;
     crate::config::set_app_backend_server_enabled(&app, &normalized, enabled).map_err(|e| format!("{e:#}"))?;
-    crate::island::servers_changed(&app);
+    crate::island::stream::servers_changed(&app);
     app_backend_status_for_window(app.clone(), app.state(), window.label())
         .await
         .map_err(|e| format!("{e:#}"))
@@ -281,7 +281,7 @@ pub async fn app_use_external_backend(
             false,
         )
         .map_err(|e| format!("{e:#}"))?;
-        crate::island::servers_changed(&app);
+        crate::island::stream::servers_changed(&app);
     }
 
     point_window_at(&app, &window, &normalized).await
@@ -367,7 +367,7 @@ pub async fn app_remove_backend_server(
         crate::preview_relay::close_window(&app, &label);
     }
     crate::account::release_unused(&app);
-    crate::island::servers_changed(&app);
+    crate::island::stream::servers_changed(&app);
     state.usage.lock().await.forget(&crate::servers::ServerId::external(&normalized));
     app_backend_status_for_window(app.clone(), app.state(), window.label())
         .await
@@ -575,8 +575,8 @@ pub async fn app_set_network_access_key(
 pub async fn app_new_window(app: AppHandle, initial_path: Option<String>) -> Result<(), String> {
     // One window per session: a window that already shows it comes forward
     // instead of a second one opening (⌘-click on a session that is open).
-    if let Some(session_id) = initial_path.as_deref().and_then(crate::island::session_id_from_path) {
-        if crate::island::focus_window_showing(&app, &session_id) {
+    if let Some(session_id) = initial_path.as_deref().and_then(crate::island::router::session_id_from_path) {
+        if crate::island::router::focus_window_showing(&app, &session_id) {
             return Ok(());
         }
     }

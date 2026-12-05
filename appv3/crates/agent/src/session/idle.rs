@@ -2,7 +2,7 @@
 //! the timer a completed lead turn arms, and the background `/compact` it
 //! runs when the session stayed idle and its context grew large enough.
 
-use super::{AgentSession, TurnOptions};
+use super::{AgentSession, SessionStatus, TurnOptions, TurnOrigin};
 use crate::hooks::summarization::resolve_prompt_token_threshold;
 use crate::idle_compaction::{idle_prompt_tokens, resumed_delay, should_compact};
 use crate::stream_store::store;
@@ -72,7 +72,7 @@ impl AgentSession {
         let Ok(_guard) = self.user_message_lock.try_lock() else {
             return skip("message_in_flight");
         };
-        if sid.is_empty() || *self.turn_generation.borrow() != generation || self.is_busy() || self.state() != "idle" || self.cancel.is_set() {
+        if sid.is_empty() || *self.turn_generation.borrow() != generation || self.is_busy() || self.status() != SessionStatus::Idle || self.is_cancelled() {
             return skip("not_idle");
         }
         let cfg = match appv3_core::runtime_settings::load_runtime_settings() {
@@ -113,6 +113,6 @@ impl AgentSession {
             return skip("not_idle");
         }
         store().init_turn(&sid, true);
-        self.spawn_turn(TurnOptions { force_compaction: true, idle_compaction: true, ..Default::default() });
+        self.spawn_turn(TurnOptions::of(TurnOrigin::IdleCompaction));
     }
 }

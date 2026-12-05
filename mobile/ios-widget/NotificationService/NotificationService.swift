@@ -9,10 +9,16 @@
 // * `cloud-push.json`: the account id, this phone's device id, and the box
 //   keys of the computers in its verified roster. Not secret.
 // A letter that does not open keeps the placeholder; nothing is logged.
+//
+// A letter about a session the home-screen widgets show also updates that
+// row (Needs you, or no longer running), so the widgets do not wait for the
+// app to be opened. Only the state changes: no text, whatever the previews
+// setting, and never a row for a session the widgets do not already show.
 
 import Foundation
 import Security
 import UserNotifications
+import WidgetKit
 
 final class NotificationService: UNNotificationServiceExtension {
     private var handler: ((UNNotificationContent) -> Void)?
@@ -45,6 +51,7 @@ final class NotificationService: UNNotificationServiceExtension {
                     content.threadIdentifier = route.session
                     content.userInfo["session"] = route.session
                     content.userInfo["sender"] = route.sender
+                    Self.updateWidgets(session: route.session, kind: opened.kind)
                 }
                 content.userInfo.removeValue(forKey: "l")
             }
@@ -54,6 +61,14 @@ final class NotificationService: UNNotificationServiceExtension {
 
     override func serviceExtensionTimeWillExpire() {
         if let handler = handler, let content = content { handler(content) }
+    }
+
+    private static func updateWidgets(session: String, kind: String) {
+        guard let data = WidgetStorage.loadData(),
+              let patched = WidgetStorage.marking(data, session: session, kind: kind),
+              WidgetStorage.save(patched)
+        else { return }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private struct Context: Decodable {

@@ -479,7 +479,7 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
     // A session whose turn ended can still wait for a background command;
     // Stop ends that too.
     let waits = effective.as_deref().is_some_and(crate::background_commands::has_waited);
-    if session.is_busy() || waits {
+    if session.is_active() || waits {
         if session.is_busy() {
             names.push(session.name());
         }

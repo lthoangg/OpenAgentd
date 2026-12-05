@@ -1,11 +1,11 @@
-// size-ceiling: 813 — the chat route's layout and its wiring: move the session hooks it composes into their own module
 /**
  * AgentChatView — top-level layout for the agent chat route.
  *
  * Wires the parts in this folder together: the frame (``ChatFrame``) with
  * header, sidebar and status bar; the chat column (``ChatPlaceholders``, the
- * draft screen, ``ActiveAgentView``, then ``ChatComposer`` or
- * ``SubagentBanner``); the Review dock (``useDockCover``); the panels and
+ * draft screen, ``ActiveAgentView``, then ``ChatComposer``, whose
+ * ``HandledByStrip`` names the session that handed this one its work); the
+ * Review dock (``useDockCover``); the panels and
  * the Command Palette. Mount-time SSE connect + session restore live in
  * ``useSessionBootstrap`` (``loadSession`` runs *before* ``connectStream``
  * so replayed mid-turn state is not wiped).
@@ -29,6 +29,7 @@ import { Sidebar } from '../Sidebar'
 import { useHealthQuery } from '@/queries'
 import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { isModeSwitching } from '@/stores/useAgentStore/mode-switch-state'
 import { useUIStore } from '@/stores/useUIStore'
 import { useMarkSessionRead } from '@/stores/useUnreadStore'
 import { useReportSessionSeen } from '@/hooks/use-report-session-seen'
@@ -63,7 +64,6 @@ import { TranscriptFind } from '@/components/TranscriptFind'
 import { AgentChatHeader } from './AgentChatHeader'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
-import { SubagentBanner } from './SubagentBanner'
 import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound, useTitlePending } from './ChatPlaceholders'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
@@ -128,7 +128,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const returnFocusToComposer = useCallback(() => inputRef.current?.focus?.({ expand: false }), [])
 
   const [fileRefsEnabled, setFileRefsEnabled] = useState(false)
-  const [isSwitchingInteractionMode, setIsSwitchingInteractionMode] = useState(false)
+  const modeSwitching = useAgentStore((s) => isModeSwitching(s.modeSwitch))
 
   const { isDraggingFile, handleDragEnter, handleDragLeave, handleDragOver, handleDrop } = useDragDrop(inputRef)
 
@@ -147,7 +147,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     isAgentWorking,
     sessionId: sessionIdState,
     parentSessionId,
-    leadName,
     sessionTitle,
     sessionSentFrom,
     sessionInteractionMode,
@@ -192,21 +191,14 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     fileOpenKey,
     setFileOpenKey,
     terminalOpenKey,
-    handledTerminalOpenKeyRef,
     terminalRunRequest,
-    handledTerminalRunKeyRef,
     dockViewRequest,
-    handledDockViewKeyRef,
     dockDiffRequest,
-    handledDockDiffRequestKeyRef,
     dockPreviewRequest,
-    handledDockPreviewRequestKeyRef,
     dockAttachmentRequest,
-    handledDockAttachmentRequestKeyRef,
     dockLayoutRequest,
-    handledDockLayoutKeyRef,
     dockLauncherFocusKey,
-    handledDockLauncherFocusKeyRef,
+    onDockRequestHandled,
     handleOpenAttachment,
     handleOpenPreview,
     dockActiveView,
@@ -464,9 +456,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const runSettings = useRunSettings(workspace)
 
   // The docked composer's tray carries the jump-to-latest chip. With no
-  // composer (a subagent's session, which only the main agent directs) the
-  // chip stays in the transcript. The message queue is always in the transcript.
-  const composerHoldsTray = !parentSessionId && Boolean(workspace)
+  // composer (no workspace yet) the chip stays in the transcript. The message
+  // queue is always in the transcript.
+  const composerHoldsTray = Boolean(workspace)
 
   // One composer element: inside the new-session screen while that is
   // centered, else docked at the bottom of the chat column. While a switch
@@ -488,13 +480,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       capabilities={leadCapabilities}
       interactionMode={sessionInteractionMode}
       pendingInteractionMode={sessionPendingInteractionMode}
-      isSwitchingInteractionMode={isSwitchingInteractionMode}
-      onInteractionModeChange={(mode) => {
-        setIsSwitchingInteractionMode(true)
-        void useAgentStore.getState().setSessionInteractionMode(mode).finally(() => {
-          setIsSwitchingInteractionMode(false)
-        })
-      }}
+      isSwitchingInteractionMode={modeSwitching}
+      onInteractionModeChange={(mode) => void useAgentStore.getState().setSessionInteractionMode(mode)}
       slashCommands={slashCommands}
       snippetCommands={snippetCommands}
       onSlashCommand={handleSlashCommand}
@@ -517,6 +504,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       hasVisibleBlocks={leadHasVisibleBlocks}
       hasLiveBlocks={leadHasLiveBlocks}
       sentFrom={sessionSentFrom}
+      parentSessionId={parentSessionId}
+      onOpenLead={handleOpenLead}
       onOpenSession={handleOpenSession}
       onOpenSideQuestions={handleOpenSideQuestions}
       sideQuestionsInDock={dockViewsEnabled}
@@ -729,9 +718,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           </>
         )}
 
-        {parentSessionId ? (
-          <SubagentBanner leadName={leadName} onOpenLead={handleOpenLead} />
-        ) : composerInline ? null : composerElement}
+        {composerInline ? null : composerElement}
         </main>
         {/* Review dock — only with a workspace attached.
             Desktop: in-flow sibling sized as a ratio of this center region,
@@ -750,21 +737,14 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               selectedFilePath={fileViewer?.path ?? null}
               selectedFileOpenKey={fileOpenKey}
               terminalOpenKey={terminalOpenKey}
-              handledTerminalOpenKeyRef={handledTerminalOpenKeyRef}
               terminalRunRequest={terminalRunRequest}
-              handledTerminalRunKeyRef={handledTerminalRunKeyRef}
               viewRequest={dockViewRequest}
-              handledViewRequestKeyRef={handledDockViewKeyRef}
               diffRequest={dockDiffRequest}
-              handledDiffRequestKeyRef={handledDockDiffRequestKeyRef}
               previewRequest={dockPreviewRequest}
-              handledPreviewRequestKeyRef={handledDockPreviewRequestKeyRef}
               attachmentRequest={dockAttachmentRequest}
-              handledAttachmentRequestKeyRef={handledDockAttachmentRequestKeyRef}
               layoutRequest={dockLayoutRequest}
-              handledLayoutRequestKeyRef={handledDockLayoutKeyRef}
               launcherFocusKey={dockLauncherFocusKey}
-              handledLauncherFocusKeyRef={handledDockLauncherFocusKeyRef}
+              onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}
               onSendPlanComments={handleSendPlanComments}
               onActiveViewChange={setDockActiveView}

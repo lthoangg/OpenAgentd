@@ -11,7 +11,6 @@ pub mod plan;
 pub mod script;
 pub mod secret;
 pub mod team;
-pub mod workspace;
 
 use crate::broadcaster;
 use crate::notification;

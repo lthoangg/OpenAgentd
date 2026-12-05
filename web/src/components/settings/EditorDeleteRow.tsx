@@ -1,6 +1,6 @@
 /**
  * EditorDeleteRow — the one place an editor deletes what it edits (a
- * subagent, a skill, a connector): a row in its own card at the bottom of
+ * skill, a connector): a row in its own card at the bottom of
  * the editor, "Delete <thing>" with what it removes, and a "Delete…" button
  * that opens the editor's confirmation. Every editor shows it the same way.
  */
@@ -11,7 +11,7 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { SectionCard } from '@/components/ui/section-card'
 
 export function EditorDeleteRow({ thing, description, onDelete, pending = false }: {
-  /** What is deleted, in words: "subagent", "skill", "connector". */
+  /** What is deleted, in words: "skill", "connector". */
   thing: string
   /** What deleting removes, in one sentence. */
   description: string

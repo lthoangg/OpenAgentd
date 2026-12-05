@@ -1,5 +1,5 @@
 /**
- * Cross-workspace messages (the `workspace` tool). A request lands in the
+ * Cross-workspace messages (a `team` send into another workspace). A request lands in the
  * target session as a user row with ``extra.sent_from``; the answer comes
  * back to the sender as an agent report with ``extra.reply_from``.
  */
@@ -59,38 +59,9 @@ export function replyFrom(extra: unknown): ReplyFrom | null {
 
 /** The label above a reply report. */
 export function replyLabel(reply: ReplyFrom): string {
-  if (reply.status === 'error') return 'Workspace update · failed'
-  if (reply.status === 'stopped') return 'Workspace update · stopped'
-  return 'Workspace reply'
-}
-
-export interface SentSession {
-  workspaceName: string
-  workspace: string
-  sessionId: string
-  /** The send created this worktree first. */
-  createdWorktree?: { name: string; branch: string | null }
-}
-
-/**
- * Matches the ``workspace`` tool's success text (``tools/workspace.rs``):
- * ``Sent to '<name>' (<path>) — new session <id> started.`` and its
- * delivered / queued variants. Errors start with ``Error:`` and do not match.
- * Only such answers reach the client with the call
- * (``appv3_db::api::result_rides_inline``): change both together.
- */
-const SENT_RE = /^Sent to '(.+?)' \((.+)\) — (?:new session|delivered to session|queued in busy session|stopped the running turn in session) ([0-9a-fA-F-]{36})\b/
-/** `` Created worktree '<name>' on branch <branch>.`` after the sent line. */
-const CREATED_RE = / Created worktree '(.+?)'(?: on branch (\S+?))?\./
-
-/** The session a successful ``workspace`` call reached, if any. */
-export function parseSendResult(result: string | undefined | null): SentSession | null {
-  const m = result ? SENT_RE.exec(result.trim()) : null
-  if (!m) return null
-  const sent: SentSession = { workspaceName: m[1], workspace: m[2], sessionId: m[3] }
-  const created = CREATED_RE.exec(result ?? '')
-  if (created) sent.createdWorktree = { name: created[1], branch: created[2] ?? null }
-  return sent
+  if (reply.status === 'error') return 'Update · failed'
+  if (reply.status === 'stopped') return 'Update · stopped'
+  return 'Reply'
 }
 
 /** Window event the chat view handles by switching to a session in any workspace. */

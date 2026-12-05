@@ -125,19 +125,16 @@ impl WorkspaceInstructionsHook {
     /// The workspace block plus the global and workspace `AGENTS.md`, as on disk now.
     fn instructions_block(&self) -> String {
         let mut blocks = Vec::new();
-        if let Some(ws) = &self.workspace {
+        if self.workspace.is_some() {
             // Here rather than in a built-in prompt: those are written once
             // and then user-owned, so a change there never reaches existing
-            // installs. The UI links code spans holding a path.
-            let mut block = format!(
-                "## Workspace\nRoot: `{}`\nCite a file by its path from this root, in backticks, adding `:line` or `:start-end` to point at code (e.g. `web/src/app.ts:42-58`).",
-                ws.display()
+            // installs. The UI links code spans holding a path. The path
+            // itself is a `<workspace>` note (`crate::workspace_note`), so
+            // this prompt stays the same bytes wherever the session works.
+            blocks.push(
+                "## Workspace\nCite a file by its path from the `<workspace>` root, in backticks, adding `:line` or `:start-end` to point at code (e.g. `web/src/app.ts:42-58`)."
+                    .to_string(),
             );
-            if !self.include_workspace {
-                // Chat runs the coding prompt too.
-                block.push_str("\nThis is a Chat session, not a project: help with whatever the user asks. The root is the user's Chat folder (by default their home directory), not a repository to explore, test, or follow conventions for, unless the user points you at files in it.");
-            }
-            blocks.push(block);
         }
         let global = self.read_file(&self.global);
         if !global.is_empty() {
@@ -184,40 +181,33 @@ fn same_file(a: &Path, b: &Path) -> bool {
 
 /// Appends the runtime protocol (instruction sources, secrets, workspace and
 /// git safety) to every agent. It lives here, not in the built-in prompt,
-/// because an agent file's own prompt replaces that prompt entirely.
-///
-/// A lead also gets the app guide, since the user reads its replies in the
-/// app; a delegated agent writes for its lead.
-pub struct RuntimeProtocolHook {
-    pub lead: bool,
-}
+/// because an agent file's own prompt replaces that prompt entirely. Then
+/// the app guide. A delegated session gets the same text as its sender (it
+/// is a copy of it), which keeps the cached prompt prefix shared.
+pub struct RuntimeProtocolHook;
 
 #[async_trait]
 impl Hook for RuntimeProtocolHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
         append_block(&mut state.system_prompt, prompts::runtime_protocol());
-        if self.lead {
-            append_block(&mut state.system_prompt, prompts::app_guide());
-        }
+        append_block(&mut state.system_prompt, prompts::app_guide());
     }
 }
 
 // ── MemoryContextHook ────────────────────────────────────────────────────────
 
 /// Appends the memory rules and the rendered `<openagentd_memory>` block
-/// (computed by the session). The lead saves memory; delegated agents only
-/// read it, since their "user" is the lead rather than the person.
+/// (computed by the session).
 pub struct MemoryContextHook {
     pub content: String,
-    pub lead: bool,
 }
 
 #[async_trait]
 impl Hook for MemoryContextHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
-        // The rules are unconditional: with no pages yet the lead still has
+        // The rules are unconditional: with no pages yet the agent still has
         // to learn it may create the first one.
-        append_block(&mut state.system_prompt, prompts::memory_protocol(self.lead));
+        append_block(&mut state.system_prompt, prompts::memory_protocol());
         if !self.content.is_empty() {
             append_block(&mut state.system_prompt, &self.content);
         }
@@ -421,9 +411,10 @@ mod tests {
     use super::*;
 
     /// The UI links a cited file only when it can find it; a path from the
-    /// root is the one form it never has to guess at.
+    /// root is the one form it never has to guess at. The root itself is a
+    /// `<workspace>` note, never the prompt.
     #[tokio::test]
-    async fn workspace_block_asks_for_file_paths_from_the_root() {
+    async fn workspace_block_asks_for_file_paths_from_the_root_without_naming_it() {
         let hook = WorkspaceInstructionsHook {
             workspace: Some(PathBuf::from("/repo")),
             include_workspace: false,
@@ -435,16 +426,17 @@ mod tests {
 
         let prompt = hook.wrap_system_prompt(&ctx, &state, "Base.".into()).await;
 
-        assert!(prompt.starts_with("Base.\n\n## Workspace\nRoot: `/repo`\n"), "{prompt}");
-        assert!(prompt.contains("path from this root"), "{prompt}");
+        assert!(prompt.starts_with("Base.\n\n## Workspace\n"), "{prompt}");
+        assert!(!prompt.contains("/repo"), "{prompt}");
+        assert!(prompt.contains("path from the `<workspace>` root"), "{prompt}");
         assert!(prompt.contains("`:line` or `:start-end`"), "{prompt}");
         assert!(prompt.contains("`web/src/app.ts:42-58`"), "{prompt}");
     }
 
-    /// Chat sessions run the same coding prompt, so the block says there is
-    /// no project to explore, test, or follow conventions for.
+    /// Chat and project sessions get the same block: what Chat is goes in
+    /// the `<workspace>` note, with the path.
     #[tokio::test]
-    async fn chat_workspace_block_says_no_project_is_attached() {
+    async fn chat_and_project_sessions_share_the_workspace_block() {
         let hook = |include_workspace| WorkspaceInstructionsHook {
             workspace: Some(PathBuf::from("/chat")),
             include_workspace,
@@ -457,8 +449,8 @@ mod tests {
         let chat = hook(false).wrap_system_prompt(&ctx, &state, "Base.".into()).await;
         let project = hook(true).wrap_system_prompt(&ctx, &state, "Base.".into()).await;
 
-        assert!(chat.contains("This is a Chat session, not a project"), "{chat}");
-        assert!(!project.contains("Chat session"), "{project}");
+        assert_eq!(chat, project);
+        assert!(!chat.contains("Chat session") && !chat.contains("/chat"), "{chat}");
     }
 
     /// With the workspace at `~`, `~/.agents/AGENTS.md` is the global file

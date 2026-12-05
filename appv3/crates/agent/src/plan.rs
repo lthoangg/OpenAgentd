@@ -14,6 +14,10 @@
 //! ([`announce_user_edits`]). Compaction restates the plan through
 //! [`carry_note`], because the messages that wrote it do not survive it.
 
+mod review;
+
+use self::review::{ReviewEvent, ReviewMachine, ReviewState};
+use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
 use appv3_db::{self as db, DbPool, NewMessage, PendingQuestion};
 use appv3_tools::{denied, todo, DeniedPaths};
@@ -82,12 +86,9 @@ struct PlanState {
     sha256: String,
     /// The revision the agent was last shown.
     agent_revision: u64,
+    /// Where the plan stands with its reviewer.
     #[serde(default)]
-    approved_revision: Option<u64>,
-    /// The approved revision a `write` was refused over once; the next
-    /// `write` replaces it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    write_warned: Option<u64>,
+    review: ReviewState,
 }
 
 /// The plan as it is now.
@@ -197,7 +198,13 @@ fn sha(text: &str) -> String {
 }
 
 fn read_state(dir: &Path) -> Option<PlanState> {
-    serde_json::from_str(&std::fs::read_to_string(state_path(dir)).ok()?).ok()
+    let raw: Value = serde_json::from_str(&std::fs::read_to_string(state_path(dir)).ok()?).ok()?;
+    let mut st: PlanState = serde_json::from_value(raw.clone()).ok()?;
+    // A file from before the review state kept the approval in two keys.
+    if raw.get("review").is_none() {
+        st.review = ReviewState::from_legacy(raw.get("approved_revision").and_then(Value::as_u64), raw.get("write_warned").and_then(Value::as_u64));
+    }
+    Some(st)
 }
 
 fn write_state(dir: &Path, st: &PlanState) -> std::io::Result<()> {
@@ -241,7 +248,7 @@ fn sync_locked(dir: &Path) -> Option<(PlanDoc, PlanState)> {
         updated_at,
         revision: st.revision,
         agent_revision: st.agent_revision,
-        approved_revision: st.approved_revision,
+        approved_revision: st.review.approved_revision(),
     };
     Some((doc, st))
 }
@@ -397,9 +404,9 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
                 return Err(PlanError::UnseenEdits { revision: doc.revision, path: doc.display_path() });
             }
             let body = checked_body(text)?;
-            let approved = |(d, s): &(PlanDoc, PlanState)| d.approved_revision == Some(d.revision) && s.write_warned != Some(d.revision) && d.content != body;
+            let approved = |(d, s): &(PlanDoc, PlanState)| s.review.unwarned_approval() == Some(d.revision) && d.content != body;
             if let Some((doc, mut st)) = existing.clone().filter(approved) {
-                st.write_warned = Some(doc.revision);
+                let _ = machine::apply::<ReviewMachine>(&mut st.review, &ReviewEvent::WarnWrite);
                 write_state(dir, &st)?;
                 return Err(PlanError::ApprovedPlan { revision: doc.revision, path: doc.display_path() });
             }
@@ -447,7 +454,15 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
     st.agent_revision = st.revision;
     write_state(dir, &st)?;
     let updated_at = std::fs::metadata(&path).and_then(|m| m.modified()).map(DateTime::<Utc>::from).unwrap_or_else(|_| Utc::now());
-    let doc = PlanDoc { content: body, path, root: st.root.clone(), updated_at, revision: st.revision, agent_revision: st.agent_revision, approved_revision: st.approved_revision };
+    let doc = PlanDoc {
+        content: body,
+        path,
+        root: st.root.clone(),
+        updated_at,
+        revision: st.revision,
+        agent_revision: st.agent_revision,
+        approved_revision: st.review.approved_revision(),
+    };
     Ok(SaveOutcome { doc, changed: changed || moved, included_user_edits: unseen, closed })
 }
 
@@ -488,9 +503,36 @@ pub fn mark_seen(dir: &Path, revision: u64) {
     update_state(dir, |st| st.agent_revision = st.agent_revision.max(revision));
 }
 
+/// Move the plan's review state by `event`; a move the table does not allow
+/// leaves it as it was (the answer or dismissal that caused it still
+/// stands, only its bookkeeping is skipped).
+fn review_event(dir: &Path, event: ReviewEvent) {
+    update_state(dir, |st| {
+        if let Some(next) = ReviewMachine::step(&st.review, &event) {
+            st.review = next;
+        }
+    });
+}
+
 /// Record that the user approved `revision`.
 pub fn mark_approved(dir: &Path, revision: u64) {
-    update_state(dir, |st| st.approved_revision = Some(revision));
+    review_event(dir, ReviewEvent::Approve { revision });
+}
+
+/// Record that the plan's `revision` was submitted for review as `question`.
+pub fn open_review(dir: &Path, revision: u64, question: &str) {
+    review_event(dir, ReviewEvent::Submit { revision, question: question.to_string() });
+}
+
+/// The review's question closed with no decision (dismissed or superseded):
+/// the plan is a draft again, whatever it was approved at before.
+pub fn withdraw_review(dir: &Path, question: &str) {
+    review_event(dir, ReviewEvent::Withdraw { question: question.to_string() });
+}
+
+/// Record that the user asked for changes to `revision`.
+pub fn mark_changes_requested(dir: &Path, revision: u64) {
+    review_event(dir, ReviewEvent::RequestChanges { revision });
 }
 
 /// Stop using the plan in this session. A workspace plan file is the user's
@@ -534,6 +576,18 @@ pub fn carry_note(dir: &Path) -> Option<String> {
     Some(note)
 }
 
+/// The board restated after compaction in a session without a plan (the plan
+/// note carries it otherwise); `None` unless a task is still open.
+pub fn board_note(dir: &Path) -> Option<String> {
+    let items = todo::load_store(&todo::todos_path(dir))["items"].as_array().cloned().unwrap_or_default();
+    items.iter().any(|i| matches!(i["status"].as_str(), Some("pending" | "in_progress"))).then(|| {
+        format!(
+            "<task_board>\n{}\n</task_board>\nThis session's task board, restated after context compaction. Continue from the task in progress and keep the board current with `todo`; if the user has since redirected the work, follow the user.",
+            todo::format_items(&items)
+        )
+    })
+}
+
 /// The user's decision in a plan review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReviewDecision {
@@ -556,10 +610,111 @@ pub fn review_decision(answers: &[Vec<String>]) -> Result<ReviewDecision, String
     })
 }
 
+/// What an approval did to the task board; each carries the board as
+/// [`todo::format_items`] writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApprovalBoard {
+    /// The board held no open task, so it now holds the plan's steps.
+    Seeded(String),
+    /// Open tasks from before this revision were kept.
+    Kept(String),
+    /// The plan has no numbered Approach steps; the board is untouched.
+    None,
+}
+
+/// Longest task title taken from a plan step.
+const STEP_TITLE_MAX_CHARS: usize = 80;
+
+/// The top-level numbered items under the plan's `Approach` heading (any
+/// level, subsections included), each cut to a task title: its leading bold
+/// text, else the text before its `*Checkpoint*` and first sentence.
+pub fn approach_steps(content: &str) -> Vec<String> {
+    let heading_level = |l: &str| {
+        let n = l.chars().take_while(|c| *c == '#').count();
+        (n > 0 && l[n..].starts_with(' ')).then_some(n)
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    let Some(at) = lines.iter().position(|l| heading_level(l).is_some_and(|n| l[n..].trim().trim_end_matches(':').trim().eq_ignore_ascii_case("approach"))) else {
+        return vec![];
+    };
+    let level = heading_level(lines[at]).unwrap_or(1);
+    lines[at + 1..]
+        .iter()
+        .take_while(|l| heading_level(l).is_none_or(|n| n > level))
+        .filter(|l| l.len() - l.trim_start().len() < 2)
+        .filter_map(|l| {
+            let t = l.trim_start();
+            let digits = t.chars().take_while(char::is_ascii_digit).count();
+            let rest = t[digits..].strip_prefix(". ").or_else(|| t[digits..].strip_prefix(") "))?;
+            (digits > 0).then(|| step_title(rest.trim())).filter(|s| !s.is_empty())
+        })
+        .collect()
+}
+
+fn step_title(item: &str) -> String {
+    let tidy = |s: &str| s.trim().trim_end_matches(['.', ':']).trim().to_string();
+    let title = match item.strip_prefix("**").and_then(|r| r.split_once("**")) {
+        Some((bold, _)) if !tidy(bold).is_empty() => tidy(bold),
+        _ => {
+            let text = item.find("*Checkpoint").map(|i| &item[..i]).filter(|s| !s.trim().is_empty()).unwrap_or(item);
+            tidy(text.split_once(". ").map_or(text, |(first, _)| first))
+        }
+    };
+    if title.chars().count() > STEP_TITLE_MAX_CHARS {
+        format!("{}…", crate::util::head_chars(&title, STEP_TITLE_MAX_CHARS - 1).trim_end())
+    } else {
+        title
+    }
+}
+
+/// What a board that is about to change held before: the file's bytes, or
+/// `None` when there was no file. [`restore_board`] puts it back.
+pub type BoardBackup = Option<Vec<u8>>;
+
+/// Set the board up for an approved plan whose text is `content`: finished
+/// tasks leave, then an empty board gets one task per Approach step (the
+/// first in progress), and open tasks stay. A plan without steps leaves the
+/// board as it is. The backup is `Some` when the board was changed.
+pub fn board_on_approval(dir: &Path, content: &str) -> (ApprovalBoard, Option<BoardBackup>) {
+    let steps = approach_steps(content);
+    if steps.is_empty() {
+        return (ApprovalBoard::None, None);
+    }
+    let path = todo::todos_path(dir);
+    let backup: BoardBackup = std::fs::read(&path).ok();
+    let open = |items: &[Value]| items.iter().any(|i| matches!(i["status"].as_str(), Some("pending" | "in_progress")));
+    let items = todo::load_store(&path)["items"].as_array().cloned().unwrap_or_default();
+    let mut actions = vec![json!({"action": "clear", "status": "finished"})];
+    let seed = !open(&items);
+    if seed {
+        actions.extend(steps.iter().enumerate().map(|(i, s)| json!({"action": "create", "content": s, "status": if i == 0 { "in_progress" } else { "pending" }})));
+    }
+    if let Err(e) = todo::apply(&path, &actions) {
+        tracing::warn!("plan_approval_board_failed dir={} error={}", dir.display(), e);
+        return (ApprovalBoard::None, None);
+    }
+    let items = todo::load_store(&path)["items"].as_array().cloned().unwrap_or_default();
+    let board = todo::format_items(&items);
+    (if seed { ApprovalBoard::Seeded(board) } else { ApprovalBoard::Kept(board) }, Some(backup))
+}
+
+/// Undo [`board_on_approval`] after the approval itself failed.
+pub fn restore_board(dir: &Path, backup: BoardBackup) {
+    let path = todo::todos_path(dir);
+    let restored = match backup {
+        Some(bytes) => std::fs::write(&path, bytes),
+        None => std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+    };
+    if let Err(e) = restored {
+        tracing::warn!("plan_approval_board_restore_failed dir={} error={}", dir.display(), e);
+    }
+}
+
 /// The submitting `plan` call's result a review answer writes. `doc` is the plan
 /// now; when the user edited it, the text carries their version. `keep_going`:
-/// the approval also started a goal that runs the plan.
-pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, in_plan_mode: bool, keep_going: bool) -> String {
+/// the approval also started a goal that runs the plan. `board`: what the
+/// approval did to the task board.
+pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, in_plan_mode: bool, keep_going: bool, board: &ApprovalBoard) -> String {
     let n = doc.map(|d| d.revision).unwrap_or(submitted_revision);
     let path = doc.map(PlanDoc::display_path).unwrap_or_else(|| "the session plan".into());
     let mut text = String::new();
@@ -570,9 +725,16 @@ pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, subm
         ReviewDecision::Approve => {
             let switched = if in_plan_mode { " The session is now in Code mode with full tool access." } else { "" };
             let goal = if keep_going { KEEP_GOING_NOTE } else { "" };
-            format!(
-                "The user approved plan revision {n}.{switched} Implement the plan in `{path}` from its first step. Start by creating one `todo` task per milestone, named after it, and keep the board current.{goal}"
-            )
+            let tasks = match board {
+                ApprovalBoard::Seeded(b) => format!(
+                    " The task board already holds one task per step of the plan's Approach, the first in progress:\n<task_board>\n{b}\n</task_board>\nDo not create these tasks again: update their status with `todo` as each step is verified, in the same response as your next tool call."
+                ),
+                ApprovalBoard::Kept(b) => format!(
+                    " The task board still has open tasks from before this revision:\n<task_board>\n{b}\n</task_board>\nUpdate, add or delete tasks with `todo` so the board matches this revision's steps, and keep it current."
+                ),
+                ApprovalBoard::None => " Start by creating one `todo` task per milestone, named after it, and keep the board current.".into(),
+            };
+            format!("The user approved plan revision {n}.{switched} Implement the plan in `{path}` from its first step.{tasks}{goal}")
         }
         ReviewDecision::Changes(Some(feedback)) => {
             let still = if in_plan_mode { "You are still in Plan mode. " } else { "" };
@@ -648,20 +810,58 @@ pub async fn resolve_review(
     let session = db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
     let in_plan = session.interaction_mode == "plan";
     let keep_going = keep_going && *decision == ReviewDecision::Approve;
-    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), in_plan, keep_going);
-    if db::resolve_pending_question_with(pool, &question.id, "answered", Some(answers), Some(&text)).await?.is_none() {
+    // Held from the check to the close, and the mode switches before the
+    // review closes: a switch that fails leaves the review open to answer
+    // again, instead of an approved review on a session still in Plan mode.
+    let hold = db::hold_question(&question.id).await;
+    if !db::get_question(pool, &question.id).await?.is_some_and(|q| q.status == "pending") {
         return Ok(None);
     }
+    let approved = *decision == ReviewDecision::Approve;
+    // The board is set up before the close so the result can name its tasks,
+    // and put back if the approval does not go through.
+    let (board, backup) = match doc.as_ref().filter(|_| approved) {
+        Some(d) => board_on_approval(&dir, &d.content),
+        None => (ApprovalBoard::None, None),
+    };
+    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), in_plan, keep_going, &board);
+    let undo_board = |backup: Option<BoardBackup>| {
+        if let Some(b) = backup {
+            restore_board(&dir, b);
+        }
+    };
+    let mode_changed = if approved {
+        match crate::interaction_mode::set_mode(pool, session_id, "code").await {
+            Ok((_, changed)) => changed,
+            Err(e) => {
+                undo_board(backup);
+                return Err(e);
+            }
+        }
+    } else {
+        false
+    };
+    // The decision is recorded before the question closes, and taken back if
+    // the close fails: the question is held, so nothing else resolves it
+    // between, and a failure leaves the review open as it was.
     if let Some(d) = &doc {
         mark_seen(&dir, d.revision);
-    }
-    let approved = *decision == ReviewDecision::Approve;
-    let mut mode_changed = false;
-    if approved {
-        mode_changed = crate::interaction_mode::set_mode(pool, session_id, "code").await?.1;
-        if let Some(d) = &doc {
+        if approved {
             mark_approved(&dir, d.revision);
+        } else if matches!(decision, ReviewDecision::Changes(_)) {
+            mark_changes_requested(&dir, d.revision);
         }
+    }
+    let closed = crate::question::answer(pool, &hold, answers, Some(&text)).await;
+    if !matches!(closed, Ok(Some(_))) {
+        if let Some(d) = &doc {
+            open_review(&dir, d.revision, &question.id);
+        }
+        undo_board(backup);
+        return closed.map(|_| None);
+    }
+    if let ApprovalBoard::Seeded(b) = &board {
+        tracing::info!("plan_approval_board_seeded session_id={} tasks={}", session_id, b.lines().count());
     }
     Ok(Some(ReviewOutcome { approved, mode_changed }))
 }

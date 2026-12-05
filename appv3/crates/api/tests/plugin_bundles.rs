@@ -385,9 +385,11 @@ async fn a_plugin_copied_into_the_folder_loads_without_a_restart() {
     std::fs::rename(&staging, e.plugins.join("review-kit")).unwrap();
     // The watcher starts on its own thread and misses changes made before it
     // watches; on a busy machine that can be after the move, so the manifest
-    // is saved again now and then until the plugin loads.
+    // is saved again now and then until the plugin loads. Starting it can
+    // itself take ~20 s when the whole suite runs beside the file-watch tests
+    // (macOS FSEvents was measured at 19.5 s), hence the long deadline.
     let manifest = e.plugins.join("review-kit/plugin.json");
-    let deadline = Instant::now() + Duration::from_secs(20);
+    let deadline = Instant::now() + Duration::from_secs(60);
     let mut resave = Instant::now() + Duration::from_secs(2);
     while module_state("plugin:review-kit") != Some("running") {
         assert!(

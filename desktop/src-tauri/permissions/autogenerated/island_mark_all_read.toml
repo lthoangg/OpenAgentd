@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-island-mark-all-read"
+description = "Enables the island_mark_all_read command without any pre-configured scope."
+commands.allow = ["island_mark_all_read"]
+
+[[permission]]
+identifier = "deny-island-mark-all-read"
+description = "Denies the island_mark_all_read command without any pre-configured scope."
+commands.deny = ["island_mark_all_read"]

@@ -161,7 +161,6 @@ pub enum ModelOutcome<'a> {
 pub enum ToolOutcome<'a> {
     Ok(&'a str),
     QuestionSuspended(&'a str),
-    LeadSuspended(&'a str),
 }
 
 /// How an agent run ended, for its `agent_run` span.
@@ -318,11 +317,6 @@ impl OtelHook {
                 span.set_attr("tool.suspended", true);
                 span.set_ok();
                 span.exit_with_exception("app.agent.errors.QuestionSuspended", msg);
-            }
-            ToolOutcome::LeadSuspended(msg) => {
-                span.set_attr("error.type", "LeadSuspended");
-                span.set_error();
-                span.exit_with_exception("app.agent.errors.LeadSuspended", msg);
             }
             ToolOutcome::Ok(result) => {
                 span.set_attr("tool.result.length", result.chars().count());

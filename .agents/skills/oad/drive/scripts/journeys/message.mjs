@@ -24,6 +24,16 @@ export default async function message({ page, expect, step, newSessionInDemo, se
     expect(lead.running).toBeFalsy()
     const asked = modelRequests().filter((r) => r.stream && r.answer[1] === `Stub reply (chat): ${text}`)
     expect(asked.map((r) => r.protocol)).toEqual(["chat"])
+    // The workspace is a hidden `<workspace>` message before the prompt, never
+    // the system prompt; the transcript does not show it.
+    const [system, ...rest] = asked[0].request.messages
+    expect(system.role).toBe("system")
+    expect(JSON.stringify(system.content)).not.toContain("/code/demo")
+    const said = JSON.stringify(rest)
+    expect(said.match(/<workspace>/g)).toHaveLength(1)
+    expect(said).toMatch(/Your workspace root is `[^`]*\/code\/demo`/)
+    expect(said.indexOf("<workspace>")).toBeLessThan(said.indexOf(text))
+    expect(JSON.stringify(lead.messages)).not.toContain("<workspace>")
   })
 
   await step("an undo the server refuses: the toast says what could not be done, then why", async () => {

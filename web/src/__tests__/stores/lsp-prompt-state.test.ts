@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 import { LSP_NONE, lspAsking, lspPromptMachine, type LspPrompt, type LspPromptEvent } from '@/stores/lsp-prompt-state'
 
 const A = { workspace: '/a', languageServerVersion: '1', typeScriptVersion: '5' }

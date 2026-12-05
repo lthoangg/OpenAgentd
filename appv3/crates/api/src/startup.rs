@@ -40,10 +40,10 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
     appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), DEFAULT_NEW_USER_MODEL)?;
     ensure_default_multimodal_config()?;
     let mut written = 0;
+    std::fs::create_dir_all(&s.agents_dir)?;
     if loader::ensure_builtin_code_agent(&s.agents_dir)? {
         written += 1;
     }
-    written += loader::ensure_builtin_member_agents(&s.agents_dir)?.len();
     if is_new_user {
         loader::configure_unconfigured_agent_models(&s.agents_dir, DEFAULT_NEW_USER_MODEL);
     }

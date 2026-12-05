@@ -10,12 +10,8 @@ export { useWorkspaceFilesQuery } from './useWorkspaceFilesQuery'
 export { useChatWorkspace, isChatWorkspacePath } from './useChatWorkspace'
 export {
   useCodeAgentQuery,
-  useAgentFileQuery,
-  useAgentFilesListQuery,
   useRegistryQuery,
   useUpdateAgentMutation,
-  useCreateAgentMutation,
-  useDeleteAgentMutation,
 } from './useAgentSettingsQueries'
 export {
   useSkillFilesQuery,
@@ -91,10 +87,6 @@ export {
   useTitleGenerationSettingsQuery,
   useUpdateTitleGenerationSettingsMutation,
 } from './useTitleGenerationSettingsQuery'
-export {
-  useWorkspaceMessagesSettingsQuery,
-  useUpdateWorkspaceMessagesSettingsMutation,
-} from './useWorkspaceMessagesSettingsQuery'
 export {
   useMultimodalSettingsQuery,
   useUpdateMultimodalSettingsMutation,

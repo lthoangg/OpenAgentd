@@ -134,7 +134,7 @@ mock.module('@/queries/useSessionsQuery', () => ({
     isFetchingNextPage: false,
     fetchNextPage: () => {},
   }),
-  useSessionSubagentsQuery: () => ({ data: undefined }),
+  useSessionTeamQuery: () => ({ data: undefined }),
   useSetSessionPinnedMutation: () => ({ mutate: setSessionPinnedMutate }),
   useSessionSearchQuery: (query: string) => ({
     data: query ? { pages: [{ data: [session('hit', 'Search hit')], has_more: false }] } : undefined,

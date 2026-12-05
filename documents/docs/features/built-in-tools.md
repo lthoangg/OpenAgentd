@@ -18,13 +18,13 @@ MCP.
 | Generation | `generate_image`, `generate_video` |
 | Scheduling | `schedule` (reminders + self-scheduling agentic loops; `schedule_task` before v3.30.0) `[v1.70.0]`; `update` changes a task's schedule, prompt, run limit or paused state in place, keeping its slug and run count `[v3.33.0]`; a new task without a timezone, from the agent or from `POST /api/scheduler/tasks`, uses this machine's timezone instead of UTC, and the agent's reply names it; `trigger` on a task that runs in the agent's own busy session says it will not run now and gives its next run, instead of claiming it ran; the agent waits for a command with `shell` `background=true wait=true` rather than scheduling checks `[v3.65.0]` |
 | Tasks | `todo` (`todo_manage` before v3.30.0) |
-| Team orchestration | `team` (lead agent; `delegate` before v3.30.0) `[v2.16.0]` |
-| Cross-workspace messages | `workspace` (lead agent; Settings → Workspaces can turn it off; `send_to_workspace` before v3.30.0) `[v3.9.0]` |
-| Subagent communication | `ask_lead` (subagents) `[v2.16.0]` |
+| Team orchestration | `team` (every agent: starts a copy of itself here, in a worktree or in another workspace, with `fork` to hand over its conversation so far, talks to them, stops them, lists them, and proposes workspace groups; `delegate` before v3.30.0; also does what `workspace` did, and takes no `profile` or `model`, from `[v3.67.0]`) `[v2.16.0]` |
+| Cross-workspace messages | *(deprecated in v3.67.0: `team` with `workspace`)* `workspace` (lead agent; Settings → Workspaces can turn it off; `send_to_workspace` before v3.30.0) `[v3.9.0]` |
+| Subagent communication | *(deprecated in v3.67.0: a delegated agent ends its turn with its question)* `ask_lead` (subagents) `[v2.16.0]` |
 | Ask the user | `ask_user` (coding agent) `[v1.131.0, v2.1.0]` |
 | Session goal | `update_goal` (lead agent; claims the goal of a plan approved with Keep going complete or blocked) `[v3.32.0]` |
 | Web preview | `browser` (lead agent with a workspace, Chat included; `preview` before v3.62.0) `[v3.3.0]` |
-| Scripted tool calls | `script` (every agent, lead and member) `[v3.57.0]` |
+| Scripted tool calls | `script` (every agent) `[v3.57.0]` |
 | Secrets | `secret` (lead agent with a workspace); `shell` takes `secrets` `[v3.59.0]` |
 | Utility | `skill` |
 
@@ -123,7 +123,15 @@ MCP.
   page in one call instead of two. `open` takes `device` (`phone`,
   `tablet`, `desktop`): the Browser tab switches to that size, and the
   hidden copy the agent drives is laid out at it (local pages and workspace
-  files; a site keeps the tab's size). For a step only you can do, such as
+  files; a site keeps the tab's size).
+  Since `[v3.67.0]`, `open` also takes `orientation` (`portrait`,
+  `landscape`) with a `device`: the Browser tab turns the device with
+  **Rotate** to match, and the agent reads the page at that size (a phone in
+  landscape is 844×390).
+  Since `[v3.67.0]` `device` and `orientation` apply to public sites too:
+  the site's Browser tab switches to that size, and while no tab shows the
+  page, the agent's copy is laid out at it.
+  For a step only you can do, such as
   typing your password, a 2FA code or a CAPTCHA, paying, or a choice that
   is yours, the agent hands the page over: the page shows what is asked and
   highlights the field, and a card in the chat (with **Open Browser tab**)
@@ -167,7 +175,10 @@ MCP.
   questions across suspensions `[v2.10.0]`;
   in a turn a scheduled task started, the tool stays listed but refuses when
   called, because nobody is there to answer; `submit_plan` does the same
-  `[v3.24.0]`.
+  `[v3.24.0]`. A session another agent started with `team` is unattended too:
+  both tools stay listed, so its prompt matches its sender's, and both refuse
+  when called; a copy that needs a decision ends its turn with the question
+  `[v3.67.0]`.
   Question text can be up to 1,000 characters, option descriptions up to 400,
   and a `submit_plan` summary up to 600, so long questions and summaries are
   no longer rejected and retried `[v3.28.0]`.

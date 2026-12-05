@@ -1,6 +1,6 @@
 /**
- * RowLink — a tool row's own "open it" control (a team call's subagent, a
- * workspace message's session), drawn inside the row line instead of on a
+ * RowLink — a tool row's own "open it" control (the agent a team call
+ * reached, in its workspace or another), drawn inside the row line instead of on a
  * row of its own under it (user request: the old controls were bulky).
  *
  * The tool row is itself a button, so the control cannot be one inside it.
@@ -14,9 +14,10 @@ import { ArrowUpRight } from 'lucide-react'
 
 import { Chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
-import { subagentStatusView } from './subagentStatus'
-import { openSubagentSession } from './SubagentRow'
-import { useSubagentRoster } from './useSubagentRoster'
+import type { TeamResult } from '@/utils/team-results'
+import { openTeamSession } from './TeamRow'
+import { teamStatusView } from './teamStatus'
+import { useTeamRoster } from './useTeamRoster'
 
 export function RowLinkChip({ onOpen, title, className, children }: {
   /** Absent: the chip only informs (a subagent whose session is not known yet). */
@@ -51,35 +52,51 @@ export function RowLinkButton({ label, onOpen }: { label: string; onOpen: () => 
   )
 }
 
-/** Where a team call's subagent is now, from the live roster. */
-function useTeamMember(handle: string) {
-  const live = useSubagentRoster(true)?.get(handle)
-  const view = subagentStatusView(live?.status ?? null, live?.has_pending_question === true)
-  const sessionId = live?.session_id || null
-  return { view, sessionId }
+/**
+ * Where the agent a ``team`` call reached is now: the live roster first (its
+ * session, workspace and state), the call's own answer behind it (a new
+ * session names both) for a result read before the roster loads.
+ */
+function useTeamTarget(result: TeamResult) {
+  const member = useTeamRoster(true)?.find(result.handle, result.sessionId)
+  const view = member ? teamStatusView(member.status, { running: member.running }) : null
+  const sessionId = member?.session_id || result.sessionId || null
+  const workspace = member?.workspace ?? result.workspace ?? ''
+  const workspaceName = member?.workspace_name || result.workspaceName || null
+  const handle = member?.handle ?? result.handle
+  const label = view
+    ? `Open ${handle} session, ${view.label}`
+    : workspaceName ? `Open in ${workspaceName}` : `Open ${handle} session`
+  return { view, sessionId, workspace, label, handle }
 }
 
 /**
- * The subagent's state in words, in the team call's row; it opens the
- * session. No timer: the row keeps its room for the target, and the
- * subagent's own session shows how long it has run.
+ * The agent's state in words, in the team call's row; it opens the session.
+ * No timer: the row keeps its room for the target, and the agent's own
+ * session shows how long it has run. Before the roster knows its state, a
+ * plain "Open" stands for it.
  */
-export function TeamMemberChip({ handle }: { handle: string }) {
-  const { view, sessionId } = useTeamMember(handle)
+export function TeamMemberChip({ result }: { result: TeamResult }) {
+  const { view, sessionId, workspace, handle } = useTeamTarget(result)
   if (!view && !sessionId) return null
   return (
-    <RowLinkChip onOpen={sessionId ? () => openSubagentSession(sessionId) : undefined} title={sessionId ? `Open ${handle}'s session` : undefined}>
-      {view && (
+    <RowLinkChip
+      onOpen={sessionId ? () => openTeamSession(sessionId, workspace) : undefined}
+      title={sessionId ? `Open ${handle}'s session` : undefined}
+    >
+      {view ? (
         <Chip tone={view.tone} spinner={view.spinner} dot={view.waiting} data-subagent-status={view.label}>
           {view.label}
         </Chip>
+      ) : (
+        'Open'
       )}
     </RowLinkChip>
   )
 }
 
-export function TeamMemberButton({ handle }: { handle: string }) {
-  const { view, sessionId } = useTeamMember(handle)
+export function TeamMemberButton({ result }: { result: TeamResult }) {
+  const { sessionId, workspace, label } = useTeamTarget(result)
   if (!sessionId) return null
-  return <RowLinkButton label={`Open ${handle} session${view ? `, ${view.label}` : ''}`} onOpen={() => openSubagentSession(sessionId)} />
+  return <RowLinkButton label={label} onOpen={() => openTeamSession(sessionId, workspace)} />
 }

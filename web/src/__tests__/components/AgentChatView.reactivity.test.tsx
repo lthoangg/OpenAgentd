@@ -101,7 +101,6 @@ mock.module('@/components/AgentChatView/useOverlayState', () => ({
     fileOpenKey: 0,
     setFileOpenKey: () => {},
     terminalOpenKey: 0,
-    handledTerminalOpenKeyRef: { current: 0 },
     sidebarCollapsed: false,
     setSidebarCollapsed: () => {},
     openWorkspaceDialogKey: 0,
@@ -172,8 +171,6 @@ beforeEach(() => {
       currentBlocks: [],
       status: 'idle',
       lastError: null,
-      revertedCount: 0,
-      revertedMessages: [],
       usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 },
     }
     state.agentStreams['worker#1'] = {

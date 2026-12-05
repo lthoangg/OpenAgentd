@@ -92,12 +92,11 @@ async fn custom_lead_agent_gets_the_runtime_and_memory_protocols() {
     let prompt = system_prompt("reviewer", "You are a custom reviewer.", false).await;
     let persona = at(&prompt, "You are a custom reviewer.");
     let protocol = at(&prompt, prompts::runtime_protocol());
-    let memory_rules = at(&prompt, prompts::memory_protocol(true));
+    let memory_rules = at(&prompt, prompts::memory_protocol());
     let memory = at(&prompt, "<openagentd_memory>");
     assert!(persona < protocol && protocol < memory_rules && memory_rules < memory, "order: {persona} {protocol} {memory_rules} {memory}");
     assert!(prompt.contains("- Use Bun, not npm."), "preferences are pinned");
     assert!(prompt.contains("  <user_profile>\n# About the user\n\n- Name: Hoang\n- Maintains OpenAgentd.\n  </user_profile>"), "the user profile is pinned:\n{prompt}");
-    assert!(!prompt.contains(prompts::memory_protocol(false)));
 }
 
 /// The app guide comes from the runtime, so a custom prompt gets it too,
@@ -108,7 +107,7 @@ async fn lead_agents_get_the_app_guide_once() {
         let prompt = system_prompt(name, own, false).await;
         let protocol = at(&prompt, prompts::runtime_protocol());
         let guide = at(&prompt, prompts::app_guide());
-        let memory_rules = at(&prompt, prompts::memory_protocol(true));
+        let memory_rules = at(&prompt, prompts::memory_protocol());
         assert!(protocol < guide && guide < memory_rules, "{name} order: {protocol} {guide} {memory_rules}");
         assert_eq!(prompt.matches("## The OpenAgentd app").count(), 1, "{name}:\n{prompt}");
         assert_eq!(prompt.matches("[setup.md](docs/setup.md)").count(), 1, "{name}: the link rule is stated once:\n{prompt}");
@@ -166,22 +165,25 @@ async fn memory_is_frozen_for_the_whole_session() {
     assert_eq!(system(0), system(1), "the system prompt must not change between turns");
 }
 
+/// A delegated session is a copy of its sender, so it gets the same runtime
+/// protocol, app guide and memory rules as a lead.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn delegated_agent_gets_read_only_memory_rules() {
-    let prompt = system_prompt("explorer", "You are an explorer.", true).await;
-    at(&prompt, prompts::runtime_protocol());
-    at(&prompt, prompts::memory_protocol(false));
-    assert!(!prompt.contains(prompts::memory_protocol(true)), "a subagent must not be told to save memory");
-    assert!(!prompt.contains("## The OpenAgentd app"), "a subagent writes for its lead, not for the app:\n{prompt}");
+async fn delegated_agent_gets_the_same_protocols_as_the_lead() {
+    let lead = system_prompt("same-lead", "You are an explorer.", false).await;
+    let copy = system_prompt("same-copy", "You are an explorer.", true).await;
+    for text in [prompts::runtime_protocol(), prompts::app_guide(), prompts::memory_protocol()] {
+        at(&copy, text);
+        assert_eq!(copy.matches(text).count(), 1, "{copy}");
+    }
+    assert_eq!(copy, lead, "a copy's system prompt is the lead's");
 }
 
 #[test]
 fn protocol_texts_are_distinct_and_present() {
-    for text in [prompts::runtime_protocol(), prompts::app_guide(), prompts::memory_protocol(true), prompts::memory_protocol(false)] {
+    for text in [prompts::runtime_protocol(), prompts::app_guide(), prompts::memory_protocol()] {
         assert!(!text.is_empty());
         assert_eq!(text, text.trim(), "blocks are joined with a blank line");
     }
-    assert_ne!(prompts::memory_protocol(true), prompts::memory_protocol(false));
     // The rules moved out of the built-in prompt, so custom prompts get them too.
     assert!(!prompts::coding_prompt().contains("## Persistent memory"));
     assert!(!prompts::coding_prompt().contains("git reset --hard"));
@@ -192,7 +194,7 @@ fn protocol_texts_are_distinct_and_present() {
 /// `patch` accepts memory pages in Plan mode, so both texts say so.
 #[test]
 fn memory_rules_state_that_memory_exists_and_works_in_plan_mode() {
-    let rules = prompts::memory_protocol(true);
+    let rules = prompts::memory_protocol();
     assert!(rules.starts_with("## Memory\n\nYou have persistent memory across sessions"), "{rules}");
     assert!(rules.contains("including Plan mode"), "{rules}");
     assert!(prompts::s("mode_plan").contains("saving memory pages are the only writes"));

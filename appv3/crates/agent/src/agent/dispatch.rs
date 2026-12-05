@@ -97,7 +97,6 @@ impl Agent {
             Err(Suspension::Question { question_id, .. }) => {
                 o.end_tool_span(&span, ToolOutcome::QuestionSuspended(&format!("Turn suspended awaiting user answer ({question_id})")))
             }
-            Err(Suspension::Lead { question, .. }) => o.end_tool_span(&span, ToolOutcome::LeadSuspended(&format!("Turn suspended awaiting lead answer: {question}"))),
         }
         r
     }

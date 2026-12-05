@@ -12,6 +12,8 @@
  * per-file module-registry isolation.
  */
 import { mock, describe, it, expect, beforeEach } from 'bun:test'
+import { revertBoundaryTime, revertedAt } from '@/stores/useAgentStore/revert-state'
+import { failureOf } from '@/stores/useAgentStore/failure-state'
 
 const mockSessionHistory = mock(() => Promise.resolve(fullHistory())) as any
 const mockSessionHistorySince = mock(() => Promise.resolve(deltaHistory())) as any
@@ -365,20 +367,20 @@ describe('reconcileTurnTail', () => {
 
   it('keeps an active revert boundary instead of recomputing it from a delta', async () => {
     await seedLoadedSession()
-    useAgentStore.setState({ _leadRevertTime: 1_800_000_000_000 })
+    useAgentStore.setState({ revertState: revertedAt(1_800_000_000_000) })
 
     await useAgentStore.getState().reconcileTurnTail('lead-sess')
 
     // Recomputing would find no boundary row in the delta, clear the boundary,
     // and resurrect every reverted block.
-    expect(useAgentStore.getState()._leadRevertTime).toBe(1_800_000_000_000)
+    expect(revertBoundaryTime(useAgentStore.getState().revertState)).toBe(1_800_000_000_000)
   })
 
   it('drops delta rows at or after the revert boundary', async () => {
     await seedLoadedSession()
     // Boundary before the delta row's timestamp.
     useAgentStore.setState({
-      _leadRevertTime: new Date('2026-07-01T00:00:04Z').getTime(),
+      revertState: revertedAt(new Date('2026-07-01T00:00:04Z').getTime()),
     })
 
     await useAgentStore.getState().reconcileTurnTail('lead-sess')
@@ -417,7 +419,7 @@ describe('reconcileTurnTail', () => {
     await useAgentStore.getState().reconcileTurnTail('lead-sess')
 
     expect(mockSessionHistory).toHaveBeenCalled()
-    expect(useAgentStore.getState().error).toBeNull()
+    expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
   })
 
   it('falls back to a full load when a turn is still running', async () => {
@@ -1052,7 +1054,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         running: false,
         messages: [
           { id: 'pm-1', role: 'user', content: 'already ran' },
-          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued', extra: { queue_status: 'queued' } },
+          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued' },
         ],
       },
       members: [],
@@ -1080,7 +1082,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         agent_name: 'lead',
         running: true,
         messages: [
-          { id: 'report', role: 'user', kind: 'queued', content: '[Report from explorer#1]: done', extra: { queue_status: 'queued', from_agent: 'explorer#1' } },
+          { id: 'report', role: 'user', kind: 'queued', content: '[Report from explorer#1]: done', extra: { from_agent: 'explorer#1' } },
         ],
       },
       members: [],
@@ -1107,7 +1109,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         running: true,
         messages: [
           { id: 'u-yes', role: 'user', content: 'yes' },
-          { id: 'pm-yes', role: 'user', kind: 'queued', content: 'yes', extra: { queue_status: 'queued' } },
+          { id: 'pm-yes', role: 'user', kind: 'queued', content: 'yes' },
         ],
       },
       members: [],
@@ -1136,7 +1138,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
         running: false,
         messages: [
           { id: 'pm-1', role: 'user', content: 'injected user message', kind: 'chat' },
-          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued', extra: { queue_status: 'queued' } },
+          { id: 'pm-2', role: 'user', kind: 'queued', content: 'still queued' },
         ],
       },
       members: [],

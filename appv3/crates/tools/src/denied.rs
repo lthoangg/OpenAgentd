@@ -209,6 +209,12 @@ impl DeniedPaths {
     }
 
     pub fn with(workspace: &Path, session_id: Option<String>, roots: Option<Vec<PathBuf>>, patterns: Option<Vec<String>>) -> Self {
+        Self::build(workspace, session_id, roots, patterns, &appv3_core::settings().worktree_roots())
+    }
+
+    /// [`with`](Self::with), naming the worktrees roots instead of reading
+    /// them from settings.
+    pub(crate) fn build(workspace: &Path, session_id: Option<String>, roots: Option<Vec<PathBuf>>, patterns: Option<Vec<String>>, worktree_roots: &[PathBuf]) -> Self {
         let _ = std::fs::create_dir_all(workspace);
         let workspace_root = resolve(workspace);
         let s = appv3_core::settings();
@@ -221,6 +227,10 @@ impl DeniedPaths {
         shell_denied_roots.extend(secret_files.iter().map(|p| resolve(p)));
         let state_root = resolve(&s.state_dir);
         let mut allowed = vec![workspace_root.clone(), state_root.join("logs"), state_root.join("otel"), state_root.join("telemetry")];
+        // Managed worktrees sit under the data dir, but they are this
+        // repository's code: a lead checks its delegate's worktree there.
+        let worktree_roots: Vec<PathBuf> = worktree_roots.iter().map(|r| resolve(r)).collect();
+        allowed.extend(crate::worktree_folder::repo_worktree_folders(&workspace_root, &worktree_roots));
         if let Some(sid) = session_id.as_deref().filter(|s| !s.is_empty()) {
             allowed.push(resolve(&session_artifacts_dir(Some(sid))));
         }

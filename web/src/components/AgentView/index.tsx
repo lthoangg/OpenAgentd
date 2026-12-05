@@ -49,6 +49,7 @@ import { useTranscriptWindow } from './useTranscriptWindow'
 import { TranscriptRows } from './TranscriptRows'
 import { TranscriptWindowContext } from './WindowedList'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
+import { revertBoundaryTime } from '@/stores/useAgentStore/revert-state'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
 import { olderZonePx, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
@@ -60,6 +61,7 @@ import { BlockRenderer } from './BlockRenderer'
 import { OpenCommandContext, type OpenCommand } from './open-command-context'
 import { openCommandOutput } from '@/components/WorkspacePanel/open-command-output'
 import { useUnseenCount } from './useUnseenCount'
+import { ForkDivider, useForkSplit } from './ForkDivider'
 
 const INITIAL_RENDERED_TURNS = 80
 const TURN_RENDER_STEP = 80
@@ -189,7 +191,7 @@ export function AgentView({
   // A saved session that is still loading only looks empty.
   const isLoadingHistory = useAgentStore((s) => s.isLoadingHistory)
   const storePinnedPrompt = useAgentStore((s) => s.pinnedPrompt)
-  const leadRevertTime = useAgentStore((s) => s._leadRevertTime)
+  const leadRevertTime = useAgentStore((s) => revertBoundaryTime(s.revertState))
   // A switch keeps a transcript on screen until the next one lands (see the
   // hook). Everything below renders the displayed session, held or not.
   const hold = useSessionSwitchHold({
@@ -199,7 +201,9 @@ export function AgentView({
     pinnedPrompt: storePinnedPrompt,
     isLoadingHistory,
   })
-  const blocks = hold?.snapshot.blocks ?? storeBlocks
+  // A forked session's copied rows collapse into one divider (``ForkDivider``);
+  // everything below works on the session's own blocks.
+  const { fork, rest: blocks } = useForkSplit(hold?.snapshot.blocks ?? storeBlocks)
   const currentBlocks = hold?.snapshot.currentBlocks ?? storeCurrentBlocks
   const sessionId = hold?.snapshot.sessionId ?? storeSessionId
   // A command's output opens in the dock, which needs a workspace (the file opener says there is one).
@@ -367,9 +371,9 @@ export function AgentView({
   // The sessions this one still waits for, at the live end of the transcript,
   // while the turn runs and after it closes. One slot after every turn, so
   // the line is the same element throughout: the footer appears above it
-  // when the turn closes, and an open list stays open. A subagent's own
-  // session waits for nothing.
-  const waitingLine = useMemo(() => (leadSessionId ? undefined : <WaitingForLine sessionId={sessionId} />), [leadSessionId, sessionId])
+  // when the turn closes, and an open list stays open. A delegated session
+  // is a session like any other: it may hand work on, and wait for it.
+  const waitingLine = useMemo(() => <WaitingForLine sessionId={sessionId} />, [sessionId])
 
   const lastBlock = liveTail.length > 0 ? liveTail[liveTail.length - 1] : blocks[blocks.length - 1]
   // A change key for auto-follow, not the content itself: the streamed fields
@@ -378,7 +382,7 @@ export function AgentView({
     ? `${lastBlock.id}:${lastBlock.content?.length ?? -1}:${lastBlock.toolOutput?.length ?? -1}:${lastBlock.toolResult?.length ?? -1}:${lastBlock.toolDone ? 1 : 0}:${lastBlock.toolArgs?.length ?? -1}`
     : ''
   const isUserMessage = lastBlock ? isTypedPromptBlock(lastBlock) : false
-  const isEmpty = !isWorking &&
+  const isEmpty = !isWorking && !fork &&
     !blocks.some((b) => b.type !== 'compaction') &&
     !liveTail.some((b) => b.type !== 'compaction') &&
     !visibleQuotaWait
@@ -870,6 +874,7 @@ export function AgentView({
          )}
          <TranscriptWindowContext.Provider value={windowContext}>
          <div ref={rowsRef} className="space-y-3">
+              {fork && hiddenTurnCount === 0 && <ForkDivider fork={fork} more={hasMoreHistory} onOpenSession={onOpenSession} />}
               {/* Turns past the render window, and older pages, come in as the
                   reader scrolls to the top (``handleLoadOlderTop``). */}
               {showPinnedPrompt && (

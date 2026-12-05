@@ -12,7 +12,7 @@
  * behind a history load) are effects that live with the link that started
  * them.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore } from './types'
 
 export type StreamLink =

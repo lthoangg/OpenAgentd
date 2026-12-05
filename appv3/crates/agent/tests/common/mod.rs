@@ -5,6 +5,27 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+/// Whether `row` is a `<workspace>` note (`appv3_agent::workspace_note`):
+/// the hidden row before a session's first prompt that names its folder.
+pub fn is_workspace_note(row: &appv3_db::SessionMessage) -> bool {
+    row.extra_json().is_some_and(|e| e.get(appv3_db::WORKSPACE_NOTE_KEY).is_some())
+}
+
+/// `rows` without their `<workspace>` notes, for tests about other rows.
+pub fn without_workspace_notes(mut rows: Vec<appv3_db::SessionMessage>) -> Vec<appv3_db::SessionMessage> {
+    rows.retain(|r| !is_workspace_note(r));
+    rows
+}
+
+/// A user message's text after a leading `<workspace>` note it was merged
+/// with (consecutive user messages go out as one).
+pub fn after_workspace_note(text: &str) -> &str {
+    match text.strip_prefix("<workspace>\n") {
+        Some(rest) => rest.split_once("</workspace>").map(|(_, after)| after.trim_start()).unwrap_or(text),
+        None => text,
+    }
+}
+
 /// A shell command that waits until `file` exists, then prints `then`. The
 /// shell tool runs PowerShell on Windows, where the POSIX loop is a syntax
 /// error that ends at once, so the command differs there.
@@ -64,5 +85,70 @@ pub async fn wait_until_async(what: &str, mut done: impl AsyncFnMut() -> bool) {
     while !done().await {
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
         tokio::time::sleep(POLL).await;
+    }
+}
+
+/// A provider that answers a delegated session (a copy of its sender, which
+/// runs the sender's model) from `copy`, and every other session from
+/// `lead`. A delegated session is the one whose history holds a request
+/// that started it (`sent_from.start`, rendered as "[You are a copy ..." or
+/// "[You are a fork ..."), so tests need not know its id. The header may
+/// follow a mode prompt (Plan mode puts one in front of a session's first
+/// message), so it is looked for anywhere in a user message.
+pub struct CopyRouter {
+    pub lead: std::sync::Arc<dyn appv3_providers::LlmProvider>,
+    pub copy: std::sync::Arc<dyn appv3_providers::LlmProvider>,
+}
+
+impl CopyRouter {
+    pub fn is_copy(messages: &[appv3_providers::ChatMessage]) -> bool {
+        messages.iter().any(|m| match m {
+            appv3_providers::ChatMessage::User { content: Some(c), .. } => c.contains("[You are a copy of the agent") || c.contains("[You are a fork of the conversation"),
+            _ => false,
+        })
+    }
+    fn pick(&self, messages: &[appv3_providers::ChatMessage]) -> &dyn appv3_providers::LlmProvider {
+        if Self::is_copy(messages) {
+            self.copy.as_ref()
+        } else {
+            self.lead.as_ref()
+        }
+    }
+    /// A factory that hands this router out for every model.
+    pub fn factory<L: appv3_providers::LlmProvider + 'static, C: appv3_providers::LlmProvider + 'static>(
+        lead: std::sync::Arc<L>,
+        copy: std::sync::Arc<C>,
+    ) -> appv3_agent::loader::ProviderFactory {
+        let router: std::sync::Arc<dyn appv3_providers::LlmProvider> = std::sync::Arc::new(CopyRouter { lead, copy });
+        std::sync::Arc::new(move |_, _| Ok(router.clone()))
+    }
+}
+
+#[async_trait::async_trait]
+impl appv3_providers::LlmProvider for CopyRouter {
+    fn model(&self) -> &str {
+        "mock"
+    }
+    fn provider_name(&self) -> Option<&str> {
+        Some("mock")
+    }
+    fn base_kwargs(&self) -> &appv3_providers::Kwargs {
+        self.lead.base_kwargs()
+    }
+    async fn chat(
+        &self,
+        messages: &[appv3_providers::ChatMessage],
+        tools: Option<&[appv3_providers::ToolSpec]>,
+        kwargs: &appv3_providers::Kwargs,
+    ) -> appv3_providers::ProviderResult<appv3_providers::AssistantMessage> {
+        self.pick(messages).chat(messages, tools, kwargs).await
+    }
+    async fn stream(
+        &self,
+        messages: &[appv3_providers::ChatMessage],
+        tools: Option<&[appv3_providers::ToolSpec]>,
+        kwargs: &appv3_providers::Kwargs,
+    ) -> appv3_providers::ProviderResult<appv3_providers::ChunkStream> {
+        self.pick(messages).stream(messages, tools, kwargs).await
     }
 }

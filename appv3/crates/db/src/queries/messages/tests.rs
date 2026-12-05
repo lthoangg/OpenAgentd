@@ -34,17 +34,6 @@ async fn queued_queries_use_the_queued_index() {
 }
 
 /// v3's extra indexes must not take the history page off `(seq, id)`.
-/// Restoring who is owed a reply read every message on each server start
-/// (5 to 55 s on a large database), delaying the turns it resumes.
-#[tokio::test]
-async fn reply_requests_in_flight_reads_only_reply_requests() {
-    let dir = tempfile::tempdir().unwrap();
-    let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
-    let p = plan(&pool, REPLY_REQUESTS_IN_FLIGHT_SQL, 0).await;
-    assert!(p.contains("ix_session_messages_reply_requests") && !p.contains("TEMP B-TREE"), "{p}");
-}
-
-/// v3's extra indexes must not take the history page off `(seq, id)`.
 #[tokio::test]
 async fn history_page_keeps_the_seq_index() {
     let dir = tempfile::tempdir().unwrap();
@@ -90,7 +79,7 @@ async fn finds_a_call_by_its_result_and_without_one() {
 }
 
 #[tokio::test]
-async fn workspace_message_requests() {
+async fn the_latest_request_from_another_session_counts_hops() {
     let dir = tempfile::tempdir().unwrap();
     let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
     let id = uuid::Uuid::now_v7();
@@ -104,17 +93,12 @@ async fn workspace_message_requests() {
     assert!(latest_sent_from(&pool, &sid).await.unwrap().is_none());
     save_message(&pool, &sid, NewMessage::user("plain")).await.unwrap();
     save_message(&pool, &sid, with(serde_json::json!({"session_id": "a", "reply": false, "hops": 1}))).await.unwrap();
-    let pending = save_message(&pool, &sid, with(serde_json::json!({"session_id": "b", "reply": true, "hops": 2}))).await.unwrap();
-    save_message(&pool, &sid, with(serde_json::json!({"session_id": "c", "reply": true, "replied_at": "x", "hops": 1}))).await.unwrap();
+    save_message(&pool, &sid, with(serde_json::json!({"session_id": "b", "reply": true, "hops": 2}))).await.unwrap();
+    assert_eq!(latest_sent_from(&pool, &sid).await.unwrap().unwrap()["hops"], 2);
     save_queued_user_message(&pool, &sid, "later", Some(with(serde_json::json!({"session_id": "d", "reply": true, "hops": 3})).extra.unwrap())).await.unwrap();
-    let rows = pending_reply_requests(&pool, &sid).await.unwrap();
-    assert_eq!(rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>(), vec![pending.id]);
     assert_eq!(latest_sent_from(&pool, &sid).await.unwrap().unwrap()["session_id"], "d", "queued rows count for hops");
-    // Who still waits on whom, for a server that just started: a request
-    // still queued counts, one already told of a failure does not.
-    save_message(&pool, &sid, with(serde_json::json!({"session_id": "e", "reply": true, "error_notified_at": "x", "hops": 1}))).await.unwrap();
-    let target = crate::codec::api_uuid(&sid);
-    assert_eq!(reply_requests_in_flight(&pool).await.unwrap(), vec![(target.clone(), "b".to_string()), (target, "d".to_string())]);
+    assert!(has_queued_from(&pool, &sid, "d").await.unwrap(), "d's message still waits its turn");
+    assert!(!has_queued_from(&pool, &sid, "b").await.unwrap(), "b's message already ran");
 }
 
 /// The snapshot sweep read every column of every row (13k rows with their

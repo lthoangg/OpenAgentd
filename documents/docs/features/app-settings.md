@@ -80,8 +80,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     applies each change right away (General, Desktop, Workspaces, Plugins).
     A page with anything typed, like a field or an editor, saves everything on it from the
     save bar (Sessions, Blocked files, Image and video, Memory and the
-    editors). The **Let agents message other workspaces** switch now applies
-    right away, like the groups below it. **Memory** uses the save bar, with
+    editors). **Memory** uses the save bar, with
     **Discard…** and ⌘S, instead of its own Save button.
   - Since `[v3.62.0]` Memory's **Delete page** and **Create** send one
     request however fast they are pressed (a double click used to end in an
@@ -93,12 +92,13 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     that already exists. On Sessions, a part that can't load shows its own
     error and Retry while the other parts still work. The save bar also says
     why Save is off for Titles and Summaries.
-  - **Editors look and behave alike.** The main agent is listed and titled
-    **Main agent**, not by its file name `code`. An agent opens its editor
+  - **Editors look and behave alike.** The default agent is listed and titled
+    **Default agent** (**Main agent** before v3.67.0), not by its file name `code`. An agent opens its editor
     as a skill or a connector does, so Back, the phone's swipe back and the
-    sidebar highlight work the same for all three. Subagents, skills and
-    connectors each delete from one **Delete subagent / skill / connector**
-    row at the bottom of the editor. In a connector's form, the first part is
+    sidebar highlight work the same for all three. Skills and connectors each
+    delete from one **Delete skill / connector** row at the bottom of the
+    editor; the default agent cannot be deleted, and the **Delete agent
+    profile** row is gone *(deprecated in v3.67.0: there is one agent)*. In a connector's form, the first part is
     **Connection**, and its on/off option is **Turned on**, so "Status" means only the
     running connection.
   - **Every search result lands on its setting.** Results scroll to text the

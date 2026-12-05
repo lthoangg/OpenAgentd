@@ -91,9 +91,7 @@ async fn answering_an_already_resolved_question_does_not_start_another_turn() {
 async fn a_message_held_during_a_question_runs_after_the_answer() {
     let h = Harness::new("held_during_question", vec![ask("ask_1"), MockProvider::text("Done."), MockProvider::text("Deployed.")]).await;
     let question = h.pending().await;
-    let mut extra = serde_json::Map::new();
-    extra.insert(appv3_db::HOLD_UNTIL_TURN_END.into(), json!(true));
-    appv3_db::save_queued_user_message(&h.pool, &h.sid, "then deploy", Some(extra)).await.unwrap();
+    appv3_db::save_held_user_message(&h.pool, &h.sid, "then deploy", None).await.unwrap();
     assert_eq!(h.session.state(), "waiting_input", "queuing it left the question open");
 
     h.session.handle_question_answer(&question.id, &json!([["src/main.rs"]])).await.unwrap();

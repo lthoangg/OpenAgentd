@@ -4,6 +4,9 @@ import { forwardRef, useImperativeHandle } from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
+import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
+import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
 
 let agentsLoading = false
 let healthError = false
@@ -89,7 +92,7 @@ mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }
 // Stands in for the header: its lead button shows exactly when the view passes a handler.
 mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
   AgentChatHeader: ({ onOpenLead }: { onOpenLead?: () => void }) => (
-    onOpenLead ? <button type="button" aria-label="Open the main agent" onClick={onOpenLead} /> : null
+    onOpenLead ? <button type="button" aria-label="Open the parent agent" onClick={onOpenLead} /> : null
   ),
 }))
 mock.module('@/components/AgentChatView/AgentChatPanels', () => ({ AgentChatPanels: () => null }))
@@ -98,13 +101,13 @@ mock.module('@/components/AgentChatView/usePaletteSwitchCommands', () => ({ useP
 mock.module('@/components/composer/Composer', () => ({
   Composer: forwardRef<
     { setValue: (value: string) => void; setFiles: (files: File[]) => void },
-    { disabled?: boolean }
-  >(function ComposerMock({ disabled }, ref) {
+    { disabled?: boolean; aboveComposer?: React.ReactNode }
+  >(function ComposerMock({ disabled, aboveComposer }, ref) {
     useImperativeHandle(ref, () => ({
       setValue: setValueMock,
       setFiles: setFilesMock,
     }))
-    return <div data-testid="composer" data-disabled={disabled ? '' : undefined} />
+    return <div data-testid="composer" data-disabled={disabled ? '' : undefined}>{aboveComposer}</div>
   }),
 }))
 
@@ -112,6 +115,7 @@ mock.module('@/stores/useAgentStore', () => {
   const listeners = new Set<(next: typeof state, prev: typeof state) => void>()
   const state = {
     connectStream: () => null,
+    disconnect: () => {},
     loadAgentStatus: async () => {},
     loadSession: async () => {},
     sendMessage: async () => {},
@@ -124,7 +128,7 @@ mock.module('@/stores/useAgentStore', () => {
     setupRequired: null,
     dismissSetupRequired: () => {},
     activeAgent: 'code',
-    agentStreams: { lead: { blocks: [], currentBlocks: [], status: 'idle', lastError: null, revertedCount: 0, revertedMessages: [], usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 } } },
+    agentStreams: { lead: { blocks: [], currentBlocks: [], status: 'idle', lastError: null, usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 } } },
     agentNames: ['lead'],
     sessionRun: runOf(false),
     questionCard: { kind: 'none' as const },
@@ -137,6 +141,9 @@ mock.module('@/stores/useAgentStore', () => {
     sessionFastMode: false,
     leadName: 'lead',
     streamLink: linkOf(false),
+    modeSwitch: MODE_SETTLED,
+    revertState: REVERT_LIVE,
+    queuedCancels: NO_QUEUED_CHANGES,
     _workspace: null as string | null,
   }
   return {
@@ -276,24 +283,29 @@ describe('AgentChatView — switching sessions', () => {
     expect(screen.getByTestId('transcript').hasAttribute('data-composer-tray')).toBe(true)
   })
 
-  it("draws no queue of its own for a subagent's session either", () => {
+  it("gives a delegated session a composer of its own, carrying the jump chip, and still no queue", () => {
     useAgentStore.setState({ sessionId: 'session-sub', parentSessionId: 'session-main', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-sub" workspace="/repo/b" />)
 
-    expect(screen.queryByTestId('composer')).toBeNull()
+    expect(screen.getByTestId('composer')).toBeTruthy()
     expect(screen.queryByTestId('pending-queue')).toBeNull()
-    // No tray, so the chip stays in the transcript.
-    expect(screen.getByTestId('transcript').hasAttribute('data-composer-tray')).toBe(false)
+    expect(screen.getByTestId('transcript').hasAttribute('data-composer-tray')).toBe(true)
   })
 
-  it("gives a subagent's header a way back to the lead, the same one the banner takes", () => {
+  it("says above the composer which session started a delegated one, and opens it", () => {
     useAgentStore.setState({ sessionId: 'session-sub', parentSessionId: 'session-main', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-sub" workspace="/repo/b" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open the main agent' }))
+    expect(document.querySelector('[data-handled-by="session-main"]')?.textContent).toContain('Started by')
+    fireEvent.click(screen.getByRole('button', { name: 'Open the session that started this' }))
     expect(navigateMock).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-main' } })
-    navigateMock.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: 'Return to main agent' }))
+  })
+
+  it("gives a delegated session's header a way back to its sender", () => {
+    useAgentStore.setState({ sessionId: 'session-sub', parentSessionId: 'session-main', _workspace: '/repo/b' })
+    render(<AgentChatView sessionId="session-sub" workspace="/repo/b" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open the parent agent' }))
     expect(navigateMock).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-main' } })
   })
 
@@ -301,6 +313,7 @@ describe('AgentChatView — switching sessions', () => {
     useAgentStore.setState({ sessionId: 'session-b', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-b" workspace="/repo/b" />)
 
-    expect(screen.queryByRole('button', { name: 'Open the main agent' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open the parent agent' })).toBeNull()
+    expect(document.querySelector('[data-handled-by]')).toBeNull()
   })
 })

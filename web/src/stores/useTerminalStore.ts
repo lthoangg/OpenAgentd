@@ -45,29 +45,35 @@
 
 import { create } from 'zustand'
 
-import { connectTerminal, type TerminalSocket, type TerminalTarget } from '@/api/terminal'
+import { connectTerminal, type TerminalTarget } from '@/api/terminal'
 import { deleteTerminalSession, listTerminalSessions } from '@/api/terminal-sessions'
-import type { XtermHandle } from '@/components/Terminal/xterm-instance'
 import { TERMINAL_THEMES, type TerminalResolvedTheme } from '@/components/Terminal/terminal-themes'
 import { readStoredPreference, resolveTheme } from '@/lib/theme'
 import { TERMINAL_FONT_FAMILY, terminalFontSize } from '@/lib/terminal-font'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { SHELL_CONNECTING, closedReasonOf, isShellLive, terminalShellMachine } from '@/stores/terminal-state'
+import type { XtermHandle } from '@/components/Terminal/xterm-instance'
+import { failureKind, newRuntime, teardownRuntime, waitForFirstFit, type TerminalRuntime as RuntimeOf } from '@/stores/terminal-runtime'
 import { forgetTitle, patchLayout, persistTitle, pruneTitles, readLayouts, readTitles } from '@/stores/terminal-persistence'
 import type { TerminalClosedReason, TerminalShell, TerminalShellEvent } from '@/stores/terminal-state'
+
+export { TERMINAL_FIRST_FIT_WAIT_MS } from '@/stores/terminal-runtime'
+
+/** A terminal's runtime, holding the full xterm handle. */
+export type TerminalRuntime = RuntimeOf<XtermHandle>
 
 export const TERMINAL_IDLE_CLOSE_MS = 15 * 60 * 1000
 const REAPER_TICK_MS = 60 * 1000
 /** Delays before each automatic reattach after an unexpected drop; then give up. */
 export const TERMINAL_REATTACH_DELAYS_MS = [500, 1000, 2000, 4000, 8000]
-/** How long a new terminal waits for its view's first fit before connecting anyway. */
-export const TERMINAL_FIRST_FIT_WAIT_MS = 150
 /** Written to xterm where older output was dropped on the server. */
 export const TERMINAL_GAP_NOTICE = '\x1b[2m[earlier output skipped]\x1b[0m\r\n'
 /** How long "Open terminal" waits for a restore that is still listing shells. */
 export const TERMINAL_RESTORE_WAIT_MS = 2000
 /** How long a command waits for the shell it was sent to before it is dropped. */
 export const TERMINAL_RUN_WAIT_MS = 10_000
+/** Most keys held for a connecting shell; a paste beyond it is not held. */
+const PENDING_INPUT_MAX = 4096
 
 export type { TerminalClosedReason, TerminalSessionStatus, TerminalShell } from '@/stores/terminal-state'
 
@@ -111,31 +117,6 @@ export interface TerminalSessionMeta {
   handleReady?: boolean
   /** Monotonic open order for stable tab listing. */
   order: number
-}
-
-/** Non-reactive per-session runtime: xterm + socket + activity clock. */
-export interface TerminalRuntime {
-  target: TerminalTarget
-  handle: XtermHandle | null
-  socket: TerminalSocket | null
-  lastActivityAt: number
-  attached: boolean
-  inputTransform: (data: string) => string
-  /** Next byte expected from the server (v2): where a reattach resumes. */
-  seq: number
-  /** The server has sent at least one `busy` frame (Unix); never on Windows. */
-  busySupported: boolean
-  /** When the running command started (the server's first `busy: true`). */
-  busySince: number | null
-  /** The view has fitted this terminal to its container at least once. */
-  fitted: boolean
-  /** Connection generation: events from older sockets are ignored. */
-  gen: number
-  /** Consecutive failed automatic reattaches. */
-  reattachAttempts: number
-  reattachTimer: ReturnType<typeof setTimeout> | null
-  /** Releases a connect waiting for the first fit. */
-  releaseFit: (() => void) | null
 }
 
 const runtimes = new Map<string, TerminalRuntime>()
@@ -276,27 +257,6 @@ function stopReaperIfEmpty(sessions: Record<string, TerminalSessionMeta>): void 
   }
 }
 
-/** Dispose runtime resources; never throws (renderer may be mid-teardown). */
-function teardownRuntime(rt: TerminalRuntime): void {
-  rt.gen++ // late events of the socket below must not count
-  if (rt.reattachTimer !== null) clearTimeout(rt.reattachTimer)
-  rt.reattachTimer = null
-  rt.releaseFit?.()
-  try {
-    rt.socket?.close()
-  } catch {
-    // already closed
-  }
-  rt.socket = null
-  try {
-    rt.handle?.term.dispose()
-  } catch {
-    // already disposed
-  }
-  rt.handle = null
-  rt.fitted = false
-}
-
 function patchSession(id: string, changes: Partial<TerminalSessionMeta>): void {
   useTerminalStore.setState((state) => {
     const meta = state.sessions[id]
@@ -309,7 +269,13 @@ function patchSession(id: string, changes: Partial<TerminalSessionMeta>): void {
 function moveShell(id: string, event: TerminalShellEvent, extra: Partial<TerminalSessionMeta> = {}): void {
   const meta = useTerminalStore.getState().sessions[id]
   if (!meta) return
-  patchSession(id, { ...extra, shellState: terminalShellMachine.transition(meta.shellState, event) })
+  const shellState = terminalShellMachine.transition(meta.shellState, event)
+  // Keys held for a shell that will not come are not for the next one.
+  if (shellState.kind === 'exited' || shellState.kind === 'error') {
+    const rt = runtimes.get(id)
+    if (rt) rt.pendingInput = ''
+  }
+  patchSession(id, { ...extra, shellState })
 }
 
 /** Forget a session's runtime and metadata (no server traffic). */
@@ -337,25 +303,6 @@ function holdsLiveShell(meta: TerminalSessionMeta | undefined): meta is Terminal
 }
 
 /** The kind of a connect failure (see TerminalConnectError), duck-typed. */
-function failureKind(err: unknown): string | undefined {
-  const kind = (err as { kind?: unknown } | null)?.kind
-  return typeof kind === 'string' ? kind : undefined
-}
-
-/** Resolves once the view fitted the terminal, or after a short fallback. */
-function waitForFirstFit(rt: TerminalRuntime): Promise<void> {
-  if (rt.fitted) return Promise.resolve()
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer)
-      rt.releaseFit = null
-      resolve()
-    }
-    const timer = setTimeout(done, TERMINAL_FIRST_FIT_WAIT_MS)
-    rt.releaseFit = done
-  })
-}
-
 /** Where a connect attempt came from, which decides how its failure reads. */
 type ResumeOrigin = 'auto' | 'manual' | 'restore'
 interface Resume {
@@ -520,6 +467,10 @@ async function connect(id: string, resume?: Resume): Promise<void> {
       rt.lastActivityAt = Date.now()
       const backendId = v2 ? socket.sessionId : undefined
       moveShell(id, { type: 'attached' }, { protocol: v2 ? 2 : 1, backendId })
+      if (rt.pendingInput) {
+        socket.sendInput(rt.pendingInput)
+        rt.pendingInput = ''
+      }
       if (backendId) {
         // Every title, not only renames: a reload must not renumber the tabs.
         persistTitle(backendId, rt.target.workspace, useTerminalStore.getState().sessions[id]?.title ?? '')
@@ -551,32 +502,13 @@ async function connect(id: string, resume?: Resume): Promise<void> {
     })
 }
 
-function newRuntime(target: TerminalTarget): TerminalRuntime {
-  return {
-    target,
-    handle: null,
-    socket: null,
-    lastActivityAt: Date.now(),
-    attached: false,
-    inputTransform: (d) => d,
-    seq: 0,
-    busySupported: false,
-    busySince: null,
-    fitted: false,
-    gen: 0,
-    reattachAttempts: 0,
-    reattachTimer: null,
-    releaseFit: null,
-  }
-}
-
 function createSession(
   target: TerminalTarget,
   contextKey: string,
   init: { title?: string; busy?: boolean; resume?: Resume } = {},
 ): string {
   const id = `term-${++nextOrder}-${Date.now().toString(36)}`
-  const rt = newRuntime(target)
+  const rt = newRuntime<XtermHandle>(target)
   runtimes.set(id, rt)
   useTerminalStore.setState((state) => ({
     sessions: {
@@ -737,7 +669,13 @@ export const useTerminalStore = create<TerminalStore>()((set, get) => ({
 
   sendInput: (id, data) => {
     const rt = runtimes.get(id)
-    if (!rt?.socket) return
+    if (!rt) return
+    if (!rt.socket) {
+      if (get().sessions[id]?.shellState.kind !== 'connecting') return
+      const held = rt.pendingInput + rt.inputTransform(data)
+      if (held.length <= PENDING_INPUT_MAX) rt.pendingInput = held
+      return
+    }
     rt.lastActivityAt = Date.now()
     rt.socket.sendInput(rt.inputTransform(data))
     // Input from anywhere (the key bar, a gesture, More) brings the prompt

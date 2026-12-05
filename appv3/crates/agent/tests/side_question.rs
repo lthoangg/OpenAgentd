@@ -134,7 +134,7 @@ async fn side_questions_answer_from_the_turn_frame_and_stay_out_of_the_transcrip
     assert_eq!(btw_tools, turn_tools, "tools differ from the turn's");
     assert!(btw_tools.as_ref().is_some_and(|t| !t.is_empty()));
     assert!(!btw_kw.contains_key("tool_choice"), "tool_choice would invalidate the cached messages");
-    assert!(btw_msgs.iter().any(|m| m.content() == Some("fix config")));
+    assert!(btw_msgs.iter().any(|m| m.content().is_some_and(|c| crate::common::after_workspace_note(c) == "fix config")));
     assert!(btw_msgs.last().unwrap().content().unwrap().ends_with("Side question: which file was it?"));
 
     // ── a second one replays the first; dropping the stream still stores it ──

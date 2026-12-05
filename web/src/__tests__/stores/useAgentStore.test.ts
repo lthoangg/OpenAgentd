@@ -3,6 +3,7 @@ import { useAgentStore } from "@/stores/useAgentStore";
 import type { ContentBlock } from "@/api/types";
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 // Me reset store before each test
 const INITIAL = {
@@ -15,7 +16,7 @@ const INITIAL = {
   sessionRun: runOf(false),
   isContinuing: false,
   streamLink: linkOf(false),
-  error: null,
+  failureSlots: NO_FAILURES,
   _pendingMessages: [] as import('@/stores/useAgentStore').PendingMessage[],
   _sessionGeneration: 0,
   isLoadingHistory: false,

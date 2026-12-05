@@ -157,6 +157,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   v3.64.0 downloads save to `~/Downloads`. The page is hidden
   while a menu or dialog of the app is over it. A page that cannot be loaded
   (a mistyped address, no connection) says so under the address bar.
+  Since `[v3.67.0]` the page stops short of the panel's resize handles, so
+  the panel's edge and the bar between panes can be dragged while a site shows.
   - **The agent uses a site only after you allow it.** The first time the
     agent's `browser` tool opens a site, or a page it uses moves to another
     site, a card asks: **Allow once** (this chat), **Always allow** (saved)

@@ -22,7 +22,7 @@ use bytes::Bytes;
 use history::{agent_history, tool_call_arguments, tool_result};
 use serde_json::{json, Value};
 use sessions::{
-    command_output, delete_session_route, list_sessions, resolve_session, save_run_settings, session_detail, session_subagents, session_waiting, stop_command, update_session,
+    command_output, delete_session_route, list_sessions, resolve_session, save_run_settings, session_detail, session_team, session_waiting, stop_command, update_session,
 };
 use std::path::{Path, PathBuf};
 use workspaces::{browse_workspace, register_session_workspace, relocate_workspace, update_visibility, validate_workspace, workspace_tree};
@@ -54,7 +54,7 @@ pub fn router() -> Router<AppState> {
         .route("/workspace/relocate", post(relocate_workspace))
         .route("/workspace/tree", get(workspace_tree))
         .route("/sessions/{session_id}", get(session_detail).patch(update_session).delete(delete_session_route))
-        .route("/sessions/{session_id}/subagents", get(session_subagents))
+        .route("/sessions/{session_id}/team", get(session_team))
         .route("/sessions/{session_id}/waiting", get(session_waiting))
         .route("/sessions/{session_id}/commands/{number}/stop", post(stop_command))
         .route("/sessions/{session_id}/commands/{number}/output", get(command_output))
@@ -563,7 +563,7 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
         }
     }
     for (n, d) in [
-        ("team".to_string(), appv3_agent::tools::team::delegate_description()),
+        ("team".to_string(), appv3_agent::tools::team::description()),
         ("ask_user".to_string(), "Ask the user 1-4 questions and pause the turn until they answer.".to_string()),
         ("plan".to_string(), "Write, edit, or submit this session's plan, which the user reviews in the Plan panel.".to_string()),
     ] {
@@ -573,12 +573,6 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
     }
     // The session injects `browser` for a lead with a workspace, Chat's
     // included (`tool_registry.rs`).
-    // `workspace` is injected for leads unless Settings turn it off.
-    if appv3_core::runtime_settings::workspace_messages_enabled() && !tools.iter().any(|(x, _)| x == "workspace") {
-        if let Some(def) = appv3_tools::contract_definition("workspace") {
-            tools.push(tool_desc(&def));
-        }
-    }
     if workspace.is_some_and(|w| !w.is_empty()) && !tools.iter().any(|(x, _)| x == appv3_agent::tools::browser::BROWSER_TOOL) {
         use appv3_tools::Tool;
         tools.push(tool_desc(&appv3_agent::tools::browser::BrowserTool.definition()));

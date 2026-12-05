@@ -1,13 +1,13 @@
 //! Opt-in idle compaction: a lead session that stays idle after a turn is
 //! compacted in the background once its context reaches the configured
-//! share of the compaction trigger. Subagents still working for the lead do
+//! share of the compaction trigger. Delegates still working for the lead do
 //! not hold it back; an open question does.
 
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::{broadcaster, manager, subagents, Agent};
+use appv3_agent::{broadcaster, delegation, manager, Agent};
 use appv3_core::runtime_settings::{load_runtime_settings, save_runtime_settings};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{AssistantMessage, ChatMessage, ChunkStream, Kwargs, LlmProvider, ProviderResult, ToolSpec};
@@ -48,9 +48,7 @@ fn setup_env() -> &'static Path {
         appv3_core::settings::install(appv3_core::settings::Settings::from_env());
         let agents = appv3_core::settings::settings().agents_dir.clone();
         std::fs::create_dir_all(&agents).unwrap();
-        std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-        std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:worker\ntools:\n  - shell\n---\nYou run builds.\n")
-            .unwrap();
+        std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:lead\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
         tmp
     })
     .path()
@@ -236,17 +234,19 @@ impl LlmProvider for Gated {
     }
 }
 
-/// A lead whose turn ended while its subagent still works is compacted once
-/// the delay passes, and the subagent's report that arrives mid-compaction
+/// A lead whose turn ended while its delegate still works is compacted once
+/// the delay passes, and the delegate's report that arrives mid-compaction
 /// is not lost: it runs a lead turn right after the compaction.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn idle_compaction_runs_while_a_subagent_works_and_its_report_follows() {
+async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     let _serial = SERIAL.lock().await;
     let root = setup_env();
     let release = root.join("release");
     let build = common::wait_for_file(&release, "built");
     let build_args = serde_json::json!({ "command": build }).to_string();
-    let delegate_args = serde_json::json!({ "profile": "worker", "task": "run the build" }).to_string();
+    // A fork: its brief is the task after the copied rows, which the summary
+    // keeps (with its fork header) so the copy still routes as the copy.
+    let delegate_args = serde_json::json!({ "message": "run the build", "fork": true }).to_string();
     // The lead delegates and ends its turn (calls 0-1), summarises when idle
     // (call 2, held), then reads the member's report (call 3).
     let lead_mock = Arc::new(MockProvider::new(vec![
@@ -263,8 +263,7 @@ async fn idle_compaction_runs_while_a_subagent_works_and_its_report_follows() {
         MockProvider::text("build finished"),
     ]));
     let gate = Arc::new(Gated { inner: lead_mock.clone(), hold_call: 2, streams: AtomicUsize::new(0), entered: AtomicBool::new(false), release: tokio::sync::Semaphore::new(0) });
-    let (lead_p, worker_p): (Arc<dyn LlmProvider>, Arc<dyn LlmProvider>) = (gate.clone(), worker_mock.clone());
-    let factory: ProviderFactory = Arc::new(move |model, _| Ok(if model == Some("mock:worker") { worker_p.clone() } else { lead_p.clone() }));
+    let factory: ProviderFactory = common::CopyRouter::factory(gate.clone(), worker_mock.clone());
     let pool = appv3_db::create_pool(root.join("oad_subagents.db")).await.unwrap();
     manager::init(pool.clone(), factory);
     configure(true, 12, None);
@@ -280,14 +279,14 @@ async fn idle_compaction_runs_while_a_subagent_works_and_its_report_follows() {
     lead.handle_user_message(UserMessage { content: "build it".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     // (`wait_turn_finished` would also wait out the compaction held below.)
     wait_until("the member's build to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
-    assert!(subagents::has_working_subagents(&sid), "the member works for the lead");
+    assert!(delegation::has_waiting(&pool, &sid).await, "the member works for the lead");
 
     // The delay passes with the member still working: the compaction starts.
     wait_until("the idle compaction to start", || gate.entered.load(Ordering::SeqCst)).await;
     // Keep the report's own turn from arming another compaction.
     lead.set_idle_compaction_delay(Duration::from_secs(3600));
     assert_eq!(lead.state(), "working", "the compaction turn is running");
-    assert!(subagents::has_working_subagents(&sid), "the member still works during the compaction");
+    assert!(delegation::has_waiting(&pool, &sid).await, "the member still works during the compaction");
     assert_eq!(summaries(&pool, &sid).await, 0);
 
     // The member reports while the compaction is held: the report queues.
@@ -317,10 +316,14 @@ async fn idle_compaction_runs_while_a_subagent_works_and_its_report_follows() {
     wait_until("the lead to answer the report", || lead_mock.calls.lock().unwrap().len() >= 4).await;
     tokio::time::timeout(Duration::from_secs(20), lead.wait_turn_finished()).await.expect("lead turn on the report finishes");
     assert_eq!(summaries(&pool, &sid).await, 1, "the compaction completed");
-    let calls = lead_mock.calls.lock().unwrap();
-    assert_eq!(calls.len(), 4, "delegate, delegated, summary, report turn");
-    assert!(calls[3].0.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))), "the report turn did not read the member's report");
-    drop(calls);
+    {
+        let calls = lead_mock.calls.lock().unwrap();
+        assert_eq!(calls.len(), 4, "delegate, delegated, summary, report turn");
+        assert!(
+            calls[3].0.iter().any(|m| matches!(m, ChatMessage::User { content: Some(c), .. } if c.contains("build finished"))),
+            "the report turn did not read the member's report"
+        );
+    }
     assert_eq!(lead.state(), "idle");
-    assert!(!subagents::sessions_with_pending_work().contains(&sid));
+    assert!(!delegation::sessions_with_pending_work(&pool).await.contains(&sid));
 }

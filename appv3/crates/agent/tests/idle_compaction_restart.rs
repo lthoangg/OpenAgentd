@@ -1,5 +1,5 @@
 //! Idle compaction after a restart. The countdown lives in memory, so a
-//! restart during it used to drop it. On startup, a lead or member session
+//! restart during it used to drop it. On startup, a lead or delegated session
 //! whose turn completed within the prompt-cache TTL resumes the countdown
 //! where it stopped; older sessions are left alone, since compacting them
 //! would pay full price for sessions the user may never reopen. The manager
@@ -39,7 +39,6 @@ fn setup_roots(root: &Path) {
     let agents = appv3_core::settings::settings().agents_dir.clone();
     std::fs::create_dir_all(&agents).unwrap();
     std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools: []\n---\nYou are the coding agent.\n").unwrap();
-    std::fs::write(agents.join("worker.md"), "---\nname: worker\nrole: member\ndescription: Runs builds.\nmodel: mock:mock\ntools: []\n---\nYou run builds.\n").unwrap();
 }
 
 fn ago(secs: i64) -> String {
@@ -115,26 +114,27 @@ async fn startup_resumes_the_countdown_only_for_turns_inside_the_cache_ttl() {
     let stale = past_session(&pool, &ws, None, 400, Ending::Completed).await;
     // …the user stopped the turn…
     let stopped = past_session(&pool, &ws, None, 280, Ending::Interrupted).await;
-    // …the turn never finished…
+    // …or the turn never finished.
     let crashed = past_session(&pool, &ws, None, 280, Ending::MidTool).await;
-    // …or it is a member whose profile is unknown.
+    // A delegated session is an ordinary session: with or without a handle
+    // it resumes like a lead.
     let child = past_session(&pool, &ws, Some(stale.clone()), 280, Ending::Completed).await;
-    // A member of a known profile resumes like a lead.
-    let member = past_member(&pool, &ws, Some(stale.clone()), Some("worker#1"), 280, Ending::Completed).await;
+    let member = past_member(&pool, &ws, Some(stale.clone()), Some("agent#1"), 280, Ending::Completed).await;
 
     let resumed = appv3_agent::idle_compaction::resume_after_restart(&pool).await;
-    assert_eq!(resumed, 2, "only the lead and the member with a completed turn inside the TTL resume");
+    assert_eq!(resumed, 3, "only the lead and the delegated sessions with a completed turn inside the TTL resume");
 
     tokio::time::timeout(Duration::from_secs(10), async {
-        while summaries(&pool, &due).await == 0 || summaries(&pool, &member).await == 0 {
+        while summaries(&pool, &due).await == 0 || summaries(&pool, &child).await == 0 || summaries(&pool, &member).await == 0 {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
     .await
-    .expect("the resumed countdowns compacted the lead and the member");
-    manager::find_live_session(&ws, Some(&due)).expect("live").wait_turn_finished().await;
-    appv3_agent::subagents::with_instance(&stale, "worker#1", |i| i.session.clone()).expect("member rehydrated").wait_turn_finished().await;
-    for (name, sid) in [("stale", &stale), ("stopped", &stopped), ("crashed", &crashed), ("child", &child)] {
+    .expect("the resumed countdowns compacted the lead and the delegated sessions");
+    for sid in [&due, &child, &member] {
+        manager::find_live_session(&ws, Some(sid)).expect("live").wait_turn_finished().await;
+    }
+    for (name, sid) in [("stale", &stale), ("stopped", &stopped), ("crashed", &crashed)] {
         assert_eq!(summaries(&pool, sid).await, 0, "{name} session was compacted");
         assert!(manager::find_live_session(&ws, Some(sid)).is_none(), "{name} session was loaded");
     }

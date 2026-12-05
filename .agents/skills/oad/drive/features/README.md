@@ -14,12 +14,13 @@ view; find code paths in the source when you need them.
 | [Key and account cooldowns](cooldown.md) | `cooldown` | A rate-limited key hands the turn to the next one; the picker and Settings show it cooling, then ready again when the cooldown ends, with no reload |
 | [Session sidebar](sidebar.md) | `sidebar` | Sessions are listed under their workspace, open on a click, and are found by search |
 | [Worktree list](worktrees.md) | `worktrees` | A worktree removed outside the app drops off while its session stays; a plain-git one is listed as external |
+| [Handing work to the team](team.md) | `team` | A delegated agent and a session on a new worktree report back to the lead, follow-ups included; each conversation's requests extend the one before (prompt cache) |
 | [Review panel](review.md) | `review` | A file the agent changed shows in Git with its diff, and matches `git diff` on disk |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |
 | [Scheduling from the agent](schedule.md) | `schedule` | A twice-daily task the agent creates runs on this machine's clock in a fresh session each run; `trigger` from the task's own busy chat says it did not run |
 | [Search result card](search.md) | `search` | A `grep` call with context shows the match with the lines around it and counts matches; one cut at its limit says how many more there are and where, also after a reload |
-| [Background commands](background-commands.md) | `background-commands` | A waited background command shows under the transcript, its result brings the agent back with no polling request, and its report shows the exit code and output; a server only "runs" and is stopped from its row |
+| [Background commands](background-commands.md) | `background-commands`, `command-check-in` | A waited background command shows under the transcript, its result brings the agent back with no polling request, and its report shows the exit code and output; a server only "runs" and is stopped from its row; one that runs long checks in as "still running" and is never ended for it |
 | [Scroll boxes](scroll-boxes.md) | `scroll-boxes` | A shell result, a background command's report and the palette, each with a very long line, wrap it and scroll only up and down with the thin bar |
 | [Command output tabs](command-output.md) | `command-output` | A background command's output opens in one Review panel tab from its list row, its call's row and its end report; it grows while the command runs; Stop in the tab ends it and the tab shows `stopped` |
 | [Settings](settings.md) | `settings` | Search lands on the setting it names; a changed setting applies and survives a reload |
@@ -37,7 +38,7 @@ view; find code paths in the source when you need them.
 | [Long chats](long-transcript.md) | `long-transcript` | A seeded 300-turn chat opens with only the turns near its end in the page; reading back to its first turn keeps the page the same size; Jump to latest and the previous-prompt key reach turns out of the page; a reply streams in after; in Simple view a fold opened near the end is still open after its turn left the page and came back |
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 
-Not mapped yet: switching to Plan mode, subagents, scheduled tasks, the
+Not mapped yet: switching to Plan mode, scheduled tasks, the
 command palette, attachments, web preview (local pages and public sites in the desktop app), undo, the account and remote
 computers, and everything native. Add a file and a journey when you change
 one of them.

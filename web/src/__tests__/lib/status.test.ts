@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { STATUS, type StatusView } from '@/lib/status'
-import { subagentStatusView } from '@/components/ToolCall/subagentStatus'
+import { teamStatusView } from '@/components/ToolCall/teamStatus'
 import { taskState } from '@/components/SchedulerPanel/utils'
 
 describe('STATUS', () => {
@@ -34,15 +34,15 @@ describe('STATUS', () => {
 })
 
 describe('surfaces share the vocabulary', () => {
-  test('a finished subagent and a finished scheduled task read the same', () => {
-    const subagent = subagentStatusView('completed')
+  test('a finished delegated session and a finished scheduled task read the same', () => {
+    const subagent = teamStatusView('answered')
     const task = taskState({ status: 'completed', enabled: true, next_fire_at: null })
     expect({ label: subagent?.label, tone: subagent?.tone }).toEqual({ label: 'Done', tone: 'neutral' })
     expect({ label: task.label, tone: task.tone }).toEqual({ label: 'Done', tone: 'neutral' })
   })
 
-  test('a running subagent and a running scheduled task both spin', () => {
-    expect(subagentStatusView('working')).toMatchObject({ label: 'Running', spinner: true })
+  test('a running delegated session and a running scheduled task both spin', () => {
+    expect(teamStatusView('working')).toMatchObject({ label: 'Running', spinner: true })
     expect(taskState({ status: 'running', enabled: true, next_fire_at: null })).toMatchObject({ label: 'Running', spinner: true })
   })
 })

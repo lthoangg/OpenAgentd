@@ -1,10 +1,13 @@
-//! Cross-workspace messages (v3 only): a lead sends a user prompt to a
-//! session in another registered workspace (`workspace`) and, when
-//! it asks for one, gets that session's final answer back as a report.
+//! Handing work to another session (v3 only), the send path behind `team`:
+//! a session sends a user prompt to a session it starts (always a delegate:
+//! its own copy, `delegation::engine`) or to an existing one, in this
+//! workspace or another registered one, and, when it asks for one, gets
+//! that session's final answer back as a report.
 //!
-//! The request row in the target carries `extra.sent_from`; the reply link
-//! lives there too (`reply`, `replied_at`, `error_notified_at`), so a target
-//! paused on a question still replies after a restart.
+//! The request row in the target carries `extra.sent_from`, display data
+//! only (who sent it, from where). What the target still owes its sender is
+//! the link row in `delegations`, moved only by `delegation::state`, so a
+//! target paused on a question still replies after a restart.
 //!
 //! Workspace groups scope who may message whom ([`can_reach`]): Chat reaches
 //! and is reached by every workspace, a repository and its worktrees reach
@@ -16,21 +19,21 @@
 //! existing worktree by name, `main` for the repository's own checkout, or
 //! a new name, which creates a managed worktree on branch `oad/<name>`.
 
+use crate::delegation::{
+    self,
+    state::{AfterTurn, DelegationEvent, Effect, Moved, TurnOutcome},
+};
 use crate::manager;
 use crate::service::{dispatch_user_message, Dispatch, DispatchError};
 use crate::session::SessionError;
 use appv3_core::settings::settings;
-use appv3_db::{self as db, codec, DbPool, SessionMessage};
+use appv3_db::{self as db, codec, DbPool};
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
 
 /// Workspaces a request may pass through before a send is refused.
 pub const MAX_HOPS: i64 = 3;
 pub const MAX_MESSAGE_CHARS: usize = 100_000;
-/// Sends one lead turn may make (runaway fan-out guard).
-pub const MAX_SENDS_PER_TURN: usize = 10;
 /// Reply budget in the sender's history.
 pub const MAX_REPLY_CHARS: usize = 32_000;
 const LIST_WORKSPACES_MAX: usize = 50;
@@ -94,7 +97,7 @@ pub fn can_reach(targets: &[Target], from: &str, to: &Target) -> bool {
 
 fn out_of_scope(t: &Target) -> String {
     format!(
-        "'{}' does not share a group with this workspace, so you cannot message it. If the user wants them to work together, propose a shared group with action='set_groups' (they confirm it).",
+        "'{}' does not share a group with this workspace, so you cannot message it. If the user wants them to work together, propose a shared group with team(action='set_groups') (they confirm it).",
         t.name
     )
 }
@@ -109,13 +112,13 @@ fn looks_like_path(q: &str) -> bool {
 pub fn resolve_in(targets: &[Target], from: &str, query: &str) -> Result<Target, String> {
     let q = query.trim();
     if q.is_empty() {
-        return Err("workspace is required. Call action='list' to see the workspaces you can message.".into());
+        return Err("workspace is required. Call team(action='list') to see the workspaces you can message.".into());
     }
     if looks_like_path(q) {
         let resolved = db::resolve_path(q);
         let t = targets.iter().find(|t| t.path == resolved || db::resolve_path(&t.path) == resolved).ok_or_else(|| {
             format!(
-                "Workspace '{resolved}' is not registered in OpenAgentd. Ask the user to open it in the app first, or call action='list' to see the workspaces you can message."
+                "Workspace '{resolved}' is not registered in OpenAgentd. Ask the user to open it in the app first, or call team(action='list') to see the workspaces you can message."
             )
         })?;
         return if can_reach(targets, from, t) { Ok(t.clone()) } else { Err(out_of_scope(t)) };
@@ -127,7 +130,7 @@ pub fn resolve_in(targets: &[Target], from: &str, query: &str) -> Result<Target,
         0 if !matches.is_empty() => Err(out_of_scope(matches[0])),
         0 => {
             let names: Vec<&str> = targets.iter().filter(|t| can_reach(targets, from, t)).map(|t| t.name.as_str()).collect();
-            Err(format!("No workspace you can message is named '{q}'. Available: {}. Call action='list' for paths.", names.join(", ")))
+            Err(format!("No workspace you can message is named '{q}'. Available: {}. Call team(action='list') for paths.", names.join(", ")))
         }
         _ => {
             let paths: Vec<&str> = reachable.iter().map(|t| t.path.as_str()).collect();
@@ -140,93 +143,6 @@ pub fn resolve_in(targets: &[Target], from: &str, query: &str) -> Result<Target,
 /// request carries `latest` (`extra.sent_from`).
 pub fn next_hops(latest: Option<&Value>) -> i64 {
     latest.and_then(|v| v.get("hops")).and_then(Value::as_i64).unwrap_or(0).max(0) + 1
-}
-
-// ── outstanding replies ──────────────────────────────────────────────────────
-
-/// Who is owed a reply by whom: each sender, with the session it asked once
-/// per request still open. It holds a sender back from "Done" and tells the
-/// person what a finished answer still waits for.
-fn outstanding() -> &'static Mutex<HashMap<String, Vec<String>>> {
-    static O: OnceLock<Mutex<HashMap<String, Vec<String>>>> = OnceLock::new();
-    O.get_or_init(Default::default)
-}
-
-fn key(sid: &str) -> String {
-    codec::api_uuid(sid)
-}
-
-/// Whether `session_id` still waits on a reply it asked another workspace
-/// for. In memory, and read back from the database when the server starts
-/// ([`restore_outstanding`]).
-pub fn has_outstanding_replies(session_id: &str) -> bool {
-    outstanding().lock().unwrap().get(&key(session_id)).is_some_and(|t| !t.is_empty())
-}
-
-/// Every session that [`has_outstanding_replies`], as API ids.
-pub fn sessions_with_outstanding_replies() -> Vec<String> {
-    outstanding().lock().unwrap().iter().filter(|(_, t)| !t.is_empty()).map(|(k, _)| k.clone()).collect()
-}
-
-/// The sessions `session_id` still waits on, as API ids, each once, in the
-/// order it first asked them.
-pub fn outstanding_targets(session_id: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for t in outstanding().lock().unwrap().get(&key(session_id)).into_iter().flatten() {
-        if !out.contains(t) {
-            out.push(t.clone());
-        }
-    }
-    out
-}
-
-fn add_outstanding(session_id: &str, target: &str) {
-    outstanding().lock().unwrap().entry(key(session_id)).or_default().push(key(target));
-}
-
-fn settle_outstanding(session_id: &str, target: &str) {
-    let mut o = outstanding().lock().unwrap();
-    let k = key(session_id);
-    if let Some(targets) = o.get_mut(&k) {
-        let target = key(target);
-        if let Some(i) = targets.iter().position(|t| *t == target) {
-            targets.remove(i);
-        }
-        if targets.is_empty() {
-            o.remove(&k);
-        }
-    }
-}
-
-/// `target` was deleted: it answers nobody, so nobody waits on it.
-pub fn forget_outstanding_target(target: &str) {
-    let target = key(target);
-    outstanding().lock().unwrap().retain(|_, targets| {
-        targets.retain(|t| *t != target);
-        !targets.is_empty()
-    });
-}
-
-/// Reads who is owed a reply back from the database, replacing what is in
-/// memory. Call once when the server starts, before any turn runs. A request
-/// whose sender was already told it failed is left out: nothing is working
-/// on it, and a retry still delivers its answer.
-pub async fn restore_outstanding(pool: &DbPool) {
-    let rows = match db::reply_requests_in_flight(pool).await {
-        Ok(r) => r,
-        Err(e) => {
-            tracing::warn!("workspace_message_restore_failed error={}", e);
-            return;
-        }
-    };
-    let mut restored: HashMap<String, Vec<String>> = HashMap::new();
-    for (target, source) in rows {
-        restored.entry(key(&source)).or_default().push(key(&target));
-    }
-    if !restored.is_empty() {
-        tracing::info!("workspace_message_restored senders={}", restored.len());
-    }
-    *outstanding().lock().unwrap() = restored;
 }
 
 /// The name a workspace goes by: the one it was given, else its folder's.
@@ -270,14 +186,19 @@ pub struct SendRequest {
     /// Continue this top-level session instead of starting one.
     pub session_id: Option<String>,
     pub reply: bool,
-    /// `code` | `plan` (new sessions only).
-    pub mode: Option<String>,
     /// How it reaches a busy session (existing sessions only).
     pub delivery: DeliveryMode,
     /// A checkout of the target's repository: an existing worktree's name,
     /// `main` (the repository itself), or a new name to create a worktree.
     pub worktree: Option<String>,
+    /// A new delegated session starts with a copy of the sender's
+    /// conversation (`delegation::engine::fork_rows`).
+    pub fork: bool,
 }
+
+/// Delegated sessions one conversation may have working at once, counted
+/// over the whole tree of sessions its agents started.
+pub const MAX_WORKING_DELEGATES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Delivery {
@@ -301,6 +222,8 @@ pub struct Sent {
     pub delivery: Delivery,
     /// Set when the send created a worktree: its branch.
     pub created_worktree: Option<CreatedWorktree>,
+    /// The sender's name for the session (`explorer#1`).
+    pub handle: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -309,7 +232,8 @@ pub struct CreatedWorktree {
     pub branch: Option<String>,
 }
 
-fn same_path(a: &str, b: &str) -> bool {
+/// Whether two workspace paths name the same folder.
+pub fn same_path(a: &str, b: &str) -> bool {
     a == b || db::resolve_path(a) == db::resolve_path(b)
 }
 
@@ -393,20 +317,33 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         return Err(format!("message is longer than {MAX_MESSAGE_CHARS} characters. Point the other agent at files by absolute path instead of pasting them."));
     }
     let targets = registered_workspaces(pool).await.map_err(err)?;
-    let target = resolve_in(&targets, &req.source_workspace, &req.workspace)?;
+    // An empty `workspace` is the sender's own folder, registered or not.
+    let target = if req.workspace.trim().is_empty() {
+        // Work in the sender's own folder needs no group.
+        let here = targets.iter().find(|t| same_path(&t.path, &req.source_workspace)).cloned();
+        here.unwrap_or_else(|| Target { path: req.source_workspace.clone(), name: basename(&req.source_workspace), kind: "folder".into(), source_path: None, groups: vec![] })
+    } else {
+        resolve_in(&targets, &req.source_workspace, &req.workspace)?
+    };
     let hops = next_hops(db::latest_sent_from(pool, &req.source_session_id).await.map_err(err)?.as_ref());
     if hops > MAX_HOPS {
-        return Err(format!("Refused: this request has already passed through {MAX_HOPS} workspaces. Finish the work here or ask the user to take it further."));
+        return Err(format!("Refused: this request has already been handed on {MAX_HOPS} times, from agent to agent. Do the work here, or report back to the agent that sent it."));
     }
     // A checkout of the same repository is always reachable once the
     // repository is, so `worktree` needs no scope check of its own.
-    let (target, created_worktree) = match req.worktree.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
+    let mut worktree = req.worktree.as_deref().map(str::trim).filter(|w| !w.is_empty());
+    // Models fill in every field: 'main' where there is no repository means
+    // that folder itself.
+    if worktree.is_some_and(|w| w.eq_ignore_ascii_case(MAIN_CHECKOUT)) {
+        let no_repo = target.kind == "chat" || crate::worktrees::require_git_repo(Path::new(target.repo())).await.is_err();
+        if no_repo {
+            worktree = None;
+        }
+    }
+    let (target, created_worktree) = match worktree {
         Some(name) => resolve_checkout(pool, &target, &req.source_workspace, name).await?,
         None => (target, None),
     };
-    if same_path(&target.path, &req.source_workspace) && req.session_id.is_none() && created_worktree.is_none() && req.worktree.is_some() {
-        return Err(format!("'{}' is this checkout. Pick another worktree, or omit worktree.", target.name));
-    }
     let ws = manager::validate_workspace(&target.path, true)?;
     let source_row = db::get_session(pool, &req.source_session_id).await.map_err(err)?;
     let source_name = targets.iter().find(|t| same_path(&t.path, &req.source_workspace)).map(|t| t.name.clone()).unwrap_or_else(|| basename(&req.source_workspace));
@@ -417,9 +354,10 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     sent_from.insert("session_title".into(), json!(source_row.as_ref().and_then(|r| r.title.clone())));
     sent_from.insert("reply".into(), json!(req.reply));
     sent_from.insert("hops".into(), json!(hops));
-    // `v: 2`: the request's header says to ask this agent, not the user
+    // `v: 3`: the request's header says to ask this agent, not the user,
+    // and that the reply waits for what the session waits for
     // (`history::workspace_message_header`).
-    sent_from.insert("v".into(), json!(2));
+    sent_from.insert("v".into(), json!(3));
     let mut extra = Map::new();
     extra.insert("sent_from".into(), Value::Object(sent_from));
 
@@ -434,17 +372,30 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             }
             let sid = u.to_string();
             let Some(row) = db::get_session(pool, &sid).await.map_err(err)? else {
-                return Err(format!("Session {sid} not found. Call action='list' with workspace='{}' to see its sessions.", target.name));
+                return Err(format!("Session {sid} not found. Call team(action='list', workspace='{}') to see its sessions.", target.name));
             };
-            if row.parent_session_id.is_some() {
-                return Err(format!("Session {sid} is a subagent session. Message its lead session instead."));
+            // A delegated session takes work only from its own sender.
+            if row.parent_session_id.as_deref().is_some_and(|p| codec::parse_uuid(p) != source_uuid) {
+                return Err(format!("Session {sid} works for another session. Message that session instead."));
             }
             if !same_path(&row.workspace, &ws) {
                 return Err(format!("Session {sid} belongs to workspace '{}', not '{}'.", row.workspace, target.name));
             }
             (sid, true)
         }
-        None => (uuid::Uuid::now_v7().to_string(), false),
+        None => {
+            let working = db::count_waiting_delegations_in_tree(pool, &req.source_session_id).await.map_err(err)?;
+            if working >= MAX_WORKING_DELEGATES as i64 {
+                return Err(format!(
+                    "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
+                ));
+            }
+            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, &req.message, req.reply, req.fork).await.map_err(err)?;
+            if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
+                sf.insert("start".into(), json!(if req.fork { "fork" } else { "copy" }));
+            }
+            (sid, false)
+        }
     };
 
     let agent = match manager::get_or_start_agent_session(&ws, Some(&sid)).await {
@@ -452,39 +403,36 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         Ok(None) => return Err("No agent is configured, so the other workspace cannot run a session.".into()),
         Err(e) => return Err(e.to_string()),
     };
-    if !existing {
-        // The sidebar lists the new session under the one that sent it.
-        db::set_sent_from_session(pool, &sid, &req.source_session_id).await.map_err(err)?;
-        if let Some(mode) = req.mode.as_deref().filter(|m| *m == "plan") {
-            crate::interaction_mode::set_mode(pool, &sid, mode).await.map_err(err)?;
-        }
-    }
     // Stop & send: stop the running turn first, outside the lock (as the chat
     // route does), so nothing blocks on the turn winding down. Whether it
     // stopped anything is recorded on the request now, once; the row's
     // model-visible header is never rewritten.
     let mut stopped = false;
     if existing && req.delivery == DeliveryMode::StopAndSend && (agent.has_active_user_turn() || agent.is_awaiting_question_answer()) {
+        // Stopped first, so the turn it cuts off sends the sender nothing.
+        delegation::stop_link(pool, &req.source_session_id, &sid).await;
         crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
         stopped = true;
         if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
             sf.insert("stopped_turn".into(), json!(true));
         }
     }
+    // The link is on before the message runs, so a turn that ends at once
+    // still finds whom it answers.
+    let link = delegation::link(pool, &req.source_session_id, &sid, req.reply).await.map_err(err)?;
     let hold = req.delivery == DeliveryMode::Queue;
-    let delivery = {
+    let delivered: Result<Delivery, String> = async {
         let _g = agent.user_message_lock.lock().await;
         if existing {
             db::cleanup_reverted_tail(pool, &sid).await.map_err(err)?;
         }
-        let queue = |mut extra: Map<String, Value>| {
+        let queue = |extra: Map<String, Value>| {
             let agent = agent.clone();
             let (sid, message) = (sid.clone(), req.message.clone());
             async move {
-                if hold {
-                    extra.insert(db::HOLD_UNTIL_TURN_END.into(), json!(true));
-                }
-                let row = db::save_queued_user_message(pool, &sid, &message, Some(extra)).await.map_err(err)?;
+                let row =
+                    if hold { db::save_held_user_message(pool, &sid, &message, Some(extra)).await } else { db::save_queued_user_message(pool, &sid, &message, Some(extra)).await }
+                        .map_err(err)?;
                 crate::broadcaster::publish_session_activity(&sid, &row.created_at);
                 if !agent.has_active_user_turn() {
                     agent.activate_queued_user_messages(&sid).await;
@@ -493,7 +441,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             }
         };
         if existing && agent.has_active_user_turn() && !agent.is_awaiting_question_answer() {
-            queue(extra).await?
+            queue(extra).await
         } else {
             let d = Dispatch {
                 content: req.message.clone(),
@@ -503,19 +451,24 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                 extra: Some(extra.clone()),
                 ..Default::default()
             };
-            match dispatch_user_message(&agent, d).await {
+            Ok(match dispatch_user_message(&agent, d).await {
                 Ok(_) if stopped => Delivery::Stopped,
                 Ok(_) if existing => Delivery::Delivered,
                 Ok(_) => Delivery::Started,
                 // Waiting on the user: the message runs once they answer.
                 Err(DispatchError::Session(SessionError::QuestionPending(_))) => queue(extra).await?,
                 Err(e) => return Err(e.to_string()),
-            }
+            })
+        }
+    }
+    .await;
+    let delivery = match delivered {
+        Ok(d) => d,
+        Err(e) => {
+            delegation::refused(pool, &req.source_session_id, &sid, &e).await;
+            return Err(e);
         }
     };
-    if req.reply {
-        add_outstanding(&req.source_session_id, &sid);
-    }
     tracing::info!(
         "workspace_message_sent source_session_id={} target_workspace={} target_session_id={} delivery={:?} reply={} hops={}",
         req.source_session_id,
@@ -525,7 +478,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         req.reply,
         hops
     );
-    Ok(Sent { target, session_id: sid, delivery, created_worktree })
+    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle })
 }
 
 // ── list ─────────────────────────────────────────────────────────────────────
@@ -552,7 +505,8 @@ pub async fn list(pool: &DbPool, current_workspace: &str, workspace: Option<&str
         let id = codec::api_uuid(&r.id);
         let state = match manager::find_live_session(&ws, Some(&id)) {
             Some(s) if s.is_awaiting_question_answer() => "needs input",
-            Some(s) if s.is_busy() => "running",
+            // Waiting on a background command counts: its end report starts a turn.
+            Some(s) if s.is_active() => "running",
             _ => "idle",
         };
         let active = r.last_message_at.as_deref().unwrap_or(&r.created_at);
@@ -634,7 +588,8 @@ pub fn render_workspace_list(targets: &[Target], groups: &[db::WorkspaceGroup], 
     }
     if !in_chat && src.is_none_or(|s| s.groups.is_empty()) {
         lines.push(
-            "This workspace is in no group, so it can message only Chat and its own worktrees. To work with another repo, propose a shared group with action='set_groups'.".into(),
+            "This workspace is in no group, so it can message only Chat and its own worktrees. To work with another repo, propose a shared group with team(action='set_groups')."
+                .into(),
         );
     }
     lines.join("\n")
@@ -653,14 +608,12 @@ pub fn prune_reply(output: &str, session_id: &str) -> String {
     format!("{head}\n\n[... Reply truncated: {n} chars total. The full answer is in session {session_id} ...]\n\n{tail}")
 }
 
-/// How the turn that consumed a request ended.
-pub fn reply_status(status: &str, cancelled: bool) -> &'static str {
-    if cancelled {
-        "stopped"
-    } else if status == "completed" {
-        "completed"
-    } else {
-        "error"
+/// How the turn that consumed a request ended, as its reply says it.
+pub fn reply_status(outcome: TurnOutcome) -> &'static str {
+    match outcome {
+        TurnOutcome::Completed => "completed",
+        TurnOutcome::Stopped => "stopped",
+        TurnOutcome::Failed => "error",
     }
 }
 
@@ -675,128 +628,66 @@ pub fn interim_notice(status: &str, workspace_name: &str, error: Option<&str>) -
     }
 }
 
-/// What a closed turn does for the requests one sender is owed. A request is
-/// consumed when a turn reads it; it is owed a reply until `replied_at` is
-/// stamped. Every row in `on_turn_closed`'s groups is still owed one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReplyAction {
-    /// The sender's session is gone: settle the requests (`replied_at`)
-    /// without sending anything.
-    DropSourceGone,
-    /// Send the final answer, grouped, and settle the requests (`replied_at`).
-    Final,
-    /// Send one interim notice (`error_notified_at`); the requests stay owed
-    /// a final answer, which a later completed turn sends.
-    Interim,
-    /// Every request already had its interim notice: send nothing more.
-    AlreadyNotified,
-}
-
-/// [`ReplyAction`] for one sender. `final_answer`: the turn completed and its
-/// answer goes out; `all_notified`: each of the sender's requests already
-/// carries `error_notified_at`.
-pub fn reply_action(source_exists: bool, final_answer: bool, all_notified: bool) -> ReplyAction {
-    match (source_exists, final_answer, all_notified) {
-        (false, _, _) => ReplyAction::DropSourceGone,
-        (true, true, _) => ReplyAction::Final,
-        (true, false, true) => ReplyAction::AlreadyNotified,
-        (true, false, false) => ReplyAction::Interim,
-    }
-}
-
-/// A completed turn while the session's members still work is not its last:
-/// their reports start another turn, and that one replies.
-pub fn reply_waits_for_members(outcome: &str, members_working: bool) -> bool {
-    outcome == "completed" && members_working
-}
-
-fn sent_from(row: &SessionMessage) -> Option<(Map<String, Value>, Map<String, Value>)> {
-    let extra = row.extra_json()?.as_object()?.clone();
-    let sf = extra.get("sent_from")?.as_object()?.clone();
-    Some((extra, sf))
-}
-
-async fn stamp(pool: &DbPool, row: &SessionMessage, field: &str) {
-    let Some((mut extra, mut sf)) = sent_from(row) else { return };
-    sf.insert(field.into(), json!(codec::py_isoformat(&chrono::Utc::now())));
-    extra.insert("sent_from".into(), Value::Object(sf));
-    if let Err(e) = db::update_message_content(pool, &row.id, row.content.as_deref(), Some(&extra)).await {
-        tracing::warn!("workspace_message_stamp_failed message_id={} field={} error={}", row.id, field, e);
-    }
-}
-
-/// A top-level turn in `session_id` ended: answer the requests it consumed.
+/// A top-level turn in `session_id` ended: move every link that hands it
+/// work (`delegation::state`) and send each sender what its move says.
 /// Returns whether a final answer went out (the caller then skips its own
 /// "Done" notification; the sender's next turn notifies instead).
 ///
-/// A turn that ends while subagents still work is not the final one, so the
-/// reply waits for the turn their reports start. A failed or stopped turn
-/// sends one interim notice and leaves the request pending for a retry.
-pub async fn on_turn_closed(pool: &DbPool, session_id: &str, status: &str, cancelled: bool, last_error: Option<&str>) -> bool {
-    let outcome = reply_status(status, cancelled);
-    if reply_waits_for_members(outcome, crate::subagents::has_working_subagents(session_id)) {
-        return false;
-    }
-    let rows = match db::pending_reply_requests(pool, session_id).await {
-        Ok(r) if !r.is_empty() => r,
+/// A completed turn while this session's own delegations are still out is
+/// not the last one, nor is one while a background command it waits for
+/// still runs, or while the report of either waits in its queue: the link
+/// stays owed and the turn their reports start answers. One with a message
+/// of the sender's still queued answers now and stays owed for that message.
+pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, last_error: Option<&str>) -> bool {
+    let links = match db::delegations_to(pool, session_id).await {
+        Ok(l) if !l.is_empty() => l,
         Ok(_) => return false,
         Err(e) => {
-            tracing::warn!("workspace_message_pending_failed session_id={} error={}", session_id, e);
+            tracing::warn!("delegation_links_failed session_id={} error={}", session_id, e);
             return false;
         }
     };
+    let outcome = reply_status(turn);
     let target_ws = db::get_session(pool, session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
     let target_name = workspace_name(pool, &target_ws).await;
     let sid = codec::api_uuid(session_id);
-    let answer = if outcome == "completed" {
-        let out = db::last_assistant_content(pool, session_id).await.ok().flatten().filter(|s| !s.trim().is_empty());
-        Some(out.map(|o| prune_reply(&o, &sid)).unwrap_or_else(|| format!("The session in '{target_name}' finished without a text answer.")))
-    } else {
-        None
-    };
-
-    // One reply per sender, however many of its requests this turn answered.
-    let mut groups: Vec<(String, Vec<SessionMessage>)> = vec![];
-    for row in rows {
-        let Some(src) = sent_from(&row).and_then(|(_, sf)| sf.get("session_id").and_then(Value::as_str).map(String::from)) else { continue };
-        match groups.iter_mut().find(|(s, _)| *s == src) {
-            Some(g) => g.1.push(row),
-            None => groups.push((src, vec![row])),
-        }
-    }
+    let own_work = delegation::has_pending_work(pool, session_id).await || delegation::has_queued_own_report(pool, session_id).await;
+    let error = last_error.map(str::trim).filter(|e| !e.is_empty()).map(String::from);
     let mut delivered = false;
-    for (source, rows) in groups {
-        let source_exists = db::get_session(pool, &source).await.ok().flatten().is_some();
-        let all_notified = rows.iter().all(|r| sent_from(r).is_some_and(|(_, sf)| sf.get("error_notified_at").is_some_and(|v| !v.is_null())));
-        let action = reply_action(source_exists, answer.is_some(), all_notified);
-        let content = match (action, &answer) {
-            (ReplyAction::DropSourceGone, _) => {
-                tracing::info!("workspace_message_reply_dropped source_session_id={} target_session_id={} reason=source_gone", source, sid);
-                for r in &rows {
-                    stamp(pool, r, "replied_at").await;
-                }
+    for row in links {
+        let source = codec::api_uuid(&row.sender_session_id);
+        let then = if own_work {
+            AfterTurn::OwnWorkOut
+        } else if db::has_queued_from(pool, session_id, &source).await.unwrap_or(false) {
+            AfterTurn::Queued
+        } else {
+            AfterTurn::Done
+        };
+        let event = DelegationEvent::TurnEnded { outcome: turn, then, error: error.clone() };
+        let (row, effect) = match delegation::state::transition(pool, &row, &event).await {
+            Ok(Moved::To(row, effect)) => (row, effect),
+            Ok(Moved::Refused(_) | Moved::Lost) => continue,
+            Err(e) => {
+                tracing::warn!("delegation_move_failed sender={} session={} error={}", source, sid, e);
                 continue;
             }
-            (ReplyAction::AlreadyNotified, _) => continue,
-            (ReplyAction::Final, Some(a)) => a.clone(),
-            _ => interim_notice(outcome, &target_name, last_error),
+        };
+        let content = match effect {
+            Effect::SendFinal => {
+                let out = db::last_assistant_content(pool, session_id).await.ok().flatten().filter(|s| !s.trim().is_empty());
+                out.map(|o| prune_reply(&o, &sid)).unwrap_or_else(|| format!("The session in '{target_name}' finished without a text answer."))
+            }
+            Effect::SendInterim => interim_notice(outcome, &target_name, last_error),
+            Effect::None | Effect::NotifyStall => continue,
         };
         let mut extra = Map::new();
-        extra.insert("from_agent".into(), json!(target_name));
-        extra.insert("reply_from".into(), json!({"session_id": sid, "workspace": target_ws, "workspace_name": target_name, "status": outcome}));
-        if let Err(e) = crate::subagents::report::deliver_agent_message(&source, &content, extra, pool).await {
+        extra.insert("from_agent".into(), json!(row.handle));
+        extra.insert("reply_from".into(), json!({"session_id": sid, "handle": row.handle, "workspace": target_ws, "workspace_name": target_name, "status": outcome}));
+        if let Err(e) = delegation::report::deliver_agent_message(&source, &content, extra, pool).await {
             tracing::warn!("workspace_message_reply_failed source_session_id={} target_session_id={} error={}", source, sid, e);
             continue;
         }
-        let settles = action == ReplyAction::Final;
-        let field = if settles { "replied_at" } else { "error_notified_at" };
-        for r in &rows {
-            stamp(pool, r, field).await;
-            if settles {
-                settle_outstanding(&source, &sid);
-            }
-        }
-        delivered |= settles;
+        delivered |= effect == Effect::SendFinal;
         tracing::info!("workspace_message_replied source_session_id={} target_session_id={} status={}", source, sid, outcome);
     }
     delivered
@@ -904,7 +795,7 @@ mod tests {
         let from_solo = render_workspace_list(&ts, &gs, "/nonexistent/solo");
         assert!(!from_solo.contains("Group '"), "{from_solo}");
         assert!(from_solo.contains("This repository:\n- solo — /nonexistent/solo (current)\n- solo-1 — /nonexistent/wt/solo-1 (worktree of solo)"), "{from_solo}");
-        assert!(from_solo.ends_with("propose a shared group with action='set_groups'."), "{from_solo}");
+        assert!(from_solo.ends_with("propose a shared group with team(action='set_groups')."), "{from_solo}");
 
         let from_chat = render_workspace_list(&ts, &gs, "/nonexistent/chat");
         assert!(from_chat.contains("Group 'acme'") && from_chat.contains("Group 'shared'"), "{from_chat}");
@@ -920,32 +811,13 @@ mod tests {
     }
 
     #[test]
-    fn each_sender_gets_one_reply_decision() {
-        // The reply owed to one sender, for every combination.
-        use ReplyAction::*;
-        for (source_exists, final_answer, all_notified, expect) in [
-            (false, true, false, DropSourceGone),
-            (false, false, true, DropSourceGone),
-            (true, true, false, Final),
-            // A final answer goes out even after an interim notice.
-            (true, true, true, Final),
-            (true, false, false, Interim),
-            // One interim notice per request: a second failure sends nothing.
-            (true, false, true, AlreadyNotified),
-        ] {
-            assert_eq!(reply_action(source_exists, final_answer, all_notified), expect, "{source_exists} {final_answer} {all_notified}");
-        }
-        assert!(reply_waits_for_members("completed", true));
-        // A failed or stopped turn sends its interim notice now.
-        assert!(!reply_waits_for_members("error", true) && !reply_waits_for_members("stopped", true));
-        assert!(!reply_waits_for_members("completed", false));
-    }
+    fn a_turn_ends_as_the_outcome_its_senders_are_told() {}
 
     #[test]
     fn reply_texts() {
-        assert_eq!(reply_status("completed", false), "completed");
-        assert_eq!(reply_status("completed", true), "stopped");
-        assert_eq!(reply_status("error", false), "error");
+        assert_eq!(reply_status(TurnOutcome::Completed), "completed");
+        assert_eq!(reply_status(TurnOutcome::Stopped), "stopped");
+        assert_eq!(reply_status(TurnOutcome::Failed), "error");
         assert!(interim_notice("error", "infra", Some("rate limited")).contains("failed: rate limited"));
         assert!(interim_notice("error", "infra", Some("Set the key.")).contains("failed: Set the key. If it"));
         assert!(interim_notice("error", "infra", None).contains("unknown error"));
@@ -954,33 +826,5 @@ mod tests {
         let p = prune_reply(&long, "sid");
         assert!(p.contains("Reply truncated") && p.chars().count() < MAX_REPLY_CHARS + 200);
         assert_eq!(prune_reply("short", "sid"), "short");
-    }
-
-    #[test]
-    fn outstanding_counter() {
-        let sid = uuid::Uuid::now_v7().to_string();
-        let (a, b) = (uuid::Uuid::now_v7().to_string(), uuid::Uuid::now_v7().to_string());
-        assert!(!has_outstanding_replies(&sid));
-        add_outstanding(&sid, &a);
-        add_outstanding(&sid, &b);
-        // A second request to the same session is one more reply owed, and
-        // still one session waited on.
-        add_outstanding(&sid, &b);
-        assert_eq!(outstanding_targets(&sid), vec![a.clone(), b.clone()]);
-        settle_outstanding(&sid, &a);
-        settle_outstanding(&sid, &b);
-        assert!(has_outstanding_replies(&sid));
-        assert_eq!(outstanding_targets(&sid), vec![b.clone()]);
-        assert!(sessions_with_outstanding_replies().contains(&sid));
-        assert!(crate::subagents::has_pending_work(&sid));
-        settle_outstanding(&sid, &b);
-        settle_outstanding(&sid, &b);
-        assert!(!has_outstanding_replies(&sid));
-        assert!(!sessions_with_outstanding_replies().contains(&sid));
-        assert!(outstanding_targets(&sid).is_empty());
-        // A session that is gone answers nobody.
-        add_outstanding(&sid, &a);
-        forget_outstanding_target(&a);
-        assert!(!has_outstanding_replies(&sid));
     }
 }

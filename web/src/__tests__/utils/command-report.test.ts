@@ -18,6 +18,12 @@ describe('commandExit', () => {
     expect(commandExit({ from_agent: 'shell', commands_cut_off: [1] })).toBeNull()
     expect(commandExit(undefined)).toBeNull()
   })
+
+  it('reads a check-in on a command that still runs as one with no end yet', () => {
+    const checkIn = { from_agent: 'shell', command_running: { number: 4, command: 'make build', description: '', ran_seconds: 1800, lines: 9, shown_lines: 2, log_path: '/a/commands/4.log' } }
+    expect(commandExit(checkIn)).toEqual({ number: 4, command: 'make build', description: '', end: 'running', succeeded: false, exitCode: null, ranSeconds: 1800, lines: 9, shownLines: 2, logPath: '/a/commands/4.log' })
+    expect(commandOutcome(commandExit(checkIn)!)).toEqual({ text: 'still running', tone: 'neutral' })
+  })
 })
 
 describe('commandOutcome', () => {

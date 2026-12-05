@@ -29,7 +29,7 @@
  * to a passage in a closed Appendix opens it first.
  */
 import { failureToast } from '@/lib/failure-toast'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, Copy, ExternalLink, FileText, MessageSquarePlus, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
@@ -66,7 +66,6 @@ import {
   findTextRange,
   forgetPlanReviewDraft,
   passageAnchor,
-  snapshotPlanReviewDraft,
   usePlanSelection,
   usePlanReviewDraft,
   writePlanReviewDraft,
@@ -77,6 +76,7 @@ import type { PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
+import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 /** Mirrors the server's ``PLAN_MAX_CHARS``; the feedback limit lives with the review draft. */
@@ -112,13 +112,9 @@ const SELECTION_HOLD_MS = 400
 
 interface ComposerState {
   quote: string
-  /** Where the passage ends; null for a draft restored before the plan laid out. */
+  /** Where the passage ends; null until the plan has laid out (a draft restored from storage). */
   anchor: PlanSelection | null
   text: string
-}
-
-function restoredComposer(draft: PlanReviewDraft): ComposerState | null {
-  return draft.composer ? { quote: draft.composer.quote, anchor: null, text: draft.composer.text } : null
 }
 
 function isConflict(cause: unknown): boolean {
@@ -208,24 +204,26 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, onOpenFile, onOpenPreview), [workspace, onOpenFile, onOpenPreview])
 
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
-  // The revision the editor opened; a newer one on the server is a conflict
-  // until the user reopens the editor on it.
-  const [baseRevision, setBaseRevision] = useState(0)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  // The editor: reading, editing a draft on the revision it opened (a newer
+  // one on the server is a conflict until the user reopens it), or saving.
+  const [planEditor, moveEditor] = useReducer(planEditorStep, READING)
+  const editing = isEditing(planEditor)
+  const draft = editorDraft(planEditor)
+  const saveError = editorError(planEditor)
+  const saving = planEditor.kind === 'saving'
 
   // Comments and overall feedback belong to one review; they survive the tab
   // unmounting (see ``usePlanReviewDraft``), the transcript card edits the
   // same draft, and a new review starts empty.
   const reviewDraft = usePlanReviewDraft(reviewId)
-  // A half-written comment is kept with it.
-  const [composer, setComposer] = useState<ComposerState | null>(() => restoredComposer(snapshotPlanReviewDraft(reviewId)))
-  const [draftFor, setDraftFor] = useState(reviewId)
-  if (reviewId !== draftFor) {
-    setDraftFor(reviewId)
-    setComposer(restoredComposer(snapshotPlanReviewDraft(reviewId)))
-  }
+  // A half-written comment is kept with it: the draft's ``composer`` is its
+  // one owner. Only where its passage ends on screen (the anchor, a layout
+  // measure) is held here, for the quote it was measured for.
+  const [anchored, setAnchored] = useState<{ quote: string; at: PlanSelection } | null>(null)
+  const written = reviewDraft.composer ?? null
+  const composer: ComposerState | null = written
+    ? { quote: written.quote, text: written.text, anchor: anchored?.quote === written.quote ? anchored.at : null }
+    : null
   const previousReview = useRef(reviewId)
   useEffect(() => {
     const previous = previousReview.current
@@ -244,7 +242,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     persist(next, composer)
   }
   const changeComposer = (next: ComposerState | null) => {
-    setComposer(next)
+    setAnchored(next?.anchor ? { quote: next.quote, at: next.anchor } : null)
     persist(reviewDraft, next)
   }
 
@@ -273,15 +271,16 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
 
   // A comment restored from a draft has no anchor yet: find its passage once
   // the plan has laid out (desktop floats the composer under it).
+  const composerQuote = composer?.quote ?? null
+  const composerAnchored = composer?.anchor != null
   useLayoutEffect(() => {
-    if (!composer || composer.anchor || mobile || !bodyRef.current) return
-    const anchor = passageAnchor(bodyRef.current, composer.quote)
-    if (anchor) setComposer({ ...composer, anchor })
-  }, [composer, mobile])
+    if (!composerQuote || composerAnchored || mobile || !bodyRef.current) return
+    const anchor = passageAnchor(bodyRef.current, composerQuote)
+    if (anchor) setAnchored({ quote: composerQuote, at: anchor })
+  }, [composerQuote, composerAnchored, mobile])
 
   // Mobile: keep the passage being commented on in view above the docked
   // composer, again once the keyboard has resized the plan.
-  const composerQuote = composer?.quote ?? null
   useEffect(() => {
     if (!mobile || !composerQuote) return
     const frame = requestAnimationFrame(() => {
@@ -360,7 +359,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   const chip = { label: workStatusLabel(plan, Boolean(review), { todos, goal: goalData?.goal }), className: STATUS_CHIP_CLASS[status] }
   // A server without plan revisions (v2) has no edit route.
   const canEdit = plan.revision !== undefined && Boolean(sessionId)
-  const unsavedEdits = editing && draft !== plan.content
+  const unsavedEdits = hasUnsavedEdits(planEditor, plan.content)
   const { comments, overall } = reviewDraft
   const pendingComment = composer?.text.trim() ? [{ quote: composer.quote, text: composer.text }] : []
   const unsentHere = comments.length + pendingComment.length
@@ -381,21 +380,19 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   }
 
   const startEditing = () => {
-    setDraft(plan.content)
-    setBaseRevision(plan.revision ?? 0)
-    setSaveError(null)
-    setEditing(true)
+    moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })
   }
 
   const save = () => {
-    if (!sessionId) return
-    setSaveError(null)
+    if (!sessionId || planEditor.kind !== 'editing') return
+    moveEditor({ type: 'save' })
     update.mutate(
-      { sessionId, content: draft, baseRevision },
+      { sessionId, content: planEditor.draft, baseRevision: planEditor.baseRevision },
       {
-        onSuccess: () => setEditing(false),
+        onSuccess: () => moveEditor({ type: 'saved' }),
         onError: (cause) => {
           if (isConflict(cause)) {
+            moveEditor({ type: 'conflict' })
             void queryClient.invalidateQueries({ queryKey: queryKeys.plan(sessionId) })
             useToastStore.getState().push({
               tone: 'error',
@@ -404,7 +401,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             })
             return
           }
-          setSaveError(cause instanceof Error && cause.message ? cause.message : "Couldn't save the plan.")
+          moveEditor({ type: 'failed', message: cause instanceof Error && cause.message ? cause.message : "Couldn't save the plan." })
         },
       },
     )
@@ -440,7 +437,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     if (!composer?.text.trim()) return
     const id = `${commentIdPrefix}${Date.now().toString(36)}${comments.length}`
     const next = { ...reviewDraft, comments: [...comments, { id, quote: composer.quote, text: composer.text.trim() }] }
-    setComposer(null)
+    setAnchored(null)
     persist(next, null)
   }
 
@@ -453,7 +450,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     const block = all.length > 0
       ? { path: plan.workspace_path ?? plan.path ?? null, revision: review?.planRevision ?? plan.revision ?? null, comments: all }
       : null
-    setComposer(null)
+    setAnchored(null)
     persist({ comments: [], overall: '' }, null)
     onSendPlanComments({ block, text: overall })
   }
@@ -600,7 +597,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             aria-label="Plan Markdown"
             value={draft}
             maxLength={PLAN_MAX_CHARS}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => moveEditor({ type: 'type', draft: event.target.value })}
             spellCheck={false}
             className="min-h-0 flex-1 resize-none font-mono field-sizing-fixed"
           />
@@ -608,10 +605,10 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             <p role="alert" className="text-meta text-(--color-error)">{saveError}</p>
           )}
           <div className="flex shrink-0 items-center justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={update.isPending}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => moveEditor({ type: 'cancel' })} disabled={saving}>
               Cancel
             </Button>
-            <Button type="button" variant="primary" size="sm" onClick={save} disabled={update.isPending || !draft.trim()}>
+            <Button type="button" variant="primary" size="sm" onClick={save} disabled={saving || !draft.trim()}>
               Save
             </Button>
           </div>

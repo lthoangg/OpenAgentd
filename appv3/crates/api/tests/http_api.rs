@@ -152,13 +152,11 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::OK);
     assert!(plugins["plugins"].is_array() && plugins["unported"].is_array(), "{plugins}");
 
-    // ── first-run workspace: builtin agents ──────────────────────────────
+    // ── first-run workspace: the one builtin agent ───────────────────────
     let (st, v) = c.json("GET", "/api/agents", None).await;
     assert_eq!(st, StatusCode::OK);
     let names: Vec<&str> = v["agents"].as_array().unwrap().iter().map(|a| a["name"].as_str().unwrap()).collect();
-    for n in ["code", "explorer", "researcher"] {
-        assert!(names.contains(&n), "{names:?}");
-    }
+    assert_eq!(names, ["code"], "agent profiles are gone: only `code` is listed");
 
     // ── validation envelopes (pydantic shape) ────────────────────────────
     let (st, v) = c.json("PUT", "/api/settings/denied-paths", Some(json!({"x": 1}))).await;
@@ -217,17 +215,9 @@ async fn http_api_end_to_end() {
     let (_, v) = c.json("GET", titles, None).await;
     assert!(v.get("wait_timeout_seconds").is_none(), "{v}");
 
-    // ── workspace messages switch (v3 only) ──────────────────────────────
-    let (st, v) = c.json("GET", "/api/settings/workspace-messages", None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"enabled": true})));
-    let (st, v) = c.json("PUT", "/api/settings/workspace-messages", Some(json!({}))).await;
-    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    let (st, v) = c.json("PUT", "/api/settings/workspace-messages", Some(json!({"enabled": false}))).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"enabled": false})));
-    let (_, v) = c.json("GET", "/api/settings/workspace-messages", None).await;
-    assert_eq!(v, json!({"enabled": false}));
-    let (st, _) = c.json("PUT", "/api/settings/workspace-messages", Some(json!({"enabled": true}))).await;
-    assert_eq!(st, StatusCode::OK);
+    // ── messages between workspaces have no switch ───────────────────────
+    let (st, _) = c.json("GET", "/api/settings/workspace-messages", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
 
     // ── telemetry retention (v3 only) ────────────────────────────────────
     let tel = "/api/settings/telemetry";
@@ -564,6 +554,7 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::NO_CONTENT);
 
     history_paging_flow(&c, &pool, &ws).await;
+    history_member_running_flow(&c, &pool, &ws).await;
     history_missing_folder_flow(&c, &pool, root.path()).await;
     history_first_page_flow(&c, &pool, &ws).await;
     history_etag_flow(&c, &pool, &ws).await;
@@ -713,6 +704,7 @@ async fn http_api_end_to_end() {
     site_preview_routes(&c, root.path()).await;
     preview_tunnel(&c, &pool, root.path()).await;
     first_chat_mode_flow(&c, root.path()).await;
+    concurrent_first_chat_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
     provider_credentials_flow(&c, &pool, root.path()).await;
     goal_flow(&c, &pool, root.path()).await;
@@ -1047,6 +1039,29 @@ async fn first_chat_mode_flow(c: &Client, root: &std::path::Path) {
     wait_idle(&sid).await;
 }
 
+/// Two first messages at once into a folder the sidebar has not seen: both
+/// register it, and both must start a session. The second registration used
+/// to fail on the unique workspace path and answer 500.
+async fn concurrent_first_chat_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
+    let ws = root.join("concurrent-first-chat-ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let wss = ws.display().to_string();
+    assert!(appv3_db::get_workspace_by_path(pool, &appv3_db::resolve_path(&wss)).await.unwrap().is_none(), "the folder must start unregistered");
+    let wss = &wss;
+    let send = async |message: &'static str| c.form("/api/agent/chat", &[("message", message), ("workspace", wss)]).await;
+    let ((st_a, a), (st_b, b)) = tokio::join!(send("first"), send("second"));
+    assert_eq!((st_a, st_b), (StatusCode::ACCEPTED, StatusCode::ACCEPTED), "{a} / {b}");
+    let (sid_a, sid_b) = (a["session_id"].as_str().unwrap().to_string(), b["session_id"].as_str().unwrap().to_string());
+    assert_ne!(sid_a, sid_b, "each first message starts its own session");
+    for sid in [&sid_a, &sid_b] {
+        let (st, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
+        assert_eq!(st, StatusCode::OK, "{v}");
+        wait_idle(sid).await;
+    }
+    let row = appv3_db::get_workspace_by_path(pool, &appv3_db::resolve_path(wss)).await.unwrap().expect("registered");
+    assert_eq!(row.state(), appv3_db::WorkspaceState::Live);
+}
+
 async fn preview_routes(c: &Client, root: &std::path::Path) {
     let ws = root.join("preview-ws");
     std::fs::create_dir_all(ws.join("designs")).unwrap();
@@ -1324,6 +1339,34 @@ async fn history_missing_folder_flow(c: &Client, pool: &appv3_db::DbPool, root: 
 
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{lid}"), None).await;
     assert!(st == StatusCode::NO_CONTENT || st == StatusCode::NOT_FOUND, "{st}");
+}
+
+/// A member's `running` is its own session's turn. A copy started by `team`
+/// carries its lead's agent name, so the lead's working status must not
+/// mark it running, and the member works on while its lead is idle.
+async fn history_member_running_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::Path) {
+    let workspace = ws.display().to_string();
+    let lead = appv3_db::create_session(pool, appv3_db::NewSession { workspace: workspace.clone(), agent_name: Some("code".into()), ..Default::default() }).await.unwrap();
+    let member =
+        appv3_db::create_session(pool, appv3_db::NewSession { workspace, parent_session_id: Some(lead.id.clone()), agent_name: Some("code".into()), ..Default::default() })
+            .await
+            .unwrap();
+    let (lid, mid) = (appv3_db::codec::api_uuid(&lead.id), appv3_db::codec::api_uuid(&member.id));
+    let store = appv3_agent::store();
+    let running = |page: &Value| (page["lead"]["running"].clone(), page["members"][0]["running"].clone());
+
+    store.init_turn(&lid, false);
+    store.push_event(&lid, &appv3_agent::events::agent_status("code", "working", None), false);
+    let (st, page) = c.json("GET", &format!("/api/agent/{lid}/history"), None).await;
+    assert_eq!(st, StatusCode::OK, "{page}");
+    assert_eq!(running(&page), (json!(true), json!(false)), "the lead works, its idle copy does not: {page}");
+    store.clear(&lid);
+
+    store.init_turn(&mid, false);
+    let (st, page) = c.json("GET", &format!("/api/agent/{lid}/history"), None).await;
+    assert_eq!(st, StatusCode::OK, "{page}");
+    assert_eq!(running(&page), (json!(false), json!(true)), "the copy works while its lead is idle: {page}");
+    store.clear(&mid);
 }
 
 /// History pages for a lead with a member: the newest page and the delta
@@ -1791,12 +1834,12 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     let mut extra = serde_json::Map::new();
     extra.insert("sent_from".into(), json!({"session_id": id(&lead), "reply": true, "hops": 1}));
     appv3_db::save_message(pool, &target.id, appv3_db::NewMessage { extra: Some(extra), ..appv3_db::NewMessage::user("Create the table.") }).await.unwrap();
-    appv3_agent::workspace_messages::restore_outstanding(pool).await;
+    appv3_agent::delegation::link(pool, &lead.id, &target.id, true).await.unwrap();
     let (st, v) = c.json("GET", &uri, None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "waiting-infra", "workspace": "/r/waiting-infra", "state": "idle"}]}),
+        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "agent#1", "workspace": "/r/waiting-infra", "state": "idle"}]}),
         "{v}"
     );
     // The list names it on the session row too, as before.
@@ -1830,7 +1873,7 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     let start = |command: &'static str, description: &'static str, wait: bool| {
         let mut cmd = tokio::process::Command::new("sh"); // posix-only: this flow is unix-only
         cmd.args(["-c", command]).stdin(std::process::Stdio::null()).process_group(0);
-        jobs::start(cmd, jobs::Start { session_id: &sid, dir: dir.clone(), command, description, wait, reports: true, limit: None }).unwrap()
+        jobs::start(cmd, jobs::Start { session_id: &sid, dir: dir.clone(), command, description, wait, reports: true, check_in: None }).unwrap()
     };
     let server = start("sleep 600", "", false);
     let build = start("sleep 601", "run the build", true);
@@ -2004,7 +2047,8 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     // ── a Code-mode approval keeps a mode switch queued during the review ─
     let qid = open_review(pool, &psid, "call-plan-code", 2, false).await;
     let live = appv3_agent::manager::find_live_session_serving_session(&psid).expect("the resumed session is live");
-    live.queue_interaction_mode("plan");
+    live.suspend_on_question(&qid);
+    assert!(live.queue_interaction_mode("plan"), "the paused review keeps the session busy");
     let (st, v) = c.json("POST", &format!("/api/agent/{psid}/question/{qid}/answer"), Some(json!({"answers": [["Approve"]]}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     let result = tool_result(pool, &psid, "call-plan-code").await;
@@ -2051,10 +2095,10 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
         let repo = repos[0].clone();
         let csid = csid.clone();
         async move {
-            let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "workspace", "arguments": "{}"}}]);
+            let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "team", "arguments": "{\"action\": \"set_groups\"}"}}]);
             appv3_db::save_message(pool, &csid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
             let p = appv3_agent::workspace_groups::propose(pool, &repo, &["duo".into()], &[], None).await.unwrap().expect("a change");
-            let q = appv3_db::create_pending_question_with(pool, &csid, call, "workspace", &confirm::payload(&p)).await.unwrap();
+            let q = appv3_db::create_pending_question_with(pool, &csid, call, "team", &confirm::payload(&p)).await.unwrap();
             appv3_db::codec::api_uuid(&q.id)
         }
     };
@@ -2078,7 +2122,10 @@ async fn confirm_change_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(in_duo().await, "Apply did not change the groups");
     let result = tool_result(pool, &csid, "call-confirm-2").await;
-    assert_eq!(result, "The user applied the change. 'front' is now in groups: duo. It shares a group with no other repository.");
+    assert_eq!(
+        result,
+        "The user applied the change. 'front' is now in groups: duo. It shares a group with no other repository: to put another repository in it, call team(action='set_groups') again with that repository as workspace."
+    );
     let (st, _) = c.json("POST", &answer_uri, Some(json!({"answers": [["Apply"]]}))).await;
     assert_eq!(st, StatusCode::CONFLICT);
     wait_idle(&csid).await;
@@ -2244,8 +2291,8 @@ async fn side_question_flow(c: &Client, pool: &appv3_db::DbPool, sid: &str) {
     assert_eq!(appv3_db::count_side_questions(pool, sid).await.unwrap(), 1);
 }
 
-/// The workspace pickers, `POST /sessions/resolve` and a session's
-/// subagent listing: their status codes and bodies as they are.
+/// The workspace pickers, `POST /sessions/resolve` and a session's team
+/// listing: their status codes and bodies as they are.
 async fn workspace_picker_and_resolve_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
     let ws = root.join("picker-ws");
     for d in ["Beta", "alpha", ".hidden"] {
@@ -2301,28 +2348,27 @@ async fn workspace_picker_and_resolve_flow(c: &Client, pool: &appv3_db::DbPool, 
     let (_, tree) = c.json("GET", "/api/agent/workspace/tree", None).await;
     assert!(tree["repositories"].as_array().unwrap().iter().any(|r| r["path"] == json!(canon)), "resolve registers the workspace: {tree}");
 
-    // A session's members, from its child rows.
+    // A session's team, from its delegation links.
     let lead = fresh["id"].as_str().unwrap().to_string();
     let lead_row = appv3_db::get_session(pool, &lead).await.unwrap().unwrap();
     let member = appv3_db::create_session(
         pool,
-        appv3_db::NewSession { workspace: canon.clone(), parent_session_id: Some(lead_row.id.clone()), agent_name: Some("explorer#1".into()), ..Default::default() },
+        appv3_db::NewSession { workspace: canon.clone(), parent_session_id: Some(lead_row.id.clone()), agent_name: Some("agent#1".into()), ..Default::default() },
     )
     .await
     .unwrap();
-    let (st, v) = c.json("GET", &format!("/api/agent/sessions/{lead}/subagents"), None).await;
+    appv3_agent::delegation::state::open(pool, &lead_row.id, &member.id, "agent#1", true).await.unwrap();
+    let (st, v) = c.json("GET", &format!("/api/agent/sessions/{lead}/team"), None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert!(v["available_profiles"].is_array(), "{v}");
-    assert_eq!(v["live_members"], v["subagents"], "{v}");
-    let m = &v["subagents"][0];
-    assert_eq!(v["subagents"].as_array().map(Vec::len), Some(1), "{v}");
+    let m = &v["team"][0];
+    assert_eq!(v["team"].as_array().map(Vec::len), Some(1), "{v}");
+    assert!(m.get("profile").is_none(), "agent profiles are gone: {v}");
     assert_eq!(
-        (m["member_id"].clone(), m["profile"].clone(), m["session_id"].clone(), m["has_pending_question"].clone()),
-        (json!("explorer#1"), json!("explorer"), json!(appv3_db::codec::api_uuid(&member.id)), json!(false)),
+        (m["handle"].clone(), m["session_id"].clone(), m["status"].clone(), m["running"].clone(), m["workspace"].clone()),
+        (json!("agent#1"), json!(appv3_db::codec::api_uuid(&member.id)), json!("working"), json!(false), json!(canon)),
         "{v}"
     );
-    assert!(m["status"].is_string(), "{v}");
-    let (st, _) = c.json("GET", "/api/agent/sessions/not-a-uuid/subagents", None).await;
+    let (st, _) = c.json("GET", "/api/agent/sessions/not-a-uuid/team", None).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
 
     for id in [first["id"].as_str().unwrap(), lead.as_str()] {

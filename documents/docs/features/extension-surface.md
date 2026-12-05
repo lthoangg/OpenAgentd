@@ -57,6 +57,9 @@ Four orthogonal ways to add capability.
     on writes an ordinary `mcp.json` entry. A connector already added by hand
     shows as on, and one on an old address of a connector is offered **Update**.
     The agent's `mcp` `servers` action lists the gallery's connectors too.
+    Since `[v3.67.0]` it lists only the added servers unless asked: the
+    gallery is one line with a count, and `status` (`active`, `disabled`,
+    `available`, combined as a list) picks what to list.
     Since `[v3.62.0]` a gallery that fails to load says **Couldn't load the
     connector gallery** with **Retry** (the section used to be left out
     without a word), and the page's own Retry reloads the gallery too.
@@ -145,7 +148,9 @@ Four orthogonal ways to add capability.
     **Cancel**, answered on the server, so only your **Apply** runs the
     change, at most once. Typing an answer instead cancels and passes your
     words to the agent. One change is confirmed at a time; in a scheduled or
-    goal turn nobody is there to confirm, so the change is refused.
+    goal turn nobody is there to confirm, so the change is refused. Answering
+    a confirm, site-access or secret card and dismissing it can no longer both
+    apply: whichever reaches the server first wins `[v3.67.0]`.
   - **`$VAR` / `${VAR}` expansion in stdio server env** `[v1.122.0]` — stdio MCP
     server `env` entries in `mcp.json` now resolve environment/`.env`-style
     references the same way header values already did, so secrets can be

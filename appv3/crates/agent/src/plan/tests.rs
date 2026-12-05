@@ -252,28 +252,112 @@ fn review_results_name_the_revision_and_carry_user_edits() {
     let d = tempfile::tempdir().unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("## Plan")).unwrap();
     let doc = sync(d.path()).unwrap();
-    let approved = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, true, false);
+    let approved = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, true, false, &ApprovalBoard::None);
     assert!(approved.starts_with("The user approved plan revision 1. The session is now in Code mode"), "{approved}");
-    assert!(approved.contains("one `todo` task per milestone"), "{approved}");
+    assert!(approved.contains("one `todo` task per milestone"), "a plan without steps keeps the old ask: {approved}");
     assert!(!approved.contains("update_goal"), "{approved}");
-    let approved_code = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, false);
+    let approved_code = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, false, &ApprovalBoard::None);
     assert!(approved_code.starts_with("The user approved plan revision 1. Implement the plan in"), "{approved_code}");
     assert!(!approved_code.contains("The session is now in Code mode"));
-    let kept_going = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, true);
+    let kept_going = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, true, &ApprovalBoard::None);
     assert!(kept_going.ends_with(KEEP_GOING_NOTE), "{kept_going}");
 
-    let changes = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, true, false);
+    let changes = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, true, false, &ApprovalBoard::None);
     assert!(changes.contains("revision 1:\n\nSplit step 2\n\nYou are still in Plan mode."), "{changes}");
-    let changes_code = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, false, false);
+    let changes_code = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, false, false, &ApprovalBoard::None);
     assert!(changes_code.contains("revision 1:\n\nSplit step 2\n\nAddress every point,"), "{changes_code}");
     assert!(!changes_code.contains("You are still in Plan mode."));
 
-    assert!(review_result_text(&ReviewDecision::Changes(None), Some(&doc), 1, true, false).contains("without saying what to change"));
+    assert!(review_result_text(&ReviewDecision::Changes(None), Some(&doc), 1, true, false, &ApprovalBoard::None).contains("without saying what to change"));
 
     save_user(d.path(), "## Plan\n1. user step", 1).unwrap();
-    let edited = review_result_text(&ReviewDecision::Approve, sync(d.path()).as_ref(), 1, true, false);
+    let edited = review_result_text(&ReviewDecision::Approve, sync(d.path()).as_ref(), 1, true, false, &ApprovalBoard::None);
     assert!(edited.starts_with("The user edited the plan during review; this is revision 2"), "{edited}");
     assert!(edited.contains("<plan>\n## Plan\n1. user step\n</plan>\n\nThe user approved plan revision 2."));
+}
+
+#[test]
+fn an_approval_names_the_board_it_seeded_or_kept() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("## Approach\n1. Build")).unwrap();
+    let doc = sync(d.path()).unwrap();
+    let seeded = ApprovalBoard::Seeded("[task_1] [in_progress] Build\n[task_2] [pending] Test".into());
+    let text = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, true, &seeded);
+    assert!(text.contains("The task board already holds one task per step of the plan's Approach, the first in progress:\n<task_board>\n[task_1] [in_progress] Build\n[task_2] [pending] Test\n</task_board>\n"), "{text}");
+    assert!(text.contains("Do not create these tasks again"), "{text}");
+    assert!(!text.contains("one `todo` task per milestone"), "{text}");
+    assert!(text.ends_with(KEEP_GOING_NOTE), "{text}");
+
+    let kept = ApprovalBoard::Kept("[task_3] [in_progress] Old step".into());
+    let text = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, false, &kept);
+    assert!(text.contains("still has open tasks from before this revision:\n<task_board>\n[task_3] [in_progress] Old step\n</task_board>\n"), "{text}");
+    assert!(text.contains("matches this revision's steps"), "{text}");
+    assert!(!text.contains("one `todo` task per milestone"), "{text}");
+}
+
+#[test]
+fn approach_steps_reads_the_numbered_list_under_approach() {
+    let plan = "# Ship\n\n## Decisions\n1. Not a step\n\n## Approach\n\nIntro line.\n\n1. **Extend the API.** Add fetch. *Checkpoint:* tests pass.\n   - nested detail\n   2. not top level\n2. Write the plugin, then test it. *Checkpoint:* clean.\n3) `make verify` *Checkpoint:* green\n\n### Notes\n4. still under Approach\n\n## Scope\n5. not a step";
+    assert_eq!(approach_steps(plan), ["Extend the API", "Write the plugin, then test it", "`make verify`", "still under Approach"]);
+    assert_eq!(approach_steps("# P\n\n### approach:\n1. a\n2. b\n## Done when\n- x"), ["a", "b"], "any level, any case, a trailing colon");
+    assert!(approach_steps("# P\n\n## Steps\n1. a").is_empty(), "no Approach section");
+    assert!(approach_steps("# P\n\n## Approach\nJust prose.").is_empty(), "no numbered list");
+    let long = format!("## Approach\n1. {}", "word ".repeat(40));
+    let step = &approach_steps(&long)[0];
+    assert_eq!(step.chars().count(), 80);
+    assert!(step.ends_with('…'));
+    assert_eq!(approach_steps("## Approach\n1. **Bold:** rest\n2. Checkpoint: only"), ["Bold", "Checkpoint: only"]);
+}
+
+#[test]
+fn approval_seeds_an_empty_board_from_the_steps() {
+    let d = tempfile::tempdir().unwrap();
+    let todos = todo::todos_path(d.path());
+    todo::apply(&todos, &[json!({"action": "create", "content": "Old done", "status": "completed"})]).unwrap();
+    let (board, backup) = board_on_approval(d.path(), "## Approach\n1. Build\n2. Test");
+    assert_eq!(board, ApprovalBoard::Seeded("[task_2] [in_progress] Build\n[task_3] [pending] Test".into()), "finished tasks leave first");
+    assert!(backup.is_some());
+    let items = todo::load_store(&todos)["items"].as_array().cloned().unwrap();
+    assert_eq!(todo::format_items(&items), "[task_2] [in_progress] Build\n[task_3] [pending] Test");
+}
+
+#[test]
+fn approval_keeps_a_board_with_open_tasks() {
+    let d = tempfile::tempdir().unwrap();
+    let todos = todo::todos_path(d.path());
+    let create = |content: &str, status: &str| json!({"action": "create", "content": content, "status": status});
+    todo::apply(&todos, &[create("Done", "completed"), create("Doing", "in_progress"), create("Next", "pending")]).unwrap();
+    let (board, _) = board_on_approval(d.path(), "## Approach\n1. Build");
+    assert_eq!(board, ApprovalBoard::Kept("[task_2] [in_progress] Doing\n[task_3] [pending] Next".into()));
+    let items = todo::load_store(&todos)["items"].as_array().cloned().unwrap();
+    assert_eq!(todo::format_items(&items), "[task_2] [in_progress] Doing\n[task_3] [pending] Next", "only finished tasks leave");
+}
+
+#[test]
+fn approval_without_steps_leaves_the_board_alone() {
+    let d = tempfile::tempdir().unwrap();
+    let todos = todo::todos_path(d.path());
+    todo::apply(&todos, &[json!({"action": "create", "content": "Done", "status": "completed"})]).unwrap();
+    let (board, backup) = board_on_approval(d.path(), "# P\n\nJust do it.");
+    assert_eq!(board, ApprovalBoard::None);
+    assert!(backup.is_none());
+    let items = todo::load_store(&todos)["items"].as_array().cloned().unwrap();
+    assert_eq!(todo::format_items(&items), "[task_1] [completed] Done");
+}
+
+#[test]
+fn a_failed_approval_restores_the_board() {
+    let d = tempfile::tempdir().unwrap();
+    let todos = todo::todos_path(d.path());
+    let (_, backup) = board_on_approval(d.path(), "## Approach\n1. Build");
+    restore_board(d.path(), backup.unwrap());
+    assert!(!todos.exists(), "a board that did not exist is removed again");
+
+    todo::apply(&todos, &[json!({"action": "create", "content": "Done", "status": "completed"})]).unwrap();
+    let before = std::fs::read(&todos).unwrap();
+    let (_, backup) = board_on_approval(d.path(), "## Approach\n1. Build");
+    restore_board(d.path(), backup.unwrap());
+    assert_eq!(std::fs::read(&todos).unwrap(), before);
 }
 
 #[test]
@@ -318,4 +402,43 @@ fn carry_note_only_points_at_a_finished_plan() {
     let note = carry_note(d.path()).unwrap();
     assert!(note.contains("status=\"tasks_finished\""));
     assert!(!note.contains("1. Build"));
+}
+
+#[test]
+fn a_review_moves_the_plan_through_submitted_approved_and_sent_back() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    open_review(d.path(), 1, "q1");
+    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    mark_approved(d.path(), 1);
+    assert_eq!(sync(d.path()).unwrap().approved_revision, Some(1));
+    // Edited past the approval: it stays on the revision it approved.
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("A", "B")])).unwrap();
+    let doc = sync(d.path()).unwrap();
+    assert_eq!((doc.revision, doc.approved_revision), (2, Some(1)));
+    // A review that is dismissed decided nothing, and the plan is a draft.
+    open_review(d.path(), 2, "q2");
+    withdraw_review(d.path(), "q1");
+    withdraw_review(d.path(), "q2");
+    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    mark_changes_requested(d.path(), 2);
+    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+}
+
+/// A state file from before the review state kept the approval in two keys.
+#[test]
+fn a_state_file_with_the_old_approval_keys_still_loads() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    let path = d.path().join(PLAN_STATE_FILENAME);
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("review");
+    v["approved_revision"] = json!(1);
+    v["write_warned"] = json!(1);
+    std::fs::write(&path, v.to_string()).unwrap();
+    assert_eq!(sync(d.path()).unwrap().approved_revision, Some(1));
+    // The warning was already given: the write goes through.
+    assert!(save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# B")).is_ok());
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved.contains("approved_revision") && !saved.contains("write_warned"), "{saved}");
 }

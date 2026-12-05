@@ -4,8 +4,9 @@
  * transcript and the error banner.
  */
 import { generateBlockId } from '@/utils/blocks'
+import { applyFailure } from './failure-state'
 import { appendLocalBlocks, ensureAgent } from './helpers'
-import { applyRun, markRowRunning, reportAgents, setAgentStatus } from './run-state'
+import { applyRun, isLiveStatus, markRowRunning, reportAgents, setAgentStatus } from './run-state'
 import { commitLiveBlocks } from './sse-turn'
 import type { AgentError, StoreSet } from './types'
 import type { ContentBlock } from '@/api/types'
@@ -40,11 +41,6 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       // Suspended on ask_user: still live, but no tokens are coming.
       setAgentStatus(draft.agentStreams[agent], 'waiting_input')
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
-    } else if (status === 'waiting_lead') {
-      // A member whose turn ended on a question to its lead: live, not busy.
-      // Viewed as its own session (it is this view's lead), nothing runs.
-      setAgentStatus(draft.agentStreams[agent], 'waiting_lead')
-      if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
     } else if (status === 'idle') {
       setAgentStatus(draft.agentStreams[agent], 'idle')
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
@@ -67,14 +63,17 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       }
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
 
-      if (lastErr && !draft.error) {
-        draft.error = {
-          title: errTitle || `Agent '${agent}' error`,
-          message: lastErr,
-          code: errCode,
-          category: errCategory || 'system',
-          agent,
-        }
+      if (lastErr) {
+        applyFailure(draft, 'stream', {
+          type: 'fail',
+          error: {
+            title: errTitle || `Agent '${agent}' error`,
+            message: lastErr,
+            code: errCode,
+            category: errCategory || 'system',
+            agent,
+          },
+        })
       }
 
       if (lastErr && isProviderFailure(errTitle, lastErr, errCode, errCategory)) {
@@ -152,10 +151,15 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
   const details = d.details as string | undefined
 
   set((draft) => {
-    draft.error = title || code || category || agent
-      ? { title, message, code, category, agent }
-      : message
+    applyFailure(draft, 'stream', {
+      type: 'fail',
+      error: title || code || category || agent ? { title, message, code, category, agent } : message,
+    })
     applyRun(draft, { type: 'end' })
+    // The lead's mirrored status ends with the run it belongs to: left at
+    // ``working`` it read as mid-turn and the next send steered a dead turn.
+    const lead = draft.leadName ? draft.agentStreams[draft.leadName] : undefined
+    if (lead && isLiveStatus(lead.status)) setAgentStatus(lead, 'error')
 
     const effectiveAgent = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'lead'
     if (isProviderFailure(title, message, code, category)) {

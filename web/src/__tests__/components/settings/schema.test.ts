@@ -2,7 +2,6 @@ import { describe, it, expect } from 'bun:test'
 import {
   agentNameSchema,
   modelSchema,
-  roleSchema,
   thinkingLevelSchema,
   validateAgentName,
   validateModel,
@@ -40,7 +39,7 @@ describe('agentNameSchema', () => {
     expect(agentNameSchema.safeParse('code').success).toBe(true)
   })
 
-  it.each(['explorer', 'researcher', 'custom-member', 'agent_v1.0'])('accepts member agent name %p', (name) => {
+  it.each(['explorer', 'custom-name', 'agent_v1.0'])('accepts the well-formed name %p', (name) => {
     expect(agentNameSchema.safeParse(name).success).toBe(true)
   })
 
@@ -68,19 +67,6 @@ describe('modelSchema', () => {
       expect(modelSchema.safeParse(model).success).toBe(false)
     }
   )
-})
-
-// ── roleSchema ──────────────────────────────────────────────────────────────
-
-describe('roleSchema', () => {
-  it('accepts lead and member roles', () => {
-    expect(roleSchema.safeParse('lead').success).toBe(true)
-    expect(roleSchema.safeParse('member').success).toBe(true)
-  })
-  it('rejects anything else', () => {
-    expect(roleSchema.safeParse('admin').success).toBe(false)
-    expect(roleSchema.safeParse('').success).toBe(false)
-  })
 })
 
 // ── UX helpers ──────────────────────────────────────────────────────────────
@@ -130,17 +116,23 @@ describe('validateDescription', () => {
 // ── Full-form validators ────────────────────────────────────────────────────
 
 describe('validateAgentForm', () => {
+  it('does not require role, and ignores one from an old file', () => {
+    expect(validateAgentForm({ name: 'code', model: 'openai:gpt-5.4' })).toBeNull()
+    expect(
+      validateAgentForm({ name: 'code', role: 'whatever', model: 'openai:gpt-5.4' }),
+    ).toBeNull()
+  })
+
   it('accepts a minimal valid form', () => {
     const res = validateAgentForm({
       name: 'code',
-      role: 'lead',
       model: 'openai:gpt-5.4',
     })
     expect(res).toBeNull()
   })
 
   it('flags missing model', () => {
-    const res = validateAgentForm({ name: 'code', role: 'lead' })
+    const res = validateAgentForm({ name: 'code' })
     expect(res).not.toBeNull()
     expect(res?.model).toBeDefined()
   })
@@ -148,7 +140,6 @@ describe('validateAgentForm', () => {
   it('flags bad name', () => {
     const res = validateAgentForm({
       name: '.bad',
-      role: 'lead',
       model: 'openai:gpt-5.4',
     })
     expect(res?.name).toBeTruthy()
@@ -159,7 +150,6 @@ describe('validateAgentForm', () => {
     // carry it must not fail to validate.
     const res = validateAgentForm({
       name: 'code',
-      role: 'lead',
       model: 'openai:gpt-5.4',
       temperature: 99,
     })
@@ -196,9 +186,9 @@ You are code.
     expect(validateAgentDraft(raw)).toBeNull()
   })
 
-  it('null on valid member draft', () => {
+  it('null on an old draft that still names a role and a short tool list', () => {
     const raw = `---
-name: explorer
+name: code
 role: member
 model: openai:gpt-5.4
 tools:
@@ -206,7 +196,7 @@ tools:
   - glob
 ---
 
-You are explorer.
+You are code.
 `
     expect(validateAgentDraft(raw)).toBeNull()
   })

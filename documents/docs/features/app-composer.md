@@ -199,6 +199,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     message waits until the question is answered or dismissed.
   - A steer sent with another model or thinking level switches the running
     turn to it from the step that reads the steer `[v3.48.0]`.
+  - Gemini models (`googlegenai`, `vertexai`, and OpenCode's Gemini models)
+    steer the same way: before, a steer waited for the turn to end, Stop
+    let the current reply finish, and compaction waited for the next
+    message `[v3.67.0]`.
   - Stop, or a turn that fails, returns what the agent has not read yet to
     the composer: unread steers, then held messages `[v3.4.0]`. A steer the
     agent read first stays in the transcript. A steer with files sent from
@@ -207,6 +211,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     agent, are never handed back: a member's report waiting for a busy lead
     stays out of the queue and appears as "Report from …" once the lead
     reads it or the turn is stopped `[v3.30.0]`.
+  - Stop turns into a spinner while the stop is on its way, and a second
+    press does nothing. If the server does not take the stop, the button
+    gets a red ring and its tooltip reads "Couldn't stop. Try again",
+    instead of looking stopped `[v3.67.0]`.
   - Limits: a steer sent late still goes out before an earlier held message. Steers
     read together run with the model and thinking level of the last one
     sent.

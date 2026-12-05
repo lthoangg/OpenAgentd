@@ -55,6 +55,8 @@ export function PaneSplitHandle({
       aria-valuenow={valueNow}
       tabIndex={0}
       data-pane-split={axis}
+      // A Browser tab's page (a native view over the app) keeps clear of it.
+      data-resize-handle=""
       style={style}
       onPointerDown={(event) => {
         if (event.button !== 0) return

@@ -27,7 +27,7 @@ const listResult = {
 let rowRenders = 0
 mock.module('@/queries/useSessionsQuery', () => ({
   useWorkspaceSessionsQuery: () => listResult,
-  useSessionSubagentsQuery: () => {
+  useSessionTeamQuery: () => {
     rowRenders += 1
     return { data: undefined }
   },

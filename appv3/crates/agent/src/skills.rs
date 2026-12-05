@@ -361,9 +361,7 @@ fn skill_list(skills: Vec<SkillInfo>, verbose: bool) -> String {
 
 pub fn skill_tool_description(workspace: Option<&Path>) -> String {
     [
-        "Load a skill's instructions. When a task matches a skill below, load it before starting the work.",
-        "",
-        "Call this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.",
+        "Load a skill's instructions. When a task matches a skill below, load it before starting the work, once: when it is already in the conversation, reuse it.",
         "",
         &format_available_skills(workspace, false),
     ]

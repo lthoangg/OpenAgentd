@@ -6,10 +6,8 @@ use crate::hooks::{AgentState, HookRef, RunContext};
 use crate::retry::*;
 use crate::util::Event;
 use appv3_providers::{
-    usage::usage_to_dict, AssistantMessage, ChatCompletionChunk, ChatMessage, ChunkStream, EncryptedReasoningItem, FunctionCall, Kwargs, LlmProvider, ProviderError, ToolCall,
-    ToolSpec, Usage,
+    usage::usage_to_dict, AssistantMessage, ChatCompletionChunk, ChatMessage, EncryptedReasoningItem, FunctionCall, Kwargs, LlmProvider, ProviderError, ToolCall, ToolSpec, Usage,
 };
-use futures::StreamExt;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -63,23 +61,8 @@ impl StreamTiming {
     }
 }
 
-/// `ChunkStream` is `Send` but not `Sync`; it is only ever touched through
-/// `&mut`, so sharing `&RetryStream` across awaits is sound.
-struct SyncStream(ChunkStream);
-// SAFETY: the inner stream is only accessed via `&mut SyncStream`.
-#[allow(unsafe_code)]
-unsafe impl Sync for SyncStream {}
-
-/// Where a [`RetryStream`] is between pulls.
-enum Phase {
-    /// The next pull issues a request. `restart`: the failed attempt before
-    /// it had streamed chunks, so the pull first yields [`RetryItem::Restart`].
-    Request { restart: bool },
-    /// An attempt is streaming; `emitted` once it has yielded a chunk.
-    Streaming { stream: SyncStream, emitted: bool },
-    /// The stream completed, Stop ended it, or it returned an error.
-    Finished,
-}
+mod phase;
+use phase::{Attempt, Phase, PhaseEvent};
 
 /// What one call has spent of each retry budget. Each kind of failure spends
 /// only its own: HTTP errors, transport failures, quota waits and
@@ -186,16 +169,21 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
             }
             let mut rate_limit = None;
             let retry_after = if status == 429 {
-                if is_spend_limit_429(status, body) {
-                    tracing::warn!("llm_provider_spend_limit model={} body={}", label, crate::util::head_chars(body, 300));
-                    return Plan::fail(
-                        AgentError::RateLimit(format!("{label} reached the account's spend limit. Raise the limit in the provider's console, or switch to another model.")).into(),
-                    );
-                }
-                let mut reset = parse_retry_after(err);
                 // Every credential is cooling down: wait for the first one to
                 // recover, not necessarily the one that failed.
                 let every_account = every_account();
+                if is_spend_limit_429(status, body) {
+                    // The cap stays, but another account resets in time (the
+                    // pool leaves capped accounts out of this): wait for it.
+                    if let Some(next) = every_account.filter(|n| *n <= MAX_QUOTA_WAIT_SECONDS as f64 && spent.quota_waits < MAX_QUOTA_WAITS) {
+                        let reset = next.ceil().max(1.0) as i64;
+                        let wait = reset as f64 + CLOCK_SKEW_BUFFER_SECONDS;
+                        return Plan { rate_limit: None, recovery: Recovery::Wait(Wait::Quota { status, reset, wait, every_account: true }) };
+                    }
+                    tracing::warn!("llm_provider_spend_limit model={} body={}", label, crate::util::head_chars(body, 300));
+                    return Plan::fail(AgentError::RateLimit(account_cap_message(body, label)).into());
+                }
+                let mut reset = parse_retry_after(err);
                 if let Some(next) = every_account {
                     let next = next.ceil().max(1.0) as i64;
                     reset = if reset > 0 { reset.min(next) } else { next };
@@ -229,9 +217,6 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
                 let recovery =
                     Recovery::Exhausted { error_type: "HTTPStatusError".into(), status_code: Some(status as i64), max_attempts: MAX_RETRIES, error: final_error(err, label) };
                 return Plan { rate_limit, recovery };
-            }
-            if status == 429 && required_delay(spent.http, retry_after) >= MAX_DELAY {
-                return Plan { rate_limit, recovery: Recovery::Fail(final_error(err, label)) };
             }
             let delay = backoff_delay(spent.http, retry_after);
             Plan { rate_limit, recovery: Recovery::Wait(Wait::Http { status, retry_after, delay }) }
@@ -271,7 +256,7 @@ pub struct RetryStream<'a> {
     kwargs: Kwargs,
     hooks: Option<(&'a [HookRef], &'a RunContext)>,
     interrupt: Option<Event>,
-    phase: Phase,
+    attempt: Attempt,
     /// When the current attempt's request was issued.
     attempt_started: Instant,
     spent: Spent,
@@ -304,7 +289,7 @@ impl<'a> RetryStream<'a> {
             kwargs,
             hooks,
             interrupt,
-            phase: Phase::Request { restart: false },
+            attempt: Attempt::new(),
             attempt_started: Instant::now(),
             spent: Spent::default(),
             network_limit: Some(MAX_NETWORK_ATTEMPTS),
@@ -501,19 +486,19 @@ impl<'a> RetryStream<'a> {
         }
     }
 
-    /// Ends the current attempt after `err` (`emitted`: it had yielded
-    /// chunks). The stream then waits for its next request, or finishes when
-    /// Stop came during the wait or the error is final.
-    async fn end_attempt(&mut self, err: ProviderError, emitted: bool) -> Result<(), ModelError> {
-        self.phase = Phase::Request { restart: emitted };
+    /// Ends the current attempt after `err`. The stream then waits for its
+    /// next request (owing a restart if the attempt had yielded chunks), or
+    /// finishes when Stop came during the wait or the error is final.
+    async fn end_attempt(&mut self, err: ProviderError) -> Result<(), ModelError> {
+        self.attempt.go(PhaseEvent::Fail);
         match self.recover(err).await {
             Ok(Next::Continue) => Ok(()),
             Ok(Next::Stop) => {
-                self.phase = Phase::Finished;
+                self.attempt.go(PhaseEvent::Finish);
                 Ok(())
             }
             Err(e) => {
-                self.phase = Phase::Finished;
+                self.attempt.go(PhaseEvent::Finish);
                 Err(e)
             }
         }
@@ -521,40 +506,33 @@ impl<'a> RetryStream<'a> {
 
     pub async fn next(&mut self) -> Result<Option<RetryItem>, ModelError> {
         loop {
-            match self.phase {
+            match self.attempt.phase() {
                 Phase::Finished => return Ok(None),
-                Phase::Request { restart } => {
+                phase @ (Phase::Request | Phase::Restart) => {
                     if self.interrupted() {
-                        self.phase = Phase::Finished;
+                        self.attempt.go(PhaseEvent::Finish);
                         return Ok(None);
                     }
-                    if restart {
-                        self.phase = Phase::Request { restart: false };
+                    if phase == Phase::Restart {
+                        self.attempt.go(PhaseEvent::Restart);
                         return Ok(Some(RetryItem::Restart));
                     }
                     self.attempt_started = Instant::now();
                     match self.provider.stream(self.messages, self.tools, &self.kwargs).await {
-                        Ok(s) => self.phase = Phase::Streaming { stream: SyncStream(s), emitted: false },
-                        Err(e) => self.end_attempt(e, false).await?,
+                        Ok(s) => self.attempt.open(s),
+                        Err(e) => self.end_attempt(e).await?,
                     }
                 }
-                Phase::Streaming { ref mut stream, ref mut emitted } => {
-                    let item = stream.0.next().await;
-                    match item {
-                        Some(Ok(chunk)) => {
-                            *emitted = true;
-                            return Ok(Some(RetryItem::Chunk(chunk)));
-                        }
-                        None => {
-                            self.phase = Phase::Finished;
-                            return Ok(None);
-                        }
-                        Some(Err(e)) => {
-                            let emitted = *emitted;
-                            self.end_attempt(e, emitted).await?;
-                        }
+                Phase::Opened | Phase::Streaming => match self.attempt.pull().await {
+                    Some(Ok(chunk)) => {
+                        return Ok(Some(RetryItem::Chunk(chunk)));
                     }
-                }
+                    None => {
+                        self.attempt.go(PhaseEvent::Finish);
+                        return Ok(None);
+                    }
+                    Some(Err(e)) => self.end_attempt(e).await?,
+                },
             }
         }
     }
@@ -660,6 +638,9 @@ pub async fn stream_and_assemble(a: StreamArgs<'_>) -> Result<(AssistantMessage,
     if routes_by_session(a.provider.provider_name()) {
         if let Some(sid) = &a.ctx.session_id {
             kwargs.insert("session_id".into(), json!(sid));
+        }
+        if let Some(root) = a.state.metadata.lock().unwrap().get("cache_root").cloned() {
+            kwargs.insert("prompt_cache_key".into(), root);
         }
     }
     // The loop below races the interrupt and hard-cancel, so Stop always

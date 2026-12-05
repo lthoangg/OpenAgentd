@@ -400,6 +400,9 @@ describe('preview inspector — agent commands', () => {
     const path = frame.location.pathname
     expect(await run({ action: 'snapshot', path: '/elsewhere' })).toMatchObject({ ok: false, error: `The page is at ${path}, not /elsewhere yet.` })
     expect(await run({ action: 'snapshot', width: 390 })).toMatchObject({ ok: false, error: 'The page is 1024px wide, not 390px yet.' })
+    // A page drawn scaled (a site's view at a device size) may round a pixel off.
+    expect(await run({ action: 'snapshot', width: 1025 })).toMatchObject({ ok: true })
+    expect(await run({ action: 'snapshot', width: 1026 })).toMatchObject({ ok: false })
     setTimeout(() => { frame.document.body.insertAdjacentHTML('beforeend', '<button>Late</button>') }, 100)
     const settled = await run({ action: 'snapshot', settle: true, path })
     expect(settled.result?.text).toContain('button "Late"')

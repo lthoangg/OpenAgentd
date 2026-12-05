@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 import { UPDATE_IDLE, serverUpdateMachine, type ServerUpdateEvent, type ServerUpdatePhase } from '@/stores/server-update-state'
 
 const STATES: ServerUpdatePhase[] = [

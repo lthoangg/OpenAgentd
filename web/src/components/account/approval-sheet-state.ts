@@ -1,5 +1,5 @@
 import type { ApprovalView } from '@/api/cloud'
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * One approval of a device that signed in (``ApprovalSheet``), from opening

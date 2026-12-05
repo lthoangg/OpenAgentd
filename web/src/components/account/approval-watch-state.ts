@@ -1,5 +1,5 @@
 import type { CloudPending } from '@/api/cloud'
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * The desktop's watch for devices waiting to join the account

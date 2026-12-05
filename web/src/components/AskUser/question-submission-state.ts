@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * One answer on its way to the server (``useQuestionResolver``): a

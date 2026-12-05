@@ -9,7 +9,7 @@ import {
   type DesktopUpdate,
   type DesktopUpdateEvent,
 } from '@/components/desktop-update-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 import type { UpdateStatus } from '@/lib/updater'
 
 const A: UpdateStatus = { status: 'available', version: '1.71.0' }

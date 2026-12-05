@@ -5,15 +5,22 @@
  * parts that need no store.
  */
 import type { TerminalSocket, TerminalTarget } from '@/api/terminal'
-import type { XtermHandle } from '@/components/Terminal/xterm-instance'
 
 /** How long a new terminal waits for its view's first fit before connecting anyway. */
 export const TERMINAL_FIRST_FIT_WAIT_MS = 150
 
+/**
+ * The least this file needs of a terminal's xterm. The store fills in the full
+ * ``XtermHandle`` (``components/Terminal``), so this file stays below components.
+ */
+export interface RuntimeHandle {
+  term: { dispose(): void }
+}
+
 /** Non-reactive per-session runtime: xterm + socket + activity clock. */
-export interface TerminalRuntime {
+export interface TerminalRuntime<H extends RuntimeHandle = RuntimeHandle> {
   target: TerminalTarget
-  handle: XtermHandle | null
+  handle: H | null
   socket: TerminalSocket | null
   lastActivityAt: number
   attached: boolean
@@ -42,7 +49,7 @@ export interface TerminalRuntime {
   releaseFit: (() => void) | null
 }
 
-export function newRuntime(target: TerminalTarget): TerminalRuntime {
+export function newRuntime<H extends RuntimeHandle>(target: TerminalTarget): TerminalRuntime<H> {
   return {
     target,
     handle: null,

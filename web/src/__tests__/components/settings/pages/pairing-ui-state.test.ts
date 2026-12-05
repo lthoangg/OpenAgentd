@@ -11,7 +11,7 @@ import {
   type PairingEvent,
   type PairingUi,
 } from '@/components/settings/pages/pairing-ui-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const GUEST: CloudStatus = { state: 'guest', notice: null }
 const SIGNING_IN: CloudStatus = { state: 'signing_in', user_code: 'A', url: 'https://x', fingerprint: 'f', expires_in: 60 }

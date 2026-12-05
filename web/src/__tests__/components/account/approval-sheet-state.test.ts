@@ -9,7 +9,7 @@ import {
   type ApprovalSheetEvent,
   type ApprovalSheetState,
 } from '@/components/account/approval-sheet-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const VIEW = { code: '123456', server: true, client: false } as ApprovalView
 const STARTING: ApprovalSheetState = { kind: 'starting' }

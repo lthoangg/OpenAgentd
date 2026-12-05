@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * The add or edit form of the computer list (``AppBackendPanel``). What it

@@ -3,7 +3,7 @@
  * its table, and the store applying only the newest reply.
  */
 import { beforeEach, describe, expect, it, mock } from "bun:test"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import {
   MODE_SETTLED,
   isModeSwitching,

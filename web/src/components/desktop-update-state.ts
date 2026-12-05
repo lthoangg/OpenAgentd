@@ -1,5 +1,5 @@
 import type { UpdateStatus } from '@/lib/updater'
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * One update, from the shell announcing it to the app restarting

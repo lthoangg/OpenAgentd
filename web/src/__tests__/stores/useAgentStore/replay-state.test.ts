@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { mockTeamStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { REPLAY_SETTLED, inReplayWindow, mayReplayText, replayMachine } from "@/stores/useAgentStore/replay-state"
 
 beforeEach(resetAsyncStore)

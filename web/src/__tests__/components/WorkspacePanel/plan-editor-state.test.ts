@@ -9,7 +9,7 @@ import {
   type PlanEditor,
   type PlanEditorEvent,
 } from '@/components/WorkspacePanel/plan-editor-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const EDITING: PlanEditor = { kind: 'editing', draft: 'abc', baseRevision: 2, saveError: null }
 const SAVING: PlanEditor = { kind: 'saving', draft: 'abc', baseRevision: 2 }

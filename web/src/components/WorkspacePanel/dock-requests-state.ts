@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type {
   AttachmentTabRequest,
   DiffTabRequest,

@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /** One server update from this client (``useServerUpdateStore``). */
 export type ServerUpdatePhase =

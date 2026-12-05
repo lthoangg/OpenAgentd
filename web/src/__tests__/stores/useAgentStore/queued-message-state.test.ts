@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { mockCancelQueuedAgentMessage, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
 import {
   NO_QUEUED_CHANGES,

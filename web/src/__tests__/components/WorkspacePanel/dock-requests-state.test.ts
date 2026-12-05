@@ -10,7 +10,7 @@ import {
   type DockRequestState,
   type DockRequests,
 } from '@/components/WorkspacePanel/dock-requests-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const STATES: DockRequestState[] = [NO_DOCK_REQUEST, { kind: 'pending', request: { key: 1 } }, { kind: 'delivered', request: { key: 1 } }]
 const EVENTS: DockRequestEvent[] = [{ type: 'post', payload: {} }, { type: 'deliver', key: 1 }]

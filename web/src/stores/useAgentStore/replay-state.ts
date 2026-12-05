@@ -13,7 +13,7 @@
  * one that repeats its prefix (``"-"`` then ``"-"``). Outside ``replaying``
  * (no attach yet, or a reset) nothing is a replay, so text always appends.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore } from './types'
 
 export type TextKind = 'message' | 'thinking'

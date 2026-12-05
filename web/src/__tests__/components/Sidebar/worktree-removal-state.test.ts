@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 import {
   NO_REMOVAL,
   NO_REMOVALS,

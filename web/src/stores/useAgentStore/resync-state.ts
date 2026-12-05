@@ -10,7 +10,7 @@
  * request, a resync (which fetches the card anyway) or a teardown can cancel
  * it. The timer is an effect the caller runs; the state only holds its handle.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore } from './types'
 
 export interface QuestionWatch {

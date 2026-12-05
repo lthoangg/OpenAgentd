@@ -1,5 +1,5 @@
 import type { PendingRow } from '@/api/phone-cloud'
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * A tap on "A device wants to join your account" (``PhoneCloudSync``):

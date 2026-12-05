@@ -52,11 +52,15 @@ import { readStoredPreference, resolveTheme } from '@/lib/theme'
 import { TERMINAL_FONT_FAMILY, terminalFontSize } from '@/lib/terminal-font'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { SHELL_CONNECTING, closedReasonOf, isShellLive, terminalShellMachine } from '@/stores/terminal-state'
-import { failureKind, newRuntime, teardownRuntime, waitForFirstFit, type TerminalRuntime } from '@/stores/terminal-runtime'
+import type { XtermHandle } from '@/components/Terminal/xterm-instance'
+import { failureKind, newRuntime, teardownRuntime, waitForFirstFit, type TerminalRuntime as RuntimeOf } from '@/stores/terminal-runtime'
 import { forgetTitle, patchLayout, persistTitle, pruneTitles, readLayouts, readTitles } from '@/stores/terminal-persistence'
 import type { TerminalClosedReason, TerminalShell, TerminalShellEvent } from '@/stores/terminal-state'
 
-export { TERMINAL_FIRST_FIT_WAIT_MS, type TerminalRuntime } from '@/stores/terminal-runtime'
+export { TERMINAL_FIRST_FIT_WAIT_MS } from '@/stores/terminal-runtime'
+
+/** A terminal's runtime, holding the full xterm handle. */
+export type TerminalRuntime = RuntimeOf<XtermHandle>
 
 export const TERMINAL_IDLE_CLOSE_MS = 15 * 60 * 1000
 const REAPER_TICK_MS = 60 * 1000
@@ -504,7 +508,7 @@ function createSession(
   init: { title?: string; busy?: boolean; resume?: Resume } = {},
 ): string {
   const id = `term-${++nextOrder}-${Date.now().toString(36)}`
-  const rt = newRuntime(target)
+  const rt = newRuntime<XtermHandle>(target)
   runtimes.set(id, rt)
   useTerminalStore.setState((state) => ({
     sessions: {

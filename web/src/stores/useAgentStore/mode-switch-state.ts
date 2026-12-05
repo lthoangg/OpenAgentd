@@ -7,7 +7,7 @@
  * queued mode and the run, or report a failure: an older reply that arrives
  * last (or after the session was left) is dropped.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { SessionInteractionMode } from '@/api/types'
 import type { AgentStore } from './types'
 

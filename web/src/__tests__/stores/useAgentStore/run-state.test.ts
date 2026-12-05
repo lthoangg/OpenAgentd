@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { makeStream, mockSessionHistory, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { openQuestion } from "@/stores/useAgentStore/question-state"
 import { RUN_IDLE, canRequestStop, isAwaitingRestartOutput, isRunLive, reconcileSnapshot, runMachine, runOf, runSince, stopPhase, type SnapshotInput } from "@/stores/useAgentStore/run-state"
 

@@ -8,8 +8,8 @@ import {
   serverPanelStep,
   type ServerPanelEvent,
   type ServerPanelState,
-} from '@/components/server-panel-state'
-import { IllegalTransition } from '@/lib/machine'
+} from '@/components/servers/server-panel-state'
+import { IllegalTransition } from '@/utils/machine'
 import type { AppBackendStatus } from '@/lib/app-backend'
 
 const status = (base_url: string) => ({ base_url, mode: 'external', sidecar_running: false, external: true }) as AppBackendStatus

@@ -1,7 +1,7 @@
 /**
  * State machines guard (``web/src/AGENTS.md`` → State machines). A
  * lifecycle lives in one state field and changes only through its machine's
- * ``transition`` (``lib/machine.ts``); flags such as "working" or "connected"
+ * ``transition`` (``utils/machine.ts``); flags such as "working" or "connected"
  * are derived from it with a selector, never stored beside it.
  *
  * ``MACHINES`` lists every machine: the file that defines it and the store
@@ -101,7 +101,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     },
   },
   'server form': {
-    file: 'components/server-form-state.ts',
+    file: 'components/servers/server-form-state.ts',
     // Held by ``useReducer(serverFormStep)``.
     fields: ['formState'],
     initial: [],
@@ -318,7 +318,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     },
   },
   'server panel': {
-    file: 'components/server-panel-state.ts',
+    file: 'components/servers/server-panel-state.ts',
     // A ref in ``AppBackendPanel``, so an async flow reads the state as it is
     // now; ``panelView`` mirrors it for drawing.
     fields: ['serverPanel.current'],
@@ -410,7 +410,7 @@ function hostProblems(text: string, field: string, siblings: Record<string, stri
 
 describe('state machines', () => {
   it('every defineMachine is registered in MACHINES', () => {
-    const defining = FILES.filter(({ rel, text }) => rel !== 'lib/machine.ts' && /\bdefineMachine\s*[<(]/.test(text)).map(({ rel }) => rel)
+    const defining = FILES.filter(({ rel, text }) => rel !== 'utils/machine.ts' && /\bdefineMachine\s*[<(]/.test(text)).map(({ rel }) => rel)
     expect(defining.sort()).toEqual(Object.values(MACHINES).map((m) => m.file).sort())
   })
 

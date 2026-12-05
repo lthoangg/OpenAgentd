@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * One worktree's removal from the sidebar (``useWorktreeActions``). Each

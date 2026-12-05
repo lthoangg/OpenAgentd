@@ -23,7 +23,7 @@
  * owns that machine, so any status may follow any other. It is written only
  * through ``setAgentStatus`` here, beside the run it feeds.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore, AgentStream, SessionStatus } from './types'
 
 /** Where a Stop stands inside a running turn. */

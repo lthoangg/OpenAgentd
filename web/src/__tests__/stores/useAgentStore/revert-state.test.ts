@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import type { AgentCommandResponse, ContentBlock } from "@/api/types"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import {
   REVERT_LIVE,
   isRevertBusy,

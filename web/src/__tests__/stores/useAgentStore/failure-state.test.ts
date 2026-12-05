@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { mockPostAgentChat, mockSessionHistory, makeMessageResponse, makeStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { useToastStore } from "@/stores/useToastStore"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { NO_FAILURES, failureMachine, failureOf, failuresWith } from "@/stores/useAgentStore/failure-state"
 import { runOf } from "@/stores/useAgentStore/run-state"
 

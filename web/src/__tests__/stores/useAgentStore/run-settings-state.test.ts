@@ -3,7 +3,7 @@
  * its table, and the rule that only the latest save may roll the settings back.
  */
 import { describe, it, expect } from "bun:test"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import {
   SETTINGS_CONFIRMED,
   applySettingsFailed,

@@ -22,7 +22,7 @@
  * replaces it (it is not hidden behind the first). The toast is the
  * subscriber in ``index.ts``, which watches every slot.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentError, AgentStore } from './types'
 
 export const FAILURE_SOURCES = ['send', 'queue', 'stream', 'run', 'revert', 'mode', 'load'] as const

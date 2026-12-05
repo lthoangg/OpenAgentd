@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { LINK_CLOSED, isLinkOpen, linkMachine, linkOf } from "@/stores/useAgentStore/link-state"
 
 beforeEach(resetAsyncStore)

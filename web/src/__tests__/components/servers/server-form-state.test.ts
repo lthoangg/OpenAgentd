@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { FORM_CLOSED, serverFormMachine, serverFormStep, type ServerFormEvent, type ServerFormState } from '@/components/server-form-state'
-import { IllegalTransition } from '@/lib/machine'
+import { FORM_CLOSED, serverFormMachine, serverFormStep, type ServerFormEvent, type ServerFormState } from '@/components/servers/server-form-state'
+import { IllegalTransition } from '@/utils/machine'
 
 const VALUES = { baseUrl: 'http://127.0.0.1:4082', serverName: 'Desk', accessKey: 'k' }
 const OPEN_ADD: ServerFormEvent = { type: 'open', target: { kind: 'add' }, values: VALUES, scanned: true }

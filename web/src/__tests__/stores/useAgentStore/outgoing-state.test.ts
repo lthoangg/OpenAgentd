@@ -3,7 +3,7 @@
  * its table, and that it settles a send's bubble by how the send ended.
  */
 import { describe, it, expect } from "bun:test"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { beginSend, dropsBubble, outgoingMachine } from "@/stores/useAgentStore/outgoing-state"
 
 describe("outgoing message machine", () => {

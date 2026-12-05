@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { defineMachine, IllegalTransition, setStrictMachines } from '@/lib/machine'
+import { defineMachine, IllegalTransition, setStrictMachines } from '@/utils/machine'
 
 type Door = { kind: 'open' } | { kind: 'closed' } | { kind: 'locked'; key: number }
 type DoorEvent = { type: 'close' } | { type: 'open' } | { type: 'lock'; key: number } | { type: 'unlock'; key: number }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 import { NO_ANSWER, btwAnswerMachine, streamingAnswer, type BtwAnswerEvent, type BtwLive } from '@/stores/btw-state'
 
 const STREAMING = streamingAnswer('which file?')

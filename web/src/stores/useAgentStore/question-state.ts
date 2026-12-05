@@ -11,7 +11,7 @@
  * reply and the broadcast race and either may land second.
  */
 import type { PendingQuestion } from '@/api/question-types'
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore, QuestionClosedReason } from './types'
 
 export type QuestionCard =

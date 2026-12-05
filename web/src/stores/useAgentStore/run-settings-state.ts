@@ -17,7 +17,7 @@
  * still the newest word (only the latest save may roll back or be adopted),
  * and a history load knows whether they moved while it was in flight.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore, RunSettingsPatch } from './types'
 
 export interface RunSettings {

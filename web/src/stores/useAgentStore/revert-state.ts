@@ -17,7 +17,7 @@
  * tail, never stored. ``splitAtBoundary`` (``helpers.ts``) cuts a stream's
  * blocks and returns the tail the caller hands to the machine.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { ContentBlock, MessageAttachment } from '@/api/types'
 import { isDirectUserBlock, splitAtBoundary } from './helpers'
 import type { AgentStore } from './types'

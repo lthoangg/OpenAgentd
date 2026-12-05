@@ -9,7 +9,7 @@ import {
   type ApprovalWatch,
   type ApprovalWatchEvent,
 } from '@/components/account/approval-watch-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const row = (id: string) => ({ enrollment_id: id }) as CloudPending
 const A = row('a')

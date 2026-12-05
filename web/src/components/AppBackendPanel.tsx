@@ -79,9 +79,9 @@ import {
   type ServerWatchState,
 } from '@/lib/app-backend'
 import { useAppStatusWithNames } from '@/lib/account-computers'
-import { ServerForm } from '@/components/ServerForm'
-import { ServerRow, healthWord, type Health } from '@/components/ServerRow'
-import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/server-form-state'
+import { ServerForm } from '@/components/servers/ServerForm'
+import { ServerRow, healthWord, type Health } from '@/components/servers/ServerRow'
+import { FORM_CLOSED, NO_VALUES, formTargetOf, serverFormStep, type ServerFormTarget } from '@/components/servers/server-form-state'
 import {
   PANEL_LOADING,
   isPanelLoaded,
@@ -93,7 +93,7 @@ import {
   serverPanelMachine,
   type PanelOp,
   type ServerPanelEvent,
-} from '@/components/server-panel-state'
+} from '@/components/servers/server-panel-state'
 
 // The phone's account rows draw with it.
 export { ServerRow }

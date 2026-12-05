@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 import type { WorktreeInfo, WorktreeRemoveResponse } from '@/api/types'
 import {
   worktreeDialogMachine,

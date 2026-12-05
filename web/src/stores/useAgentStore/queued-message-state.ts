@@ -16,7 +16,7 @@
  * a retry cannot cancel the same message twice. The cancel request itself is
  * an effect the caller runs after the move.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 import type { AgentStore } from './types'
 
 export type QueuedMessage =

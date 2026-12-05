@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * The `/btw` answer of a session in this tab (``useBtwStore``). A session

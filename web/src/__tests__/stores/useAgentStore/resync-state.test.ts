@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { mockSessionHistory, mockTeamStream, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { IllegalTransition } from "@/lib/machine"
+import { IllegalTransition } from "@/utils/machine"
 import { RESYNC_IDLE, isResyncing, resyncMachine, type QuestionWatch } from "@/stores/useAgentStore/resync-state"
 import { runOf } from "@/stores/useAgentStore/run-state"
 

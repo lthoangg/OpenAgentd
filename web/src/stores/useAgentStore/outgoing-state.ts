@@ -12,7 +12,7 @@
  *   bubble left behind would show the text twice after a retry. It goes in
  *   the same move that records the failure.
  */
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 export type OutgoingMessage =
   /** Sent, unanswered: the bubble ``blockId`` shows it. */

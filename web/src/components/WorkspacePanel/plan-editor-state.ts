@@ -1,4 +1,4 @@
-import { defineMachine } from '@/lib/machine'
+import { defineMachine } from '@/utils/machine'
 
 /**
  * The Plan tab's editor (``PlanTabView``): the plan's Markdown, edited here.

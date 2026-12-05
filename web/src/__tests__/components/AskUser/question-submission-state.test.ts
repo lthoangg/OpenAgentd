@@ -7,7 +7,7 @@ import {
   type QuestionSubmission,
   type QuestionSubmissionEvent,
 } from '@/components/AskUser/question-submission-state'
-import { IllegalTransition } from '@/lib/machine'
+import { IllegalTransition } from '@/utils/machine'
 
 const STATES: QuestionSubmission[] = [NOT_SUBMITTING, { kind: 'sending' }]
 const EVENTS: QuestionSubmissionEvent[] = [{ type: 'send' }, { type: 'settled' }, { type: 'failed', message: 'x' }]

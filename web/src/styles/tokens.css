@@ -48,6 +48,9 @@
 :root.dark {
     color-scheme: dark;
 
+    /* The stage behind the floating panels (design/redesign.md → Stage layout). */
+    --bg-stage:          #0B0907;
+
     /* Surfaces
      * Same ordering as light mode, not an inversion of the tones: the sidebar
      * sits *below* the page (a recessed rail), cards sit above it, and the
@@ -184,6 +187,9 @@
 :root,
 :root.light {
     color-scheme: light;
+
+    /* The stage behind the floating panels: a deeper paper. */
+    --bg-stage:          #EDE5D0;
 
     /* Surfaces */
     --bg-page:           #FAF6EC;

@@ -82,6 +82,22 @@
     --radius-2xl: 20px;
     --radius-3xl: 24px;
     --radius-4xl: 28px;
+    /* Stage shape (design/redesign.md → Stage shape and depth): corners
+     * shrink as things nest. Panel 16, menu 14, surface 12, control 10. */
+    --radius-panel: 16px;
+    --radius-menu: 14px;
+    --radius-surface: 12px;
+    --radius-control: 10px;
+
+    /* Stage layout (design/redesign.md → Stage layout). */
+    --spacing-stage-gap: 0.5rem;     /* 8px between panels and around the edge */
+    --spacing-sidebar: 16.75rem;     /* 268px */
+    --spacing-sidebar-min: 13.75rem; /* 220px */
+    --spacing-sidebar-max: 22.5rem;  /* 360px */
+    --spacing-chat-min: 32.5rem;     /* 520px */
+    --spacing-chat-text: 47.5rem;    /* 760px text column */
+    --spacing-canvas: 29.375rem;     /* 470px */
+    --spacing-canvas-min: 22.5rem;   /* 360px; the most is 60% of the window */
 
     /* App header — 36 px shared bar. The 70 px inset clears the
      * macOS traffic-light overlay (x=12 origin + ~58 button group). */
@@ -149,6 +165,15 @@
      * uses it, so there is no desktop value. */
     --text-large-title: var(--oa-phone-title);
     --text-large-title--line-height: calc(41 / 34);
+    /* Stage type (design/redesign.md → Stage type), at the Default text
+     * size: Headline 30, Title 15, Reading 14.5. Written against Default
+     * (13/12) so Compact and Large move them by the same step as the rest. */
+    --text-headline: calc(1.875rem * var(--oa-text-scale) * 12 / 13);
+    --text-headline--line-height: 1.15;
+    --text-title: calc(0.9375rem * var(--oa-text-scale) * 12 / 13);
+    --text-title--line-height: calc(20 / 15);
+    --text-reading: calc(0.90625rem * var(--oa-text-scale) * 12 / 13);
+    --text-reading--line-height: 1.65;
 }
 
 /* Text size (stores/useDisplayPrefsStore.ts, set before paint by

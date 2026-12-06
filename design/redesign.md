@@ -45,7 +45,7 @@ is "look at this" (Needs you, Plan, warnings), Error is failed.
 | Panel | #15110D | #FFFBF1 | `--bg-page` / `--bg-card` |
 | Raised | #1C1813 | #FAF6EC | `--bg-card` / `--bg-input` |
 | Wash | #2A2219 | #F0E9D4 | `--bg-key` |
-| Selected | #2F261C | #F0E9D4 | `--color-fill-highlight` |
+| Selected | #372D22 | #EFE7D3 | `--color-fill-highlight` |
 | Line | #2C231A | #E7DCBF | `--color-border-subtle` |
 | Line strong | #3A2F23 | #D9CFA9 | `--color-border` |
 | Ink | #F5EBD8 | #1A1714 | `--color-text` |

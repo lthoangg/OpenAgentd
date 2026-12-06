@@ -82,6 +82,10 @@ OpenAgentd carries context across sessions via rolling-window summarization.
   a Plan/Code mode note, a plan approval, a goal reminder, or another
   agent's message; with nothing new from you since the last summary, it keeps
   the request that summary recorded `[v3.31.1]`.
+  A summary being written cannot be stopped: Stop or "Stop and send" while
+  "Summarizing earlier messages…" shows lets it finish and save, then the
+  turn stops and the message you sent runs on the compacted context. Before,
+  the stop dropped the summary after 10 seconds `[v3.68.0]`.
 - **`AGENTS.md` at repo root and subfolders** `[v1.9.0]` — written by `/init`;
   standard repo- and folder-scoped agent context files.
 - **Global `AGENTS.md`** `[v2.10.0]` — a developer-wide instructions file at

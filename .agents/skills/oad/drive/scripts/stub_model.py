@@ -50,6 +50,11 @@ message:
   ``Retry-After`` for a request sent with the API key ``drive-limited``, the
   usual answer for any other key, so a provider with several keys moves on
   to the next one and cools the first
+- a summary request (compaction: the last user message asks to summarise or
+  update the handoff note): ``Stub summary (<protocol>): the session so far.``
+  When an earlier message in the request holds ``drive:slow-summary
+  <seconds>``, the answer starts that many seconds late, so a journey can act
+  while "Summarizing earlier messages…" shows
 - any other user message: ``Stub reply (<protocol>): <the message>``, streamed
   word by word; the first 200 characters of the message, or as many as
   ``--reply-chars`` says (a benchmark streams a long answer)
@@ -90,6 +95,10 @@ JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team", "mcp")
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
+# The opening words of the backend's summary requests (`summary_request`,
+# `summary_merge` in builtin_prompts.json).
+SUMMARY_REQUEST = ("Summarise the conversation above", "Update the earlier handoff note")
+SLOW_SUMMARY = re.compile(r"drive:slow-summary\s+(\d+(?:\.\d+)?)")
 TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
 # The header a delegated copy's task starts with. A fork's task follows the
 # sender's last prompt in one user message; the stub answers the task only,
@@ -162,6 +171,8 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
     if after_tool:
         image = MARKDOWN_IMAGE.search(last_tool_result(protocol, body))
         return "text", f"Stub ({protocol}): the tool finished." + (f"\n\n{image.group(0)}" if image else "")
+    if user.lstrip().startswith(SUMMARY_REQUEST):
+        return "text", f"Stub summary ({protocol}): the session so far."
     headers = list(COPY_HEADER.finditer(user))
     if headers:
         user = user[headers[-1].end() :]
@@ -334,6 +345,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
+        slow = SLOW_SUMMARY.search(json.dumps(body))
+        if slow and value.startswith("Stub summary ("):
+            time.sleep(float(slow.group(1)))
         try:
             for name, event in events_for(kind, value):
                 prefix = f"event: {name}\n" if name else ""

@@ -253,6 +253,52 @@ fn cached_custom_threshold(path: &Path) -> Option<i64> {
 /// when it covered none); see [`crate::hooks::title::build_summary_retitle`].
 pub type OnSummary = Arc<dyn Fn(&str, &str, Option<&str>) + Send + Sync>;
 
+/// Counts the summaries a session is writing. A summary is not stoppable: a
+/// Stop that lands while one runs takes effect once it is saved, so the
+/// force-stop grace period and Stop's settle wait start only after
+/// [`Self::wait_idle`] (see `AgentSession::force_stop_due`).
+#[derive(Default)]
+pub struct CompactionGuard {
+    active: std::sync::atomic::AtomicUsize,
+    idle: tokio::sync::Notify,
+}
+
+impl CompactionGuard {
+    /// Mark a summary as running until the returned pass drops.
+    pub fn enter(self: &Arc<Self>) -> CompactionPass {
+        self.active.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        CompactionPass(self.clone())
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active.load(std::sync::atomic::Ordering::SeqCst) > 0
+    }
+
+    /// Resolves once no summary is running.
+    pub async fn wait_idle(&self) {
+        loop {
+            let notified = self.idle.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if !self.is_active() {
+                return;
+            }
+            notified.await;
+        }
+    }
+}
+
+/// A running summary; see [`CompactionGuard::enter`].
+pub struct CompactionPass(Arc<CompactionGuard>);
+
+impl Drop for CompactionPass {
+    fn drop(&mut self) {
+        if self.0.active.fetch_sub(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+            self.0.idle.notify_waiters();
+        }
+    }
+}
+
 pub struct SummarizationHook {
     provider: Arc<dyn LlmProvider>,
     model_id: Option<String>,
@@ -273,6 +319,8 @@ pub struct SummarizationHook {
     on_summary: Option<OnSummary>,
     /// A delegated session keeps its task brief verbatim.
     keep_brief: bool,
+    /// The session's guard, held while a summary runs.
+    guard: Option<Arc<CompactionGuard>>,
 }
 
 /// `build_summarization_hook`.
@@ -303,6 +351,7 @@ pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, mode
         plan_dir: None,
         on_summary: None,
         keep_brief: false,
+        guard: None,
     })
 }
 
@@ -495,6 +544,12 @@ impl SummarizationHook {
         self
     }
 
+    /// Hold `guard` while a summary runs, so a Stop lets it finish.
+    pub fn with_guard(mut self, guard: Arc<CompactionGuard>) -> Self {
+        self.guard = Some(guard);
+        self
+    }
+
     fn at_user_turn_boundary(state: &AgentState) -> bool {
         let visible = state.messages_for_llm();
         let Some(last) = visible.last() else {
@@ -645,6 +700,7 @@ impl SummarizationHook {
     }
 
     async fn summarise(&self, ctx: &RunContext, state: &mut AgentState, system_prompt: &str) -> bool {
+        let _pass = self.guard.as_ref().map(|g| g.enter());
         tracing::info!("summarization_started session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
         let mut attrs = span_identity(ctx);
         attrs.push(("summarization.prompt_tokens", json!(state.usage.last_prompt_tokens)));

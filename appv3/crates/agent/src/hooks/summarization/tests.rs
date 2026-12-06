@@ -54,6 +54,7 @@ fn hook_with(provider: Arc<MockProvider>, keep_last: usize) -> SummarizationHook
         plan_dir: None,
         on_summary: None,
         keep_brief: false,
+        guard: None,
     }
 }
 

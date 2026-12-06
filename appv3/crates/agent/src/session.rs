@@ -161,6 +161,8 @@ pub struct AgentSession {
     idle_compaction_delay: Mutex<Duration>,
     /// How long a stopped turn may wind down before it is force-ended.
     stop_grace: Mutex<Duration>,
+    /// Held while a summary runs; a Stop lets it finish (see [`Self::force_stop_due`]).
+    pub(crate) compaction: Arc<crate::hooks::summarization::CompactionGuard>,
     /// Extra hooks for every turn (tests only).
     test_hooks: Mutex<Vec<HookRef>>,
     /// System prompt and tools of the lead's last model call, which `/btw`
@@ -203,6 +205,11 @@ pub async fn agent_only_since(pool: &DbPool, session_id: &str, after_seq: i64) -
 /// so the session cannot stay busy forever.
 const STOP_GRACE: Duration = Duration::from_secs(10);
 
+/// How long a Stop waits for a running summary before the grace period
+/// starts anyway: a summary that never answers must not keep the session
+/// busy forever.
+pub const COMPACTION_STOP_CAP: Duration = Duration::from_secs(300);
+
 impl AgentSession {
     pub fn new(
         agent: Agent,
@@ -239,6 +246,7 @@ impl AgentSession {
             idle_timer: Mutex::new(None),
             idle_compaction_delay: Mutex::new(IDLE_COMPACTION_DELAY),
             stop_grace: Mutex::new(STOP_GRACE),
+            compaction: Arc::default(),
             test_hooks: Mutex::new(vec![]),
             request_frame: Default::default(),
             goal_turn: Mutex::new(None),
@@ -508,11 +516,30 @@ impl AgentSession {
         }
     }
 
-    /// Resolves [`STOP_GRACE`] after a hard stop.
+    /// Resolves [`STOP_GRACE`] after a hard stop. A summary is not stoppable:
+    /// the grace period starts once it is saved (at most
+    /// [`COMPACTION_STOP_CAP`] later), except at shutdown, which a restart
+    /// does not continue a compaction after anyway.
     async fn force_stop_due(&self) {
         self.hard_cancel.wait().await;
-        let grace = *self.stop_grace.lock().unwrap();
-        tokio::time::sleep(grace).await;
+        loop {
+            if !self.stopped_for_shutdown() {
+                self.wait_for_compaction().await;
+            }
+            let grace = *self.stop_grace.lock().unwrap();
+            tokio::time::sleep(grace).await;
+            // A summary that began during the grace period gets its turn too.
+            if self.stopped_for_shutdown() || !self.compaction.is_active() {
+                return;
+            }
+        }
+    }
+
+    /// Wait, up to [`COMPACTION_STOP_CAP`], for a running summary to be saved.
+    pub(crate) async fn wait_for_compaction(&self) {
+        if self.compaction.is_active() && tokio::time::timeout(COMPACTION_STOP_CAP, self.compaction.wait_idle()).await.is_err() {
+            tracing::warn!("compaction_stop_cap_reached session_id={}", self.session_id());
+        }
     }
 
     // ── lifecycle ──

@@ -61,6 +61,14 @@ def test_a_user_message_is_echoed_with_the_protocol_named(protocol: str) -> None
     assert stub.plan(protocol, user_turn(protocol, "hello there")) == ("text", f"Stub reply ({protocol}): hello there")
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+@pytest.mark.parametrize("opening", ["Summarise the conversation above, following", "Update the earlier handoff note in the conversation"])
+def test_a_summary_request_gets_the_stub_summary(protocol: str, opening: str) -> None:
+    body = user_turn(protocol, f"{opening} the instructions below. drive:slow-summary 15")
+    assert stub.plan(protocol, body) == ("text", f"Stub summary ({protocol}): the session so far.")
+    assert stub.SLOW_SUMMARY.search(json.dumps(body)).group(1) == "15"
+
+
 def test_a_reply_echoes_200_characters_unless_the_stub_is_started_with_more(monkeypatch: pytest.MonkeyPatch) -> None:
     long = ("word " * 300).strip()
     assert stub.plan("chat", user_turn("chat", long)) == ("text", f"Stub reply (chat): {long[:200]}")

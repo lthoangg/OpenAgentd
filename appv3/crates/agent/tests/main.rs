@@ -13,6 +13,7 @@ mod bundled_skill_references;
 mod cancel_running_tool;
 mod checkpoint_atomicity;
 mod common;
+mod compaction_stop;
 mod confirm_change;
 mod delegate_pending_work;
 mod delegated_work_note;

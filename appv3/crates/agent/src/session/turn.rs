@@ -450,6 +450,7 @@ impl AgentSession {
         // Members compact too: a long-running worker otherwise grows until the
         // provider rejects its prompt. They keep their brief instead of a plan.
         if let Some(h) = build_summarization_hook(provider_for_hooks.clone(), agent_mode, effective_model.as_deref(), provider_for_hooks.support_interrupt()) {
+            let h = h.with_guard(self.compaction.clone());
             let h = if is_lead {
                 let mut h = h.with_plan_dir(appv3_tools::denied::session_artifacts_dir(Some(&sid)));
                 if let Some(retitle) = build_summary_retitle(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {

@@ -489,6 +489,9 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
             session.handle_stop().await;
         }
     }
+    // A summary is not stoppable: the turn ends once it is saved, so the
+    // settle wait starts only then.
+    session.wait_for_compaction().await;
     if !session.wait_for_stop(STOP_SETTLE_TIMEOUT).await {
         tracing::warn!("agent_interrupt_settle_timeout session_id={:?}", effective);
     }

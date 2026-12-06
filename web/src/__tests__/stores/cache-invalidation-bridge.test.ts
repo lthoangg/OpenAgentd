@@ -513,6 +513,31 @@ describe('prependSession', () => {
 // trips to flip one boolean, on every turn.
 
 describe('patchSessionRunning', () => {
+  // The open chat's own stream ends its run locally; only the server knows
+  // whether the session still waits on work it started.
+  it("keeps the server's waiting when the chat's own stream ends the run", () => {
+    const client = new QueryClient()
+    seedInfinite(client, [[{ ...makeSession('s1', 'A'), running: false, activity: 'waiting' as const }]])
+
+    patchSessionRunning(client, 's1', false)
+    expect(readInfinite(client)!.pages[0].data[0].activity).toBe('waiting')
+    // A new turn reads working, and a question needs input.
+    patchSessionRunning(client, 's1', true)
+    expect(readInfinite(client)!.pages[0].data[0].activity).toBe('working')
+    patchSessionRunning(client, 's1', true, true)
+    expect(readInfinite(client)!.pages[0].data[0].activity).toBe('needs_input')
+    // The server's word wins.
+    patchSessionRunning(client, 's1', false, false, 'idle')
+    expect(readInfinite(client)!.pages[0].data[0].activity).toBe('idle')
+  })
+
+  it('adds no activity to a row from an older server', () => {
+    const client = new QueryClient()
+    seedInfinite(client, [[makeSession('s1', 'A')]])
+    patchSessionRunning(client, 's1', true)
+    expect('activity' in readInfinite(client)!.pages[0].data[0]).toBe(false)
+  })
+
   it('patches the flag across pages and reports the session as found', () => {
     const client = new QueryClient()
     seedInfinite(client, [

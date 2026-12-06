@@ -18,6 +18,10 @@ pub struct SessionOverlay {
     /// The session's own turn ended, but work it started will run it again
     /// (subagents still running, or a reply another workspace owes it).
     pub background_work: bool,
+    /// What the session is doing as every list shows it (`working`,
+    /// `needs_input`, `waiting`, `idle`; see the agent's
+    /// `session_activity`). v3 addition, omitted when unknown.
+    pub activity: Option<&'static str>,
     pub pending_interaction_mode: Option<String>,
     pub estimated_cost_usd: Option<f64>,
     pub completion_tokens: Option<i64>,
@@ -76,6 +80,7 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     if o.background_work {
         m.insert("background_work".into(), Value::Bool(true));
     }
+    put(&mut m, "activity", o.activity.map(|a| Value::String(a.into())));
     // v3 addition, omitted without a live goal.
     put(&mut m, "goal_status", o.goal_status.clone().map(Value::String));
     if let Some((used, max)) = o.goal_turns {

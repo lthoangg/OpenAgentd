@@ -16,6 +16,7 @@ fn row(id: &str, title: Option<&str>, running: bool, needs_input: bool) -> Sessi
         running,
         needs_input,
         background_work: false,
+        sent_activity: None,
         parent_session_id: None,
         goal_status: None,
         goal_turns_used: None,
@@ -302,6 +303,39 @@ fn a_lead_waiting_on_its_subagents_is_still_working() {
     assert!(newly_finished(&sessions, &sessions, &memo.statuses, &memo.goals).is_empty());
 }
 
+/// The server's `activity` decides; the flags only stand in for an older backend.
+#[test]
+fn the_servers_activity_decides_what_the_notch_lists() {
+    let page: SessionPage = serde_json::from_str(
+        r#"{"data": [
+            {"id": "build", "running": false, "activity": "waiting"},
+            {"id": "compact", "running": true, "activity": "idle"},
+            {"id": "ask", "running": true, "needs_input": true, "activity": "needs_input"},
+            {"id": "old", "running": true}
+        ]}"#,
+    )
+    .unwrap();
+    let activities: Vec<&str> = page.data.iter().map(SessionRow::activity).collect();
+    assert_eq!(activities, ["waiting", "idle", "needs_input", "working"]);
+    let sessions = active_sessions(page.data, &HashMap::new(), None);
+    let listed: Vec<(&str, SessionState)> = sessions.iter().map(|s| (s.id.as_str(), s.state)).collect();
+    // The final answer is in, but its build still runs: Running. An idle
+    // compaction alone is not work to watch.
+    assert_eq!(listed, [("ask", SessionState::NeedsInput), ("build", SessionState::Running), ("old", SessionState::Running)]);
+}
+
+/// A session compacting while it waits on its build stays listed: the
+/// server's `waiting` already leaves the compaction out.
+#[test]
+fn a_session_compacting_while_it_waits_stays_listed() {
+    let mut memo = FeedMemo::default();
+    memo.note(&event("session_turn_started", serde_json::json!({"session_id": "build", "idle_compaction": true, "activity": "waiting"})));
+    let mut next = vec![session("build", SessionState::Running), session("old", SessionState::Running)];
+    memo.note(&event("session_turn_started", serde_json::json!({"session_id": "old", "idle_compaction": true})));
+    memo.hide_compacting(&mut next, &HashSet::from([id_key("build")]));
+    assert_eq!(next.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["build"], "an older backend's compacting row is still hidden");
+}
+
 #[test]
 fn an_older_backend_without_background_work_still_parses() {
     let page: SessionPage = serde_json::from_str(r#"{"data": [{"id": "a", "running": true}]}"#).unwrap();
@@ -433,7 +467,7 @@ fn an_idle_compaction_seen_late_is_still_not_news() {
     let previous = [session("a", SessionState::Running)];
     memo.note(&event("session_turn_started", serde_json::json!({"session_id": "a", "idle_compaction": true})));
     let mut next = previous.to_vec();
-    memo.hide_compacting(&mut next);
+    memo.hide_compacting(&mut next, &HashSet::new());
     assert!(next.is_empty());
     assert!(newly_finished(&previous, &next, &memo.statuses, &memo.goals).is_empty());
 
@@ -642,14 +676,14 @@ fn an_idle_compaction_stays_out_of_the_list_and_is_not_news() {
     let start = serde_json::json!({"session_id": "a", "idle_compaction": true});
     assert!(memo.note(&event("session_turn_started", start)));
     let mut next = vec![session("a", SessionState::Running), session("b", SessionState::Running)];
-    memo.hide_compacting(&mut next);
+    memo.hide_compacting(&mut next, &HashSet::new());
     assert_eq!(next.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["b"]);
 
     let end = serde_json::json!({"session_id": "a", "status": "completed", "idle_compaction": true});
     assert!(memo.note(&event("session_turn_completed", end)));
     assert_eq!(memo.statuses.get("a").map(String::as_str), Some(IDLE_COMPACTION_STATUS));
     let mut next = vec![session("a", SessionState::Running)];
-    memo.hide_compacting(&mut next);
+    memo.hide_compacting(&mut next, &HashSet::new());
     assert_eq!(next.len(), 1, "the compaction is over");
 }
 

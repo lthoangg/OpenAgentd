@@ -32,8 +32,17 @@ fn flag(v: &Value, key: &str) -> bool {
     v.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// What a session is doing, in a word.
+/// What a session is doing, in a word: the server's `activity`, or the
+/// flags of an older server. `working` there is a session waiting on work
+/// it started (a background command, a delegate).
 pub fn state(s: &Value) -> &'static str {
+    match text(s, "activity") {
+        "needs_input" => return "needs you",
+        "working" => return "running",
+        "waiting" => return "working",
+        "idle" => return "idle",
+        _ => {}
+    }
     if flag(s, "needs_input") {
         "needs you"
     } else if flag(s, "running") {
@@ -227,6 +236,11 @@ mod tests {
         assert_eq!(state(&json!({"running": true})), "running");
         assert_eq!(state(&json!({"background_work": true})), "working");
         assert_eq!(state(&json!({})), "idle");
+        // The server's activity decides: the final answer is in, a build runs.
+        assert_eq!(state(&json!({"running": false, "activity": "waiting"})), "working");
+        // An idle compaction runs a turn, but nothing is at work.
+        assert_eq!(state(&json!({"running": true, "activity": "idle"})), "idle");
+        assert_eq!(state(&json!({"running": true, "needs_input": true, "activity": "needs_input"})), "needs you");
     }
 
     #[test]

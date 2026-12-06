@@ -503,7 +503,9 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
         }
         store().push_event(sid, &Envelope::from_parts("done", json!({})), true);
         store().mark_done(sid);
-        broadcaster::publish("session_turn_completed", json!({"session_id": sid, "status": "stopped"}));
+        crate::session_activity::set_housekeeping(sid, false);
+        let payload = crate::session_activity::with_activity(&session.pool, sid, json!({"session_id": sid, "status": "stopped"})).await;
+        broadcaster::publish("session_turn_completed", payload);
     }
     tracing::info!("agent_interrupt session_id={:?} cancelled={:?}", session_id, names);
     names

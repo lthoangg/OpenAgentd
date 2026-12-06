@@ -3,7 +3,7 @@ import type {
   CodingWorkspaceTreeWorktree,
   SessionResponse,
 } from '@/api/types'
-import { sessionWorking, startedByAgent } from '@/lib/active-sessions'
+import { sessionActivity, sessionWorking, startedByAgent } from '@/lib/active-sessions'
 
 export function toggleExpandedPath(current: Set<string>, path: string): Set<string> {
   const next = new Set(current)
@@ -265,8 +265,8 @@ export function groupSessionsByStatus(
 ): SessionGroup[] {
   const recent = recentRows.filter((session) => !session.pinned_at)
   const active = activeRows.filter((session) => !session.pinned_at)
-  const needsYou = active.filter((session) => session.needs_input === true)
-  const working = active.filter((session) => session.needs_input !== true && sessionWorking(session) && !startedByAgent(session))
+  const needsYou = active.filter((session) => sessionActivity(session) === 'needs_input')
+  const working = active.filter((session) => sessionWorking(session) && !startedByAgent(session))
   const activeIds = new Set([...needsYou, ...working].map((session) => session.id))
   const groups: SessionGroup[] = [
     { id: 'needs_input', label: 'Needs you', sessions: needsYou },

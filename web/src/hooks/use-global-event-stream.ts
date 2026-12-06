@@ -8,8 +8,9 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { sendDesktopNotification } from '@/lib/desktop-notifications'
 import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
-import { bumpSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
-import type { SessionGoalResponse } from '@/api/types'
+import { bumpSessionActivity, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
+import { SESSION_ACTIVITIES } from '@/api/types'
+import type { SessionActivity, SessionGoalResponse } from '@/api/types'
 import { isSessionGoal } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
@@ -149,13 +150,14 @@ function markSessionRunning(
   sessionId: string,
   running: boolean,
   needsInput: boolean = false,
+  activity?: SessionActivity,
 ): void {
   // Whatever waits for this session (its lead, or a session in another
   // workspace that asked it for a reply) reads its list again. Only a
   // "Waiting for" line on screen holds such a query, so this is one small
   // request at most.
   queryClient.invalidateQueries({ queryKey: queryKeys.session.waitingAll() })
-  const patched = patchSessionRunning(queryClient, sessionId, running, needsInput)
+  const patched = patchSessionRunning(queryClient, sessionId, running, needsInput, activity)
   // Bump even when no list holds the row: it may be cached only as the open
   // chat's detail, which bumping reads to lift the row into the lists.
   const bumped = bumpSessionActivity(queryClient, sessionId)
@@ -164,6 +166,12 @@ function markSessionRunning(
     return
   }
   queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
+}
+
+/** The server's ``activity`` on an event; ``undefined`` from an older server. */
+function activityOf(event: Record<string, unknown>): SessionActivity | undefined {
+  const sent = event.activity
+  return typeof sent === 'string' && (SESSION_ACTIVITIES as readonly string[]).includes(sent) ? (sent as SessionActivity) : undefined
 }
 
 export async function handleGlobalEvent(
@@ -220,7 +228,8 @@ async function handleEvent(
       queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
       return false
     }
-    markSessionRunning(queryClient, sessionId, true)
+    // An idle compaction says the session keeps its activity (`idle` or `waiting`).
+    markSessionRunning(queryClient, sessionId, true, false, activityOf(event))
     // A delegated session's turn starting (a follow-up from its sender, or
     // the user chatting in it) changes what the sender's team roster
     // reports; the row reads it from there while that sender is open.
@@ -259,7 +268,10 @@ async function handleEvent(
     // No scheduler invalidation here: this fires on *every* interactive turn,
     // and a turn that actually touched the scheduler already enqueues a
     // `scheduler` invalidation from the tool_end reducer.
-    markSessionRunning(queryClient, sessionId, false)
+    // `waiting`: the answer is in, but work the session started (a command
+    // it waits for, a delegate) will run it again. It stays running.
+    const activity = activityOf(event)
+    markSessionRunning(queryClient, sessionId, false, false, activity)
     const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
     if (parentSessionId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
@@ -272,7 +284,8 @@ async function handleEvent(
     // already read, and a quiet turn only agents worked in (another
     // workspace's request) is theirs to read; none has anything new for the user.
     const shown = before.sessionId === sessionId && document.visibilityState === 'visible'
-    if (!parentSessionId && event.status !== 'stopped' && event.idle_compaction !== true && event.quiet !== true && !shown) {
+    // Done comes with the turn that ends the work, not one that leaves it waiting.
+    if (!parentSessionId && event.status !== 'stopped' && event.idle_compaction !== true && event.quiet !== true && activity !== 'waiting' && !shown) {
       useUnreadStore.getState().markUnread(sessionId, { failed: event.status === 'error' })
     }
     if (before.sessionId !== sessionId) return true
@@ -330,6 +343,8 @@ async function handleEvent(
     // row's "working" state (a session waits for some commands).
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     if (!sessionId) return false
+    const activity = activityOf(event)
+    if (activity) patchSessionActivity(queryClient, sessionId, activity)
     queryClient.invalidateQueries({ queryKey: queryKeys.session.waiting(sessionId) })
     queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
     // An idle session keeps the report of a command it did not wait for as
@@ -449,7 +464,7 @@ async function handleEvent(
     // only reaches clients attached to that session's stream; this is what tells
     // someone working elsewhere that a session is stopped and waiting on them.
     if (kind === 'input_needed' && sessionId) {
-      markSessionRunning(queryClient, sessionId, true, true)
+      markSessionRunning(queryClient, sessionId, true, true, 'needs_input')
       // Phones: a light tap says an agent stopped for you (no-op elsewhere).
       if (!replayed) haptic('tick')
       // The card for the session on screen arrives on its own feed. If that

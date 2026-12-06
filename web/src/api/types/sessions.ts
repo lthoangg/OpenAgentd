@@ -68,6 +68,16 @@ export interface ToolCall {
 
 export type SessionInteractionMode = 'code' | 'plan'
 
+/**
+ * What a session is doing, as every list shows it (v3). The server derives
+ * it once (``appv3/crates/agent/src/session_activity.rs``); the values are
+ * ``activity`` in ``appv3/crates/agent/data/session_states.json``.
+ * ``waiting``: its own turn ended, but work it started (a background command
+ * it waits for, a delegate, another workspace's reply) will run it again.
+ */
+export const SESSION_ACTIVITIES = ['working', 'needs_input', 'waiting', 'idle'] as const
+export type SessionActivity = (typeof SESSION_ACTIVITIES)[number]
+
 export interface SessionResponse {
   id: string
   parent_session_id?: string | null
@@ -94,6 +104,11 @@ export interface SessionResponse {
   /** The stored credential (key or account) the session is pinned to; absent on Auto (v3). */
   credential_id?: string | null
   running?: boolean
+  /**
+   * What the session is doing (v3; see ``SessionActivity``). Read it through
+   * ``sessionActivity``, which falls back to the flags on older servers.
+   */
+  activity?: SessionActivity
   subagents?: SessionResponse[]
   /**
    * Full-session usage totals — every user-visible message, compaction

@@ -9,6 +9,7 @@ use super::workspaces::register_session_workspace;
 use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
+use appv3_agent::session_activity::{self, Facts, SessionActivity, TurnRunning};
 use appv3_agent::{manager, store};
 use appv3_core::settings;
 use appv3_db::api::{session_response, MessagesView, SessionOverlay};
@@ -58,7 +59,10 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     // sidebar's "Show N more"). Only a paged list with more to show has it.
     let mut remaining: Option<i64> = None;
     let (sessions, next_cursor, has_more) = if q.opt("active").as_deref() == Some("true") {
-        let ids: Vec<String> = running.iter().chain(awaiting.iter()).chain(pending.iter()).cloned().collect();
+        // A session only compacting while idle is not active (its activity
+        // stays `idle`); one compacting while it waits is, through `pending`.
+        let working = running.iter().filter(|id| !session_activity::is_housekeeping(id));
+        let ids: Vec<String> = working.chain(awaiting.iter()).chain(pending.iter()).cloned().collect();
         let mut rows = db::get_sessions_by_ids(&st.pool, &ids).await?;
         rows.retain(|s| s.parent_session_id.is_none() && (workspaces.is_empty() || workspaces.contains(&s.workspace)));
         rows.sort_by(|a, b| (&b.created_at, &b.id).cmp(&(&a.created_at, &a.id)));
@@ -82,10 +86,29 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     let linked = db::list_linked_sessions(&st.pool, &ids).await?;
     let senders = sent_from_by_id(&st.pool, sessions.iter().chain(linked.iter().map(|(_, s)| s))).await?;
     let goals = db::live_goal_summaries(&st.pool, &ids).await?;
+    // Which turn each session runs: a housekeeping one (idle compaction)
+    // does not make it `working`.
+    let turn_of = |s: &db::ChatSession| {
+        if !running.contains(&db::codec::api_uuid(&s.id)) {
+            TurnRunning::None
+        } else if session_activity::is_housekeeping(&s.id) {
+            TurnRunning::Housekeeping
+        } else {
+            TurnRunning::Conversation
+        }
+    };
+    let question_open = |s: &db::ChatSession| awaiting.contains(&s.id) || awaiting.contains(&db::codec::api_uuid(&s.id));
+    let activity = |s: &db::ChatSession| {
+        // A child session still at work runs its lead again with its report.
+        let child_working = children.iter().any(|c| c.parent_session_id.as_deref() == Some(s.id.as_str()) && turn_of(c) == TurnRunning::Conversation && !question_open(c));
+        let owed_work = pending.contains(&db::codec::api_uuid(&s.id)) || child_working;
+        SessionActivity::derive(Facts { turn: turn_of(s), question_open: question_open(s), owed_work })
+    };
     let overlay = |s: &db::ChatSession| SessionOverlay {
         running: running.contains(&db::codec::api_uuid(&s.id)),
-        needs_input: awaiting.contains(&s.id) || awaiting.contains(&db::codec::api_uuid(&s.id)),
+        needs_input: question_open(s),
         background_work: pending.contains(&db::codec::api_uuid(&s.id)),
+        activity: Some(activity(s).as_str()),
         goal_status: goals.get(&s.id).map(|g| g.status.clone()),
         goal_turns: goals.get(&s.id).map(|g| (g.turns_used, g.max_turns)),
         sent_from: s.sent_from_session_id.as_ref().and_then(|o| senders.get(o).cloned()),
@@ -196,7 +219,11 @@ pub(super) async fn session_detail(State(st): State<AppState>, AxPath(raw): AxPa
     let goal = db::live_session_goal(&st.pool, &sid).await?;
     let (goal_status, goal_turns) = (goal.as_ref().map(|g| g.status.clone()), goal.as_ref().map(|g| (g.turns_used, g.max_turns)));
     let sent_from = sent_from_by_id(&st.pool, std::iter::once(&root)).await?.into_values().next();
-    let m = session_json(&root, &SessionOverlay { running: store().is_running(&sid), pending_interaction_mode: pending, goal_status, goal_turns, sent_from, ..Default::default() });
+    let activity = Some(session_activity::current(&st.pool, &sid).await.as_str());
+    let m = session_json(
+        &root,
+        &SessionOverlay { running: store().is_running(&sid), activity, pending_interaction_mode: pending, goal_status, goal_turns, sent_from, ..Default::default() },
+    );
     Ok(json_status(StatusCode::OK, &WithMessages { session: m, messages: MessagesView(&lead) }))
 }
 

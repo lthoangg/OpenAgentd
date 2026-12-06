@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Collapsible } from '@/components/ui/collapsible'
 import { sessionPrefetchProps } from '@/lib/session-prefetch-row'
 import { SessionStatusMark, sessionStateWord, sessionStatus } from './SessionStatusMark'
+import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { LIST_ROW_GEOMETRY, ROW_ACTION, listRowSurface, listRowText, rowActionsReveal } from '@/components/ui/list-row'
 import { SwipeRow, type SwipeAction } from '@/components/phone/SwipeRow'
 import { cn } from '@/lib/utils'
@@ -302,8 +303,8 @@ function SessionRowView({
   const isLinkedCurrent = Boolean(currentSessionId) && linked.some((s) => s.id === currentSessionId)
   const [linkedOverride, setLinkedOverride] = useState<boolean | null>(null)
   const isLinkedExpanded = isLinkedCurrent || (linkedOverride ?? false)
-  const linkedWaiting = linked.some((s) => s.needs_input === true)
-  const linkedWorking = linked.some((s) => s.needs_input !== true && sessionStatus(s, false) === 'running')
+  const linkedWaiting = linked.some((s) => sessionActivity(s) === 'needs_input')
+  const linkedWorking = linked.some(sessionWorking)
   const linkedToggleLabel = `${isLinkedExpanded ? 'Collapse' : 'Expand'} ${linked.length} ${linked.length === 1 ? 'session' : 'sessions'} in other workspaces`
   const sentFrom = session.sent_from ?? null
   const sentFromName = sentFrom ? workspaceLabel(sentFrom.workspace) : null

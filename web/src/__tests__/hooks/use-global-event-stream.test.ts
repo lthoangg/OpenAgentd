@@ -30,6 +30,8 @@ import { isFreshAutoTitle } from '@/lib/auto-title'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
+import { sessionStatus } from '@/components/Sidebar/SessionStatusMark'
+import type { SessionResponse } from '@/api/types'
 
 const INITIAL = {
   sessionId: null as string | null,
@@ -865,6 +867,57 @@ describe('handleGlobalEvent', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
     await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'current', status: 'completed' }, 1, () => 1)
     expect(useUnreadStore.getState().ids).toEqual(['current'])
+  })
+
+  // The user's case: the final answer is in, a waited build still runs.
+  it('keeps a session that ends its turn waiting on its work running, and marks it Done only after the turn that ends that work', async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const key = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const row = { id: 'build', title: 'Build', agent_name: 'code', created_at: null, updated_at: null, workspace: '/repo' }
+    client.setQueryData(key, { pages: [{ data: [row], next_cursor: null, has_more: false }], pageParams: [null] })
+    const cached = () => (client.getQueryData(key) as { pages: { data: SessionResponse[] }[] }).pages[0].data[0]
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'build', activity: 'working' }, 1, () => 1)
+    await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'build', status: 'completed', activity: 'waiting' }, 1, () => 1)
+    expect(sessionStatus(cached(), false)).toBe('running')
+    expect(useUnreadStore.getState().ids).toEqual([])
+
+    // An idle compaction meanwhile changes nothing.
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'build', idle_compaction: true, activity: 'waiting' }, 1, () => 1)
+    await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'build', status: 'completed', idle_compaction: true, activity: 'waiting' }, 1, () => 1)
+    expect(sessionStatus(cached(), false)).toBe('running')
+    expect(useUnreadStore.getState().ids).toEqual([])
+
+    // The build's report runs the agent again; that turn ends the work.
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'build', activity: 'working' }, 1, () => 1)
+    await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'build', status: 'completed', activity: 'idle' }, 1, () => 1)
+    expect(useUnreadStore.getState().ids).toEqual(['build'])
+    expect(sessionStatus(cached(), true)).toBe('unread')
+  })
+
+  it('keeps an idle session idle through an idle compaction', async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const key = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const row = { id: 'quiet', title: 'Quiet', agent_name: 'code', created_at: null, updated_at: null, workspace: '/repo', activity: 'idle' as const }
+    client.setQueryData(key, { pages: [{ data: [row], next_cursor: null, has_more: false }], pageParams: [null] })
+    const cached = () => (client.getQueryData(key) as { pages: { data: SessionResponse[] }[] }).pages[0].data[0]
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'quiet', idle_compaction: true, activity: 'idle' }, 1, () => 1)
+    expect(cached().running).toBe(true)
+    expect(sessionStatus(cached(), false)).toBe('idle')
+  })
+
+  it("moves a row with a background command's start and end", async () => {
+    const client = new QueryClient()
+    const key = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const row = { id: 'cmd', title: 'Cmd', agent_name: 'code', created_at: null, updated_at: null, workspace: '/repo', activity: 'idle' as const }
+    client.setQueryData(key, { pages: [{ data: [row], next_cursor: null, has_more: false }], pageParams: [null] })
+    const cached = () => (client.getQueryData(key) as { pages: { data: SessionResponse[] }[] }).pages[0].data[0]
+
+    await handleGlobalEvent(client, 'command_status', { session_id: 'cmd', running: 1, waited: 1, ended: false, activity: 'waiting' }, 1, () => 1)
+    expect(sessionStatus(cached(), false)).toBe('running')
   })
 
   it('does not mark stopped turns or subagent turns unread', async () => {

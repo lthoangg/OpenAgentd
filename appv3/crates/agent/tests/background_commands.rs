@@ -126,6 +126,42 @@ async fn a_waited_command_brings_the_lead_back_with_its_result() {
     assert_eq!((exit["number"].as_u64(), exit["exit_code"].as_i64(), exit["succeeded"].as_bool(), exit["end"].as_str()), (Some(1), Some(0), Some(true), Some("exited")), "{exit}");
 }
 
+/// The user's case: the final answer is in, but the build the lead waits
+/// for still runs. Every client is told the session is `waiting` (it keeps
+/// its spinner and no Done is drawn); the turn its report starts ends `idle`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_waiting_for_its_command_reads_as_waiting_until_the_report_turn_ends() {
+    use appv3_agent::session_activity::{current, SessionActivity};
+    let tmp = tempfile::tempdir().unwrap();
+    let release = tmp.path().join("release");
+    let l = lead(tmp.path(), vec![]).await;
+    let mut global = appv3_agent::broadcaster::broadcaster().attach();
+    l.script(l.background("c1", &release, "built", true));
+    l.script(MockProvider::text("The build is running."));
+    l.script(MockProvider::text("It passed."));
+    l.send("run the build").await;
+    l.turn_ends().await;
+    assert_eq!(current(&l.pool, &l.sid).await, SessionActivity::Waiting);
+
+    std::fs::write(&release, "").unwrap();
+    wait_until("the lead to read the command's result", || l.read("[Background command 1 succeeded after")).await;
+    l.turn_ends().await;
+    wait_until_async("the session to be idle", || async { current(&l.pool, &l.sid).await == SessionActivity::Idle }).await;
+
+    let mut seen = vec![];
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(300), global.next()).await {
+        let data: serde_json::Value = serde_json::from_str(&e.data).unwrap_or_default();
+        if data["session_id"] == json!(l.sid) && matches!(e.event.as_str(), "session_turn_started" | "session_turn_completed") {
+            seen.push(format!("{}:{}", e.event, data["activity"].as_str().unwrap_or("")));
+        }
+    }
+    assert_eq!(
+        seen,
+        ["session_turn_started:working", "session_turn_completed:waiting", "session_turn_started:working", "session_turn_completed:idle"],
+        "the first turn ends waiting on its build; the report's turn ends it"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stored_credential_in_a_commands_output_is_masked_in_its_report() {
     use appv3_core::agent_secrets::{self, Change};

@@ -102,6 +102,9 @@ impl AgentSession {
         *self.last_error_info.lock().unwrap() = None;
         self.emit_status(None);
         if !sid.is_empty() {
+            // An idle compaction is housekeeping: the session keeps the
+            // activity it had (see `session_activity`).
+            crate::session_activity::set_housekeeping(&sid, opts.origin.is_idle_compaction());
             let mut p = json!({"session_id": sid, "started_at": db::codec::py_isoformat(&chrono::Utc::now())});
             if opts.queued_activation_event.is_some() {
                 p["source"] = json!("queued_activation");
@@ -116,6 +119,12 @@ impl AgentSession {
             if !ws.is_empty() {
                 p["workspace"] = json!(ws);
             }
+            let p = if opts.origin.is_idle_compaction() {
+                crate::session_activity::with_activity(&self.pool, &sid, p).await
+            } else {
+                p["activity"] = json!(crate::session_activity::SessionActivity::Working.as_str());
+                p
+            };
             broadcaster::publish("session_turn_started", p);
         }
         if let Some(ev) = &opts.queued_activation_event {
@@ -580,6 +589,7 @@ impl AgentSession {
         let status = if outcome == TurnOutcome::Failed { "error" } else { "completed" };
         store().push_event(session_id, &events::done(Some(json!({"session_id": session_id}))), true);
         store().mark_done(session_id);
+        crate::session_activity::set_housekeeping(session_id, false);
         let floor = self.turn_floor.lock().unwrap().take();
         let quiet = self.parent_session_id.is_none() && self.turn_is_quiet(session_id, floor).await;
         match &self.parent_session_id {
@@ -630,6 +640,9 @@ impl AgentSession {
                 payload["error"] = json!(err);
             }
         }
+        // `waiting`: the answer is in, but work the session started will run
+        // it again; clients keep it running and draw no Done for this turn.
+        let payload = crate::session_activity::with_activity(&self.pool, session_id, payload).await;
         broadcaster::publish("session_turn_completed", payload);
     }
 

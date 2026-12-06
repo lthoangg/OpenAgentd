@@ -7,6 +7,12 @@ const session = (fields: Partial<SessionResponse> = {}): SessionResponse => ({
 })
 
 describe('sessionStatus', () => {
+  it('keeps the spinner while the session waits on work it started, and none for housekeeping', () => {
+    expect(sessionStatus(session({ running: false, activity: 'waiting' }), true)).toBe('running')
+    expect(sessionStatus(session({ running: true, activity: 'idle' }), false)).toBe('idle')
+    expect(sessionStatus(session({ running: true, activity: 'idle' }), true)).toBe('unread')
+  })
+
   it('reads running, not unread, while a subagent still works after the lead turn ended', () => {
     const lead = session({ running: false, subagents: [session({ id: 'c', running: true })] })
     expect(sessionStatus(lead, true)).toBe('running')

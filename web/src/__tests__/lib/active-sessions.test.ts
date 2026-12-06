@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { SessionResponse } from '@/api/types'
-import { needsYouSessions, runningSessions, sessionWorking, sessionsSpending } from '@/lib/active-sessions'
+import { needsYouSessions, runningSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
 
 function session(overrides: Partial<SessionResponse>): SessionResponse {
   return { id: 's', title: null, agent_name: 'lead', created_at: null, updated_at: null, workspace: '/w', ...overrides }
@@ -83,5 +83,42 @@ describe('sessionsSpending', () => {
   it('does not count sessions waiting on the user or a lead', () => {
     const asking = session({ id: 'c', running: true, needs_input: true })
     expect(sessionsSpending(page([session({ running: true, needs_input: true, subagents: [asking] })]))).toBe(false)
+  })
+})
+
+// The server's one state (`activity`) decides; the flags only stand in for it
+// on an older server that does not send it.
+describe('sessionActivity', () => {
+  it("takes the server's activity over the flags", () => {
+    // The final answer is in (not running), but it waits for a build.
+    expect(sessionActivity(session({ running: false, activity: 'waiting' }))).toBe('waiting')
+    // An idle compaction runs a turn, but the session stays idle.
+    expect(sessionActivity(session({ running: true, activity: 'idle' }))).toBe('idle')
+    expect(sessionActivity(session({ running: true, needs_input: true, activity: 'needs_input' }))).toBe('needs_input')
+  })
+
+  it('reads the flags from an older server', () => {
+    expect(sessionActivity(session({ running: true, needs_input: true }))).toBe('needs_input')
+    expect(sessionActivity(session({ running: true }))).toBe('working')
+    expect(sessionActivity(session({ background_work: true }))).toBe('waiting')
+    expect(sessionActivity(session({ subagents: [session({ id: 'c', running: true })] }))).toBe('waiting')
+    expect(sessionActivity(session({}))).toBe('idle')
+  })
+
+  it('counts a waiting session as working and lists it under Running', () => {
+    const waiting = session({ id: 'build', running: false, activity: 'waiting' })
+    const compacting = session({ id: 'compacting', running: true, activity: 'idle' })
+    expect(sessionWorking(waiting)).toBe(true)
+    expect(sessionWorking(compacting)).toBe(false)
+    const data = { pages: [{ data: [waiting, compacting], next_cursor: null, has_more: false }], pageParams: [null] }
+    expect(runningSessions(data).map((s) => s.id)).toEqual(['build'])
+  })
+
+  it('asks before a server restart while a session waits on a command, though it spends nothing', () => {
+    const page = (rows: SessionResponse[]) => ({ pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] })
+    const waiting = session({ running: false, activity: 'waiting' })
+    expect(sessionsSpending(page([waiting]))).toBe(false)
+    expect(sessionsAtWork(page([waiting]))).toBe(true)
+    expect(sessionsAtWork(page([session({ activity: 'idle' })]))).toBe(false)
   })
 })

@@ -491,11 +491,13 @@ async fn refresh(
         .await
         .context("parse active sessions")?;
     learn_questions(client, base, token, &page.data, memo).await;
-    let active: HashSet<String> =
-        page.data.iter().filter(|row| row.running || row.background_work || row.needs_input).map(|row| id_key(&row.id)).collect();
+    let active: HashSet<String> = page.data.iter().filter(|row| row.is_active()).map(|row| id_key(&row.id)).collect();
+    // Rows the server judged already leave housekeeping out: one that
+    // compacts while it waits on its work stays listed as running.
+    let judged: HashSet<String> = page.data.iter().filter(|row| row.judged()).map(|row| id_key(&row.id)).collect();
     memo.prune_compacting(&active);
     let mut next = active_sessions(page.data, &memo.questions, memo.chat_root.as_deref());
-    memo.hide_compacting(&mut next);
+    memo.hide_compacting(&mut next, &judged);
     publish(app, server, next, memo);
     Ok(())
 }

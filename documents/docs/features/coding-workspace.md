@@ -326,6 +326,15 @@ agent against it.
   Failed ✗ here too, as do the notch, the pet and its notification, also when
   this app catches up after a reconnect or sleep. Session search and a
   workspace's info card now show ✗ for a failed session instead of the Done dot.
+  Since `[v3.68.0]` a session keeps its spinner until all the work it started
+  is done: after the agent's final answer, a background command it waits for
+  (or a delegate, or another workspace's reply) keeps it under Running in the
+  sidebar, the Status view, ⌘L, the notch and `agentd sessions`, and the Done
+  dot comes only after the turn that command's report starts. An idle
+  compaction or summary in between changes nothing (it no longer shows a
+  spinner on an idle session either), and Settings asks before a server update
+  while a session waits on a command. The server decides this state once
+  (`activity`: working, needs input, waiting, idle) for every surface.
 - **Sidebar row actions** `[v3.27.0]` — every sidebar row's buttons share one
   borderless 24px style (36px on touch) and appear on hover or keyboard focus
   in place of the row's age and tags, so titles and folder names keep the row

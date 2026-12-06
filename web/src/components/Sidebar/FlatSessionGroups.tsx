@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { MessageCircle } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
+import { sessionActivity } from '@/lib/active-sessions'
 import { useActiveSessionsQuery, useAllSessionsQuery } from '@/queries/useSessionsQuery'
 import { SESSION_PAGE_SIZE, nextPageCount } from '@/lib/session-pages'
 import { useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
@@ -71,7 +72,7 @@ export function FlatSessionGroups({
     const listedIds = new Set([...sessions, ...activeSessions].map((session) => session.id))
     const own = sessions.filter((session) => !nestedUnderSender(session, listedIds))
     if (groupBy === 'status') {
-      const active = activeSessions.filter((session) => session.needs_input === true || !nestedUnderSender(session, listedIds))
+      const active = activeSessions.filter((session) => sessionActivity(session) === 'needs_input' || !nestedUnderSender(session, listedIds))
       return groupSessionsByStatus(own, active)
     }
     if (groupBy === 'date') return groupSessionsByDate(own)

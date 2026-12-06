@@ -11,7 +11,7 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import { apiBaseUrl } from '@/api/base-url'
 import type { ScheduledTaskResponse, SessionPageResponse, SessionResponse } from '@/api/types'
-import { sessionWorking } from '@/lib/active-sessions'
+import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import type { ServerRef } from '@/lib/server-refs'
 import { getChatWorkspaceEntry, workspaceLabel } from '@/utils/workspace'
 
@@ -69,8 +69,8 @@ function byActivity(a: SessionResponse, b: SessionResponse): number {
 }
 
 function sessionState(session: SessionResponse): WidgetSessionState {
-  if (session.needs_input === true) return 'needs_input'
-  if (sessionWorking(session) || session.background_work === true) return 'running'
+  if (sessionActivity(session) === 'needs_input') return 'needs_input'
+  if (sessionWorking(session)) return 'running'
   return 'idle'
 }
 

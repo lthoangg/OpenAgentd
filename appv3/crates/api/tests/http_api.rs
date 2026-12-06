@@ -1845,6 +1845,8 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     // The list names it on the session row too, as before.
     let (_, list) = c.json("GET", "/api/agent/sessions?active=true", None).await;
     assert!(list["data"].as_array().unwrap().iter().any(|r| r["id"] == json!(id(&lead)) && r["background_work"] == json!(true)), "{list}");
+    // Owed a reply, with no turn of its own: it waits, and every list says so.
+    assert!(list["data"].as_array().unwrap().iter().any(|r| r["id"] == json!(id(&lead)) && r["activity"] == json!("waiting")), "{list}");
 
     // A session that was deleted answers nobody: the lead stops waiting.
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{}", id(&target)), None).await;
@@ -1853,6 +1855,8 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert_eq!(v, json!({"items": []}), "{v}");
     let (_, list) = c.json("GET", "/api/agent/sessions?active=true", None).await;
     assert!(list["data"].as_array().unwrap().iter().all(|r| r["id"] != json!(id(&lead))), "{list}");
+    let (_, detail) = c.json("GET", &format!("/api/agent/sessions/{}", id(&lead)), None).await;
+    assert_eq!(detail["activity"], json!("idle"), "{detail}");
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{}", id(&lead)), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
 
@@ -1915,6 +1919,13 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
         c.json("GET", "/api/agent/sessions?active=true", None).await.1["data"].as_array().unwrap().iter().any(|r| r["id"] == json!(sid) && r["background_work"] == json!(true))
     };
     assert!(active().await, "a session that waits for a command is on the active list");
+    // The final answer is in, but the build it waits for still runs: `waiting`.
+    let row_activity = || async {
+        let (_, list) = c.json("GET", "/api/agent/sessions?workspace=/r/commands", None).await;
+        list["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(sid)).map(|r| r["activity"].clone())
+    };
+    assert_eq!(row_activity().await, Some(json!("waiting")));
+    assert_eq!(c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await.1["activity"], json!("waiting"));
 
     // Stop one by its number; a number that is not running is a 404.
     let stop = |n: u64| format!("/api/agent/sessions/{sid}/commands/{n}/stop");
@@ -1927,6 +1938,7 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     let (_, v) = c.json("GET", &uri, None).await;
     assert_eq!(v, json!({"items": [item(&server, Value::Null)]}), "{v}");
     assert!(!active().await, "a server alone does not keep a session on the active list");
+    assert_eq!(row_activity().await, Some(json!("idle")), "nobody waits for a server");
 
     // Deleting the session ends what is left.
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;

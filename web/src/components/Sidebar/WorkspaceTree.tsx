@@ -10,7 +10,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { ChevronRight, Folder, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
-import { sessionWorking } from '@/lib/active-sessions'
+import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { cn } from '@/lib/utils'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { workspaceLabel } from '@/utils/workspace'
@@ -198,7 +198,7 @@ export function WorkspaceTree({
         // folded workspace still shows it (mockup J2).
         const sourceWaitingCount = checkouts.listPaths
           .flatMap((checkout) => sessionsByWorkspace.get(checkout) ?? [])
-          .filter((session) => session.needs_input === true).length
+          .filter((session) => sessionActivity(session) === 'needs_input').length
         const sourceMissing = Boolean(workspaceByPath.get(path)?.missing)
         const worktreeChipHint = checkouts.selected
           ? `Showing ${selectedWorktree?.name ?? 'the workspace'} only · change worktree`

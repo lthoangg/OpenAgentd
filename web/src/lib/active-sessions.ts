@@ -1,5 +1,23 @@
 import type { InfiniteData } from '@tanstack/react-query'
-import type { SessionPageResponse, SessionResponse } from '@/api/types'
+import { SESSION_ACTIVITIES } from '@/api/types'
+import type { SessionActivity, SessionPageResponse, SessionResponse } from '@/api/types'
+
+export { SESSION_ACTIVITIES, type SessionActivity }
+
+/**
+ * What ``session`` is doing: the server's ``activity`` (one state machine,
+ * ``appv3/crates/agent/src/session_activity.rs``), or, from an older server
+ * that does not send it, the same state read off its flags. Every list,
+ * mark and count reads this, so they cannot disagree.
+ */
+export function sessionActivity(session: SessionResponse): SessionActivity {
+  const sent = session.activity
+  if (sent && (SESSION_ACTIVITIES as readonly string[]).includes(sent)) return sent
+  if (session.needs_input === true) return 'needs_input'
+  if (session.running === true) return 'working'
+  if (session.background_work === true || (session.subagents ?? []).some(spending)) return 'waiting'
+  return 'idle'
+}
 
 /**
  * Sessions waiting on the user, from ``useActiveSessionsQuery`` data.
@@ -7,17 +25,17 @@ import type { SessionPageResponse, SessionResponse } from '@/api/types'
  * answers with a normal page of sessions.
  */
 export function needsYouSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
-  return topLevelSessions(data).filter((session) => session.needs_input === true)
+  return topLevelSessions(data).filter((session) => sessionActivity(session) === 'needs_input')
 }
 
 /**
  * Sessions at work, from ``useActiveSessionsQuery`` data: a turn running, or
- * a session whose delegated sessions still work. One waiting on the user is in Needs you.
+ * a session waiting on work it started (``waiting``). One waiting on the user is in Needs you.
  * One an agent started from another workspace stays under the session that
  * sent it (its ↗ list), so Running lists only the user's own sessions.
  */
 export function runningSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
-  return topLevelSessions(data).filter((session) => session.needs_input !== true && sessionWorking(session) && !startedByAgent(session))
+  return topLevelSessions(data).filter((session) => sessionWorking(session) && !startedByAgent(session))
 }
 
 /** Whether an agent's ``workspace`` send in another workspace started this session. */
@@ -33,13 +51,15 @@ function topLevelSessions(data: InfiniteData<SessionPageResponse> | undefined): 
 }
 
 /**
- * Whether `session` is working: its own turn, or a delegated session's. A
- * sender's turn ends right after it hands work over, so its row alone reads
- * idle while the sessions it started work and their replies are still to run
- * it again. One stopped on a question (`needs_input`) is not working.
+ * Whether `session` is working: its own turn (`working`), or work it started
+ * that will run it again (`waiting`: a background command it waits for, a
+ * delegate, another workspace's reply). Its turn ends right after it hands
+ * work over, so the turn alone would read idle. One stopped on a question
+ * (`needs_input`) is not working.
  */
 export function sessionWorking(session: SessionResponse): boolean {
-  return session.running === true || (session.subagents ?? []).some(spending)
+  const activity = sessionActivity(session)
+  return activity === 'working' || activity === 'waiting'
 }
 
 /** A turn making model calls: running, and not stopped on a question. */
@@ -54,4 +74,13 @@ function spending(session: SessionResponse): boolean {
  */
 export function sessionsSpending(data: InfiniteData<SessionPageResponse> | undefined): boolean {
   return (data?.pages ?? []).some((page) => page.data.some((s) => spending(s) || (s.subagents ?? []).some(spending)))
+}
+
+/**
+ * Whether any session is at work: making model calls, or waiting on work it
+ * started (a background command it waits for, a delegate). A server restart
+ * cuts off both, so the server update asks first (``ServerUpdate``).
+ */
+export function sessionsAtWork(data: InfiniteData<SessionPageResponse> | undefined): boolean {
+  return sessionsSpending(data) || (data?.pages ?? []).some((page) => page.data.some(sessionWorking))
 }

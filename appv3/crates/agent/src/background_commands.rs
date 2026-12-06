@@ -113,7 +113,18 @@ fn on_event(event: Event) {
 /// clients read again what the session waits for.
 fn publish_status(session_id: &str, ended: bool) {
     let running = jobs::running(session_id);
-    crate::broadcaster::publish("command_status", json!({"session_id": session_id, "running": running.len(), "waited": running.iter().filter(|j| j.wait).count(), "ended": ended}));
+    let payload = json!({"session_id": session_id, "running": running.len(), "waited": running.iter().filter(|j| j.wait).count(), "ended": ended});
+    // With the session's `activity` once read (a waited command's start or
+    // end moves it between `waiting` and `idle`); without a database (tests
+    // of the job registry alone) the event goes out as it is.
+    let Some(pool) = crate::manager::try_pool() else {
+        return crate::broadcaster::publish("command_status", payload);
+    };
+    let sid = session_id.to_string();
+    tokio::spawn(async move {
+        let payload = crate::session_activity::with_activity(&pool, &sid, payload).await;
+        crate::broadcaster::publish("command_status", payload);
+    });
 }
 
 /// The commands of `session_id` still running, oldest first.

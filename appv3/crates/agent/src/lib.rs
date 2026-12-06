@@ -33,6 +33,7 @@ pub mod scheduler;
 pub mod secret_request;
 pub mod service;
 pub mod session;
+pub mod session_activity;
 pub mod session_frozen;
 pub mod side_question;
 pub mod site_access;

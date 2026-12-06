@@ -1,4 +1,6 @@
 {
   "about": "The session lifecycle states the backend sends as agent_status.status (and the session status the API reports). Rust: session/control.rs SessionStatus. Web: stores/useAgentStore/types.ts SESSION_STATUSES, written by setAgentStatus in run-state.ts. Both test against this list.",
-  "agent_status": ["idle", "working", "waiting_input", "error", "offline"]
+  "agent_status": ["idle", "working", "waiting_input", "error", "offline"],
+  "activity_about": "What a session is doing as every list shows it: `activity` on session rows and on session_turn_started, session_turn_completed and command_status. Rust: session_activity.rs SessionActivity. Web: lib/active-sessions.ts SESSION_ACTIVITIES. Desktop: island.rs SessionRow.",
+  "activity": ["working", "needs_input", "waiting", "idle"]
 }

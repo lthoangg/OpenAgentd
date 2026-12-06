@@ -113,10 +113,11 @@ fn validate_answers(questions: &[Value], answers: &[Vec<String>], max_chars: usi
     Ok(())
 }
 
-fn end_turn(sid: &str) {
+async fn end_turn(pool: &DbPool, sid: &str) {
     store().push_event(sid, &Envelope::from_parts("done", json!({})), false);
     store().mark_done(sid);
-    broadcaster::publish("session_turn_completed", json!({"session_id": sid, "status": "completed"}));
+    let payload = appv3_agent::session_activity::with_activity(pool, sid, json!({"session_id": sid, "status": "completed"})).await;
+    broadcaster::publish("session_turn_completed", payload);
 }
 
 async fn resume_agent(pool: &DbPool, sid: &str, qid: &str) -> bool {
@@ -199,7 +200,7 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
     store().push_event(&sid, &events::question_answered(&qid, &sid, &av), true);
     let resumed = resume_agent(&st.pool, &sid, &qid).await;
     if !resumed {
-        end_turn(&sid);
+        end_turn(&st.pool, &sid).await;
     }
     tracing::info!("question_answered session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
@@ -215,7 +216,7 @@ async fn answer_confirm_change(pool: &DbPool, sid: &str, qid: &str, row: &db::Pe
     store().push_event(sid, &events::question_answered(qid, sid, &json!(answers)), true);
     let resumed = resume_agent(pool, sid, qid).await;
     if !resumed {
-        end_turn(sid);
+        end_turn(pool, sid).await;
     }
     tracing::info!("confirm_change_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
@@ -232,7 +233,7 @@ async fn answer_site_access(pool: &DbPool, sid: &str, qid: &str, row: &db::Pendi
     store().push_event(sid, &events::question_answered(qid, sid, &json!(answers)), true);
     let resumed = resume_agent(pool, sid, qid).await;
     if !resumed {
-        end_turn(sid);
+        end_turn(pool, sid).await;
     }
     tracing::info!("site_access_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
@@ -248,7 +249,7 @@ async fn answer_browser_handoff(pool: &DbPool, sid: &str, qid: &str, row: &db::P
     store().push_event(sid, &events::question_answered(qid, sid, &json!(answers)), true);
     let resumed = resume_agent(pool, sid, qid).await;
     if !resumed {
-        end_turn(sid);
+        end_turn(pool, sid).await;
     }
     tracing::info!("browser_handoff_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
@@ -272,7 +273,7 @@ async fn answer_secret_request(pool: &DbPool, sid: &str, qid: &str, b: &Value) -
     store().push_event(sid, &events::question_answered(qid, sid, &summary), true);
     let resumed = resume_agent(pool, sid, qid).await;
     if !resumed {
-        end_turn(sid);
+        end_turn(pool, sid).await;
     }
     tracing::info!("secret_request_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
@@ -338,7 +339,7 @@ async fn answer_plan_review(pool: &DbPool, sid: &str, qid: &str, row: &db::Pendi
     };
     let resumed = resume_agent(pool, sid, qid).await;
     if !resumed {
-        end_turn(sid);
+        end_turn(pool, sid).await;
         // No turn to resume (the server restarted during the review): the
         // goal starts its first turn on its own.
         if let Some(agent) = &goal_agent {

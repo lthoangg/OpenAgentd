@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import type { CacheInvalidation } from '@/stores/useAgentStore'
-import type { SessionPageResponse, SessionResponse, TeamResponse } from '@/api/types'
+import type { SessionActivity, SessionPageResponse, SessionResponse, TeamResponse } from '@/api/types'
 // The keys module, not the ``@/queries`` barrel: the barrel re-exports hooks
 // that import this bridge, which would make an import cycle.
 import { queryKeys } from '@/queries/keys'
@@ -99,14 +99,31 @@ function isInfiniteSessionData(value: unknown): value is InfiniteData<SessionPag
  * Returns ``true`` when the session was found in a cached page, so callers can
  * fall back to invalidation for a session that is not in the list yet (e.g. one
  * a scheduled task just created).
+ *
+ * ``activity`` is the server's word for the row (``SessionActivity``), sent
+ * on the global turn events. Without it (the open chat's own stream, an
+ * older server) a row that carries one follows the turn locally: a start
+ * reads ``working``, a question ``needs_input``, and an end keeps what it
+ * had, since only the server knows whether the session still waits on work
+ * it started (its turn-completed event says ``waiting`` or ``idle``).
  */
 export function patchSessionRunning(
   queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
   sessionId: string,
   running: boolean,
   needsInput: boolean = false,
+  activity?: SessionActivity,
 ): boolean {
   let found = false
+  const patchRow = (row: SessionResponse): SessionResponse => {
+    const nextActivity = activity
+      ?? (row.activity === undefined ? undefined : needsInput ? 'needs_input' : running ? 'working' : row.activity === 'needs_input' ? 'idle' : row.activity)
+    if (row.running === running && (row.needs_input ?? false) === needsInput && row.activity === nextActivity) return row
+    const next: SessionResponse = { ...row, running, needs_input: needsInput }
+    if (nextActivity === undefined) delete next.activity
+    else next.activity = nextActivity
+    return next
+  }
 
   queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
     { queryKey: queryKeys.session.sessions.all() },
@@ -118,30 +135,25 @@ export function patchSessionRunning(
         const data = page.data.map((session) => {
           if (session.id === sessionId) {
             found = true
-            if (session.running === running && (session.needs_input ?? false) === needsInput) {
-              return session
-            }
-            pageChanged = true
-            return { ...session, running, needs_input: needsInput }
+            const patched = patchRow(session)
+            if (patched !== session) pageChanged = true
+            return patched
           }
           if (session.subagents && session.subagents.some((sub) => sub.id === sessionId)) {
             found = true
             let subChanged = false
             const newSubagents = session.subagents.map((sub) => {
               if (sub.id !== sessionId) return sub
-              if (sub.running === running && (sub.needs_input ?? false) === needsInput) {
-                return sub
-              }
-              subChanged = true
-              return { ...sub, running, needs_input: needsInput }
+              const patched = patchRow(sub)
+              if (patched !== sub) subChanged = true
+              return patched
             })
             if (subChanged) {
               pageChanged = true
               return { ...session, subagents: newSubagents }
             }
           }
-          const linked = patchLinkedSession(session, sessionId, (row) =>
-            row.running === running && (row.needs_input ?? false) === needsInput ? row : { ...row, running, needs_input: needsInput })
+          const linked = patchLinkedSession(session, sessionId, patchRow)
           if (linked) {
             found = true
             if (linked !== session) {
@@ -163,12 +175,41 @@ export function patchSessionRunning(
 
   queryClient.setQueryData<SessionResponse>(
     queryKeys.session.sessions.detail(sessionId),
-    (old) =>
-      old && (old.running !== running || (old.needs_input ?? false) !== needsInput)
-        ? { ...old, running, needs_input: needsInput }
-        : old,
+    (old) => (old ? patchRow(old) : old),
   )
 
+  return found
+}
+
+/**
+ * Set the server's ``activity`` on one session row (a background command
+ * started or ended: ``command_status``), leaving its turn flags. ``true``
+ * when a cached row had it.
+ */
+export function patchSessionActivity(
+  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
+  sessionId: string,
+  activity: SessionActivity,
+): boolean {
+  let found = false
+  const patchRow = (row: SessionResponse) => (row.activity === activity ? row : { ...row, activity })
+  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
+    { queryKey: queryKeys.session.sessions.all() },
+    (old) => {
+      if (!isInfiniteSessionData(old)) return old
+      let changed = false
+      const pages = old.pages.map((page) => {
+        if (!page.data.some((s) => s.id === sessionId)) return page
+        found = true
+        const data = page.data.map((s) => (s.id === sessionId ? patchRow(s) : s))
+        if (data.every((s, i) => s === page.data[i])) return page
+        changed = true
+        return { ...page, data }
+      })
+      return changed ? { ...old, pages } : old
+    },
+  )
+  queryClient.setQueryData<SessionResponse>(queryKeys.session.sessions.detail(sessionId), (old) => (old ? patchRow(old) : old))
   return found
 }
 

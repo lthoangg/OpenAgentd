@@ -17,10 +17,13 @@
 //! each server's global event stream and treats each turn event only as a
 //! signal to refetch `GET /api/agent/sessions?active=true`. That list is the
 //! source of truth: every top-level session that is running or waiting on
-//! the user, the same data the sidebar's "Needs you" list uses. A lead whose
-//! turn ended while its subagents (or another workspace) still work for it
-//! is listed with `background_work` and counts as running: its work is not
-//! finished until their reports have run it again. The island gets a
+//! the user, the same data the sidebar's "Needs you" list uses. Each row
+//! carries the server's `activity` (`working`, `needs_input`, `waiting`,
+//! `idle`; `appv3/crates/agent/src/session_activity.rs`). A session whose
+//! turn ended while work it started (a background command it waits for,
+//! subagents, another workspace) still runs is `waiting` and counts as
+//! running: its work is not finished until their reports have run it
+//! again. An older backend sends the flags instead. The island gets a
 //! snapshot of all servers over IPC (`island-status`).
 //!
 //! The window is a fixed transparent canvas over the notch, so the pill can
@@ -350,6 +353,11 @@ pub struct SessionRow {
     /// work for it. Missing from older backends.
     #[serde(default)]
     pub background_work: bool,
+    /// What the session is doing, as the server decided it (see the module
+    /// docs). Missing from older backends, which [`SessionRow::activity`]
+    /// reads from the flags.
+    #[serde(default, rename = "activity")]
+    pub sent_activity: Option<String>,
     #[serde(default)]
     pub parent_session_id: Option<String>,
     /// The live goal's status and progress; missing without one, or from
@@ -364,6 +372,31 @@ pub struct SessionRow {
     /// user did, or from older backends.
     #[serde(default)]
     pub sent_from: Option<SentFrom>,
+}
+
+impl SessionRow {
+    /// The server's activity, or from an older backend the same state read
+    /// off its flags: `needs_input`, `working`, `waiting` or `idle`.
+    pub fn activity(&self) -> &str {
+        match self.sent_activity.as_deref() {
+            Some(a @ ("working" | "needs_input" | "waiting" | "idle")) => a,
+            _ if self.needs_input => "needs_input",
+            _ if self.running => "working",
+            _ if self.background_work => "waiting",
+            _ => "idle",
+        }
+    }
+
+    /// Listed in the island: anything but idle.
+    pub fn is_active(&self) -> bool {
+        self.activity() != "idle"
+    }
+
+    /// The server said what the session is doing: a housekeeping turn
+    /// (idle compaction) is already left out of it.
+    pub fn judged(&self) -> bool {
+        self.sent_activity.is_some()
+    }
 }
 
 /// The `sent_from` of a session row: the session that sent it.
@@ -411,10 +444,11 @@ fn session_title(title: Option<&str>) -> String {
 pub fn active_sessions(rows: Vec<SessionRow>, questions: &HashMap<String, Asked>, chat_root: Option<&str>) -> Vec<IslandSession> {
     let mut sessions: Vec<IslandSession> = rows
         .into_iter()
-        .filter(|row| row.parent_session_id.is_none() && (row.running || row.background_work || row.needs_input))
+        .filter(|row| row.parent_session_id.is_none() && row.is_active())
         .map(|row| {
-            let state = if row.needs_input { SessionState::NeedsInput } else { SessionState::Running };
-            let asked = row.needs_input.then(|| questions.get(&id_key(&row.id))).flatten();
+            let needs_input = row.activity() == "needs_input";
+            let state = if needs_input { SessionState::NeedsInput } else { SessionState::Running };
+            let asked = needs_input.then(|| questions.get(&id_key(&row.id))).flatten();
             // The turn that runs, or between turns (subagents) the last one taken.
             let goal = match (row.goal_status.as_deref(), row.goal_turns_used, row.goal_max_turns) {
                 (Some("active"), Some(used), Some(max)) => {

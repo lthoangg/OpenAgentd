@@ -117,13 +117,21 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
     let mut notifications = 0;
     let mut started = vec![];
     let mut completed = vec![];
+    let mut activities = vec![];
     while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(200), global.next()).await {
         if e.data.contains(&sid) {
             notifications += usize::from(e.event == "desktop_notification");
             let flagged = || serde_json::from_str::<serde_json::Value>(&e.data).unwrap()["idle_compaction"].as_bool().unwrap_or(false);
+            let activity = || serde_json::from_str::<serde_json::Value>(&e.data).unwrap()["activity"].as_str().unwrap_or("").to_string();
             match e.event.as_str() {
-                "session_turn_started" => started.push(flagged()),
-                "session_turn_completed" => completed.push(flagged()),
+                "session_turn_started" => {
+                    started.push(flagged());
+                    activities.push(format!("started:{}", activity()));
+                }
+                "session_turn_completed" => {
+                    completed.push(flagged());
+                    activities.push(format!("completed:{}", activity()));
+                }
                 _ => {}
             }
         }
@@ -133,6 +141,8 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
     assert_eq!(started, [false, true], "user turn, then the flagged idle compaction turn");
     assert_eq!(completed, [false, true], "user turn, then the flagged idle compaction turn");
     assert_eq!(notifications, 1, "idle compaction must not notify");
+    // Housekeeping leaves the session as it was: idle before, during and after.
+    assert_eq!(activities, ["started:working", "completed:idle", "started:idle", "completed:idle"]);
 
     // Disabled: nothing happens.
     configure(false, 12, None);
@@ -287,6 +297,9 @@ async fn idle_compaction_runs_while_a_delegate_works_and_its_report_follows() {
     lead.set_idle_compaction_delay(Duration::from_secs(3600));
     assert_eq!(lead.state(), "working", "the compaction turn is running");
     assert!(delegation::has_waiting(&pool, &sid).await, "the member still works during the compaction");
+    // Lists keep it at work (the spinner) while its member works, whatever
+    // the summary in between is.
+    assert!(appv3_agent::session_activity::current(&pool, &sid).await.is_active());
     assert_eq!(summaries(&pool, &sid).await, 0);
 
     // The member reports while the compaction is held: the report queues.

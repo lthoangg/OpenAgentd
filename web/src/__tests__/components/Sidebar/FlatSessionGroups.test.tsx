@@ -287,10 +287,11 @@ describe('FlatSessionGroups', () => {
 
     it('list once by status too, and a question still shows under Needs you', () => {
       setup({ groupBy: 'status', all: [infra, app, web], active: [infra, app, web] })
-      // Orders table runs, but only under its sender: no Running group of its own.
-      expect(groupLabels()).toEqual(['Needs you', 'Recent'])
+      // Orders table runs, but only under its sender; the sender itself waits
+      // on the replies it is owed, so it is the one under Running.
+      expect(groupLabels()).toEqual(['Needs you', 'Running'])
       expect(ownRows(screen.getByRole('region', { name: 'Needs you' }))).toEqual(['Orders page'])
-      expect(ownRows(screen.getByRole('region', { name: 'Recent' }))).toEqual(['Orders API'])
+      expect(ownRows(screen.getByRole('region', { name: 'Running' }))).toEqual(['Orders API'])
       expandLinked()
       expect(nested()).toEqual(['s-web', 's-infra'])
     })

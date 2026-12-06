@@ -554,9 +554,14 @@ impl FeedMemo {
         self.goals.retain(|key, _| sessions.iter().any(|s| id_key(&s.id) == *key));
     }
 
-    /// Drop sessions that are only compacting: a background summary is not work to watch.
-    pub(super) fn hide_compacting(&self, sessions: &mut Vec<IslandSession>) {
-        sessions.retain(|s| !self.compacting.contains(&id_key(&s.id)));
+    /// Drop sessions that are only compacting: a background summary is not
+    /// work to watch. Not the ones the server judged (`judged`, [`id_key`]s):
+    /// a row it lists compacting is at work besides.
+    pub(super) fn hide_compacting(&self, sessions: &mut Vec<IslandSession>, judged: &HashSet<String>) {
+        sessions.retain(|s| {
+            let key = id_key(&s.id);
+            judged.contains(&key) || !self.compacting.contains(&key)
+        });
     }
 
     /// Forget compactions of sessions no longer active (`active`: the

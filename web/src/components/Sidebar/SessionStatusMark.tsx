@@ -1,19 +1,21 @@
 import { Loader2, X } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { IconSwap } from '@/components/ui/swap'
-import { sessionWorking } from '@/lib/active-sessions'
+import { sessionActivity } from '@/lib/active-sessions'
 
 export type SessionStatus = 'needs_input' | 'running' | 'unread' | 'failed' | 'idle'
 
 /**
- * Waiting on you outranks running, which outranks unread. A lead whose
- * subagents still work is running: its own turn ended, its work did not.
+ * Waiting on you outranks running, which outranks unread. A session waiting
+ * on work it started (a background command, a delegate) is running: its
+ * own turn ended, its work did not (``sessionActivity``).
  * ``failed`` is an unread session whose last turn ended in an error; the
  * caller says so, since the session payload does not.
  */
 export function sessionStatus(session: SessionResponse, unread: boolean, failed = false): SessionStatus {
-  if (session.needs_input === true) return 'needs_input'
-  if (sessionWorking(session)) return 'running'
+  const activity = sessionActivity(session)
+  if (activity === 'needs_input') return 'needs_input'
+  if (activity === 'working' || activity === 'waiting') return 'running'
   if (!unread) return 'idle'
   return failed ? 'failed' : 'unread'
 }

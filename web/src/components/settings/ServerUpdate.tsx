@@ -19,7 +19,7 @@ import type { ServerUpdateStatus } from '@/api/client/server-update'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { TEXT } from '@/components/settings/tokens'
-import { sessionsSpending } from '@/lib/active-sessions'
+import { sessionsAtWork } from '@/lib/active-sessions'
 import { openExternalUrl } from '@/lib/open-external'
 import { queryClient as appQueryClient } from '@/lib/query-client'
 import { cn } from '@/lib/utils'
@@ -102,7 +102,7 @@ export function useServerUpdateFlow() {
     })
   }
   const request = () => {
-    if (sessionsSpending(queryClient.getQueryData(queryKeys.session.sessions.active()))) setConfirmOpen(true)
+    if (sessionsAtWork(queryClient.getQueryData(queryKeys.session.sessions.active()))) setConfirmOpen(true)
     else run()
   }
   return { request, run, confirmOpen, setConfirmOpen }

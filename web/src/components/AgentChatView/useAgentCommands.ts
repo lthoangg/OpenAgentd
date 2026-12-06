@@ -152,7 +152,7 @@ export function useAgentCommands({
       ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in Session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
       : []),
     { id: 'collapse-sidebar', group: 'View', label: 'Toggle Sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
-    { id: 'scheduled-tasks',  group: 'View',       label: 'Scheduled Tasks',   description: 'Create, pause and run scheduled agent tasks', keywords: 'scheduler schedule cron', action: toggleScheduler },
+    { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule scheduled tasks cron', action: toggleScheduler },
     ...(handleOpenPreview
       ? [{
           id: 'open-preview',

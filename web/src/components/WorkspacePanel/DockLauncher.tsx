@@ -69,7 +69,7 @@ export function dockOpenItems(
   view('result', 'Result', <Target size={14} aria-hidden="true" />, actions.onOpenResult)
   view('tasks', 'Tasks', <ListTodo size={14} aria-hidden="true" />, actions.onOpenTasks)
   view('btw', 'Side questions', <MessageCircleQuestion size={14} aria-hidden="true" />, actions.onOpenSideQuestions)
-  view('schedule', 'Scheduled tasks', <CalendarClock size={14} aria-hidden="true" />, actions.onOpenSchedule)
+  view('schedule', 'Automations', <CalendarClock size={14} aria-hidden="true" />, actions.onOpenSchedule)
   for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.icon, panel.run)
   tool('terminal', 'Terminal', <TerminalSquare size={14} aria-hidden="true" />, actions.onOpenTerminal)
   tool('preview', 'Browser', <Globe size={14} aria-hidden="true" />, actions.onOpenPreview)

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { Check, Copy, Loader2, MoreHorizontal, Pause, Pencil, Play, Zap } from 'lucide-react'
+import { Loader2, MoreHorizontal } from 'lucide-react'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { formatRelativeDate, isoToWallClock } from '@/utils/format'
 import { workspaceLabel } from '@/utils/workspace'
@@ -18,7 +18,7 @@ import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { TaskActionsMenu, taskActionsMenuPoint } from './TaskActionsMenu'
 import { Callout } from '@/components/ui/callout'
 import { PanelSection } from '@/components/ui/panel-section'
-import { COMPACT_ROW, ICON_SIZE, ICON_SIZE_INLINE, TEXT } from '@/components/ui/panel-tokens'
+import { COMPACT_ROW, ICON_SIZE, TEXT } from '@/components/ui/panel-tokens'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
@@ -91,28 +91,23 @@ export function TaskDetailView({
   const showExpression = task.schedule_type === 'cron' && !!task.cron_expression && (!simple || isCronLabel(scheduleLabel))
 
   const sessionLabel = !task.session_id
-    ? 'A new session each time'
+    ? 'A new chat each time'
     : task.session_id === 'auto'
-      ? 'The same session every time'
+      ? 'The same chat every time'
       : task.session_id === currentSessionId
-        ? 'This session'
+        ? 'This chat'
         : null
 
   const pausePending = pauseMutation.isPending || resumeMutation.isPending
-  const runIcon = triggerMutation.isPending ? <Loader2 size={ICON_SIZE} className="animate-spin" /> : <Zap size={ICON_SIZE} />
-  const pauseIcon = pausePending ? (
-    <Loader2 size={ICON_SIZE} className="animate-spin" />
-  ) : task.status === 'paused' ? (
-    <Play size={ICON_SIZE} />
-  ) : (
-    <Pause size={ICON_SIZE} />
-  )
+  // Buttons in words carry no icon; a spinner shows only while one works.
+  const runIcon = triggerMutation.isPending ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" /> : null
+  const pauseIcon = pausePending ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" /> : null
   const pauseLabel = task.status === 'paused' ? 'Resume' : 'Pause'
 
   return (
     // Keyed by task in the parents: choosing another task fades its detail in.
     <div className="oa-fade-in-fast flex flex-1 flex-col overflow-hidden bg-(--bg-page)">
-      {/* Header: Run now and Edit task in words; Pause / Resume and Delete
+      {/* Header: Run now and Edit in words; Pause / Resume and Delete
           task… in the ⋯ menu (Delete last), which ends the row. The overlay's
           own × closes the surface, so the pane has none. */}
       <div className={headerClass}>
@@ -129,7 +124,7 @@ export function TaskDetailView({
                 </Chip>
               )}
             </div>
-            <p className="mt-1 font-mono text-xs text-(--color-text-2)">{scheduleLabel}</p>
+            <p className={cn('mt-1', TEXT.hint)}>{isCronLabel(scheduleLabel) ? 'Custom schedule' : sentenceCase(scheduleLabel)}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {!isMobile && (
@@ -139,8 +134,7 @@ export function TaskDetailView({
               </Button>
             )}
             <Button type="button" size="sm" onClick={() => setEditing(true)}>
-              <Pencil size={ICON_SIZE} aria-hidden="true" />
-              Edit task
+              Edit
             </Button>
             <Tooltip>
               <TooltipTrigger
@@ -167,26 +161,21 @@ export function TaskDetailView({
 
       {/* Content */}
       <div className="flex-1 space-y-8 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
-        {/* Status strip */}
-        <section aria-label="Status" className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
-          <StatTile label="Status">
-            <Chip tone={state.tone} spinner={state.spinner}>
-              {state.label}
-            </Chip>
-          </StatTile>
-          <StatTile label="Last run" title={task.last_run_at ? formatRelativeDate(task.last_run_at) : undefined}>
-            {task.last_run_at ? lastRunLabel(task).replace('Last run ', '') : 'Not yet'}
-          </StatTile>
-          <StatTile label="Next run" title={task.next_fire_at ? formatRelativeDate(task.next_fire_at) : undefined}>
-            {nextRun ? nextRun.replace('Next run ', '') : 'None scheduled'}
-          </StatTile>
-          <StatTile label="Runs">
-            {task.max_runs ? `${task.run_count} of ${task.max_runs}` : task.run_count}
-          </StatTile>
-        </section>
+        <PanelSection
+          title="Does"
+          actions={
+            <Button type="button" variant="ghost" size="sm" onClick={handleCopyPrompt} aria-label="Copy prompt">
+              {copiedPrompt ? 'Copied' : 'Copy'}
+            </Button>
+          }
+        >
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-(--color-text)">
+            {task.prompt}
+          </p>
+        </PanelSection>
 
         <PanelSection title="Runs in" flush>
-          <DetailRow label="Workspace" long>
+          <DetailRow label="Project" long>
             {!task.workspace ? (
               // A task saved before workspaces were required.
               'Not set'
@@ -227,24 +216,6 @@ export function TaskDetailView({
           {task.schedule_type !== 'every' && <DetailRow label="Time zone">{task.timezone}</DetailRow>}
         </PanelSection>
 
-        <PanelSection
-          title="Prompt"
-          actions={
-            <Button type="button" variant="ghost" size="sm" onClick={handleCopyPrompt} aria-label="Copy prompt">
-              {copiedPrompt ? (
-                <Check size={ICON_SIZE_INLINE} className="text-(--accent-green-text)" aria-hidden="true" />
-              ) : (
-                <Copy size={ICON_SIZE_INLINE} aria-hidden="true" />
-              )}
-              {copiedPrompt ? 'Copied' : 'Copy'}
-            </Button>
-          }
-        >
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-(--color-text)">
-            {task.prompt}
-          </p>
-        </PanelSection>
-
         <section className="space-y-3">
           <PanelSection title="Dates" flush>
             <DetailRow label="Created">{formatRelativeDate(task.created_at)}</DetailRow>
@@ -264,6 +235,27 @@ export function TaskDetailView({
             </Callout>
           )}
         </section>
+        {/* Runs: status, last and next run, and the count (gallery page 8). */}
+        <section aria-labelledby="automation-runs" className="space-y-2 md:space-y-3">
+          <h2 id="automation-runs" className={TEXT.title}>Runs</h2>
+          <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
+          <StatTile label="Status">
+            <Chip tone={state.tone} spinner={state.spinner}>
+              {state.label}
+            </Chip>
+          </StatTile>
+          <StatTile label="Last run" title={task.last_run_at ? formatRelativeDate(task.last_run_at) : undefined}>
+            {task.last_run_at ? lastRunLabel(task).replace('Last run ', '') : 'Not yet'}
+          </StatTile>
+          <StatTile label="Next run" title={task.next_fire_at ? formatRelativeDate(task.next_fire_at) : undefined}>
+            {nextRun ? nextRun.replace('Next run ', '') : 'None scheduled'}
+          </StatTile>
+          <StatTile label="Runs">
+            {task.max_runs ? `${task.run_count} of ${task.max_runs}` : task.run_count}
+          </StatTile>
+          </div>
+        </section>
+
       </div>
 
       {isMobile && (

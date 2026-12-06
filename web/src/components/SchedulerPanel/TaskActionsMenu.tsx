@@ -1,6 +1,6 @@
 /**
  * The menu of a scheduled task's actions, in words: Run now, Pause / Resume,
- * and Delete task… last, in the destructive style. One menu for a row's ⋯, a
+ * and Delete… last, in the destructive style. One menu for a row's ⋯, a
  * right-click, a long press, and the ⋯ in the task's detail header. A host
  * leaves out the actions it already shows as buttons (the detail header has
  * Run now of its own) by not passing their handler.
@@ -81,7 +81,7 @@ export function TaskActionsMenu({
         }}
       >
         <Trash2 size={12} aria-hidden="true" />
-        Delete task…
+        Delete…
       </button>
     </ContextMenu>
   )

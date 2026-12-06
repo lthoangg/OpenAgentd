@@ -8,6 +8,7 @@ import {
   nextRunLabel,
   splitInterval,
   taskState,
+  automationSummary,
 } from '@/components/SchedulerPanel/utils'
 
 const NOW = Date.parse('2026-10-24T12:00:00Z')
@@ -150,5 +151,29 @@ describe('nextRunLabel', () => {
   it('says it is due when the time has come or passed', () => {
     expect(nextRunLabel({ next_fire_at: ahead(10_000) }, NOW)).toBe('Next run due now')
     expect(nextRunLabel({ next_fire_at: ago(5 * 60_000) }, NOW)).toBe('Next run due now')
+  })
+})
+
+describe('automationSummary', () => {
+  const task: Parameters<typeof automationSummary>[0] = {
+    schedule_type: 'cron', at_datetime: null, every_seconds: null, cron_expression: '0 2 * * *', timezone: 'UTC',
+    workspace: '/repo/storefront', status: 'pending', enabled: true,
+    last_run_at: null, last_error: null, next_fire_at: null,
+  }
+
+  it('reads schedule in words, project, then the last result', () => {
+    expect(automationSummary({ ...task, last_run_at: ago(7 * 3_600_000) }, NOW)).toBe('Every day at 02:00 · storefront · passed 7h ago')
+    expect(automationSummary({ ...task, last_run_at: ago(26 * 3_600_000), last_error: 'boom' }, NOW)).toBe('Every day at 02:00 · storefront · failed 1d ago')
+  })
+
+  it('says paused, running, or the next run when there is no result to show', () => {
+    expect(automationSummary({ ...task, status: 'paused', last_run_at: ago(60_000) }, NOW)).toBe('Every day at 02:00 · storefront · paused')
+    expect(automationSummary({ ...task, status: 'running' }, NOW)).toBe('Every day at 02:00 · storefront · running now')
+    expect(automationSummary({ ...task, next_fire_at: ahead(3 * 3_600_000) }, NOW)).toBe('Every day at 02:00 · storefront · next in 3h')
+    expect(automationSummary(task, NOW)).toBe('Every day at 02:00 · storefront · not run yet')
+  })
+
+  it('never shows a cron line, and leaves out a missing project', () => {
+    expect(automationSummary({ ...task, cron_expression: '0 9 1 6 *', workspace: '' }, NOW)).toBe('Custom schedule · not run yet')
   })
 })

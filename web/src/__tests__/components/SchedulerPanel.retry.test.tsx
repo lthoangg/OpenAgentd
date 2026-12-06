@@ -27,11 +27,11 @@ describe('SchedulerPanel — task list load failure', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     render(<QueryClientProvider client={client}><SchedulerPanel open onClose={() => {}} /></QueryClientProvider>)
 
-    expect(await screen.findByText("Couldn't load scheduled tasks.")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load automations")).toBeInTheDocument()
     fail = false
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
 
-    await waitFor(() => expect(screen.getByText(/No scheduled tasks yet/i)).toBeInTheDocument())
-    expect(screen.queryByText("Couldn't load scheduled tasks.")).toBeNull()
+    await waitFor(() => expect(screen.getByText(/No automations yet/i)).toBeInTheDocument())
+    expect(screen.queryByText("Couldn't load automations")).toBeNull()
   })
 })

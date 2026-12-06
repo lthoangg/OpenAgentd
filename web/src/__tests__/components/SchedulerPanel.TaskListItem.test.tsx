@@ -6,7 +6,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { TaskListItem } from '@/components/SchedulerPanel/TaskListItem'
-import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import '@testing-library/jest-dom'
 
 const scheduledTask: ScheduledTaskResponse = {
@@ -75,16 +74,16 @@ describe('TaskListItem', () => {
     // The row has no Delete icon button: delete is in its context menu
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Daily standup/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete task…' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
 
-    expect(screen.getByRole('dialog', { name: 'Delete this task?' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Delete this automation?' })).toBeInTheDocument()
     expect(requests).toHaveLength(0)
 
     // A confirm: no ×, Cancel dismisses, and the action is a verb and a noun.
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete task permanently' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => {
       expect(requests).toEqual([
@@ -100,7 +99,7 @@ describe('TaskListItem', () => {
     expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual([
       'Run now',
       'Pause',
-      'Delete task…',
+      'Delete…',
     ])
   })
 
@@ -179,38 +178,21 @@ describe('TaskListItem', () => {
     expect(onSelect).toHaveBeenCalledTimes(2)
   })
 
-  it('shows the name once, with no slug chip while the slug equals the name', () => {
-    renderItem({ ...scheduledTask, name: 'daily-standup' })
-    expect(screen.getAllByText('daily-standup')).toHaveLength(1)
-  })
-
-  it('shows the slug as a mono outline chip only when it differs from the name', () => {
+  it('shows the name alone: the slug belongs to the detail, never the row', () => {
     renderItem()
     expect(screen.getAllByText('Daily standup')).toHaveLength(1)
-    const slug = screen.getByText('daily-standup').closest('[data-slot="chip"]')
-    expect(slug).toBeTruthy()
-    expect(slug?.className).toContain('font-mono')
+    expect(screen.queryByText('daily-standup')).toBeNull()
   })
 
-  it('leaves the slug out with the Detail setting on Simple: it is the agent tool\'s name for the task', () => {
-    useDisplayPrefsStore.setState({ transcriptStyle: 'reader' })
-    try {
-      renderItem()
-      expect(screen.getAllByText('Daily standup')).toHaveLength(1)
-      expect(screen.queryByText('daily-standup')).toBeNull()
-    } finally {
-      useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
-    }
-  })
-
-  it('shows the schedule as a mono line, and the state as a chip', () => {
+  it('reads as one line in words: when, project, and how it stands', () => {
     renderItem()
-    expect(screen.getByText('every 1 h').className).toContain('font-mono')
-    const state = screen.getByText('Scheduled').closest('[data-slot="chip"]')
-    expect(state?.getAttribute('data-tone')).toBe('neutral')
+    const line = document.querySelector('[data-schedule-label]')!
+    expect(line.textContent).toBe('Every 1 h · app · not run yet')
+    expect(line.className).not.toContain('font-mono')
+    expect(screen.queryByText('Scheduled')).toBeNull()
   })
 
-  it('names a failed repeating task by its last run, and shows the error', () => {
+  it('says a failed run in the line, and shows the error', () => {
     renderItem({
       ...scheduledTask,
       status: 'failed',
@@ -218,22 +200,17 @@ describe('TaskListItem', () => {
       last_run_at: new Date(Date.now() - 2 * 60_000).toISOString(),
       next_fire_at: new Date(Date.now() + 3_600_000).toISOString(),
     })
-    expect(screen.getByText('Last run failed').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('error')
+    expect(document.querySelector('[data-schedule-label]')!.textContent).toBe('Every 1 h · app · failed 2m ago')
     expect(screen.getByText('Model unavailable').className).toContain('text-(--color-error)')
-    expect(screen.getByText(/^Last run 2m ago · failed · next in /)).toBeInTheDocument()
   })
 
-  it('says "Not run yet" for a task that has not run', () => {
-    renderItem()
-    expect(screen.getByText('Not run yet')).toBeInTheDocument()
-  })
-
-  it('says the schedule of a cron task in words, or shows the expression when it has none', () => {
+  it('says the schedule of a cron task in words, never the expression', () => {
     renderItem({ ...scheduledTask, schedule_type: 'cron', every_seconds: null, cron_expression: '0 9 * * 1-5' })
-    expect(screen.getByText('weekdays at 09:00')).toBeInTheDocument()
+    expect(document.querySelector('[data-schedule-label]')!.textContent).toMatch(/^Weekdays at 09:00 · /)
 
     cleanup()
     renderItem({ ...scheduledTask, schedule_type: 'cron', every_seconds: null, cron_expression: '0 9 1 6 *' })
-    expect(screen.getByText('cron 0 9 1 6 *')).toBeInTheDocument()
+    expect(document.querySelector('[data-schedule-label]')!.textContent).toMatch(/^Custom schedule · /)
+    expect(screen.queryByText(/0 9 1 6/)).toBeNull()
   })
 })

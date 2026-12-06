@@ -1,6 +1,7 @@
 import type { ScheduledTaskResponse } from '@/api/types'
 import { STATUS, type StatusView } from '@/lib/status'
 import { formatCompactDate, formatInTimezone, wallClockToISO } from '@/utils/format'
+import { workspaceLabel } from '@/utils/workspace'
 import { describeCron } from './cron'
 
 export const FIELD_CLASS = 'bg-(--bg-page) dark:bg-(--bg-page)'
@@ -128,6 +129,36 @@ export function nextRunLabel(task: Pick<ScheduledTaskResponse, 'next_fire_at'>, 
   const m = minutesBetween(now, t)
   if (m < 1) return 'Next run due now'
   return m < WEEK_MINUTES ? `Next run in ${span(m)}` : `Next run ${formatCompactDate(new Date(t), new Date(now))}`
+}
+
+/**
+ * An automation's row line: the schedule in words, its project, then its
+ * last result ("Every day at 02:00 · storefront · passed 7h ago"). A cron
+ * expression with no words reads "Custom schedule": a row never shows one.
+ */
+export function automationSummary(
+  task: Pick<ScheduledTaskResponse, 'schedule_type' | 'at_datetime' | 'every_seconds' | 'cron_expression' | 'timezone' | 'workspace' | 'status' | 'enabled' | 'last_run_at' | 'last_error' | 'next_fire_at'>,
+  now = Date.now(),
+): string {
+  const label = formatScheduleLabel(task)
+  const schedule = isCronLabel(label) ? 'Custom schedule' : sentenceCase(label)
+  const parts = [schedule]
+  if (task.workspace) parts.push(workspaceLabel(task.workspace))
+  parts.push(automationResult(task, now))
+  return parts.join(' · ')
+}
+
+function automationResult(task: Pick<ScheduledTaskResponse, 'status' | 'enabled' | 'last_run_at' | 'last_error' | 'next_fire_at'>, now: number): string {
+  if (task.status === 'running') return 'running now'
+  if (task.status === 'paused' || (task.status === 'pending' && !task.enabled)) return 'paused'
+  const last = task.last_run_at ? new Date(task.last_run_at).getTime() : Number.NaN
+  if (Number.isFinite(last)) {
+    const m = Math.max(0, minutesBetween(last, now))
+    const when = m < 1 ? 'just now' : m < WEEK_MINUTES ? `${span(m)} ago` : formatCompactDate(new Date(last), new Date(now))
+    return `${task.last_error ? 'failed' : 'passed'} ${when}`
+  }
+  const next = nextRunLabel(task, now)
+  return next ? next.replace('Next run', 'next') : 'not run yet'
 }
 
 /**

@@ -67,11 +67,11 @@ describe('TaskDetailView entrance', () => {
 })
 
 describe('TaskDetailView header', () => {
-  it('names the task and its schedule, with no slug chip while the slug equals the name', () => {
+  it('names the automation and its schedule in words, with no slug chip while the slug equals the name', () => {
     renderDetail({ name: 'daily-standup' })
     expect(screen.getByRole('heading', { name: 'daily-standup' })).toBeInTheDocument()
     expect(document.querySelectorAll('[data-slot="chip"][title^="Slug"]')).toHaveLength(0)
-    expect(screen.getByText('every 3 min').className).toContain('font-mono')
+    expect(screen.getAllByText('Every 3 min')[0].className).not.toContain('font-mono')
   })
 
   it('shows the slug as a chip only when it differs from the name', () => {
@@ -92,15 +92,15 @@ describe('TaskDetailView header', () => {
     }
   })
 
-  it('has Run now (not Trigger now) and Edit task as labelled buttons, then a ⋯ menu last', () => {
+  it('has Run now (not Trigger now) and Edit as labelled buttons, then a ⋯ menu last', () => {
     renderDetail()
     expect(screen.queryByRole('button', { name: 'Trigger now' })).toBeNull()
 
     const run = screen.getByRole('button', { name: 'Run now' })
-    const edit = screen.getByRole('button', { name: 'Edit task' })
+    const edit = screen.getByRole('button', { name: 'Edit' })
     const more = screen.getByRole('button', { name: 'More actions' })
     expect(run).toHaveTextContent('Run now')
-    expect(edit).toHaveTextContent('Edit task')
+    expect(edit).toHaveTextContent('Edit')
     expect(more.getAttribute('aria-haspopup')).toBe('menu')
     // 32px toolbar buttons from the Button primitive, in the order Run now,
     // Edit task, ⋯ (the menu ends the row).
@@ -126,14 +126,14 @@ describe('TaskDetailView header', () => {
     await waitFor(() => expect(requests).toContainEqual({ url: '/api/scheduler/tasks/daily-standup/trigger', method: 'POST' }))
   })
 
-  it('holds Pause and Delete task… (last, destructive) in the ⋯ menu', async () => {
+  it('holds Pause and Delete… (last, destructive) in the ⋯ menu', async () => {
     renderDetail()
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
 
     const menu = screen.getByRole('menu', { name: 'Actions for Daily standup' })
     const items = Array.from(menu.querySelectorAll('[role="menuitem"]'))
     // Run now is a button of its own in the header, so the menu does not repeat it.
-    expect(items.map((item) => item.textContent)).toEqual(['Pause', 'Delete task…'])
+    expect(items.map((item) => item.textContent)).toEqual(['Pause', 'Delete…'])
     expect(items.at(-1)?.className).toContain('text-(--color-error)')
 
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
@@ -145,14 +145,14 @@ describe('TaskDetailView header', () => {
     renderDetail({}, onClose)
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete task…' }))
-    expect(screen.getByRole('dialog', { name: 'Delete this task?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    expect(screen.getByRole('dialog', { name: 'Delete this automation?' })).toBeInTheDocument()
     expect(requests).toHaveLength(0)
     // A confirm: no ×; Cancel dismisses; the action is "Delete task".
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(requests).toEqual([{ url: '/api/scheduler/tasks/daily-standup', method: 'DELETE' }]))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
@@ -168,7 +168,7 @@ describe('TaskDetailView header', () => {
 describe('TaskDetailView tiles', () => {
   it('shows Status as a chip, Last run, Next run and Runs, with no Enabled tile', () => {
     renderDetail()
-    const labels = Array.from(screen.getByRole('region', { name: 'Status' }).querySelectorAll('p')).map((p) => p.textContent)
+    const labels = Array.from(screen.getByRole('region', { name: 'Runs' }).querySelectorAll('p')).map((p) => p.textContent)
     expect(labels).toEqual(['Status', 'Last run', 'Next run', 'Runs'])
     expect(screen.queryByText('Enabled')).toBeNull()
 
@@ -252,13 +252,13 @@ describe('TaskDetailView "Runs in"', () => {
     expect(screen.getByText('Runs in')).toBeInTheDocument()
     expect(screen.queryByText('Delivery')).toBeNull()
     expect(screen.queryByText('Coding agent')).toBeNull()
-    expect(row('Workspace').textContent).toContain('linkly')
-    expect(within(row('Replies go to')).getByText('The same session every time')).toBeInTheDocument()
+    expect(row('Project').textContent).toContain('linkly')
+    expect(within(row('Replies go to')).getByText('The same chat every time')).toBeInTheDocument()
   })
 
   it('says a new session each time for a task with no session, and shows a specific ID as it is', () => {
     renderDetail({ session_id: null })
-    expect(within(row('Replies go to')).getByText('A new session each time')).toBeInTheDocument()
+    expect(within(row('Replies go to')).getByText('A new chat each time')).toBeInTheDocument()
 
     cleanup()
     renderDetail({ session_id: '123e4567-e89b-12d3-a456-426614174000' })

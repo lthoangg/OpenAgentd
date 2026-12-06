@@ -464,7 +464,7 @@ describe('Sidebar page mode: bottom toolbar', () => {
       const toolbar = view.container.querySelector('[data-sessions-page-toolbar]') as HTMLElement
       const pill = within(toolbar).getByRole('toolbar', { name: 'Sessions' })
       const names = within(pill).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-      expect(names).toEqual(['Settings', 'Scheduled', 'Usage', 'Theme: System. Switch to Light.'])
+      expect(names).toEqual(['Settings', 'Automations', 'Usage', 'Theme: System. Switch to Light.'])
       // Icons only: actions, not tabs, so no captions.
       expect(pill.textContent).toBe('')
       expect(toolbar.className).toContain('absolute')
@@ -474,7 +474,7 @@ describe('Sidebar page mode: bottom toolbar', () => {
       fireEvent.click(within(toolbar).getByRole('button', { name: 'Settings' }))
       expect(openSettings).toHaveBeenCalledTimes(1)
 
-      fireEvent.click(within(toolbar).getByRole('button', { name: 'Scheduled' }))
+      fireEvent.click(within(toolbar).getByRole('button', { name: 'Automations' }))
       expect(onOpenScheduler).toHaveBeenCalledTimes(1)
 
       expect(useUIStore.getState().telemetryOpen).toBe(false)
@@ -522,14 +522,14 @@ describe('Sidebar page mode: bottom toolbar', () => {
     expect(toolbar()).not.toBeNull()
   })
 
-  it('opens Scheduled the way the drawer\'s section does when the caller gives no handler', async () => {
+  it('opens Automations the way the drawer\'s section does when the caller gives no handler', async () => {
     const opened = mock(() => {})
     window.addEventListener(APP_EVENTS.openScheduler, opened)
     useUIStore.getState().focusScheduledTask('stale-task')
     try {
       await renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Scheduled' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Automations' }))
 
       expect(opened).toHaveBeenCalledTimes(1)
       // No task is picked: the list opens, not a leftover detail.
@@ -919,7 +919,7 @@ describe('Sidebar page mode: press and slide on the toolbar', () => {
       expect(settings.hasAttribute('data-active')).toBe(true)
       expect(bubble()).toBe('Settings')
       fireEvent.pointerMove(settings, at(80, 620))
-      expect(bubble()).toBe('Scheduled')
+      expect(bubble()).toBe('Automations')
       fireEvent.pointerMove(settings, at(120, 620))
       const usage = screen.getByRole('button', { name: 'Usage' })
       expect(usage.hasAttribute('data-active')).toBe(true)
@@ -967,7 +967,7 @@ describe('Sidebar without page mode', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Sessions' })).toBeNull()
     expect(view.container.querySelector('[data-sessions-page-toolbar]')).toBeNull()
     expect(view.container.querySelector('[data-sessions-page-bar]')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Scheduled' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Automations' })).toBeNull()
     // The sidebar has no Scheduled section (Automations is a canvas tab).
     expect(view.container.querySelector('section[aria-label="Scheduled"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Settings' }).textContent).toBe('')

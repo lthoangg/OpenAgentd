@@ -67,8 +67,8 @@ describe('scheduler TanStack Form mutations', () => {
     expect(screen.getByLabelText('When?').textContent).toContain('Every day')
     expect(screen.getByLabelText('Time')).toHaveValue('09:00')
     expect(screen.getByLabelText('Where?').textContent).toContain('app')
-    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(['A new session each time', 'The same session'])
-    for (const label of ['Name', 'Stop after', 'Time zone', 'Session ID', 'Cron expression', 'Interval']) {
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(['A new chat each time', 'The same chat'])
+    for (const label of ['Name', 'Stop after', 'Time zone', 'Chat ID', 'Cron expression', 'Interval']) {
       expect(screen.queryByLabelText(label)).toBeNull()
     }
   })
@@ -78,9 +78,9 @@ describe('scheduler TanStack Form mutations', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Check the build' } })
-    fireEvent.click(screen.getByRole('radio', { name: 'This session' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'This chat' }))
     expect(screen.getByText('Every run adds to “Fix the build”.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((createMutate.mock.calls[0][0] as { session_id: string }).session_id).toBe('session-1')
   })
@@ -89,7 +89,7 @@ describe('scheduler TanStack Form mutations', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace={null} onSuccess={() => {}} />)
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Run in a workspace' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     const workspace = screen.getByLabelText('Where?')
     expect(workspace.getAttribute('aria-invalid')).toBe('true')
@@ -103,7 +103,7 @@ describe('scheduler TanStack Form mutations', () => {
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Summarize what changed since yesterday.' } })
     await chooseDropdown(/When/, /^Every weekday$/)
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(createMutate).toHaveBeenCalledTimes(1)
     const payload = createMutate.mock.calls[0][0] as Record<string, unknown>
@@ -121,7 +121,7 @@ describe('scheduler TanStack Form mutations', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Check the build' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((createMutate.mock.calls[0][0] as { name: string }).name).toBe('Check the build 2')
   })
@@ -134,7 +134,7 @@ describe('scheduler TanStack Form mutations', () => {
     expect(screen.getByLabelText('When?').textContent).toContain('Every week on')
     await chooseDropdown(/Day of the week/, /^Friday$/)
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '17:30' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(createMutate.mock.calls[0][0]).toMatchObject({ schedule_type: 'cron', cron_expression: '30 17 * * 5' })
   })
@@ -146,7 +146,7 @@ describe('scheduler TanStack Form mutations', () => {
     await chooseDropdown(/When/, /minutes, hours or days/)
     // The amount is in the chosen unit (hours by default): 2 hours is 7200 s
     fireEvent.change(screen.getByLabelText('Interval'), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(createMutate).toHaveBeenCalledTimes(1)
     const payload = createMutate.mock.calls[0][0] as Record<string, unknown>
@@ -218,7 +218,7 @@ describe('scheduler TanStack Form mutations', () => {
 
     fireEvent.change(screen.getByLabelText('Interval'), { target: { value: '90' } })
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Run often' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect((createMutate.mock.calls[0][0] as { every_seconds: number }).every_seconds).toBe(5400)
   })
 
@@ -233,7 +233,7 @@ describe('scheduler TanStack Form mutations', () => {
   it('titles the form "New task" and writes the prompt in sans text', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
 
-    expect(screen.getByRole('heading', { name: 'New task' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New automation' })).toBeInTheDocument()
     const prompt = screen.getByLabelText(PROMPT)
     expect(prompt.className).toContain('text-sm')
     expect(prompt.className).not.toContain('font-mono')
@@ -260,12 +260,12 @@ describe('scheduler TanStack Form mutations', () => {
     expect(cron).toHaveAttribute('aria-invalid', 'true')
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Run on a schedule' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(createMutate).not.toHaveBeenCalled()
     expect(screen.getByText(/This isn't a valid cron expression/)).toBeInTheDocument()
 
     fireEvent.change(cron, { target: { value: '0 9 1 6 *' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(createMutate.mock.calls[0][0]).toMatchObject({ schedule_type: 'cron', cron_expression: '0 9 1 6 *' })
   })
 
@@ -275,7 +275,7 @@ describe('scheduler TanStack Form mutations', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More options' }))
       expect(screen.getByRole('heading', { name: 'More options' })).toBeInTheDocument()
-      for (const label of ['Name', 'Stop after', 'Time zone', 'Session ID']) expect(screen.getByLabelText(label)).toBeInTheDocument()
+      for (const label of ['Name', 'Stop after', 'Time zone', 'Chat ID']) expect(screen.getByLabelText(label)).toBeInTheDocument()
       expect(screen.queryByLabelText(PROMPT)).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Back' }))
@@ -292,7 +292,7 @@ describe('scheduler TanStack Form mutations', () => {
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Daily report' } })
       fireEvent.change(screen.getByLabelText('Stop after'), { target: { value: '3' } })
       fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Asia/Tokyo' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(createMutate.mock.calls[0][0]).toEqual({
         name: 'Daily report', workspace: '/repo/app', schedule_type: 'cron', timezone: 'Asia/Tokyo',
@@ -305,7 +305,7 @@ describe('scheduler TanStack Form mutations', () => {
 
       // Nothing typed: the problem (no prompt) is on the first page.
       fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(createMutate).not.toHaveBeenCalled()
       expect(screen.getByLabelText(PROMPT)).toHaveAttribute('aria-invalid', 'true')
       expect(screen.getByText('Say what the task should do.')).toBeInTheDocument()
@@ -315,7 +315,7 @@ describe('scheduler TanStack Form mutations', () => {
       fireEvent.click(screen.getByRole('button', { name: 'More options' }))
       fireEvent.change(screen.getByLabelText('Stop after'), { target: { value: '-2' } })
       fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(createMutate).not.toHaveBeenCalled()
       expect(screen.getByLabelText('Stop after')).toHaveAttribute('aria-invalid', 'true')
     })
@@ -338,8 +338,8 @@ describe('scheduler TanStack Form mutations', () => {
     await chooseDropdown(/Interval unit/, /^minutes$/)
     fireEvent.change(screen.getByLabelText('Interval'), { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Updated prompt' } })
-    fireEvent.click(screen.getByRole('radio', { name: 'The same session' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'The same chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(updateMutate).toHaveBeenCalledTimes(1)
     expect(updateMutate.mock.calls[0][0]).toEqual({
@@ -367,7 +367,7 @@ describe('scheduler TanStack Form mutations', () => {
 
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(updateMutate).not.toHaveBeenCalled()
     expect(prompt).toHaveAttribute('aria-invalid', 'true')
@@ -385,7 +385,7 @@ describe('scheduler TanStack Form mutations', () => {
 
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: 'Retry this draft' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Update failed'))
     expect(prompt).toHaveValue('Retry this draft')

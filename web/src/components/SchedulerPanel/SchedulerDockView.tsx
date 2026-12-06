@@ -1,6 +1,6 @@
 /**
- * SchedulerDockView — scheduled tasks as a review-dock tab (desktop, and
- * phones with a workspace, where the dock is a sheet).
+ * SchedulerDockView: the Automations canvas tab (desktop, and phones with a
+ * workspace, where the canvas is a sheet).
  *
  * The dock is too narrow for the overlay's list + detail split, so panes
  * stack: list → detail or create, with a back arrow in each pane header.
@@ -8,9 +8,9 @@
  * workspace.
  */
 import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useScheduledTasksQuery } from '@/queries'
+import { useComputerName } from '@/hooks/use-computer-name'
 import { NEW_SCHEDULED_TASK, useUIStore } from '@/stores/useUIStore'
 import { CreateTaskForm } from './CreateTaskForm'
 import { TaskDetailView } from './TaskDetailView'
@@ -27,6 +27,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
   const { refetch } = tasksQuery
   const focusTaskId = useUIStore((s) => s.scheduledTaskFocus)
   const { guard, provide } = useSchedulerDraftGuard()
+  const computer = useComputerName().name
 
   // Same freshness rule as the overlay: opening the view re-reads the list.
   useEffect(() => {
@@ -59,25 +60,27 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
     <SchedulerChromeContext.Provider value="dock">
       {provide(
       <div className="@container flex h-full min-h-0 flex-col">
+        {/* Each pane crossfades in at `fast` when it replaces another (design/motion.md); the detail fades itself. */}
         {pane === 'detail' && selectedTask ? (
-          <TaskDetailView key={selectedTask.id} task={selectedTask} onClose={guardedBackToList} closeMode="back" />
+          <div key={`detail-${selectedTask.id}`} data-pane="detail" className="flex min-h-0 flex-1 flex-col">
+            <TaskDetailView task={selectedTask} onClose={guardedBackToList} closeMode="back" />
+          </div>
         ) : pane === 'create' ? (
-          <CreateTaskForm
-            key={`create-${contextWorkspace ?? ''}`}
-            contextWorkspace={contextWorkspace}
-            onSuccess={backToList}
-            onBack={guardedBackToList}
-          />
+          <div key="create" data-pane="create" className="oa-fade-in-fast flex min-h-0 flex-1 flex-col">
+            <CreateTaskForm
+              key={`create-${contextWorkspace ?? ''}`}
+              contextWorkspace={contextWorkspace}
+              onSuccess={backToList}
+              onBack={guardedBackToList}
+            />
+          </div>
         ) : (
-          <>
-            {/* min-h, not h: on touch the 36px "New task" button grows the bar. */}
-            <div className="flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) pr-1 pl-3">
-              <span className="min-w-0 flex-1 truncate text-xs text-(--color-text-muted)">All workspaces</span>
-              {tasks.length > 0 && (
-                <span className="shrink-0 text-meta tabular-nums text-(--color-text-subtle)">
-                  {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
-                </span>
-              )}
+          <div key="list" data-pane="list" className="oa-fade-in-fast flex min-h-0 flex-1 flex-col">
+            {/* min-h, not h: on touch the 36px New button grows the bar. */}
+            <div className="flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) py-1.5 pr-1 pl-3">
+              <p className="min-w-0 flex-1 text-xs text-(--color-text-muted)">
+                On {computer}. They run while it is awake, with or without a window.
+              </p>
               <Button
                 type="button"
                 variant="default"
@@ -87,8 +90,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
                   setPane('create')
                 }}
               >
-                <Plus size={12} aria-hidden="true" />
-                New task
+                New
               </Button>
             </div>
             <div className="flex min-h-0 flex-1 flex-col">
@@ -112,7 +114,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
                 searchKey="scheduler-dock-task-search"
               />
             </div>
-          </>
+          </div>
         )}
       </div>,
       )}

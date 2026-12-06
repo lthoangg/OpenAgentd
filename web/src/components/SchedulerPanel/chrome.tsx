@@ -39,7 +39,7 @@ export function useSchedulerFooterSafeArea(): string {
 }
 
 /** Leading back control for stacked (list → detail) hosts. */
-export function SchedulerBackButton({ onClick, label = 'Back to task list' }: { onClick: () => void; label?: string }) {
+export function SchedulerBackButton({ onClick, label = 'Back to automations' }: { onClick: () => void; label?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger

@@ -25,7 +25,7 @@ const task: ScheduledTaskResponse = {
 }
 
 describe('TaskListItem on a phone', () => {
-  it('reads the schedule in sans and switches the task on and off', () => {
+  it('reads its line in sans and switches the task on and off', () => {
     const client = new QueryClient()
     render(
       <QueryClientProvider client={client}>

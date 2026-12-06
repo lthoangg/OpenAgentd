@@ -31,15 +31,15 @@ function renderPane(props: Partial<TaskListPaneProps> = {}) {
 describe('TaskListPane', () => {
   it('loads as skeleton rows, not a spinner with a sentence', () => {
     renderPane({ isLoading: true })
-    const status = screen.getByRole('status', { name: 'Loading scheduled tasks' })
+    const status = screen.getByRole('status', { name: 'Loading automations' })
     expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3)
     expect(status.querySelector('.animate-spin')).toBeNull()
   })
 
-  it("says \"Couldn't load scheduled tasks.\" with a Retry", () => {
+  it("says \"Couldn't load automations\" with Retry", () => {
     const onRetry = mock(() => {})
     renderPane({ isError: true, onRetry })
-    expect(screen.getByText("Couldn't load scheduled tasks.")).toBeInTheDocument()
+    expect(screen.getByText("Couldn't load automations")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
@@ -47,20 +47,20 @@ describe('TaskListPane', () => {
   it('offers "New task" from the empty state, which opens the create form', () => {
     const onCreate = mock(() => {})
     renderPane({ onCreate })
-    expect(screen.getByRole('heading', { name: 'No scheduled tasks yet' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'New task' }))
+    expect(screen.getByRole('heading', { name: 'No automations yet' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'New' }))
     expect(onCreate).toHaveBeenCalledTimes(1)
   })
 
   it('has no create action when the host cannot create', () => {
     renderPane()
-    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })
 
   it('has none for a search with no matches, which is not an empty list', () => {
     renderPane({ onCreate: () => {} })
-    fireEvent.change(screen.getByPlaceholderText('Search tasks…'), { target: { value: 'nothing like this' } })
-    expect(screen.getByRole('heading', { name: 'No tasks match your search' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
+    fireEvent.change(screen.getByPlaceholderText('Search automations…'), { target: { value: 'nothing like this' } })
+    expect(screen.getByRole('heading', { name: 'No automations match your search' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })
 })

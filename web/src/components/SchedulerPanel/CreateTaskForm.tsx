@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
-import { Loader2, Plus } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCreateScheduledTaskMutation, useScheduledTasksQuery } from '@/queries'
 import { Callout } from '@/components/ui/callout'
@@ -23,7 +23,7 @@ export function CreateTaskForm({
   onSuccess: () => void
   /** Stacked hosts (the dock) get a leading back arrow to the task list. */
   onBack?: () => void
-  /** The host header already says "New task" (the phone overlay): skip the pane header. */
+  /** The host header already says "New automation" (the phone overlay): skip the pane header. */
   hostTitled?: boolean
 }) {
   const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -89,7 +89,7 @@ export function CreateTaskForm({
         <div className={headerClass}>
           <div className="flex items-center gap-2">
             {onBack && <SchedulerBackButton onClick={onBack} />}
-            <h2 className="text-base font-semibold tracking-tight text-(--color-text)">New task</h2>
+            <h2 className="text-base font-semibold tracking-tight text-(--color-text)">New automation</h2>
           </div>
         </div>
       )}
@@ -128,13 +128,10 @@ export function CreateTaskForm({
             {createMutation.isPending ? (
               <>
                 <Loader2 size={13} className="animate-spin" />
-                Creating…
+                Saving…
               </>
             ) : (
-              <>
-                <Plus size={13} aria-hidden="true" />
-                Create task
-              </>
+              'Save'
             )}
           </Button>
         </div>

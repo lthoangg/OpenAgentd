@@ -191,7 +191,7 @@ export function TaskFields({
         </div>
 
         <div>
-          <label htmlFor={id('session-id')} className={FIELD_LABEL}>Session ID</label>
+          <label htmlFor={id('session-id')} className={FIELD_LABEL}>Chat ID</label>
           <Input
             id={id('session-id')}
             // The last field: Enter moves to the submit button (formNavigation).
@@ -212,7 +212,7 @@ export function TaskFields({
           />
           {fieldErrors.customSessionId
             ? <p id={id('session-id-error')} className={FIELD_ERROR}>{fieldErrors.customSessionId}</p>
-            : <p id={id('session-id-help')} className={FIELD_HINT}>Send every reply to this session. Leave empty to choose on the first page.</p>}
+            : <p id={id('session-id-help')} className={FIELD_HINT}>Send every reply to this chat. Leave empty to choose on the first page.</p>}
         </div>
       </div>
     )
@@ -227,11 +227,11 @@ export function TaskFields({
     : null
 
   const replyOptions: SegmentedOption<SessionType>[] = [
-    replyOption('new', 'A new session each time', 'New each time'),
-    replyOption('auto', 'The same session', 'The same'),
+    replyOption('new', 'A new chat each time', 'New each time'),
+    replyOption('auto', 'The same chat', 'The same'),
   ]
-  if (sessionCompatible) replyOptions.push(replyOption('current', 'This session', 'This session'))
-  if (values.sessionType === 'custom' || values.customSessionId.trim()) replyOptions.push(replyOption('custom', 'A specific session', 'By ID'))
+  if (sessionCompatible) replyOptions.push(replyOption('current', 'This chat', 'This chat'))
+  if (values.sessionType === 'custom' || values.customSessionId.trim()) replyOptions.push(replyOption('custom', 'A specific chat', 'By ID'))
 
   return (
     <div className="space-y-6">
@@ -385,10 +385,10 @@ export function TaskFields({
           options={replyOptions}
         />
         <p className={FIELD_HINT}>
-          {values.sessionType === 'new' && 'Each run starts its own session.'}
-          {values.sessionType === 'auto' && 'Every run adds to one session kept for this task.'}
-          {values.sessionType === 'current' && (currentSessionTitle ? `Every run adds to “${currentSessionTitle}”.` : 'Every run adds to the session that is open now.')}
-          {values.sessionType === 'custom' && 'Every run adds to the session whose ID is in More options.'}
+          {values.sessionType === 'new' && 'Each run starts its own chat.'}
+          {values.sessionType === 'auto' && 'Every run adds to one chat kept for this automation.'}
+          {values.sessionType === 'current' && (currentSessionTitle ? `Every run adds to “${currentSessionTitle}”.` : 'Every run adds to the chat that is open now.')}
+          {values.sessionType === 'custom' && 'Every run adds to the chat whose ID is in More options.'}
         </p>
       </div>
     </div>

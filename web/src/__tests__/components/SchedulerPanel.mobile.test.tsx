@@ -44,10 +44,10 @@ afterEach(() => {
 })
 
 describe('scheduler overlay on phones', () => {
-  it('lists the tasks under a large title', async () => {
+  it('lists the automations under a large title that names the computer', async () => {
     renderPanel()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Scheduled tasks' })).toBeInTheDocument()
-    expect(await screen.findByText('1 task')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Automations' })).toBeInTheDocument()
+    expect(screen.getByText(/^On .+\. They run while it is awake, with or without a window\.$/)).toBeInTheDocument()
   })
 
   it('shows the task once and moves Run now / Pause to a bottom bar', async () => {
@@ -59,10 +59,10 @@ describe('scheduler overlay on phones', () => {
     expect(screen.queryByRole('button', { name: 'Trigger now' })).toBeNull()
     expect(runNow).not.toHaveAttribute('aria-label')
     expect(screen.getByRole('button', { name: 'Pause' })).toHaveTextContent('Pause')
-    expect(screen.getByRole('button', { name: 'Edit task' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
     // The overlay header holds the title and Back; the pane repeats neither.
     expect(screen.getAllByText('Nightly build')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Back to task list' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back to automations' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Close detail' })).not.toBeInTheDocument()
   })
 
@@ -74,29 +74,29 @@ describe('scheduler overlay on phones', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
 
     const menu = screen.getByRole('menu', { name: 'Actions for Nightly build' })
-    expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual(['Delete task…'])
+    expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual(['Delete…'])
   })
 
   it('opens the create form from the empty list\'s New task action', async () => {
     renderPanel(undefined, [])
 
-    expect(await screen.findByText('No scheduled tasks yet')).toBeInTheDocument()
+    expect(await screen.findByText('No automations yet')).toBeInTheDocument()
     // The list's "+" and the empty state's action are both named for what they open.
-    const buttons = screen.getAllByRole('button', { name: 'New task' })
+    const buttons = screen.getAllByRole('button', { name: 'New' })
     expect(buttons).toHaveLength(2)
     fireEvent.click(buttons[1])
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /Create task/ })).toBeInTheDocument())
-    expect(screen.queryByText('No scheduled tasks yet')).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument())
+    expect(screen.queryByText('No automations yet')).toBeNull()
   })
 
   it('keeps the edit form to one title and one way to cancel', async () => {
     useUIStore.getState().focusScheduledTask('t1')
     renderPanel()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit task' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
 
-    expect(await screen.findByRole('heading', { name: 'Edit task' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Edit automation' })).toBeInTheDocument()
     expect(screen.getAllByText('Nightly build')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Cancel edit' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
@@ -105,17 +105,17 @@ describe('scheduler overlay on phones', () => {
   it('opens the create form without a second header', async () => {
     renderPanel()
 
-    // The list's "+" is named for what it opens
-    fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
+    // New, in words
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     expect(screen.queryByRole('button', { name: 'Create new task' })).toBeNull()
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /Create task/ })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument())
     // Only the overlay header's title; the pane no longer repeats it.
-    expect(screen.getAllByRole('heading', { name: 'New task' })).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { name: 'New automation' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
     expect(screen.getByLabelText('Stop after')).toHaveAttribute('inputmode', 'numeric')
     // The overlay already pads the safe area; only the dock sheet adds it.
-    expect(screen.getByRole('button', { name: /Create task/ }).parentElement).not.toHaveClass('pb-safe')
+    expect(screen.getByRole('button', { name: 'Save' }).parentElement).not.toHaveClass('pb-safe')
   })
 
   it('clears the home indicator in the dock sheet, which reaches the screen edge', async () => {

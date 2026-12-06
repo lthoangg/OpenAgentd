@@ -33,7 +33,7 @@ let originalFetch: typeof fetch | undefined
 beforeEach(() => {
   originalFetch = globalThis.fetch
   // Default stub: scheduler tasks endpoint resolves to empty array so
-  // the panel reaches the "No scheduled tasks yet" terminal state
+  // the panel reaches the "No automations yet" terminal state
   // quickly. Individual tests override this with ``mock(...)`` when they
   // need a different shape (e.g. the error-path test below).
   globalThis.fetch = mock(async (...args: unknown[]) => {
@@ -80,13 +80,13 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     // Panel should be visible
-    expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+    expect(screen.getByText('Automations')).toBeInTheDocument()
   })
 
   it('renders the error fallback when the tasks query rejects', async () => {
     // Override the default empty-list stub with a 500 so the query
     // settles into ``isError === true`` and the panel shows its error
-    // branch (AlertCircle + "Couldn't load scheduled tasks.").
+    // branch (AlertCircle + "Couldn't load automations").
     globalThis.fetch = mock(async (...args: unknown[]) => {
       const input = args[0] as RequestInfo | URL
       const url = typeof input === 'string' ? input : input.toString()
@@ -102,11 +102,11 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText("Couldn't load scheduled tasks.")).toBeInTheDocument()
+      expect(screen.getByText("Couldn't load automations")).toBeInTheDocument()
     })
     // The empty-state copy must NOT also be rendered — error and empty
     // are mutually exclusive branches in the component.
-    expect(screen.queryByText(/No scheduled tasks yet/i)).toBeNull()
+    expect(screen.queryByText(/No automations yet/i)).toBeNull()
   })
 
   it('renders the empty-state message when the tasks query resolves to no tasks', async () => {
@@ -115,26 +115,26 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText(/No scheduled tasks yet/i)).toBeInTheDocument()
+      expect(screen.getByText(/No automations yet/i)).toBeInTheDocument()
     })
-    expect(screen.queryByText("Couldn't load scheduled tasks.")).toBeNull()
+    expect(screen.queryByText("Couldn't load automations")).toBeNull()
   })
 
-  it('has no create button in the header while the form is open; the empty list offers "New task"', async () => {
+  it('has no create button in the header while the form is open; the empty list offers "New"', async () => {
     renderSchedulerPanel()
 
     // Wait for panel to load
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    // With no tasks the form is already open under a "New task" title, so the
+    // With no tasks the form is already open under a "New" title, so the
     // header needs no button for it (and the old "Create new task" is gone).
-    // The one "New task" button left is the empty list's action: it takes
+    // The one "New" button left is the empty list's action: it takes
     // focus to the open form's first question instead of opening it again.
-    expect(await screen.findByRole('heading', { name: 'New task' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'New automation' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Create new task/i })).toBeNull()
-    const action = await screen.findByRole('button', { name: 'New task' })
+    const action = await screen.findByRole('button', { name: 'New' })
     expect(action.closest('[data-slot="overlay-header"]')).toBeNull()
     await userEvent.setup().click(action)
     expect(document.activeElement === screen.getByLabelText('What should it do?')).toBe(true)
@@ -144,11 +144,11 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
     // Close button should be visible
-    const closeButton = screen.getByRole('button', { name: 'Close scheduled tasks' })
+    const closeButton = screen.getByRole('button', { name: 'Close automations' })
     expect(closeButton).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Close scheduler panel/i })).toBeNull()
   })
@@ -157,11 +157,11 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
     // Search input should be visible
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i)
+    const searchInput = screen.getByPlaceholderText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
   })
 
@@ -170,10 +170,10 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i)
+    const searchInput = screen.getByPlaceholderText(/Search automations/i)
     await user.type(searchInput, 'daily')
 
     expect(searchInput).toHaveValue('daily')
@@ -184,10 +184,10 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i) as HTMLInputElement
+    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
     await user.type(searchInput, 'test-search')
 
     // Verify the search input value was updated
@@ -199,10 +199,10 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i) as HTMLInputElement
+    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
     await user.type(searchInput, 'test')
     expect(searchInput.value).toBe('test')
 
@@ -214,15 +214,15 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
     // Header should be present
-    const header = screen.getByRole('heading', { name: /^Scheduled tasks/ })
+    const header = screen.getByRole('heading', { name: /^Automations/ })
     expect(header).toBeInTheDocument()
 
     // Search input should be present
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i)
+    const searchInput = screen.getByPlaceholderText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
   })
 
@@ -230,46 +230,38 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const closeButton = screen.getByRole('button', { name: 'Close scheduled tasks' })
-    expect(closeButton).toHaveAttribute('aria-label', 'Close scheduled tasks')
+    const closeButton = screen.getByRole('button', { name: 'Close automations' })
+    expect(closeButton).toHaveAttribute('aria-label', 'Close automations')
   })
 
   it('has accessible search input', async () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i)
+    const searchInput = screen.getByPlaceholderText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
-    expect(searchInput).toHaveAttribute('placeholder', 'Search tasks…')
+    expect(searchInput).toHaveAttribute('placeholder', 'Search automations…')
   })
 
-  it('shows the task count as the header subtitle once the list has loaded', async () => {
+  it('names the computer they run on as the header subtitle, with no count', async () => {
     renderSchedulerPanel()
 
-    expect(await screen.findByText('0 tasks')).toBeInTheDocument()
-    expect(screen.queryByText(/All scheduled tasks/i)).toBeNull()
-  })
-
-  it('hides the task count while the list is loading', () => {
-    globalThis.fetch = mock(() => new Promise(() => undefined)) as unknown as typeof fetch
-    renderSchedulerPanel()
-
-    expect(screen.getByRole('heading', { name: 'Scheduled tasks' })).toBeInTheDocument()
+    expect(await screen.findByText(/^On .+\. They run while it is awake, with or without a window\.$/)).toBeInTheDocument()
     expect(screen.queryByText(/^\d+ tasks?$/)).toBeNull()
   })
 
   it('has no icon or count pill beside the header title', async () => {
     renderSchedulerPanel()
 
-    const header = await screen.findByRole('heading', { name: 'Scheduled tasks' })
+    const header = await screen.findByRole('heading', { name: 'Automations' })
     expect(header.querySelector('svg')).toBeNull()
-    expect(header.textContent).toBe('Scheduled tasks')
+    expect(header.textContent).toBe('Automations')
   })
 
   it('maintains search input value when typing', async () => {
@@ -277,10 +269,10 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i) as HTMLInputElement
+    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
 
     await user.type(searchInput, 'daily')
     expect(searchInput.value).toBe('daily')
@@ -294,10 +286,10 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i) as HTMLInputElement
+    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
 
     await user.type(searchInput, 'a')
     expect(searchInput.value).toBe('a')
@@ -352,7 +344,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     await screen.findAllByText('Daily report')
     expect(screen.getByText('Weekly sync')).toBeInTheDocument()
 
-    const searchInput = screen.getByPlaceholderText(/Search tasks/i)
+    const searchInput = screen.getByPlaceholderText(/Search automations/i)
     await user.type(searchInput, 'daily')
 
     expect(searchInput).toHaveValue('daily')
@@ -365,7 +357,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
     // The backdrop should have z-40 and the panel should have z-50
@@ -380,10 +372,10 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('Scheduled tasks')).toBeInTheDocument()
+      expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const panel = screen.getByRole('dialog', { name: /scheduled tasks/i })
+    const panel = screen.getByRole('dialog', { name: /automations/i })
     expect(panel).toBeInTheDocument()
     expect(panel).toHaveAttribute('aria-modal', 'true')
   })

@@ -73,7 +73,7 @@ export function StartupSection() {
       <PanelRow
         label="Open at login"
         htmlFor="open-at-login"
-        description={`OpenAgentd starts in the background when you sign in to this computer, so scheduled tasks run and your other devices can reach it. Open it from ${openFrom(getPlatform().os)}.`}
+        description={`OpenAgentd starts in the background when you sign in to this computer, so automations run and your other devices can reach it. Open it from ${openFrom(getPlatform().os)}.`}
       >
         <Switch id="open-at-login" checked={enabled} disabled={saving} onCheckedChange={change} />
       </PanelRow>

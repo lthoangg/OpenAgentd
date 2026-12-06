@@ -33,7 +33,7 @@ describe('scheduler task focus', () => {
 
     withTasks(<SchedulerDockView contextWorkspace={null} />)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit task' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument())
     expect(screen.getByText('Weekly report')).toBeInTheDocument()
     expect(screen.queryByText('Nightly build')).not.toBeInTheDocument()
     expect(useUIStore.getState().scheduledTaskFocus).toBeNull()
@@ -44,7 +44,7 @@ describe('scheduler task focus', () => {
 
     withTasks(<SchedulerPanel open onClose={() => {}} />)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit task' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument())
     expect(useUIStore.getState().scheduledTaskFocus).toBeNull()
   })
 })

@@ -35,7 +35,7 @@ export function DeleteTaskDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>Delete this task?</DialogTitle>
+          <DialogTitle>Delete this automation?</DialogTitle>
           <DialogDescription>
             &ldquo;{task.name}&rdquo; will be permanently deleted. This can't be undone.
           </DialogDescription>
@@ -46,7 +46,7 @@ export function DeleteTaskDialog({
           </Button>
           <Button type="button" variant="danger" onClick={deleteTask} disabled={deleteMutation.isPending}>
             {deleteMutation.isPending && <Loader2 size={13} className="animate-spin" />}
-            Delete task
+            Delete
           </Button>
         </DialogFooter>
       </DialogContent>

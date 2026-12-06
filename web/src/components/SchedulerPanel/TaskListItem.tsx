@@ -12,13 +12,10 @@ import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { ROW_ACTION, listRowSurface } from '@/components/ui/list-row'
 import { TEXT } from '@/components/ui/panel-tokens'
-import { formatScheduleLabel, isCronLabel, lastRunLabel, nextRunLabel, sentenceCase, taskState, TASK_LONG_PRESS_MOVE_TOLERANCE, TASK_LONG_PRESS_MS } from './utils'
-import { Chip } from '@/components/ui/chip'
+import { automationSummary, TASK_LONG_PRESS_MOVE_TOLERANCE, TASK_LONG_PRESS_MS } from './utils'
 import { Switch } from '@/components/ui/switch'
-import { WorkspaceBadge } from './ModeBadge'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { TaskActionsMenu, taskActionsMenuPoint } from './TaskActionsMenu'
-import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
 
 export function TaskListItem({
   task,
@@ -35,9 +32,6 @@ export function TaskListItem({
   const resumeMutation = useResumeScheduledTaskMutation()
   const triggerMutation = useTriggerScheduledTaskMutation()
   const isMobile = useIsMobile()
-  // The slug is the agent's schedule tool's name for the task: Full detail only.
-  const simple = useSimpleDetail()
-  const showSlug = !simple && task.slug !== task.name
   const isTauriMobile = isMobileApp(usePlatform())
   const [actionsPoint, setActionsPoint] = useState<{ x: number; y: number } | null>(null)
   // A phone's menu is an action sheet, from ⋯ or a long press alike.
@@ -58,9 +52,6 @@ export function TaskListItem({
     else pauseMutation.mutate(task.slug)
   }
 
-  const scheduleLabel = formatScheduleLabel(task)
-  const state = taskState(task)
-  const nextRun = nextRunLabel(task)
   const actionPending = triggerMutation.isPending || pauseMutation.isPending || resumeMutation.isPending
 
   return (
@@ -110,34 +101,11 @@ export function TaskListItem({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <p className={cn('truncate', TEXT.label)}>{task.name}</p>
-            {showSlug && (
-              <Chip mono title="Slug: the name the agent's schedule tool uses">
-                {task.slug}
-              </Chip>
-            )}
-          </div>
+          {/* The name alone: the slug is the detail's (Full detail), never the row's. */}
+          <p className={cn('truncate', TEXT.label)}>{task.name}</p>
 
-          {phoneSheet && !isCronLabel(scheduleLabel) ? (
-            // A phone reads the schedule as a sentence (mockup J9); a cron
-            // expression stays mono.
-            <p data-schedule-label="" className="mt-1 truncate text-sm text-(--color-text-2)">{sentenceCase(scheduleLabel)}</p>
-          ) : (
-            <p className="mt-1 truncate font-mono text-meta text-(--color-text-2)">{scheduleLabel}</p>
-          )}
-
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <WorkspaceBadge task={task} />
-            <Chip tone={state.tone} spinner={state.spinner}>
-              {state.label}
-            </Chip>
-          </div>
-
-          <p className={cn('mt-1.5 truncate', TEXT.hint)}>
-            {lastRunLabel(task)}
-            {nextRun && ` · ${nextRun.replace('Next run', 'next')}`}
-          </p>
+          {/* One line, in words (gallery page 8): when, where, how the last run went. */}
+          <p data-schedule-label="" className={cn('mt-1 truncate', TEXT.hint)}>{automationSummary(task)}</p>
 
           {task.last_error && (
             <p className="mt-1 truncate text-meta text-(--color-error)" title={task.last_error}>
@@ -196,7 +164,7 @@ export function TaskListItem({
           task.status === 'paused'
             ? { id: 'resume', label: 'Resume', icon: Play, run: togglePaused }
             : { id: 'pause', label: 'Pause', icon: Pause, run: togglePaused },
-          { id: 'delete', label: 'Delete task…', icon: Trash2, danger: true, separatorBefore: true, run: () => setDeleteConfirmationOpen(true) },
+          { id: 'delete', label: 'Delete…', icon: Trash2, danger: true, separatorBefore: true, run: () => setDeleteConfirmationOpen(true) },
         ]}
       />
     ) : actionsPoint && (

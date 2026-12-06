@@ -53,7 +53,7 @@ describe('loading placeholders wait a beat', () => {
 
   it('scheduler task list skeleton', () => {
     render(<TaskListPane tasks={[]} isLoading isError={false} selectedTaskId={null} onSelect={() => {}} onDeleted={() => {}} />)
-    const status = screen.getByRole('status', { name: 'Loading scheduled tasks' })
+    const status = screen.getByRole('status', { name: 'Loading automations' })
     expect(waitsABeat(status)).toBe(true)
     // Rows, not a spinner with a sentence.
     expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)

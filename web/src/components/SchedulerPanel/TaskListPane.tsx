@@ -1,10 +1,10 @@
 /**
- * TaskListPane — search + scheduled-task list, shared by the scheduler
- * overlay and the review dock's Schedule tab.
+ * TaskListPane: search and the automations list, shared by the Automations
+ * overlay (phone) and the canvas tab. The list ends with the ask-in-chat hint.
  */
 import { useState } from 'react'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
-import { AlertCircle, Clock, Plus } from 'lucide-react'
+import { AlertCircle, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SearchBar } from '@/components/ui/search-bar'
@@ -12,6 +12,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { TaskListItem } from './TaskListItem'
 import { useSchedulerChrome } from './chrome'
+import { TEXT } from '@/components/ui/panel-tokens'
+import { cn } from '@/lib/utils'
+
+/** Automations are made in chat too: the list says so where it ends (gallery page 8). */
+export const ASK_IN_CHAT_HINT = 'Or say it in any chat: \u201cevery weekday at 9, check the build and tell me if it broke.\u201d The agent sets it up and it shows here.'
 
 export interface TaskListPaneProps {
   tasks: ScheduledTaskResponse[]
@@ -23,7 +28,7 @@ export interface TaskListPaneProps {
   onSelect: (id: string) => void
   onDeleted: (id: string) => void
   /**
-   * The empty state's "New task" action: opens the create form, or, where the
+   * The empty state's "New" action: opens the create form, or, where the
    * form is already beside the list, moves focus to it.
    */
   onCreate?: () => void
@@ -65,7 +70,7 @@ export function TaskListPane({
         }
       >
         <SearchBar
-          placeholder="Search tasks…"
+          placeholder="Search automations…"
           value={searchQuery}
           onChange={(event) => {
             const nextQuery = event.target.value
@@ -84,7 +89,8 @@ export function TaskListPane({
             tone="error"
             className="px-6 py-12"
             icon={AlertCircle}
-            title="Couldn't load scheduled tasks."
+            title="Couldn't load automations"
+            body="Check that OpenAgentd is running, then try again."
             action={onRetry ? <Button size="sm" onClick={onRetry}>Retry</Button> : undefined}
           />
         ) : filteredTasks.length === 0 ? (
@@ -92,15 +98,9 @@ export function TaskListPane({
             fill={false}
             className="px-6 py-12"
             icon={Clock}
-            title={searchQuery ? 'No tasks match your search' : 'No scheduled tasks yet'}
-            action={
-              !searchQuery && onCreate ? (
-                <Button size="sm" onClick={onCreate}>
-                  <Plus size={13} aria-hidden="true" />
-                  New task
-                </Button>
-              ) : undefined
-            }
+            title={searchQuery ? 'No automations match your search' : 'No automations yet'}
+            body={searchQuery ? undefined : ASK_IN_CHAT_HINT}
+            action={!searchQuery && onCreate ? <Button size="sm" onClick={onCreate}>New</Button> : undefined}
           />
         ) : (
           <div className="divide-y divide-(--color-border-subtle) border-b border-(--color-border-subtle)">
@@ -114,6 +114,9 @@ export function TaskListPane({
               />
             ))}
           </div>
+        )}
+        {!isLoading && !isError && filteredTasks.length > 0 && !searchQuery && (
+          <p className={cn('px-4 py-4', TEXT.hint)}>{ASK_IN_CHAT_HINT}</p>
         )}
       </div>
     </>
@@ -129,7 +132,7 @@ function TaskListSkeleton() {
   return (
     <div
       role="status"
-      aria-label="Loading scheduled tasks"
+      aria-label="Loading automations"
       className="oa-fade-in-late divide-y divide-(--color-border-subtle) border-b border-(--color-border-subtle)"
     >
       {[0, 1, 2].map((row) => (

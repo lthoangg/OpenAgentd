@@ -149,7 +149,7 @@ export interface NewSessionChoice {
 
 /**
  * The bottom toolbar, floating over the end of the list as iOS 26's does:
- * a pill of icon buttons on the left (Settings, Scheduled, Usage, and the
+ * a pill of icon buttons on the left (Settings, Automations, Usage, and the
  * theme, which shows the current choice and moves to the next on a tap:
  * System → Light → Dark) and the round ✎ New session on the right, under the
  * thumb. They are actions, not tabs, so there are no captions; each button
@@ -184,7 +184,7 @@ export function SessionsPageToolbar({
   const nextTheme = THEME_OPTIONS.find((option) => option.value === NEXT_THEME[preference])?.label
   const items: ToolbarItem[] = [
     { label: 'Settings', icon: Settings, onClick: onOpenSettings },
-    { label: 'Scheduled', icon: Clock, onClick: onOpenScheduler },
+    { label: 'Automations', icon: Clock, onClick: onOpenScheduler },
     { label: 'Usage', icon: Activity, onClick: onOpenUsage },
     {
       label: `Theme: ${theme.label}`,

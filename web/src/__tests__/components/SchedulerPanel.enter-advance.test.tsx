@@ -86,13 +86,13 @@ describe('scheduler forms on a touch keyboard: Enter moves to the next field', (
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     fireEvent.change(screen.getByLabelText('What should it do?'), { target: { value: 'Valid prompt' } })
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-    const sessionId = screen.getByLabelText('Session ID') as HTMLInputElement
+    const sessionId = screen.getByLabelText('Chat ID') as HTMLInputElement
 
     await user.click(sessionId)
     await user.keyboard('{Enter}')
 
     expect(createMutate).not.toHaveBeenCalled()
-    expect(document.activeElement === screen.getByRole('button', { name: 'Create task' })).toBe(true)
+    expect(document.activeElement === screen.getByRole('button', { name: 'Save' })).toBe(true)
   })
 
   it('CreateTaskForm: only the submit button submits', async () => {
@@ -100,7 +100,7 @@ describe('scheduler forms on a touch keyboard: Enter moves to the next field', (
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     fireEvent.change(screen.getByLabelText('What should it do?'), { target: { value: 'Valid prompt' } })
 
-    await user.click(screen.getByRole('button', { name: 'Create task' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(createMutate).toHaveBeenCalledTimes(1)
   })
 

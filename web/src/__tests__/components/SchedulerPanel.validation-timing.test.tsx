@@ -60,7 +60,7 @@ describe('Create task validation timing', () => {
   it('focuses the first invalid field when a submit fails', async () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(screen.getByText('Say what the task should do.')).toBeInTheDocument()
     expect(screen.getByText('Choose a time.')).toBeInTheDocument()
@@ -71,7 +71,7 @@ describe('Create task validation timing', () => {
   it('clears an error as soon as its field is fixed, leaving the others', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: 'Write the nightly report' } })
@@ -83,7 +83,7 @@ describe('Create task validation timing', () => {
 
   it('shows the error again if the fixed field is broken again', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: 'Write the nightly report' } })
     fireEvent.change(prompt, { target: { value: '' } })
@@ -95,7 +95,7 @@ describe('Create task validation timing', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     expect(screen.getByLabelText('Time')).toHaveAttribute('enterkeyhint', 'next')
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-    expect(screen.getByLabelText('Session ID')).toHaveAttribute('enterkeyhint', 'done')
+    expect(screen.getByLabelText('Chat ID')).toHaveAttribute('enterkeyhint', 'done')
     expect(screen.getByLabelText('Name')).toHaveAttribute('enterkeyhint', 'next')
   })
 })
@@ -105,7 +105,7 @@ describe('Edit task validation timing', () => {
     renderWithQuery(<EditTaskForm task={task()} onSuccess={() => {}} onCancel={() => {}} />)
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(document.activeElement === prompt).toBe(true))
     fireEvent.change(prompt, { target: { value: 'Fixed prompt' } })
@@ -120,7 +120,7 @@ describe('Edit task validation timing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
     fireEvent.change(screen.getByLabelText('Stop after'), { target: { value: '0.5' } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(document.activeElement === screen.queryByLabelText('Stop after')).toBe(true))
     expect(screen.getByText('Enter a whole number above zero, or leave it empty.')).toBeInTheDocument()

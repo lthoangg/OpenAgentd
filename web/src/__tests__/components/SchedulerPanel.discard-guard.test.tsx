@@ -41,7 +41,7 @@ describe('scheduler overlay — unsaved task', () => {
     const onClose = mock(() => {})
     wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Close scheduled tasks' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Close automations' }))
 
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Discard changes?')).toBeNull()
@@ -53,7 +53,7 @@ describe('scheduler overlay — unsaved task', () => {
     wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close scheduled tasks' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close automations' }))
     expect(await screen.findByText('Discard changes?')).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
     // A confirm has no × of its own; the overlay's is the only Close left.
@@ -79,7 +79,7 @@ describe('scheduler overlay — unsaved task', () => {
     wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Summarise the day' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close scheduled tasks' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close automations' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }))
 
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -89,7 +89,7 @@ describe('scheduler overlay — unsaved task', () => {
     stubApi([task('Existing reminder')])
     wrap(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
     // With a task in the list its detail opens first; "New task" shows the form
-    fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
 
     fireEvent.click(screen.getByRole('button', { name: /^Existing reminder/ }))
@@ -111,10 +111,10 @@ describe('scheduler overlay — unsaved task', () => {
     stubApi([task('Existing reminder')])
     wrap(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     expect(await screen.findByLabelText('What should it do?')).toBeInTheDocument()
     // The header button gives way to the form it opens
-    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /^Existing reminder/ }))
     expect(await screen.findByRole('heading', { name: 'Existing reminder' })).toBeInTheDocument()
@@ -126,10 +126,10 @@ describe('scheduler overlay — unsaved task', () => {
     const onClose = mock(() => {})
     wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByLabelText('What should it do?')).toHaveValue(''))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close scheduled tasks' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close automations' }))
 
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Discard changes?')).toBeNull()
@@ -139,7 +139,7 @@ describe('scheduler overlay — unsaved task', () => {
 describe('scheduler dock tab — unsaved task', () => {
   // An empty list has "New task" in its toolbar and in its empty state; the
   // toolbar's comes first.
-  const newTask = async () => (await screen.findAllByRole('button', { name: 'New task' }))[0]
+  const newTask = async () => (await screen.findAllByRole('button', { name: 'New' }))[0]
 
   it('asks before going back to the list over unsaved input', async () => {
     stubApi([])
@@ -147,7 +147,7 @@ describe('scheduler dock tab — unsaved task', () => {
     fireEvent.click(await newTask())
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to task list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to automations' }))
 
     expect(await screen.findByText('Discard changes?')).toBeInTheDocument()
     expect(screen.getByLabelText('What should it do?')).toHaveValue('Nightly report')
@@ -159,7 +159,7 @@ describe('scheduler dock tab — unsaved task', () => {
     fireEvent.click(await newTask())
     await screen.findByLabelText('What should it do?')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to task list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to automations' }))
 
     await waitFor(() => expect(screen.queryByLabelText('What should it do?')).toBeNull())
     expect(screen.queryByText('Discard changes?')).toBeNull()

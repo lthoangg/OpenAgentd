@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   useScheduledTasksQuery,
 } from '@/queries'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useComputerName } from '@/hooks/use-computer-name'
 import { NEW_SCHEDULED_TASK, useUIStore } from '@/stores/useUIStore'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { Button } from '@/components/ui/button'
@@ -41,6 +40,7 @@ export function SchedulerPanel({
   const detailRef = useRef<HTMLDivElement>(null)
 
   const tasksQuery = useScheduledTasksQuery()
+  const computerLine = `On ${useComputerName().name}. They run while it is awake, with or without a window.`
   const { refetch: refetchTasks } = tasksQuery
 
   useEffect(() => {
@@ -112,7 +112,7 @@ export function SchedulerPanel({
       // A phone's Back (Escape here) leaves a task for the list before it
       // closes the sheet, as the ‹ does.
       onEscape={isMobile && mobilePane !== 'list' ? () => guard(handleBackToList) : undefined}
-      label="Scheduled tasks"
+      label="Automations"
       maxWidth={OVERLAY_MAX_WIDTH.split}
     >
       {provide(<>
@@ -121,42 +121,32 @@ export function SchedulerPanel({
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">
               {isMobile && mobilePane === 'create'
-                ? 'New task'
+                ? 'New automation'
                 : isMobile && mobilePane === 'detail'
-                  ? (selectedTask?.name ?? 'Task')
-                  : largeTitle ? '' : 'Scheduled tasks'}
+                  ? (selectedTask?.name ?? 'Automation')
+                  : largeTitle ? '' : 'Automations'}
             </span>
           </span>
         }
         subtitle={
-          !largeTitle && (!isMobile || mobilePane === 'list') && !tasksQuery.isLoading
-            ? `${tasks.length} task${tasks.length === 1 ? '' : 's'}`
-            : undefined
+          !largeTitle && (!isMobile || mobilePane === 'list') ? computerLine : undefined
         }
         onClose={close}
-        closeLabel="Close scheduled tasks"
+        closeLabel="Close automations"
         back={isMobile && mobilePane !== 'list'
-          ? { label: 'Scheduled', onBack: handleBackToList, ariaLabel: 'Back to task list' }
+          ? { label: 'Automations', onBack: handleBackToList, ariaLabel: 'Back to automations' }
           : undefined}
         actions={
           <>
             {!isMobile && tasks.length > 0 && (selectedTaskId !== null || !creating) && (
               <Button size="sm" className="md:h-7" onClick={handleOpenCreate}>
-                <Plus size={12} aria-hidden="true" />
-                New task
+                New
               </Button>
             )}
             {isMobile && mobilePane === 'list' && (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button size="icon-sm" className="md:size-7" onClick={handleOpenCreate} aria-label="New task">
-                      <Plus size={13} />
-                    </Button>
-                  }
-                />
-                <TooltipContent>New task</TooltipContent>
-              </Tooltip>
+              <Button size="sm" onClick={handleOpenCreate}>
+                New
+              </Button>
             )}
           </>
         }
@@ -169,8 +159,8 @@ export function SchedulerPanel({
           <div className={`flex flex-col bg-(--bg-sidebar) ${isMobile ? 'w-full' : 'w-96 shrink-0 border-r border-(--color-border)'}`}>
             {largeTitle && (
               <div className="px-4 pt-2 pb-2">
-                <h1 className="text-large-title font-bold text-(--color-text)">Scheduled tasks</h1>
-                {!tasksQuery.isLoading && <p className="text-xs text-(--color-text-muted)">{`${tasks.length} task${tasks.length === 1 ? '' : 's'}`}</p>}
+                <h1 className="text-large-title font-bold text-(--color-text)">Automations</h1>
+                <p className="text-xs text-(--color-text-muted)">{computerLine}</p>
               </div>
             )}
             <TaskListPane

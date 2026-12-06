@@ -26,7 +26,7 @@ describe('SchedulerDockView toolbar', () => {
       </QueryClientProvider>,
     )
 
-    const button = await screen.findByRole('button', { name: 'New task' })
+    const button = await screen.findByRole('button', { name: 'New' })
     // ``Button`` carries the 36px touch minimum (index.css: [data-slot="button"]).
     expect(button.getAttribute('data-slot')).toBe('button')
     expect(button.className).not.toMatch(/(^|\s)border(-\w+)?(\s|$)/)

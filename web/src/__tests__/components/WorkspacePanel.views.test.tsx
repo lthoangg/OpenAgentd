@@ -275,39 +275,39 @@ describe('Review dock side questions tab', () => {
   })
 })
 
-describe('Review dock Schedule tab', () => {
-  it('lists scheduled tasks from every workspace and stacks detail over the list', async () => {
+describe('Review dock Automations tab', () => {
+  it('lists automations from every workspace and stacks detail over the list', async () => {
     const user = userEvent.setup()
     await renderPanel({ request: { view: 'schedule', key: 1 } })
 
-    const tab = await screen.findByRole('button', { name: 'Scheduled tasks' })
+    const tab = await screen.findByRole('button', { name: 'Automations' })
     expect(tab.getAttribute('aria-current')).toBe('true')
-    expect(await screen.findByText('All workspaces')).toBeTruthy()
+    expect(await screen.findByText(/^On .+. They run while it is awake/)).toBeTruthy()
     await waitFor(() => expect(screen.getByText('Nightly report')).toBeTruthy())
 
     await user.click(screen.getByText('Nightly report'))
-    const back = await screen.findByRole('button', { name: 'Back to task list' })
+    const back = await screen.findByRole('button', { name: 'Back to automations' })
     // Stacked host: the back arrow replaces the overlay's close control.
     expect(screen.queryByRole('button', { name: 'Close detail' })).toBeNull()
     await user.click(back)
-    expect(await screen.findByText('All workspaces')).toBeTruthy()
+    expect(await screen.findByText(/^On .+. They run while it is awake/)).toBeTruthy()
   })
 
-  it('opens the create form from New task and returns with the back arrow', async () => {
+  it('opens the create form from New and returns with the back arrow', async () => {
     const user = userEvent.setup()
     await renderPanel({ request: { view: 'schedule', key: 1 } })
 
-    await user.click(await screen.findByRole('button', { name: 'New task' }))
+    await user.click(await screen.findByRole('button', { name: 'New' }))
     expect(await screen.findByLabelText('What should it do?')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Back to task list' }))
-    expect(await screen.findByRole('button', { name: 'New task' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Back to automations' }))
+    expect(await screen.findByRole('button', { name: 'New' })).toBeTruthy()
   })
 
   it('uses container breakpoints so forms fit the dock width', async () => {
     const user = userEvent.setup()
     const { container } = await renderPanel({ request: { view: 'schedule', key: 1 } })
 
-    await user.click(await screen.findByRole('button', { name: 'New task' }))
+    await user.click(await screen.findByRole('button', { name: 'New' }))
     await screen.findByLabelText('What should it do?')
     expect(container.querySelector('.\\@container')).not.toBeNull()
     expect(container.innerHTML).not.toMatch(/\bsm:grid-cols/)

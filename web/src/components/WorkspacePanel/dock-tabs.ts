@@ -35,7 +35,7 @@ export const RESULT_TAB_ID = 'result'
 export type DockTab =
   | { id: typeof REVIEW_TAB_ID; type: 'review'; title: 'Git' }
   | { id: typeof TASKS_TAB_ID; type: 'tasks'; title: 'Tasks' }
-  | { id: typeof SCHEDULE_TAB_ID; type: 'schedule'; title: 'Scheduled tasks' }
+  | { id: typeof SCHEDULE_TAB_ID; type: 'schedule'; title: 'Automations' }
   | { id: typeof PLAN_TAB_ID; type: 'plan'; title: 'Plan' }
   | { id: typeof BTW_TAB_ID; type: 'btw'; title: 'Side questions' }
   /** A plan chat's Result: how its goal came out (only while the session has a goal). */
@@ -116,7 +116,7 @@ export interface TerminalRunRequest {
 
 export const REVIEW_TAB: DockTabOf<'review'> = { id: REVIEW_TAB_ID, type: 'review', title: 'Git' }
 export const TASKS_TAB: DockTabOf<'tasks'> = { id: TASKS_TAB_ID, type: 'tasks', title: 'Tasks' }
-export const SCHEDULE_TAB: DockTabOf<'schedule'> = { id: SCHEDULE_TAB_ID, type: 'schedule', title: 'Scheduled tasks' }
+export const SCHEDULE_TAB: DockTabOf<'schedule'> = { id: SCHEDULE_TAB_ID, type: 'schedule', title: 'Automations' }
 export const PLAN_TAB: DockTabOf<'plan'> = { id: PLAN_TAB_ID, type: 'plan', title: 'Plan' }
 export const BTW_TAB: DockTabOf<'btw'> = { id: BTW_TAB_ID, type: 'btw', title: 'Side questions' }
 export const RESULT_TAB: DockTabOf<'result'> = { id: RESULT_TAB_ID, type: 'result', title: 'Result' }
@@ -190,7 +190,7 @@ export function dockTabLabel(tab: DockTab): string {
     case 'commit':
       return `Commit ${tab.commit.short_sha}`
     case 'schedule':
-      return 'Scheduled tasks'
+      return 'Automations'
     case 'plan':
       return 'Plan'
     case 'btw':

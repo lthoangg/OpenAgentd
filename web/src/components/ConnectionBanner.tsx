@@ -73,9 +73,12 @@ export function ConnectionBanner({ retry = true }: {
     if (!isPhone && retry) actions.push({ label: 'Reconnect', quiet: true, run: () => { void health.refetch() } })
     if (builtin) actions.push({ label: builtin, disabled: starting, run: () => { void switchToBuiltin() } })
     actions.push({ label: 'Switch computer', run: () => (isPhone ? openServersScreen() : setDialogOpen(true)) })
+    // A phone strip stays one line beside Switch computer, so it says less.
     connection = status?.external
-      ? { severity: 'error', text: `${label} is offline. Its chats can't run until it's back.`, actions }
-      : { severity: 'warn', busy: true, text: `${label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Lost the connection to ${label}`}. Trying again…`, actions }
+      ? { severity: 'error', text: isPhone ? `${label} is offline` : `${label} is offline. Its chats can't run until it's back.`, actions }
+      : { severity: 'warn', busy: true, text: isPhone
+          ? (label === 'built-in' ? 'Stopped on this computer' : `Can't reach ${label}`)
+          : `${label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Lost the connection to ${label}`}. Trying again…`, actions }
   }
   const strip = stripOf([...(connection ? [connection] : []), ...Object.values(published)])
 

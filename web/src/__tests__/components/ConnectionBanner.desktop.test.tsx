@@ -69,6 +69,21 @@ describe('ConnectionBanner on desktop', () => {
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Switch computer'])
   })
 
+  // 390pt leaves room for about 25 characters beside Switch computer; the
+  // spinner already says it is trying again.
+  it('says it short on a phone so the one line is not cut', () => {
+    isPhone = true
+    render(<ConnectionBanner />)
+    expect(screen.getByRole('alert').querySelector('p')?.textContent).toBe('Stopped on this computer')
+  })
+
+  it('names an unreachable remote computer short on a phone', () => {
+    isPhone = true
+    status = { ...BUNDLED, mode: 'remote', external: true, base_url: 'http://mini.local:4082' }
+    render(<ConnectionBanner />)
+    expect(screen.getByRole('alert').querySelector('p')?.textContent).toMatch(/^.+ is offline$/)
+  })
+
   it('sends a phone to its Computers screen, not a dialog', () => {
     isPhone = true
     const before = useServersScreenStore.getState().request

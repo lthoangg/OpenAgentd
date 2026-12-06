@@ -667,6 +667,12 @@ impl Log {
 mod tests {
     use super::*;
 
+    /// `stop_all` ends every command in the process. nextest runs each test
+    /// in its own process; `cargo test` runs them as threads of one, where a
+    /// shutdown would end the other tests' commands. Tests that start
+    /// commands share this lock, and the shutdown test takes it alone.
+    static COMMANDS: std::sync::LazyLock<tokio::sync::RwLock<()>> = std::sync::LazyLock::new(|| tokio::sync::RwLock::new(()));
+
     /// `sh -c script`, in its own process group as the shell tool starts it.
     fn sh(script: &str) -> tokio::process::Command {
         let mut cmd = tokio::process::Command::new("sh"); // posix-only: this module's tests are unix-only
@@ -731,6 +737,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_command_gets_a_number_a_log_and_a_record() {
+        let _commands = COMMANDS.read().await;
         let d = tempfile::tempdir().unwrap();
         let script = "echo one; echo two 1>&2; exit 3";
         let job = start(sh(script), spec("s-capture", d.path(), script)).unwrap();
@@ -753,6 +760,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_session_waits_only_for_a_waited_command() {
+        let _commands = COMMANDS.read().await;
         let d = tempfile::tempdir().unwrap();
         let server = start(sh("sleep 30"), spec("s-wait", d.path(), "sleep 30")).unwrap();
         assert!(!has_waited("s-wait") && !sessions_waiting().contains(&key("s-wait")));
@@ -772,6 +780,7 @@ mod tests {
     async fn a_stop_ends_the_whole_process_group_and_says_why() {
         use nix::sys::signal::kill;
         use nix::unistd::Pid;
+        let _commands = COMMANDS.read().await;
         let d = tempfile::tempdir().unwrap();
         let pidfile = d.path().join("child");
         let script = format!("sleep 60 & echo $! > '{}'; wait", pidfile.display());
@@ -793,6 +802,7 @@ mod tests {
     /// all agree on whichever came first.
     #[tokio::test]
     async fn a_stop_racing_the_exit_ends_the_command_once() {
+        let _commands = COMMANDS.read().await;
         let d = tempfile::tempdir().unwrap();
         for i in 0..12u64 {
             let session = format!("s-race-{i}");
@@ -817,6 +827,7 @@ mod tests {
     #[tokio::test]
     async fn a_waited_command_checks_in_while_it_runs_and_is_never_ended_for_it() {
         static SEEN: Mutex<Vec<(u64, usize, String)>> = Mutex::new(Vec::new());
+        let _commands = COMMANDS.read().await;
         set_event_handler(|event| {
             if let Event::StillRunning(p) = event {
                 if p.job.session_id == "s-check-in" {
@@ -837,6 +848,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_command_that_leaves_a_process_holding_its_output_still_ends() {
+        let _commands = COMMANDS.read().await;
         let d = tempfile::tempdir().unwrap();
         // The shell exits at once; `sleep` keeps the pipe open.
         let job = start(sh("sleep 30 & echo left"), spec("s-orphan", d.path(), "sleep 30 &")).unwrap();
@@ -846,11 +858,11 @@ mod tests {
     }
 
     /// Quitting ends what the server started; the next start finds each
-    /// command recorded as ended by the shutdown and reports it. (Every
-    /// test has its own process under nextest, so ending "every command"
-    /// ends only this test's.)
+    /// command recorded as ended by the shutdown and reports it. (It holds
+    /// [`COMMANDS`] alone, so ending "every command" ends only this test's.)
     #[tokio::test]
     async fn a_shutdown_ends_every_command_and_the_next_start_takes_them() {
+        let _commands = COMMANDS.write().await;
         let root = tempfile::tempdir().unwrap();
         let in_session = |id: &str| root.path().join(id);
         let build = start(sh("sleep 60"), Start { wait: true, ..spec("sess-a", &in_session("sess-a"), "make build") }).unwrap();

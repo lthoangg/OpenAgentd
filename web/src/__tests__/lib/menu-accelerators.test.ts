@@ -57,13 +57,8 @@ const MENU_SHORTCUTS: Record<string, AppShortcutName> = {
 /** Keys only the native shell handles: the page has no binding for them. */
 const NATIVE_ONLY = new Set(['quit', 'new_window', 'zoom_in', 'zoom_out', 'zoom_reset'])
 
-/**
- * Menu items whose in-app shortcut is gone: the canvas is one tab strip, so
- * Split Review Panel (Right, Down) does nothing on the page
- * (``lib/desktop-commands.ts``). The native menu still lists them until
- * menu.rs drops them; no in-app shortcut may take their keys meanwhile.
- */
-const RETIRED = new Set(['split_review_panel', 'split_review_panel_down'])
+/** Menu items whose in-app shortcut is gone; no in-app shortcut may take their keys. None today. */
+const RETIRED = new Set<string>()
 
 describe('desktop menu accelerators', () => {
   const accelerators = menuAccelerators(menuSource)

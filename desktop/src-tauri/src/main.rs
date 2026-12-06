@@ -18,10 +18,7 @@ mod watchdog;
 mod remote_update;
 mod network_access;
 mod preview_relay;
-mod browser_cookies;
-mod browser_view;
 #[cfg(target_os = "macos")]
-mod webkit_extras;
 mod agent_pages;
 mod servers;
 mod shell_prefs;
@@ -689,7 +686,6 @@ fn main() {
         .plugin(tauri_plugin_deep_link::init())
         .manage(state)
         .manage(preview_relay::PreviewRelays::default())
-        .manage(browser_view::BrowserViews::default())
         .on_menu_event(|app, event| {
             if !island::session_menu::handle_menu_event(app, event.id().as_ref()) && !pet::menu::handle_menu_event(app, event.id().as_ref()) {
                 handle_desktop_menu(app, event.id().as_ref());
@@ -724,18 +720,6 @@ fn main() {
             commands::app_set_network_access_key,
             preview_relay::preview_relay_open,
             preview_relay::preview_relay_close,
-            browser_view::browser_view_open,
-            browser_view::browser_view_frame,
-            browser_view::browser_view_go,
-            browser_view::browser_view_close,
-            browser_view::browser_view_reset,
-            browser_view::browser_view_run,
-            browser_view::browser_view_dock,
-            browser_view::profile::browser_view_import_cookies,
-            browser_view::profile::browser_view_clear_cookies,
-            browser_view::profile::browser_profile_clear,
-            browser_view::downloads::browser_view_reveal_download,
-            browser_view::app_links::browser_view_open_app_link,
             menu::set_tray_session,
             app_menu::set_menu_text_size,
             context_menu::show_app_menu,
@@ -871,13 +855,6 @@ fn main() {
             }
             RunEvent::WindowEvent {
                 label,
-                event: WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. },
-                ..
-            } if label == MAIN_WINDOW || label.starts_with(SECONDARY_WINDOW_PREFIX) => {
-                browser_view::owner_changed(app, label.as_str());
-            }
-            RunEvent::WindowEvent {
-                label,
                 event: WindowEvent::CloseRequested { api, .. },
                 ..
             } if label == MAIN_WINDOW || label.starts_with(SECONDARY_WINDOW_PREFIX) => {
@@ -890,8 +867,6 @@ fn main() {
                         // Before the window goes: the agent's hidden pages
                         // must not keep an app open that would quit.
                         agent_pages::app_window_closing(app, label.as_str());
-                        // Before the window goes: its pages are child windows of it.
-                        browser_view::close_window(app, label.as_str());
                         let _ = window.destroy();
                         state
                             .window_backend_base_urls

@@ -17,8 +17,7 @@
 //! - No copies unless another shell window (tray popup, island, pet)
 //!   already keeps the app running: a hidden window must not stop closing
 //!   the last window from quitting the app where it quits today.
-//! - Local pages of the bundled server only; public sites stay in the app
-//!   window's browser view.
+//! - Local pages of the bundled server only.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -51,7 +50,6 @@ fn label_of(preview_id: &str) -> String {
 pub struct PreviewRow {
     pub id: String,
     pub workspace: String,
-    pub kind: String,
     #[serde(default)]
     pub agent_page: Option<serde_json::Value>,
 }
@@ -70,14 +68,14 @@ struct Opened {
 
 /// Whether hidden copies may run, from the labels of the windows that stay
 /// open: none while an app window is open, and only while another shell
-/// window keeps the app running (browser views and copies do not count).
+/// window keeps the app running (copies do not count).
 pub fn copies_allowed<'a>(labels: impl IntoIterator<Item = &'a str>) -> bool {
     let mut keeps_app = false;
     for label in labels {
         if !crate::window::is_overlay_window(label) {
             return false;
         }
-        if !is_agent_page_window(label) && !crate::browser_view::is_browser_window(label) {
+        if !is_agent_page_window(label) {
             keeps_app = true;
         }
     }
@@ -86,7 +84,7 @@ pub fn copies_allowed<'a>(labels: impl IntoIterator<Item = &'a str>) -> bool {
 
 /// The pages that get a hidden copy: the local pages an agent holds.
 pub fn wanted(rows: &[PreviewRow]) -> Vec<&PreviewRow> {
-    rows.iter().filter(|row| row.kind != "site" && row.agent_page.as_ref().is_some_and(|page| !page.is_null())).collect()
+    rows.iter().filter(|row| row.agent_page.as_ref().is_some_and(|page| !page.is_null())).collect()
 }
 
 /// What to do to go from `current` to `wanted` copies (preview id to the
@@ -357,8 +355,8 @@ fn hide_on_screen(app: &AppHandle, window: &tauri::WebviewWindow) {
 mod tests {
     use super::*;
 
-    fn row(id: &str, kind: &str, page: Option<serde_json::Value>) -> PreviewRow {
-        PreviewRow { id: id.into(), workspace: "/w".into(), kind: kind.into(), agent_page: page }
+    fn row(id: &str, page: Option<serde_json::Value>) -> PreviewRow {
+        PreviewRow { id: id.into(), workspace: "/w".into(), agent_page: page }
     }
 
     #[test]
@@ -373,13 +371,12 @@ mod tests {
     }
 
     #[test]
-    fn only_local_pages_an_agent_holds_get_a_copy() {
+    fn only_pages_an_agent_holds_get_a_copy() {
         let rows = vec![
-            row("held", "url", Some(serde_json::json!({"kind": "url", "url": "http://localhost:5173"}))),
-            row("file", "file", Some(serde_json::json!({"kind": "file", "path": "a.html"}))),
-            row("users", "url", None),
-            row("null", "url", Some(serde_json::Value::Null)),
-            row("site", "site", Some(serde_json::json!({"kind": "url", "url": "https://example.com"}))),
+            row("held", Some(serde_json::json!({"kind": "url", "url": "http://localhost:5173"}))),
+            row("file", Some(serde_json::json!({"kind": "file", "path": "a.html"}))),
+            row("users", None),
+            row("null", Some(serde_json::Value::Null)),
         ];
         let ids: Vec<&str> = wanted(&rows).iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids, ["held", "file"]);

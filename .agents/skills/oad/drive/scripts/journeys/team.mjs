@@ -99,7 +99,7 @@ export default async function team({ page, expect, step, api, history, run, newS
   })
 
   await step("the agent is nested under the lead in the sidebar and opens", async () => {
-    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
     const list = page.getByRole("complementary").first()
     // Earlier runs leave leads with the same toggle label, so open this
     // lead's children from its own row: ArrowRight expands a row.

@@ -95,7 +95,7 @@ async function runJourney(browser, name, run, width, report) {
      */
     async newSessionInDemo() {
       await ctx.open("/")
-      if (ctx.phone) await page.getByRole("button", { name: "New session", exact: true }).click()
+      if (ctx.phone) await page.getByRole("button", { name: "New chat", exact: true }).click()
       const project = page.getByRole("button", { name: /^Project: .*Change project$/ })
       // A desktop `/` can reopen the last chat (route restore): start a new one.
       if (!ctx.phone && !(await project.waitFor({ timeout: 3000 }).then(() => true, () => false))) {

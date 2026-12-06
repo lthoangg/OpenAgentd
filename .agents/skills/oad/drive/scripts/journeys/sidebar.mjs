@@ -29,7 +29,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
   })
 
   await step("search finds the other session", async () => {
-    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
     await page.getByRole("button", { name: /^Search( sessions)?$/ }).click()
     await page.getByRole("searchbox", { name: "Search sessions" }).fill("Bravo cleanup " + run)
     const results = page.getByRole("region", { name: "Search results" })
@@ -46,7 +46,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
   const renamed = `Renamed ${run}`
   await step("a session's menu renames it", async () => {
     if (phone) {
-      await page.getByRole("button", { name: "Back to Sessions" }).click()
+      await page.getByRole("button", { name: "Back to Chats" }).click()
       await hold(list.getByRole("button", { name: alpha, exact: true }))
       await page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }).click()
     } else {

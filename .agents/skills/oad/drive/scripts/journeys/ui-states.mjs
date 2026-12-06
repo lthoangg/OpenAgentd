@@ -6,13 +6,13 @@
 // group, the QR scanner's focus, and ✎'s sheet on a phone.
 // Feature notes: ../../features/ui-states.md
 export default async function uiStates({ page, expect, step, open, phone, run, demo, seedSession, newSessionInDemo, send, hold }) {
-  /** Sessions on a phone, which reopens the last session at `/`. */
+  /** Chats on a phone, which reopens the last chat at `/`. */
   const home = async () => {
     await open("/")
     if (!phone) return
-    const back = page.getByRole("button", { name: "Back to Sessions" })
-    const sessions = page.getByRole("heading", { name: "Sessions", level: 1 })
-    await back.or(sessions).first().waitFor()
+    const back = page.getByRole("button", { name: "Back to Chats" })
+    const chats = page.locator("[data-sessions-page-header] h1")
+    await back.or(chats).first().waitFor()
     if (await back.isVisible()) await back.click()
   }
   /** Wait for the page's finite animations (a toast or a sheet coming in), so the photo shows it settled. A cancelled one counts as done. */
@@ -244,7 +244,9 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await home()
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "Settings" })
-    await dialog.getByRole("button", { name: "Workspaces", exact: true }).click()
+    // Workspaces is a row of Agent (Settings in six pages).
+    await dialog.getByRole("button", { name: "Agent", exact: true }).first().click()
+    await dialog.getByRole("button", { name: /^Workspaces\b/ }).click()
     await dialog.getByRole("button", { name: "New group" }).click()
     await dialog.getByRole("textbox", { name: "Group name" }).fill(group)
     await dialog.getByRole("button", { name: "Create group" }).click()
@@ -304,8 +306,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   if (phone) {
     await step("holding ✎ opens a sheet of folders with a Cancel row", async () => {
       await home()
-      await hold(page.getByRole("button", { name: "New session", exact: true }))
-      const sheet = page.getByRole("dialog", { name: "New session in…" })
+      await hold(page.getByRole("button", { name: "New chat", exact: true }))
+      const sheet = page.getByRole("dialog", { name: "New chat in…" })
       await expect(sheet.getByRole("button", { name: /demo/ }).first()).toBeVisible()
       await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({ ratio: 1 })
       await settled()
@@ -314,8 +316,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     })
 
     await step("Cancel closes it", async () => {
-      await page.getByRole("dialog", { name: "New session in…" }).getByRole("button", { name: "Cancel", exact: true }).click()
-      await expect(page.getByRole("dialog", { name: "New session in…" })).toHaveCount(0)
+      await page.getByRole("dialog", { name: "New chat in…" }).getByRole("button", { name: "Cancel", exact: true }).click()
+      await expect(page.getByRole("dialog", { name: "New chat in…" })).toHaveCount(0)
     })
   }
 }

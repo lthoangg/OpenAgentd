@@ -1,0 +1,75 @@
+// The phone's levels (redesign 6.1, gallery page 5): Computers › Chats ›
+// Chat. The Chats screen is titled by the computer, has Settings and ✎ top
+// right and no bottom toolbar; Automations and Usage close the list. At
+// desktop width the stage sidebar keeps its foot. Screens also go to
+// STAGE_SHOTS/6.1 in both themes.
+// Feature notes: ../../features/phone-nav.md
+import { mkdirSync } from "node:fs"
+
+const SHOTS = process.env.STAGE_SHOTS
+
+export default async function phoneNav({ page, expect, step, open, phone, newSessionInDemo, send, run }) {
+  const width = phone ? 390 : 1440
+  if (phone) await page.setViewportSize({ width: 390, height: 844 })
+  const shot = async (name) => {
+    if (!SHOTS) return
+    mkdirSync(`${SHOTS}/6.1`, { recursive: true })
+    for (const theme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.waitForTimeout(250)
+      await page.screenshot({ path: `${SHOTS}/6.1/${name}-${width}-${theme}.png` })
+    }
+    await page.emulateMedia({ colorScheme: null })
+  }
+
+  if (!phone) {
+    await step("the desktop sidebar keeps its foot, and no phone list end", async () => {
+      await open("/")
+      await expect(page.getByRole("button", { name: /Change computer$/ })).toBeVisible()
+      await expect(page.locator("[data-sessions-page-end]")).toHaveCount(0)
+    })
+    return
+  }
+
+  await step("a chat in demo, so the list has a project", async () => {
+    await newSessionInDemo()
+    await send(`Phone nav ${run}`)
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Phone nav ${run}`)).toBeVisible()
+  })
+
+  await step("‹ Chats goes up to the Chats screen: the computer's name, Settings and ✎ top right, no toolbar", async () => {
+    await page.getByRole("button", { name: "Back to Chats" }).click()
+    const bar = page.locator("[data-sessions-page-bar]")
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Settings" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "New chat" })).toBeVisible()
+    await expect(page.getByRole("toolbar")).toHaveCount(0)
+    await expect(page.getByRole("button", { name: /^Theme:/ })).toHaveCount(0)
+    await shot("chats")
+  })
+
+  await step("the list ends with Automations and Usage, each with one line", async () => {
+    const end = page.locator("[data-sessions-page-end]")
+    await end.scrollIntoViewIfNeeded()
+    await expect(end.getByRole("heading", { name: /^On / })).toBeVisible()
+    await expect(end.getByRole("button", { name: /^Automations\./ })).toBeVisible()
+    await expect(end.getByRole("button", { name: /^Usage\./ })).toBeVisible()
+    await shot("list-end")
+    await end.getByRole("button", { name: /^Usage\./ }).click()
+    await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible()
+    await page.keyboard.press("Escape")
+  })
+
+  await step("Settings opens from the top right", async () => {
+    await page.locator("[data-sessions-page-bar]").getByRole("button", { name: "Settings" }).click()
+    await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible()
+    await page.getByRole("button", { name: "Done" }).click()
+  })
+
+  await step("‹ Computers goes down to the computers", async () => {
+    const back = page.getByRole("button", { name: "Back to Computers" })
+    await back.tap()
+    await expect(page.getByRole("heading", { name: "Computers" }).first()).toBeVisible()
+    await shot("computers")
+  })
+}

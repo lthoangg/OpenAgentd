@@ -85,7 +85,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
 
   await step("Settings → Extensions lists it, and its editor says it is from this project", async () => {
     // A phone keeps Settings in the Sessions toolbar.
-    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "Settings" })
     await dialog.getByRole("button", { name: /^Extensions\b/ }).click()

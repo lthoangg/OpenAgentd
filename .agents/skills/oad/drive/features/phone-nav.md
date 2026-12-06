@@ -1,0 +1,30 @@
+# Phone navigation
+
+The phone is a stack of screens: Computers › Chats › Chat › Canvas.
+
+## Sub-features
+
+- Chats: titled by the computer, whether it answers under the title, Search
+  chats, then Needs you, Pinned and the projects. Settings and ✎ New chat sit
+  top right (hold ✎ for "New chat in…"). No bottom toolbar; the theme is in
+  Settings → General.
+- The list ends with "On <computer>": Automations (the next run) and Usage
+  (this week's spend).
+- A chat's ‹ Chats goes back up; ‹ Computers goes down to the computers.
+
+## How to get to it (user POV)
+
+- **Phone:** the app opens on Chats of the last computer.
+
+## Driving it with Playwright
+
+- `[data-sessions-page-bar]` holds "Settings" and "New chat"; the large title
+  is the page's `h1`.
+- `[data-sessions-page-end]`: buttons named "Automations. …" and "Usage. …".
+- In a chat, "Back to Chats".
+
+## Gotchas
+
+- In a browser there is no Computers screen above Chats unless the shell has
+  one: the bar shows the server chip instead of ‹ Computers, so the journey
+  skips that step there.

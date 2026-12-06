@@ -198,7 +198,7 @@ describe('Review dock diff tabs', () => {
     expect(screen.getByRole('button', { name: 'app.ts' }).getAttribute('aria-current')).toBe('true')
   })
 
-  it('a diff has no Refresh button of its own: it follows the files, and the pane\'s ⋯ menu reloads it', async () => {
+  it('a diff has no Refresh button of its own: it follows the files, and the strip\'s ⋯ menu reloads it', async () => {
     const user = userEvent.setup()
     await renderPanel()
 
@@ -211,12 +211,12 @@ describe('Review dock diff tabs', () => {
 
     const diffRequests = () => requestedUrls.filter((url) => url.includes('/workspace/git-diff')).length
     const before = diffRequests()
-    await user.click(screen.getByRole('button', { name: 'Pane actions' }))
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
     await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
     await waitFor(() => expect(diffRequests()).toBeGreaterThan(before))
   })
 
-  it('a file has no Refresh button of its own either; the pane\'s ⋯ menu reloads the listing', async () => {
+  it('a file has no Refresh button of its own either; the strip\'s ⋯ menu reloads the listing', async () => {
     const user = userEvent.setup()
     await renderPanel()
 
@@ -227,7 +227,7 @@ describe('Review dock diff tabs', () => {
 
     const listRequests = () => requestedUrls.filter((url) => url.includes('/workspace/files/list')).length
     const before = listRequests()
-    await user.click(screen.getByRole('button', { name: 'Pane actions' }))
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
     await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
     await waitFor(() => expect(listRequests()).toBeGreaterThan(before))
   })
@@ -377,7 +377,7 @@ describe('Git view toolbar', () => {
     expect(screen.queryByText(/Graph view|All branches/)).toBeNull()
   })
 
-  it('leaves file search to Quick Open; Refresh is in the pane\'s ⋯ menu (no button of its own) and reloads the status', async () => {
+  it('leaves file search to Quick Open; Refresh is in the strip\'s ⋯ menu (no button of its own) and reloads the status', async () => {
     const user = userEvent.setup()
     await renderPanel()
     expect(screen.queryByRole('button', { name: /Search files/ })).toBeNull()
@@ -385,7 +385,7 @@ describe('Git view toolbar', () => {
 
     const statusRequests = () => requestedUrls.filter((url) => url.includes('/workspace/status')).length
     const before = statusRequests()
-    await user.click(screen.getByRole('button', { name: 'Pane actions' }))
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
     await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
     await waitFor(() => expect(statusRequests()).toBeGreaterThan(before))
   })

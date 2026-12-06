@@ -1,16 +1,15 @@
 /**
- * DockTabBar — one Review panel pane's editor-tab strip.
+ * DockTabBar — the canvas's one editor-tab strip.
  *
  * One row: scrolling tabs on the left, a fixed action cluster on the right:
  * the tab list (when the strip overflows), "+" (every view and tool,
- * including Terminal and Preview), maximize on desktop, and the pane's ⋯
- * menu (Split right / down, and Close pane on an empty pane beside others).
- * One 28px size and one 14px glyph for all of them, as for the tab's own ×.
- * Refresh is in the pane's ⋯ menu: the views follow the files on their own.
- * Views (Git, Plan, Tasks…) come before a hairline and documents after it, as in
- * an editor; the pane's preview tab is set in italics until it is kept.
- * Hiding the dock lives on the header's review-dock toggle (and ⌘D), which
- * is always visible because the dock never covers the header.
+ * including Terminal and Browser), maximize on desktop, and ⋯ with Refresh
+ * for the tabs that read the workspace. One 28px size and one 14px glyph for
+ * the buttons, as for the tab's own ×. Tabs are text only (design/redesign.md
+ * → Stage icons and words); a terminal running a command shows a spinner.
+ * Views (Git, Plan, Tasks…) come before a hairline and documents after it, as
+ * in an editor; the preview tab is set in italics until it is kept.
+ * Hiding the canvas lives on the header's toggle (and ⌘D).
  *
  * Tabs are plain buttons with ``aria-current`` rather than an ARIA
  * ``tablist`` (each has a sibling close button and a context menu, which
@@ -19,17 +18,14 @@
  * Every menu row that has a key shows it (read from ``APP_SHORTCUTS`` and the
  * dock's chords), so a menu and its key cannot drift apart.
  *
- * Tabs move by drag (fine pointers, see ``useTabDrag``): along the strip,
- * onto another pane's strip or middle, or onto a pane's edge to split it.
- * From the keyboard: ⌥⇧←/→ along the strip, ⌃⌥+arrow to any side. The tab
- * menu has Split Right / Down and Move to Next Pane. A double-click or
- * right-click on the strip's free end opens the "+" menu there.
+ * Tabs move by drag along the strip (fine pointers, see ``useTabDrag``) and
+ * with ⌥⇧←/→ from the keyboard. A double-click or right-click on the strip's
+ * free end opens the "+" menu there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Check, ChevronDown, Columns2, Copy, FileDiff, FileText, GitCommitHorizontal, GitCompare, Globe, ListTodo, Maximize2, MessageCircleQuestion, Minimize2, MoreHorizontal, Plus, RefreshCw, Rows2, SquareTerminal, Target, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Maximize2, Minimize2, MoreHorizontal, Plus, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
-import { FileTypeIcon } from '../FileTypeIcon'
 import { TerminalTabButton } from '../Terminal/TerminalTabButton'
 import type { OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
@@ -48,35 +44,20 @@ import {
   dockTabClass,
 } from './dock-tab-styles'
 import { MOVE_TAB_LEFT_CHORD, MOVE_TAB_RIGHT_CHORD, type DockTab, dockTabLabel, dockTabTooltip, isViewTab } from './dock-tabs'
-import type { SplitSide } from './dock-panes'
 import type { DockOpenItem } from './DockLauncher'
 import { DockTabCloseButton } from './DockTabCloseButton'
 import { MenuKeys } from './MenuKeys'
 import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
-import type { TabDropTarget } from './useDockTabs'
 import { copyText } from '@/lib/copy-text'
-import { lazySurface } from '@/lib/lazy-surface'
-
-// Its icons stay out of the startup bundle until a plugin tab shows.
-const PluginIcon = lazySurface(() => import('../plugins/plugin-icon'), 'PluginIcon')
 
 /** The one glyph size of the strip's action buttons (and, in the tabs, of the ×). */
 const STRIP_ICON = 14
 
-/** A new empty pane beside this one: the ⋯ menu's splits, each with its ⌘\ key. */
-const PANE_SPLITS = [
-  { side: 'right', label: 'Split right', key: 'splitDock', Icon: Columns2 },
-  { side: 'down', label: 'Split down', key: 'splitDockDown', Icon: Rows2 },
-] as const satisfies readonly { side: PaneSplit; label: string; key: keyof typeof APP_SHORTCUTS; Icon: typeof Columns2 }[]
-
-/** Which way a pane's ⋯ menu splits it: a new empty pane right of it or under it. */
-export type PaneSplit = 'right' | 'down'
-
 export interface DockTabBarProps {
   tabs: DockTab[]
   activeTabId: string
-  /** This pane's preview tab (italic, replaced by the next preview). */
+  /** The preview tab (italic, replaced by the next preview). */
   previewTabId?: string | null
   workspace: string
   terminalMetas: TerminalSessionMeta[]
@@ -85,7 +66,7 @@ export interface DockTabBarProps {
   registerTabRef: (id: string, node: HTMLButtonElement | null) => void
   onActivate: (id: string) => void
   onClose: (id: string) => void
-  /** Tab menu: close every other tab / the tabs after or before this one / every tab of the pane. */
+  /** Tab menu: close every other tab / the tabs after this one / every tab. */
   onCloseOthers?: (id: string) => void
   onCloseToRight?: (id: string) => void
   onCloseAll?: (id: string) => void
@@ -93,74 +74,27 @@ export interface DockTabBarProps {
   onMove?: (id: string, toIndex: number) => void
   /** Keep a preview tab (double-click, Keep Open). */
   onKeep?: (id: string) => void
-  /** Tab menu: Split Right / Left / Up / Down, the tab moving into the new pane. Omitted on phones. */
-  onSplit?: (id: string, side: SplitSide) => void
-  /** False for a pane's only tab (nothing would be left to split). */
-  canSplit?: (id: string) => boolean
-  /** Tab menu: Move to Next Pane (shown while another pane is on screen). */
-  onMoveToNextPane?: (id: string) => void
-  canMoveToNextPane?: (id: string) => boolean
   /** Tab menu on files and diffs: the Changes list with the file's diff open. */
   onRevealInGit?: (path: string) => void
-  /** An empty pane beside others: its Close button. */
-  onClosePane?: () => void
-  /** The pane's ⋯ menu: a new empty pane right of it or under it. Omitted on phones. */
-  onSplitPane?: (side: PaneSplit) => void
   /**
-   * The pane's ⋯ menu: reload what the open tab shows (Changes, a file, a
+   * The ⋯ menu: reload what the open tab shows (Changes, a file, a
    * diff). Those follow the files on their own, so this is the rare manual
    * way; omitted for tabs with nothing to reload.
    */
   onRefresh?: () => void
-  /** A tab dragged out of the strip and let go over a pane (see ``useTabDrag``). */
-  onDropTab?: (id: string, target: TabDropTarget) => void
   /**
    * The "+" menu's rows (see ``dockOpenItems``); empty hides the button. A
    * phone's Review page keeps "+" in its navigation bar instead (``DockOpenMenu``).
    */
   openItems?: DockOpenItem[]
   /**
-   * Spell ⌘1–⌘9 beside the tabs in the "All tabs" list: this pane has focus
-   * (the keys pick from its strip) and the app is the desktop one (a browser
-   * keeps those keys for its own tabs).
+   * Spell ⌘1–⌘9 beside the tabs in the "All tabs" list: the app is the
+   * desktop one (a browser keeps those keys for its own tabs).
    */
   numberKeys?: boolean
   /** ``null`` hides the toggle (mobile, or a forced narrow-window overlay). */
   maximized: boolean | null
   onToggleMaximized: () => void
-}
-
-function TabIcon({ tab }: { tab: DockTab }) {
-  switch (tab.type) {
-    case 'review':
-      return <GitCompare size={12} className="shrink-0" aria-hidden="true" />
-    case 'tasks':
-      return <ListTodo size={12} className="shrink-0" aria-hidden="true" />
-    case 'schedule':
-      return <CalendarClock size={12} className="shrink-0" aria-hidden="true" />
-    case 'plan':
-      return <FileText size={12} className="shrink-0" aria-hidden="true" />
-    case 'btw':
-      return <MessageCircleQuestion size={12} className="shrink-0" aria-hidden="true" />
-    case 'goal':
-      return <Target size={12} className="shrink-0" aria-hidden="true" />
-    case 'file':
-      return <FileTypeIcon name={tab.file.name || tab.file.path} size={13} />
-    case 'attachment':
-      return <FileTypeIcon name={tab.item.name} size={13} />
-    case 'diff':
-      return <FileDiff size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
-    case 'commit':
-      return <GitCommitHorizontal size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
-    case 'preview':
-      return <Globe size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
-    case 'plugin':
-      return <PluginIcon name={tab.icon} className="shrink-0 text-(--color-text-subtle)" />
-    case 'command':
-      return <SquareTerminal size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
-    default:
-      return null
-  }
 }
 
 function ActionButton({ label, tooltip = label, onClick, children, expanded }: {
@@ -193,15 +127,6 @@ function ActionButton({ label, tooltip = label, onClick, children, expanded }: {
   )
 }
 
-/**
- * The tab menu's splits, with the ⌃⌥+arrow key for each. Left and up are
- * left to their keys and to dragging the tab to that edge.
- */
-const SPLITS = [
-  { side: 'right', label: 'Split right', key: 'splitTabRight' },
-  { side: 'down', label: 'Split down', key: 'splitTabDown' },
-] as const satisfies readonly { side: SplitSide; label: string; key: keyof typeof APP_SHORTCUTS }[]
-
 /** The path a file or diff tab shows, absolute, for "Copy Path". */
 function tabPath(tab: DockTab, workspace: string): string | null {
   const path = tab.type === 'file' ? tab.file.path : tab.type === 'diff' ? tab.path : null
@@ -211,13 +136,12 @@ function tabPath(tab: DockTab, workspace: string): string | null {
 
 /**
  * The tab-strip items every tab's menu shares (terminal tabs add theirs
- * first), in order and groups: closing, then keeping, splitting and
- * moving to the next pane, then the path. Close all stands apart from the
- * other closings (it is the one that empties the pane). Moving a tab along
+ * first), in order and groups: closing, then keeping, then the path. Close all stands apart from the
+ * other closings (it is the one that empties the strip). Moving a tab along
  * its strip is the drag's and ⌥⇧←/→'s. ``dismiss`` closes the menu before
  * the action runs.
  */
-export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOthers, onCloseToRight, onCloseAll, preview = false, onKeep, onSplit, canSplit, onMoveToNextPane, canMoveToNextPane, onRevealInGit, os }: {
+export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOthers, onCloseToRight, onCloseAll, preview = false, onKeep, onRevealInGit, os }: {
   tab: DockTab
   tabs: DockTab[]
   workspace: string
@@ -228,12 +152,8 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
   onCloseAll?: (id: string) => void
   preview?: boolean
   onKeep?: (id: string) => void
-  onSplit?: (id: string, side: SplitSide) => void
-  canSplit?: (id: string) => boolean
-  onMoveToNextPane?: (id: string) => void
-  canMoveToNextPane?: (id: string) => boolean
   onRevealInGit?: (path: string) => void
-  /** Spells the keys beside Close (⌘W) and the splits (⌃⌥→, ⌃⌥↓). */
+  /** Spells the key beside Close (⌘W). */
   os: OS
 }): ReactNode {
   const index = tabs.findIndex((item) => item.id === tab.id)
@@ -255,7 +175,6 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
       {shortcut && <MenuKeys>{shortcut}</MenuKeys>}
     </button>
   )
-  const splitDisabled = !(canSplit?.(tab.id) ?? true)
   const groups: ReactNode[][] = [
     [
       onClose && item('Close', () => onClose(tab.id), <X size={12} aria-hidden="true" />, false, shortcutLabel(APP_SHORTCUTS.closeTab, os)),
@@ -267,11 +186,6 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
     ],
     [
       preview && onKeep && item('Keep open', () => onKeep(tab.id)),
-      ...(onSplit
-        ? SPLITS.map(({ side, label, key }) =>
-            item(label, () => onSplit(tab.id, side), undefined, splitDisabled, shortcutLabel(APP_SHORTCUTS[key], os)))
-        : []),
-      onMoveToNextPane && (canMoveToNextPane?.(tab.id) ?? true) && item('Move to next pane', () => onMoveToNextPane(tab.id)),
     ],
     [
       path && item('Copy path', () => { void copyText(path) }, <Copy size={12} aria-hidden="true" />),
@@ -312,22 +226,15 @@ export function DockTabBar({
   onCloseAll,
   onMove,
   onKeep,
-  onSplit,
-  canSplit,
-  onMoveToNextPane,
-  canMoveToNextPane,
   onRevealInGit,
-  onClosePane,
-  onSplitPane,
   onRefresh,
-  onDropTab,
   openItems = [],
   numberKeys = false,
   maximized,
   onToggleMaximized,
 }: DockTabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null)
-  const drag = useTabDrag({ enabled: !mobile && onMove !== undefined, onMove: onMove ?? (() => {}), onDrop: onDropTab })
+  const drag = useTabDrag({ enabled: !mobile && onMove !== undefined, onMove: onMove ?? (() => {}) })
   // A moved tab's node is re-inserted, which drops its focus: put it back
   // when the move came from the keyboard or the tab menu.
   const moveAndFocus = onMove && ((id: string, toIndex: number) => {
@@ -337,17 +244,9 @@ export function DockTabBar({
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
   const [openMenuAt, setOpenMenuAt] = useState<{ x: number; y: number } | null>(null)
   const [listMenuAt, setListMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [paneMenuAt, setPaneMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const [moreMenuAt, setMoreMenuAt] = useState<{ x: number; y: number } | null>(null)
   const menuTab = menu ? tabs.find((tab) => tab.id === menu.id) : undefined
-  const paneMenuProps = {
-    onKeep,
-    onSplit,
-    canSplit,
-    onMoveToNextPane,
-    canMoveToNextPane,
-    onRevealInGit,
-    os,
-  }
+  const tabMenuProps = { onKeep, onRevealInGit, os }
   const sharedMenu = (tab: DockTab, dismiss: () => void) => (
     <DockTabMenuItems
       tab={tab}
@@ -358,7 +257,7 @@ export function DockTabBar({
       onCloseToRight={onCloseToRight}
       onCloseAll={onCloseAll}
       preview={tab.id === previewTabId}
-      {...paneMenuProps}
+      {...tabMenuProps}
     />
   )
   // The tab list shows only when the strip cannot show every tab.
@@ -402,7 +301,7 @@ export function DockTabBar({
     const slot = index < DOCK_TAB_SHORTCUTS.length - 1 ? index : index === tabs.length - 1 ? DOCK_TAB_SHORTCUTS.length - 1 : -1
     return slot < 0 ? undefined : shortcutLabel(APP_SHORTCUTS[DOCK_TAB_SHORTCUTS[slot]], os)
   }
-  const hasPaneMenu = !mobile && (onSplitPane !== undefined || onClosePane !== undefined || onRefresh !== undefined)
+  const hasMoreMenu = !mobile && onRefresh !== undefined
   return (
     <div ref={stripRef} data-dock-strip="" className={DOCK_TAB_STRIP_CLASS}>
       <div
@@ -474,7 +373,6 @@ export function DockTabBar({
               }}
               className={cn(dockTabButtonClass(true), 'flex-1')}
             >
-              <TabIcon tab={tab} />
               <span className={cn('truncate', !isViewTab(tab) && 'font-mono', tab.type === 'goal' && 'tabular-nums', preview && 'italic')}>{tab.title}</span>
             </button>
           )
@@ -550,14 +448,14 @@ export function DockTabBar({
               : <Maximize2 size={STRIP_ICON} aria-hidden="true" />}
           </ActionButton>
         )}
-        {/* Last, as in every toolbar: the pane's own actions. */}
-        {hasPaneMenu && (
+        {/* Last, as in every toolbar: Refresh, for the tabs that read the workspace. */}
+        {hasMoreMenu && (
           <ActionButton
-            label="Pane actions"
-            expanded={paneMenuAt !== null}
+            label="More actions"
+            expanded={moreMenuAt !== null}
             onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect()
-              setPaneMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
+              setMoreMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
             }}
           >
             <MoreHorizontal size={STRIP_ICON} aria-hidden="true" />
@@ -577,7 +475,6 @@ export function DockTabBar({
                 className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
                 onClick={() => { setListMenuAt(null); onActivate(tab.id) }}
               >
-                <TabIcon tab={tab} />
                 <span className={cn('min-w-0 flex-1 truncate', !isViewTab(tab) && 'font-mono', tab.id === previewTabId && 'italic')}>{tab.title}</span>
                 {keys && <MenuKeys>{keys}</MenuKeys>}
                 {tab.id === activeTabId && <Check size={12} className="shrink-0" aria-hidden="true" />}
@@ -589,48 +486,16 @@ export function DockTabBar({
       {openMenuAt && (
         <DockOpenMenu at={openMenuAt} items={openItems} onDismiss={() => setOpenMenuAt(null)} />
       )}
-      {paneMenuAt && (
-        <ContextMenu at={paneMenuAt} label="Pane actions" onDismiss={() => setPaneMenuAt(null)} className="w-48">
-          {onSplitPane && PANE_SPLITS.map(({ side, label, key, Icon }) => (
-            <button
-              key={side}
-              type="button"
-              role="menuitem"
-              className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
-              onClick={() => { setPaneMenuAt(null); onSplitPane(side) }}
-            >
-              <Icon size={STRIP_ICON} aria-hidden="true" />
-              <span className="flex-1">{label}</span>
-              <MenuKeys>{shortcutLabel(APP_SHORTCUTS[key], os)}</MenuKeys>
-            </button>
-          ))}
-          {onRefresh && (
-            <>
-              {onSplitPane && <ContextMenuSeparator />}
-              <button
-                type="button"
-                role="menuitem"
-                className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
-                onClick={() => { setPaneMenuAt(null); onRefresh() }}
-              >
-                <RefreshCw size={STRIP_ICON} aria-hidden="true" />
-                <span className="flex-1">Refresh</span>
-              </button>
-            </>
-          )}
-          {(onSplitPane || onRefresh) && onClosePane && <ContextMenuSeparator />}
-          {onClosePane && (
-            <button
-              type="button"
-              role="menuitem"
-              className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
-              onClick={() => { setPaneMenuAt(null); onClosePane() }}
-            >
-              <X size={STRIP_ICON} aria-hidden="true" />
-              <span className="flex-1">Close pane</span>
-              <MenuKeys>{shortcutLabel(APP_SHORTCUTS.closeTab, os)}</MenuKeys>
-            </button>
-          )}
+      {moreMenuAt && onRefresh && (
+        <ContextMenu at={moreMenuAt} label="More actions" onDismiss={() => setMoreMenuAt(null)} className="w-48">
+          <button
+            type="button"
+            role="menuitem"
+            className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
+            onClick={() => { setMoreMenuAt(null); onRefresh() }}
+          >
+            <span className="flex-1">Refresh</span>
+          </button>
         </ContextMenu>
       )}
       {menu && menuTab && (
@@ -643,9 +508,9 @@ export function DockTabBar({
             onClose={onClose}
             onCloseOthers={onCloseOthers}
             onCloseToRight={onCloseToRight}
-                  onCloseAll={onCloseAll}
-                  preview={menuTab.id === previewTabId}
-            {...paneMenuProps}
+            onCloseAll={onCloseAll}
+            preview={menuTab.id === previewTabId}
+            {...tabMenuProps}
           />
         </ContextMenu>
       )}

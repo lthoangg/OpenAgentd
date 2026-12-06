@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { APP_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, shortcutLabel } from '@/lib/app-shortcuts'
+import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, shortcutLabel } from '@/lib/app-shortcuts'
 import { isPrimaryShortcut } from '@/lib/keyboard-shortcut'
 import { formatChord } from '@/lib/keyboard/chord'
 import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from '@/lib/keyboard/history-keys'
@@ -79,19 +79,21 @@ describe('APP_SHORTCUTS', () => {
     expect(codes).not.toContain('Backquote')
   })
 
-  it('sends the focused tab to a side with Control+Option/Alt and an arrow', () => {
-    expect(chordOf(APP_SHORTCUTS.splitTabRight)).toEqual({ key: 'ArrowRight', ctrl: true, shift: false, alt: true })
-    expect(shortcutLabel(APP_SHORTCUTS.splitTabLeft, 'macos')).toBe('⌃⌥←')
-    expect(shortcutLabel(APP_SHORTCUTS.splitTabDown, 'macos')).toBe('⌃⌥↓')
-    expect(shortcutLabel(APP_SHORTCUTS.splitTabUp, 'windows')).toBe('Ctrl+Alt+↑')
-    expect(shortcutLabel(APP_SHORTCUTS.splitTabRight, 'linux')).toBe('Ctrl+Alt+→')
+  // The canvas is one tab strip (design/redesign.md → Stage layout): no
+  // split keys, no keys that send a tab to a pane.
+  it('has no split or pane keys', () => {
+    expect(Object.keys(APP_SHORTCUTS).filter((name) => /split|pane/i.test(name))).toEqual([])
+    const chords = Object.values(APP_SHORTCUTS).map(chordOf)
+    expect(chords.filter((chord) => chord.key === '\\')).toEqual([])
+    expect(chords.filter((chord) => 'ctrl' in chord && chord.ctrl && chord.alt && chord.key.startsWith('Arrow'))).toEqual([])
   })
 
-  it('has the layout shortcuts of the View menu', () => {
-    expect(shortcutLabel(APP_SHORTCUTS.splitDock, 'macos')).toBe('⌘\\')
-    expect(shortcutLabel(APP_SHORTCUTS.splitDockDown, 'macos')).toBe('⌘⇧\\')
-    expect(chordOf(APP_SHORTCUTS.splitDockDown)).toEqual({ key: '\\', code: 'Backslash', mod: true, shift: true, alt: false })
-    // Focus Mode is gone; ⌘⇧F is free.
+  it('keeps the strip keys: ⌘1 to ⌘9, ⌘W and Maximize', () => {
+    expect(DOCK_TAB_SHORTCUTS.map((name) => shortcutLabel(APP_SHORTCUTS[name], 'macos'))).toEqual(['⌘1', '⌘2', '⌘3', '⌘4', '⌘5', '⌘6', '⌘7', '⌘8', '⌘9'])
+    expect(shortcutLabel(APP_SHORTCUTS.closeTab, 'macos')).toBe('⌘W')
+  })
+
+  it('has no Focus Mode key; ⌘⇧F is free', () => {
     expect('focusMode' in APP_SHORTCUTS).toBe(false)
     expect(shortcutLabel(APP_SHORTCUTS.findInSession, 'windows')).toBe('Ctrl+F')
   })

@@ -1,9 +1,9 @@
 /**
  * The Review panel's tab strip, action side (UX consistency cleanup):
- * "+", Maximize and a ⋯ menu (Split right / Split down, Close pane), one 28px
- * size and one 14px glyph for all of them and for the tab's own ×; Refresh
- * lives in the views' toolbars, not here. Every menu row that has a key shows
- * it, read from the same tables the keys are bound from.
+ * "+", Maximize and, for tabs that read the workspace, a ⋯ menu with Refresh;
+ * one 28px size and one 14px glyph for all of them and for the tab's own ×.
+ * The canvas is one strip: no split or pane rows anywhere. Every menu row
+ * that has a key shows it, read from the same tables the keys are bound from.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -38,7 +38,6 @@ function renderStrip(overrides: Partial<DockTabBarProps> = {}) {
     openItems: [openItem],
     maximized: false,
     onToggleMaximized: () => {},
-    onSplitPane: () => {},
     ...overrides,
   }
   return render(<DockTabBar {...props} />)
@@ -55,14 +54,14 @@ const rows = (menu: HTMLElement): [string, string][] =>
   ])
 
 describe('tab strip actions', () => {
-  it('has "+", Maximize and a ⋯ menu, in that order, and no Refresh', () => {
+  it('has "+" and Maximize, in that order, and no Refresh button', () => {
     const { container } = renderStrip()
-    expect(names(cluster(container))).toEqual(['Open in Review panel', 'Maximize Review panel (⌘⇧D)', 'Pane actions'])
+    expect(names(cluster(container))).toEqual(['Open in Review panel', 'Maximize Review panel (⌘⇧D)'])
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
   })
 
   it('draws every strip action and the tab × at the same 14px, in one 28px (36px on touch) square', () => {
-    const { container } = renderStrip({ maximized: true })
+    const { container } = renderStrip({ maximized: true, onRefresh: () => {} })
     const buttons = within(cluster(container)).getAllByRole('button')
     expect(buttons).toHaveLength(3)
     for (const button of buttons) {
@@ -88,70 +87,24 @@ describe('tab strip actions', () => {
   })
 })
 
-describe('the ⋯ pane menu', () => {
-  it('lists Split right, Split down and Close pane with their keys, read from APP_SHORTCUTS', async () => {
-    const { container } = renderStrip({ onClosePane: () => {} })
-    await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'Pane actions' }))
-    const menu = screen.getByRole('menu', { name: 'Pane actions' })
-
-    expect(rows(menu)).toEqual([
-      ['Split right', '⌘\\'],
-      ['Split down', '⌘⇧\\'],
-      ['Close pane', '⌘W'],
-    ])
-    expect(rows(menu)).toEqual([
-      ['Split right', shortcutLabel(APP_SHORTCUTS.splitDock, 'macos')],
-      ['Split down', shortcutLabel(APP_SHORTCUTS.splitDockDown, 'macos')],
-      ['Close pane', shortcutLabel(APP_SHORTCUTS.closeTab, 'macos')],
-    ])
-    // Close pane stands apart from the splits.
-    const close = within(menu).getByRole('menuitem', { name: 'Close pane' })
-    expect(close.previousElementSibling?.getAttribute('role')).toBe('separator')
-  })
-
-  it('spells the keys the way the platform does', async () => {
-    const { container } = renderStrip({ os: 'linux', onClosePane: () => {} })
-    await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'Pane actions' }))
-    expect(rows(screen.getByRole('menu', { name: 'Pane actions' }))).toEqual([
-      ['Split right', 'Ctrl+\\'],
-      ['Split down', 'Ctrl+Shift+\\'],
-      ['Close pane', 'Ctrl+W'],
-    ])
-  })
-
-  it('splits right or down, or closes the pane, from its rows', async () => {
-    const onSplitPane = mock(() => {})
-    const onClosePane = mock(() => {})
-    const { container } = renderStrip({ onSplitPane, onClosePane })
-    const open = () => userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'Pane actions' }))
-
-    await open()
-    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Split right' }))
-    await waitFor(() => expect(onSplitPane).toHaveBeenLastCalledWith('right'))
+describe('the ⋯ menu', () => {
+  it('lists Refresh only, with no split or pane rows', async () => {
+    const onRefresh = mock(() => {})
+    const { container } = renderStrip({ onRefresh })
+    await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'More actions' }))
+    const menu = screen.getByRole('menu', { name: 'More actions' })
+    expect(rows(menu)).toEqual([['Refresh', '']])
+    await userEvent.setup().click(within(menu).getByRole('menuitem', { name: 'Refresh' }))
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-
-    await open()
-    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Split down' }))
-    await waitFor(() => expect(onSplitPane).toHaveBeenLastCalledWith('down'))
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-
-    await open()
-    await userEvent.setup().click(screen.getByRole('menuitem', { name: 'Close pane' }))
-    await waitFor(() => expect(onClosePane).toHaveBeenCalledTimes(1))
   })
 
-  it('offers Close pane only for an empty pane beside others (the caller passes it then)', async () => {
-    const { container } = renderStrip()
-    await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'Pane actions' }))
-    expect(rows(screen.getByRole('menu', { name: 'Pane actions' })).map(([label]) => label)).toEqual(['Split right', 'Split down'])
-  })
-
-  it('is absent on phones (no splits there) and when there is nothing to offer', () => {
-    const phone = renderStrip({ mobile: true, onClosePane: () => {} })
-    expect(screen.queryByRole('button', { name: 'Pane actions' })).toBeNull()
+  it('is absent on phones and when the open tab has nothing to reload', () => {
+    const phone = renderStrip({ mobile: true, onRefresh: () => {} })
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
     phone.unmount()
-    renderStrip({ onSplitPane: undefined })
-    expect(screen.queryByRole('button', { name: 'Pane actions' })).toBeNull()
+    renderStrip()
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
   })
 })
 
@@ -162,7 +115,6 @@ describe('the tab menu', () => {
       onCloseToRight: () => {},
       onCloseAll: () => {},
       onMove: () => {},
-      onSplit: () => {},
       ...overrides,
     })
     fireEvent.contextMenu(screen.getByRole('button', { name: 'b' }))
@@ -176,25 +128,21 @@ describe('the tab menu', () => {
     expect(labels.slice(0, 4)).toEqual(['Close', 'Close others', 'Close to the right', 'Close all'])
     const closeAll = within(menu).getByRole('menuitem', { name: 'Close all' })
     expect(closeAll.previousElementSibling?.getAttribute('role')).toBe('separator')
-    // ...and Close all is not run on into the splits below it.
+    // ...and Close all is not run on into the path below it.
     expect(closeAll.nextElementSibling?.getAttribute('role')).toBe('separator')
   })
 
-  it('lists the closings, two splits and the path; what a drag or a key already does is left out', async () => {
+  it('lists the closings and the path, no splits; what a drag or a key already does is left out', async () => {
     const menu = await openTabMenu()
     expect(rows(menu).map(([label]) => label)).toEqual([
-      'Close', 'Close others', 'Close to the right', 'Close all', 'Split right', 'Split down', 'Copy path',
+      'Close', 'Close others', 'Close to the right', 'Close all', 'Copy path',
     ])
   })
 
-  it('shows every key a row has: ⌘W and the splits (⌃⌥+arrow)', async () => {
+  it('shows every key a row has: ⌘W', async () => {
     const menu = await openTabMenu()
     const keys = Object.fromEntries(rows(menu))
-    expect(keys).toMatchObject({
-      Close: '⌘W',
-      'Split right': '⌃⌥→',
-      'Split down': '⌃⌥↓',
-    })
+    expect(keys).toMatchObject({ Close: '⌘W' })
     // Rows with no key show none.
     expect(keys['Close others']).toBe('')
     expect(keys['Close all']).toBe('')
@@ -203,7 +151,7 @@ describe('the tab menu', () => {
   it('spells them for Windows and Linux too', async () => {
     const menu = await openTabMenu({ os: 'linux' })
     const keys = Object.fromEntries(rows(menu))
-    expect(keys).toMatchObject({ Close: 'Ctrl+W', 'Split right': 'Ctrl+Alt+→', 'Split down': 'Ctrl+Alt+↓' })
+    expect(keys).toMatchObject({ Close: 'Ctrl+W' })
   })
 })
 
@@ -270,10 +218,27 @@ describe('the "All tabs" list', () => {
     expect(keys).toEqual(['⌘1', '⌘2', '⌘3'])
   })
 
-  it('spells none where the keys do not reach: an unfocused pane, or a browser', async () => {
+  it('spells none where the keys do not reach: a browser', async () => {
     const { container } = renderStrip({ tabs: ten, activeTabId: 't1' })
     await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'All tabs (10)' }))
     expect(screen.getByRole('menu', { name: 'All tabs' }).querySelector('kbd')).toBeNull()
+  })
+})
+
+describe('the tabs', () => {
+  // design/redesign.md → Stage icons and words: tabs are words; the ×, "+"
+  // and Maximize stay icons.
+  it('are text only: no glyph beside the title', () => {
+    const tabs: DockTab[] = [
+      tab('a'),
+      { id: 'review', type: 'review', title: 'Git' } as DockTab,
+      { id: 'plan', type: 'plan', title: 'Plan' } as DockTab,
+    ]
+    const { container } = renderStrip({ tabs })
+    for (const node of container.querySelectorAll<HTMLElement>('[data-dock-tab]')) {
+      const svgs = Array.from(node.querySelectorAll('svg')).filter((svg) => !svg.closest('[data-dock-tab-close]'))
+      expect(svgs).toHaveLength(0)
+    }
   })
 })
 

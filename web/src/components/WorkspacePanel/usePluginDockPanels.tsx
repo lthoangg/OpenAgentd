@@ -8,19 +8,18 @@ import type { ReactNode } from 'react'
 import { lazySurface } from '@/lib/lazy-surface'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
 import { type DockTab, type DockTabOf, pluginPanelTab, pluginTabId } from './dock-tabs'
-import type { PaneId } from './dock-panes'
 
 const PluginPanelView = lazySurface(() => import('../plugins/PluginPanelView'), 'PluginPanelView')
 const PluginIcon = lazySurface(() => import('../plugins/plugin-icon'), 'PluginIcon')
 
-export function usePluginDockPanels(enabled: boolean, openTab: (tab: DockTab, options?: { pane?: PaneId }) => void) {
+export function usePluginDockPanels(enabled: boolean, openTab: (tab: DockTab) => void) {
   const { data, dataUpdatedAt } = usePluginContributionsQuery(enabled)
-  const items = (pane: PaneId): { id: string; label: string; icon: ReactNode; run: () => void }[] =>
+  const items = (): { id: string; label: string; icon: ReactNode; run: () => void }[] =>
     (data?.plugins ?? []).flatMap((p) => p.panels.map((panel) => ({
       id: pluginTabId(p.plugin, panel.id),
       label: panel.title,
       icon: <PluginIcon name={panel.icon} size={14} />,
-      run: () => openTab(pluginPanelTab({ plugin: p.plugin, panel: panel.id, title: panel.title, icon: panel.icon }), { pane }),
+      run: () => openTab(pluginPanelTab({ plugin: p.plugin, panel: panel.id, title: panel.title, icon: panel.icon })),
     })))
   const view = (tab: DockTabOf<'plugin'>) => (
     <PluginPanelView key={tab.id} plugin={tab.plugin} panel={tab.panel} title={tab.title} version={dataUpdatedAt} />

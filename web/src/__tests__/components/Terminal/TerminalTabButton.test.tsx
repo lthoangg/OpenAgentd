@@ -13,7 +13,8 @@ import { getTerminalRuntime, useTerminalStore, _resetTerminalStoreForTests } fro
 
 const Icon = () => null
 const Spinner = () => <span data-icon="spinner" />
-mock.module('lucide-react', () => ({ MoreHorizontal: Icon, SlidersHorizontal: Icon, TerminalSquare: Icon, X: Icon, Pencil: Icon, Eraser: Icon, Loader2: Spinner }))
+const TerminalGlyph = () => <span data-icon="terminal" />
+mock.module('lucide-react', () => ({ MoreHorizontal: Icon, SlidersHorizontal: Icon, TerminalSquare: TerminalGlyph, X: Icon, Pencil: Icon, Eraser: Icon, Loader2: Spinner }))
 mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise(() => {})) }))
 
 beforeEach(() => {
@@ -44,7 +45,7 @@ describe('TerminalTabButton', () => {
     expect(onActivate).toHaveBeenCalled()
   })
 
-  it('marks a desktop tab whose shell is running a command with the spinner and the word', async () => {
+  it('is text only at the prompt, and marks a desktop tab running a command with the spinner and the word', async () => {
     const { TerminalTabButton } = await import('@/components/Terminal/TerminalTabButton')
     const id = useTerminalStore.getState().open({ workspace: '/tmp/ws' }, '/tmp/ws')
     const meta = useTerminalStore.getState().sessions[id]
@@ -55,6 +56,8 @@ describe('TerminalTabButton', () => {
     const button = screen.getByRole('button', { name: 'Terminal 1' })
     expect(button.querySelector('[data-icon="spinner"]')).toBeNull()
     expect(button.getAttribute('aria-description')).toBeNull()
+    // Tabs are text only: an idle terminal has no glyph.
+    expect(button.querySelector('[data-icon]')).toBeNull()
 
     rerender(tab(true, false))
     expect(button.querySelector('[data-icon="spinner"]')).not.toBeNull()

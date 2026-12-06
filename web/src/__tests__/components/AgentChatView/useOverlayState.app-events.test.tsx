@@ -176,15 +176,9 @@ describe('useOverlayState app events', () => {
     expect(result.current.sidebarDrawerOpen).toBe(false)
   })
 
-  it('opens the Review panel and asks it to split right, then down', () => {
-    const { result } = renderOverlay()
-
-    act(() => dispatchAppEvent(APP_EVENTS.splitReviewPanel))
-    expect(result.current.workspacePanel).toBe('changed')
-    expect(result.current.dockLayoutRequest).toEqual({ action: 'split-right', key: 1 })
-
-    act(() => dispatchAppEvent(APP_EVENTS.splitReviewPanelDown))
-    expect(result.current.dockLayoutRequest).toEqual({ action: 'split-down', key: 2 })
+  // The canvas is one tab strip: no app event asks it to split.
+  it('has no split events', () => {
+    expect(Object.keys(APP_EVENTS).filter((name) => /split/i.test(name))).toEqual([])
   })
 
   it('opens a terminal tab on openTerminal', () => {

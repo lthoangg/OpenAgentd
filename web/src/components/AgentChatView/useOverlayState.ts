@@ -1,4 +1,3 @@
-// size-ceiling: 827 — one hook: split it by family of overlays
 /**
  * useOverlayState — mobile/desktop panel & drawer state for AgentChatView.
  *
@@ -34,7 +33,7 @@
  * a ``/scheduler`` or deep link) goes through the same opener, so scheduled
  * tasks never open as an overlay while a Review panel can: the overlay is
  * only for a window with no workspace. Every request to the dock (a view, a
- * diff, a preview, an attachment, a terminal, a split, the launcher's focus)
+ * diff, a preview, an attachment, a terminal, the launcher's focus)
  * is a slot of one machine (``dock-requests-state``): pending until the dock
  * takes it up, so a dock that mounts in response still honours it, and
  * delivered after, so a later ⌘D does not replay it. The dock reports its
@@ -85,7 +84,7 @@ import { requestTerminalShow } from '@/stores/useTerminalStore'
 import { useTerminalFinishedNotice } from '../Terminal/use-terminal-finished-notice'
 import { useBackHandler } from '@/lib/back-button'
 import type { WorkspaceFileInfo } from '@/api/types'
-import type { AttachmentTabRequest, DiffTabRequest, DockLayoutRequest, DockView, DockViewRequest, PreviewTabRequest, TerminalRunRequest } from '../WorkspacePanel/dock-tabs'
+import type { AttachmentTabRequest, DiffTabRequest, DockView, DockViewRequest, PreviewTabRequest, TerminalRunRequest } from '../WorkspacePanel/dock-tabs'
 import {
   NO_DOCK_REQUESTS,
   dockRequestsStep,
@@ -101,7 +100,7 @@ import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { sessionTouchedPaths } from './helpers'
 import { overlaysToClose, type MobileOverlay } from './mobileOverlays'
 
-export type { AttachmentTabRequest, DiffTabRequest, DockLayoutRequest, DockView, DockViewRequest, PreviewTabRequest }
+export type { AttachmentTabRequest, DiffTabRequest, DockView, DockViewRequest, PreviewTabRequest }
 
 /**
  * How long a deep-link request for the scheduler waits for a workspace before
@@ -151,8 +150,6 @@ export interface UseOverlayStateResult {
   dockDiffRequest: DiffTabRequest | null
   dockPreviewRequest: PreviewTabRequest | null
   dockAttachmentRequest: AttachmentTabRequest | null
-  /** Split requests for the dock (⌘\, ⌘⇧\). */
-  dockLayoutRequest: DockLayoutRequest | null
   /** Grows when the user opens the Review panel; an empty one focuses its launcher. */
   dockLauncherFocusKey: number
   /** The dock took the request with this key up: it is no longer offered (a remounted dock does not replay it). */
@@ -173,10 +170,6 @@ export interface UseOverlayStateResult {
   sidebarDrawer: boolean
   sidebarDrawerOpen: boolean
   setSidebarDrawerOpen: Dispatch<SetStateAction<boolean>>
-  /** ⌘\: split the Review panel's focused pane right. */
-  handleSplitDock: () => void
-  /** ⌘⇧\: split it down. */
-  handleSplitDockDown: () => void
   openWorkspaceDialogKey: number
   /** Bumped by ⌘⇧F: the sidebar opens its session search. */
   searchSessionsKey: number
@@ -255,7 +248,6 @@ export function useOverlayState({
   const dockDiffRequest = pendingRequest(dockRequests, 'diff')
   const dockPreviewRequest = pendingRequest(dockRequests, 'preview')
   const dockAttachmentRequest = pendingRequest(dockRequests, 'attachment')
-  const dockLayoutRequest = pendingRequest(dockRequests, 'layout')
   const dockLauncherFocusKey = pendingKey(dockRequests, 'launcherFocus')
   const onDockRequestHandled = useCallback((slot: DockRequestSlot, key: number) => {
     moveDockRequest({ slot, type: 'deliver', key } as DockRequestsEvent)
@@ -668,20 +660,6 @@ export function useOverlayState({
     })
   }, [workspace])
 
-  const requestDockLayout = useCallback((action: DockLayoutRequest['action']) => {
-    moveDockRequest({ slot: 'layout', type: 'post', payload: { action } })
-  }, [])
-
-  // ⌘\ / ⌘⇧\ — split the focused pane right or down, as often as there is
-  // room. Desktop only: phones have one sheet.
-  const splitDock = useCallback((action: 'split-right' | 'split-down') => {
-    if (!workspace || isMobile) return
-    setWorkspacePanel((value) => value ?? 'changed')
-    requestDockLayout(action)
-  }, [isMobile, requestDockLayout, workspace])
-  const handleSplitDock = useCallback(() => splitDock('split-right'), [splitDock])
-  const handleSplitDockDown = useCallback(() => splitDock('split-down'), [splitDock])
-
   // A plugin's panel was asked for (``usePluginPanelStore``): the dock opens and shows it.
   const revealReviewPanel = useCallback(() => { if (!workspace) return; if (isMobile) setMobileSidebarOpen(false); closeOtherMobileOverlays('workspace-panel'); setWorkspacePanel((value) => value ?? 'changed') }, [closeOtherMobileOverlays, isMobile, workspace])
   // Native menu items for actions without a keyboard shortcut.
@@ -693,8 +671,6 @@ export function useOverlayState({
       [APP_EVENTS.searchSessions, handleSearchSessions],
       [APP_EVENTS.openTerminal, handleOpenTerminal],
       [APP_EVENTS.openPlan, handleOpenPlan],
-      [APP_EVENTS.splitReviewPanel, handleSplitDock],
-      [APP_EVENTS.splitReviewPanelDown, handleSplitDockDown],
       [APP_EVENTS.resetLayout, () => useLayoutStore.getState().resetLayout()],
       [APP_EVENTS.openReviewPanel, revealReviewPanel],
     ]
@@ -702,7 +678,7 @@ export function useOverlayState({
     return () => {
       for (const [event, handler] of routes) window.removeEventListener(event, handler)
     }
-  }, [handleOpenPlan, handleOpenScheduler, handleOpenTerminal, handleOpenWorkspaceDialog, handleSearchSessions, handleSplitDock, handleSplitDockDown, handleToggleScheduler, revealReviewPanel])
+  }, [handleOpenPlan, handleOpenScheduler, handleOpenTerminal, handleOpenWorkspaceDialog, handleSearchSessions, handleToggleScheduler, revealReviewPanel])
 
   // ── Mobile edge-swipe drawers ──────────────────────────────────────────────
   //
@@ -769,7 +745,6 @@ export function useOverlayState({
     dockDiffRequest,
     dockPreviewRequest,
     dockAttachmentRequest,
-    dockLayoutRequest,
     dockLauncherFocusKey,
     onDockRequestHandled,
     dockActiveView,
@@ -781,8 +756,6 @@ export function useOverlayState({
     sidebarDrawer,
     sidebarDrawerOpen,
     setSidebarDrawerOpen,
-    handleSplitDock,
-    handleSplitDockDown,
     openWorkspaceDialogKey,
     searchSessionsKey,
     showTodos,

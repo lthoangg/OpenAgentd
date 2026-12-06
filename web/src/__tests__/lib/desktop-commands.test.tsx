@@ -142,9 +142,22 @@ describe('useDesktopCommands', () => {
     expect(useUIStore.getState().runPickerOpen).toBe(true)
   })
 
+  // The canvas is one tab strip: the native menu's split items (until
+  // menu.rs drops them) send neither an event nor a key.
+  it.each(['split_review_panel', 'split_review_panel_down'])('does nothing for the retired View menu item %s', async (command) => {
+    let keys: KeyboardEvent[] = []
+    const appEvents = await captureAppEvents(async () => {
+      keys = await captureKeys(async () => {
+        await renderBridge()
+        listener?.({ payload: command })
+      })
+    })
+
+    expect(appEvents).toEqual([])
+    expect(keys).toHaveLength(0)
+  })
+
   it.each([
-    ['split_review_panel', APP_EVENTS.splitReviewPanel],
-    ['split_review_panel_down', APP_EVENTS.splitReviewPanelDown],
     ['reset_layout', APP_EVENTS.resetLayout],
   ])('routes the View menu item %s to its layout event', async (command, event) => {
     let keys: KeyboardEvent[] = []

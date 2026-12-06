@@ -88,9 +88,6 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
       title: 'Review panel',
       entries: [
         app('workspaceFiles', 'Show or hide the Review panel'),
-        app('splitDock', 'Split Review panel right'),
-        app('splitDockDown', 'Split Review panel down'),
-        keys('Send the focused tab left, right, up or down', chordOf(APP_SHORTCUTS.splitTabLeft), chordOf(APP_SHORTCUTS.splitTabRight), chordOf(APP_SHORTCUTS.splitTabUp), chordOf(APP_SHORTCUTS.splitTabDown)),
         app('openGit', 'Open Git'),
         app('maximizeDock', 'Maximize the Review panel'),
         app('closeTab', 'Close tab'),

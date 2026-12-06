@@ -61,10 +61,13 @@ describe('shortcutHelp', () => {
     expect(find('windows', 'Search sessions')?.keys).toEqual(['Ctrl+Shift+F'])
   })
 
-  it('lists the layout keys: splits, terminals, find, areas', () => {
-    expect(find('macos', 'Split Review panel right')?.keys).toEqual(['⌘\\'])
-    expect(find('macos', 'Split Review panel down')?.keys).toEqual(['⌘⇧\\'])
-    expect(find('windows', 'Split Review panel down')?.keys).toEqual(['Ctrl+Shift+\\'])
+  it('lists the layout keys: terminals, find, areas; no split or pane keys', () => {
+    for (const os of ['macos', 'windows'] as const) {
+      const entries = shortcutHelp(os, { desktopApp: true }).flatMap((group) => group.entries)
+      expect(entries.map((entry) => entry.label).filter((label) => /\bsplit|\bpanes?\b/i.test(label))).toEqual([])
+      const keys = entries.flatMap((entry) => entry.keys)
+      expect(keys.filter((key) => key.includes('\\') || /(⌃⌥|Ctrl\+Alt\+)[←→↑↓]/.test(key))).toEqual([])
+    }
     // No terminal key: the palette and the panel's "+" menu open terminals.
     expect(find('macos', 'Show the terminal, or start one')).toBeUndefined()
     expect(find('macos', 'Focus mode')).toBeUndefined()

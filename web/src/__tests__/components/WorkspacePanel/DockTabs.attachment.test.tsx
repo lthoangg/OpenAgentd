@@ -44,7 +44,7 @@ describe('dock attachment tabs', () => {
     const { result, rerender } = renderTabs()
     rerender({ attachmentRequest: { item: pdf, key: 1 } })
     const { state } = result.current
-    expect(state.panes[state.focused].preview).toBe(attachmentTabId(pdf.src))
+    expect(state.preview).toBe(attachmentTabId(pdf.src))
     rerender({ attachmentRequest: { item: png, key: 2 } })
 
     expect(result.current.visibleTabs.map((tab) => tab.id)).toEqual([attachmentTabId(png.src)])

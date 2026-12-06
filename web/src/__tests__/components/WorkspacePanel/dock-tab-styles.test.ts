@@ -30,18 +30,16 @@ describe('Review panel tab strip', () => {
     expect(dockTabClass(false)).toContain(listRowSurface(false))
   })
 
-  it('steps the open tab back in a pane without focus, so the focused pane stands out', () => {
-    const active = dockTabClass(true).split(' ')
-    expect(active).toContain('[[data-pane-unfocused]_&]:text-(--color-text-2)')
-    expect(active).toContain('[[data-pane-unfocused]_&]:bg-(--bg-key)/35')
-    // A closed tab looks the same in either pane.
+  // One strip: no pane without focus to step back from.
+  it('marks the open tab one way, with no pane-focus variant', () => {
+    expect(dockTabClass(true)).not.toContain('data-pane-unfocused')
+    expect(dockTabClass(true).split(' ')).toContain('text-(--color-text)')
     expect(dockTabClass(false)).not.toContain('data-pane-unfocused')
   })
 
-  // Fading the whole strip to 50% left its labels at 2.1–2.3:1. The open
-  // tab's lighter wash and secondary text mark the pane without focus; the
-  // words stay readable.
-  it('never fades the labels of a pane without focus', () => {
+  // Fading the whole strip to 50% left its labels at 2.1–2.3:1: the words
+  // stay readable.
+  it('never fades the tab labels', () => {
     for (const classes of [DOCK_TAB_STRIP_CLASS, dockTabClass(true), dockTabClass(false), DOCK_TAB_CLOSE_CLASS]) {
       expect(classes).not.toMatch(/(?:^|\s)(?:\[[^\]]*\]:)?opacity-(?:[1-9]\d?)(?:\s|$)/)
     }

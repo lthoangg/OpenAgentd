@@ -14,7 +14,7 @@
  */
 
 import { useState, type ReactNode } from 'react'
-import { Eraser, Loader2, Pencil, TerminalSquare, X } from 'lucide-react'
+import { Eraser, Loader2, Pencil, X } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/context-menu'
 import { InlineTitleInput } from '@/components/ui/inline-title-input'
 import { LongPressButton } from '@/components/ui/long-press-button'
-import { IconSwap } from '@/components/ui/swap'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { dockTabButtonClass, dockTabClass } from '@/components/WorkspacePanel/dock-tab-styles'
 import { DockTabCloseButton } from '@/components/WorkspacePanel/DockTabCloseButton'
@@ -71,8 +70,9 @@ export function TerminalTabButton({
   const [renaming, setRenaming] = useState(false)
   const close = onClose ?? (() => useTerminalStore.getState().close(meta.id))
   const os = osProp ?? getPlatform().os
-  // A command is running (not just the prompt): the spinner takes the icon's
-  // slot and the tab says so to assistive tech. Desktop only for now.
+  // A command is running (not just the prompt): the tab shows a spinner and
+  // says so to assistive tech; otherwise it is text only (design/redesign.md
+  // → Stage icons and words). Desktop only for now.
   const running = !mobile && meta.busy === true
 
   const openRename = () => setRenaming(true)
@@ -96,7 +96,6 @@ export function TerminalTabButton({
       <div data-dock-tab={dockTabId} className={cn(dockTabClass(active), className)}>
         {renaming ? (
           <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2">
-            <TerminalSquare size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
             <InlineTitleInput
               initial={meta.title}
               label="Terminal name"
@@ -151,11 +150,7 @@ export function TerminalTabButton({
                 }}
                 className={cn(dockTabButtonClass(true), 'flex-1')}
               >
-                <IconSwap swapKey={running ? 'running' : 'idle'}>
-                  {running
-                    ? <Loader2 size={12} className="animate-spin text-(--color-text-2)" aria-hidden="true" />
-                    : <TerminalSquare size={12} aria-hidden="true" />}
-                </IconSwap>
+                {running && <Loader2 data-terminal-running="" size={12} className="shrink-0 animate-spin text-(--color-text-2)" aria-hidden="true" />}
                 <span className="truncate font-mono">{meta.title}</span>
               </LongPressButton>
             }

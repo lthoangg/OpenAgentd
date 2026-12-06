@@ -123,52 +123,23 @@ describe('Review dock preview tabs', () => {
     expect(frame?.closest('.hidden')).toBeNull()
   })
 
-  it('keeps the page when its tab moves to another pane', async () => {
+  it('keeps the page when its tab moves along the strip', async () => {
     const { rerender } = await renderPanel({ target: { kind: 'url', url: 'http://localhost:5173/' }, key: 1 })
     await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
     const frame = document.querySelector('iframe')
     await rerender({ target: { kind: 'file', path: 'a.html' }, key: 2 })
     await screen.findByRole('button', { name: 'Browser a.html' })
+    const order = () => Array.from(document.querySelectorAll('[data-dock-tab]')).map((node) => node.getAttribute('data-dock-tab'))
+    const before = order()
 
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Browser localhost:5173' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Split right' }))
+    // ⌥⇧→ moves it one place along the one strip.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Browser localhost:5173' }), { key: 'ArrowRight', altKey: true, shiftKey: true })
 
-    const moved = screen.getByRole('button', { name: 'Browser localhost:5173' })
-    expect(moved.closest('[data-dock-pane]')?.getAttribute('aria-label')).toBe('Pane 2')
-    // The same page, on show beside the other one.
+    expect(order()).toEqual([...before].reverse())
+    // The same page, still mounted.
     expect(frame?.isConnected).toBe(true)
-    expect(frame?.closest('.hidden')).toBeNull()
     expect(document.querySelectorAll('iframe')).toHaveLength(2)
-    for (const page of document.querySelectorAll('iframe')) expect(page.closest('.hidden')).toBeNull()
-  })
-
-  // A click in a page lands in its frame, not in this document: no pointer
-  // event reaches the pane, only the window's blur says focus went there.
-  it('focuses the pane of a page the user clicks into', async () => {
-    const { rerender } = await renderPanel({ target: { kind: 'url', url: 'http://localhost:5173/' }, key: 1 })
-    await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
-    const frame = document.querySelector('iframe')!
-    await rerender({ target: { kind: 'file', path: 'a.html' }, key: 2 })
-    await screen.findByRole('button', { name: 'Browser a.html' })
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Browser a.html' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Split right' }))
-    const paneOf = (name: string) => screen.getByRole('button', { name }).closest('[data-dock-pane]')!
-    // The new pane has focus; the first page's pane steps back.
-    expect(paneOf('Browser localhost:5173').hasAttribute('data-pane-unfocused')).toBe(true)
-
-    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => frame })
-    try {
-      await act(async () => {
-        window.dispatchEvent(new Event('blur'))
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      })
-    } finally {
-      // The page's own getter comes back from its prototype.
-      delete (document as { activeElement?: unknown }).activeElement
-    }
-
-    expect(paneOf('Browser localhost:5173').hasAttribute('data-pane-unfocused')).toBe(false)
-    expect(paneOf('Browser a.html').hasAttribute('data-pane-unfocused')).toBe(true)
+    expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
   })
 
   it('opens the last dev server from Open… → Preview and closes its listener with the tab', async () => {

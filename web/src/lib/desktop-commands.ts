@@ -71,11 +71,10 @@ function runDesktopCommand(command: unknown, router: AnyRouter): void {
     case 'review_panel':
       dispatchAppShortcut(APP_SHORTCUTS.workspaceFiles, getPlatform().os)
       break
+    // The canvas has one tab strip: the View menu's split items (still in
+    // desktop/src-tauri/src/menu.rs until the shell drops them) do nothing.
     case 'split_review_panel':
-      dispatchAppEvent(APP_EVENTS.splitReviewPanel)
-      break
     case 'split_review_panel_down':
-      dispatchAppEvent(APP_EVENTS.splitReviewPanelDown)
       break
     case 'maximize_review_panel':
       dispatchAppShortcut(APP_SHORTCUTS.maximizeDock, getPlatform().os)

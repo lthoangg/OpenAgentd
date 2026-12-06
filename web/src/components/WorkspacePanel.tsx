@@ -1,12 +1,10 @@
 /**
  * WorkspacePanel — the review dock.
  *
- * Editor-style tab strips (Git review, file previews, full-height diffs,
+ * One editor-style tab strip (Git review, file previews, full-height diffs,
  * commits, web previews, terminals, the session's Plan and Goal, and on
- * desktop the agent Tasks, `/btw` side questions, and Schedule views)
- * over their content, in panes split right and down as often as there is
- * room (⌘\, ⌘⇧\, or a tab dragged onto a pane's edge; a terminal is a tab
- * like any other). Desktop geometry is the remembered width (StageLayout) beside the shell's center
+ * desktop the agent Tasks, `/btw` side questions, and Schedule views) over
+ * its content; a terminal is a tab like any other. Desktop geometry is the remembered width (StageLayout) beside the shell's center
  * region (measured by ``useDockFrame`` from ``centerRef``) in ``side`` mode, or the whole
  * center in ``overlay`` mode (maximized, or a window too narrow for a
  * side-by-side split; then it leaves the composer uncovered unless
@@ -20,9 +18,8 @@
  *
  * Tab state lives in ``useDockTabs`` (remembered per session), the frame (open,
  * close, width, motion) in ``useDockFrame``, the shared queries in
- * ``useDockQueries``, the panes' geometry in ``usePaneLayout``, and Git write
- * actions in ``useGitActions``; this component puts each pane's tab strip and
- * content together.
+ * ``useDockQueries``, and Git write actions in ``useGitActions``; this
+ * component puts the tab strip and its content together.
  *
  * Once opened, the shell keeps the dock mounted: closing it (``open``
  * false) tweens it shut and then parks it hidden and inert, so its tabs,
@@ -34,7 +31,6 @@
 'use no memo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { useToastStore } from '@/stores/useToastStore'
 import { useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useSideQuestions } from '@/queries/useSideQuestionsQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -46,10 +42,6 @@ import {
 import { focusQuietly } from '@/lib/focus/quiet'
 import { usePlatform } from '@/hooks/use-platform'
 import { stageCanvasGapClass, stagePanelClass } from '@/components/stage/StageLayout'
-import {
-  DOCK_PANE_MIN_HEIGHT,
-  DOCK_PANE_MIN_WIDTH,
-} from '@/lib/workbench-layout'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useUIStore } from '@/stores/useUIStore'
@@ -76,8 +68,6 @@ import { useDockOpenFocus } from './WorkspacePanel/useDockOpenFocus'
 import { useDockQueries } from './WorkspacePanel/useDockQueries'
 import { DockPreviewPages, usePreviewListeners } from './WorkspacePanel/DockPreviewPages'
 import { ReviewTabView } from './WorkspacePanel/ReviewTabView'
-import { barStyle, paneStyle, usePaneLayout } from './WorkspacePanel/usePaneLayout'
-import { PaneSplitHandle } from './WorkspacePanel/PaneSplitHandle'
 import { DockLauncher, dockOpenItems } from './WorkspacePanel/DockLauncher'
 import { DockActionMenus, type CommitActionTarget } from './WorkspacePanel/DockActionMenus'
 import { CloseTerminalDialog } from './WorkspacePanel/CloseTerminalDialog'
@@ -87,7 +77,6 @@ import {
   type AttachmentTabRequest,
   type TerminalRunRequest,
   type DiffTabRequest,
-  type DockLayoutRequest,
   type DockTab,
   type DockView,
   type DockViewRequest,
@@ -102,13 +91,12 @@ import {
   fileTabId,
   resolveFileTabInfo,
 } from './WorkspacePanel/dock-tabs'
-import type { Axis, PaneId } from './WorkspacePanel/dock-panes'
 import type { DockRequestSlot } from './WorkspacePanel/dock-requests-state'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
 import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, GoalTabView, PlanTabView, SchedulerDockView, TerminalSubPanel } from './WorkspacePanel/lazy-tab-views'
 
 const EMPTY_TODOS: TodoItem[] = []
-/** Tabs the pane menu's Refresh reloads: the ones read from the workspace's files and Git. */
+/** Tabs the strip's More actions Refresh reloads: the ones read from the workspace's files and Git. */
 const REFRESHABLE_TABS: ReadonlySet<DockTab['type']> = new Set(['review', 'file', 'diff'])
 /** Dev server a new preview tab opens when the workspace has no last URL. */
 const DEFAULT_PREVIEW_URL = 'http://localhost:5173'
@@ -129,7 +117,6 @@ export function WorkspacePanel({
   diffRequest = null,
   previewRequest = null,
   attachmentRequest = null,
-  layoutRequest = null,
   launcherFocusKey = 0,
   onRequestHandled,
   onActiveViewChange,
@@ -173,8 +160,6 @@ export function WorkspacePanel({
   previewRequest?: PreviewTabRequest | null
   /** Shell request to open (or focus) a message attachment's tab. */
   attachmentRequest?: AttachmentTabRequest | null
-  /** Shell request to split the focused pane or show/hide the terminal panes. */
-  layoutRequest?: DockLayoutRequest | null
   /**
    * Grows when the user opens the panel (⌘D, the header button): if it opens
    * empty, the launcher's first row takes focus.
@@ -229,24 +214,10 @@ export function WorkspacePanel({
   const noGit = chatWorkspace || workspaceGit === false
   const gitKnown = !chatWorkspace && workspaceGit === true
   // Tab state comes first: the Git queries below are gated on the active tab.
-  const panesRef = useRef<HTMLDivElement>(null)
-  const pushToast = useToastStore((s) => s.push)
-  // A split needs room for two panes of the least size.
-  const canSplitPane = useCallback((pane: PaneId, axis: Axis) => {
-    const rect = panesRef.current?.querySelector(`[data-dock-pane="${pane}"]`)?.getBoundingClientRect()
-    if (!rect || rect.width === 0) return true
-    return axis === 'row' ? rect.width >= DOCK_PANE_MIN_WIDTH * 2 : rect.height >= DOCK_PANE_MIN_HEIGHT * 2
-  }, [])
-  const noRoomToSplit = useCallback(() => {
-    pushToast({ tone: 'info', title: 'No room to split this pane', description: 'Widen or maximize the Review panel, or close a pane.' })
-  }, [pushToast])
   const {
-    state: panes,
-    shownPanes,
-    strips,
-    activeTabs,
-    focused,
+    state: strip,
     visibleTabs,
+    activeTab,
     activeTabId,
     terminalMetas,
     openTab,
@@ -257,16 +228,8 @@ export function WorkspacePanel({
     openGitTab,
     openTerminal,
     activate,
-    focusPane,
     keep,
     moveWithin,
-    moveToNextPane,
-    canMoveToNextPane,
-    canSplitTab,
-    splitPane,
-    dropTab,
-    closePane,
-    resizeSplit,
     closeTab,
     closeOtherTabs,
     closeTabsToRight,
@@ -278,7 +241,6 @@ export function WorkspacePanel({
   } = useDockTabs({
     workspace,
     sessionId,
-    mobile,
     open,
     noGit,
     onFileSelect,
@@ -289,7 +251,6 @@ export function WorkspacePanel({
     diffRequest,
     previewRequest,
     attachmentRequest,
-    layoutRequest,
     onRequestHandled,
     onTabClosed: handleTabClosed,
     focusTab: (id) => requestAnimationFrame(() => {
@@ -297,8 +258,6 @@ export function WorkspacePanel({
       if (button) focusQuietly(button)
     }),
     onCloseDock: onRequestClose,
-    canSplitPane,
-    onNoRoomToSplit: noRoomToSplit,
   })
   const [mobileFileActions, setMobileFileActions] = useState<ChangedFileInfo | null>(null)
   const [mobileCommitActions, setMobileCommitActions] = useState<CommitActionTarget | null>(null)
@@ -329,8 +288,8 @@ export function WorkspacePanel({
   })
 
   // ── Server state ──────────────────────────────────────────────────────────
-  // Git's own queries run only while its tab shows in a pane on screen.
-  const reviewShown = shownPanes.some((pane) => activeTabs[pane]?.id === REVIEW_TAB_ID)
+  // Git's own queries run only while its tab is on show.
+  const reviewShown = activeTabId === REVIEW_TAB_ID
   const {
     files,
     changes,
@@ -369,8 +328,8 @@ export function WorkspacePanel({
   }
 
   const canPreview = previewsAvailable()
-  const openNewPreview = useCallback((pane?: PaneId) => {
-    openPreviewTab({ kind: 'url', url: lastPreviewUrl(workspace) ?? DEFAULT_PREVIEW_URL }, { pane })
+  const openNewPreview = useCallback(() => {
+    openPreviewTab({ kind: 'url', url: lastPreviewUrl(workspace) ?? DEFAULT_PREVIEW_URL })
   }, [openPreviewTab, workspace])
   const openFilePreview = useCallback((path: string) => {
     openPreviewTab({ kind: 'file', path })
@@ -384,12 +343,12 @@ export function WorkspacePanel({
   const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
   const goalTitle = goalTabTitle(goal, agentWorking)
   const stripTabs = useMemo(
-    () => Object.fromEntries(Object.entries(strips).map(([pane, strip]) => [pane, strip.some((tab) => tab.type === 'goal' && tab.title !== goalTitle)
-      ? strip.map((tab) => (tab.type === 'goal' ? { ...tab, title: goalTitle } : tab))
-      : strip])) as Record<PaneId, DockTab[]>,
-    [strips, goalTitle],
+    () => (visibleTabs.some((tab) => tab.type === 'goal' && tab.title !== goalTitle)
+      ? visibleTabs.map((tab) => (tab.type === 'goal' ? { ...tab, title: goalTitle } : tab))
+      : visibleTabs),
+    [visibleTabs, goalTitle],
   )
-  const openGoal = sessionId ? (pane?: PaneId) => openTab(GOAL_TAB, { pane }) : undefined
+  const openGoal = sessionId ? () => openTab(GOAL_TAB) : undefined
   // Empty things take no room: the launcher and the "+" menu list Goal and
   // Side questions once the session has one (the palette opens either before).
   const hasGoal = goal !== null && goal.status !== 'cleared'
@@ -398,25 +357,21 @@ export function WorkspacePanel({
   // The tab strip's "+" menu: every view and tool this dock can open, so one
   // is a tap away while other tabs are open. Tasks and side questions open
   // above the chat on phones, so only desktop lists them here; the plan and
-  // the goal open here everywhere. Each pane's menu opens in that pane. The
-  // pane's splits are in its ⋯ menu (desktop), not here.
+  // the goal open here everywhere.
   const openIds = new Set(visibleTabs.map((tab) => tab.id))
   const pluginDock = usePluginDockPanels(Boolean(workspace), openTab)
-  const openItemsFor = (pane: PaneId) => dockOpenItems(os, {
-    onOpenGit: noGit ? undefined : () => openGitTab(pane),
-    onOpenGoal: openGoal && hasGoal ? () => openGoal(pane) : undefined,
-    onOpenPlan: plan ? () => openTab(PLAN_TAB, { pane }) : undefined,
-    onOpenTasks: mobile ? undefined : () => openTab(TASKS_TAB, { pane }),
-    onOpenSideQuestions: mobile || !sessionId || !hasSideQuestions ? undefined : () => openTab(BTW_TAB, { pane }),
-    onOpenSchedule: () => openTab(SCHEDULE_TAB, { pane }),
-    onOpenTerminal: () => openTerminal(pane),
-    onOpenPreview: canPreview ? () => openNewPreview(pane) : undefined,
+  const openItems = dockOpenItems(os, {
+    onOpenGit: noGit ? undefined : () => openGitTab(),
+    onOpenGoal: openGoal && hasGoal ? openGoal : undefined,
+    onOpenPlan: plan ? () => openTab(PLAN_TAB) : undefined,
+    onOpenTasks: mobile ? undefined : () => openTab(TASKS_TAB),
+    onOpenSideQuestions: mobile || !sessionId || !hasSideQuestions ? undefined : () => openTab(BTW_TAB),
+    onOpenSchedule: () => openTab(SCHEDULE_TAB),
+    onOpenTerminal: () => openTerminal(),
+    onOpenPreview: canPreview ? openNewPreview : undefined,
     onOpenFile: openQuickOpen,
-    pluginPanels: pluginDock.items(pane),
+    pluginPanels: pluginDock.items(),
   }, openIds, { review: changedFiles.length }, { toolsFirst: noGit })
-
-  // A phone's "+" is in the page's navigation bar, for the pane in focus.
-  const phoneOpenItems = phone ? openItemsFor(focused) : []
 
   useEffect(() => {
     if (handledFileOpenKeyRef.current === selectedFileOpenKey) return
@@ -430,8 +385,8 @@ export function WorkspacePanel({
   }, [files.data?.files, openFileTab, selectedFileOpenKey, selectedFilePath])
 
   useEffect(() => {
-    for (const tab of Object.values(activeTabs)) revealTab(tabButtonRefs.current.get(tab?.id ?? ''))
-  }, [activeTabs, visibleTabs.length])
+    revealTab(tabButtonRefs.current.get(activeTabId))
+  }, [activeTabId, visibleTabs.length])
 
   // ── Git actions ───────────────────────────────────────────────────────────
   const {
@@ -480,21 +435,6 @@ export function WorkspacePanel({
     />
   )
 
-  // ── Panes ─────────────────────────────────────────────────────────────────
-  // Where each pane sits and how the bars between them resize (usePaneLayout.ts).
-  const {
-    boxes,
-    bars,
-    many,
-    paneIds,
-    layoutIndex,
-    cornerPane,
-    barValueNow,
-    dragBar,
-    stepBar,
-    evenOut,
-  } = usePaneLayout({ panes, shownPanes, panesRef, resizeSplit, mobile, prefersReducedMotion })
-
   /** Reveal in Git: the Changes list with this file's diff open. */
   const revealInGit = useCallback((path: string) => {
     const store = useGitPanelStore.getState()
@@ -510,7 +450,7 @@ export function WorkspacePanel({
     onAddComment?.(path, startLine, endLine)
   }, [keep, onAddComment])
 
-  const renderContent = (tab: DockTab | undefined, pane: PaneId, paneShown: boolean) => {
+  const renderContent = (tab: DockTab | undefined) => {
     if (!noGit && tab?.type === 'review') return reviewView
     switch (tab?.type) {
       case 'file':
@@ -534,14 +474,14 @@ export function WorkspacePanel({
       case 'attachment':
         return <AttachmentTabView key={tab.id} item={tab.item} />
       case 'command':
-        return <CommandTabView key={tab.id} sessionId={tab.sessionId} number={tab.number} title={tab.title} workspace={workspace} active={open && paneShown} />
+        return <CommandTabView key={tab.id} sessionId={tab.sessionId} number={tab.number} title={tab.title} workspace={workspace} active={open} />
       case 'plugin':
         return pluginDock.view(tab)
       case 'terminal':
         // Mounted only while on show in an open dock: the session lives in
         // the terminal store, and a detached terminal can be closed by the
         // idle reaper.
-        return open && paneShown ? <TerminalSubPanel key={tab.termId} termId={tab.termId} /> : null
+        return open ? <TerminalSubPanel key={tab.termId} termId={tab.termId} /> : null
       case 'tasks':
         return (
           <TasksTabView
@@ -577,76 +517,8 @@ export function WorkspacePanel({
       case 'preview':
         return null
       default:
-        return <DockLauncher items={openItemsFor(pane)} phone={phone} />
+        return <DockLauncher items={openItems} phone={phone} />
     }
-  }
-
-  const renderPane = (pane: PaneId) => {
-    const box = boxes.get(pane)
-    const shown = activeTabs[pane]
-    const order = layoutIndex.get(pane) ?? 0
-    const empty = (strips[pane]?.length ?? 0) === 0
-    return (
-      <div
-        key={pane}
-        data-dock-pane={pane}
-        // With several panes on screen, the others' open tabs step back.
-        data-pane-unfocused={many && pane !== focused ? '' : undefined}
-        data-focus-region="dock"
-        data-focus-order={order}
-        aria-label={many ? `Pane ${order + 1}` : undefined}
-        role={many ? 'group' : undefined}
-        // A pane with no place in the layout stays mounted, out of sight and
-        // of the accessibility tree.
-        hidden={!box}
-        className={cn('absolute flex min-h-0 min-w-0 flex-col', !box && 'hidden')}
-        style={box ? paneStyle(box) : undefined}
-        onFocusCapture={() => focusPane(pane)}
-        onPointerDownCapture={() => focusPane(pane)}
-      >
-        {/* A phone's "+" is in the page's navigation bar, and its empty page has
-            no tabs to strip: the launcher starts right under the bar. */}
-        {!(phone && empty) && (
-          <DockTabBar
-            tabs={stripTabs[pane] ?? []}
-            activeTabId={shown?.id ?? ''}
-            previewTabId={panes.panes[pane]?.preview ?? null}
-            workspace={workspace}
-            terminalMetas={terminalMetas}
-            mobile={mobile}
-            os={os}
-            registerTabRef={(id, node) => {
-              if (node) tabButtonRefs.current.set(id, node)
-              else tabButtonRefs.current.delete(id)
-            }}
-            onActivate={activate}
-            onClose={closeTab}
-            onCloseOthers={closeOtherTabs}
-            onCloseToRight={closeTabsToRight}
-            onCloseAll={closeAllTabs}
-            onMove={moveWithin}
-            onKeep={keep}
-            onSplit={mobile ? undefined : (id, side) => splitPane(pane, side, id)}
-            canSplit={canSplitTab}
-            onMoveToNextPane={mobile || shownPanes.length < 2 ? undefined : moveToNextPane}
-            canMoveToNextPane={canMoveToNextPane}
-            onRevealInGit={noGit ? undefined : revealInGit}
-            onClosePane={!mobile && empty && shownPanes.length > 1 ? () => closePane(pane) : undefined}
-            onSplitPane={mobile ? undefined : (side) => splitPane(pane, side)}
-            onRefresh={!mobile && shown && REFRESHABLE_TABS.has(shown.type) ? handleRefresh : undefined}
-            onDropTab={mobile ? undefined : dropTab}
-            openItems={phone ? [] : openItemsFor(pane)}
-            // ⌘1–⌘9 pick from the focused pane's strip, and only the desktop app receives them.
-            numberKeys={isTauri && pane === focused}
-            maximized={pane === cornerPane ? maximizeState : null}
-            onToggleMaximized={() => useLayoutStore.getState().toggleDockMaximized()}
-          />
-        )}
-        <div data-dock-pane-body="" className="relative min-h-0 flex-1 overflow-hidden">
-          {renderContent(shown, pane, box !== undefined)}
-        </div>
-      </div>
-    )
   }
 
   // Overlaying a narrow chat, the panel stops above the composer so the
@@ -699,7 +571,6 @@ export function WorkspacePanel({
       <div
         data-review-dock
         data-dock-parked={parked || undefined}
-        data-dock-split={many || undefined}
         // Lets reading-column tabs (Plan, Side questions) drop their width cap.
         data-dock-maximized={maximizeState === true || undefined}
         inert={parked}
@@ -716,37 +587,55 @@ export function WorkspacePanel({
         {!mobile && !overlay && open && <PanelResizeHandle edge="left" />}
         <PhoneReviewBar
           phone={phone}
-          items={phoneOpenItems}
-          stripShown={(strips[focused]?.length ?? 0) > 0}
+          items={phone ? openItems : []}
+          stripShown={visibleTabs.length > 0}
           onRequestClose={onRequestClose}
         />
-        <div ref={panesRef} data-dock-panes="" className="relative min-h-0 flex-1">
-          {paneIds.map(renderPane)}
+        <div data-dock-canvas="" data-focus-region="dock" className="relative flex min-h-0 flex-1 flex-col">
+          {/* A phone's "+" is in the page's navigation bar, and its empty page has
+              no tabs to strip: the launcher starts right under the bar. */}
+          {!(phone && visibleTabs.length === 0) && (
+            <DockTabBar
+              tabs={stripTabs}
+              activeTabId={activeTabId}
+              previewTabId={strip.preview}
+              workspace={workspace}
+              terminalMetas={terminalMetas}
+              mobile={mobile}
+              os={os}
+              registerTabRef={(id, node) => {
+                if (node) tabButtonRefs.current.set(id, node)
+                else tabButtonRefs.current.delete(id)
+              }}
+              onActivate={activate}
+              onClose={closeTab}
+              onCloseOthers={closeOtherTabs}
+              onCloseToRight={closeTabsToRight}
+              onCloseAll={closeAllTabs}
+              onMove={moveWithin}
+              onKeep={keep}
+              onRevealInGit={noGit ? undefined : revealInGit}
+              onRefresh={!mobile && activeTab && REFRESHABLE_TABS.has(activeTab.type) ? handleRefresh : undefined}
+              openItems={phone ? [] : openItems}
+              // ⌘1–⌘9 pick from the strip, and only the desktop app receives them.
+              numberKeys={isTauri}
+              maximized={maximizeState}
+              onToggleMaximized={() => useLayoutStore.getState().toggleDockMaximized()}
+            />
+          )}
+          <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">
+            {renderContent(activeTab)}
+          </div>
           <DockPreviewPages
             workspace={workspace}
             open={open}
-            mobile={mobile}
-            paneIds={paneIds}
-            strips={strips}
-            boxes={boxes}
-            activeTabs={activeTabs}
-            focusPane={focusPane}
+            tabs={visibleTabs}
+            activeTabId={activeTabId}
             onPreviewId={handlePreviewId}
             onSendComments={onSendPreviewComments}
             onOpenTarget={openPreviewTarget}
             onRequestClose={closeTab}
           />
-          {bars.map((bar) => (
-            <PaneSplitHandle
-              key={`${bar.path.join('.')}:${bar.after}`}
-              axis={bar.axis}
-              style={barStyle(bar)}
-              valueNow={barValueNow(bar)}
-              onDrag={(x, y, done) => dragBar(bar, x, y, done)}
-              onStep={(px) => stepBar(bar, px)}
-              onReset={() => evenOut(bar)}
-            />
-          ))}
         </div>
         <CloseTerminalDialog
           open={confirmCloseOpen}

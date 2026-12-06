@@ -25,7 +25,6 @@ export function useDockHost(posts: DockRequestsEvent[] = []) {
       diffRequest: pendingRequest(requests, 'diff'),
       previewRequest: pendingRequest(requests, 'preview'),
       attachmentRequest: pendingRequest(requests, 'attachment'),
-      layoutRequest: pendingRequest(requests, 'layout'),
       launcherFocusKey: pendingKey(requests, 'launcherFocus'),
       onRequestHandled: (slot: DockRequestsEvent['slot'], key: number) => move({ slot, type: 'deliver', key } as DockRequestsEvent),
     },

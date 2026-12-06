@@ -12,11 +12,11 @@
 import { afterEach, describe, expect, it, beforeEach, mock, spyOn } from 'bun:test'
 
 import {
-  EMPTY_DOCK_PANES,
+  EMPTY_DOCK_STRIP,
   openTab,
-  paneTabs,
+  stripTabs,
   syncTerminalTabs,
-} from '@/components/WorkspacePanel/dock-panes'
+} from '@/components/WorkspacePanel/dock-strip'
 import type { DockTab } from '@/components/WorkspacePanel/dock-tabs'
 import { useFakeTimers } from '../fake-timers'
 import { closedReasonOf, shellErrorOf } from '@/stores/terminal-state'
@@ -1060,15 +1060,14 @@ describe('terminal protocol v2', () => {
         title: 'x',
         file: { path: '/x', name: 'x', size: 1, mtime: 0, mime: 'text/plain' },
       }
-      const dock = openTab(EMPTY_DOCK_PANES, fileTab)
+      const dock = openTab(EMPTY_DOCK_STRIP, fileTab)
       const metas = useTerminalStore.getState().sessionsForContext(WS)
       const next = syncTerminalTabs(dock, metas)
-      const pane = next.focused
-      expect(paneTabs(next, pane).map((t) => t.id)).toEqual([
+      expect(stripTabs(next).map((t) => t.id)).toEqual([
         'file:/x',
         ...metas.map((m) => `terminal:${m.id}`),
       ])
-      expect(next.panes[pane].active).toBe('file:/x')
+      expect(next.active).toBe('file:/x')
     })
   })
 

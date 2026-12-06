@@ -348,31 +348,27 @@ describe("useAgentCommands — navigation", () => {
 })
 
 // ════════════════════════════════════════════════════════════════════════════
-//  Layout — split, find, text size, reset
+//  Layout — find, text size, reset
 // ════════════════════════════════════════════════════════════════════════════
 describe("useAgentCommands — layout", () => {
   it("lists the layout commands only when the shell can run them", () => {
     const none = renderHook(() => useAgentCommands(makeArgs()))
-    for (const id of ["split-dock", "find-in-session"]) {
+    for (const id of ["find-in-session"]) {
       expect(none.result.current.find((c) => c.id === id)).toBeUndefined()
     }
     // Focus Mode is gone from the palette.
     expect(none.result.current.find((c) => c.id === "focus-mode")).toBeUndefined()
   })
 
-  it("runs each layout handler, with its shortcut", () => {
-    const split = mock(() => {})
+  it("runs each layout handler, with its shortcut; the canvas has no split commands", () => {
     const find = mock(() => {})
     const { result } = renderHook(() => useAgentCommands(makeArgs({
-      handleSplitDock: split,
       handleFindInSession: find,
     })))
-    expect(byId(result.current, "split-dock").label).toBe("Split Review Panel Right")
-    expect(byId(result.current, "split-dock").shortcut).toBe("Ctrl+\\")
+    expect(result.current.filter((c) => /split/i.test(c.id) || /split/i.test(c.label))).toEqual([])
     expect(byId(result.current, "find-in-session").shortcut).toBe("Ctrl+F")
-    byId(result.current, "split-dock").action()
     byId(result.current, "find-in-session").action()
-    expect([split, find].map((fn) => fn.mock.calls.length)).toEqual([1, 1])
+    expect(find.mock.calls.length).toBe(1)
   })
 
   it("sets the text size from the Appearance page, marking the current one", () => {

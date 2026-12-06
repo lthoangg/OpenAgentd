@@ -92,18 +92,18 @@ describe('WorkspacePanel terminal tabs', () => {
     expect(useTerminalStore.getState().sessionsForContext(WORKSPACE)).toHaveLength(1)
   })
 
-  it('opens the first terminal in an empty panel, with no empty pane above it', async () => {
+  it('opens the first terminal in an empty panel, with no empty launcher above it', async () => {
     await renderPanel(1)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Terminal 1' })).toBeTruthy())
-    // One pane: nothing to name it after.
+    // One strip: no panes to name.
     expect(screen.queryAllByRole('group', { name: /^Pane \d/ })).toHaveLength(0)
     expect(screen.queryByRole('group', { name: 'Open in Review panel' })).toBeNull()
   })
 
-  it('"Open…" → Terminal opens additional numbered sessions in that pane', async () => {
+  it('"Open…" → Terminal opens additional numbered sessions in the strip', async () => {
     await renderPanel(1)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Terminal 1' })).toBeTruthy())
-    const pane = screen.getByRole('button', { name: 'Terminal 1' }).closest<HTMLElement>('[data-dock-pane]')!
+    const pane = screen.getByRole('button', { name: 'Terminal 1' }).closest<HTMLElement>('[data-dock-strip]')!
 
     await act(async () => {
       within(pane).getByRole('button', { name: 'Open in Review panel' }).click()

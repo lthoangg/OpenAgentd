@@ -1,12 +1,11 @@
 /**
- * Tab state for the Review panel's editor strips.
+ * Tab state for the canvas's one tab strip.
  *
- * Owns which tabs are open, in which pane (``dock-panes.ts``), and which is
- * active in each; keeps terminal tabs in step with the workspace's shells
- * (new ones join the focused pane); remembers the panes per session
- * (``dock-memory.ts``); handles the shell's requests (open a view, a diff, a
- * preview, an attachment, a terminal; split); and the keys that act on the
- * focused pane (⌘W, ⌘1–9, ⌃Tab). Opening tabs that need query data
+ * Owns which tabs are open and which is active (``dock-strip.ts``); keeps
+ * terminal tabs in step with the workspace's shells; remembers the strip per
+ * session (``dock-memory.ts``); handles the shell's requests (open a view, a
+ * diff, a preview, an attachment, a terminal); and the strip's keys (⌘W,
+ * ⌘1–9, ⌃Tab). Opening tabs that need query data
  * (changed files, commits by sha) stays with the dock, which owns those
  * queries.
  */
@@ -29,7 +28,6 @@ import {
   commandTab,
   pluginPanelTab,
   type DiffTabRequest,
-  type DockLayoutRequest,
   type DockTab,
   type DockView,
   type DockViewRequest,
@@ -50,39 +48,23 @@ import {
 } from './dock-tabs'
 import type { DockRequestSlot } from './dock-requests-state'
 import {
-  type Axis,
-  type DockPanes,
+  type DockStrip,
   type OpenTabOptions,
-  type PaneId,
-  type SplitSide,
-  EMPTY_DOCK_PANES,
+  EMPTY_DOCK_STRIP,
   activateTab,
-  canSplitOff,
-  closePane as closePaneState,
-  closeTabs as closePaneTabs,
-  focusPane as focusPaneState,
-  joinPanes,
+  closeTabs as closeStripTabs,
   keepTab,
-  moveTab,
-  moveWithinPane,
-  nextPaneFor,
-  openTab as openPaneTab,
-  paneOf,
-  paneOrder,
-  paneTabs,
-  planTabToward,
-  resizeSplit as resizeSplitState,
-  splitPane as splitPaneState,
+  moveWithinStrip,
+  openTab as openStripTab,
+  stripTabs,
   syncTerminalTabs,
-} from './dock-panes'
-import { dockMemoryKey, loadDockPanes, saveDockPanes } from './dock-memory'
+} from './dock-strip'
+import { dockMemoryKey, loadDockStrip, saveDockStrip } from './dock-memory'
 
 interface DockTabsOptions {
   workspace: string
   /** Tabs are remembered per session (a draft per workspace). */
   sessionId?: string | null
-  /** Phones: one strip, no panes. */
-  mobile?: boolean
   /** False while the dock is closed (kept mounted, hidden): its keys are off. */
   open?: boolean
   /** Chat, or a folder without Git: there is no Changes view to open or show. */
@@ -97,8 +79,6 @@ interface DockTabsOptions {
   previewRequest?: PreviewTabRequest | null
   /** Shell request to open (or focus) a message attachment's tab. */
   attachmentRequest?: AttachmentTabRequest | null
-  /** Split requests (⌘\, ⌘⇧\). */
-  layoutRequest?: DockLayoutRequest | null
   /**
    * The dock took a shell request up (its slot and key): the shell stops
    * offering it, so a dock mounted later does not replay it
@@ -111,19 +91,7 @@ interface DockTabsOptions {
   focusTab?: (id: string) => void
   /** Mod+W with no tab open: close the dock. */
   onCloseDock?: () => void
-  /** Whether ``pane`` has room to split along ``axis`` (measured by the dock; omitted, it always has). */
-  canSplitPane?: (pane: PaneId, axis: Axis) => boolean
-  /** A split was refused for want of room. */
-  onNoRoomToSplit?: () => void
 }
-
-/** Where a dragged tab lands: a place in a strip, a pane's middle, or a new pane on its edge. */
-export type TabDropTarget =
-  | { kind: 'strip'; pane: PaneId; index: number }
-  | { kind: 'pane'; pane: PaneId }
-  | { kind: 'split'; pane: PaneId; side: SplitSide }
-
-const AXIS_OF_SIDE: Record<SplitSide, Axis> = { left: 'row', right: 'row', up: 'column', down: 'column' }
 
 /** A terminal whose shell still runs: closing it asks first. */
 function isRunningTerminal(tab: DockTab | undefined): boolean {
@@ -170,7 +138,6 @@ function useKeyedRequest<T extends { key: number }>(
 export function useDockTabs({
   workspace,
   sessionId = null,
-  mobile = false,
   open = true,
   noGit,
   onFileSelect,
@@ -181,27 +148,24 @@ export function useDockTabs({
   diffRequest,
   previewRequest,
   attachmentRequest,
-  layoutRequest,
   onRequestHandled,
   onTabClosed,
   focusTab,
   onCloseDock,
-  canSplitPane,
-  onNoRoomToSplit,
 }: DockTabsOptions) {
-  // Each session keeps its own panes. A switch shows the next session's
-  // (or one empty pane); a draft's tabs carry over to the session it becomes.
+  // Each session keeps its own strip. A switch shows the next session's (or
+  // an empty one); a draft's tabs carry over to the session it becomes.
   const memoryKey = dockMemoryKey(sessionId, workspace)
-  const [state, setState] = useState<DockPanes>(() => loadDockPanes(memoryKey) ?? EMPTY_DOCK_PANES)
+  const [state, setState] = useState<DockStrip>(() => loadDockStrip(memoryKey) ?? EMPTY_DOCK_STRIP)
   const [stateKey, setStateKey] = useState(memoryKey)
   if (stateKey !== memoryKey) {
-    const loaded = loadDockPanes(memoryKey)
+    const loaded = loadDockStrip(memoryKey)
     const draftBecameSession = !loaded && stateKey === dockMemoryKey(null, workspace) && sessionId !== null
     setStateKey(memoryKey)
-    if (!draftBecameSession) setState(loaded ?? EMPTY_DOCK_PANES)
+    if (!draftBecameSession) setState(loaded ?? EMPTY_DOCK_STRIP)
   }
   useEffect(() => {
-    saveDockPanes(stateKey, state)
+    saveDockStrip(stateKey, state)
   }, [stateKey, state])
   // The workspace this hook shows right now; ``null`` once unmounted.
   const mountedWorkspaceRef = useRef<string | null>(workspace)
@@ -211,12 +175,6 @@ export function useDockTabs({
       mountedWorkspaceRef.current = null
     }
   }, [workspace])
-  // Phones have one strip: panes remembered from a desktop window join.
-  const paneCount = paneOrder(state.layout).length
-  useEffect(() => {
-    if (mobile && paneCount > 1) setState(joinPanes)
-  }, [mobile, paneCount])
-
   const terminalMetas = useTerminalStore(
     useShallow((s) =>
       Object.values(s.sessions)
@@ -231,47 +189,39 @@ export function useDockTabs({
   }, [open, workspace])
   // Shells belong to the workspace: adopt them into whatever tabs are shown.
   useEffect(() => {
-    // The shell that was in front before a reload comes back in front — but
-    // only into a pane the restore is what fills (see ``syncTerminalTabs``).
+    // The shell that was in front before a reload comes back in front, but
+    // only into a strip the restore is what fills (see ``syncTerminalTabs``).
     const frontBackendId = useTerminalStore.getState().restoredActiveBackendId(workspace)
     const frontId = frontBackendId ? terminalMetas.find((m) => m.backendId === frontBackendId)?.id : undefined
     setState((current) => syncTerminalTabs(current, terminalMetas, frontId))
   }, [terminalMetas, stateKey, workspace])
-  // Remember the strips' terminal order, so the next reload restores it.
+  // Remember the strip's terminal order, so the next reload restores it.
   const terminalTabOrder = useMemo(
-    () => paneOrder(state.layout).flatMap((pane) => paneTabs(state, pane)).flatMap((tab) => (tab.type === 'terminal' ? [tab.termId] : [])),
+    () => stripTabs(state).flatMap((tab) => (tab.type === 'terminal' ? [tab.termId] : [])),
     [state],
   )
   useEffect(() => {
     useTerminalStore.getState().noteTerminalOrder(workspace, terminalTabOrder)
   }, [workspace, terminalTabOrder, terminalMetas])
 
-  // A chat workspace is not a repository: no Git tab in its strips.
+  // A chat workspace is not a repository: no Git tab in its strip.
   const hidden = useCallback((tab: DockTab) => noGit && tab.type === 'review', [noGit])
-  const shownPanes = useMemo(() => paneOrder(state.layout), [state.layout])
-  const strips = useMemo<Record<PaneId, DockTab[]>>(
-    () => Object.fromEntries(Object.keys(state.panes).map((pane) => [pane, paneTabs(state, pane).filter((tab) => !hidden(tab))])),
-    [state, hidden],
-  )
-  const activeTabs = useMemo<Record<PaneId, DockTab | undefined>>(() => Object.fromEntries(Object.keys(state.panes).map((pane) => {
-    const id = state.panes[pane].active
-    const strip = strips[pane] ?? []
-    const found = strip.find((item) => item.id === id)
-    if (found) return [pane, found]
+  const visibleTabs = useMemo(() => stripTabs(state).filter((tab) => !hidden(tab)), [state, hidden])
+  const activeTab = useMemo<DockTab | undefined>(() => {
+    const id = state.active
+    const found = visibleTabs.find((item) => item.id === id)
+    if (found) return found
     const termId = terminalIdFromTabId(id)
     const meta = termId ? terminalMetas.find((m) => m.id === termId) : undefined
-    if (meta) return [pane, { id, type: 'terminal', title: meta.title, termId: meta.id }]
-    return [pane, strip[0]]
-  })), [state.panes, strips, terminalMetas])
-  const focused: PaneId = shownPanes.includes(state.focused) ? state.focused : shownPanes[0] ?? state.focused
-  const activeTab = activeTabs[focused]
+    if (meta) return { id, type: 'terminal', title: meta.title, termId: meta.id }
+    return visibleTabs[0]
+  }, [state.active, visibleTabs, terminalMetas])
   const activeTabId = activeTab?.id ?? ''
-  const visibleTabs = useMemo(() => paneOrder(state.layout).flatMap((pane) => strips[pane] ?? []), [state.layout, strips])
 
   // ── Opening ───────────────────────────────────────────────────────────────
-  type OpenOptions = { pane?: PaneId; preview?: boolean }
+  type OpenOptions = { preview?: boolean }
   const openTab = useCallback((tab: DockTab, options?: OpenTabOptions) => {
-    setState((current) => openPaneTab(current, tab, options))
+    setState((current) => openStripTab(current, tab, options))
   }, [])
 
   const openFileTab = useCallback((file: WorkspaceFileInfo, options?: OpenOptions) => {
@@ -288,27 +238,27 @@ export function useDockTabs({
   }, [openTab])
 
   /** Open or focus the preview for ``target``; an open tab navigates to it. */
-  const openPreviewTab = useCallback((target: PreviewTarget, options?: { focusOnly?: boolean; pane?: PaneId }) => {
+  const openPreviewTab = useCallback((target: PreviewTarget, options?: { focusOnly?: boolean }) => {
     const id = previewTabId(target)
     setState((current) => {
       const existing = current.tabs.find((item) => item.id === id)
       if (existing && options?.focusOnly) return activateTab(current, id)
       const navKey = existing?.type === 'preview' ? existing.navKey + 1 : 0
-      return openPaneTab(current, { id, type: 'preview', title: previewTabTitle(target), target, navKey }, { pane: options?.pane })
+      return openStripTab(current, { id, type: 'preview', title: previewTabTitle(target), target, navKey })
     })
   }, [])
 
   /** Open the Git tab, or show the open one. Never in a chat workspace. */
-  const openGitTab = useCallback((pane?: PaneId) => {
-    if (!noGit) openTab(REVIEW_TAB, { pane })
+  const openGitTab = useCallback(() => {
+    if (!noGit) openTab(REVIEW_TAB)
   }, [noGit, openTab])
 
-  /** A new shell: in ``pane`` when opened from a strip, else the focused pane. */
-  const openTerminal = useCallback((pane?: PaneId) => {
+  /** A new shell, in a tab of its own. */
+  const openTerminal = useCallback(() => {
     const id = useTerminalStore.getState().open({ workspace }, workspace)
     const meta = useTerminalStore.getState().sessionsForContext(workspace).find((m) => m.id === id)
     const tab: DockTab = { id: terminalTabId(id), type: 'terminal', title: meta?.title ?? `Terminal ${id}`, termId: id }
-    openTab(tab, pane ? { pane } : undefined)
+    openTab(tab)
     return id
   }, [workspace, openTab])
 
@@ -369,17 +319,6 @@ export function useDockTabs({
     })
   }, [workspace, openTerminal])
 
-  // ── Splitting ─────────────────────────────────────────────────────────────
-  /** Split ``pane`` on ``side`` (with ``tabId`` moved in), if there is room. */
-  const splitPane = useCallback((pane: PaneId, side: SplitSide, tabId?: string) => {
-    if (mobile) return
-    if (canSplitPane && !canSplitPane(pane, AXIS_OF_SIDE[side])) {
-      onNoRoomToSplit?.()
-      return
-    }
-    setState((current) => splitPaneState(current, pane, side, tabId))
-  }, [mobile, canSplitPane, onNoRoomToSplit])
-
   // ── Shell requests ────────────────────────────────────────────────────────
   const handled = (slot: DockRequestSlot) => (key: number) => onRequestHandled?.(slot, key)
   useKeyedRequest({ key: terminalOpenKey }, undefined, focusOrOpenTerminal, handled('terminalOpen'))
@@ -408,10 +347,6 @@ export function useDockTabs({
   useKeyedRequest(commandRequest, commandTabHandledKey, (request) => {
     openTab(commandTab(request))
   })
-  useKeyedRequest(layoutRequest, undefined, (request) => {
-    if (mobile) return
-    splitPane(focused, request.action === 'split-right' ? 'right' : 'down')
-  }, handled('layout'))
 
   // ── Active view (for the shell's toggles) ─────────────────────────────────
   const activeView: DockView | null = activeTab && isViewTab(activeTab) ? activeTab.type : null
@@ -424,30 +359,24 @@ export function useDockTabs({
   }, [activeView])
   useEffect(() => () => onActiveViewChangeRef.current?.(null), [])
 
-  // A pane's active tab went away without a close (its terminal exited, or
-  // a chat workspace hides Git): show its first tab, or its launcher.
+  // The active tab went away without a close (its terminal exited, or a
+  // chat workspace hides Git): show the first tab, or the launcher.
   useEffect(() => {
     setState((current) => {
-      let next = current
-      for (const [pane, value] of Object.entries(current.panes)) {
-        const strip = paneTabs(current, pane).filter((tab) => !hidden(tab))
-        const known = strip.some((tab) => tab.id === value.active)
-        const termId = terminalIdFromTabId(value.active)
-        const liveTerminal = termId !== null && terminalMetas.some((m) => m.id === termId) && paneOf(current, value.active) === pane
-        const fallback = strip[0]?.id ?? ''
-        if (!known && !liveTerminal && value.active !== fallback) {
-          next = { ...next, panes: { ...next.panes, [pane]: { ...next.panes[pane], active: fallback } } }
-        }
-      }
-      return next
+      const strip = stripTabs(current).filter((tab) => !hidden(tab))
+      const known = strip.some((tab) => tab.id === current.active)
+      const termId = terminalIdFromTabId(current.active)
+      const liveTerminal = termId !== null && terminalMetas.some((m) => m.id === termId) && current.tabs.some((tab) => tab.id === current.active)
+      const fallback = strip[0]?.id ?? ''
+      return !known && !liveTerminal && current.active !== fallback ? { ...current, active: fallback } : current
     })
-  }, [strips, terminalMetas, hidden])
+  }, [visibleTabs, terminalMetas, hidden])
 
   // ── Closing ───────────────────────────────────────────────────────────────
   /**
    * Close several tabs at once (no confirmation; see ``requestCloseTabs``).
-   * ``show`` is the tab left on show in their pane (the one a tab menu was
-   * opened on), instead of the one used before.
+   * ``show`` is the tab left on show (the one a tab menu was opened on),
+   * instead of the one used before.
    */
   const closeTabs = (ids: readonly string[], show?: string) => {
     const closing = new Set(ids)
@@ -456,11 +385,11 @@ export function useDockTabs({
     for (const target of targets) {
       if (target.type === 'terminal') useTerminalStore.getState().close(target.termId)
     }
-    const next = closePaneTabs(show && !closing.has(show) ? activateTab(state, show) : state, ids)
+    const next = closeStripTabs(show && !closing.has(show) ? activateTab(state, show) : state, ids)
     setState(next)
     for (const target of targets) onTabClosed?.(target)
     if (closing.has(activeTabId)) {
-      const shown = next.tabs.find((tab) => tab.id === next.panes[next.focused]?.active)
+      const shown = next.tabs.find((tab) => tab.id === next.active)
       onFileSelect?.(shown?.type === 'file' ? shown.file : null)
     }
   }
@@ -485,34 +414,29 @@ export function useDockTabs({
     if (isBusyTerminal(findTab(id))) setConfirmCloseIds([id])
     else closeTab(id)
   }
-  const stripOf = (id: string) => strips[paneOf(state, id) ?? ''] ?? []
-  /** Tab menu: every other tab of its pane. The kept tab becomes active. */
+  /** Tab menu: every other tab. The kept tab becomes active. */
   const closeOtherTabs = (id: string) => {
     setState((current) => activateTab(current, id))
-    requestCloseTabs(stripOf(id).filter((tab) => tab.id !== id).map((tab) => tab.id), id)
+    requestCloseTabs(visibleTabs.filter((tab) => tab.id !== id).map((tab) => tab.id), id)
   }
-  /** Tab menu: the tabs after this one in its pane; it shows if the open one goes. */
+  /** Tab menu: the tabs after this one; it shows if the open one goes. */
   const closeTabsToRight = (id: string) => {
-    const strip = stripOf(id)
-    const index = strip.findIndex((tab) => tab.id === id)
+    const index = visibleTabs.findIndex((tab) => tab.id === id)
     if (index < 0) return
-    const beside = strip.slice(index + 1)
+    const beside = visibleTabs.slice(index + 1)
     if (beside.length === 0) return
-    const takesActive = beside.some((tab) => tab.id === state.panes[paneOf(state, id) ?? '']?.active)
+    const takesActive = beside.some((tab) => tab.id === state.active)
     if (takesActive) setState((current) => activateTab(current, id))
     requestCloseTabs(beside.map((tab) => tab.id), takesActive ? id : undefined)
   }
-  /** Tab menu: every tab of its pane, and so the pane. */
-  const closeAllTabs = (id: string) => requestCloseTabs(stripOf(id).map((tab) => tab.id))
-  /** Close an empty pane (its strip's ×, ⌘W on its launcher). */
-  const closePane = useCallback((pane: PaneId) => setState((current) => closePaneState(current, pane)), [])
-  // On an empty launcher the key closes its pane, or with one pane the dock;
-  // with the dock closed it is left alone, so the desktop's native Close
-  // Window still works. Behind a dialog the dispatcher swallows it.
+  /** Tab menu: every tab. */
+  const closeAllTabs = () => requestCloseTabs(visibleTabs.map((tab) => tab.id))
+  // On an empty launcher the key closes the dock; with the dock closed it is
+  // left alone, so the desktop's native Close Window still works. Behind a
+  // dialog the dispatcher swallows it.
   useAppShortcut('closeTab', () => {
     if (!activeTab) {
-      if (shownPanes.length > 1) closePane(focused)
-      else onCloseDock?.()
+      onCloseDock?.()
       return
     }
     if (isRunningTerminal(activeTab)) {
@@ -522,23 +446,8 @@ export function useDockTabs({
     }
     closeTab(activeTab.id)
   }, {
-    enabled: open && (activeTab !== undefined || shownPanes.length > 1 || onCloseDock !== undefined),
+    enabled: open && (activeTab !== undefined || onCloseDock !== undefined),
   })
-  // ⌃⌥+arrow (Ctrl+Alt elsewhere): the focused tab goes to that
-  // side, into a new pane or, as its pane's only tab, into the pane there.
-  // From the composer and a terminal too.
-  const sendTabToward = (side: SplitSide) => {
-    const plan = planTabToward(state, focused, activeTab?.id, side)
-    if (plan.kind === 'move') setState((current) => moveTab(current, plan.tabId, plan.target))
-    else splitPane(plan.pane, side, plan.tabId)
-  }
-  const towardOptions = { enabled: open && !mobile, allowInEditable: true }
-  useShortcuts([
-    appShortcut('splitTabLeft', () => { sendTabToward('left') }, towardOptions),
-    appShortcut('splitTabRight', () => { sendTabToward('right') }, towardOptions),
-    appShortcut('splitTabUp', () => { sendTabToward('up') }, towardOptions),
-    appShortcut('splitTabDown', () => { sendTabToward('down') }, towardOptions),
-  ])
   const confirmCloseTab = () => {
     if (confirmCloseIds) closeTabs(confirmCloseIds, confirmShowRef.current)
     setConfirmCloseIds(null)
@@ -556,31 +465,15 @@ export function useDockTabs({
     const tab = visibleTabs.find((item) => item.id === id)
     if (tab?.type === 'file') onFileSelect?.(tab.file)
   }, [onFileSelect, visibleTabs])
-  const focusPane = useCallback((pane: PaneId) => setState((current) => focusPaneState(current, pane)), [])
   const keep = useCallback((id: string) => setState((current) => keepTab(current, id)), [])
-  const moveWithin = useCallback((id: string, toIndex: number) => setState((current) => moveWithinPane(current, id, toIndex)), [])
-  const moveToNextPane = useCallback((id: string) => setState((current) => {
-    const target = nextPaneFor(current, id)
-    return target ? moveTab(current, id, target) : current
-  }), [])
-  const canMoveToNextPane = useCallback((id: string) => !mobile && nextPaneFor(state, id) !== null, [mobile, state])
-  const canSplitTab = useCallback((id: string) => !mobile && canSplitOff(state, id), [mobile, state])
-  /** A dragged tab let go over ``target``. */
-  const dropTab = useCallback((id: string, target: TabDropTarget) => {
-    if (target.kind === 'split') splitPane(target.pane, target.side, id)
-    else setState((current) => moveTab(current, id, target.pane, target.kind === 'strip' ? target.index : undefined))
-  }, [splitPane])
-  const resizeSplit = useCallback((path: readonly number[], sizes: readonly number[]) => {
-    setState((current) => resizeSplitState(current, path, sizes))
-  }, [])
+  const moveWithin = useCallback((id: string, toIndex: number) => setState((current) => moveWithinStrip(current, id, toIndex)), [])
 
-  // ⌘1–⌘8 pick a tab of the focused pane by position, ⌘9 the last one
+  // ⌘1–⌘8 pick a tab by position, ⌘9 the last one
   // (browsers, editors); ⌃Tab / ⌃⇧Tab step through them, and so does the
   // platform's own pair: ⌘⇧] / ⌘⇧[ on macOS, Ctrl+PageDown / PageUp
   // elsewhere. Only while the dock is open. Focus
   // follows only when it was already in the dock, so
   // switching the file beside the composer does not pull the caret out of it.
-  const focusedStrip = strips[focused] ?? []
   const activateByKey = (id: string | undefined) => {
     if (!id) return
     const follow = focusIsInDock()
@@ -588,27 +481,23 @@ export function useDockTabs({
     if (follow) focusTab?.(id)
   }
   const stepTab = (delta: number) => {
-    if (focusedStrip.length === 0) return
-    const index = Math.max(0, focusedStrip.findIndex((tab) => tab.id === activeTabId))
-    activateByKey(focusedStrip[(index + delta + focusedStrip.length) % focusedStrip.length]?.id)
+    if (visibleTabs.length === 0) return
+    const index = Math.max(0, visibleTabs.findIndex((tab) => tab.id === activeTabId))
+    activateByKey(visibleTabs[(index + delta + visibleTabs.length) % visibleTabs.length]?.id)
   }
   const stepKeys = dockTabStepKeys(getPlatform().os)
   useShortcuts([
     ...DOCK_TAB_SHORTCUTS.map((name, i) => appShortcut(name, () => {
-      activateByKey(i === DOCK_TAB_SHORTCUTS.length - 1 ? focusedStrip.at(-1)?.id : focusedStrip[i]?.id)
+      activateByKey(i === DOCK_TAB_SHORTCUTS.length - 1 ? visibleTabs.at(-1)?.id : visibleTabs[i]?.id)
     })),
     { chord: NEXT_DOCK_TAB_CHORD, handler: () => stepTab(1), options: { allowInEditable: true } },
     { chord: PREV_DOCK_TAB_CHORD, handler: () => stepTab(-1), options: { allowInEditable: true } },
     { chord: stepKeys.next, handler: () => stepTab(1), options: { allowInEditable: true } },
     { chord: stepKeys.prev, handler: () => stepTab(-1), options: { allowInEditable: true } },
-  ], { enabled: open && focusedStrip.length > 0 })
+  ], { enabled: open && visibleTabs.length > 0 })
 
   return {
     state,
-    shownPanes,
-    strips,
-    activeTabs,
-    focused,
     visibleTabs,
     activeTabId,
     activeTab,
@@ -622,16 +511,8 @@ export function useDockTabs({
     openTerminal,
     activate,
     setActiveTabId: activate,
-    focusPane,
     keep,
     moveWithin,
-    moveToNextPane,
-    canMoveToNextPane,
-    canSplitTab,
-    splitPane,
-    dropTab,
-    closePane,
-    resizeSplit,
     closeTab: requestCloseTab,
     closeOtherTabs,
     closeTabsToRight,

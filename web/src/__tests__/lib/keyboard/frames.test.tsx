@@ -50,9 +50,11 @@ describe('frameKeymap', () => {
     expect(frameKeymap('windows').mac).toBe(false)
   })
 
-  it('keeps the Control chords (⌃⌥ arrows) as Control on every OS', () => {
-    const map = frameKeymap('macos')
-    expect(map.chords).toContainEqual({ key: 'ArrowLeft', mod: false, ctrl: true, shift: false, alt: true })
+  it('keeps the Control chords (⌃Tab) as Control on every OS', () => {
+    const map = frameKeymap('macos', [{ key: 'Tab', ctrl: true }])
+    expect(map.chords).toContainEqual({ key: 'Tab', mod: false, ctrl: true, shift: false, alt: false })
+    // The canvas is one strip: no ⌃⌥ arrow chords send a tab to a pane.
+    expect(frameKeymap('macos').chords.some((chord) => chord.ctrl && chord.alt && chord.key.startsWith('Arrow'))).toBe(false)
     // The app has no terminal key: ⌃` stays with the page.
     expect(map.chords.some((chord) => chord.code === 'Backquote')).toBe(false)
   })
@@ -70,7 +72,7 @@ describe('frame key forwarder', () => {
   })
 
   it('forwards Control chords on macOS (⌃⌥←, ⌃Tab), but not with ⌘ held too', async () => {
-    const { press, received, settle, dispose } = loadForwarder(false, frameKeymap('macos', [{ key: 'Tab', ctrl: true }]))
+    const { press, received, settle, dispose } = loadForwarder(false, frameKeymap('macos', [{ key: 'Tab', ctrl: true }, { key: 'ArrowLeft', ctrl: true, alt: true }]))
     expect(press({ key: 'ArrowLeft', ctrlKey: true, altKey: true }).defaultPrevented).toBe(true)
     expect(press({ key: 'Tab', ctrlKey: true }).defaultPrevented).toBe(true)
     expect(press({ key: 'ArrowLeft', ctrlKey: true, altKey: true, metaKey: true }).defaultPrevented).toBe(false)

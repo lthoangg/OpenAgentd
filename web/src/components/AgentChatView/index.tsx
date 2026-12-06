@@ -198,7 +198,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     dockDiffRequest,
     dockPreviewRequest,
     dockAttachmentRequest,
-    dockLayoutRequest,
     dockLauncherFocusKey,
     onDockRequestHandled,
     handleOpenAttachment,
@@ -211,8 +210,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     sidebarDrawer,
     sidebarDrawerOpen,
     setSidebarDrawerOpen,
-    handleSplitDock,
-    handleSplitDockDown,
     openWorkspaceDialogKey,
     searchSessionsKey,
     showTodos,
@@ -410,8 +407,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleToggleQuickOpen,
     handleToggleScheduler,
     handleOpenTerminal,
-    handleSplitDock,
-    handleSplitDockDown,
     handleFindInSession: sessionIdState ? handleFindInSession : undefined,
     handleOpenPlan,
     hasPlan: Boolean(plan),
@@ -742,7 +737,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               diffRequest={dockDiffRequest}
               previewRequest={dockPreviewRequest}
               attachmentRequest={dockAttachmentRequest}
-              layoutRequest={dockLayoutRequest}
               launcherFocusKey={dockLauncherFocusKey}
               onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}

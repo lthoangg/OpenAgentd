@@ -93,7 +93,7 @@ describe('AgentView — prompt navigation', () => {
     expect(lastTop(scrollTo)).toBe(landing(500))
   })
 
-  // Off macOS that chord sends the focused tab to a side (`splitTabUp`).
+  // Off macOS prompts step with Alt+↑ alone; Ctrl+Alt+↑ is not that key.
   it('leaves Ctrl+Alt+↑ alone off macOS', () => {
     const { container } = render(<AgentView blocks={BLOCKS} currentBlocks={[]} isWorking={false} />)
     const scrollTo = layOut(container, { u1: -900, u2: -300, u3: 500 })

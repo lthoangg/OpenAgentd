@@ -54,8 +54,6 @@ export interface UseCommandPaletteArgs {
   /** Open Terminal — the last terminal, or a new shell, in the Review panel. */
   handleOpenTerminal: () => void
   /** ⌘\ / ⌘⇧\ — split the Review panel's focused pane right / down (desktop + workspace). */
-  handleSplitDock: () => void
-  handleSplitDockDown: () => void
   /** ⌘F — find in the session; omitted where there is no transcript to search. */
   handleFindInSession?: () => void
   /** Opens the plan; listed even before there is one. */
@@ -101,8 +99,6 @@ export function useCommandPalette({
   handleToggleQuickOpen,
   handleToggleScheduler,
   handleOpenTerminal,
-  handleSplitDock,
-  handleSplitDockDown,
   handleFindInSession,
   handleOpenPlan,
   hasPlan,
@@ -144,8 +140,6 @@ export function useCommandPalette({
     handleNewSession,
     handleOpenTerminal,
     handleToggleDockMaximized: workspace && !isMobile ? handleToggleDockMaximized : undefined,
-    handleSplitDock: workspace && !isMobile ? handleSplitDock : undefined,
-    handleSplitDockDown: workspace && !isMobile ? handleSplitDockDown : undefined,
     handleFindInSession: isMobile ? undefined : handleFindInSession,
     handleOpenPlan,
     hasPlan,
@@ -214,8 +208,6 @@ export function useCommandPalette({
       useLayoutStore.getState().setDockMaximized(false)
       window.dispatchEvent(new CustomEvent('focus-chat-input'))
     }),
-    appShortcut('splitDock', () => { handleSplitDock() }, { enabled: !isMobile && Boolean(workspace) }),
-    appShortcut('splitDockDown', () => { handleSplitDockDown() }, { enabled: !isMobile && Boolean(workspace) }),
     // Only from the chat: in a file or a terminal ⌘F stays theirs (and the
     // browser's own Find elsewhere).
     appShortcut('findInSession', () => { handleFindInSession?.() }, {

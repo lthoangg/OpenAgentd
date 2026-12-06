@@ -17,8 +17,6 @@ export const APP_EVENTS = {
   // A transcript plan-review card or ``plan`` row asks for the session plan.
   openPlan: 'oa:open-plan',
   // View menu: layout commands (their keys match physical codes or Control).
-  splitReviewPanel: 'oa:split-review-panel',
-  splitReviewPanelDown: 'oa:split-review-panel-down',
   resetLayout: 'oa:reset-layout',
   // Show the Review panel (a plugin's panel was asked for; the dock opens its tab).
   openReviewPanel: 'oa:open-review-panel',

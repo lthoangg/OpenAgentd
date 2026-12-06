@@ -50,14 +50,20 @@ const MENU_SHORTCUTS: Record<string, AppShortcutName> = {
   workspace_sessions: 'workspaceSessions',
   toggle_sidebar: 'sidebar',
   review_panel: 'workspaceFiles',
-  split_review_panel: 'splitDock',
-  split_review_panel_down: 'splitDockDown',
   maximize_review_panel: 'maximizeDock',
   agent_capabilities: 'sessionSettings',
 }
 
 /** Keys only the native shell handles: the page has no binding for them. */
 const NATIVE_ONLY = new Set(['quit', 'new_window', 'zoom_in', 'zoom_out', 'zoom_reset'])
+
+/**
+ * Menu items whose in-app shortcut is gone: the canvas is one tab strip, so
+ * Split Review Panel (Right, Down) does nothing on the page
+ * (``lib/desktop-commands.ts``). The native menu still lists them until
+ * menu.rs drops them; no in-app shortcut may take their keys meanwhile.
+ */
+const RETIRED = new Set(['split_review_panel', 'split_review_panel_down'])
 
 describe('desktop menu accelerators', () => {
   const accelerators = menuAccelerators(menuSource)
@@ -71,13 +77,13 @@ describe('desktop menu accelerators', () => {
   })
 
   it('gives every accelerated menu item an in-app shortcut or marks it native-only', () => {
-    const unclassified = [...accelerators.keys()].filter((id) => !(id in MENU_SHORTCUTS) && !NATIVE_ONLY.has(id))
+    const unclassified = [...accelerators.keys()].filter((id) => !(id in MENU_SHORTCUTS) && !NATIVE_ONLY.has(id) && !RETIRED.has(id))
     expect(unclassified).toEqual([])
   })
 
-  it('lets no native-only key shadow an in-app shortcut', () => {
+  it('lets no native-only or retired key shadow an in-app shortcut', () => {
     const inApp = new Set(Object.values(APP_SHORTCUTS).map(acceleratorOf))
-    const shadowing = [...NATIVE_ONLY].filter((id) => inApp.has(accelerators.get(id) ?? ''))
+    const shadowing = [...NATIVE_ONLY, ...RETIRED].filter((id) => inApp.has(accelerators.get(id) ?? ''))
     expect(shadowing).toEqual([])
   })
 })

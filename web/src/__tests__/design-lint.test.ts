@@ -166,8 +166,6 @@ const RULES: Rule[] = [
       // 25: the desktop drawer's backdrop, over a panel's chrome (20), under the drawer (30).
       // (Two: the class, and the second line of the JSX comment that explains it.)
       'components/Sidebar.tsx': 2,
-      // 9998: the dock's drop zone and caret while a tab is carried, under tooltips (9999).
-      'components/WorkspacePanel/dock-tab-styles.ts': 2,
     },
   },
   {
@@ -212,8 +210,6 @@ const RULES: Rule[] = [
       'components/settings/pages/settings.memory.tsx': 1,
       // A queued message, held back at 75% (ink stays above 7:1).
       'components/PendingMessageQueue.tsx': 1,
-      // The tab carried under the pointer while dragging.
-      'components/WorkspacePanel/dock-tab-styles.ts': 1,
     },
   },
   {

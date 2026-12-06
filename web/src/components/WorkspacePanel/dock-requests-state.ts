@@ -2,7 +2,6 @@ import { defineMachine } from '@/utils/machine'
 import type {
   AttachmentTabRequest,
   DiffTabRequest,
-  DockLayoutRequest,
   DockViewRequest,
   PreviewTabRequest,
   TerminalRunRequest,
@@ -37,8 +36,6 @@ export interface DockRequestMap {
   diff: DiffTabRequest
   preview: PreviewTabRequest
   attachment: AttachmentTabRequest
-  /** Split the focused pane. */
-  layout: DockLayoutRequest
   /** The user opened the panel: an empty one focuses its launcher. */
   launcherFocus: { key: number }
 }

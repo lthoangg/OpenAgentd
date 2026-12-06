@@ -43,11 +43,6 @@ export const DOCK_MAX_WINDOW_SHARE = 0.6
 export const RESIZE_KEY_STEP = 16
 export const RESIZE_KEY_STEP_LARGE = 64
 
-/** Narrowest a Review panel pane gets: a tab and the strip's buttons. */
-export const DOCK_PANE_MIN_WIDTH = 160
-/** Shortest a Review panel pane gets: a tab strip and a few rows. */
-export const DOCK_PANE_MIN_HEIGHT = 120
-
 export type DockMode = 'side' | 'overlay'
 
 export interface DockLayout {

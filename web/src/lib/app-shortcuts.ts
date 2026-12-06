@@ -33,17 +33,6 @@ export const APP_SHORTCUTS = {
   sessionSettings: { key: '.', code: 'Period' },
   workspaceFiles: { key: 'D' },
   maximizeDock: { key: 'D', shift: true },
-  // Split the focused Review panel pane right or down, as often as there is
-  // room; closing a pane's last tab joins it back.
-  splitDock: { key: '\\', code: 'Backslash' },
-  splitDockDown: { key: '\\', code: 'Backslash', shift: true },
-  // Send the focused tab left, right, up or down (⌃⌥+arrow, Ctrl+Alt
-  // elsewhere): a new pane on that side with the tab in it, or
-  // the pane there when it is its pane's only tab.
-  splitTabLeft: { key: 'ArrowLeft', ctrl: true, alt: true },
-  splitTabRight: { key: 'ArrowRight', ctrl: true, alt: true },
-  splitTabUp: { key: 'ArrowUp', ctrl: true, alt: true },
-  splitTabDown: { key: 'ArrowDown', ctrl: true, alt: true },
   // Find in this session's transcript (only while focus is in the chat).
   findInSession: { key: 'F' },
   tasks: { key: 'T' },
@@ -118,8 +107,8 @@ export function dockTabStepKeys(os: OS): { next: KeyChord; prev: KeyChord } {
  * Previous / next prompt in the transcript: ⌥⌘↑ / ⌥⌘↓ on macOS, where Option
  * keeps bare ⌘↑/⌘↓ for the caret and scroll-to-end they already mean, and
  * Alt+↑ / Alt+↓ elsewhere, beside Alt+← / Alt+→ for back and forward.
- * Ctrl+Alt+arrow is not free off macOS: it sends the focused tab to a side
- * (``splitTabUp``), and some Linux desktops take it to switch workspaces.
+ * Ctrl+Alt+arrow is not used: some Linux desktops take it to switch
+ * workspaces.
  */
 export const PROMPT_STEP_KEYS = {
   mac: { previous: { key: 'ArrowUp', mod: true, alt: true, shift: false }, next: { key: 'ArrowDown', mod: true, alt: true, shift: false } },

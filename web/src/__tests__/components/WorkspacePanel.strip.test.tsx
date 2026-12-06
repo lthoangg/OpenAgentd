@@ -1,10 +1,10 @@
 /**
- * The Review panel's panes: ⌘\ and ⌘⇧\ split the focused pane right and down
- * into an empty pane (its launcher) as often as there is room, a tab's menu
- * splits it off, and a pane closes with its last tab; a terminal is a tab of
- * the focused pane like any other; a file opened from a list is an italic
- * preview tab until it is kept; a strip too narrow for its tabs lists them
- * all. (Dragging tabs between panes: ``DockTabs.reorder.test.tsx``.)
+ * The Review panel is one tab strip: no panes, no split handles, no split
+ * requests; Maximize grows the whole panel; a terminal is a tab like any
+ * other; a file opened from a list is an italic preview tab until it is
+ * kept; a strip too narrow for its tabs lists them all. (Dragging tabs
+ * along the strip: ``DockTabs.reorder.test.tsx``; keys:
+ * ``DockTabs.keyboard.test.tsx``.)
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { gitDiffResponse } from '../git-diff-mock'
@@ -13,11 +13,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useTerminalStore, _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
-import { useToastStore } from '@/stores/useToastStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import type { WorkspaceFileInfo } from '@/api/types'
-import type { DockLayoutRequest, DockViewRequest } from '@/components/WorkspacePanel/dock-tabs'
+import type { DockViewRequest } from '@/components/WorkspacePanel/dock-tabs'
 
 const WORKSPACE = '/repo/project'
 const main: WorkspaceFileInfo = { path: 'main.ts', name: 'main.ts', size: 24, mtime: 1, mime: 'text/plain' }
@@ -76,7 +75,6 @@ afterEach(cleanup)
 
 interface PanelProps {
   viewRequest?: DockViewRequest | null
-  layoutRequest?: DockLayoutRequest | null
   terminalOpenKey?: number
   selectedFilePath?: string
   selectedFileOpenKey?: number
@@ -94,7 +92,6 @@ async function renderPanel(initial: PanelProps = {}) {
         open
         terminalOpenKey={props.terminalOpenKey ?? 0}
         viewRequest={props.viewRequest ?? null}
-        layoutRequest={props.layoutRequest ?? null}
         selectedFilePath={props.selectedFilePath}
         selectedFileOpenKey={props.selectedFileOpenKey}
         onFileSelect={() => {}}
@@ -114,165 +111,58 @@ async function renderPanel(initial: PanelProps = {}) {
   }
 }
 
-/** The panes on screen, in layout order (one pane is not named a group). */
+/** Pane groups on screen (there are none: one strip is not named a group). */
 const panes = () => screen.queryAllByRole('group', { name: /^Pane \d/ })
-const pane = (n: number) => screen.getByRole('group', { name: `Pane ${n}` })
-/** The pane a tab is in. */
-const paneOf = (name: string) => screen.getByRole('button', { name }).closest<HTMLElement>('[data-dock-pane]')!
 const GIT: DockViewRequest = { view: 'review', key: 1 }
 
-describe('splitting the Review panel', () => {
-  it('splits right and down as often as there is room, each new pane empty and focused', async () => {
-    const { update } = await renderPanel({ viewRequest: GIT })
+describe('one tab strip', () => {
+  it('shows one strip over one body, with no split handles', async () => {
+    await renderPanel({ viewRequest: GIT, selectedFilePath: main.path, selectedFileOpenKey: 1 })
+    await waitFor(() => expect(screen.getByRole('button', { name: main.name })).toBeTruthy())
+    expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-dock-body]')).toHaveLength(1)
     expect(panes()).toHaveLength(0)
-
-    await update({ layoutRequest: { action: 'split-right', key: 1 } })
-    expect(panes()).toHaveLength(2)
-    expect(within(pane(1)).getByRole('button', { name: 'Git' })).toBeTruthy()
-    // The new pane offers what to open.
-    expect(within(pane(2)).getByRole('group', { name: 'Open in Review panel' })).toBeTruthy()
-    expect(screen.getByRole('separator', { name: 'Resize panes' }).getAttribute('aria-orientation')).toBe('vertical')
-
-    // ⌘\ again splits the focused (new) pane, not the first one.
-    await update({ layoutRequest: { action: 'split-right', key: 2 } })
-    expect(panes()).toHaveLength(3)
-    await update({ layoutRequest: { action: 'split-down', key: 3 } })
-    expect(panes()).toHaveLength(4)
-    const bars = screen.getAllByRole('separator', { name: 'Resize panes' })
-    expect(bars.map((bar) => bar.getAttribute('aria-orientation'))).toEqual(['vertical', 'vertical', 'horizontal'])
-    expect(pane(4).hasAttribute('data-pane-unfocused')).toBe(false)
-    expect(pane(1).hasAttribute('data-pane-unfocused')).toBe(true)
-
-    // An empty pane beside others closes from its strip's ⋯ menu; Git is untouched.
-    await act(async () => { within(pane(4)).getByRole('button', { name: 'Pane actions' }).click() })
-    await act(async () => { screen.getByRole('menuitem', { name: 'Close pane' }).click() })
-    expect(panes()).toHaveLength(3)
-    expect(within(pane(1)).getByRole('button', { name: 'Git' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.queryByRole('separator', { name: 'Resize panes' })).toBeNull()
+    expect(document.querySelector('[data-dock-split]')).toBeNull()
   })
 
-  // ⌘⇧D is the whole panel, as the header's panel button is: every pane
-  // stays, only the panel grows.
-  it('maximizes the whole panel with every pane in it, not the focused pane alone', async () => {
-    const { update } = await renderPanel({ viewRequest: GIT })
-    await update({ layoutRequest: { action: 'split-right', key: 1 } })
-    expect(panes()).toHaveLength(2)
-
-    await act(async () => { useLayoutStore.setState({ dockMaximized: true }) })
-
-    expect(panes()).toHaveLength(2)
-    expect(within(pane(1)).getByRole('button', { name: 'Git' })).toBeTruthy()
-    expect(screen.getByRole('separator', { name: 'Resize panes' })).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /^Restore Review panel/ })).toHaveLength(1)
-  })
-
-  it('says so instead of splitting a pane too small for two', async () => {
-    useToastStore.setState({ toasts: [] })
-    const rect = HTMLElement.prototype.getBoundingClientRect
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      return this.hasAttribute('data-dock-pane')
-        ? ({ left: 0, top: 0, right: 300, bottom: 600, width: 300, height: 600, x: 0, y: 0 }) as DOMRect
-        : rect.call(this)
-    }
-    try {
-      const { update } = await renderPanel({ viewRequest: GIT })
-      await update({ layoutRequest: { action: 'split-right', key: 1 } })
-      expect(panes()).toHaveLength(0)
-      expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['No room to split this pane'])
-
-      // Down there is room.
-      await update({ layoutRequest: { action: 'split-down', key: 2 } })
-      expect(panes()).toHaveLength(2)
-    } finally {
-      HTMLElement.prototype.getBoundingClientRect = rect
-    }
-  })
-
-  it('a tab splits off into a new pane from its menu; closing its last tab closes the pane', async () => {
+  it('offers no split or pane rows in a tab menu, and Ctrl+Alt+arrows leave the tabs where they are', async () => {
     await renderPanel({ viewRequest: GIT, selectedFilePath: main.path, selectedFileOpenKey: 1 })
     await waitFor(() => expect(screen.getByRole('button', { name: main.name })).toBeTruthy())
 
     fireEvent.contextMenu(screen.getByRole('button', { name: main.name }))
-    await act(async () => { screen.getByRole('menuitem', { name: 'Split right' }).click() })
-    expect(panes()).toHaveLength(2)
-    expect(paneOf(main.name)).toBe(pane(2))
-    expect(paneOf('Git')).toBe(pane(1))
+    const labels = screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
+    expect(labels.filter((label) => /split|\bpane\b/i.test(label))).toEqual([])
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }) })
 
-    // Git is alone in its pane now: splitting it off would leave nothing.
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Git' }))
-    expect((screen.getByRole('menuitem', { name: 'Split down' }) as HTMLButtonElement).disabled).toBe(true)
-    await act(async () => { screen.getByRole('menuitem', { name: 'Move to next pane' }).click() })
-    expect(panes()).toHaveLength(0)
-    expect(screen.getByRole('button', { name: 'Git' }).getAttribute('aria-current')).toBe('true')
-
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Git' }))
-    await act(async () => { screen.getByRole('menuitem', { name: 'Split down' }).click() })
-    expect(panes()).toHaveLength(2)
-    await act(async () => { screen.getByRole('button', { name: 'Close Git' }).click() })
-    expect(panes()).toHaveLength(0)
-    expect(screen.getByRole('button', { name: main.name })).toBeTruthy()
-  })
-
-  it('sends the focused tab to a side with Ctrl+Alt+arrow, and back into the pane there', async () => {
-    await renderPanel({ viewRequest: GIT, selectedFilePath: main.path, selectedFileOpenKey: 1 })
-    await waitFor(() => expect(screen.getByRole('button', { name: main.name })).toBeTruthy())
-    const press = (key: string) => act(async () => {
-      fireEvent.keyDown(window, { key, ctrlKey: true, altKey: true })
-    })
-
-    // The file is the active tab, beside Git: it splits off to the right.
-    await press('ArrowRight')
-    expect(panes()).toHaveLength(2)
-    expect(paneOf(main.name)).toBe(pane(2))
-    expect(paneOf('Git')).toBe(pane(1))
-
-    // Alone in its pane now, it goes back into the pane on its left.
-    await press('ArrowLeft')
-    expect(panes()).toHaveLength(0)
+    for (const key of ['ArrowRight', 'ArrowDown']) {
+      await act(async () => { fireEvent.keyDown(window, { key, ctrlKey: true, altKey: true }) })
+    }
+    expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
     expect(screen.getByRole('button', { name: main.name }).getAttribute('aria-current')).toBe('true')
-
-    // Down splits it off under Git.
-    await press('ArrowDown')
-    expect(panes()).toHaveLength(2)
-    expect(screen.getByRole('separator', { name: 'Resize panes' }).getAttribute('aria-orientation')).toBe('horizontal')
-    expect(paneOf(main.name)).toBe(pane(2))
-  })
-})
-
-describe('the bar between two panes', () => {
-  /** Split once, with the panes' area 1,000px wide so a pointer position is a share. */
-  async function splitInTwo() {
-    const { update } = await renderPanel({ viewRequest: GIT })
-    await update({ layoutRequest: { action: 'split-right', key: 1 } })
-    const area = document.querySelector<HTMLElement>('[data-dock-panes]')!
-    area.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600, x: 0, y: 0, toJSON: () => ({}) })
-    return screen.getByRole('separator', { name: 'Resize panes' })
-  }
-  const valueNow = () => screen.getByRole('separator', { name: 'Resize panes' }).getAttribute('aria-valuenow')
-
-  it('starts even, steps 16px a key, and evens out again on Enter', async () => {
-    const bar = await splitInTwo()
-    expect(valueNow()).toBe('50')
-    await act(async () => { fireEvent.keyDown(bar, { key: 'ArrowRight' }) })
-    // 500 + 16 of the 1,000px.
-    expect(valueNow()).toBe('52')
-    await act(async () => { fireEvent.keyDown(bar, { key: 'Enter' }) })
-    expect(valueNow()).toBe('50')
   })
 
-  it('follows a drag live and keeps the split where it is dropped', async () => {
-    const bar = await splitInTwo()
-    await act(async () => { fireEvent.pointerDown(bar, { button: 0, pointerId: 1, clientX: 500, clientY: 10 }) })
-    await act(async () => { fireEvent.pointerMove(bar, { pointerId: 1, clientX: 700, clientY: 10 }) })
-    expect(valueNow()).toBe('70')
-    await act(async () => { fireEvent.pointerUp(bar, { pointerId: 1, clientX: 700, clientY: 10 }) })
-    expect(valueNow()).toBe('70')
+  // ⌘⇧D is the whole panel, as the header's panel button is.
+  it('maximizes the whole panel, with one Restore button', async () => {
+    await renderPanel({ viewRequest: GIT })
+    await act(async () => { useLayoutStore.setState({ dockMaximized: true }) })
+    expect(screen.getByRole('button', { name: 'Git' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Restore Review panel/ })).toHaveLength(1)
+  })
+
+  it('closing the last tab shows the launcher in the same strip', async () => {
+    await renderPanel({ viewRequest: GIT })
+    await act(async () => { screen.getByRole('button', { name: 'Close Git' }).click() })
+    expect(screen.queryByRole('button', { name: 'Git' })).toBeNull()
+    expect(screen.getByRole('group', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
   })
 })
 
 describe('terminals', () => {
   const terminalTab = () => screen.queryByRole('button', { name: 'Terminal 1' })
 
-  it('opens a terminal as a tab of the focused pane, with no pane of its own', async () => {
+  it('opens a terminal as a tab of the strip, with no pane of its own', async () => {
     const { update } = await renderPanel({ viewRequest: GIT })
 
     await update({ terminalOpenKey: 1 })
@@ -296,7 +186,7 @@ describe('terminals', () => {
     expect(useTerminalStore.getState().sessionsForContext(WORKSPACE)).toHaveLength(1)
   })
 
-  it('opens a document beside a terminal, in the same pane', async () => {
+  it('opens a document beside a terminal, in the same strip', async () => {
     const { update } = await renderPanel({ terminalOpenKey: 1 })
     await waitFor(() => expect(terminalTab()).toBeTruthy())
 
@@ -364,33 +254,5 @@ describe('a strip that cannot show every tab', () => {
     await act(async () => { rows[1].click() })
     expect(screen.queryByRole('menu', { name: 'All tabs' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Terminal 2' }).getAttribute('aria-current')).toBe('true')
-  })
-})
-
-describe('a split\'s new pane', () => {
-  const proto = HTMLElement.prototype as unknown as Record<string, unknown>
-  const savedAnimate = proto.animate
-  const fades: { pane: string; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = []
-  beforeEach(() => {
-    fades.length = 0
-    proto.animate = function (this: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
-      const pane = this.getAttribute('data-dock-pane')
-      if (pane) fades.push({ pane, keyframes, options })
-      return { cancel() {}, finished: Promise.resolve() }
-    }
-  })
-  afterEach(() => { proto.animate = savedAnimate })
-
-  it('fades in at base, opacity only, and the panes already there stay still', async () => {
-    const { update } = await renderPanel({ viewRequest: GIT })
-    expect(fades).toEqual([])
-
-    await update({ layoutRequest: { action: 'split-right', key: 1 } })
-
-    expect(fades).toHaveLength(1)
-    expect(fades[0].pane).not.toBe(pane(1).getAttribute('data-dock-pane'))
-    expect(fades[0].pane).toBe(pane(2).getAttribute('data-dock-pane'))
-    expect(fades[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }])
-    expect(fades[0].options.duration).toBe(240)
   })
 })

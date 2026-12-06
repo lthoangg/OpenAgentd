@@ -55,8 +55,6 @@ interface UseAgentCommandsArgs {
   /** Opens the review dock if needed and toggles it over the chat column. */
   handleToggleDockMaximized?: () => void
   /** Desktop with a workspace: split the Review panel's focused pane right (⌘\) or down (⌘⇧\). */
-  handleSplitDock?: () => void
-  handleSplitDockDown?: () => void
   /** Desktop: find in this session's transcript (⌘F). */
   handleFindInSession?: () => void
   /** Opens the plan (dock Plan tab, or the task popover without a workspace), even before there is one. */
@@ -100,8 +98,6 @@ export function useAgentCommands({
   handleNewSession,
   handleOpenTerminal,
   handleToggleDockMaximized,
-  handleSplitDock,
-  handleSplitDockDown,
   handleFindInSession,
   handleOpenPlan,
   hasPlan = false,
@@ -151,12 +147,6 @@ export function useAgentCommands({
       : []),
     ...(handleToggleDockMaximized
       ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize Review Panel', description: 'Give the Review panel the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
-      : []),
-    ...(handleSplitDock
-      ? [{ id: 'split-dock', group: 'View' as const, label: 'Split Review Panel Right', description: 'A new pane beside the focused one; closing its last tab joins it back', keywords: 'dock split pane group side by side right vertical', shortcut: shortcutLabel(KEYS.splitDock, os), action: handleSplitDock }]
-      : []),
-    ...(handleSplitDockDown
-      ? [{ id: 'split-dock-down', group: 'View' as const, label: 'Split Review Panel Down', description: 'A new pane under the focused one; closing its last tab joins it back', keywords: 'dock split pane group top bottom down horizontal', shortcut: shortcutLabel(KEYS.splitDockDown, os), action: handleSplitDockDown }]
       : []),
     ...(handleFindInSession
       ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in Session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
@@ -226,5 +216,5 @@ export function useAgentCommands({
     ...(isTauri
       ? [{ id: 'reload-window', group: 'View', label: 'Reload Window', description: 'Reload the app UI (the server and running turns are unaffected)', action: () => window.location.reload() }]
       : []),
-  ], [os, isTauri, router, toggleRunPicker, toggleTasks, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleToggleDockMaximized, handleSplitDock, handleSplitDockDown, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
+  ], [os, isTauri, router, toggleRunPicker, toggleTasks, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
 }

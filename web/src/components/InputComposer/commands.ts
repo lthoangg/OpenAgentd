@@ -28,6 +28,8 @@ export interface SlashCommand {
   displayName?: string
   /** Text inserted after the leading slash when ``keepInputOpen`` is true. Defaults to ``id``. */
   insertText?: string
+  /** What to type after the name (a skill's ``argument-hint``), shown after it in the menu. */
+  argumentHint?: string
   /** The app shortcut that does the same, shown beside the command on desktop. */
   shortcut?: AppShortcutName
   /** Earlier names the picker also finds it by (``compact`` for ``/summarize``); not shown. */

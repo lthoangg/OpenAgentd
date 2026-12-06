@@ -110,6 +110,8 @@ pub struct MdItem {
     pub description: String,
     pub body: String,
     pub source: String,
+    /// A skill's `argument-hint`, shown after its name in the `/` menu.
+    pub argument_hint: Option<String>,
 }
 
 fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiError> {
@@ -121,7 +123,7 @@ fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiErro
             }
             let Ok(text) = std::fs::read_to_string(&path) else { continue };
             let (meta, body) = parse_frontmatter(&text).map_err(|e| ApiError::internal(format!("{}: {e}", e.kind)))?;
-            out.push(MdItem { name, description: description_of(&meta), body, source: source.into() });
+            out.push(MdItem { name, description: description_of(&meta), body, source: source.into(), argument_hint: None });
         }
     }
     Ok(out)
@@ -134,7 +136,16 @@ fn builtin_commands() -> &'static Value {
 
 fn summaries(mut items: Vec<MdItem>) -> Vec<Value> {
     items.sort_by(|a, b| a.name.cmp(&b.name));
-    items.into_iter().map(|i| json!({"name": i.name, "description": i.description, "source": i.source})).collect()
+    items
+        .into_iter()
+        .map(|i| {
+            let mut v = json!({"name": i.name, "description": i.description, "source": i.source});
+            if let Some(hint) = i.argument_hint {
+                v["argument_hint"] = json!(hint);
+            }
+            v
+        })
+        .collect()
 }
 
 async fn list_commands(q: Qs) -> ApiResult<Response> {
@@ -149,19 +160,38 @@ async fn list_commands(q: Qs) -> ApiResult<Response> {
 }
 
 /// Skills as slash commands (`source: "skill"`), after the user's commands
-/// and the built-ins, which keep their names.
+/// and the built-ins, which keep their names. A skill with
+/// `user-invocable: false` is the model's only.
 fn skill_commands(workspace: Option<&Path>, commands: &[MdItem]) -> Vec<MdItem> {
     skills::discover_skills(workspace)
         .into_iter()
-        .filter(|s| !s.description.trim().is_empty() && builtin_commands().get(&s.name).is_none() && !commands.iter().any(|c| c.name == s.name))
-        .map(|s| MdItem { body: skill_command_body(&s.name), name: s.name, description: py_strip(&s.description), source: "skill".into() })
+        .filter(|s| s.user_invocable && !s.description.trim().is_empty() && builtin_commands().get(&s.name).is_none() && !commands.iter().any(|c| c.name == s.name))
+        .map(|s| MdItem { body: skill_command_body(&s.name), name: s.name, description: py_strip(&s.description), source: "skill".into(), argument_hint: s.argument_hint })
         .collect()
 }
 
-/// What a skill's slash command sends: the agent loads the skill itself, so
-/// the message stays short and the load is tracked like any other.
+/// What `POST /commands/{skill}/render` returns, for older clients that
+/// expand a skill's slash command themselves: the agent loads the skill
+/// itself. Current clients send `/name args` as typed, and the chat route
+/// loads the skill ([`skill_for_message`]).
 fn skill_command_body(name: &str) -> String {
     format!("Run the `{name}` skill: load it with the `skill` tool, then follow its instructions.")
+}
+
+/// The skill a chat message runs (`/name args`), loaded for the model, as
+/// Claude Code does. A user command or built-in of that name wins, as in the
+/// `/` menu; a skill with `user-invocable: false` does not run.
+pub async fn skill_for_message(message: &str, workspace: Option<&Path>) -> Option<skills::invocation::SkillInvocation> {
+    let (name, _) = skills::invocation::parse_slash_invocation(message)?;
+    if builtin_commands().get(&name).is_some() {
+        return None;
+    }
+    let ws = workspace.map(Path::to_path_buf);
+    let shadowed = tokio::task::spawn_blocking(move || discover("commands", ws.as_deref()).map(|c| c.iter().any(|c| c.name == name)).unwrap_or(false)).await.unwrap_or(false);
+    if shadowed {
+        return None;
+    }
+    skills::invocation::skill_invocation(message, workspace).await
 }
 
 fn strip_render(rest: &str) -> Option<&str> {

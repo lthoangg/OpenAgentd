@@ -286,6 +286,8 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         let (m, s, w, mm) = (message.clone(), sid.clone(), ws.clone(), mentions.clone());
         blocking(move || build_mention_context_blocks(&m, &s, w.as_deref(), existing_total, mm.as_ref())).await
     };
+    // `/name args` runs that skill: it is loaded for the model's first step.
+    let skill = crate::routes::library::skill_for_message(&message, ws.as_deref().map(std::path::Path::new)).await;
     let _guard = agent.user_message_lock.lock().await;
     if resolved.existed_id.is_some() {
         db::cleanup_reverted_tail(&st.pool, &sid).await?;
@@ -306,6 +308,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
                 message: &message,
                 attachments: &attachments,
                 mention_context_blocks: &blocks,
+                skill: skill.as_ref(),
                 mentions: mentions.as_ref(),
                 model: model.clone(),
                 model_provided,
@@ -338,6 +341,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         mentions,
         origin: "user".into(),
         extra: one_shot_run.then(|| serde_json::Map::from_iter([(appv3_agent::agent::ONE_SHOT_RUN_EXTRA.to_string(), json!(true))])),
+        skill,
     };
     let sent = appv3_agent::service::dispatch_user_message(&agent, d).await;
     match sent {

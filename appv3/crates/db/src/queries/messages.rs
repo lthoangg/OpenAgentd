@@ -870,6 +870,21 @@ pub async fn latest_sent_from(pool: &DbPool, session_id: &str) -> Result<Option<
     Ok(row.and_then(|r| r.0).and_then(|s| serde_json::from_str(&s).ok()))
 }
 
+/// The text of the session's first hidden message that loaded skill `name`
+/// for a `/name` the user typed (`extra.skill_load`). Only pinned ones: one
+/// attached to a message still queued may yet be cancelled with it.
+pub async fn first_skill_load(pool: &DbPool, session_id: &str, name: &str) -> Result<Option<String>> {
+    let row: Option<(Option<String>,)> = sqlx::query_as(
+        "SELECT content FROM session_messages WHERE session_id = ? AND role = 'user' AND pinned = 1 \
+         AND extra LIKE '%\"skill_load\"%' AND json_extract(extra, '$.skill_load') = ? ORDER BY seq ASC, id ASC LIMIT 1",
+    )
+    .bind(db_id(session_id))
+    .bind(name)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.and_then(|r| r.0))
+}
+
 /// The text of the newest message `sender` (an API id) sent `session_id`,
 /// queued ones included: what it asked the session last.
 pub async fn latest_request_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<Option<String>> {

@@ -77,6 +77,8 @@ pub struct UserMessage {
     pub origin: String,
     /// Extra keys stored on the message row (e.g. `sent_from`).
     pub extra: Option<Map<String, Value>>,
+    /// The skill the message runs (`/name args`), saved after it for the model.
+    pub skill: Option<crate::skills::invocation::SkillInvocation>,
 }
 
 /// The provider a turn of this session calls (see
@@ -757,6 +759,9 @@ impl AgentSession {
         if let Some(snap) = snapshot {
             extra.insert("snapshot".into(), Value::String(snap));
         }
+        if let Some(skill) = &m.skill {
+            extra.insert("skill".into(), crate::skills::invocation::skill_chip(skill));
+        }
         // Steers still queued (a failed turn, another device, a question that
         // was superseded) go first: saved after this message, the next model
         // call would promote them behind it, and the agent would read the
@@ -768,6 +773,12 @@ impl AgentSession {
         nm.extra = Some(extra);
         let persisted = db::save_message(&self.pool, &sid, nm).await?;
 
+        // The skill the message runs, loaded for the model as Claude Code does.
+        if let Some(skill) = &m.skill {
+            let earlier = db::first_skill_load(&self.pool, &sid, &skill.name).await?;
+            let skill = crate::skills::invocation::repeat_invocation(skill.clone(), earlier.as_deref());
+            db::save_message(&self.pool, &sid, crate::skills::invocation::skill_load_note(&skill, None)).await?;
+        }
         if let Some(blocks) = m.mention_context_blocks.as_ref().filter(|b| !b.is_empty()) {
             let mut note_extra = Map::new();
             note_extra.insert("hidden_from_summary".into(), json!(true));

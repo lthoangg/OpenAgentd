@@ -29,6 +29,7 @@ import { RestartDivider } from './RestartDivider'
 import { RetryNotice } from './RetryNotice'
 import { CommandReport } from './CommandReport'
 import { UserBubble, type OpenSessionHandler } from './UserBubble'
+import { skillRun } from '@/utils/skill-run'
 
 // MCP app results (and the MCP SDK they need) are rare: kept out of the
 // startup bundle and prefetched while the app is idle.
@@ -83,7 +84,7 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       const revert = (keepFiles: boolean) => { void useAgentStore.getState().revertToMessage(block.id, { restoreDraft: false, keepFiles }) }
       // Chat never rolls files back, so its plain Undo already keeps them.
       const keepFilesUndo = editable && !isChatWorkspacePath(useAgentStore.getState()._workspace)
-      return <UserBubble content={lead ? lead.content : block.content} timestamp={block.timestamp} attachments={block.attachments} onEdit={editable && onEdit ? () => onEdit(block.id) : undefined} onRevert={editable ? () => revert(false) : undefined} onRevertMessages={keepFilesUndo ? () => revert(true) : undefined} editLocked={editLocked} modelId={promptModel} thinkingLevel={promptThinkingLevel} onMentionFileOpen={onMentionFileOpen} mentions={block.extra?.mentions as string[] | undefined} fromAgent={fromAgent} sentFrom={sender} fromLeadSessionId={lead?.sessionId} replyFrom={replyFrom(block.extra)} onOpenSession={onOpenSession} />
+      return <UserBubble content={lead ? lead.content : block.content} timestamp={block.timestamp} attachments={block.attachments} onEdit={editable && onEdit ? () => onEdit(block.id) : undefined} onRevert={editable ? () => revert(false) : undefined} onRevertMessages={keepFilesUndo ? () => revert(true) : undefined} editLocked={editLocked} modelId={promptModel} thinkingLevel={promptThinkingLevel} onMentionFileOpen={onMentionFileOpen} mentions={block.extra?.mentions as string[] | undefined} fromAgent={fromAgent} sentFrom={sender} fromLeadSessionId={lead?.sessionId} replyFrom={replyFrom(block.extra)} onOpenSession={onOpenSession} skill={skillRun(block.extra)} />
     }
     case 'thinking':
       return <Thinking content={block.content} isStreaming={isStreaming} durationMs={block.thinkingDurationMs} />

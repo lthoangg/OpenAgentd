@@ -38,6 +38,8 @@ export interface CommandSummary {
   name: string
   description: string
   source: string
+  /** A skill's ``argument-hint`` (``[command] [target]``), shown after its name. */
+  argument_hint?: string
 }
 
 export interface CommandListResponse {

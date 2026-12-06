@@ -23,6 +23,8 @@ impl Local {
             return Err(coded(3, "no agent is configured", Some("open the app once to set up the agent, or check `agentd doctor`")));
         };
         let attachments = m.files.iter().map(|f| RawAttachment { filename: f.name.clone(), content_type: None, data: f.data.clone(), source: None }).collect();
+        // `agentd run '/name args'` runs that skill, as the chat route does.
+        let skill = appv3_api::routes::library::skill_for_message(m.prompt, Some(std::path::Path::new(m.workspace))).await;
         let dispatch = service::Dispatch {
             content: m.prompt.to_string(),
             session_id: Some(m.session_id.to_string()),
@@ -30,6 +32,7 @@ impl Local {
             workspace: Some(m.workspace.to_string()),
             model: m.model.map(str::to_string),
             thinking_level: m.thinking.map(str::to_string),
+            skill,
             ..Default::default()
         };
         let (session_id, _, _) = service::dispatch_user_message(&session, dispatch).await.map_err(|e| anyhow!("{e}"))?;

@@ -30,7 +30,7 @@ mock.module('@/queries/useSnippetsQuery', () => ({
   useSnippetsQuery: () => ({ data: { snippets: [] } }),
 }))
 mock.module('@/api/client', () => ({
-  renderCommand: async () => ({ content: '' }),
+  renderCommand: async (name: string, args: string) => ({ content: `expanded ${name}: ${args}` }),
   renderSnippet: async () => ({ content: '' }),
   resolveApiUrl: () => null,
   askSideQuestion: async () => {},
@@ -214,7 +214,19 @@ describe('useSlashCommands', () => {
     const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
     const custom = result.current.slashCommands.filter((c) => c.keepInputOpen && c.id !== 'btw')
     expect(custom.map((c) => [c.displayName, c.category])).toEqual([['review', 'command'], ['review-kit:code-review', 'skill']])
-    expect(result.current.userCommandNames.has('review-kit/code-review')).toBe(true)
+    expect(result.current.userCommandNames.has('review')).toBe(true)
+    expect(result.current.userCommandNames.has('review-kit/code-review')).toBe(false)
+  })
+
+  it('sends a skill as typed for the server to load, and expands a custom command', async () => {
+    listedCommands = [
+      { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
+      { name: 'impeccable', description: 'Design UI', source: 'skill', argument_hint: '[command] [target]' },
+    ]
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    expect(await result.current.expandUserCommand('/impeccable polish the header')).toBe('/impeccable polish the header')
+    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('expanded review: src/a.ts')
+    expect(result.current.slashCommands.find((c) => c.id === 'impeccable')?.argumentHint).toBe('[command] [target]')
   })
 
   for (const command of ['redo', 'redo-all'] as const) {

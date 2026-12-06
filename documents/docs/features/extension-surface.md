@@ -361,5 +361,16 @@ Four orthogonal ways to add capability.
     agent to load it, with the typed text appended. A skill with
     `disable-model-invocation: true` is left out of the model's skill list,
     so the agent does not reach for it on its own.
+  - **`/skill args` loads the skill itself** `[v3.68.0]` — as in Claude Code,
+    typing `/<skill> <arguments>` loads the skill for the agent's
+    first step, whether it is sent from the app, a phone or `agentd run`.
+    The skill's `$ARGUMENTS`, `$0`, `$ARGUMENTS[N]` and names declared under
+    `arguments:` are filled in, and when the skill has none of these the
+    text follows it as `ARGUMENTS: …`.
+    The chat shows the message as typed with a *Skill* chip. The menu shows
+    the skill's `argument-hint`, and a skill with `user-invocable: false` is
+    left out of it. Running the same skill again in a session does not send
+    its text a second time. A command or built-in with the same name still
+    wins.
 - **Self-healing skill** `[v1.14.0]` — agent edits its own `.md` config (model,
   tools, MCP) and the runtime picks up the change at end-of-turn.

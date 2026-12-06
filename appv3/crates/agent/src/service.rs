@@ -426,6 +426,8 @@ pub struct Dispatch {
     pub origin: String,
     /// Extra keys stored on the user message row.
     pub extra: Option<serde_json::Map<String, Value>>,
+    /// The skill the message runs (`/name args`), saved after it for the model.
+    pub skill: Option<crate::skills::invocation::SkillInvocation>,
 }
 
 /// `dispatch_user_message` → `(session_id, n_attachments, message_id)`.
@@ -448,6 +450,7 @@ pub async fn dispatch_user_message(session: &AgentSession, d: Dispatch) -> Resul
             mentions: d.mentions,
             origin: if d.origin.is_empty() { "user".into() } else { d.origin },
             extra: d.extra,
+            skill: d.skill,
         })
         .await?;
     tracing::info!("agent_service_dispatched session_id={} attachments={}", sid, n);

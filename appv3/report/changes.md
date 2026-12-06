@@ -2,6 +2,21 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## `/skill args` is loaded by the server (v3.68.0)
+
+- **Chat messages.** `POST /api/agent/chat` (and `agentd run`) reads a message
+  that starts with `/name` naming a skill as a run of it. The message keeps
+  its text and gains `extra.skill = {name, arguments}`. A hidden user row
+  follows it with `extra.skill_load = <name>` and `hidden_from_user`, holding
+  the skill's text with its arguments filled in. That row is a pinned `note`
+  when sent at once, or carries `attachment_for_message_id` while queued.
+  A repeat in the same session holds a short pointer instead.
+- **`GET /api/commands`.** Skill rows may carry `argument_hint`. Skills with
+  `user-invocable: false` are no longer listed.
+- **Compatibility.** `POST /api/commands/{skill}/render` still returns the old
+  "Run the `x` skill…" body for older clients. Rows saved before this change
+  are read as before.
+
 ## Image and video generation moves to a plugin (v3.68.0)
 
 - **Removed.** The built-in `generate_image` and `generate_video` tools,

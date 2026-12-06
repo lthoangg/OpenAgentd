@@ -121,23 +121,28 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     })
     await open(`/telemetry?session=${id}`)
     // A phone folds the filters, the session's among them, under one button.
+    // Usage is the overlay there (no canvas in the Sessions stack), a canvas tab on a desktop chat.
     if (phone) await page.getByRole("dialog", { name: "Usage" }).getByRole("button", { name: /^Filters/ }).click()
-    await expect(page.getByRole("status", { name: "Loading the session's title" })).toBeVisible()
+    await expect(page.getByRole("status", { name: "Loading the chat's title" })).toBeVisible()
     await expect(page.getByText("Loading…")).toHaveCount(0)
     // Nothing is known about the server yet, so it is not told to update.
-    await expect(page.getByText("Update the server to filter by workspace or model.")).toHaveCount(0)
+    await expect(page.getByText("Update the server to filter by project or model.")).toHaveCount(0)
   })
 
   await step("then the session's name", async () => {
-    await expect(page.getByRole("status", { name: "Loading the session's title" })).toHaveCount(0, { timeout: 10_000 })
+    await expect(page.getByRole("status", { name: "Loading the chat's title" })).toHaveCount(0, { timeout: 10_000 })
     await page.unroute("**/observability/summary*")
   })
 
   await step("closed, Usage stays closed when the app opens again", async () => {
     // Escape closes what is on top: on a phone the Filters sheet, then Done closes Usage.
-    await page.keyboard.press("Escape")
+    // On a desktop chat it is a canvas tab, closed with its ×.
+    const tab = page.getByRole("button", { name: "Close Usage", exact: true })
+    if (await tab.isVisible()) await tab.click()
+    else await page.keyboard.press("Escape")
     if (phone) await page.getByRole("dialog", { name: "Usage" }).getByRole("button", { name: "Done", exact: true }).click()
     await expect(page.getByRole("dialog", { name: "Usage" })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Close Usage", exact: true })).toHaveCount(0)
     await home()
     // The link that opened it is not saved as the place to come back to.
     const saved = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("oa-last-route")).map((k) => localStorage.getItem(k)))

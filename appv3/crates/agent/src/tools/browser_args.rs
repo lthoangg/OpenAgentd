@@ -16,8 +16,6 @@ const PLAN_MODE_BLOCKED: [&str; 3] = ["click", "fill", "press"];
 pub(super) const DEVICES: [&str; 3] = ["phone", "tablet", "desktop"];
 /// Which way up `open` lays a `device` out (`orientation`).
 pub(super) const ORIENTATIONS: [&str; 2] = ["portrait", "landscape"];
-/// Longest `text` of a handoff (what the user is asked to do).
-const MAX_HANDOFF_CHARS: usize = 500;
 
 pub(super) enum Target {
     Url(String),
@@ -46,13 +44,6 @@ pub(super) enum Args {
     },
     /// Let go of the page at `target` (every page this session holds without one).
     Close(Option<Target>),
-    /// Ask the user to do a step on the page themselves; `command` is the
-    /// inspector's `handoff` command (the message, and the field to point at).
-    Handoff {
-        target: Option<Target>,
-        command: Value,
-        message: String,
-    },
 }
 
 fn str_arg(args: &Value, key: &str) -> Result<Option<String>, String> {
@@ -70,8 +61,7 @@ pub(super) fn plan_mode_refusal(parsed: &Args) -> Option<String> {
     let action = |c: &Value| c.get("action").and_then(Value::as_str).unwrap_or_default().to_string();
     let blocked = match parsed {
         // Closing only stops keeping a page loaded out of sight.
-        // A handoff only waits: the user acts, not the agent.
-        Args::Open { .. } | Args::Logs { .. } | Args::Close(_) | Args::Handoff { .. } => None,
+        Args::Open { .. } | Args::Logs { .. } | Args::Close(_) => None,
         Args::Page { command, .. } => Some(action(command)).filter(|a| PLAN_MODE_BLOCKED.contains(&a.as_str())),
     }?;
     Some(format!("In Plan mode, browser only looks: open, logs, snapshot, inspect, scroll, navigate, and wait. '{blocked}' is available after the plan is approved."))
@@ -104,22 +94,6 @@ pub(super) fn parse_args(args: &Value) -> Result<Args, Vec<String>> {
             }
             Ok(Args::Open { target, device, orientation })
         }
-        Some("handoff") => {
-            let message =
-                str_arg(args, "text").map_err(|e| vec![e])?.ok_or_else(|| vec!["handoff needs text: what the user should do and why you cannot do it yourself".to_string()])?;
-            if message.chars().count() > MAX_HANDOFF_CHARS {
-                return Err(vec![format!("text: for handoff, at most {MAX_HANDOFF_CHARS} characters")]);
-            }
-            let mut cmd = Map::new();
-            cmd.insert("action".into(), json!("handoff"));
-            cmd.insert("text".into(), json!(message));
-            for key in ["ref", "selector"] {
-                if let Some(v) = str_arg(args, key).map_err(|e| vec![e])? {
-                    cmd.insert(key.into(), json!(v));
-                }
-            }
-            Ok(Args::Handoff { target, command: Value::Object(cmd), message })
-        }
         Some("logs") => {
             let errors_only = match args.get("level").and_then(Value::as_str) {
                 None | Some("all") => false,
@@ -139,7 +113,7 @@ pub(super) fn parse_args(args: &Value) -> Result<Args, Vec<String>> {
         None => Err(vec!["action: Field required".into()]),
         Some("close") => Ok(Args::Close(target)),
         Some(action) if PAGE_ACTIONS.contains(&action) => page_command(action, args).map(|(command, timeout)| Args::Page { target, command, timeout }),
-        _ => Err(vec![format!("action: Input should be 'open', 'close', 'logs', 'handoff', or one of {}", PAGE_ACTIONS.join(", "))]),
+        _ => Err(vec![format!("action: Input should be 'open', 'close', 'logs', or one of {}", PAGE_ACTIONS.join(", "))]),
     }
 }
 
@@ -243,8 +217,8 @@ mod tests {
             json!({"action": "open", "path": "a.html", "device": "phone", "orientation": "sideways"}),
             // Responsive (no device) follows the panel: it has no side to turn on.
             json!({"action": "open", "path": "a.html", "orientation": "landscape"}),
-            json!({"action": "handoff"}),
-            json!({"action": "handoff", "text": "x".repeat(501)}),
+            // The user's own steps on a page are no longer handed to them.
+            json!({"action": "handoff", "text": "Sign in"}),
         ] {
             assert!(parse_args(&bad).is_err(), "{bad}");
         }
@@ -254,8 +228,6 @@ mod tests {
             panic!()
         };
         assert_eq!((device, orientation), (Some("tablet"), Some("landscape")));
-        let Args::Handoff { command, message, .. } = parse_args(&json!({"action": "handoff", "text": "Sign in", "ref": "e4"})).unwrap() else { panic!() };
-        assert_eq!((command, message.as_str()), (json!({"action": "handoff", "text": "Sign in", "ref": "e4"}), "Sign in"));
         assert!(matches!(parse_args(&json!({"action": "logs", "limit": "9999"})).unwrap(), Args::Logs { limit: MAX_LIMIT, .. }));
         let Args::Page { command, timeout, .. } = parse_args(&json!({"action": "wait", "text": "Saved", "timeout_ms": 60_000})).unwrap() else { panic!() };
         assert_eq!(command, json!({"action": "wait", "text": "Saved", "timeout_ms": MAX_WAIT_MS}));
@@ -277,7 +249,6 @@ mod tests {
             json!({"action": "scroll", "dy": 200}),
             json!({"action": "navigate", "to": "back"}),
             json!({"action": "wait", "text": "Ready"}),
-            json!({"action": "handoff", "text": "Sign in, please"}),
         ] {
             assert_eq!(refusal(ok.clone()), None, "{ok}");
         }

@@ -5,7 +5,6 @@
 pub mod agent;
 pub mod background_commands;
 pub mod broadcaster;
-pub mod browser_handoff;
 pub mod checkpointer;
 pub mod confirm;
 pub mod delegation;
@@ -36,7 +35,6 @@ pub mod session;
 pub mod session_activity;
 pub mod session_frozen;
 pub mod side_question;
-pub mod site_access;
 pub mod skills;
 pub mod snapshot;
 mod snapshot_gix;

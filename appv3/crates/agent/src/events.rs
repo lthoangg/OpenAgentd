@@ -317,16 +317,6 @@ pub fn plan_review_asked(question_id: &str, session_id: &str, tool_call_id: &str
     }))
 }
 
-/// `question_asked` for a browser handoff: the same event, with `kind` and
-/// the `page` to show, for the card's Open Browser tab button.
-pub fn browser_handoff_asked(question_id: &str, session_id: &str, tool_call_id: &str, questions: &[Value], page: &Value) -> Envelope {
-    Envelope::typed(json!({
-        "type": "question_asked", "question_id": question_id, "session_id": session_id,
-        "tool_call_id": tool_call_id, "questions": questions, "kind": crate::browser_handoff::HANDOFF_KIND,
-        "page": page, "metadata": {}
-    }))
-}
-
 /// The session's Plan/Code mode changed.
 pub fn interaction_mode(agent: &str, mode: &str) -> Envelope {
     Envelope::typed(json!({"type": "interaction_mode", "agent": agent, "interaction_mode": mode}))

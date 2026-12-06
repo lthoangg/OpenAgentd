@@ -29,9 +29,9 @@ pub fn builtin_skills_root() -> PathBuf {
 /// lock, the dotenv backups the migrations keep, and the user's `mcp.json`
 /// (its secrets live in the store, but one edited by hand holds them until
 /// the next start; the agent changes it with the `mcp` tool). With them,
-/// the user's list of sites the agent may use (`browser-sites.json`, read
-/// by `appv3_agent::site_access`): only the user changes it, on a card or
-/// in Settings. Agent tools never touch them.
+/// the list of sites the agent could use in the Browser tab before it went
+/// local only (`browser-sites.json`): nothing reads it now, but an older
+/// install leaves it behind. Agent tools never touch them.
 pub const SITE_RULES_FILE: &str = "browser-sites.json";
 
 pub fn secret_config_files() -> Vec<PathBuf> {

@@ -2,6 +2,20 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## The Browser tab is local only (v3.68.0)
+
+- **Removed.** `GET`/`PUT /api/browser/sites`, and the site-page routes
+  `/api/preview/{id}/agent`, `/{id}/driver`, `/{id}/console` and `/{id}/page`.
+  `POST /api/preview` with an address on another machine answers 422 (it opened
+  a `kind: "site"` preview before); `kind` is `url` or `file`.
+- **Questions.** No new `site_access` or `browser_handoff` cards are asked:
+  `question_asked` no longer carries `kind: "browser_handoff"` with `page`, and
+  a question row no longer reports `page`. A card of either kind left pending by
+  an older version is answered as a plain question.
+- **Tool.** `browser` has no `handoff` action, and `open` refuses a public
+  address, pointing to `web_fetch`. `browser-sites.json` is left on disk and not
+  read.
+
 ## Image and video generation moves to a plugin (v3.68.0)
 
 - **Removed.** The built-in `generate_image` and `generate_video` tools,

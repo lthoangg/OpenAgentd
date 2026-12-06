@@ -51,7 +51,24 @@ fn exa_answer() -> Value {
 #[test]
 fn exa_results_become_title_href_body() {
     let r = parse_exa(&exa_answer());
-    assert_eq!(r, vec![json!({"title": "One", "href": "https://one.example", "body": "first line\nsecond line"}), json!({"title": "Two", "href": "https://two.example", "body": "plain text body"})]);
+    assert_eq!(
+        r,
+        vec![
+            json!({"title": "One", "href": "https://one.example", "body": "first line\nsecond line"}),
+            json!({"title": "Two", "href": "https://two.example", "body": "plain text body"})
+        ]
+    );
+}
+
+/// Exa's `maxCharacters` is a target, not a limit (live: 600 asked, 1979
+/// returned), so a long highlight is cut here too, on a character boundary.
+#[test]
+fn a_long_exa_highlight_is_cut_to_the_snippet_limit() {
+    let long = "é".repeat(super::keyed::SNIPPET_CHARS + 50);
+    let r = parse_exa(&json!({"results": [{"title": "Long", "url": "https://l.example", "highlights": [long]}]}));
+    let body = r[0]["body"].as_str().unwrap();
+    assert_eq!(body.chars().count(), super::keyed::SNIPPET_CHARS + 1);
+    assert!(body.ends_with('…'), "{body}");
 }
 
 #[test]
@@ -90,6 +107,7 @@ async fn exa_sends_the_key_in_its_header_and_honors_max_results() {
     assert!(req.starts_with("POST /search "), "{req}");
     assert!(req.to_ascii_lowercase().contains("x-api-key: exa-secret-1"), "{req}");
     assert!(req.contains(r#""query":"rust async""#), "{req}");
+    assert!(req.contains(r#""maxCharacters":1000"#), "{req}");
 }
 
 #[tokio::test]
@@ -190,7 +208,10 @@ async fn model_search_requests_each_providers_search_tool() {
     let (base, seen) = stub(200, json!({"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})).await;
     search_at("googlegenai", &base, "AIza-1", "gemini-2.5-flash", &Query::new("q", 5)).await.unwrap();
     let req = seen.lock().unwrap()[0].clone();
-    assert!(req.starts_with("POST /models/gemini-2.5-flash:generateContent ") && req.contains("google_search") && !req.lines().next().unwrap().contains("AIza"), "the key goes in a header, not the URL: {req}");
+    assert!(
+        req.starts_with("POST /models/gemini-2.5-flash:generateContent ") && req.contains("google_search") && !req.lines().next().unwrap().contains("AIza"),
+        "the key goes in a header, not the URL: {req}"
+    );
 }
 
 #[tokio::test]

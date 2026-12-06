@@ -22,7 +22,8 @@ pub struct Service {
 
 impl Service {
     pub const EXA: Service = Service { provider: "exa", label: "Exa", key_name: "EXA_API_KEY", base_name: "EXA_BASE_URL", default_base: "https://api.exa.ai" };
-    pub const FIRECRAWL: Service = Service { provider: "firecrawl", label: "Firecrawl", key_name: "FIRECRAWL_API_KEY", base_name: "FIRECRAWL_API_URL", default_base: "https://api.firecrawl.dev" };
+    pub const FIRECRAWL: Service =
+        Service { provider: "firecrawl", label: "Firecrawl", key_name: "FIRECRAWL_API_KEY", base_name: "FIRECRAWL_API_URL", default_base: "https://api.firecrawl.dev" };
 
     pub fn by_provider(id: &str) -> Option<&'static Service> {
         [&Self::EXA, &Self::FIRECRAWL].into_iter().find(|s| s.provider == id)
@@ -54,13 +55,26 @@ impl Service {
     }
 }
 
+/// Characters kept from one result's text. Exa's highlights run to several
+/// thousand characters a page by default; five of those would cost the model
+/// more than reading the page it picks.
+pub(crate) const SNIPPET_CHARS: usize = 1000;
+
+/// The first [`SNIPPET_CHARS`] characters, with "…" when more was cut.
+fn clip(text: &str) -> String {
+    match text.char_indices().nth(SNIPPET_CHARS) {
+        Some((i, _)) => format!("{}…", &text[..i]),
+        None => text.to_string(),
+    }
+}
+
 /// `POST {base}/search` on Exa.
 pub async fn exa(base: &str, key: &str, q: &Query) -> Result<Vec<Value>, SourceError> {
     let (n, skip) = q.window(100);
     if n <= skip {
         return Ok(vec![]);
     }
-    let body = json!({"query": q.text, "numResults": n, "type": "auto", "contents": {"highlights": true}});
+    let body = json!({"query": q.text, "numResults": n, "type": "auto", "contents": {"highlights": {"maxCharacters": SNIPPET_CHARS}}});
     let v = post_json("Exa", &format!("{base}/search"), &[("x-api-key", key)], &body, 30).await?;
     Ok(parse_exa(&v).into_iter().skip(skip).take(q.max).collect())
 }
@@ -73,13 +87,8 @@ pub(crate) fn parse_exa(v: &Value) -> Vec<Value> {
             let url = r.get("url").and_then(Value::as_str).filter(|u| !u.is_empty())?;
             let title = r.get("title").and_then(Value::as_str).unwrap_or("");
             let highlights: Vec<&str> = r.get("highlights").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
-            let body = if !highlights.is_empty() {
-                highlights.join("\n")
-            } else {
-                let t = r.get("summary").or_else(|| r.get("text")).and_then(Value::as_str).unwrap_or("");
-                t.chars().take(600).collect()
-            };
-            Some(hit(title, url, &body))
+            let body = if !highlights.is_empty() { highlights.join("\n") } else { r.get("summary").or_else(|| r.get("text")).and_then(Value::as_str).unwrap_or("").to_string() };
+            Some(hit(title, url, &clip(&body)))
         })
         .collect()
 }
@@ -109,7 +118,7 @@ pub(crate) fn parse_firecrawl(v: &Value) -> Vec<Value> {
             let url = r.get("url").and_then(Value::as_str).filter(|u| !u.is_empty())?;
             let title = r.get("title").and_then(Value::as_str).unwrap_or("");
             let body = r.get("description").and_then(Value::as_str).unwrap_or("");
-            Some(hit(title, url, body))
+            Some(hit(title, url, &clip(body)))
         })
         .collect()
 }

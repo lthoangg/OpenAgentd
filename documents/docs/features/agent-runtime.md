@@ -27,8 +27,8 @@ executes tools, manages its task list, and inspects workspace repositories.
   - Settings → Agents is now Settings → **Tools**, a read-only list of the
     built-in tools by group. `/api/agents` and `/api/agents/code` are gone;
     `/api/agents/registry` stays.
-    Each tool opens to the full description the model gets and its
-    parameters (name, type, required, description) `[v3.68.0]`.
+    Each tool opens to the full description the model gets; its parameters
+    are not listed `[v3.68.0]`.
   - An older install's `agents/code.md` gives its model and thinking level to
     `settings.yaml` once, on the first start (while there is no `agent:`
     block). The file is left where it is and nothing reads it after that; a

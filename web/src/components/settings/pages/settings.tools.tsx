@@ -2,7 +2,7 @@
  * Settings → Tools: the agent's built-in tools. Every one is always on, so
  * the page only shows them, grouped by what they are for; connectors and
  * plugins add more on their own pages. Each row opens to the full
- * description the model gets and the tool's parameters.
+ * description the model gets.
  */
 import { ChevronRight } from 'lucide-react'
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
@@ -12,7 +12,6 @@ import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { Callout } from '@/components/ui/callout'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
@@ -67,8 +66,6 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const where = CONFIGURED_IN[tool.name]
-  const params = tool.parameters ?? []
-  const hasMore = !!tool.details || params.length > 0
   const summary = (
     <span className="min-w-0 flex-1">
       <code className={cn('block font-mono text-code', TEXT.label)}>{tool.name}</code>
@@ -78,7 +75,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
       </span>
     </span>
   )
-  if (!hasMore) return <div className="flex gap-2 px-3 py-2.5 pl-9 md:px-4 md:py-3 md:pl-10">{summary}</div>
+  if (!tool.details) return <div className="flex gap-2 px-3 py-2.5 pl-9 md:px-4 md:py-3 md:pl-10">{summary}</div>
 
   return (
     <div>
@@ -97,27 +94,8 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
         {summary}
       </button>
       <Collapsible open={open} id={detailsId}>
-        <div className="space-y-3 px-3 pb-3.5 pl-9 md:px-4 md:pl-10">
-          {tool.details && <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-2)')}>{withCode(tool.details)}</p>}
-          {params.length > 0 && (
-            <div>
-              <h3 className={cn('mb-1.5', TEXT.subtle, 'font-medium')}>Parameters</h3>
-              <dl aria-label={`${tool.name} parameters`} className="divide-y divide-(--color-border-subtle) rounded-sm border border-(--color-border-subtle)">
-                {params.map((p) => (
-                  <div key={p.name} className="px-2.5 py-2 md:grid md:grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] md:gap-x-4">
-                    <dt className="flex flex-wrap items-center gap-1.5">
-                      <code className="font-mono text-code text-(--color-text)">{p.name}</code>
-                      {p.required && <Chip>required</Chip>}
-                    </dt>
-                    <dd className="mt-0.5 min-w-0 md:mt-0">
-                      {p.type && <code className="block font-mono text-meta [overflow-wrap:anywhere] text-(--color-text-subtle)">{p.type}</code>}
-                      {p.description && <p className={cn('mt-0.5', TEXT.hint)}>{withCode(p.description)}</p>}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
+        <div className="px-3 pb-3.5 pl-9 md:px-4 md:pl-10">
+          <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-2)')}>{withCode(tool.details)}</p>
         </div>
       </Collapsible>
     </div>

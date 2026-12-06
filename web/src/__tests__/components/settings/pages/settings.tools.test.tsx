@@ -3,17 +3,13 @@
  * change: they are all always on.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 const TOOLS = [
   {
     name: 'read',
     description: 'Read a file or list a folder.',
     details: 'Text comes back verbatim. Use `offset` and `limit` for more.',
-    parameters: [
-      { name: 'path', type: 'string', description: 'File or folder to read.', required: true },
-      { name: 'limit', type: 'integer', description: 'Most lines to return.', required: false },
-    ],
   },
   { name: 'shell', description: 'Run a command.' },
   { name: 'team', description: 'Start copies of the agent that work in the background.' },
@@ -41,20 +37,17 @@ describe('ToolsSettingsPage', () => {
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
   })
 
-  it('opens a tool to its full description and parameters', () => {
+  it('opens a tool to its full description only, with no parameter list', () => {
     registry = { data: { tools: TOOLS, skills: [], providers: [], models: [] }, isLoading: false, isError: false, isPlaceholderData: false }
     render(<ToolsSettingsPage />)
     const row = screen.getByRole('button', { name: /^read/ })
     expect(row.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByRole('definition')).toBeNull()
     fireEvent.click(row)
     expect(row.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText(/Text comes back verbatim/)).toBeTruthy()
     expect(screen.getByText('offset').tagName).toBe('CODE')
-    const params = screen.getByLabelText('read parameters')
-    expect(within(params).getByText('path')).toBeTruthy()
-    expect(within(params).getByText('File or folder to read.')).toBeTruthy()
-    expect(within(params).getAllByText('required')).toHaveLength(1)
+    expect(screen.queryByText('Parameters')).toBeNull()
+    expect(screen.queryByRole('definition')).toBeNull()
     // A tool with nothing more to show is not a button.
     expect(screen.queryByRole('button', { name: /^shell/ })).toBeNull()
   })

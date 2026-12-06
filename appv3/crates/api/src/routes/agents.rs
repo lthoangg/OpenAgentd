@@ -74,8 +74,8 @@ async fn warm_provider_model_cache() -> ApiResult<()> {
 
 /// Every built-in tool, sorted by name: all are always on, so the Tools page
 /// only shows them. The tools a session adds (`team`, `plan`, `browser`, …)
-/// and `mcp` are listed too. Each has a one-line `description`, the rest of
-/// what the model is told about it (`details`), and its `parameters`.
+/// and `mcp` are listed too. Each has a one-line `description` and the rest
+/// of what the model is told about it (`details`).
 fn tool_catalog() -> Vec<Value> {
     let registry = loader::default_tool_registry();
     let mut catalog: Vec<Value> = appv3_agent::tool_registry::TOOLS.iter().map(|e| catalog_entry(e.name, tool_definition(&registry, e.name))).collect();
@@ -99,7 +99,7 @@ fn tool_definition(registry: &std::collections::HashMap<String, appv3_tools::Too
 }
 
 /// A Tools page entry: the first sentence of the description (or the line
-/// in `session_tool_summary`), the rest of it, and each parameter.
+/// in `session_tool_summary`) and the rest of it.
 fn catalog_entry(name: &str, def: Option<Value>) -> Value {
     let def = def.unwrap_or(Value::Null);
     let full = def["function"]["description"].as_str().unwrap_or("").trim().to_string();
@@ -110,41 +110,7 @@ fn catalog_entry(name: &str, def: Option<Value>) -> Value {
         },
         line => (line.to_string(), full),
     };
-    let schema = &def["function"]["parameters"];
-    let required: Vec<&str> = schema["required"].as_array().map(|r| r.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-    let parameters: Vec<Value> = schema["properties"]
-        .as_object()
-        .map(|props| {
-            props
-                .iter()
-                .map(|(p, field)| {
-                    json!({
-                        "name": p,
-                        "type": param_type(field),
-                        "description": field["description"].as_str().unwrap_or(""),
-                        "required": required.contains(&p.as_str()),
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    json!({"name": name, "description": summary, "details": details, "parameters": parameters})
-}
-
-/// A short type for a parameter: `string`, `integer`, `array of string`,
-/// or the choices of an enum (`'a' | 'b'`).
-fn param_type(field: &Value) -> String {
-    if let Some(choices) = field["enum"].as_array() {
-        return choices.iter().map(|c| c.as_str().map(|s| format!("'{s}'")).unwrap_or_else(|| c.to_string())).collect::<Vec<_>>().join(" | ");
-    }
-    match field["type"].as_str() {
-        Some("array") => match field["items"]["type"].as_str() {
-            Some(item) => format!("array of {item}"),
-            None => "array".into(),
-        },
-        Some(t) => t.into(),
-        None => String::new(),
-    }
+    json!({"name": name, "description": summary, "details": details})
 }
 
 /// Hand-written lines for tools whose description opens with model-facing
@@ -341,12 +307,12 @@ mod tests {
             let t = tools.iter().find(|t| t["name"] == e.name).unwrap_or_else(|| panic!("{} missing: {names:?}", e.name));
             assert!(!t["description"].as_str().unwrap().is_empty(), "{} has no description", e.name);
             assert!(t["details"].is_string(), "{} has no details field", e.name);
-            assert!(!t["parameters"].as_array().unwrap().is_empty(), "{} lists no parameters", e.name);
+            assert!(t.get("parameters").is_none(), "{} lists parameters", e.name);
         }
     }
 
     #[test]
-    fn tool_catalog_gives_the_rest_of_the_description_and_each_parameter() {
+    fn tool_catalog_gives_the_rest_of_the_description() {
         let tools = tool_catalog();
         let get = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap().clone();
 
@@ -356,10 +322,6 @@ mod tests {
         let details = read["details"].as_str().unwrap();
         assert!(summary.ends_with('.') && !summary.contains(". "), "{summary}");
         assert!(!details.is_empty() && !details.starts_with(summary), "{details}");
-        let path = read["parameters"].as_array().unwrap().iter().find(|p| p["name"] == "path").unwrap().clone();
-        assert_eq!(path["required"], true);
-        assert_eq!(path["type"], "string");
-        assert!(!path["description"].as_str().unwrap().is_empty());
 
         // Session tools keep their hand-written line; the whole description is the detail.
         for name in ["team", "browser", "mcp", "ask_user"] {
@@ -367,8 +329,6 @@ mod tests {
             assert_eq!(t["description"], session_tool_summary(name), "{name}");
             assert!(t["details"].as_str().unwrap().len() > 40, "{name}: {}", t["details"]);
         }
-        let action = get("mcp")["parameters"].as_array().unwrap().iter().find(|p| p["name"] == "action").unwrap().clone();
-        assert_eq!(action["type"], "'search' | 'call' | 'servers' | 'save' | 'remove'");
     }
 
     fn settings(model: Option<&str>, level: Option<&str>) -> rs::AgentSettings {

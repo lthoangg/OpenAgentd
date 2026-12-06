@@ -72,7 +72,9 @@ cmd_up() {
     [[ -z "$(listener "$port")" ]] || fail "port $port is taken by pid $(listener "$port"); set API_PORT, WEB_PORT or MODEL_PORT"
   done
   rm -rf "$DRIVE_DIR"
-  mkdir -p "$DRIVE_DIR"/{home,data,config,state,cache,workspace,memory,code/demo}
+  # bin: stand-in programs a journey writes (fake coding CLIs); first on the
+  # server's PATH, so commands the agent runs find them before real ones.
+  mkdir -p "$DRIVE_DIR"/{home,data,config,state,cache,workspace,memory,code/demo,bin}
   touch "$DRIVE_DIR/.oad-drive"
 
   # A small repository for the journeys to work in.
@@ -107,7 +109,7 @@ cmd_up() {
     # A clean environment: nothing from the shell that started us (keys,
     # desktop tokens, OPENAGENTD_* of another instance) reaches this server.
     cd "$DRIVE_DIR"
-    exec env -i PATH="$PATH" LANG="${LANG:-en_US.UTF-8}" TERM="${TERM:-xterm-256color}" SHELL="${SHELL:-/bin/sh}" \
+    exec env -i PATH="$DRIVE_DIR/bin:$PATH" LANG="${LANG:-en_US.UTF-8}" TERM="${TERM:-xterm-256color}" SHELL="${SHELL:-/bin/sh}" \
       HOME="$DRIVE_DIR/home" OPENAGENTD_ENV=production \
       OPENAGENTD_DATA_DIR="$DRIVE_DIR/data" OPENAGENTD_CONFIG_DIR="$DRIVE_DIR/config" \
       OPENAGENTD_STATE_DIR="$DRIVE_DIR/state" OPENAGENTD_CACHE_DIR="$DRIVE_DIR/cache" \

@@ -23,6 +23,7 @@ import { useFileRefOpener } from './useFileRefOpener'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
+import { useNextNeedsYouShortcut } from '../Sidebar/useNextNeedsYouShortcut'
 import { useHealthQuery } from '@/queries'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { needsYouSessions } from '@/lib/active-sessions'
@@ -385,6 +386,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   useMarkSessionRead(sessionIdState)
   useReportSessionSeen(sessionIdState)
   useReportShownSession(sessionIdState)
+  useNextNeedsYouShortcut()
 
   const {
     paletteCommands,

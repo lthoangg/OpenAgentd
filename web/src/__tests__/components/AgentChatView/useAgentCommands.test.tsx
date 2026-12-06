@@ -260,13 +260,13 @@ describe("useAgentCommands — navigation", () => {
     }
   })
 
-  it("offers the next session that needs you, which the global shortcut alone reached", () => {
+  it("offers the next session that needs you, with its in-app shortcut", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const cmd = byId(result.current, "next-needs-you")
     expect(cmd.label).toBe("Next Session That Needs You")
-    // It runs the same openNextNeedsYou as the global shortcut (covered in
-    // desktop-commands.test.tsx); this hook test has no router to navigate.
-    expect(cmd.shortcut).toBeUndefined()
+    // It runs the same openNextNeedsYou as ⌘J and the global shortcut (covered
+    // in useNextNeedsYouShortcut.test.tsx); this hook test has no router to navigate.
+    expect(cmd.shortcut).toMatch(/J$/)
   })
 
   it("go-settings opens the Settings modal at Models, where the default model is", () => {

@@ -44,6 +44,8 @@ export const APP_SHORTCUTS = {
   sidebar: { key: 'B' },
   // Search session titles in the sidebar (shown first if it was hidden).
   searchSessions: { key: 'F', shift: true },
+  // The next chat in Needs you, landing on its question (⌘⌥J does it from any app).
+  nextNeedsYou: { key: 'J' },
   focusChat: { key: 'I' },
   closeTab: { key: 'W' },
   settings: { key: ',', switcher: true },

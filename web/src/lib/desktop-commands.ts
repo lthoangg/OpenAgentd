@@ -40,21 +40,62 @@ const TEXT_SIZE_COMMANDS: Record<string, TextSize> = {
 }
 
 /**
- * The session the Next Session That Needs You shortcut opens: the first one
- * waiting on the user, but not the one already on screen, so pressing it
- * again moves on. With only that one waiting it stays put.
+ * The chat ⌘J opens: the one after the chat on screen, in the order Needs you
+ * lists them, wrapping to the first; the first when the chat on screen is
+ * not waiting. With only that one waiting it stays put.
  */
 export function nextNeedsYouSessionId(waiting: readonly { id: string }[], currentId: string | null): string | null {
-  return (waiting.find((session) => session.id !== currentId) ?? waiting[0])?.id ?? null
+  if (waiting.length === 0) return null
+  const at = waiting.findIndex((session) => session.id === currentId)
+  return waiting[(at + 1) % waiting.length].id
 }
 
-/** Open the next session waiting on the user (global shortcut, palette). */
+/** How long the chat may take to show its question: 60 looks, 50 ms apart. */
+const LAND_TRIES = 60
+const LAND_EVERY_MS = 50
+/** Looks focus must stay in the question before the landing is done (the chat may still redraw it). */
+const LAND_SETTLED = 10
+const QUESTION_ROOTS = '[data-question-pinned], [data-question-waiting]'
+const QUESTION_FIELDS = '[data-question-pinned] input, [data-question-pinned] button, [data-question-waiting] button'
+let landing: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * Focus the open question once the chat shows it: the pinned question in
+ * the composer's place, else a plan review card. Its number keys then answer.
+ * The chat draws the question again as it loads, which drops focus to the
+ * page: it is put back until it has stayed, unless the person moved it.
+ */
+export function landOnQuestion(): void {
+  if (landing) clearTimeout(landing)
+  let left = LAND_TRIES
+  let settled = 0
+  let landed = false
+  const tick = () => {
+    landing = null
+    const active = document.activeElement
+    if (active?.closest(QUESTION_ROOTS)) {
+      landed = true
+      if ((settled += 1) >= LAND_SETTLED) return
+    } else if (landed && active && active !== document.body) {
+      return // focus went somewhere on purpose
+    } else {
+      settled = 0
+      document.querySelector<HTMLElement>(QUESTION_FIELDS)?.focus()
+    }
+    if ((left -= 1) > 0) landing = setTimeout(tick, LAND_EVERY_MS)
+  }
+  landing = setTimeout(tick, 0)
+}
+
+/** Open the next chat waiting on the user, on its question (⌘J, the global shortcut, the palette). */
 export function openNextNeedsYou(router: AnyRouter): void {
   const data = queryClient.getQueryData<InfiniteData<SessionPageResponse>>(queryKeys.session.sessions.active())
   const path = router.state?.location?.pathname ?? ''
   const current = path.split('/')[1] ?? ''
   const sessionId = nextNeedsYouSessionId(needsYouSessions(data), current ? decodeURIComponent(current) : null)
-  if (sessionId) openNotificationSession({ sessionId }, router)
+  if (!sessionId) return
+  openNotificationSession({ sessionId }, router)
+  landOnQuestion()
 }
 
 function runDesktopCommand(command: unknown, router: AnyRouter): void {

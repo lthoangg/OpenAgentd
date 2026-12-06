@@ -12,7 +12,7 @@ import { runOf } from '@/stores/useAgentStore/run-state'
 // fails the moment any component in this (large) tree adopts another icon —
 // which surfaces as an unrelated module-resolution error rather than a test
 // failure. The real icons render fine and cost nothing measurable.
-mock.module('@tanstack/react-router', () => ({ useNavigate: () => () => Promise.resolve() }))
+mock.module('@tanstack/react-router', () => ({ useNavigate: () => () => Promise.resolve(), useRouter: () => ({ navigate: () => Promise.resolve(), state: { location: { pathname: '/' } } }) }))
 mock.module('@tanstack/react-query', () => ({
   QueryClient: class {},
   useQueryClient: () => ({}),

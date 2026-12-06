@@ -114,7 +114,10 @@ describe('shortcutHelp', () => {
 
   it('lists the opt-in global shortcuts of the desktop app', () => {
     expect(find('macos', 'Show OpenAgentd', true)?.keys).toEqual(['⌥⌘O'])
-    expect(find('windows', 'Next session that needs you', true)?.keys).toEqual(['Ctrl+Alt+J'])
+    // The same action in the app is ⌘J; from any app it adds ⌥.
+    const global = shortcutHelp('windows', { desktopApp: true }).find((group) => group.title.startsWith('From any app'))
+    expect(global?.entries.find((entry) => entry.label === 'Next session that needs you')?.keys).toEqual(['Ctrl+Alt+J'])
+    expect(find('windows', 'Next session that needs you')?.keys).toEqual(['Ctrl+J'])
     // A browser has no global shortcuts to list.
     expect(find('windows', 'Show OpenAgentd')).toBeUndefined()
   })

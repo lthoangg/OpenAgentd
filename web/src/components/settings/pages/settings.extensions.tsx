@@ -29,6 +29,7 @@ import { usePluginsQuery, useSetPluginBundleEnabledMutation } from '@/queries/us
 import { Switch } from '@/components/ui/switch'
 import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
+import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { loadLastWorkspace } from '@/utils/workspace'
@@ -104,7 +105,9 @@ export function ExtensionsSettingsPage({
   const [filter, setFilter] = useState<Filter>(kind ?? 'all')
   const pluginsOn = useServerCapability(CAPABILITY.plugins)
   const skillsQ = useSkillFilesQuery()
-  const mcpQ = useMcpServersQuery()
+  // The open project's connectors (its `.agents/mcp.json`) list here too.
+  const workspace = useAgentStore((st) => st._workspace)
+  const mcpQ = useMcpServersQuery({ workspace })
   const pluginsQ = usePluginsQuery(pluginsOn)
   const fix = useFixInChat()
   const setConnector = useUpdateMcpServerMutation()

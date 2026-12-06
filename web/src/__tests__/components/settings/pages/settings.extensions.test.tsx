@@ -16,6 +16,7 @@ mock.module('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 import type { ServerStatus } from '@/api/client'
 import { ExtensionsSettingsPage } from '@/components/settings/pages/settings.extensions'
 import { queryKeys } from '@/queries'
+import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
 
@@ -23,9 +24,10 @@ const server = (over: Partial<ServerStatus>): ServerStatus => ({
   name: 'github', transport: 'http', enabled: true, state: 'ready', error: null, tool_names: ['a', 'b'], started_at: null, config: null, ...over,
 })
 
-function renderPage(props: Partial<Parameters<typeof ExtensionsSettingsPage>[0]> = {}) {
+function renderPage(props: Partial<Parameters<typeof ExtensionsSettingsPage>[0]> = {}, seed?: (client: QueryClient) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } })
   client.setQueryData(queryKeys.health(), { status: 'ok', capabilities: ['api.plugins'] })
+  seed?.(client)
   client.setQueryData(queryKeys.mcp.list(), {
     servers: [
       server({ name: 'github', gallery: { id: 'github', name: 'GitHub', icon: null } }),
@@ -51,6 +53,7 @@ function renderPage(props: Partial<Parameters<typeof ExtensionsSettingsPage>[0]>
 afterEach(() => {
   cleanup()
   useUIStore.setState({ composerPrefill: null })
+  useAgentStore.setState({ _workspace: null })
 })
 
 describe('ExtensionsSettingsPage', () => {
@@ -75,6 +78,14 @@ describe('ExtensionsSettingsPage', () => {
     renderPage({ kind: 'connectors' })
     expect(screen.getByRole('radio', { name: 'Connectors 2' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it("lists the open project's connectors too, from its .agents/mcp.json", () => {
+    useAgentStore.setState({ _workspace: '/work/demo' })
+    renderPage({}, (client) => client.setQueryData(queryKeys.mcp.workspaceList('/work/demo'), {
+      servers: [server({ name: 'echo', state: 'needs_approval', tool_names: [], project: { workspace: '/work/demo', name: 'echo' } })],
+    }))
+    expect(screen.getByRole('button', { name: /^echo/ })).toHaveTextContent('Connector · waiting for your approval')
   })
 
   it("opens today's editor from a row", () => {

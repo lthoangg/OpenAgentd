@@ -373,9 +373,10 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     if (handleHistoryKeyDown(e)) return
 
     if (
+      // ⇧Tab flips Build / Plan; plain Tab moves focus on, as anywhere.
       e.key === 'Tab' &&
       !e.repeat &&
-      !e.shiftKey &&
+      e.shiftKey &&
       !e.altKey &&
       !e.ctrlKey &&
       !e.metaKey &&

@@ -37,8 +37,8 @@ export function startNewSession({ navigate, workspace, current, replace = false 
     && !isRunLive(state.sessionRun)
   if (onSameDraft) return false
   const { sessionModel, sessionThinkingLevel } = state
-  // Switching a draft's folder keeps the Code / Plan pick; a new draft from a
-  // session starts in Code.
+  // Switching a draft's folder keeps the Build / Plan pick; a new draft from
+  // a session starts in the mode last picked in its project (mode-memory).
   const draftInteractionMode = !state.sessionId && !isRunLive(state.sessionRun) ? state.sessionInteractionMode : undefined
   // A full reset first: a draft whose first message is still in flight is
   // also session-less, and ``beginResolvedSession(null)`` alone would keep

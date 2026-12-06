@@ -59,7 +59,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
   const open = useUIStore((s) => s.runPickerOpen)
   const focus = useUIStore((s) => s.runPickerFocus)
   // Focus goes back where it was when the picker opened: the message box
-  // after ⌘. (so Tab switches Build/Plan again), the chip when the keyboard
+  // after ⌘. (so ⇧Tab flips Build/Plan again), the chip when the keyboard
   // reached it first. Opened by a click (focus on the page), the message box.
   const returnTo = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {

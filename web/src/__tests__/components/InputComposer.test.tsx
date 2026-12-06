@@ -668,7 +668,7 @@ describe("InputComposer — interaction mode", () => {
     expect(deck.contains(screen.getByRole("button", { name: "Build. Switch to Plan" }))).toBe(true)
   })
 
-  it("switches modes with Tab when empty and when containing a draft", async () => {
+  it("flips modes with Shift+Tab when empty and when containing a draft", async () => {
     const user = userEvent.setup()
     const onInteractionModeChange = mock(() => {})
     render(
@@ -681,16 +681,17 @@ describe("InputComposer — interaction mode", () => {
 
     const textarea = screen.getByLabelText("Message input")
     await user.click(textarea)
-    await user.keyboard("{Tab}")
+    await user.keyboard("{Shift>}{Tab}{/Shift}")
     expect(onInteractionModeChange).toHaveBeenCalledWith("plan")
+    expect(document.activeElement).toBe(textarea)
 
     await user.type(textarea, "Keep this draft")
-    await user.keyboard("{Tab}")
+    await user.keyboard("{Shift>}{Tab}{/Shift}")
     expect(onInteractionModeChange).toHaveBeenCalledTimes(2)
     expect((textarea as HTMLTextAreaElement).value).toBe("Keep this draft")
   })
 
-  it("does not switch modes on Tab when interactionModeDisabled is true", async () => {
+  it("does not flip modes on Shift+Tab when interactionModeDisabled is true", async () => {
     const user = userEvent.setup()
     const onInteractionModeChange = mock(() => {})
     render(
@@ -705,11 +706,11 @@ describe("InputComposer — interaction mode", () => {
     const textarea = screen.getByLabelText("Message input")
     await user.click(textarea)
     await user.type(textarea, "Draft message")
-    await user.keyboard("{Tab}")
+    await user.keyboard("{Shift>}{Tab}{/Shift}")
     expect(onInteractionModeChange).not.toHaveBeenCalled()
   })
 
-  it("does not switch modes on Shift+Tab", async () => {
+  it("lets plain Tab move focus on, without touching the mode", async () => {
     const user = userEvent.setup()
     const onInteractionModeChange = mock(() => {})
     render(
@@ -723,8 +724,9 @@ describe("InputComposer — interaction mode", () => {
     const textarea = screen.getByLabelText("Message input")
     await user.click(textarea)
     await user.type(textarea, "Draft message")
-    await user.keyboard("{Shift>}{Tab}{/Shift}")
+    await user.keyboard("{Tab}")
     expect(onInteractionModeChange).not.toHaveBeenCalled()
+    expect(document.activeElement).not.toBe(textarea)
   })
 })
 

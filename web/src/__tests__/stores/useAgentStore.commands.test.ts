@@ -132,6 +132,21 @@ describe('setSessionInteractionMode', () => {
     expect(useAgentStore.getState().sessionInteractionMode).toBe('code')
   })
 
+  it('remembers the pick, so a new chat in the project starts in the last mode', async () => {
+    localStorage.clear()
+    useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'code', sessionRun: runOf(false), _workspace: '/repo' })
+    await useAgentStore.getState().setSessionInteractionMode('plan')
+
+    useAgentStore.getState().newSession()
+    useAgentStore.getState().beginResolvedSession(null, { workspace: '/repo' })
+    expect(useAgentStore.getState().sessionInteractionMode).toBe('plan')
+
+    // Another project has no pick yet: Build.
+    useAgentStore.getState().newSession()
+    useAgentStore.getState().beginResolvedSession(null, { workspace: '/elsewhere' })
+    expect(useAgentStore.getState().sessionInteractionMode).toBe('code')
+  })
+
   it('sends the draft mode with the message that creates the session, not with later ones', async () => {
     useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'plan' })
     await useAgentStore.getState().sendMessage('plan it', undefined, { workspace: '/repo' })

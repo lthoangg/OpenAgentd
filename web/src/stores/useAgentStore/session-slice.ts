@@ -22,6 +22,7 @@ import { applyReplay } from './replay-state'
 import { resetResync } from './stream-watch'
 import type { AgentStream, AgentStore } from './types'
 import type { SessionInteractionMode } from '@/api/types'
+import { lastMode, rememberMode } from '@/stores/mode-memory'
 
 function hasVisibleBlocks(stream: AgentStream | undefined): boolean {
   if (!stream) return false
@@ -207,7 +208,8 @@ export const createSessionSlice: StateCreator<
     set((state) => {
       resetSessionState(state, {
         sessionId,
-        interactionMode: options?.interactionMode,
+        // A new chat starts in the mode last picked in its project.
+        interactionMode: options?.interactionMode ?? (sessionId === null && options?.workspace ? lastMode(options.workspace) : undefined),
         model: preserveLocalSettings ? localModel : options?.model,
         thinkingLevel: preserveLocalSettings ? localThinkingLevel : options?.thinkingLevel,
         credentialId: preserveLocalSettings ? localCredentialId : options?.credentialId,
@@ -299,6 +301,7 @@ export const createSessionSlice: StateCreator<
 
   setSessionInteractionMode: async (mode) => {
     const sessionId = get().sessionId
+    const workspace = get()._workspace
     if (!sessionId) {
       // New-session draft: nothing to PATCH yet. Keep the pick locally; the
       // first message sends it and the session starts in that mode.
@@ -307,6 +310,7 @@ export const createSessionSlice: StateCreator<
         draft.sessionInteractionMode = mode
         draft.sessionPendingInteractionMode = null
       })
+      if (workspace) rememberMode(workspace, mode)
       return true
     }
     const effective = get().sessionPendingInteractionMode ?? get().sessionInteractionMode
@@ -327,6 +331,7 @@ export const createSessionSlice: StateCreator<
         applyRun(draft, { type: 'snapshot', live: session.running === true })
         applyFailure(draft, 'mode', { type: 'clear' })
       })
+      if (workspace) rememberMode(workspace, mode)
       return true
     } catch (err) {
       set((draft) => {

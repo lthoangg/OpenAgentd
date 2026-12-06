@@ -9,8 +9,8 @@ use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::stream_store::store;
 use appv3_agent::Agent;
 use appv3_providers::mock::{MockProvider, MockTurn};
-use appv3_providers::{ChatMessage, LlmProvider};
-use appv3_tools::ToolRef;
+use appv3_providers::{ChatMessage, ContentBlock, LlmProvider};
+use appv3_tools::{Tool, ToolContext, ToolOutput, ToolRef, ToolResult};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -112,21 +112,47 @@ impl Run {
         }
         panic!("no result for {id}")
     }
+    /// The multimodal parts the model read for call `id`.
+    fn parts(&self, id: &str) -> Option<Vec<ContentBlock>> {
+        let calls = self.provider.calls.lock().unwrap();
+        for (messages, _, _) in calls.iter() {
+            for m in messages {
+                if let ChatMessage::Tool { tool_call_id, parts, .. } = m {
+                    if tool_call_id == id {
+                        return parts.clone();
+                    }
+                }
+            }
+        }
+        panic!("no result for {id}")
+    }
     async fn stored(&self, id: &str) -> String {
         let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
         rows.iter().find(|r| r.tool_call_id.as_deref() == Some(id)).and_then(|r| r.content.clone()).expect("stored tool result")
+    }
+    async fn stored_parts(&self, id: &str) -> Option<Vec<ContentBlock>> {
+        let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
+        let msgs = appv3_agent::history::rows_to_llm_messages(rows);
+        msgs.into_iter().find_map(|m| match m {
+            ChatMessage::Tool { tool_call_id, parts, .. } if tool_call_id == id => parts,
+            _ => None,
+        })
     }
 }
 
 /// One turn in a new session on `ws` in `mode`: the model makes `calls`, then answers.
 async fn turn(name: &str, ws: &Path, mode: &str, calls: &[(&str, &str, &str)]) -> Run {
+    turn_with_tools(name, ws, mode, tools(), calls).await
+}
+
+async fn turn_with_tools(name: &str, ws: &Path, mode: &str, tool_list: Vec<ToolRef>, calls: &[(&str, &str, &str)]) -> Run {
     let pool = appv3_db::create_pool(root().join(format!("{name}.db"))).await.unwrap();
     let turns: Vec<MockTurn> = vec![MockProvider::tool_calls(calls), MockProvider::text("Done.")];
     let provider = Arc::new(MockProvider::new(turns));
     let p: Arc<dyn LlmProvider> = provider.clone();
     let p2 = p.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-    let agent = Agent::new(p, "code", "You are a test agent.", tools(), Some("mock:mock".into()));
+    let agent = Agent::new(p, "code", "You are a test agent.", tool_list, Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     let id = uuid::Uuid::now_v7();
     let new = appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), interaction_mode: Some(mode.into()), ..Default::default() };
@@ -342,4 +368,154 @@ async fn any_workspace_file_the_agent_wrote_runs_by_path() {
     let run = turn("by-path", &ws, "code", &[("p1", "script", r#"{"path": "tools/count.ts"}"#)]).await;
     let text = run.result("p1");
     assert!(text.contains("output:\n2 files"), "{text}");
+}
+
+/// Mimics a multimodal tool (like an MCP screenshot tool) returning text + a
+/// uniquely identifiable PNG, with an optional delay to test parallel ordering.
+struct FakeShotTool;
+
+#[async_trait::async_trait]
+impl Tool for FakeShotTool {
+    fn name(&self) -> &str {
+        "screenshot"
+    }
+    async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
+        let n = args.get("n").and_then(Value::as_u64).unwrap_or(1) as u32;
+        if let Some(ms) = args.get("delay_ms").and_then(Value::as_u64) {
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+        }
+        let png = appv3_providers::images::fixtures::png(16 + n, 16);
+        let b64 = appv3_providers::images::fixtures::b64(&png);
+        Ok(ToolOutput::Parts {
+            parts: vec![ContentBlock::text(json!({"shot": n}).to_string()), ContentBlock::ImageData { data: b64.into(), media_type: "image/png".into() }],
+            mcp_app: None,
+        })
+    }
+}
+
+fn image_widths(parts: &[ContentBlock]) -> Vec<u32> {
+    parts
+        .iter()
+        .filter_map(|b| match b {
+            ContentBlock::ImageData { data, .. } => appv3_providers::images::dimensions_b64(data).map(|(w, _)| w),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn inner_image_calls_forward_images_to_model_and_transcript() {
+    let ws = workspace("images-forward");
+    let read_png = appv3_providers::images::fixtures::png(32, 20);
+    std::fs::write(ws.join("shot.png"), &read_png).unwrap();
+    let mut list = tools();
+    list.push(Arc::new(FakeShotTool));
+    let code = r#"
+const readText = await tools.read({ path: "shot.png" });
+const shotJson = JSON.parse(await tools.screenshot({ n: 5 }));
+return { readText, shot: shotJson.shot };
+"#;
+    let plain = r#"return (await tools.read({ path: "src/b.txt" })).trim();"#;
+    let run = turn_with_tools("images-forward", &ws, "code", list, &[("img", "script", &script(code)), ("txt", "script", &script(plain))]).await;
+
+    // Plain script stays text-only (no parts).
+    assert!(run.parts("txt").is_none(), "non-image script should not attach parts");
+
+    // Image script preserves string return values in JS and attaches images to the tool result.
+    let text = run.result("img");
+    assert!(text.contains(r#""readText": "[Image: shot.png]""#), "{text}");
+    assert!(text.contains(r#""shot": 5"#), "{text}");
+    assert!(text.contains("1 image"), "{text}");
+    let parts = run.parts("img").expect("script with inner images must return multimodal parts");
+    assert_eq!(parts[0], ContentBlock::text(text.clone()));
+    assert_eq!(image_widths(&parts), vec![32, 21]);
+
+    // Reloading from SQLite preserves the same text + image parts.
+    let stored_parts = run.stored_parts("img").await.expect("stored multimodal parts");
+    assert_eq!(stored_parts, parts);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn script_caps_inner_images_keeping_the_latest_in_call_order() {
+    let ws = workspace("images-cap");
+    let mut list = tools();
+    list.push(Arc::new(FakeShotTool));
+    let code = r#"
+for (let i = 1; i <= 12; i++) {
+  await tools.screenshot({ n: i });
+}
+return "captured 12";
+"#;
+    let run = turn_with_tools("images-cap", &ws, "code", list, &[("cap", "script", &script(code))]).await;
+    let text = run.result("cap");
+    assert!(text.contains("captured 12"), "{text}");
+    assert!(text.contains("[10 of 12 images attached; 2 earlier omitted]"), "{text}");
+    let parts = run.parts("cap").expect("capped script still attaches images");
+    assert_eq!(parts[0], ContentBlock::text(text));
+    // Kept calls 3..=12 (widths 19..=28) in chronological order.
+    assert_eq!(image_widths(&parts), (3..=12).map(|n| 16 + n).collect::<Vec<_>>());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn script_orders_parallel_images_by_call_order_and_notes_image_only_output() {
+    let ws = workspace("images-parallel");
+    let mut list = tools();
+    list.push(Arc::new(FakeShotTool));
+    let code = r#"
+await Promise.all([
+  tools.screenshot({ n: 1, delay_ms: 80 }),
+  tools.screenshot({ n: 2, delay_ms: 0 }),
+]);
+"#;
+    let run = turn_with_tools("images-parallel", &ws, "code", list, &[("par", "script", &script(code))]).await;
+    let text = run.result("par");
+    assert!(text.contains("output:\n[2 images attached]"), "{text}");
+    assert!(!text.contains("(nothing logged or returned)"), "{text}");
+    let parts = run.parts("par").expect("parallel images attached");
+    // Call 1 finished after call 2, but images arrive in deterministic call order [1, 2].
+    assert_eq!(image_widths(&parts), vec![17, 18]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn offloaded_script_result_updates_parts_text_and_keeps_images() {
+    let ws = workspace("images-offload");
+    let mut list = tools();
+    list.push(Arc::new(FakeShotTool));
+    let code = r#"
+await tools.screenshot({ n: 3 });
+return "x".repeat(42000);
+"#;
+    let run = turn_with_tools("images-offload", &ws, "code", list, &[("off", "script", &script(code))]).await;
+    let text = run.result("off");
+    assert!(text.starts_with("[Tool result offloaded"), "{text}");
+    let parts = run.parts("off").expect("offloaded script keeps image parts");
+    assert_eq!(parts[0], ContentBlock::text(text));
+    assert_eq!(image_widths(&parts), vec![19]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn multimodal_script_masks_stored_secrets_in_parts_text() {
+    let ws = workspace("images-mask");
+    appv3_core::credentials::update(|f| {
+        appv3_core::agent_secrets::set(
+            f,
+            "SCRIPT_IMG_TEST_KEY",
+            appv3_core::agent_secrets::Change { value: Some("script_img_mask_val_9182".into()), projects: Some(vec!["*".into()]), source: "chat".into(), ..Default::default() },
+        )
+    })
+    .unwrap()
+    .unwrap();
+    let mut list = tools();
+    list.push(Arc::new(FakeShotTool));
+    let code = r#"
+await tools.screenshot({ n: 2 });
+return "token=script_img_mask_val_9182";
+"#;
+    let run = turn_with_tools("images-mask", &ws, "code", list, &[("msk", "script", &script(code))]).await;
+    let text = run.result("msk");
+    assert!(text.contains("token=[secret SCRIPT_IMG_TEST_KEY]"), "{text}");
+    assert!(!text.contains("script_img_mask_val_9182"), "{text}");
+    let parts = run.parts("msk").expect("masked script keeps image parts");
+    assert_eq!(parts[0], ContentBlock::text(text));
+    assert_eq!(image_widths(&parts), vec![18]);
 }

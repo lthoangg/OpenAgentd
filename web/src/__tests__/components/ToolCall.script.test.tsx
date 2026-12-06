@@ -69,6 +69,21 @@ describe("script results", () => {
     expect(stopped.output).toBe("status: building")
     expect(parseScriptResult("Error: Give exactly one of code, path, name or list.")).toBeNull()
     expect(parseScriptResult("calls (0, 0.0 s):\noutput:\n(nothing logged or returned)")!.output).toBe("")
+
+    const imaged = parseScriptResult(
+      "calls (2, 0.4 s):\n→ read shot.png · 5 ms · 17 chars, 1 image\n→ mcp call browser/screenshot · 120 ms · 24 chars, 1 image\noutput:\n[2 images attached]",
+    )!
+    expect(imaged.calls.map((c) => [c.name, c.status, c.detail])).toEqual([
+      ["read", "ok", "5 ms · 17 chars, 1 image"],
+      ["mcp", "ok", "120 ms · 24 chars, 1 image"],
+    ])
+    expect(imaged.output).toBe("[2 images attached]")
+
+    const capped = parseScriptResult(
+      "calls (12, 1.5 s):\n→ mcp call browser/screenshot · 100 ms · 20 chars, 1 image\noutput:\ndone\n[10 of 12 images attached; 2 earlier omitted]\nsaved as snap (.agents/scripts/snap.ts)",
+    )!
+    expect(capped.output).toBe("done\n[10 of 12 images attached; 2 earlier omitted]")
+    expect(capped.saved).toBe("saved as snap (.agents/scripts/snap.ts)")
   })
 
   it("parse live events into running and finished calls", () => {

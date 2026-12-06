@@ -4,7 +4,7 @@
 use super::{opens_confirm, round3, unattended_refusal, Agent, ToolRunResult, ASK_USER, SCRIPT, UNATTENDED_META, UNATTENDED_REASON_META};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
 use crate::interaction_mode::tool_allowed_in_mode;
-use appv3_providers::ToolCall;
+use appv3_providers::{ContentBlock, ToolCall};
 use appv3_tools::{Suspension, ToolContext, ToolSet};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -168,7 +168,7 @@ impl Agent {
         } else {
             std::borrow::Cow::Owned(crate::plugins::tool_plugins().iter().cloned().chain(bundled).collect())
         };
-        let (mut text, (parts, mut mcp_app)) = if plugins.is_empty() {
+        let (mut text, (mut parts, mut mcp_app)) = if plugins.is_empty() {
             exec(tc.clone()).await?
         } else {
             let pctx =
@@ -177,13 +177,27 @@ impl Agent {
         };
         live_mask.finish();
         text = crate::tool_mask::masked(text); // a plugin's wrapper may have added output
-                                               // The app's page is kept once on disk, not in every result and event.
+        if let Some(blocks) = parts.as_mut() {
+            for b in blocks {
+                if let ContentBlock::Text { text: t } = b {
+                    *t = crate::tool_mask::masked(std::mem::take(t));
+                }
+            }
+        }
+        // The app's page is kept once on disk, not in every result and event.
         if let Some(app) = mcp_app.as_mut() {
             crate::mcp_apps::store_html(app).await;
         }
         scope.mcp_app = mcp_app.clone();
+        let before_hooks = if parts.is_some() { Some(text.clone()) } else { None };
         for h in hooks.iter().rev() {
             h.after_tool(ctx, meta, tc, &mut scope, &mut text).await;
+        }
+        if let (Some(prev), Some(blocks)) = (before_hooks, parts.as_mut()) {
+            if text != prev {
+                blocks.retain(|b| !matches!(b, ContentBlock::Text { .. }));
+                blocks.insert(0, ContentBlock::text(text.clone()));
+            }
         }
         Ok(ToolRunResult { text, parts, mcp_app, duration_ms: scope.duration_ms })
     }
@@ -191,7 +205,7 @@ impl Agent {
     /// Runs the nested calls of `script` call `parent_id` like direct calls
     /// (Plan mode, unattended refusals, plugin hooks, OTEL spans), with the
     /// hooks that suit a nested call: no transcript rows, no offloading.
-    fn nested_runner(&self, ctx: &RunContext, meta: &SharedMeta, hooks: &[HookRef], tools: &ToolSet, base: &ToolContext, parent_id: &str) -> appv3_jsplugin::script::HostCallFn {
+    fn nested_runner(&self, ctx: &RunContext, meta: &SharedMeta, hooks: &[HookRef], tools: &ToolSet, base: &ToolContext, parent_id: &str) -> crate::tools::script::NestedCallFn {
         struct Env {
             agent: Agent,
             ctx: RunContext,
@@ -219,7 +233,7 @@ impl Agent {
             parent: parent_id.to_string(),
             seq: Default::default(),
         });
-        Arc::new(move |name: String, args: Value| -> appv3_jsplugin::script::HostFuture {
+        Arc::new(move |name: String, args: Value| -> crate::tools::script::NestedFuture {
             let env = env.clone();
             Box::pin(async move {
                 let n = env.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
@@ -243,7 +257,7 @@ impl Agent {
                 }
                 match r {
                     Ok(r) if crate::hooks::lsp::is_failed_result(&r.text) => Err(r.text.trim_start().strip_prefix("Error:").unwrap_or(&r.text).trim().to_string()),
-                    Ok(r) => Ok(r.text),
+                    Ok(r) => Ok(crate::tools::script::NestedOutput { text: r.text, parts: r.parts }),
                     Err(_) => Err("the call paused for an answer, which a script cannot give".to_string()),
                 }
             })

@@ -238,7 +238,10 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// `todo` call alone in a response costs a model call of its own; see
 /// `todo_usage.py`), and `runtime_notes` naming the `<task_board>` note
 /// compaction now writes.
-const LEAD_ALWAYS_ON_CHARS: usize = 42_121;
+/// Raised by 121 for `script` to say images from inner calls (`read`, MCP
+/// screenshots) are attached to the script result (up to 10, keeping the
+/// latest).
+const LEAD_ALWAYS_ON_CHARS: usize = 42_242;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

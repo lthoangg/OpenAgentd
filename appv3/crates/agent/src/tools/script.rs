@@ -14,10 +14,13 @@
 //! shows them, and `path` or `name` runs one again with new `args`.
 
 use appv3_jsplugin::script::{run_script, HostCallFn, HostFuture, ScriptLimits, ScriptOutcome, ScriptSource};
+use appv3_providers::ContentBlock;
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{Map, Value};
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -36,6 +39,20 @@ pub const MAX_SCRIPT_OUTPUT: usize = 50_000;
 const MAX_TRACE_LINES: usize = 30;
 /// Nested calls a script runs at once.
 pub const MAX_CONCURRENT_NESTED: usize = 10;
+/// Most media blocks (images) one script returns to the model; when a script
+/// produces more, the latest are kept in call order.
+pub const MAX_SCRIPT_IMAGES: usize = 10;
+
+/// Result of one nested tool call inside `script`.
+pub struct NestedOutput {
+    pub text: String,
+    pub parts: Option<Vec<ContentBlock>>,
+}
+
+/// Future returned by [`NestedCallFn`].
+pub type NestedFuture = Pin<Box<dyn Future<Output = Result<NestedOutput, String>> + Send>>;
+/// Runs one nested tool call for `script` through the agent loop.
+pub type NestedCallFn = Arc<dyn Fn(String, Value) -> NestedFuture + Send + Sync>;
 
 /// Tools a script may not call, and why.
 pub fn refused_in_script(name: &str, args: &Value) -> Option<&'static str> {
@@ -51,7 +68,7 @@ pub fn refused_in_script(name: &str, args: &Value) -> Option<&'static str> {
 tokio::task_local! {
     /// Runs one nested call for the `script` call being executed: set by the
     /// agent loop around that call (see `Agent::run_tool_inner`).
-    pub static NESTED: HostCallFn;
+    pub static NESTED: NestedCallFn;
 }
 
 pub struct ScriptTool;
@@ -191,13 +208,59 @@ pub fn call_target(name: &str, args: &Value) -> String {
     clip(&t, 60)
 }
 
-/// `14 lines` / `52 chars`.
-fn result_size(text: &str) -> String {
+/// `14 lines` / `52 chars`, with `, 1 image` / `, 2 images` when media came back.
+fn result_size(text: &str, images: usize) -> String {
     let lines = text.lines().filter(|l| !l.trim().is_empty()).count();
-    if lines > 1 {
-        format!("{lines} lines")
-    } else {
-        format!("{} chars", text.chars().count())
+    let text_size = if lines > 1 { format!("{lines} lines") } else { format!("{} chars", text.chars().count()) };
+    match images {
+        0 => text_size,
+        1 => format!("{text_size}, 1 image"),
+        n => format!("{text_size}, {n} images"),
+    }
+}
+
+fn is_media(block: &ContentBlock) -> bool {
+    match block {
+        ContentBlock::Text { .. } => false,
+        ContentBlock::ImageData { .. } | ContentBlock::ImageUrl { .. } => true,
+    }
+}
+
+/// Collects non-text blocks from nested calls in deterministic `(call_idx, part_idx)`
+/// order, keeping at most `limit` latest blocks so memory and context stay bounded.
+struct ImageCollector {
+    limit: usize,
+    total: usize,
+    kept: Vec<(usize, usize, ContentBlock)>,
+}
+
+impl ImageCollector {
+    fn new(limit: usize) -> Self {
+        Self { limit, total: 0, kept: Vec::new() }
+    }
+
+    /// Record media blocks from nested call `call_idx`; returns how many were found.
+    fn push(&mut self, call_idx: usize, parts: Option<Vec<ContentBlock>>) -> usize {
+        let Some(parts) = parts else { return 0 };
+        let mut count = 0;
+        for (part_idx, block) in parts.into_iter().filter(is_media).enumerate() {
+            count += 1;
+            self.total += 1;
+            if self.limit == 0 {
+                continue;
+            }
+            let pos = self.kept.partition_point(|(ci, pi, _)| (*ci, *pi) <= (call_idx, part_idx));
+            self.kept.insert(pos, (call_idx, part_idx, block));
+            if self.kept.len() > self.limit {
+                self.kept.remove(0);
+            }
+        }
+        count
+    }
+
+    fn into_parts(self) -> (Vec<ContentBlock>, usize) {
+        let images = self.kept.into_iter().map(|(_, _, b)| b).collect();
+        (images, self.total)
     }
 }
 
@@ -214,7 +277,7 @@ impl CallRecord {
 }
 
 /// The text the model gets: the call trace, then output, then any error.
-fn render(outcome: &ScriptOutcome, calls: &[CallRecord], elapsed: Duration, saved: Option<&str>) -> String {
+fn render(outcome: &ScriptOutcome, calls: &[CallRecord], elapsed: Duration, saved: Option<&str>, kept_images: usize, total_images: usize) -> String {
     let mut out = format!("calls ({}, {:.1} s):", calls.len(), elapsed.as_secs_f64());
     for c in calls.iter().take(MAX_TRACE_LINES) {
         out.push('\n');
@@ -226,13 +289,22 @@ fn render(outcome: &ScriptOutcome, calls: &[CallRecord], elapsed: Duration, save
     out.push_str("\noutput:");
     let body: Vec<&str> = [outcome.logs.as_str(), outcome.value.as_deref().unwrap_or("")].into_iter().filter(|s| !s.is_empty()).collect();
     if body.is_empty() {
-        out.push_str("\n(nothing logged or returned)");
+        if kept_images == 0 && total_images == 0 {
+            out.push_str("\n(nothing logged or returned)");
+        } else if kept_images == total_images {
+            let noun = if kept_images == 1 { "image" } else { "images" };
+            out.push_str(&format!("\n[{kept_images} {noun} attached]"));
+        }
     } else {
         out.push('\n');
         out.push_str(&body.join("\n"));
     }
     if outcome.truncated {
         out.push_str(&format!("\n[output cut at {MAX_SCRIPT_OUTPUT} characters: log less]"));
+    }
+    if total_images > kept_images {
+        let omitted = total_images - kept_images;
+        out.push_str(&format!("\n[{kept_images} of {total_images} images attached; {omitted} earlier omitted]"));
     }
     if let Some(e) = &outcome.error {
         out.push_str("\nerror: ");
@@ -333,8 +405,10 @@ impl Tool for ScriptTool {
         let started = Instant::now();
         let deadline = started + SCRIPT_TIME_LIMIT;
         let calls: Arc<Mutex<Vec<CallRecord>>> = Arc::default();
+        let images: Arc<Mutex<ImageCollector>> = Arc::new(Mutex::new(ImageCollector::new(MAX_SCRIPT_IMAGES)));
         let sink = ctx.output.clone();
         let trace = calls.clone();
+        let collected = images.clone();
         let host: HostCallFn = Arc::new(move |name: String, mut call_args: Value| -> HostFuture {
             let target = call_target(&name, &call_args);
             let idx = {
@@ -345,7 +419,7 @@ impl Tool for ScriptTool {
             if let Some(s) = &sink {
                 s(format!("▸ {idx} {name} {target}\n"));
             }
-            let (runner, trace, sink) = (runner.clone(), trace.clone(), sink.clone());
+            let (runner, trace, sink, collected) = (runner.clone(), trace.clone(), sink.clone(), collected.clone());
             Box::pin(async move {
                 let t = Instant::now();
                 let result = match refused_in_script(&name, &call_args) {
@@ -358,9 +432,12 @@ impl Tool for ScriptTool {
                     }
                 };
                 let ms = t.elapsed().as_millis();
-                let end = match &result {
-                    Ok(text) => CallEnd::Ok { ms, size: result_size(text) },
-                    Err(e) => CallEnd::Failed { error: e.clone() },
+                let (end, js_result) = match result {
+                    Ok(out) => {
+                        let img_count = collected.lock().unwrap().push(idx, out.parts);
+                        (CallEnd::Ok { ms, size: result_size(&out.text, img_count) }, Ok(out.text))
+                    }
+                    Err(e) => (CallEnd::Failed { error: e.clone() }, Err(e)),
                 };
                 let line = match &end {
                     CallEnd::Ok { ms, size } => format!("✓ {idx} {ms} ms · {size}\n"),
@@ -372,7 +449,7 @@ impl Tool for ScriptTool {
                 if let Some(s) = &sink {
                     s(line);
                 }
-                result
+                js_result
             })
         });
         let limits = ScriptLimits { timeout: SCRIPT_TIME_LIMIT, max_calls: MAX_SCRIPT_CALLS, max_output: MAX_SCRIPT_OUTPUT, ..Default::default() };
@@ -392,7 +469,16 @@ impl Tool for ScriptTool {
             });
         }
         let records = calls.lock().unwrap().clone();
-        Ok(ToolOutput::text(render(&outcome, &records, started.elapsed(), saved.as_deref())))
+        let (kept_images, total_images) = std::mem::replace(&mut *images.lock().unwrap(), ImageCollector::new(0)).into_parts();
+        let rendered = render(&outcome, &records, started.elapsed(), saved.as_deref(), kept_images.len(), total_images);
+        if kept_images.is_empty() {
+            Ok(ToolOutput::text(rendered))
+        } else {
+            let mut parts = Vec::with_capacity(1 + kept_images.len());
+            parts.push(ContentBlock::text(rendered));
+            parts.extend(kept_images);
+            Ok(ToolOutput::Parts { parts, mcp_app: None })
+        }
     }
 }
 
@@ -481,7 +567,7 @@ mod tests {
             timed_out: true,
             ..Default::default()
         };
-        let text = render(&o, &calls, Duration::from_millis(1800), None);
+        let text = render(&o, &calls, Duration::from_millis(1800), None, 0, 0);
         assert!(
             text.starts_with(
                 "calls (3, 1.8 s):\n→ glob *.toml · 8 ms · 14 lines\n→ read x · error: File not found: x\n→ mcp call a/b · cancelled\noutput:\nhi\n42\nerror: stopped after 270 s"
@@ -492,9 +578,37 @@ mod tests {
         // The closed row's summary is read back from this text.
         assert_eq!(appv3_db::api::script_run("script", &text), Some(serde_json::json!({"calls": 3, "stopped": true})));
         let many: Vec<CallRecord> = (0..35).map(|i| CallRecord { name: "read".into(), target: i.to_string(), end: Some(CallEnd::Ok { ms: 1, size: "1 chars".into() }) }).collect();
-        let text = render(&ScriptOutcome::default(), &many, Duration::ZERO, Some("saved as x (.agents/scripts/x.ts)"));
+        let text = render(&ScriptOutcome::default(), &many, Duration::ZERO, Some("saved as x (.agents/scripts/x.ts)"), 0, 0);
         assert!(text.contains("\n… 5 more\noutput:\n(nothing logged or returned)\nsaved as x"), "{text}");
         assert_eq!(appv3_db::api::script_run("script", &text), Some(serde_json::json!({"calls": 35, "saved": "x"})));
+    }
+
+    #[test]
+    fn image_collector_orders_by_call_and_keeps_latest_within_limit() {
+        let img = |s: &str| ContentBlock::ImageData { data: s.into(), media_type: "image/png".into() };
+        let mut c = ImageCollector::new(3);
+        // Out-of-order completion: call 3 finishes before call 1 and call 2.
+        assert_eq!(c.push(3, Some(vec![ContentBlock::text("ignored"), img("c")])), 1);
+        assert_eq!(c.push(1, Some(vec![img("a1"), img("a2")])), 2);
+        assert_eq!(c.push(2, Some(vec![img("b")])), 1);
+        assert_eq!(c.push(4, Some(vec![ContentBlock::text("only text")])), 0);
+        let (kept, total) = c.into_parts();
+        assert_eq!(total, 4);
+        // Dropped earliest ("a1"), kept "a2", "b", "c" in call order.
+        assert_eq!(kept, vec![img("a2"), img("b"), img("c")]);
+    }
+
+    #[test]
+    fn render_notes_attached_and_omitted_images_while_preserving_script_run() {
+        let calls = vec![CallRecord { name: "read".into(), target: "a.png".into(), end: Some(CallEnd::Ok { ms: 5, size: result_size("[Image: a.png]", 1) }) }];
+        let one = render(&ScriptOutcome::default(), &calls, Duration::from_millis(100), None, 1, 1);
+        assert!(one.contains("→ read a.png · 5 ms · 14 chars, 1 image\noutput:\n[1 image attached]"), "{one}");
+        assert_eq!(appv3_db::api::script_run("script", &one), Some(serde_json::json!({"calls": 1})));
+
+        let capped =
+            render(&ScriptOutcome { value: Some("ok".into()), ..Default::default() }, &calls, Duration::from_millis(200), Some("saved as snap (.agents/scripts/snap.ts)"), 10, 14);
+        assert!(capped.contains("output:\nok\n[10 of 14 images attached; 4 earlier omitted]\nsaved as snap"), "{capped}");
+        assert_eq!(appv3_db::api::script_run("script", &capped), Some(serde_json::json!({"calls": 1, "saved": "snap"})));
     }
 
     #[test]

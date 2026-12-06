@@ -12,7 +12,8 @@ export default async function devicesFirstDevice(ctx) {
     dialog = await openDevices(ctx)
     await expect(dialog.getByRole("heading", { level: 2, name: "Remote control" })).toBeVisible()
     await expect(dialog.getByText("Use as: server and client")).toBeVisible()
-    await expect(dialog.getByRole("heading", { level: 2, name: "Computers" })).toBeVisible()
+    // The one list has no heading of its own (the page is Devices); this computer's row leads it.
+    await expect(dialog.locator("[data-server-row]").first()).toBeVisible()
   })
 
   await step("Sign in leads with the browser way, no fold to open; the QR code is second", async () => {

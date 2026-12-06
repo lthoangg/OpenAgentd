@@ -14,8 +14,9 @@ import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { cn } from '@/lib/utils'
 
-function HeaderIconButton({ label, tooltip, onClick, children }: {
+function HeaderIconButton({ label, description, tooltip, onClick, children }: {
   label: string
+  description?: string
   tooltip: string
   onClick?: () => void
   children: ReactNode
@@ -24,7 +25,7 @@ function HeaderIconButton({ label, tooltip, onClick, children }: {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClick} aria-label={label}>
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClick} aria-label={label} aria-description={description}>
             {children}
           </Button>
         }
@@ -35,22 +36,36 @@ function HeaderIconButton({ label, tooltip, onClick, children }: {
 }
 
 /** Hide sidebar, Search and New chat: the sidebar header's buttons, and the chat header's while the sidebar is hidden. */
-export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar, onSearch, onNewChat, sidebarBadge }: {
+export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar, onSearch, onNewChat, needsYouCount = 0 }: {
   os: OS
   hideLabel?: string
   onToggleSidebar?: () => void
   onSearch?: () => void
   onNewChat?: () => void
-  /** Drawn over the sidebar button (the Needs you count while it is hidden). */
-  sidebarBadge?: ReactNode
+  /** Chats waiting on you: a count on the sidebar button (while the sidebar is hidden). */
+  needsYouCount?: number
 }) {
+  const waiting = needsYouCount > 0 ? `${needsYouCount} ${needsYouCount === 1 ? 'chat needs' : 'chats need'} you` : undefined
   return (
     <>
       <span className="relative inline-flex">
-        <HeaderIconButton label={hideLabel} tooltip={`${hideLabel} (${shortcutLabel(APP_SHORTCUTS.sidebar, os)})`} onClick={onToggleSidebar}>
+        <HeaderIconButton
+          label={hideLabel}
+          description={waiting}
+          tooltip={`${hideLabel} (${shortcutLabel(APP_SHORTCUTS.sidebar, os)})${waiting ? `. ${waiting}` : ''}`}
+          onClick={onToggleSidebar}
+        >
           <PanelLeft size={14} strokeWidth={1.8} aria-hidden="true" />
         </HeaderIconButton>
-        {sidebarBadge}
+        {waiting && (
+          <span
+            data-needs-you-count=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-(--accent-orange-soft) px-1 text-meta font-semibold leading-none text-(--accent-orange-text) tabular-nums"
+          >
+            {needsYouCount}
+          </span>
+        )}
       </span>
       <HeaderIconButton label="Search" tooltip={`Search (${shortcutLabel(APP_SHORTCUTS.commandPalette, os)})`} onClick={onSearch}>
         <Search size={14} strokeWidth={1.8} aria-hidden="true" />

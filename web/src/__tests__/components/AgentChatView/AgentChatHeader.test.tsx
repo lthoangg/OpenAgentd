@@ -73,14 +73,14 @@ describe('AgentChatHeader', () => {
   describe('inside the chat panel on the desktop stage', () => {
     it('leaves the sidebar button to the sidebar while it shows', () => {
       renderHeader({ isMobile: false, sidebarShown: true })
-      expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
       expect(document.querySelector('[data-header-lead]')).toBeNull()
     })
 
     it('leads with the sidebar button while the sidebar is hidden', () => {
       renderHeader({ isMobile: false, sidebarShown: false })
       const lead = document.querySelector('[data-header-lead]') as HTMLElement
-      expect(lead.contains(screen.getByRole('button', { name: 'Toggle sidebar' }))).toBe(true)
+      expect(lead.contains(screen.getByRole('button', { name: 'Show sidebar' }))).toBe(true)
     })
 
     it('puts the Tasks and canvas buttons at its end, no wider than they are', () => {
@@ -159,7 +159,7 @@ describe('AgentChatHeader', () => {
     const buttons = Array.from(container.querySelectorAll<HTMLElement>('header button'))
     expect(buttons.length).toBeGreaterThan(1)
     expect(buttons.every((el) => el.tabIndex === 0)).toBe(true)
-    expect(screen.getByRole('button', { name: 'Toggle sidebar' }).tabIndex).toBe(0)
+    expect(screen.getByRole('button', { name: 'Show sidebar' }).tabIndex).toBe(0)
   })
 
   describe('the session title is read-only: sessions are renamed from the sidebar', () => {
@@ -209,7 +209,7 @@ describe('AgentChatHeader', () => {
     phone.unmount()
 
     renderHeader({ isMobile: false })
-    const desktopIcon = screen.getByRole('button', { name: 'Toggle sidebar' }).querySelector('svg')
+    const desktopIcon = screen.getByRole('button', { name: 'Show sidebar' }).querySelector('svg')
     expect(desktopIcon?.getAttribute('class')).toContain('lucide-panel-left')
     expect(desktopIcon?.getAttribute('class')).not.toContain('lucide-menu')
   })
@@ -219,7 +219,9 @@ describe('AgentChatHeader', () => {
     const buttons = Array.from(container.querySelectorAll<HTMLElement>('header button'))
 
     expect(buttons.map((el) => el.getAttribute('aria-label'))).toEqual([
-      'Toggle sidebar',
+      'Show sidebar',
+      'Search',
+      'New chat',
       'Tasks',
       'Review panel',
     ])
@@ -233,7 +235,7 @@ describe('AgentChatHeader', () => {
   it('builds the header icon buttons from the Button primitive: 32px, ghost, no hand-rolled sizes', () => {
     for (const isMobile of [false, true]) {
       const { unmount } = renderHeader({ isMobile })
-      for (const name of ['Toggle sidebar']) {
+      for (const name of [isMobile ? 'Toggle sidebar' : 'Show sidebar']) {
         const button = screen.getByRole('button', { name })
         expect([name, button.dataset.slot, button.dataset.variant]).toEqual([name, 'button', 'ghost'])
         expect(button.className.split(' ')).toContain('size-8')
@@ -247,16 +249,18 @@ describe('AgentChatHeader', () => {
     const { container } = renderHeader({ isMobile: false })
     const labels = Array.from(container.querySelectorAll('header button')).map((el) => el.getAttribute('aria-label'))
 
-    expect(labels[0]).toBe('Toggle sidebar')
+    expect(labels[0]).toBe('Show sidebar')
     expect(labels.at(-1)).toBe('Review panel')
-    expect(labels.filter((label) => /sidebar|review|files|panel|dock/i.test(label ?? ''))).toEqual(['Toggle sidebar', 'Review panel'])
+    expect(labels.filter((label) => /sidebar|review|files|panel|dock/i.test(label ?? ''))).toEqual(['Show sidebar', 'Review panel'])
   })
 
   it('words every desktop tooltip with a shortcut as "Name (key)", the platform\'s own key', async () => {
     const user = userEvent.setup()
     renderHeader({ isMobile: false })
     const cases: Array<[string, RegExp]> = [
-      ['Toggle sidebar', /^Toggle sidebar \((⌘B|Ctrl\+B)\)$/],
+      ['Show sidebar', /^Show sidebar \((⌘B|Ctrl\+B)\)$/],
+      ['Search', /^Search \((⌘K|Ctrl\+K)\)$/],
+      ['New chat', /^New chat \((⌘N|Ctrl\+N)\)$/],
       ['Tasks', /^Tasks \((⌘T|Ctrl\+T)\)$/],
       ['Review panel', /^Show Review panel \((⌘D|Ctrl\+D)\)$/],
     ]

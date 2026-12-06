@@ -17,6 +17,7 @@ import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/native-menu'
 import { MobileHeaderAction } from './MobileHeaderAction'
+import { SidebarButtons } from '@/components/Sidebar/SidebarStageHeader'
 import { HeaderSessionTitle } from './HeaderSessionTitle'
 import { summarizeTodos } from '@/components/TaskChecklist'
 import type { GoalHeaderState } from '@/lib/work'
@@ -34,6 +35,11 @@ interface AgentChatHeaderProps {
    * leaves both to it.
    */
   sidebarShown?: boolean
+  /** While the sidebar is hidden: Search (the command palette) and New chat lead the header. */
+  onSearch?: () => void
+  onNewChat?: () => void
+  /** Chats waiting on you, counted on the sidebar button while the sidebar is hidden. */
+  needsYouCount?: number
   workspace: string | null
   /** Chat entry from the workspace tree — labels the chat root as "Chat". */
   chatWorkspace?: CodingWorkspaceTreeChat | null
@@ -143,6 +149,9 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   isMacOverlay,
   isMobile,
   sidebarShown = false,
+  onSearch,
+  onNewChat,
+  needsYouCount = 0,
   workspace,
   chatWorkspace = null,
   workspaceTitle = null,
@@ -228,10 +237,19 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         ) : (
           <div
             data-header-lead=""
-            // The traffic lights keep a native gap from the toggle (they end near 66px).
-            className={cn('flex shrink-0 items-center gap-1 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
+            // The sidebar's buttons, moved here while it is hidden (⌘B). The
+            // traffic lights keep a native gap from them (they end near 66px).
+            className={cn('flex shrink-0 items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
           >
-            {leadButtons}
+            {hasAppMenuButton() && <AppMenuButton hidden={false} />}
+            <SidebarButtons
+              os={os}
+              hideLabel="Show sidebar"
+              onToggleSidebar={onSidebarToggle}
+              onSearch={onSearch}
+              onNewChat={onNewChat}
+              needsYouCount={needsYouCount}
+            />
           </div>
         )}
         {/* The title over the chat, then the Review panel's cap. The command

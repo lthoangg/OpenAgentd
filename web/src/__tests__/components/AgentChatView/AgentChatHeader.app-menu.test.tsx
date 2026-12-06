@@ -72,7 +72,7 @@ describe('AgentChatHeader application menu', () => {
     const { container } = renderHeader()
 
     const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-    expect(names.slice(0, 2)).toEqual(['Application menu', 'Toggle sidebar'])
+    expect(names.slice(0, 2)).toEqual(['Application menu', 'Show sidebar'])
   })
 
   const unsupported: [string, { isTauri: boolean; os: string }][] = [

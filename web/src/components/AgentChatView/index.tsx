@@ -28,6 +28,8 @@ import { ModelSetupCard } from '../NewSession/ModelSetupCard'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
 import { useHealthQuery } from '@/queries'
+import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
+import { needsYouSessions } from '@/lib/active-sessions'
 import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isModeSwitching } from '@/stores/useAgentStore/mode-switch-state'
@@ -166,7 +168,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     leadCachedPercent,
     sessionCostUsd,
   } = storeState
-
 
   // Utility modal state lives in useUIStore so only one can be open at a time.
   const schedulerOpen = useUIStore((s) => s.schedulerOpen)
@@ -515,16 +516,18 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     />
   ) : null
 
-  // Desktop: the stage (StageLayout), the header inside the chat panel. On
-  // macOS the bare header drags the window, and it leaves the traffic lights
-  // their room while the sidebar (which otherwise holds them) is hidden.
+  // Desktop: the stage (StageLayout), with the header inside the chat panel.
   const stage = !isMobile && !phoneStack
+  const needsYouCount = needsYouSessions(useActiveSessionsQuery().data).length
   const chatHeader = (
     <AgentChatHeader
       dragHandlers={dragHandlers}
       isMacOverlay={isMacOverlay}
       isMobile={isMobile}
       sidebarShown={stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed)}
+      onSearch={handleTogglePalette}
+      onNewChat={handleNewSession}
+      needsYouCount={needsYouCount}
       workspace={workspace}
       chatWorkspace={chatWorkspace}
       workspaceTitle={headerLabel?.workspace}
@@ -605,8 +608,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             }}
         />}
       >
-        {/* A crash in the chat or the canvas shows in their place; the
-            sidebar keeps working. */}
+        {/* A crash in the chat or the canvas shows in their place. */}
         <ViewErrorBoundary resetKey={sessionIdState}>
         <div ref={centerRef} data-workbench-center="" className="relative flex min-w-0 flex-1 overflow-hidden">
         <main

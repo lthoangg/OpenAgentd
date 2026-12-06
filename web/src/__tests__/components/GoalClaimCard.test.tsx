@@ -21,7 +21,7 @@ const REJECTED = 'The check did not accept the claim: No test output is shown.\n
 
 describe('GoalClaimCard', () => {
   it('draws one thin frame and nothing bordered inside it', () => {
-    render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
+    render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
 
     const card = screen.getByRole('region', { name: /Goal check/ })
     expect(card.className).toContain('border-(--color-border-subtle)')
@@ -34,9 +34,9 @@ describe('GoalClaimCard', () => {
   })
 
   it('reads the reason at 12px', () => {
-    render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
+    render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
 
-    const reason = screen.getByText('The run shows 0 failures.').closest('p') as HTMLElement
+    const reason = screen.getByText('No test output is shown.').closest('p') as HTMLElement
     expect(reason.className).toContain('text-xs')
     expect(reason.className).not.toContain('text-meta')
   })
@@ -52,5 +52,15 @@ describe('GoalClaimCard', () => {
     const rejected = screen.getByText('The agent keeps working.')
     expect(rejected.className).toContain('text-xs')
     expect(rejected.className).not.toContain('text-meta')
+  })
+
+  it('ends a goal chat with one "Goal met" line, not a card', () => {
+    render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
+    const line = screen.getByRole('region', { name: 'Goal met' })
+    expect(line.textContent).toContain('Goal met')
+    expect(line.textContent).toContain('The run shows 0 failures.')
+    expect(line.className).not.toContain('border')
+    expect(screen.queryByText('Goal check')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Evidence · 1' }).getAttribute('aria-expanded')).toBe('true')
   })
 })

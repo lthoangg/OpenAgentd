@@ -2,8 +2,8 @@
  * Reader mode's addition to a turn (rules in ``segments.ts``): the row
  * standing in for the work.
  *
- * The row uses the tool-call row language (mono label, trailing chevron, no
- * card), so the fold reads as one more step. Opened, the steps render as
+ * The row uses the tool-call row language (a leading fold chevron, mono
+ * label, no card), so the fold reads as one more step. Opened, the steps render as
  * they do in the detailed transcript, on a hairline. A long fold stays easy
  * to close: the open row pins to the top of the transcript while its steps
  * scroll under it (``useStickyFold``), and a Collapse row ends the steps. An
@@ -20,7 +20,7 @@
  * both transcript styles (``AgentView/TurnFileList.tsx``).
  */
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import { ChevronRight, ChevronUp } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useIsPhone } from '@/hooks/use-is-phone'
 
 import type { ContentBlock } from '@/api/types'
@@ -114,6 +114,12 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
           aria-controls={bodyId}
           className={cn(ROW_CLASS, 'text-(--color-text-2)')}
         >
+          {/* The fold chevron leads, as in the step list. */}
+          <ChevronRight
+            size={13}
+            aria-hidden
+            className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
+          />
           {live ? (
             <>
               <span className="size-1.5 shrink-0 rounded-full bg-(--color-text-2)" aria-hidden="true" />
@@ -124,16 +130,11 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
           ) : (
             <span className="min-w-0 truncate">{detail || (summary.thought ? 'Thought' : 'Worked')}</span>
           )}
-          <ChevronRight
-            size={13}
-            aria-hidden
-            className={cn('shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
-          />
         </button>
       </div>
       {/* Opening and closing fold the steps (height motion), not a cut. */}
       <Collapsible open={open}>
-        <div id={bodyId} className={cn('ml-1 min-w-0 border-l border-(--color-border) pl-3', BELOW_ROW)}>
+        <div id={bodyId} className={cn('ml-1.5 min-w-0 border-l border-(--color-border-strong) pl-3.5', BELOW_ROW)}>
           {children}
           <button
             type="button"
@@ -145,7 +146,6 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
             aria-controls={bodyId}
             className={cn(ROW_CLASS, 'text-(--color-text-muted)')}
           >
-            <ChevronUp size={13} aria-hidden className="shrink-0" />
             <span>Collapse</span>
           </button>
         </div>

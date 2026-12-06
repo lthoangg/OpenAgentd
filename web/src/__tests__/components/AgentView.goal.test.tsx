@@ -85,7 +85,7 @@ describe('AgentView — goal markers', () => {
     expect(screen.getByRole('group', { name: 'Goal continues: turn 50 of 50, the last one' }).textContent).toBe('Goal · turn 50/50 · last')
   })
 
-  it('shows the goal markers and the achieved card in reader mode, with the work folded', () => {
+  it('shows the goal markers and the Goal met line in reader mode, with the work folded', () => {
     useDisplayPrefsStore.setState({ transcriptStyle: 'reader' })
     const blocks: ContentBlock[] = [
       ...BLOCKS.slice(0, 3),
@@ -99,7 +99,7 @@ describe('AgentView — goal markers', () => {
     render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
 
     expect(screen.getByRole('group', { name: 'Goal continues: turn 2 of 50' }).textContent).toBe('Goal · turn 2/50 · continuing')
-    expect(screen.getByRole('region', { name: 'Goal check: achieved' }).textContent).toContain('The run shows 0 failures.')
+    expect(screen.getByRole('region', { name: 'Goal met' }).textContent).toContain('The run shows 0 failures.')
     expect(screen.getByRole('button', { name: /^1 command/ }).getAttribute('aria-expanded')).toBe('false')
   })
 

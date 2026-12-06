@@ -1013,8 +1013,8 @@ describe("ToolCall — empty args {} show no args section", () => {
       />,
     )
 
-    // Collapsed: no exit chip; the agent handles the failure
-    expect(screen.queryByText("exit 1")).toBeNull()
+    // Collapsed: the result at the right edge says how it ended
+    expect(screen.getByText("exit 1")).toBeTruthy()
 
     await user.click(screen.getByRole("button"))
     // Expanded: the status line is gone from the output, its body is kept

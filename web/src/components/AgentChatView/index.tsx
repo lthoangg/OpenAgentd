@@ -68,6 +68,7 @@ import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { useKeyProblem } from './useKeyProblem'
+import { TurnHeadline } from './TurnHeadline'
 import { MissingFolderBanner, useFolderMissing } from './MissingFolderBanner'
 import { takeQuietOpen } from '@/lib/quiet-open'
 import { retryLatestPrompt } from './retryPrompt'
@@ -618,6 +619,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             onDismiss={dismissSetupRequired}
           />
         )}
+        {chatOnScreen && !isDraft && <TurnHeadline />}
         {sessionId && workspace && folderMissing && (
           <MissingFolderBanner workspace={workspace} onOpenFolder={handleOpenWorkspaceDialog} />
         )}

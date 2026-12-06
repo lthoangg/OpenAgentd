@@ -25,7 +25,8 @@ export function SectionHeader({ label, controls, onCollapse, action, divided = f
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-(--color-border) bg-(--bg-key) py-0.5 pr-1.5 pl-3',
+        // No filled strip: the caption sits above a hairline, so the content leads.
+        'flex items-center justify-between gap-3 border-b border-(--color-border) py-0.5 pr-1.5 pl-3',
         divided && 'border-t',
       )}
     >

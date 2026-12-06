@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Trash2, PlusCircle, ChevronRight, FileEdit } from 'lucide-react'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { parseDiffMeta, parsePatchText, type DiffLine, type FileDiff } from './diffUtils'
 import { parsePartialJSON } from './displayText'
@@ -47,7 +46,6 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
     if (kind === 'delete') {
       return (
         <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-diff-del-text) bg-(--color-diff-del-bg)/30 italic">
-          <Trash2 size={13} />
           <span>File deleted</span>
         </div>
       )
@@ -55,7 +53,6 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
     if (moveTo) {
       return (
         <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-accent) bg-(--bg-key)/50 italic">
-          <ArrowRight size={13} />
           <span>File moved to {moveTo} (no content changes)</span>
         </div>
       )
@@ -63,7 +60,6 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
     if (kind === 'add') {
       return (
         <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-diff-add-text) bg-(--color-diff-add-bg)/30 italic">
-          <PlusCircle size={13} />
           <span>Empty file created</span>
         </div>
       )
@@ -133,14 +129,6 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
     return { additions, deletions }
   }, [lines])
 
-  const Icon = kind === 'add' ? PlusCircle : kind === 'delete' ? Trash2 : moveTo ? ArrowRight : FileEdit
-  const iconColor =
-    kind === 'add'
-      ? 'text-(--accent-green-text)'
-      : kind === 'delete'
-        ? 'text-(--color-error)'
-        : 'text-(--color-text-muted)'
-
   // Words, not codes; colour only where it means added or removed.
   let badgeLabel = 'Edited'
   let badgeTone: ChipTone = 'neutral'
@@ -166,16 +154,16 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
           }
           setExpanded(!expanded)
         }}
-        className="flex w-full shrink-0 items-center gap-1.5 border-b border-(--color-border) bg-(--bg-key) px-2.5 py-1 pointer-coarse:min-h-9 text-left font-mono text-xs font-semibold text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+        // A file header is text only: path, then +/- and the status word.
+        className="flex w-full shrink-0 items-center gap-1.5 border-b border-(--color-border) px-3 py-1 pointer-coarse:min-h-9 text-left font-mono text-xs text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
         aria-expanded={expanded}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} diff for ${path}`}
       >
-        <Icon size={12} className={`${iconColor} shrink-0`} />
         <span className="min-w-0 truncate" title={path}>{path}</span>
         {moveTo && (
           <>
-            <ArrowRight size={12} className="shrink-0 text-(--color-text-muted)" />
-            <span className="min-w-0 truncate font-semibold" title={moveTo}>{moveTo}</span>
+            <span className="shrink-0 font-sans text-(--color-text-muted)">to</span>
+            <span className="min-w-0 truncate" title={moveTo}>{moveTo}</span>
           </>
         )}
         {(additions > 0 || deletions > 0) && (
@@ -187,11 +175,6 @@ function SingleFileDiff({ path, kind, moveTo, lines, oldStart = 1, newStart = 1,
         <Chip tone={badgeTone} className={`font-sans select-none ${additions === 0 && deletions === 0 ? 'ml-auto' : ''}`}>
           {badgeLabel}
         </Chip>
-        <ChevronRight
-          size={12}
-          className={`shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ease-(--ease-out) ${expanded ? 'rotate-90' : ''}`}
-          aria-hidden
-        />
       </button>
 
       {/* Diff Content */}

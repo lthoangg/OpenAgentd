@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { FileText } from 'lucide-react'
 import { Collapsible } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CopyButton } from './CopyButton'
@@ -56,7 +55,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
 
   return (
     <div className="flex flex-col overflow-hidden">
-      <div className="flex w-full items-center border-b border-(--color-border) bg-(--bg-key) pr-1.5 font-mono text-xs font-semibold text-(--color-text-2)">
+      <div className="flex w-full items-center border-b border-(--color-border) pr-1.5 font-mono text-xs text-(--color-text-2)">
         <button
           type="button"
           onClick={handleCollapse}
@@ -64,7 +63,6 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
           aria-expanded={expanded}
           aria-label="Collapse read result"
         >
-          <FileText size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden />
           <span className="truncate">{path}</span>
         </button>
         <span className="shrink-0 px-1 font-sans text-meta font-normal tabular-nums text-(--color-text-muted)">

@@ -2,7 +2,8 @@
  * The ``update_goal`` call as a goal-check card, in the transcript's card
  * family (plan reviews, questions): a caps "Goal check" strip with the
  * outcome chip, then what the check made of the claim, then the evidence
- * the agent claimed.
+ * the agent claimed. A met goal is not a card: one "Goal met" line ends
+ * the goal chat, its evidence open under it.
  *
  * Colour carries the outcome only, on the chip: blue while checking or once
  * achieved, orange for "not yet", red for blocked. The evidence starts open
@@ -86,6 +87,21 @@ export const GoalClaimCard = memo(function GoalClaimCard({ args, result, done, a
     )
   }
 
+  // A met goal ends the chat with one line, not a card (gallery page 1);
+  // the evidence stays behind its toggle.
+  if (claim.kind === 'achieved') {
+    return (
+      <section aria-label="Goal met" data-goal-claim="achieved" data-goal-met="" className={cn('my-3 flex min-w-0 flex-col gap-1', animatesIn && 'tool-row-enter')}>
+        <p className="text-sm text-(--color-text-2) selectable-text">
+          <span className="font-semibold text-(--accent-green-text)">Goal met</span>
+          {claim.reason && <span className="text-(--color-text-muted)">{' · '}<InlineCodeText text={claim.reason} /></span>}
+        </p>
+        {/* Open: the evidence is what the user judges. */}
+        {claim.evidence.length > 0 && <Evidence items={claim.evidence} label="Evidence" defaultOpen />}
+      </section>
+    )
+  }
+
   const outcome = OUTCOME[claim.kind]
   const outcomeLabel = claim.kind === 'rejected' && claim.paused ? 'not met' : outcome.label
 
@@ -134,7 +150,7 @@ export const GoalClaimCard = memo(function GoalClaimCard({ args, result, done, a
           <span className="text-xs leading-relaxed text-(--color-text-muted)">Goal paused until you resume it.</span>
         )}
         {claim.kind !== 'blocked' && claim.evidence.length > 0 && (
-          <Evidence items={claim.evidence} label="Evidence" defaultOpen={claim.kind === 'achieved'} />
+          <Evidence items={claim.evidence} label="Evidence" defaultOpen={false} />
         )}
       </div>
     </section>

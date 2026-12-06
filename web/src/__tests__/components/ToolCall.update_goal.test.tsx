@@ -29,7 +29,7 @@ describe('update_goal card', () => {
     const result = 'The check confirmed the goal is met: Both commands pass.\nThe goal is achieved. Stop goal work and give the user a short summary.'
     render(<ToolCall name="update_goal" args={CLAIM} result={result} done />)
 
-    const card = screen.getByRole('region', { name: 'Goal check: achieved' })
+    const card = screen.getByRole('region', { name: 'Goal met' })
     expect(card.dataset.goalClaim).toBe('achieved')
     expect(card.textContent).toContain('Both commands pass.')
     expect(card.textContent).not.toContain('Stop goal work')
@@ -54,7 +54,7 @@ describe('update_goal card', () => {
     const { rerender } = render(<ToolCall name="update_goal" args={CLAIM} done={false} />)
     rerender(<ToolCall name="update_goal" args={CLAIM} result={result} done />)
 
-    const card = screen.getByRole('region', { name: 'Goal check: achieved' })
+    const card = screen.getByRole('region', { name: 'Goal met' })
     expect(within(card).getByRole('button', { name: /Evidence · 2/ }).getAttribute('aria-expanded')).toBe('true')
   })
 

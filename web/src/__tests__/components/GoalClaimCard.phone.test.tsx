@@ -1,5 +1,5 @@
 /**
- * On a phone the goal check folds into one 44pt row, "Goal · achieved";
+ * On a phone the goal check folds into one 44pt row, "Goal · not yet";
  * a tap opens the evidence as 44pt rows (mockups J4 4.2, J6).
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
@@ -14,11 +14,11 @@ import { GoalClaimCard } from '@/components/GoalClaimCard'
 afterEach(cleanup)
 
 const CLAIM = JSON.stringify({ status: 'complete', evidence: '- `bun test` → 1,842 pass\n- tsc clean' })
-const ACHIEVED = 'The check confirmed the goal is met: The run shows 0 failures.\nThe goal is achieved. Stop goal work and give the user a short summary.'
+const REJECTED = 'The check did not accept the claim: No test output is shown.\nThe goal stays active. Keep working on what the check names, show the evidence, then claim completion again.'
 
 describe('GoalClaimCard on a phone', () => {
   it('is one row that opens the evidence as 44pt rows', () => {
-    render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
+    render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
     const toggle = screen.getByRole('button', { name: /Goal/ })
     expect(toggle.className).toContain('min-h-11')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -31,7 +31,7 @@ describe('GoalClaimCard on a phone', () => {
   })
 
   it('keeps a row\'s text and code in one block that wraps', () => {
-    render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
+    render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
     fireEvent.click(screen.getByRole('button', { name: /Goal/ }))
     const rows = Array.from(document.querySelectorAll('[data-evidence-list="phone"] li'))
     for (const row of rows) {
@@ -48,7 +48,7 @@ describe('GoalClaimCard on a phone', () => {
   })
 
   it('labels the evidence with its count', () => {
-    render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
+    render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
     fireEvent.click(screen.getByRole('button', { name: /Goal/ }))
     expect(screen.getByText('Evidence · 2').className).toContain('label-caps')
   })

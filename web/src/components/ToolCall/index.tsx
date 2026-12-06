@@ -5,7 +5,7 @@
  * and the canonical spec at ``applications.md#tool-call-row``:
  *
  *   - Collapsed row: no card fill; sits on the ambient chat surface.
- *   - Header row: mono tool label + optional summary + chevron.
+ *   - Header row: muted mono tool label, target, and the result at the right edge; no icon.
  *   - Expanded body: separate bordered inspector with section panels so
  *     args/results read as secondary diagnostic content.
  *
@@ -20,7 +20,7 @@
  */
 
 import { useContext, useEffect, useId, useRef, useState, useMemo, useCallback, memo } from 'react'
-import { ChevronRight, FileText, GitBranch, Globe, SquareTerminal } from 'lucide-react'
+import { FileText, GitBranch, Globe, SquareTerminal } from 'lucide-react'
 import { previewsAvailable } from '@/api/preview'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { ToolResult } from '../ToolResult'
@@ -396,22 +396,20 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             : { 'aria-label': `${displayName} (no details)` })}
           data-tool-label={label}
           className="group"
+          // The result at the right edge (lines added and removed, a failed
+          // exit code), else the time it took. No icon: the row is words.
           meta={
-            <>
-              {elapsedMs !== undefined && <span>{formatMetaDuration(elapsedMs)}</span>}
-              {hasDetails ? (
-                <ChevronRight
-                  size={12}
-                  className={`shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out) ${expanded ? 'rotate-90' : ''}`}
-                  aria-hidden
-                />
-              ) : (
-                <span className="w-3 shrink-0" aria-hidden="true" />
-              )}
-            </>
+            diffStats && (diffStats.additions > 0 || diffStats.deletions > 0) ? (
+              <span className="inline-flex shrink-0 items-center gap-1 select-none">
+                {diffStats.additions > 0 && <span className="text-(--color-diff-add-text)">+{diffStats.additions}</span>}
+                {diffStats.deletions > 0 && <span className="text-(--color-diff-del-text)">−{diffStats.deletions}</span>}
+              </span>
+            ) : shellParsed?.exitCode ? (
+              <span className="text-(--color-diff-del-text)">exit {shellParsed.exitCode}</span>
+            ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
-          <span className="shrink-0 font-mono font-medium text-(--color-text)">{displayName}</span>
+          <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           {visibleHeader && (
             <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
           )}
@@ -420,12 +418,6 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
               {scriptRun.calls} {scriptRun.calls === 1 ? 'call' : 'calls'}
               {scriptRun.saved ? ` · saved as ${scriptRun.saved}` : ''}
               {scriptRun.stopped ? ' · stopped' : ''}
-            </span>
-          )}
-          {diffStats && (diffStats.additions > 0 || diffStats.deletions > 0) && (
-            <span className="inline-flex shrink-0 items-center gap-1 font-mono select-none">
-              {diffStats.additions > 0 && <span className="text-(--color-diff-add-text)">+{diffStats.additions}</span>}
-              {diffStats.deletions > 0 && <span className="text-(--color-diff-del-text)">−{diffStats.deletions}</span>}
             </span>
           )}
           {state === 'running' ? (
@@ -490,7 +482,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
       {/* The shared fold (grid rows, no per-frame measuring), as every
           other fold in the transcript. */}
       <Collapsible open={expanded && hasDetails} id={detailsId}>
-            <section className="group relative mt-1 overflow-hidden rounded-sm border border-(--color-border) bg-(--bg-input)">
+            <section className="group relative mt-1 overflow-hidden rounded-(--radius-control) border border-(--color-border-subtle) bg-(--bg-input) dark:bg-(--bg-card)">
               {awaitingArgs && (usesDiffView || !formattedArgs) && (
                 <div>
                   <SectionHeader label="arguments" controls={detailsId} onCollapse={collapse} />

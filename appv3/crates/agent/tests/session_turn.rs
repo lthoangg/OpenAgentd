@@ -92,7 +92,41 @@ async fn tool_turn_persists_and_streams_like_v2() {
     let notification = notification.unwrap_or_else(|| panic!("no desktop_notification in {seen:?}"));
     assert_eq!(notification["kind"], "assistant_done");
     assert_eq!(notification["title"], format!("Done · {}", ws.file_name().unwrap().to_string_lossy()));
-    assert_eq!(notification["body"], "hi");
+    // The answer's headline, not the session title the person already knows.
+    assert_eq!(notification["body"], "The file says hello world.");
     // How the turn ended, so no client has to read it out of the title.
     assert_eq!(notification["outcome"], "done");
+}
+
+/// The Done notification (and the phone push, which forwards its body) says
+/// what the turn came to: the first sentence of the final answer, as plain text.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_done_notification_carries_the_first_sentence_of_the_answer() {
+    let root = tempfile::tempdir().unwrap();
+    setup_env(root.path());
+    let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
+    let ws = root.path().join("project");
+    std::fs::create_dir_all(&ws).unwrap();
+
+    let answer = "## Result\n\nFixed the **login** bug in `auth.rs` (see [the diff](https://example.com/d)). Tests pass on v1.2 too.";
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::text(answer)]));
+    let p2 = provider.clone();
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
+    let agent = Agent::new(provider.clone(), "code", "You are a test agent.", vec![], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
+    let mut global = broadcaster::broadcaster().attach();
+
+    let sid = uuid::Uuid::now_v7().to_string();
+    session.handle_user_message(UserMessage { content: "fix login".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    session.wait_turn_finished().await;
+
+    let mut notification = None;
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(200), global.next()).await {
+        if e.event == "desktop_notification" && e.data.contains(&sid) {
+            notification = Some(serde_json::from_str::<serde_json::Value>(&e.data).unwrap());
+        }
+    }
+    let notification = notification.expect("a desktop_notification for the turn");
+    assert_eq!(notification["outcome"], "done");
+    assert_eq!(notification["body"], "Fixed the login bug in auth.rs (see the diff).");
 }

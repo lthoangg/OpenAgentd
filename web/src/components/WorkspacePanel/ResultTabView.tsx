@@ -145,7 +145,7 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
   const title = planTitle(plan.content) ?? 'Plan'
   return (
     <section aria-label="Plan" className="flex flex-col gap-1.5" data-goal-plan={status}>
-      <h3 className="label-caps text-(--color-text-muted)">Plan</h3>
+      <h3 className="text-xs text-(--color-text-muted)">Plan</h3>
       <div className="flex items-center gap-2 rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-(--color-text)" title={title}>{title}</span>
         <span className={cn('shrink-0 rounded-full px-2 py-px text-meta font-medium', PLAN_PILL_CLASS[status] ?? 'bg-(--bg-key) text-(--color-text-2)')}>
@@ -218,7 +218,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       {title && <h3 className="text-base font-semibold text-(--color-text)">{title}</h3>}
       {now && <NowLine now={now} />}
       <section aria-label="Done when" className="flex flex-col gap-1.5">
-        <h3 className="label-caps text-(--color-text-muted)">Done when</h3>
+        <h3 className="text-xs text-(--color-text-muted)">Done when</h3>
         <ul className="flex flex-col gap-1 leading-relaxed text-(--color-text) selectable-text">
           {lines.map((line, i) => (
             <li key={i} data-met={met ? '' : undefined} className="flex gap-2">
@@ -230,7 +230,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       </section>
       {evidence.length > 0 && (
         <section aria-label="Evidence" className="flex flex-col gap-1.5">
-          <h3 className="label-caps text-(--color-text-muted)">Evidence</h3>
+          <h3 className="text-xs text-(--color-text-muted)">Evidence</h3>
           <ul className="list-disc space-y-0.5 pl-5 leading-relaxed text-(--color-text-2) marker:text-(--color-text-subtle) selectable-text">
             {evidence.map((item, i) => <li key={i} className="break-words"><InlineCodeText text={item} /></li>)}
           </ul>
@@ -238,7 +238,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       )}
       {(files.length > 0 || todos.length > 0) && (
         <section aria-label="What changed" className="flex flex-col gap-1.5">
-          <h3 className="label-caps text-(--color-text-muted)">What changed</h3>
+          <h3 className="text-xs text-(--color-text-muted)">What changed</h3>
           <p className="text-(--color-text-2)">
             {[files.length > 0 && `${files.length} ${files.length === 1 ? 'file' : 'files'}`, todos.length > 0 && `${done} of ${todos.length} tasks`].filter(Boolean).join(' · ')}
           </p>
@@ -331,10 +331,6 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-goal-tab>
-      <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) pl-3 pr-1.5">
-        <span className="text-xs font-medium text-(--color-text)">Result</span>
-        <span className="truncate text-meta text-(--color-text-subtle)">How the plan's goal came out</span>
-      </div>
       {sessionId && !data && isError ? (
         <DockLoadError message="Couldn't load the goal." onRetry={() => void refetch()} retrying={isFetching} />
       ) : !sessionId || (!goal && !isLoading) ? (

@@ -283,12 +283,14 @@ describe('ResultTabView once the check is done', () => {
   }
   afterEach(() => { useAgentStore.setState({ leadName: null, agentStreams: {} } as never) })
 
-  it('is titled Result, with no goal ring', () => {
+  it('has no goal ring and no subtitle row', () => {
     useAgentStore.setState({ sessionRun: runOf(true) })
     renderTab(makeGoal())
-    expect(document.querySelector('[data-goal-tab]')?.textContent).toContain('Result')
     expect(document.querySelector('[data-goal-ring]')).toBeNull()
     expect(now()?.querySelector('.oa-breathe')).toBeNull()
+    // No subtitle row; section labels are sentence case, not caps kickers.
+    expect(document.querySelector('[data-goal-tab]')?.textContent).not.toContain("How the plan's goal came out")
+    expect(document.querySelectorAll('[data-goal-tab] .label-caps')).toHaveLength(0)
     // Working says itself in the Now line: no chip above it.
     expect(screen.queryByRole('region', { name: 'Outcome' })).toBeNull()
   })

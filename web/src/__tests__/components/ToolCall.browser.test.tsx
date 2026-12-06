@@ -32,6 +32,8 @@ describe('browser tool card', () => {
     render(<ToolCall name="preview" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} done result={OPENED} />)
     expect(header('preview: localhost:5173/pricing')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open in Browser' })).toBeTruthy()
+    // It has words, so no icon (design/redesign.md → Icons).
+    expect(screen.getByRole('button', { name: 'Open in Browser' }).querySelector('svg')).toBeNull()
   })
 
   it('names page actions and offers no Open button for them', () => {

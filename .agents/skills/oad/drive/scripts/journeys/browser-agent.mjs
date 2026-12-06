@@ -1,11 +1,10 @@
 // The agent reads a page in one call per step (open and click answer with
-// the page), lays it out at phone and desktop sizes, and hands a sign-in to
-// the user, who types the password in the page; the password never reaches
-// the model or the chat.
+// the page) and lays it out at phone and desktop sizes; a password it types
+// shows as hidden in the page it reads back.
 // Feature notes: ../../features/browser-agent.md
 import { createServer } from "node:http"
 
-export default async function browserAgent({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, phone, modelRequests }) {
+export default async function browserAgent({ page, expect, step, newSessionInDemo, send, run, api, phone, modelRequests }) {
   const file = `login-${run}.html`
   const secret = `pw-${run}-s3cret`
   const html =
@@ -29,7 +28,6 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
   const url = `http://localhost:${server.address().port}/${file}`
   const host = new URL(url).host
   const frame = page.frameLocator(`iframe[title="Browser page of ${url}"]`)
-  const card = page.getByRole("radiogroup").filter({ hasText: "Can't do it" })
   const finished = (n) => expect(page.getByText("Stub (chat): the tool finished.")).toHaveCount(n, { timeout: 20_000 })
   /** What the model was last told by a tool. */
   const lastToolResult = () => {
@@ -68,33 +66,17 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
     expect(lastToolResult()).toContain(`value="ada-${run}@example.com"`)
   })
 
-  await step("the agent hands the password to the user: a card and a banner in the page", async () => {
-    await send(`drive:browser {"action": "handoff", "text": "Type your password: I must not type it.", "selector": "#password"}`)
-    await expect(card).toBeVisible()
-    await expect(page.getByRole("button", { name: "Open Browser tab" })).toBeVisible()
-    await expect(frame.getByText("The agent needs you:")).toBeVisible()
-    // The turn waits on the user.
-    await finished(2)
-  })
-
-  await step("the user types the password in the page and presses Done", async () => {
-    await frame.getByLabel("Password").fill(secret)
-    await card.getByText("Done", { exact: true }).click()
-    await page.getByRole("button", { name: "Send", exact: true }).click()
+  await step("the agent types the password: the page it reads back hides it", async () => {
+    await send(`drive:browser {"action": "fill", "selector": "#password", "value": "${secret}"}`)
     await finished(3)
-    expect(lastToolResult()).toContain("pressed Done")
-    await expect(frame.getByText("The agent needs you:")).toBeHidden()
+    expect(lastToolResult()).toContain("value=(hidden)")
+    expect(lastToolResult()).not.toContain(secret)
   })
 
   await step("the agent signs in and sees the page after the click", async () => {
     await send(`drive:browser {"action": "click", "selector": "button[type=submit]"}`)
     await finished(4)
     expect(lastToolResult()).toContain(`heading(1) "Welcome ${run}"`)
-  })
-
-  await step("the password reached neither the model nor the chat", async () => {
-    expect(JSON.stringify(modelRequests())).not.toContain(secret)
-    expect(JSON.stringify(await history(sessionId()))).not.toContain(secret)
   })
 
   await step("the agent opens the page again at desktop size", async () => {

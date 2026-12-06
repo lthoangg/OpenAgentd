@@ -1,6 +1,5 @@
 //! `browser` `close`: a session lets go of its pages, and says what became
-//! of each one. A page closes only when nobody else holds it and the user
-//! does not have it in a Browser tab.
+//! of each one. A page closes only when nobody else holds it.
 
 use super::browser::{announce, describe, holder, matching};
 use super::browser_args::Target;
@@ -20,18 +19,12 @@ pub(super) fn close(ctx: &ToolContext, ws: &str, target: Option<Target>) -> Tool
         }));
     }
     let (mut closed, mut kept) = (vec![], vec![]);
-    // A page the user has in a Browser tab is theirs: letting go of it does not close it.
-    let mut in_tab = vec![];
     for e in held {
         let name = e.agent_page().as_ref().map(target_name).unwrap_or_else(|| describe(&e));
         match e.agent_release(&me) {
             Release::Dropped => {
                 announce(&e);
-                if e.agent.shown_to_user() {
-                    in_tab.push(name);
-                } else {
-                    closed.push(name);
-                }
+                closed.push(name);
             }
             Release::Kept => kept.push(name),
             Release::NotHeld => {}
@@ -42,12 +35,6 @@ pub(super) fn close(ctx: &ToolContext, ws: &str, target: Option<Target>) -> Tool
         [] => {}
         [one] => out.push(format!("Closed {one}: it no longer runs out of sight. If the user has it open in the Browser tab, it stays there.")),
         many => out.push(format!("Closed {} pages: {}. They no longer run out of sight; one the user has open in the Browser tab stays there.", many.len(), many.join(", "))),
-    }
-    if !in_tab.is_empty() {
-        out.push(format!(
-            "Let go of {}, but the user has it open in a Browser tab, so the page stays open there, and a later browser call for it uses that page again.",
-            in_tab.join(", ")
-        ));
     }
     match kept.as_slice() {
         [] => {}
@@ -86,22 +73,6 @@ mod tests {
 
         let again = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
         assert_eq!(again, "This session has no page open at a.html.");
-        global().close(&entry.id);
-    }
-
-    /// The user's own tab shows the page: `close` cannot close it, and says so.
-    #[tokio::test]
-    async fn close_says_when_the_page_stays_open_in_the_users_tab() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
-        let c = ctx_as(dir.path(), "close-shown");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
-        let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
-        entry.agent.claim("tab", true, false).unwrap();
-
-        let out = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
-        assert_eq!(out, "Let go of a.html, but the user has it open in a Browser tab, so the page stays open there, and a later browser call for it uses that page again.");
-        assert_eq!(entry.agent_page(), None);
         global().close(&entry.id);
     }
 

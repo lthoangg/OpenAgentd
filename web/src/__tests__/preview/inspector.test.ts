@@ -408,25 +408,8 @@ describe('preview inspector — agent commands', () => {
     expect(settled.result?.text).toContain('button "Late"')
   })
 
-  it('shows a handoff on the page and the field it means until the agent acts again', async () => {
-    await run({ action: 'snapshot' })
-    const shown = await run({ action: 'handoff', text: 'Type your email.', ref: 'e1' })
-    expect(shown.result?.text).toMatch(/^Showing the user what to do at <input> "Email"\./)
-    const root = (frame.document.querySelector('openagentd-overlay') as HTMLElement).shadowRoot as ShadowRoot
-    const bar = root.querySelector('.handoff') as HTMLElement
-    expect(bar.style.display).toBe('block')
-    expect(bar.textContent).toBe('The agent needs you: Type your email. Press Done in the chat when you have finished.')
-    expect((root.querySelector('.handoff-box') as HTMLElement).style.display).toBe('block')
-    expect(frame.document.activeElement?.id).toBe('email')
-    // The overlay is not part of the page the agent reads.
-    expect((await run({ action: 'snapshot' })).result?.text).not.toContain('The agent needs you')
-    expect(bar.style.display).toBe('none')
-    expect((root.querySelector('.handoff-box') as HTMLElement).style.display).toBe('none')
-    // Answering the card takes it down too.
-    await run({ action: 'handoff', text: 'Again.' })
-    expect(bar.style.display).toBe('block')
-    expect((await run({ action: 'handoff_end' })).ok).toBe(true)
-    expect(bar.style.display).toBe('none')
+  it('has no handoff action any more', async () => {
+    expect(await run({ action: 'handoff', text: 'Type your email.' })).toMatchObject({ ok: false })
   })
 
   it('never shows what the user typed in a password, one-time code or card field', async () => {

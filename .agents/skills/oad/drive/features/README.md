@@ -34,7 +34,6 @@ view; find code paths in the source when you need them.
 | [Secrets](secrets.md) | `secrets` | The agent asks for keys on a card; a pasted value reaches only the store, a command uses it as `$NAME` with its output masked, and Settings → Secrets lists it |
 | [Agent preview without the tab](preview.md) | `preview` | After the Browser tab closes and the app reloads on another session, the first session's agent still clicks and reads its page |
 | [The agent's browser: one call per step, sizes, handoff](browser-agent.md) | `browser-agent` | open and click answer with the page, phone and desktop sizes, and a sign-in handed to the user without the password reaching the model |
-| [Site access for the agent](site-access.md) | `site-access` | The agent's first use of a public site asks on a card; Decline holds for the chat, Always allow is saved and listed in Settings → Browser; a browser's Browser tab says where sites open |
 | [Plan review](plan-review.md) | `plan-review` | A comment on a submitted plan goes to the chat box with Reply in chat and is sent as a message with a Plan comments card the model reads; a resubmitted plan is approved with Keep going |
 | [Big files and diffs](viewers.md) | `viewers`, `viewers-8mb` | A 60,000-line file opens at a cited line with only the lines near view drawn, takes a line comment, and Find reaches undrawn lines; its whole diff opens in a tab (side by side on desktop); a file and a diff of almost 8 MB open in full and Find reaches their ends |
 | [Plugins that add to the app](plugins.md) | `plugins` | The example plugin's settings page saves a value and keeps its secret hidden; its Review panel tab calls its own tool; its palette command (desktop) toasts, opens the panel and fills the composer; an edit shows after Reload with no restart |
@@ -44,6 +43,6 @@ view; find code paths in the source when you need them.
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 
 Not mapped yet: switching to Plan mode, scheduled tasks, the
-command palette, attachments, web preview (local pages and public sites in the desktop app), undo, the account and remote
+command palette, attachments, web preview, undo, the account and remote
 computers, and everything native. Add a file and a journey when you change
 one of them.

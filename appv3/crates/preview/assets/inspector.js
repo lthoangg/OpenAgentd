@@ -17,12 +17,6 @@
  * (snapshot, click, fill, press, scroll, navigate, wait, inspect) and
  * posts each result back there. A virtual cursor in the overlay glides to
  * each element the agent acts on, so the user can follow along.
- *
- * The desktop app also loads this script into its native view of a public
- * site (`window.__openagentdNative`, set before it). Nothing frames that
- * page and it cannot reach a preview listener, so messages and results wait
- * in an outbox the app collects, and commands arrive through
- * `window.__openagentdNativeBridge`.
  */
 (function () {
   'use strict';
@@ -34,27 +28,14 @@
   var w = window;
   if (w.__openagentdPreview) return;
   w.__openagentdPreview = true;
-  // The app's native view: the top document, marked by the app before this ran.
-  var native = w.__openagentdNative === true && w.parent === w;
-  if (!native && (w.parent === w || w.parent !== w.top)) return;
+  if (w.parent === w || w.parent !== w.top) return;
 
   var doc = document;
   var originalFetch = typeof w.fetch === 'function' ? w.fetch.bind(w) : null;
-  // Kept from before the page's own scripts ran, which may replace them.
-  var toJson = JSON.stringify;
-  var fromJson = JSON.parse;
-  // Native view only: what the app has not collected yet.
-  var outbox = [];
-  var MAX_OUTBOX = 400;
 
   function post(msg) {
     msg.ns = NS;
     msg.v = VERSION;
-    if (native) {
-      outbox.push(msg);
-      if (outbox.length > MAX_OUTBOX) outbox.splice(0, outbox.length - MAX_OUTBOX);
-      return;
-    }
     try {
       w.parent.postMessage(msg, '*');
     } catch (_) {
@@ -109,8 +90,7 @@
     if (!queue.length) return;
     var entries = queue.splice(0, 200);
     post({ type: 'console', entries: entries });
-    // The app passes a native view's console on to the server itself.
-    if (native || !originalFetch) return;
+    if (!originalFetch) return;
     try {
       originalFetch(CONSOLE_PATH, {
         method: 'POST',
@@ -128,14 +108,7 @@
     if (flushTimer === null) flushTimer = setTimeout(flush, 500);
   }
 
-  // The desktop shell's own bridge writes to a native view's console when
-  // it refuses the page a call to the app. That is not the site's output.
-  // (Two wordings of the refusal: a window in no capability, and a command in none.)
-  var SHELL_NOISE =
-    /^(Unhandled promise rejection: )?\S+ not allowed on window "browser\/|^(Unhandled promise rejection: )?Command \S+ not allowed by ACL$|^IPC custom protocol failed, Tauri will now use the postMessage interface/;
-
   function record(level, message) {
-    if (native && SHELL_NOISE.test(message)) return;
     queue.push({ level: level, message: truncate(message, MAX_ARG), url: pagePath(), ts: Date.now() });
     if (queue.length > 500) queue.splice(0, queue.length - 500);
     schedule();
@@ -511,10 +484,6 @@
   var pinLayer = null;
   var cursor = null;
   var cursorLabel = null;
-  var handoffBar = null;
-  var handoffBox = null;
-  var handoffEl = null;
-  var handoffTimer = null;
 
   function ensureOverlay() {
     if (overlayHost && overlayHost.isConnected) return;
@@ -535,12 +504,7 @@
       '.cursor-label{position:absolute;left:15px;top:19px;font:600 11px/1.4 system-ui,sans-serif;color:#FFFDF7;background:#174A73;padding:1px 7px;border-radius:9px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
       '.ripple{position:fixed;width:28px;height:28px;margin:-14px 0 0 -14px;box-sizing:border-box;border:2px solid #5AA8E2;border-radius:50%;animation:oad-ripple .4s ease-out forwards}' +
       '@keyframes oad-ripple{from{transform:scale(.3);opacity:.9}to{transform:scale(1.5);opacity:0}}' +
-      // A handoff: what the agent asks the user to do, and the field it means.
-      '.handoff{position:fixed;left:0;right:0;top:0;display:none;font:500 13px/1.4 system-ui,sans-serif;color:#15110D;background:#F5EBD8;padding:8px 12px;box-shadow:0 1px 4px rgba(0,0,0,.25)}' +
-      '.handoff b{font-weight:650}' +
-      '.handoff-box{position:fixed;display:none;border:2px solid #E0A458;border-radius:4px;box-shadow:0 0 0 6px rgba(224,164,88,.25);box-sizing:border-box;animation:oad-pulse 1.6s ease-in-out infinite}' +
-      '@keyframes oad-pulse{50%{box-shadow:0 0 0 10px rgba(224,164,88,.08)}}' +
-      '@media (prefers-reduced-motion: reduce){.cursor{transition:none!important}.ripple{display:none}.handoff-box{animation:none}}';
+      '@media (prefers-reduced-motion: reduce){.cursor{transition:none!important}.ripple{display:none}}';
     box = doc.createElement('div');
     box.className = 'box';
     label = doc.createElement('div');
@@ -553,10 +517,6 @@
     cursorLabel = doc.createElement('div');
     cursorLabel.className = 'cursor-label';
     cursor.appendChild(cursorLabel);
-    handoffBar = doc.createElement('div');
-    handoffBar.className = 'handoff';
-    handoffBox = doc.createElement('div');
-    handoffBox.className = 'handoff-box';
     // A new overlay starts without a cursor on screen.
     cursorShown = false;
     root.appendChild(style);
@@ -564,8 +524,6 @@
     root.appendChild(label);
     root.appendChild(pinLayer);
     root.appendChild(cursor);
-    root.appendChild(handoffBox);
-    root.appendChild(handoffBar);
     (doc.documentElement || doc.body).appendChild(overlayHost);
   }
 
@@ -591,54 +549,6 @@
   function hideBox() {
     if (box) box.style.display = 'none';
     if (label) label.style.display = 'none';
-  }
-
-  // ── Handoff: the agent asks the user to do a step ─────────────────────
-
-  function placeHandoffBox() {
-    if (!handoffBox) return;
-    if (!handoffEl || !handoffEl.isConnected) {
-      handoffBox.style.display = 'none';
-      return;
-    }
-    var r = handoffEl.getBoundingClientRect();
-    handoffBox.style.display = 'block';
-    handoffBox.style.left = r.left - 3 + 'px';
-    handoffBox.style.top = r.top - 3 + 'px';
-    handoffBox.style.width = r.width + 6 + 'px';
-    handoffBox.style.height = r.height + 6 + 'px';
-  }
-
-  function startHandoff(text, el) {
-    ensureOverlay();
-    handoffBar.textContent = '';
-    var lead = doc.createElement('b');
-    lead.textContent = 'The agent needs you: ';
-    handoffBar.appendChild(lead);
-    handoffBar.appendChild(doc.createTextNode(text + ' Press Done in the chat when you have finished.'));
-    handoffBar.style.display = 'block';
-    handoffEl = el;
-    if (el) reveal(el);
-    placeHandoffBox();
-    if (handoffTimer === null) handoffTimer = setInterval(placeHandoffBox, 200);
-    if (el && el.focus) {
-      try {
-        el.focus();
-      } catch (_) {
-        /* ignore */
-      }
-    }
-    return 'Showing the user what to do' + (el ? ' at ' + named(el) : '') + '.';
-  }
-
-  function endHandoff() {
-    handoffEl = null;
-    if (handoffTimer !== null) {
-      clearInterval(handoffTimer);
-      handoffTimer = null;
-    }
-    if (handoffBar) handoffBar.style.display = 'none';
-    if (handoffBox) handoffBox.style.display = 'none';
   }
 
   /** Resolves once the page has loaded and stopped changing for a moment, or after `limitMs`. */
@@ -816,7 +726,6 @@
     var escape = keymap.escape && event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
     if (!escape && !keymapHit(event)) return;
     event.preventDefault();
-    if (native) return;
     try {
       w.parent.postMessage({ ns: KEYS_NS, v: 1, type: 'key', key: event.key, code: event.code, metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey, altKey: event.altKey }, '*');
     } catch (_) {
@@ -824,7 +733,7 @@
     }
   }
 
-  // Cmd+W (macOS) / Ctrl+W: without forwarding, the desktop app's native
+  // Cmd+W (macOS) / Ctrl+W: without forwarding, the desktop app's
   // Close Window would close the app.
   function isCloseTab(event) {
     var primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
@@ -1059,7 +968,7 @@
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
       var type = (el.getAttribute('type') || '').toLowerCase();
-      // Secrets the user types (a handoff): passwords, one-time codes, card details.
+      // Secrets the user types: passwords, one-time codes, card details.
       var secret = type === 'password' || /(^|\s)(one-time-code|cc-[a-z-]+)(\s|$)/i.test(el.getAttribute('autocomplete') || '');
       if (type === 'checkbox' || type === 'radio') parts.push(el.checked ? 'checked' : 'unchecked');
       else if (!secret && el.value) parts.push('value=' + JSON.stringify(truncate(el.value, 100)));
@@ -1397,8 +1306,6 @@
   function execute(cmd) {
     var action = cmd.action;
     post({ type: 'agent', action: action });
-    // The agent is back at the page: a handoff it asked for is over.
-    if (action !== 'handoff') endHandoff();
     switch (action) {
       case 'snapshot': {
         // The page is on its way elsewhere (it navigated): ask again.
@@ -1406,7 +1313,7 @@
           throw new Error('The page is at ' + w.location.pathname + ', not ' + cmd.path + ' yet.');
         }
         // The app is still laying the page out at the size the agent asked
-        // for. A page drawn scaled (a site's view) may be a pixel off.
+        // for. A page drawn scaled may be a pixel off.
         if (typeof cmd.width === 'number' && Math.abs(w.innerWidth - cmd.width) > 1) {
           throw new Error('The page is ' + w.innerWidth + 'px wide, not ' + cmd.width + 'px yet.');
         }
@@ -1419,14 +1326,6 @@
         }
         return { text: snapshot(root), doc: DOC_ID, at: pagePath() };
       }
-      case 'handoff': {
-        if (typeof cmd.text !== 'string' || !cmd.text) throw new Error('handoff needs text.');
-        var field = cmd.ref || cmd.selector ? targetOf(cmd) : null;
-        return { text: startHandoff(cmd.text, field) };
-      }
-      case 'handoff_end':
-        // The user answered the card: the banner above already went.
-        return { text: 'Done.' };
       case 'click':
         return onElement(targetOf(cmd), 'Clicking', actClick);
       case 'fill':
@@ -1470,10 +1369,6 @@
   }
 
   function sendReply(reply) {
-    if (native) {
-      post({ type: 'agent-reply', reply: reply });
-      return;
-    }
     if (!originalFetch) return;
     var body = JSON.stringify(reply);
     try {
@@ -1528,8 +1423,7 @@
   w.addEventListener('pagehide', flushReply);
 
   function pollAgent() {
-    // A native view gets its commands from the app (the bridge below).
-    if (native || !originalFetch) return;
+    if (!originalFetch) return;
     var started = Date.now();
     originalFetch(AGENT_PATH, { cache: 'no-store' })
       .then(function (res) {
@@ -1587,49 +1481,12 @@
     }
   }
 
-  if (native) {
-    // Each takes and returns text, so the app passes JSON it built itself.
-    Object.defineProperty(w, '__openagentdNativeBridge', {
-      value: {
-        /** Everything posted since the last call, as a JSON array ('' when none). */
-        drain: function () {
-          if (!outbox.length) return '';
-          var out = outbox;
-          outbox = [];
-          try {
-            return toJson(out);
-          } catch (_) {
-            return '';
-          }
-        },
-        /** Run the agent's command `{ id, command }`; its result arrives in the outbox. */
-        run: function (json) {
-          try {
-            runCommand(fromJson(json));
-            return true;
-          } catch (_) {
-            return false;
-          }
-        },
-        /** A dock command, as `handleDock` takes it. */
-        dock: function (json) {
-          try {
-            handleDock(fromJson(json));
-            return true;
-          } catch (_) {
-            return false;
-          }
-        },
-      },
-    });
-  } else {
     w.addEventListener('message', function (event) {
       if (event.source !== w.parent) return;
       var data = event.data;
       if (!data || data.ns !== NS || data.v !== VERSION) return;
       handleDock(data);
     });
-  }
 
   // Test hook: Happy DOM tests drive the runtime through these.
   w.__openagentdPreviewInternals = {

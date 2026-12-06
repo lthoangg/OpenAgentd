@@ -77,33 +77,10 @@ struct State {
     taken: HashSet<String>,
     pollers: usize,
     last_poll: Option<Instant>,
-    /// The one app page that takes this preview's commands, when the pages
-    /// that poll say who they are (a site's page; see [`AgentChannel::claim`]).
-    driver: Option<Driver>,
     /// The document the last snapshot came from (the page script's id for
     /// it) and its address: the refs the agent holds are that document's.
     snapshot: Option<(String, String)>,
 }
-
-/// The page that drives a preview: the only one its commands go to.
-struct Driver {
-    id: String,
-    /// The user sees it (a Browser tab), rather than a copy kept out of sight.
-    shown: bool,
-    /// Its polls under way, and when it last claimed or polled.
-    polls: usize,
-    seen: Instant,
-}
-
-impl Driver {
-    fn live(&self) -> bool {
-        self.polls > 0 || self.seen.elapsed() < STALE_AFTER
-    }
-}
-
-/// Another page drives the preview: this one gets no commands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Taken;
 
 #[derive(Default)]
 pub struct AgentChannel {
@@ -120,19 +97,6 @@ impl Drop for PollGuard<'_> {
         let mut s = self.0.lock();
         s.pollers = s.pollers.saturating_sub(1);
         s.last_poll = Some(Instant::now());
-    }
-}
-
-/// A driver's poll under way; see [`PollGuard`].
-struct DriverPoll<'a>(&'a AgentChannel, &'a str);
-
-impl Drop for DriverPoll<'_> {
-    fn drop(&mut self) {
-        let mut s = self.0.lock();
-        if let Some(d) = s.driver.as_mut().filter(|d| d.id == self.1) {
-            d.polls = d.polls.saturating_sub(1);
-            d.seen = Instant::now();
-        }
     }
 }
 
@@ -214,94 +178,6 @@ impl AgentChannel {
             }
         }
         None
-    }
-
-    /// `id` asks to drive the preview. Several app windows can each load a
-    /// copy of one page; were all of them to poll, a snapshot would come
-    /// from one copy and the click after it would land on another. So one
-    /// page drives: the first to ask, until it lets go or stops polling for
-    /// [`STALE_AFTER`]. A page the user sees (`shown`) takes over from a
-    /// copy kept out of sight, and `take` (the user just brought this page
-    /// up) takes over from another shown page.
-    pub fn claim(&self, id: &str, shown: bool, take: bool) -> Result<(), Taken> {
-        {
-            let mut s = self.lock();
-            if let Some(d) = s.driver.as_mut() {
-                if d.id == id {
-                    d.shown = shown;
-                    d.seen = Instant::now();
-                    return Ok(());
-                }
-                if d.live() && !(shown && (take || !d.shown)) {
-                    return Err(Taken);
-                }
-            }
-            s.driver = Some(Driver { id: id.to_string(), shown, polls: 0, seen: Instant::now() });
-        }
-        // A page that drove until now stops waiting for commands.
-        self.notify.notify_waiters();
-        Ok(())
-    }
-
-    /// `id` no longer drives the preview (its page closed).
-    pub fn release(&self, id: &str) {
-        let mut s = self.lock();
-        if s.driver.as_ref().is_some_and(|d| d.id == id) {
-            s.driver = None;
-        }
-    }
-
-    /// Does `id` drive the preview? Also true while nobody does.
-    pub fn drives(&self, id: &str) -> bool {
-        self.lock().driver.as_ref().is_none_or(|d| d.id == id || !d.live())
-    }
-
-    /// Is the page that takes the commands one the user sees (a Browser
-    /// tab), rather than a copy kept out of sight for the agent?
-    pub fn shown_to_user(&self) -> bool {
-        self.lock().driver.as_ref().is_some_and(|d| d.shown && d.live())
-    }
-
-    /// [`Self::next`] for the page `id`: [`Taken`] when it does not drive
-    /// the preview, at once or as soon as another page takes over.
-    pub async fn next_for(&self, id: &str, wait: Duration, mut stop: watch::Receiver<bool>) -> Result<Option<AgentCommand>, Taken> {
-        let drives = |s: &State| s.driver.as_ref().is_some_and(|d| d.id == id);
-        {
-            let mut s = self.lock();
-            if !drives(&s) {
-                return Err(Taken);
-            }
-            if let Some(d) = s.driver.as_mut() {
-                d.polls += 1;
-                d.seen = Instant::now();
-            }
-            s.pollers += 1;
-            s.last_poll = Some(Instant::now());
-        }
-        self.polled.notify_waiters();
-        let _guard = PollGuard(self);
-        let _driver = DriverPoll(self, id);
-        let deadline = tokio::time::Instant::now() + wait;
-        loop {
-            let notified = self.notify.notified();
-            tokio::pin!(notified);
-            notified.as_mut().enable();
-            {
-                // One step: a page that just lost the preview takes nothing.
-                let mut s = self.lock();
-                if !drives(&s) {
-                    return Err(Taken);
-                }
-                if let Some(cmd) = Self::take_from(&mut s) {
-                    return Ok(Some(cmd));
-                }
-            }
-            tokio::select! {
-                _ = &mut notified => {}
-                _ = tokio::time::sleep_until(deadline) => return Ok(None),
-                _ = stop.wait_for(|v| *v) => return Ok(None),
-            }
-        }
     }
 
     /// The page's long poll: the next command, or `None` after `wait` or
@@ -425,74 +301,6 @@ mod tests {
         assert_eq!(seen[0], json!({"action": "click", "ref": "e1"}), "no snapshot yet");
         assert_eq!(seen[2], json!({"action": "click", "ref": "e16", "doc": "d1", "from": "/apps"}));
         assert_eq!(seen[3], json!({"action": "click", "selector": "button"}), "a selector is looked up afresh");
-    }
-
-    /// Two app windows load one page. Only the driver gets the agent's
-    /// commands: a snapshot and the click after it reach the same page.
-    #[tokio::test]
-    async fn commands_go_to_the_one_page_that_drives() {
-        let ch = Arc::new(AgentChannel::default());
-        assert_eq!(ch.claim("hidden", false, false), Ok(()));
-        assert_eq!(ch.claim("other", false, false), Err(Taken), "a second copy out of sight");
-        assert_eq!(ch.next_for("other", Duration::from_secs(5), never_stop()).await, Err(Taken));
-        assert!(ch.drives("hidden") && !ch.drives("other"));
-        let page = {
-            let ch = ch.clone();
-            tokio::spawn(async move {
-                for _ in 0..2 {
-                    let cmd = ch.next_for("hidden", Duration::from_secs(5), never_stop()).await.unwrap().unwrap();
-                    ch.resolve(AgentReply { id: cmd.id, ok: true, result: json!("hidden"), error: None });
-                }
-            })
-        };
-        while !ch.connected() {
-            tokio::task::yield_now().await;
-        }
-        for _ in 0..2 {
-            assert_eq!(ch.run(json!({"action": "snapshot"}), Duration::from_secs(5)).await, Ok(json!("hidden")));
-        }
-        page.await.unwrap();
-        // The same page asks again: still its preview.
-        assert_eq!(ch.claim("hidden", false, false), Ok(()));
-    }
-
-    /// The page the user sees takes over from a copy out of sight, whose
-    /// poll ends at once; between two shown pages, only one just brought up.
-    #[tokio::test]
-    async fn a_shown_page_takes_over_from_a_hidden_one() {
-        let ch = Arc::new(AgentChannel::default());
-        ch.claim("hidden", false, false).unwrap();
-        let waiting = {
-            let ch = ch.clone();
-            tokio::spawn(async move { ch.next_for("hidden", Duration::from_secs(60), never_stop()).await })
-        };
-        while !ch.connected() {
-            tokio::task::yield_now().await;
-        }
-        assert_eq!(ch.claim("tab", true, false), Ok(()));
-        assert_eq!(waiting.await.unwrap(), Err(Taken));
-        assert_eq!(ch.claim("hidden", false, false), Err(Taken));
-        assert_eq!(ch.claim("tab-2", true, false), Err(Taken), "the first tab keeps it");
-        assert_eq!(ch.claim("tab-2", true, true), Ok(()), "unless the user brought this one up");
-        assert_eq!(ch.claim("hidden", false, true), Err(Taken), "a hidden copy never takes over");
-        assert!(ch.drives("tab-2") && !ch.drives("tab"));
-    }
-
-    /// A driver that closes, or stops polling, frees the preview.
-    #[tokio::test]
-    async fn a_driver_that_goes_away_frees_the_preview() {
-        let ch = AgentChannel::default();
-        ch.claim("tab", true, false).unwrap();
-        ch.release("other");
-        assert_eq!(ch.claim("hidden", false, false), Err(Taken));
-        ch.release("tab");
-        assert_eq!(ch.claim("hidden", false, false), Ok(()));
-        assert_eq!(ch.next_for("hidden", Duration::from_millis(10), never_stop()).await, Ok(None));
-        assert_eq!(ch.claim("late", false, false), Err(Taken), "it polled a moment ago");
-        // (The clock here is the system's, so the wait is written in.)
-        ch.lock().driver.as_mut().unwrap().seen = Instant::now() - STALE_AFTER - Duration::from_secs(1);
-        assert_eq!(ch.claim("late", false, false), Ok(()));
-        assert!(ch.drives("late"));
     }
 
     #[tokio::test]

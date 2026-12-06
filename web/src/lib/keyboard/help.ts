@@ -1,7 +1,10 @@
 /**
  * What the Keyboard Shortcuts sheet lists: the app table plus the keys that
- * only work in one area (composer, terminal, Preview, dialogs and viewers).
- * Labels come from the same chords the handlers match, per platform.
+ * only work in one area, grouped as the Stage lays the app out (gallery page
+ * 7): App, Chat, Canvas, Moving around, Terminal, then dialogs and viewers
+ * and the desktop app's own keys. Labels come from the same chords the
+ * handlers match, per platform. Every APP_SHORTCUTS entry is named by one
+ * row (``shortcuts``).
  */
 import type { OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, type AppShortcutName } from '@/lib/app-shortcuts'
@@ -14,6 +17,8 @@ import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from './hi
 export interface ShortcutHelpEntry {
   label: string
   keys: string[]
+  /** The APP_SHORTCUTS entries this row names. */
+  shortcuts?: AppShortcutName[]
 }
 
 export interface ShortcutHelpGroup {
@@ -27,11 +32,13 @@ export interface ShortcutHelpOptions {
 }
 
 export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions = {}): ShortcutHelpGroup[] {
-  const app = (name: AppShortcutName, label: string): ShortcutHelpEntry => ({ label, keys: [formatChord(chordOf(APP_SHORTCUTS[name]), os)] })
+  const app = (name: AppShortcutName, label: string): ShortcutHelpEntry => ({ label, keys: [formatChord(chordOf(APP_SHORTCUTS[name]), os)], shortcuts: [name] })
   const keys = (label: string, ...chords: KeyChord[]): ShortcutHelpEntry => ({ label, keys: chords.map((chord) => formatChord(chord, os)) })
   // iPadOS with a keyboard follows macOS: ⌘ is its primary modifier too.
   const mac = isPrimaryModifierOS(os)
-  const appOnly = (label: string) => (desktopApp ? label : `${label} (desktop app)`)
+  // A desktop browser keeps ⌃Tab and ⌘1–9 for its own tabs; an iPad or a
+  // phone with a keyboard hands them to the app.
+  const appOnly = (label: string) => (desktopApp || os === 'ios' || os === 'android' ? label : `${label} (desktop app)`)
   const altHistory = usesAltArrowHistory(os)
   const stepKeys = dockTabStepKeys(os)
   const promptKeys = promptStepKeys(os)
@@ -40,59 +47,51 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
     {
       title: 'App',
       entries: [
-        app('newSession', 'New session'),
-        app('openWorkspace', 'Open workspace'),
         app('commandPalette', 'Command palette'),
+        app('newSession', 'New session'),
         app('quickOpen', 'Find file'),
         app('switchWorkspace', 'Switch workspace/session'),
         app('workspaceSessions', 'Sessions in this workspace'),
+        app('searchSessions', 'Search sessions'),
+        app('sidebar', 'Toggle sidebar'),
+        app('openWorkspace', 'Open workspace'),
         app('settings', 'Settings'),
         app('shortcutsHelp', 'Keyboard shortcuts'),
-        app('sidebar', 'Toggle sidebar'),
-        app('searchSessions', 'Search sessions'),
-        app('nextNeedsYou', 'Next session that needs you'),
-        app('sessionSettings', 'Model and thinking'),
-        altHistory ? keys('Back', chordOf(APP_SHORTCUTS.historyBack), HISTORY_ALT_BACK) : app('historyBack', 'Back'),
-        altHistory ? keys('Forward', chordOf(APP_SHORTCUTS.historyForward), HISTORY_ALT_FORWARD) : app('historyForward', 'Forward'),
-      ],
-    },
-    {
-      title: 'Moving around',
-      entries: [
-        keys('Next and previous control', { key: 'Tab' }, { key: 'Tab', shift: true }),
-        keys('Next and previous area', NEXT_REGION_CHORD, PREV_REGION_CHORD),
-        keys('Previous and next sidebar row', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
-        keys('First and last sidebar row', { key: 'Home' }, { key: 'End' }),
-        keys('Collapse and expand a sidebar workspace', { key: 'ArrowLeft' }, { key: 'ArrowRight' }),
-        keys('Rename the focused item', { key: 'F2' }),
-        keys('Menu for the focused item', { key: 'F10', shift: true }),
+        { ...(altHistory ? keys('Back', chordOf(APP_SHORTCUTS.historyBack), HISTORY_ALT_BACK) : app('historyBack', 'Back')), shortcuts: ['historyBack'] },
+        { ...(altHistory ? keys('Forward', chordOf(APP_SHORTCUTS.historyForward), HISTORY_ALT_FORWARD) : app('historyForward', 'Forward')), shortcuts: ['historyForward'] },
       ],
     },
     {
       title: 'Chat',
       entries: [
-        app('focusChat', 'Focus the message input'),
         keys('Send', { key: 'Enter' }),
         keys('New line', { key: 'Enter', shift: true }),
+        // When the composer is a question or a plan (composer/NeedFrame).
+        keys('Approve or answer', { key: 'Enter', mod: true }),
+        keys('Approve and keep going', { key: 'Enter', mod: true, shift: true }),
         // Named as in the Send menu while a turn runs.
         keys('Stop and send', { key: 'Enter', mod: true }),
         keys('Queue until done', { key: 'Enter', alt: true }),
         keys('Stop the run (press twice)', { key: 'Escape' }),
         keys('Build or Plan (in the message box)', { key: 'Tab', shift: true }),
+        app('sessionSettings', 'Model and thinking'),
+        app('focusChat', 'Focus the message input'),
         keys('Earlier and later sent messages', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
-        app('findInSession', 'Find in session (from the chat)'),
         keys('Previous prompt', promptKeys.previous),
         keys('Next prompt', promptKeys.next),
+        app('findInSession', 'Find in session (from the chat)'),
       ],
     },
     {
-      title: 'Review panel',
+      title: 'Canvas',
       entries: [
         app('workspaceFiles', 'Show or hide the Review panel'),
-        app('openGit', 'Open Git'),
         app('maximizeDock', 'Maximize the Review panel'),
-        app('closeTab', 'Close tab'),
-        keys(appOnly('Tab 1 to 8, and the last'), chordOf(APP_SHORTCUTS.dockTab1), chordOf(APP_SHORTCUTS.dockTab9)),
+        app('openGit', 'Open Git'),
+        {
+          ...keys(appOnly('Tab 1 to 8, and the last'), chordOf(APP_SHORTCUTS.dockTab1), chordOf(APP_SHORTCUTS.dockTab9)),
+          shortcuts: ['dockTab1', 'dockTab2', 'dockTab3', 'dockTab4', 'dockTab5', 'dockTab6', 'dockTab7', 'dockTab8', 'dockTab9'],
+        },
         keys(
           appOnly('Next and previous tab'),
           NEXT_DOCK_TAB_CHORD,
@@ -101,6 +100,23 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
           stepKeys.prev,
         ),
         keys('Move the focused tab', { key: 'ArrowLeft', alt: true, shift: true }, { key: 'ArrowRight', alt: true, shift: true }),
+        app('closeTab', 'Close tab'),
+        // The Browser tab's comment mode.
+        keys('Comment on an element (toggle)', { key: 'C', code: 'KeyC', alt: true }),
+        keys('Stop commenting', { key: 'Escape' }),
+      ],
+    },
+    {
+      title: 'Moving around',
+      entries: [
+        app('nextNeedsYou', 'Next session that needs you'),
+        keys('Next and previous area', NEXT_REGION_CHORD, PREV_REGION_CHORD),
+        keys('Next and previous control', { key: 'Tab' }, { key: 'Tab', shift: true }),
+        keys('Previous and next sidebar row', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
+        keys('First and last sidebar row', { key: 'Home' }, { key: 'End' }),
+        keys('Collapse and expand a sidebar workspace', { key: 'ArrowLeft' }, { key: 'ArrowRight' }),
+        keys('Rename the focused item', { key: 'F2' }),
+        keys('Menu for the focused item', { key: 'F10', shift: true }),
       ],
     },
     {
@@ -113,13 +129,6 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         ...(mac ? [] : [keys('Copy and paste', { key: 'C', mod: true, shift: true }, { key: 'V', mod: true, shift: true })]),
         // A focused shell keeps Ctrl+W off macOS; the key works from the tab.
         keys(mac ? 'Close the terminal (asks while its shell runs)' : 'Close the terminal from its tab (asks while its shell runs)', { key: 'W', mod: true }),
-      ],
-    },
-    {
-      title: 'Browser',
-      entries: [
-        keys('Comment on an element (toggle)', { key: 'C', code: 'KeyC', alt: true }),
-        keys('Stop commenting', { key: 'Escape' }),
       ],
     },
     {

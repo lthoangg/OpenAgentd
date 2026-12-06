@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
+import { APP_SHORTCUTS, type AppShortcutName } from '@/lib/app-shortcuts'
 import { formatChord } from '@/lib/keyboard/chord'
 import { shortcutHelp } from '@/lib/keyboard/help'
 
-const find = (os: 'macos' | 'windows', label: string, desktopApp = false) =>
+const find = (os: 'macos' | 'windows' | 'ios', label: string, desktopApp = false) =>
   shortcutHelp(os, { desktopApp }).flatMap((group) => group.entries).find((entry) => entry.label === label)
 
 describe('formatChord', () => {
@@ -23,9 +24,10 @@ describe('formatChord', () => {
 describe('shortcutHelp', () => {
   it('groups the app table and the keys that live in one area', () => {
     const groups = shortcutHelp('macos').map((group) => group.title)
-    expect(groups).toEqual(['App', 'Moving around', 'Chat', 'Review panel', 'Terminal', 'Browser', 'Dialogs and viewers'])
+    // Redesign 6.2 (gallery page 7): App, Chat, Canvas, Moving around, Terminal.
+    expect(groups).toEqual(['App', 'Chat', 'Canvas', 'Moving around', 'Terminal', 'Dialogs and viewers'])
     expect(shortcutHelp('macos', { desktopApp: true }).map((group) => group.title))
-      .toEqual(['App', 'Moving around', 'Chat', 'Review panel', 'Terminal', 'Browser', 'Dialogs and viewers', 'Desktop app', 'From any app (when Global Shortcuts is on)'])
+      .toEqual(['App', 'Chat', 'Canvas', 'Moving around', 'Terminal', 'Dialogs and viewers', 'Desktop app', 'From any app (when Global Shortcuts is on)'])
     expect(find('macos', 'Close tab')?.keys).toEqual(['⌘W'])
     expect(find('macos', 'Open workspace')?.keys).toEqual(['⌘O'])
     // The file finder is "Find file", not "Quick Open"
@@ -54,6 +56,26 @@ describe('shortcutHelp', () => {
   it('lists every app shortcut once', () => {
     const labels = shortcutHelp('linux').flatMap((group) => group.entries.map((entry) => entry.label))
     expect(new Set(labels).size).toBe(labels.length)
+    // Every APP_SHORTCUTS entry is named by exactly one row (tabs 1 to 9 by the range row).
+    const named = shortcutHelp('macos').flatMap((group) => group.entries.flatMap((entry) => entry.shortcuts ?? []))
+    for (const name of Object.keys(APP_SHORTCUTS) as AppShortcutName[]) {
+      expect([name, named.filter((n) => n === name).length]).toEqual([name, 1])
+    }
+  })
+
+  it('puts ⌘J under Moving around, and the composer yes keys under Chat', () => {
+    const group = (label: string) => shortcutHelp('macos').find((g) => g.entries.some((e) => e.label === label))?.title
+    expect(group('Next session that needs you')).toBe('Moving around')
+    expect(find('macos', 'Approve or answer')?.keys).toEqual(['⌘↵'])
+    expect(find('macos', 'Approve and keep going')?.keys).toEqual(['⌘⇧↵'])
+    expect(group('Approve or answer')).toBe('Chat')
+    expect(group('Comment on an element (toggle)')).toBe('Canvas')
+  })
+
+  it('marks no key "(desktop app)" on an iPad or a phone with a keyboard: the keys work there', () => {
+    const labels = shortcutHelp('ios').flatMap((group) => group.entries.map((entry) => entry.label))
+    expect(labels.filter((label) => label.includes('(desktop app)'))).toEqual([])
+    expect(find('ios', 'Tab 1 to 8, and the last')?.keys).toEqual(['⌘1', '⌘9'])
   })
 
   it('lists Search sessions on ⌘⇧F', () => {

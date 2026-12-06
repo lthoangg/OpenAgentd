@@ -31,7 +31,7 @@ function renderPage(props: Partial<Parameters<typeof ExtensionsSettingsPage>[0]>
   client.setQueryData(queryKeys.mcp.list(), {
     servers: [
       server({ name: 'github', gallery: { id: 'github', name: 'GitHub', icon: null } }),
-      server({ name: 'linear', state: 'error', error: 'token expired', tool_names: [] }),
+      server({ name: 'linear', state: 'error', error: 'OAuthTokenError: Token exchange failed (400): {"error":"invalid_grant"}', tool_names: [] }),
     ],
   })
   client.setQueryData(queryKeys.skillFiles.list(), {
@@ -65,7 +65,7 @@ describe('ExtensionsSettingsPage', () => {
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent)
     expect(rows).toEqual([
       expect.stringContaining('GitHubConnector · 2 tools · connected'),
-      expect.stringContaining("linearConnector · couldn't start: token expired"),
+      expect.stringContaining('linearConnector · sign-in failed. Fix asks the agent to sort it out.'),
       expect.stringContaining('reviewSkill · From ~/.agents'),
       expect.stringContaining('mediaPlugin · Images and video · 1 tool'),
     ])
@@ -96,6 +96,14 @@ describe('ExtensionsSettingsPage', () => {
     expect(onOpen).toHaveBeenCalledWith('skills-edit', 'review')
     fireEvent.click(screen.getByRole('button', { name: /^media/ }))
     expect(onOpen).toHaveBeenCalledWith('plugins', undefined)
+  })
+
+  it('says what failed in one plain line, with the raw error behind Details', () => {
+    renderPage()
+    const row = screen.getByRole('button', { name: /^linear/ }).closest('li') as HTMLElement
+    expect(within(row).queryByText(/invalid_grant/)).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Details of the error from linear' }))
+    expect(within(row).getByText(/invalid_grant/)).toBeInTheDocument()
   })
 
   it('has Fix only on a failed one, which starts a chat with the error and closes Settings', () => {

@@ -15,6 +15,7 @@ import { SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
 import { ICON_SIZE } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
+import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { SectionCard } from '@/components/ui/section-card'
@@ -52,6 +53,17 @@ interface ExtensionRow {
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
+/**
+ * A failed one in one plain line: what failed and what Fix does. The raw
+ * error (often a service's JSON) waits behind Details, and goes to the
+ * agent with Fix.
+ */
+function failedDetail(kind: string, error: string | null | undefined): { detail: string; failure: string } {
+  const raw = error?.trim() || "it couldn't start"
+  const what = /oauth|token|sign.?in|unauthori[sz]ed|401|403/i.test(raw) ? 'sign-in failed' : "couldn't start"
+  return { detail: `${kind} · ${what}. Fix asks the agent to sort it out.`, failure: raw }
+}
+
 function connectorDetail(srv: ServerStatus): { detail: string; failure?: string } {
   if (!srv.enabled) return { detail: 'Connector · off' }
   switch (srv.state) {
@@ -59,16 +71,13 @@ function connectorDetail(srv: ServerStatus): { detail: string; failure?: string 
     case 'starting': return { detail: 'Connector · starting' }
     case 'auth_required': return { detail: 'Connector · needs sign-in' }
     case 'needs_approval': return { detail: 'Connector · waiting for your approval' }
-    case 'error': return { detail: `Connector · couldn't start: ${srv.error ?? 'no reason given'}`, failure: srv.error ?? "it couldn't start" }
+    case 'error': return failedDetail('Connector', srv.error)
     default: return { detail: 'Connector · stopped' }
   }
 }
 
 function pluginDetail(bundle: PluginBundle): { detail: string; failure?: string } {
-  if (bundle.state === 'failed') {
-    const why = bundle.errors.join('; ') || "it couldn't start"
-    return { detail: `Plugin · couldn't start: ${why}`, failure: why }
-  }
+  if (bundle.state === 'failed') return failedDetail('Plugin', bundle.errors.join('; '))
   const parts = ['Plugin', bundle.description, bundle.enabled ? plural(bundle.tools.length, 'tool') : 'off'].filter(Boolean)
   return { detail: parts.join(' · ') }
 }
@@ -92,6 +101,29 @@ function useFixInChat() {
     useUIStore.getState().requestComposerPrefill(workspace, text)
     startNewSession({ navigate, workspace })
   }
+}
+
+/** The raw error of a failed one, folded under its row. */
+function FailureDetails({ title, error }: { title: string; error: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="px-4 pb-3 -mt-1">
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto px-0!"
+        aria-expanded={open}
+        aria-label={`Details of the error from ${title}`}
+        onClick={() => setOpen((was) => !was)}
+      >
+        {open ? 'Hide details' : 'Details'}
+      </Button>
+      <Collapsible open={open}>
+        <p className="mt-1 font-mono text-xs break-words text-(--color-text-2) select-text">{error}</p>
+      </Collapsible>
+    </div>
+  )
 }
 
 export function ExtensionsSettingsPage({
@@ -206,7 +238,8 @@ export function ExtensionsSettingsPage({
         <SectionCard key={filter} className="oa-fade-in-fast">
           <ul className="divide-y divide-(--color-border-subtle)">
             {shown.map((row) => (
-              <li key={row.key} className="flex items-center gap-2 pr-3">
+              <li key={row.key}>
+              <div className="flex items-center gap-2 pr-3">
                 <button
                   type="button"
                   onClick={row.open}
@@ -235,6 +268,8 @@ export function ExtensionsSettingsPage({
                     onCheckedChange={row.toggle.set}
                   />
                 )}
+              </div>
+              {row.failure && <FailureDetails title={row.title} error={row.failure} />}
               </li>
             ))}
           </ul>

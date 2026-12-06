@@ -14,7 +14,7 @@
  * of before (and from the two-group panel before them) comes back as one
  * strip, its panes' tabs in their order on screen.
  */
-import { type DockTab, isViewTab, REVIEW_TAB, terminalTabId } from './dock-tabs'
+import { BROWSER_TAB_ID, type DockTab, isViewTab, REVIEW_TAB, terminalTabId } from './dock-tabs'
 
 export interface DockStrip {
   /** Every open tab, in strip order within its kind (``stripTabs`` reads views first). */
@@ -201,7 +201,11 @@ function layoutPanes(node: unknown): string[] {
   return Array.isArray(value.children) ? value.children.flatMap(layoutPanes) : []
 }
 
-/** The strip from tab ids in order, keeping only tabs that exist, each once. */
+/**
+ * The strip from tab ids in order, keeping only tabs that exist, each once.
+ * A save from when every page had a Browser tab of its own keeps one: the
+ * page on show, else the last.
+ */
 function stripFrom(tabs: readonly DockTab[], order: readonly string[], active: unknown, preview: unknown): DockStrip {
   const byId = new Map(tabs.map((tab) => [tab.id, tab]))
   const seen = new Set<string>()
@@ -212,11 +216,17 @@ function stripFrom(tabs: readonly DockTab[], order: readonly string[], active: u
     seen.add(id)
     picked.push(tab)
   }
+  const pages = picked.filter((tab) => tab.type === 'preview')
+  const page = pages.find((tab) => tab.id === active) ?? pages[pages.length - 1]
+  const kept = picked.flatMap((tab): DockTab[] => (tab.type !== 'preview' ? [tab] : tab === page ? [{ ...tab, id: BROWSER_TAB_ID }] : []))
+  const renamed = (id: unknown) => (page && id === page.id ? BROWSER_TAB_ID : id)
+  const shown = renamed(active)
+  const reusable = renamed(preview)
   return {
-    tabs: picked,
+    tabs: kept,
     // A terminal can stay active: it is adopted again if it still runs.
-    active: isId(active) ? active : '',
-    preview: isId(preview) && seen.has(preview) ? preview : null,
+    active: isId(shown) && !pages.some((tab) => tab !== page && tab.id === shown) ? shown : '',
+    preview: isId(reusable) && kept.some((tab) => tab.id === reusable) ? reusable : null,
   }
 }
 

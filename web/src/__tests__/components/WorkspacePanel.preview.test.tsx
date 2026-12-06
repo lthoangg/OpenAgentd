@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
-import type { PreviewTabRequest } from '@/components/WorkspacePanel/dock-tabs'
+import type { DockViewRequest, PreviewTabRequest } from '@/components/WorkspacePanel/dock-tabs'
 
 const WORKSPACE = '/repo/project'
 const ORIGIN = 'http://127.0.0.1:52011'
@@ -71,17 +71,21 @@ afterEach(cleanup)
 async function renderPanel(previewRequest: PreviewTabRequest | null = null) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const ui = (request: PreviewTabRequest | null) => (
+  const ui = (request: PreviewTabRequest | null, view: DockViewRequest | null) => (
     <QueryClientProvider client={queryClient}>
-      <WorkspacePanel workspace={WORKSPACE} open centerWidth={1400} previewRequest={request} />
+      <WorkspacePanel workspace={WORKSPACE} open centerWidth={1400} previewRequest={request} viewRequest={view} />
     </QueryClientProvider>
   )
   let rerender: (node: React.ReactElement) => void = () => {}
   await act(async () => {
-    rerender = render(ui(previewRequest)).rerender
+    rerender = render(ui(previewRequest, null)).rerender
   })
-  return { rerender: (request: PreviewTabRequest | null) => act(async () => rerender(ui(request))) }
+  return {
+    rerender: (request: PreviewTabRequest | null, view: DockViewRequest | null = null) => act(async () => rerender(ui(request, view))),
+  }
 }
+
+const browserTabs = () => Array.from(document.querySelectorAll('[data-dock-tab]')).filter((node) => node.getAttribute('data-dock-tab')?.startsWith('preview:'))
 
 const posts = () => requests.filter((r) => r.url.endsWith('/api/preview') && r.method === 'POST')
 
@@ -108,38 +112,34 @@ describe('Review dock preview tabs', () => {
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/`)
   })
 
-  it('keeps the page mounted while another tab is active', async () => {
+  it('shows a new page in the one Browser tab, replacing the page it showed', async () => {
     const { rerender } = await renderPanel({ target: { kind: 'url', url: 'http://localhost:5173/' }, key: 1 })
-    await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
-    const frame = document.querySelector('iframe')
-    const layer = frame?.closest('[data-dock-preview]')?.getAttribute('data-dock-preview')
+    await screen.findByRole('button', { name: 'Browser localhost:5173' })
+    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/`))
+
     await rerender({ target: { kind: 'file', path: 'a.html' }, key: 2 })
     await screen.findByRole('button', { name: 'Browser a.html' })
-    // Pages sit in one layer in a fixed order: the same node, never re-created.
-    expect(document.querySelectorAll('iframe')).toHaveLength(2)
-    expect(document.querySelector(`[data-dock-preview="${layer}"] iframe`)).toBe(frame)
-    expect(frame?.closest('.hidden')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Browser localhost:5173' }))
-    expect(frame?.closest('.hidden')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Browser localhost:5173' })).toBeNull()
+    expect(browserTabs()).toHaveLength(1)
+    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/a.html`))
+    expect(document.querySelectorAll('iframe')).toHaveLength(1)
+    // The new page crossfades in at `fast` (DESIGN.md → Motion).
+    expect(document.querySelector('iframe')?.closest('[data-browser-page]')?.classList.contains('oa-fade-in-fast')).toBe(true)
+    // The page it replaced no longer needs its listener.
+    await waitFor(() => expect(requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/preview/dev?keep_agent_page=1'))).toBe(true))
   })
 
-  it('keeps the page when its tab moves along the strip', async () => {
+  it('keeps the page mounted while another tab is active', async () => {
     const { rerender } = await renderPanel({ target: { kind: 'url', url: 'http://localhost:5173/' }, key: 1 })
-    await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
+    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBeTruthy())
     const frame = document.querySelector('iframe')
-    await rerender({ target: { kind: 'file', path: 'a.html' }, key: 2 })
-    await screen.findByRole('button', { name: 'Browser a.html' })
-    const order = () => Array.from(document.querySelectorAll('[data-dock-tab]')).map((node) => node.getAttribute('data-dock-tab'))
-    const before = order()
-
-    // ⌥⇧→ moves it one place along the one strip.
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Browser localhost:5173' }), { key: 'ArrowRight', altKey: true, shiftKey: true })
-
-    expect(order()).toEqual([...before].reverse())
-    // The same page, still mounted.
+    await rerender(null, { view: 'tasks', key: 1 })
+    await waitFor(() => expect(frame?.closest('.hidden')).toBeTruthy())
+    // The same node, never re-created.
+    expect(document.querySelector('iframe')).toBe(frame)
+    fireEvent.click(screen.getByRole('button', { name: 'Browser localhost:5173' }))
+    expect(frame?.closest('.hidden')).toBeNull()
     expect(frame?.isConnected).toBe(true)
-    expect(document.querySelectorAll('iframe')).toHaveLength(2)
-    expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
   })
 
   it('opens the last dev server from Open… → Preview and closes its listener with the tab', async () => {
@@ -153,20 +153,6 @@ describe('Review dock preview tabs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close Browser localhost:3000' }))
     await waitFor(() => expect(requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/preview/dev?keep_agent_page=1'))).toBe(true))
     expect(document.querySelector('iframe')).toBeNull()
-  })
-
-  it('keeps a shared file listener open until its last tab closes', async () => {
-    const { rerender } = await renderPanel({ target: { kind: 'file', path: 'a.html' }, key: 1 })
-    await screen.findByRole('button', { name: 'Browser a.html' })
-    await rerender({ target: { kind: 'file', path: 'b.html' }, key: 2 })
-    await screen.findByRole('button', { name: 'Browser b.html' })
-    await waitFor(() => expect(posts()).toHaveLength(2))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close Browser b.html' }))
-    await act(async () => {})
-    expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: 'Close Browser a.html' }))
-    await waitFor(() => expect(requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/preview/files?keep_agent_page=1'))).toBe(true))
   })
 
   it('closes the tab when Cmd/Ctrl+W is pressed inside the page', async () => {

@@ -19,7 +19,7 @@ import {
   syncTerminalTabs,
   type DockStrip,
 } from '@/components/WorkspacePanel/dock-strip'
-import { PLAN_TAB, REVIEW_TAB, TASKS_TAB, type DockTab } from '@/components/WorkspacePanel/dock-tabs'
+import { BROWSER_TAB_ID, PLAN_TAB, REVIEW_TAB, TASKS_TAB, type DockTab } from '@/components/WorkspacePanel/dock-tabs'
 
 const file = (path: string): DockTab => ({ id: `file:${path}`, type: 'file', title: path, file: { path, name: path, size: 1, mtime: 0, mime: 'text/plain' } })
 const diff = (path: string): DockTab => ({ id: `diff:${path}`, type: 'diff', title: path, path, status: 'M' })
@@ -162,6 +162,26 @@ describe('memory', () => {
   })
 
   it("gives a remembered review tab today's name, not the one it was saved with", () => {
+    const saved = { v: 3, tabs: [{ ...REVIEW_TAB, title: 'Review' }], active: '', preview: null }
+    expect(restoreDockStrip(saved)!.tabs[0].title).toBe('Git')
+  })
+
+  it('keeps one Browser tab from a save with a tab per page: the one on show, else the last', () => {
+    const page = (url: string): DockTab => ({ id: `preview:url:${url}`, type: 'preview', title: url, target: { kind: 'url', url }, navKey: 0 })
+    const a = page('http://localhost:3000')
+    const b = page('http://localhost:5173')
+    const shown = restoreDockStrip({ v: 3, tabs: [a, file('x.ts'), b], active: a.id, preview: null })!
+    expect(shown.tabs.map((tab) => tab.id)).toEqual([BROWSER_TAB_ID, 'file:x.ts'])
+    expect(shown.active).toBe(BROWSER_TAB_ID)
+    expect(shown.tabs[0]).toMatchObject({ type: 'preview', target: { url: 'http://localhost:3000' } })
+
+    const last = restoreDockStrip({ v: 3, tabs: [a, file('x.ts'), b], active: 'file:x.ts', preview: null })!
+    expect(last.tabs.map((tab) => tab.id)).toEqual(['file:x.ts', BROWSER_TAB_ID])
+    expect(last.tabs[1]).toMatchObject({ target: { url: 'http://localhost:5173' } })
+    expect(last.active).toBe('file:x.ts')
+  })
+
+  it('gives a remembered review tab its name again', () => {
     const saved = JSON.parse(JSON.stringify(serializeDockStrip(withTabs(REVIEW_TAB))))
     saved.tabs[0].title = 'Changes'
     expect(restoreDockStrip(saved)!.tabs[0].title).toBe('Git')

@@ -36,7 +36,6 @@ import { cn } from '@/lib/utils'
 import { InlineMarkdown } from '@/utils/inline-markdown'
 import { MarkdownBlock } from '@/utils/markdown'
 import type { PendingQuestion, QuestionItem } from '@/api/question-types'
-import { requestOpenPreview } from '@/components/Preview/preview-events'
 import {
   readQuestionDraft,
   writeQuestionDraft,
@@ -285,12 +284,6 @@ export function QuestionCard({
           >
             <MarkdownBlock content={current.question} linksAsText />
           </div>
-
-          {question.kind === 'browser_handoff' && question.page && (
-            <Button type="button" variant="subtle" size="sm" className="mb-2.5" onClick={() => question.page && requestOpenPreview(question.page)}>
-              Open Browser tab
-            </Button>
-          )}
 
           <div
             className="flex flex-col gap-1.5"

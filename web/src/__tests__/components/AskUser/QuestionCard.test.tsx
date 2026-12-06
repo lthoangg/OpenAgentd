@@ -23,7 +23,6 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 import { QuestionCard } from '@/components/AskUser/QuestionCard'
 import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { normalizeQuestions, toPendingQuestion } from '@/stores/useAgentStore/sse-questions'
-import { OPEN_PREVIEW_EVENT } from '@/components/Preview/preview-events'
 import type { PendingQuestion } from '@/api/question-types'
 
 afterEach(() => {
@@ -809,28 +808,11 @@ describe('QuestionCard', () => {
     })
   })
 
-  describe('browser handoff', () => {
-    it('reads the page the agent handed over from the wire', () => {
+  describe('a card from before the browser handoff was removed', () => {
+    it('is answered as a plain question', () => {
       const q = toPendingQuestion({ id: 'q', questions: [{ question: 'x', header: 'Browser' }], kind: 'browser_handoff', page: { kind: 'file', path: 'login.html' } })
-      expect(q?.kind).toBe('browser_handoff')
-      expect(q?.page).toEqual({ kind: 'file', path: 'login.html' })
-      const bad = toPendingQuestion({ id: 'q', questions: [{ question: 'x' }], kind: 'browser_handoff', page: { kind: 'nope' } })
-      expect(bad?.page).toBeUndefined()
-    })
-
-    it('opens the Browser tab at the page from the card', () => {
-      const opened: unknown[] = []
-      const onOpen = (e: Event) => opened.push((e as CustomEvent).detail)
-      window.addEventListener(OPEN_PREVIEW_EVENT, onOpen)
-      render(<QuestionCard question={question({ kind: 'browser_handoff', page: { kind: 'url', url: 'https://github.com/login' } })} onSubmit={() => {}} submitting={false} error={null} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Open Browser tab' }))
-      window.removeEventListener(OPEN_PREVIEW_EVENT, onOpen)
-      expect(opened).toEqual([{ kind: 'url', url: 'https://github.com/login' }])
-    })
-
-    it('shows no Browser button on an ordinary question', () => {
-      render(<QuestionCard question={question()} onSubmit={() => {}} submitting={false} error={null} />)
-      expect(screen.queryByRole('button', { name: 'Open Browser tab' })).toBeNull()
+      expect(q?.kind).toBeUndefined()
+      expect(q?.questions).toHaveLength(1)
     })
   })
 })

@@ -33,7 +33,6 @@ import { Button } from '@/components/ui/button'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
-import { browserViewsAvailable } from '@/lib/browser-view'
 import { cn } from '@/lib/utils'
 import { usePlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -573,9 +572,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         setAddressError(input.message)
         return
       case 'site':
-        // A page of the public web gets a tab of its own, with a native view.
-        if (browserViewsAvailable()) onOpenTarget?.({ kind: 'url', url: input.url })
-        else setAddressError(siteUnavailableMessage(input.url))
+        // Local only: a public site is not shown here.
+        setAddressError(siteUnavailableMessage(input.url))
         return
       case 'file':
         // A file tab's server is the workspace: its other files open in place.

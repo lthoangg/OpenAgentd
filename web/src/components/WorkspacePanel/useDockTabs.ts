@@ -40,7 +40,7 @@ import {
   diffTabId,
   fileTabId,
   isViewTab,
-  previewTabId,
+  BROWSER_TAB_ID,
   previewTabTitle,
   terminalIdFromTabId,
   terminalTabId,
@@ -237,9 +237,9 @@ export function useDockTabs({
     openTab({ id: commitTabId(commit.sha), type: 'commit', title: commit.short_sha, commit }, options)
   }, [openTab])
 
-  /** Open or focus the preview for ``target``; an open tab navigates to it. */
+  /** Show ``target`` in the one Browser tab (opened if need be), in place of the page it showed. */
   const openPreviewTab = useCallback((target: PreviewTarget, options?: { focusOnly?: boolean }) => {
-    const id = previewTabId(target)
+    const id = BROWSER_TAB_ID
     setState((current) => {
       const existing = current.tabs.find((item) => item.id === id)
       if (existing && options?.focusOnly) return activateTab(current, id)

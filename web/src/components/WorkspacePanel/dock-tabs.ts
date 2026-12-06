@@ -12,7 +12,7 @@
  * focuses the existing tab instead of stacking duplicates.
  */
 import type { GitCommit, WorkspaceFileInfo } from '@/api/types'
-import { type PreviewTarget, previewTargetKey } from '@/api/preview'
+import type { PreviewTarget } from '@/api/preview'
 import type { KeyChord } from '@/lib/keyboard/chord'
 import type { FileLightboxItem } from '../FileLightbox'
 import { type ChangedFileStatus, safeDecodeURIComponent } from './diff-helpers'
@@ -44,9 +44,9 @@ export type DockTab =
   | { id: string; type: 'diff'; title: string; path: string; status: ChangedFileStatus }
   | { id: string; type: 'commit'; title: string; commit: GitCommit }
   /**
-   * A web preview. One tab per dev-server origin or workspace file; ``navKey``
-   * grows each time the tab is asked to show ``target`` again, so a new
-   * path for the same origin navigates the open tab.
+   * The one Browser tab (``BROWSER_TAB_ID``): a local dev server or a
+   * workspace file. A new page replaces the one it shows; ``navKey`` grows
+   * each time it is asked to show a page, so a new path navigates it.
    */
   | { id: string; type: 'preview'; title: string; target: PreviewTarget; navKey: number }
   | { id: string; type: 'terminal'; title: string; termId: string }
@@ -137,7 +137,8 @@ export const fileTabId = (path: string) => `file:${path}`
 export const diffTabId = (path: string) => `diff:${path}`
 export const commitTabId = (sha: string) => `commit:${sha}`
 export const terminalTabId = (termId: string) => `terminal:${termId}`
-export const previewTabId = (target: PreviewTarget) => `preview:${previewTargetKey(target)}`
+/** The one Browser tab: a new page replaces the one it shows. */
+export const BROWSER_TAB_ID = 'preview:browser'
 export const attachmentTabId = (src: string) => `attachment:${src}`
 export const pluginTabId = (plugin: string, panel: string) => `plugin:${plugin}/${panel}`
 export const commandTabId = (sessionId: string, number: number) => `command:${sessionId}:${number}`

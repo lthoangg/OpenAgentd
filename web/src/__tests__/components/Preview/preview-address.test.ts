@@ -32,11 +32,11 @@ describe('parseAddress', () => {
     }
   })
 
-  it('says where sites open, for a client that cannot show one', () => {
+  it('says the Browser tab shows local pages only', () => {
     expect(siteUnavailableMessage('https://example.com/docs')).toBe(
-      'Public sites such as example.com open in the OpenAgentd desktop app on a Mac. Here, the Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files.',
+      'The Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as example.com. Open it in your browser instead.',
     )
-    expect(siteUnavailableMessage('not a url')).toContain('such as not a url open')
+    expect(siteUnavailableMessage('not a url')).toContain('such as not a url.')
   })
 
   it('still reads web file names and ./ paths that look like hosts as workspace files', () => {

@@ -88,7 +88,7 @@ export function parseAddress(raw: string, workspace: string): AddressInput | nul
   return { kind: 'file', path: slashes(value).replace(/^(?:\.\/)+/, '') }
 }
 
-/** What the address bar says for a site on a client that cannot show one. */
+/** What the address bar says for a public site: the Browser tab shows local pages only. */
 export function siteUnavailableMessage(url: string): string {
   let host = url
   try {
@@ -96,5 +96,5 @@ export function siteUnavailableMessage(url: string): string {
   } catch {
     // Shown as typed.
   }
-  return `Public sites such as ${host} open in the OpenAgentd desktop app on a Mac. Here, the Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files.`
+  return `The Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as ${host}. Open it in your browser instead.`
 }

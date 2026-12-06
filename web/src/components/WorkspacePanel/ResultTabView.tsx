@@ -206,12 +206,15 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
   const files = changedFiles ?? []
   return (
     <div className="flex flex-col gap-4 text-xs" data-goal-panel={goal.status}>
-      <section aria-label="Outcome" className="flex items-center gap-2" data-result-outcome={outcome.label}>
-        <Chip tone={outcome.tone}>{outcome.label}</Chip>
-        {outcome.checked && (
-          <span className="text-meta text-(--color-text-muted)">Checked by a second pass, {formatRelativeDate(goal.updated_at)}</span>
-        )}
-      </section>
+      {/* While it simply works, the Now line says so; the chip is for how a check came out or why it stopped. */}
+      {outcome.label !== 'Working' && (
+        <section aria-label="Outcome" className="flex items-center gap-2" data-result-outcome={outcome.label}>
+          <Chip tone={outcome.tone}>{outcome.label}</Chip>
+          {outcome.checked && (
+            <span className="text-meta text-(--color-text-muted)">Checked by a second pass, {formatRelativeDate(goal.updated_at)}</span>
+          )}
+        </section>
+      )}
       {title && <h3 className="text-base font-semibold text-(--color-text)">{title}</h3>}
       {now && <NowLine now={now} />}
       <section aria-label="Done when" className="flex flex-col gap-1.5">

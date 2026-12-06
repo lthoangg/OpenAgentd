@@ -289,6 +289,8 @@ describe('ResultTabView once the check is done', () => {
     expect(document.querySelector('[data-goal-tab]')?.textContent).toContain('Result')
     expect(document.querySelector('[data-goal-ring]')).toBeNull()
     expect(now()?.querySelector('.oa-breathe')).toBeNull()
+    // Working says itself in the Now line: no chip above it.
+    expect(screen.queryByRole('region', { name: 'Outcome' })).toBeNull()
   })
 
   it('shows the outcome, each Done when line met, the evidence and what changed', async () => {

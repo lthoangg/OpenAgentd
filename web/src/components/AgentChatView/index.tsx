@@ -15,15 +15,11 @@
  * would loop.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { DURATIONS_S, EASINGS } from '@/lib/motion'
+import { AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useNavigate } from '@tanstack/react-router'
-import { ActiveAgentView } from './ActiveAgentView'
 import { useFileRefOpener } from './useFileRefOpener'
-import { WorkspaceInfoCard } from '../WorkspaceInfoCard'
-import { NewSessionScreen } from '../NewSession/NewSessionScreen'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
@@ -48,7 +44,6 @@ import { useChatSessionState } from './useChatSessionState'
 import { useSessionWork } from './useSessionWork'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useFileRefsQuery } from '@/queries/useFileRefsQuery'
-import { FileUp } from 'lucide-react'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useFocusRegions } from '@/hooks/use-focus-regions'
@@ -67,7 +62,9 @@ import { AgentChatHeader } from './AgentChatHeader'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
-import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound, useTitlePending } from './ChatPlaceholders'
+import { useTitlePending } from './ChatPlaceholders'
+import { ChatBody } from './ChatBody'
+import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { MissingFolderBanner, useFolderMissing } from './MissingFolderBanner'
@@ -553,16 +550,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       onDragLeave={chatCoveredByDock ? undefined : handleDragLeave}
       onDrop={chatCoveredByDock ? undefined : handleDrop}
     >
-      {isDraggingFile && (
-        <div className="pointer-events-none fixed inset-0 z-50 p-4 drag-overlay-enter">
-          <div className="w-full h-full rounded-lg border-2 border-dashed border-(--color-accent)/30 bg-(--bg-card)/80 backdrop-blur-xs reduce-transparency:bg-(--bg-card) reduce-transparency:backdrop-blur-none flex flex-col items-center justify-center gap-2 drag-card-enter">
-            <FileUp size={16} className="text-(--color-accent) oa-breathe" />
-            <span className="text-sm font-medium text-(--color-text)">
-              Drop files to attach
-            </span>
-          </div>
-        </div>
-      )}
+      {isDraggingFile && <FileDropOverlay />}
       <ChatFrame
         phoneStack={phoneStack}
         // The Review panel and a file sheet cover the chat on a phone, and
@@ -625,93 +613,45 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         {sessionId && workspace && folderMissing && (
           <MissingFolderBanner workspace={workspace} onOpenFolder={handleOpenWorkspaceDialog} />
         )}
-        {sessionNotFound && !workspace ? (
-          <SessionNotFound />
-        ) : isSessionLoading && !chatOnScreen ? (
-          <OpeningScreen
-            title={isChatWorkspace ? 'Opening chat…' : 'Opening session…'}
-            withComposer={!composerElement && !composerInline}
-          />
-        ) : workspace && agentRegistryLoading && !chatOnScreen ? (
-          <OpeningScreen
-            title={isChatWorkspace ? 'Opening chat…' : 'Opening workspace…'}
-            withComposer={!composerElement && !composerInline}
-          />
-        ) : !effectiveWorkspace && !isSessionLoading && serverDown ? (
-          <ServerUnreachable />
-        ) : !effectiveWorkspace && !isSessionLoading ? (
-          <NoWorkspace onOpenFolder={handleOpenWorkspaceDialog} />
-        ) : isDraft && workspace ? (
-          <NewSessionScreen
-            workspace={workspace}
-            workspaceName={workspaceName}
-            isChat={isChatWorkspace}
-            chatWorkspace={chatWorkspace}
-            composer={composerInline ? composerElement : null}
-            setup={(modelReady.status === 'needs-model' || modelReady.status === 'needs-provider') && providersData ? (
-              <ModelSetupCard
-                key={modelReady.status === 'needs-provider' ? modelReady.provider.id : 'needs-model'}
-                readiness={modelReady}
-                providers={providersData.providers}
-                onOpenProviders={() => openSettings('models')}
-              />
-            ) : null}
-            isMobile={isMobile}
-            phone={isPhone}
-            onSelectWorkspace={handleSelectDraftWorkspace}
-            onOpenFolder={handleOpenWorkspaceDialog}
-          />
-        ) : (
-          <>
-          {/* Hand-off: an inert copy of the draft screen fades out over the
-              incoming chat while the composer glides to the bottom. */}
-          {draftHandoff.active && workspace && (
-            <NewSessionScreen
-              leaving
-              workspace={workspace}
-              workspaceName={workspaceName}
-              isChat={isChatWorkspace}
-              chatWorkspace={chatWorkspace}
-              composerPlaceholderHeight={draftHandoff.snapshot?.rect.height}
-              isMobile={isMobile}
-              phone={isPhone}
-              onSelectWorkspace={handleSelectDraftWorkspace}
-              onOpenFolder={handleOpenWorkspaceDialog}
+        <ChatBody
+          sessionNotFound={sessionNotFound}
+          workspace={workspace}
+          effectiveWorkspace={effectiveWorkspace}
+          sessionIdState={sessionIdState}
+          isSessionLoading={isSessionLoading}
+          chatOnScreen={chatOnScreen}
+          isChatWorkspace={isChatWorkspace}
+          chatWorkspace={chatWorkspace}
+          workspaceName={workspaceName}
+          agentRegistryLoading={agentRegistryLoading}
+          serverDown={serverDown}
+          openingWithComposer={!composerElement && !composerInline}
+          isDraft={isDraft}
+          inlineComposer={composerInline ? composerElement : null}
+          setup={(modelReady.status === 'needs-model' || modelReady.status === 'needs-provider') && providersData ? (
+            <ModelSetupCard
+              key={modelReady.status === 'needs-provider' ? modelReady.provider.id : 'needs-model'}
+              readiness={modelReady}
+              providers={providersData.providers}
+              onOpenProviders={() => openSettings('models')}
             />
-          )}
-          <motion.div
-            // Opening a session whose workspace is still being looked up: the
-            // chat on screen stays, for looking at only, until it is known.
-            // A narrow window's Review panel covers it too.
-            inert={isSessionLoading || transcriptCoveredByDock}
-            aria-hidden={transcriptCoveredByDock || undefined}
-            className="flex flex-1 flex-col min-h-0"
-            initial={draftHandoff.active && !reducedMotion ? { opacity: 0, y: 8 } : false}
-            animate={{ opacity: isSessionLoading ? 0.7 : 1, y: 0 }}
-            transition={{ duration: DURATIONS_S.base, delay: 0.06, ease: EASINGS.out }}
-          >
-            <ActiveAgentView
-              onMentionFileOpen={handleMentionFileOpen}
-              onOpenSession={handleOpenSession}
-              fileRefOpener={fileRefOpener}
-              onRetry={handleRetry}
-              onSwitchModel={handleSwitchModel}
-              jumpToLatestInComposer={composerHoldsTray}
-              emptyState={
-                effectiveWorkspace ? (
-                  <div className="flex flex-col items-center justify-center py-16">
-                    <WorkspaceInfoCard
-                      workspace={effectiveWorkspace}
-                      chatWorkspace={isChatWorkspace}
-                      currentSessionId={sessionIdState}
-                    />
-                  </div>
-                ) : undefined
-              }
-            />
-          </motion.div>
-          </>
-        )}
+          ) : null}
+          isMobile={isMobile}
+          isPhone={isPhone}
+          onSelectWorkspace={handleSelectDraftWorkspace}
+          onOpenFolder={handleOpenWorkspaceDialog}
+          draftHandoff={draftHandoff}
+          transcriptCoveredByDock={transcriptCoveredByDock}
+          reducedMotion={reducedMotion}
+          activeView={{
+            onMentionFileOpen: handleMentionFileOpen,
+            onOpenSession: handleOpenSession,
+            fileRefOpener,
+            onRetry: handleRetry,
+            onSwitchModel: handleSwitchModel,
+            jumpToLatestInComposer: composerHoldsTray,
+          }}
+        />
 
         {composerInline ? null : composerElement}
         </main>

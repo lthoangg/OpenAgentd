@@ -140,7 +140,7 @@ const RULES: Rule[] = [
       'components/ui/skeleton.tsx': 1,
       // Live dots and marks, not text.
       'components/ui/goal-ring.tsx': 1,
-      'components/AgentChatView/index.tsx': 1,
+      'components/AgentChatView/FileDropOverlay.tsx': 1,
       'components/AgentView/WaitingForLine.tsx': 1,
       'components/servers/ServerRow.tsx': 1,
       'components/ConnectionBanner.tsx': 1,

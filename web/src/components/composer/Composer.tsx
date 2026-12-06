@@ -235,12 +235,15 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       onSubmit={handleSubmit}
     />
   )
-  const composer = need ? (
+  // One tree either way: the box stays the same element while a need comes
+  // and goes, so its draft and plan comments survive (``display: contents``
+  // keeps the wrapper out of the layout while the box shows).
+  const composer = (
     <>
       {need}
-      <div hidden>{input}</div>
+      <div hidden={need ? true : undefined} className={need ? undefined : 'contents'}>{input}</div>
     </>
-  ) : input
+  )
 
   if (placement === 'inline' && !isMobile) {
     return (

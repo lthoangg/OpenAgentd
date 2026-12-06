@@ -27,6 +27,10 @@ describe('Composer with a need', () => {
     rerender(<Composer onSubmit={() => {}} need={null} />)
     expect(screen.queryByText('Which toggle style?')).toBeNull()
     expect(screen.getByLabelText('Message input').closest('[hidden]')).toBeNull()
+    // The same box, not a new one: what it holds (a draft, plan comments) stays.
+    expect(screen.getByLabelText('Message input')).toBe(box)
+    rerender(<Composer onSubmit={() => {}} need={<div>Again?</div>} />)
+    expect(screen.getByLabelText('Message input')).toBe(box)
   })
 
   it('retries a stopped run with ⌘↵, and Reply in chat gives the box back', () => {

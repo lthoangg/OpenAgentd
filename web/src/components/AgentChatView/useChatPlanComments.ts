@@ -18,12 +18,18 @@ export function useChatPlanComments({ isMobile, inputRef, setWorkspacePanel }: {
   setWorkspacePanel: (panel: null) => void
 }) {
   const handleSendPlanComments = useCallback(({ block, text }: PlanCommentsHandoff) => {
-    if (block) inputRef.current?.addPlanComments(block)
+    if (block) {
+      inputRef.current?.addPlanComments(block)
+      // Said now, not after the box reports its chip: the plan in the box's
+      // place gives the box back at once (``useNeedReply``), so focus lands.
+      setPlanCommentsInChat(block)
+    }
     if (text?.trim()) inputRef.current?.appendValue(text.trim(), { paragraph: true })
     // A phone shows the Review panel over the chat: go back to the message
     // box, where the comments now are.
     if (isMobile) setWorkspacePanel(null)
-    inputRef.current?.focus()
+    // After the render that shows the box (a hidden box takes no focus).
+    setTimeout(() => inputRef.current?.focus(), 0)
   }, [inputRef, isMobile, setWorkspacePanel])
 
   // The chip's x: the comments go back to the plan they were made on, while

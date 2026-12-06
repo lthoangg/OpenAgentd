@@ -4,7 +4,7 @@
  * Reply in chat, Approve, and Approve and keep going with the real turn
  * count (which starts the goal). ⌘↵ approves, ⌘⇧↵ approves and keeps going.
  * Plan's amber marks it. Comments are made by selecting text in the plan;
- * while some wait in the chat box, Approve waits for them.
+ * while some wait (in the plan or the chat box), Approve waits for them.
  */
 import { Button } from '@/components/ui/button'
 import { NeedFrame } from '@/components/composer/NeedFrame'
@@ -15,7 +15,8 @@ import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
-import { usePlanCommentsInChat } from './plan-comments-in-chat'
+import { usePlanReviewDraft } from './plan-comments'
+import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from './plan-comments-in-chat'
 import { usePlanDecision } from './usePlanDecision'
 
 /** The plan's first heading, its name. */
@@ -39,8 +40,11 @@ export function ComposerPlanReview({ onReply }: { onReply: () => void }) {
   const plan = data?.plan ?? null
   const decision = usePlanDecision({ review, doneWhen: plan?.done_when })
   const commentsInChat = usePlanCommentsInChat((s) => s.block?.comments.length ?? 0)
+  // Comments still in the Plan tab wait too: approving would drop them.
+  const commentsInPlan = usePlanReviewDraft(review?.id ?? null).comments.length
   if (!review) return null
-  const blocked = decision.submitting || commentsInChat > 0
+  const unsent = commentsInChat + commentsInPlan
+  const blocked = decision.submitting || unsent > 0
   const approve = () => { if (!blocked) decision.approveAs(false) }
   const keepGoing = decision.canKeepGoing ? () => { if (!blocked) decision.approveAs(true) } : undefined
   return (
@@ -48,8 +52,8 @@ export function ComposerPlanReview({ onReply }: { onReply: () => void }) {
       tone="plan"
       caption={review.planRevision != null ? `Plan ready · revision ${review.planRevision}` : 'Plan ready'}
       title={planTitle(plan?.content) ?? 'A plan to review'}
-      hint={commentsInChat > 0
-        ? 'Send your plan comments first'
+      hint={unsent > 0
+        ? UNSENT_COMMENTS_HINT
         : decision.error ?? (isPhone ? null : keepGoingHint(os, Boolean(keepGoing)))}
       onYes={approve}
       onKeepGoing={keepGoing}

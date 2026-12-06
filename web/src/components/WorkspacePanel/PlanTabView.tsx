@@ -73,7 +73,7 @@ import {
   type PlanSelection,
 } from '../PlanReview/plan-comments'
 import type { PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
-import { usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
+import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
@@ -98,8 +98,7 @@ const FOOTER_BAND_MOBILE = 'shrink-0 bg-(--bg-page) px-2 pt-1.5 pb-safe'
 const REVIEW_BAND_MOBILE = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-2 pt-2 pb-safe'
 const REVIEW_BAND_DESKTOP = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-3 pt-2 pb-3'
 
-/** Approve's hint while comments wait to be sent, here or in the chat composer. */
-export const UNSENT_COMMENTS_HINT = 'Send or remove your plan comments first'
+export { UNSENT_COMMENTS_HINT }
 /** The footer's hint while nothing waits. */
 export const REPLY_HINT = 'Select plan text to comment, or reply in chat'
 

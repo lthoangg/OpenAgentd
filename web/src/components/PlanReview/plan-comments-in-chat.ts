@@ -10,6 +10,9 @@ interface PlanCommentsInChat {
   block: PlanCommentsBlock | null
 }
 
+/** Approve's hint while comments wait to be sent, in the Plan tab or the chat composer. */
+export const UNSENT_COMMENTS_HINT = 'Send or remove your plan comments first'
+
 export const usePlanCommentsInChat = create<PlanCommentsInChat>(() => ({ block: null }))
 
 export function setPlanCommentsInChat(block: PlanCommentsBlock | null): void {

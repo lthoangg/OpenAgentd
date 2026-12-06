@@ -27,6 +27,7 @@ const { ComposerPlanReview } = await import('@/components/PlanReview/ComposerPla
 const { useAgentStore } = await import('@/stores/useAgentStore')
 const { resetPlanDecisionChoice } = await import('@/components/PlanReview/usePlanDecision')
 const { _resetKeyboardForTests } = await import('@/lib/keyboard/dispatcher')
+const { clearPlanReviewDrafts, writePlanReviewDraft } = await import('@/components/PlanReview/plan-comments')
 
 beforeEach(() => {
   answer.mockClear()
@@ -39,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   _resetKeyboardForTests()
+  clearPlanReviewDrafts()
   useAgentStore.setState({ questionCard: questionCardOf(null) })
 })
 
@@ -69,6 +71,16 @@ describe('ComposerPlanReview', () => {
     render(<ComposerPlanReview onReply={onReply} />)
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
     expect(onReply).toHaveBeenCalledTimes(1)
+    expect(answer).not.toHaveBeenCalled()
+  })
+
+  it('waits while comments on the plan are not sent yet', () => {
+    writePlanReviewDraft('q', { comments: [{ id: 'c1', quote: 'Model', text: 'Rename it' }], overall: '' })
+    render(<ComposerPlanReview onReply={() => {}} />)
+    expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Approve and keep going (4 turns)' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Send or remove your plan comments first')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
     expect(answer).not.toHaveBeenCalled()
   })
 

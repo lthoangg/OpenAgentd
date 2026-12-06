@@ -2,17 +2,20 @@
  * Picks what stands in the composer's place (``useComposerNeed``): the open
  * question, the plan to approve, or the run's stopping error. "Reply in
  * chat" on any of them brings the composer back for that need; the next
- * need (a new id) takes the place again.
+ * need (a new id) takes the place again. A plan also gives the box back
+ * while its comments wait there (the Plan tab's Reply in chat moved them).
  */
 import { useState } from 'react'
 import { PinnedQuestion } from '../AskUser'
 import { ComposerError } from '../ErrorNotice'
 import { ComposerPlanReview } from '../PlanReview/ComposerPlanReview'
+import { usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import type { ComposerNeed } from '../composer/useComposerNeed'
 
 export function useNeedReply(need: ComposerNeed | null) {
   const [repliedTo, setRepliedTo] = useState<string | null>(null)
-  const shown = need !== null && repliedTo !== need.id ? need : null
+  const commentsWaiting = usePlanCommentsInChat((s) => s.block !== null)
+  const shown = need !== null && repliedTo !== need.id && !(need.kind === 'plan' && commentsWaiting) ? need : null
   return {
     shown,
     reply: () => setRepliedTo(need?.id ?? null),

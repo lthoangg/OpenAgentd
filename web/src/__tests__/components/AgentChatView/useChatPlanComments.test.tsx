@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe('useChatPlanComments', () => {
-  it('puts the comments and any old feedback in the composer, closing a phone panel', () => {
+  it('puts the comments and any old feedback in the composer, closing a phone panel', async () => {
     const { ref, handle } = composer()
     const setWorkspacePanel = mock((..._args: unknown[]) => {})
     const { result } = renderHook(() => useChatPlanComments({ isMobile: true, inputRef: ref, setWorkspacePanel }))
@@ -56,10 +56,15 @@ describe('useChatPlanComments', () => {
     expect(handle.addPlanComments.mock.calls).toEqual([[BLOCK]])
     expect(handle.appendValue.mock.calls).toEqual([['Old note', { paragraph: true }]])
     expect(setWorkspacePanel.mock.calls).toEqual([[null]])
+    // Said at once, so the plan in the box's place gives the box back.
+    expect(usePlanCommentsInChat.getState().block).toBe(BLOCK)
+    // Focus waits for the render that shows the box.
+    expect(handle.focus).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 0))
     expect(handle.focus).toHaveBeenCalledTimes(1)
   })
 
-  it('only focuses the composer on desktop when there is nothing to move', () => {
+  it('only focuses the composer on desktop when there is nothing to move', async () => {
     const { ref, handle } = composer()
     const setWorkspacePanel = mock((..._args: unknown[]) => {})
     const { result } = renderHook(() => useChatPlanComments({ isMobile: false, inputRef: ref, setWorkspacePanel }))
@@ -68,6 +73,7 @@ describe('useChatPlanComments', () => {
     expect(handle.addPlanComments).not.toHaveBeenCalled()
     expect(handle.appendValue).not.toHaveBeenCalled()
     expect(setWorkspacePanel).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 0))
     expect(handle.focus).toHaveBeenCalledTimes(1)
   })
 

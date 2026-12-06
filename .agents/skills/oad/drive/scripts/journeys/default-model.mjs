@@ -53,6 +53,21 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
     await expect(dialog.getByRole("button", { name: "Save" })).toHaveCount(0)
   })
 
+  await step("opening a tool shows its full description and its parameters", async () => {
+    const tool = dialog.getByRole("button", { name: /^read\b/ })
+    await tool.click()
+    await expect(tool).toHaveAttribute("aria-expanded", "true")
+    const params = dialog.getByRole("definition").first()
+    await expect(params).toBeVisible()
+    const list = dialog.getByLabel("read parameters")
+    await expect(list.getByText("path", { exact: true })).toBeVisible()
+    await expect(list.getByText("required").first()).toBeVisible()
+    // The same text the server gives the model, past its first sentence.
+    const read = (await api("GET", "/agents/registry")).tools.find((t) => t.name === "read")
+    expect(read.details.length).toBeGreaterThan(20)
+    await expect(dialog.getByText(read.details.slice(0, 30), { exact: false })).toBeVisible()
+  })
+
   await step("put the stub back as the default", async () => {
     await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
     expect((await api("GET", "/agent/settings")).model).toBe("local:stub")

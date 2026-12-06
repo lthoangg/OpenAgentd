@@ -8,7 +8,9 @@ and thinking level, and can see what tools it has.
 - Settings → Models → **Default model**: one picker for provider and model
   (grouped by provider), and the chosen model's thinking levels. Each pick is
   saved at once to `settings.yaml` (`agent.model`, `agent.thinking_level`).
-- Settings → **Tools**: the built-in tools by group, read-only.
+- Settings → **Tools**: the built-in tools by group, read-only. Each row is a
+  button that opens to the rest of the description the model gets and a
+  "<tool> parameters" list (name, type, required, description).
 
 ## How to get to it (user POV)
 

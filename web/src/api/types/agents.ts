@@ -180,7 +180,20 @@ export interface AgentSettings {
 /** A built-in tool: every one is always on (Settings → Tools lists them). */
 export interface ToolCatalogEntry {
   name: string
+  /** One line on what it does. */
   description: string
+  /** The rest of what the model is told about it (absent from older servers). */
+  details?: string
+  parameters?: ToolParameter[]
+}
+
+/** One argument of a built-in tool, as its schema declares it. */
+export interface ToolParameter {
+  name: string
+  /** `string`, `integer`, `array of string`, or enum choices (`'a' | 'b'`). */
+  type: string
+  description: string
+  required: boolean
 }
 
 export interface SkillCatalogEntry {

@@ -74,25 +74,81 @@ async fn warm_provider_model_cache() -> ApiResult<()> {
 
 /// Every built-in tool, sorted by name: all are always on, so the Tools page
 /// only shows them. The tools a session adds (`team`, `plan`, `browser`, …)
-/// and `mcp` are listed too, with their descriptions.
+/// and `mcp` are listed too. Each has a one-line `description`, the rest of
+/// what the model is told about it (`details`), and its `parameters`.
 fn tool_catalog() -> Vec<Value> {
-    let mut catalog: Vec<(String, String)> = appv3_agent::tool_registry::TOOLS.iter().map(|e| (e.name.to_string(), tool_summary(e.name))).collect();
-    catalog.sort_by(|a, b| a.0.cmp(&b.0));
-    catalog.into_iter().map(|(n, d)| json!({"name": n, "description": d})).collect()
+    let registry = loader::default_tool_registry();
+    let mut catalog: Vec<Value> = appv3_agent::tool_registry::TOOLS.iter().map(|e| catalog_entry(e.name, tool_definition(&registry, e.name))).collect();
+    catalog.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    catalog
 }
 
-/// The first sentence of a tool's description, for the Tools page. Tools
-/// built per session (and `mcp`) have no instance here, so their line is
-/// written out in `session_tool_summary`.
-fn tool_summary(name: &str) -> String {
-    let full = loader::default_tool_registry().get(name).map(|t| t.definition()["function"]["description"].as_str().unwrap_or("").to_string()).unwrap_or_default();
-    let text = if full.is_empty() { session_tool_summary(name).to_string() } else { full };
-    match text.find(". ") {
-        Some(i) => text[..=i].to_string(),
-        None => text,
+/// The definition the model gets for `name`. Tools built per session have no
+/// instance here: theirs comes from the shared contract (`browser` and
+/// `mcp` write their own; `mcp` without its list of servers).
+fn tool_definition(registry: &std::collections::HashMap<String, appv3_tools::ToolRef>, name: &str) -> Option<Value> {
+    use appv3_tools::Tool;
+    if let Some(t) = registry.get(name) {
+        return Some(t.definition());
+    }
+    match name {
+        "browser" => Some(appv3_agent::tools::browser::BrowserTool.definition()),
+        "mcp" => Some(appv3_mcp::hub::definition("")),
+        _ => appv3_tools::contract_definition(name),
     }
 }
 
+/// A Tools page entry: the first sentence of the description (or the line
+/// in `session_tool_summary`), the rest of it, and each parameter.
+fn catalog_entry(name: &str, def: Option<Value>) -> Value {
+    let def = def.unwrap_or(Value::Null);
+    let full = def["function"]["description"].as_str().unwrap_or("").trim().to_string();
+    let (summary, details) = match session_tool_summary(name) {
+        "" => match full.find(". ") {
+            Some(i) => (full[..=i].to_string(), full[i + 1..].trim().to_string()),
+            None => (full.clone(), String::new()),
+        },
+        line => (line.to_string(), full),
+    };
+    let schema = &def["function"]["parameters"];
+    let required: Vec<&str> = schema["required"].as_array().map(|r| r.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let parameters: Vec<Value> = schema["properties"]
+        .as_object()
+        .map(|props| {
+            props
+                .iter()
+                .map(|(p, field)| {
+                    json!({
+                        "name": p,
+                        "type": param_type(field),
+                        "description": field["description"].as_str().unwrap_or(""),
+                        "required": required.contains(&p.as_str()),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({"name": name, "description": summary, "details": details, "parameters": parameters})
+}
+
+/// A short type for a parameter: `string`, `integer`, `array of string`,
+/// or the choices of an enum (`'a' | 'b'`).
+fn param_type(field: &Value) -> String {
+    if let Some(choices) = field["enum"].as_array() {
+        return choices.iter().map(|c| c.as_str().map(|s| format!("'{s}'")).unwrap_or_else(|| c.to_string())).collect::<Vec<_>>().join(" | ");
+    }
+    match field["type"].as_str() {
+        Some("array") => match field["items"]["type"].as_str() {
+            Some(item) => format!("array of {item}"),
+            None => "array".into(),
+        },
+        Some(t) => t.into(),
+        None => String::new(),
+    }
+}
+
+/// Hand-written lines for tools whose description opens with model-facing
+/// wording; the full description becomes their details.
 fn session_tool_summary(name: &str) -> &'static str {
     match name {
         "mcp" => "Use tools from your connectors.",
@@ -284,7 +340,35 @@ mod tests {
         for e in appv3_agent::tool_registry::TOOLS {
             let t = tools.iter().find(|t| t["name"] == e.name).unwrap_or_else(|| panic!("{} missing: {names:?}", e.name));
             assert!(!t["description"].as_str().unwrap().is_empty(), "{} has no description", e.name);
+            assert!(t["details"].is_string(), "{} has no details field", e.name);
+            assert!(!t["parameters"].as_array().unwrap().is_empty(), "{} lists no parameters", e.name);
         }
+    }
+
+    #[test]
+    fn tool_catalog_gives_the_rest_of_the_description_and_each_parameter() {
+        let tools = tool_catalog();
+        let get = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap().clone();
+
+        // An agent tool: the first sentence, then the rest of it.
+        let read = get("read");
+        let summary = read["description"].as_str().unwrap();
+        let details = read["details"].as_str().unwrap();
+        assert!(summary.ends_with('.') && !summary.contains(". "), "{summary}");
+        assert!(!details.is_empty() && !details.starts_with(summary), "{details}");
+        let path = read["parameters"].as_array().unwrap().iter().find(|p| p["name"] == "path").unwrap().clone();
+        assert_eq!(path["required"], true);
+        assert_eq!(path["type"], "string");
+        assert!(!path["description"].as_str().unwrap().is_empty());
+
+        // Session tools keep their hand-written line; the whole description is the detail.
+        for name in ["team", "browser", "mcp", "ask_user"] {
+            let t = get(name);
+            assert_eq!(t["description"], session_tool_summary(name), "{name}");
+            assert!(t["details"].as_str().unwrap().len() > 40, "{name}: {}", t["details"]);
+        }
+        let action = get("mcp")["parameters"].as_array().unwrap().iter().find(|p| p["name"] == "action").unwrap().clone();
+        assert_eq!(action["type"], "'search' | 'call' | 'servers' | 'save' | 'remove'");
     }
 
     fn settings(model: Option<&str>, level: Option<&str>) -> rs::AgentSettings {

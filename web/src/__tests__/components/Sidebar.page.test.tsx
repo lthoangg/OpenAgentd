@@ -163,7 +163,7 @@ beforeEach(() => {
   setSessionPinnedMutate.mockClear()
   useUnreadStore.setState({ ids: [], failed: [] })
   useSidebarViewStore.setState({ groupBy: 'project', showDetails: true, pinnedCollapsed: false, collapsedGroups: [], groupFilter: null })
-  useUIStore.setState({ telemetryOpen: false })
+  useUIStore.setState({ telemetryOpen: false, usageOpenPending: false })
   useToastStore.setState({ toasts: [] })
   globalThis.fetch = mock(async (input: unknown) => {
     if (String(input).includes('/api/agent/workspace/tree')) {
@@ -477,9 +477,9 @@ describe('Sidebar page mode: bottom toolbar', () => {
       fireEvent.click(within(toolbar).getByRole('button', { name: 'Automations' }))
       expect(onOpenScheduler).toHaveBeenCalledTimes(1)
 
-      expect(useUIStore.getState().telemetryOpen).toBe(false)
+      expect(useUIStore.getState().usageOpenPending).toBe(false)
       fireEvent.click(within(toolbar).getByRole('button', { name: 'Usage' }))
-      expect(useUIStore.getState().telemetryOpen).toBe(true)
+      expect(useUIStore.getState().usageOpenPending).toBe(true)
     } finally {
       useSettingsStore.setState({ openSettings: real })
     }
@@ -928,7 +928,7 @@ describe('Sidebar page mode: press and slide on the toolbar', () => {
       fireEvent.pointerUp(settings, at(120, 620))
       fireEvent.click(settings)
 
-      expect(useUIStore.getState().telemetryOpen).toBe(true)
+      expect(useUIStore.getState().usageOpenPending).toBe(true)
       expect(openSettings).not.toHaveBeenCalled()
       expect(bubble()).toBeUndefined()
     } finally {

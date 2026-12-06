@@ -167,11 +167,12 @@ function BreakdownRow({
   )
 }
 
+/** The switch above the card names it (``BreakdownSwitch``); the header says how rows are sorted. */
 function Header({ title, aside }: { title: string; aside?: ReactNode }) {
   return (
     <SectionCardHeader className="flex items-center justify-between gap-2">
-      <span>{title}</span>
-      {aside && <span className="font-normal normal-case tracking-normal text-(--color-text-subtle)">{aside}</span>}
+      <span className="sr-only">{title}</span>
+      {aside && <span className="font-normal text-(--color-text-subtle)">{aside}</span>}
     </SectionCardHeader>
   )
 }
@@ -224,8 +225,8 @@ export function SessionsCard({
   ]
   return (
     <SectionCard>
-      <Header title="Sessions" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
-      <BreakdownTable nameHeader="Session" columns={columns} filterable>
+      <Header title="Chats" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
+      <BreakdownTable nameHeader="Chat" columns={columns} filterable>
         {visible.map(({ row, depth }) => {
           const metrics: Metric[] = [
             { value: formatCompact(row.turns), tone: 'muted' },
@@ -249,7 +250,7 @@ export function SessionsCard({
               depth={depth}
               selected={sessionKey(row.session_id) === selectedKey}
               onSelect={sessionKey(row.session_id) === selectedKey ? undefined : () => onSelect(row.session_id)}
-              selectHint="show only this session"
+              selectHint="show only this chat"
             />
           )
         })}
@@ -278,12 +279,12 @@ export function WorkspacesCard({
   ]
   return (
     <SectionCard>
-      <Header title="Workspaces" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
-      <BreakdownTable nameHeader="Workspace" columns={columns} filterable>
+      <Header title="Projects" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
+      <BreakdownTable nameHeader="Project" columns={columns} filterable>
         {rows.map((row) => {
           const path = row.workspace
           const detail = path === null
-            ? 'Turns from before workspaces were tracked, or from deleted sessions'
+            ? 'Turns from before projects were tracked, or from deleted chats'
             : isChatWorkspacePath(path) ? undefined : <span className="font-mono" title={path}>{tailPath(path)}</span>
           const metrics: Metric[] = [
             { value: formatCompact(row.turns), tone: 'muted' },
@@ -293,7 +294,7 @@ export function WorkspacesCard({
           return (
             <BreakdownRow
               key={path ?? '__unrecorded__'}
-              label={<span className="font-medium">{path === null ? 'Unknown workspace' : workspaceName(path)}</span>}
+              label={<span className="font-medium">{path === null ? 'Unknown project' : workspaceName(path)}</span>}
               detail={detail}
               columns={columns}
               filterable
@@ -301,7 +302,7 @@ export function WorkspacesCard({
               share={byCost ? sharePct(row.estimated_cost_usd, totalSpend) : sharePct(row.turns, totalTurns)}
               shareTitle={byCost ? 'Share of total spend' : 'Share of all turns'}
               onSelect={path === null ? undefined : () => onSelect(path)}
-              selectHint="show only this workspace"
+              selectHint="show only this project"
             />
           )
         })}

@@ -181,6 +181,11 @@ function renderView(props: Parameters<typeof TelemetryView>[0] = {}) {
   )
 }
 
+/** The breakdowns show one at a time behind a switch. */
+async function showBreakdown(name: 'Projects' | 'Chats' | 'Models' | 'Tools') {
+  fireEvent.click(within(await screen.findByRole('radiogroup', { name: 'Breakdown' })).getByRole('radio', { name }))
+}
+
 beforeEach(() => {
   server.listen({ onUnhandledFrame: 'error' })
   originalFetch = globalThis.fetch
@@ -211,18 +216,19 @@ describe('TelemetryView overview', () => {
 
     const overview = await screen.findByLabelText('Overview')
     const labels = Array.from(overview.querySelectorAll('dt')).map((dt) => dt.textContent)
-    expect(labels).toEqual(['Spend (est.)', 'Turns', 'Turn duration', 'First token (TTFT)', 'Output speed', 'Tokens', 'Cache hit'])
-    expect(within(overview).getByText('$0.42')).toBeTruthy()
-    expect(within(overview).getByText('per turn')).toBeTruthy()
+    expect(labels).toEqual(['Turns', 'Turn duration', 'First token (TTFT)', 'Output speed', 'Tokens', 'Cache hit'])
+    const spend = screen.getByRole('region', { name: 'Spend' })
+    expect(within(spend).getByText('$0.42')).toBeTruthy()
+    expect(within(spend).getByText('per turn')).toBeTruthy()
     expect(within(overview).getByText(/^1 failed · /)).toBeTruthy()
     // The chart is titled by what it plots, with its peak spelled out
     expect(screen.getByText('Spend per day', { selector: 'span' })).toBeTruthy()
     expect(screen.getByText(/Busiest day:/)).toBeTruthy()
-    expect(screen.getByText('Workspaces')).toBeTruthy()
-    expect(screen.getByText('Unknown workspace')).toBeTruthy()
+    expect(screen.getAllByText('Projects').length).toBeGreaterThan(0)
+    expect(screen.getByText('Unknown project')).toBeTruthy()
     expect(screen.queryByText('Not recorded')).toBeNull()
-    expect(screen.getByText('Turns from before workspaces were tracked, or from deleted sessions')).toBeTruthy()
-    expect(screen.getByText('Models')).toBeTruthy()
+    expect(screen.getByText('Turns from before projects were tracked, or from deleted chats')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Models' })).toBeTruthy()
 
     // Recent turns: a table row and a phone card per turn (both are in the DOM)
     expect(await screen.findAllByRole('button', { name: /^Open turn from/ })).toHaveLength(4)
@@ -239,13 +245,16 @@ describe('TelemetryView overview', () => {
     renderView()
     await screen.findByLabelText('Overview')
 
-    const card = (title: string) => screen.getByText(title, { selector: 'span' }).closest('div[class*="rounded-sm"]') as HTMLElement
+    const card = (title: string) => screen.getByText(title, { selector: 'span.sr-only' }).closest('div[class*="rounded-sm"]') as HTMLElement
     const headers = (title: string) =>
       Array.from(card(title).querySelectorAll('[aria-hidden="true"].hidden > span')).map((node) => node.textContent)
 
-    expect(headers('Workspaces')).toEqual(['Workspace', 'Turns', 'Failed', 'Spend', ''])
-    expect(headers('Sessions')).toEqual(['Session', 'Turns', 'Failed', 'From cache', 'Spend', ''])
+    expect(headers('Projects')).toEqual(['Project', 'Turns', 'Failed', 'Spend', ''])
+    await showBreakdown('Chats')
+    expect(headers('Chats')).toEqual(['Chat', 'Turns', 'Failed', 'From cache', 'Spend', ''])
+    await showBreakdown('Models')
     expect(headers('Models')).toEqual(['Model', 'Calls', 'TTFT p50', 'tok/s', 'From cache', 'Spend', ''])
+    await showBreakdown('Tools')
     expect(headers('Tools')).toEqual(['Tool', 'Calls', 'p95', 'Errors'])
   })
 
@@ -255,7 +264,7 @@ describe('TelemetryView overview', () => {
 
     const table = await screen.findByRole('table')
     const headers = within(table).getAllByRole('columnheader').map((th) => th.textContent)
-    expect(headers).toEqual(['When', 'Workspace', 'Model', 'Duration', 'Tokens in / out', 'Cost', 'Status', 'Open'])
+    expect(headers).toEqual(['When', 'Project', 'Model', 'Duration', 'Tokens in / out', 'Cost', 'Status', 'Open'])
 
     const [ok, failed] = within(table).getAllByRole('row').slice(1)
     // The date, then how long ago
@@ -296,6 +305,7 @@ describe('TelemetryView overview', () => {
     expect(within(duration).getByText('31.0 s')).toBeTruthy()
 
     // Per model: TTFT p50 and tok/s are table columns
+    await showBreakdown('Models')
     const gpt = screen.getByRole('button', { name: /show only turns on this model/ })
     const mini = screen.getByText('gpt-5-mini').closest('div') as HTMLElement
     expect(gpt.textContent).toContain('TTFT p50 1.4 s')
@@ -311,7 +321,7 @@ describe('TelemetryView overview', () => {
     const user = userEvent.setup()
     renderView()
 
-    const rows = await screen.findAllByRole('button', { name: /show only this workspace/ })
+    const rows = await screen.findAllByRole('button', { name: /show only this project/ })
     // The unrecorded bucket is not a filter target.
     expect(rows).toHaveLength(2)
     await user.click(rows.find((row) => row.textContent?.includes('/w/site'))!)
@@ -319,14 +329,15 @@ describe('TelemetryView overview', () => {
     expect(useTelemetryStore.getState().workspace).toBe('/w/site')
     await waitFor(() => expect(summaryRequests.at(-1)?.get('workspace')).toBe('/w/site'))
     await waitFor(() => expect(traceRequests.at(-1)?.get('workspace')).toBe('/w/site'))
-    await waitFor(() => expect(screen.queryByText('Workspaces')).toBeNull())
-    expect(screen.queryByRole('columnheader', { name: 'Workspace' })).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Projects')).toBeNull())
+    expect(screen.queryByRole('columnheader', { name: 'Project' })).toBeNull()
   })
 
   it('model rows filter only when the backend can filter by that model', async () => {
     useHandlers()
     const user = userEvent.setup()
     renderView()
+    await showBreakdown('Models')
 
     const modelRows = await screen.findAllByRole('button', { name: /show only turns on this model/ })
     expect(modelRows).toHaveLength(1)
@@ -345,7 +356,9 @@ describe('TelemetryView overview', () => {
     await waitFor(() => expect(summaryRequests.at(-1)?.get('days')).toBe('30'))
 
     await user.click(screen.getByRole('radio', { name: '24h' }))
-    await waitFor(() => expect(summaryRequests.at(-1)?.get('days')).toBe('1'))
+    // The 24-hour window is already loaded for the spend tile's last-24-hours line.
+    await waitFor(() => expect(useTelemetryStore.getState().days).toBe(1))
+    expect(summaryRequests.some((p) => p.get('days') === '1')).toBe(true)
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Spend per day' })).toBeNull())
     expect(screen.getByText('Daily activity shows for 7 days or more.')).toBeTruthy()
   })
@@ -392,8 +405,8 @@ describe('TelemetryView overview', () => {
     })
     renderView()
 
-    expect(await screen.findByText('All turns are in one workspace (site). All turns are in one session (Fix login redirect).')).toBeTruthy()
-    expect(screen.queryByText('Workspaces')).toBeNull()
+    expect(await screen.findByText('All turns are in one project (site). All turns are in one chat (Fix login redirect).')).toBeTruthy()
+    expect(screen.queryByText('Projects')).toBeNull()
   })
 
   it('names the workspace and model pickers by what they filter', async () => {
@@ -401,15 +414,15 @@ describe('TelemetryView overview', () => {
     const user = userEvent.setup()
     renderView()
 
-    const workspace = await screen.findByRole('button', { name: 'Workspace' })
-    expect(workspace.textContent).toBe('Workspace:All')
+    const workspace = await screen.findByRole('button', { name: 'Project' })
+    expect(workspace.textContent).toBe('Project:All')
     const model = screen.getByRole('button', { name: 'Model' })
     expect(model.textContent).toBe('Model:All')
 
     await user.click(workspace)
     await user.click(await screen.findByRole('option', { name: 'site' }))
     expect(useTelemetryStore.getState().workspace).toBe('/w/site')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Workspace' }).textContent).toBe('Workspace:site'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Project' }).textContent).toBe('Project:site'))
   })
 
   it('previews eight tools and expands to all', async () => {
@@ -417,6 +430,7 @@ describe('TelemetryView overview', () => {
     const user = userEvent.setup()
     renderView()
 
+    await showBreakdown('Tools')
     await screen.findByText('tool_0')
     expect(screen.queryByText('tool_9')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Show all 10 tools' }))
@@ -428,9 +442,9 @@ describe('TelemetryView overview', () => {
     renderView()
 
     await screen.findByText('Models')
-    expect(screen.queryByLabelText('Workspace')).toBeNull()
+    expect(screen.queryByLabelText('Project')).toBeNull()
     expect(screen.queryByLabelText('Model')).toBeNull()
-    expect(screen.queryByText('Workspaces')).toBeNull()
+    expect(screen.queryByText('Projects')).toBeNull()
   })
 
   it('asks to update the server only once the server has answered without filters', async () => {
@@ -438,9 +452,9 @@ describe('TelemetryView overview', () => {
     renderView()
 
     // Still loading: nothing is known about the server yet.
-    expect(screen.queryByText('Update the server to filter by workspace or model.')).toBeNull()
+    expect(screen.queryByText('Update the server to filter by project or model.')).toBeNull()
     await screen.findByText('Models')
-    expect(screen.getByText('Update the server to filter by workspace or model.')).toBeTruthy()
+    expect(screen.getByText('Update the server to filter by project or model.')).toBeTruthy()
   })
 
   it('explains an empty window', async () => {
@@ -481,7 +495,7 @@ describe('TelemetryView overview', () => {
     const clear = screen.getAllByRole('button', { name: 'Clear filters' })
     await user.click(clear.at(-1)!)
     expect(useTelemetryStore.getState().workspace).toBeNull()
-    await screen.findByText('Workspaces')
+    await screen.findAllByText('Projects')
   })
 })
 
@@ -495,11 +509,12 @@ describe('TelemetryView sessions', () => {
     const onOpenSession = mock(() => {})
     const user = userEvent.setup()
     renderView({ onOpenSession: onOpenSession as (sessionId: string) => void })
+    await showBreakdown('Chats')
 
-    const rows = await screen.findAllByRole('button', { name: /show only this session/ })
+    const rows = await screen.findAllByRole('button', { name: /show only this chat/ })
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Fix login redirect'),
-      expect.stringContaining('Deleted session'),
+      expect.stringContaining('Deleted chat'),
     ])
     // Sessions are a table too: turns, failed, from cache, spend
     expect(rows[0].textContent).toContain('From cache 52%')
@@ -511,16 +526,16 @@ describe('TelemetryView sessions', () => {
 
     // The per-session view: a heading, no workspace or session breakdowns.
     expect(await screen.findByRole('heading', { name: 'Fix login redirect' })).toBeTruthy()
-    expect(screen.queryByText('Sessions')).toBeNull()
-    expect(screen.queryByText('Workspaces')).toBeNull()
-    expect(screen.queryByRole('columnheader', { name: 'Workspace' })).toBeNull()
+    expect(screen.queryByText('Chats')).toBeNull()
+    expect(screen.queryByText('Projects')).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Project' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Open session' }))
+    await user.click(screen.getByRole('button', { name: 'Open chat' }))
     expect(onOpenSession).toHaveBeenCalledWith('sess-1')
 
-    await user.click(screen.getByRole('button', { name: 'Remove session filter' }))
+    await user.click(screen.getByRole('button', { name: 'Remove chat filter' }))
     expect(useTelemetryStore.getState().session).toBeNull()
-    await screen.findByText('Sessions')
+    await screen.findAllByText('Chats')
   })
 
   it('lists a sub-agent session under the session that started it', async () => {
@@ -534,8 +549,9 @@ describe('TelemetryView sessions', () => {
       }),
     })
     renderView()
+    await showBreakdown('Chats')
 
-    const rows = await screen.findAllByRole('button', { name: /show only this session/ })
+    const rows = await screen.findAllByRole('button', { name: /show only this chat/ })
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Fix login redirect'),
       expect.stringContaining('explorer sub-agent'),
@@ -560,7 +576,7 @@ describe('TelemetryView sessions', () => {
     expect(await screen.findByRole('heading', { name: 'Fix login redirect' })).toBeTruthy()
     expect(screen.getByText('Totals include 1 sub-agent session.')).toBeTruthy()
     // The session itself is listed for comparison, not as a shortcut to itself.
-    const shortcuts = screen.getAllByRole('button', { name: /show only this session/ })
+    const shortcuts = screen.getAllByRole('button', { name: /show only this chat/ })
     expect(shortcuts.map((row) => row.textContent)).toEqual([expect.stringContaining('explorer sub-agent')])
     // ...and is marked as the current one.
     const current = document.querySelector('[aria-current="true"]')
@@ -577,8 +593,8 @@ describe('TelemetryView sessions', () => {
     useHandlers({ summary: () => summaryFixture({ by_session: [sessionRow({ session_id: 'sess-2', title: null, deleted: true })] }) })
     renderView({ onOpenSession: () => {} })
 
-    expect(await screen.findByRole('heading', { name: 'Deleted session' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Open session' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Deleted chat' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull()
   })
 
   it('does not offer to open a session it has no row for (no turns in range, or already purged)', async () => {
@@ -586,8 +602,8 @@ describe('TelemetryView sessions', () => {
     useHandlers({ summary: () => summaryFixture({ by_session: [] }) })
     renderView({ onOpenSession: () => {} })
 
-    expect(await screen.findByRole('heading', { name: /^Session / })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Open session' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: /^Chat / })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull()
   })
 })
 
@@ -638,7 +654,7 @@ describe('TelemetryView trace', () => {
 
     const facts = await screen.findByLabelText('Turn summary')
     const labels = Array.from(facts.querySelectorAll('dt')).map((dt) => dt.textContent)
-    expect(labels).toEqual(['Started', 'Workspace', 'Model', 'Duration', 'Tokens in / out', 'Spend (est.)', 'Status'])
+    expect(labels).toEqual(['Started', 'Project', 'Model', 'Duration', 'Tokens in / out', 'Spend (est.)', 'Status'])
     expect(within(facts).getByText('site')).toBeTruthy()
     const model = facts.querySelector('[data-model-name]')
     expect(model?.className).toContain('font-mono')
@@ -653,7 +669,7 @@ describe('TelemetryView trace', () => {
     expect(screen.getByText('lead', { selector: 'span.font-mono' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy trace ID' }).textContent).toBe('trace trace-1')
 
-    await user.click(screen.getByRole('button', { name: 'Open session' }))
+    await user.click(screen.getByRole('button', { name: 'Open chat' }))
     expect(onOpenSession).toHaveBeenCalledWith('sess-1')
   })
 
@@ -728,5 +744,47 @@ describe('TelemetryView trace', () => {
     expect(await screen.findByText("Couldn't load this turn")).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByLabelText('Turn summary')).toBeTruthy()
+  })
+})
+
+describe('TelemetryView as the Usage tab', () => {
+  it('folds the per-day bars and the last 24 hours into the spend tile', async () => {
+    useHandlers({
+      summary: (params) => (params.get('days') === '1'
+        ? summaryFixture({ totals: { ...summaryFixture().totals, estimated_cost_usd: 0.137 } })
+        : summaryFixture()),
+    })
+    renderView()
+
+    const spend = await screen.findByRole('region', { name: 'Spend' })
+    expect(within(spend).getByText('Spend (est.), 7 days')).toBeTruthy()
+    expect(within(spend).getByText('$0.42')).toBeTruthy()
+    expect(await within(spend).findByText('$0.14 in the last 24 hours')).toBeTruthy()
+    expect(within(spend).getByRole('list', { name: 'Spend per day' })).toBeTruthy()
+    const labels = Array.from(screen.getByLabelText('Overview').querySelectorAll('dt')).map((dt) => dt.textContent)
+    expect(labels).toEqual(['Turns', 'Turn duration', 'First token (TTFT)', 'Output speed', 'Tokens', 'Cache hit'])
+  })
+
+  it('shows one breakdown at a time behind a switch', async () => {
+    useHandlers()
+    const user = userEvent.setup()
+    renderView()
+
+    const breakdown = await screen.findByRole('radiogroup', { name: 'Breakdown' })
+    expect(within(breakdown).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Projects', 'Chats', 'Models', 'Tools'])
+    expect(screen.getAllByRole('button', { name: /show only this project/ })).toHaveLength(2)
+    expect(screen.queryByText('tool_0')).toBeNull()
+
+    await user.click(within(breakdown).getByRole('radio', { name: 'Tools' }))
+    expect(screen.getByText('tool_0')).toBeTruthy()
+    expect(screen.queryAllByRole('button', { name: /show only this project/ })).toHaveLength(0)
+    expect(screen.getByText('tool_0').closest('[data-breakdown]')?.className).toContain('oa-fade-in-fast')
+  })
+
+  it('labels its cards in sentence case, never in caps', async () => {
+    useHandlers()
+    const { container } = renderView()
+    await screen.findByLabelText('Overview')
+    expect(container.querySelector('.label-caps')).toBeNull()
   })
 })

@@ -553,6 +553,33 @@ export function useOverlayState({
     return () => window.clearTimeout(timer)
   }, [handleOpenScheduler, schedulerOpenPending, workspace])
 
+  // Usage was asked for (``openTelemetry``: the palette, a turn's usage, the
+  // phone toolbar, a ``/telemetry`` link). With a workspace it opens the
+  // canvas's Usage tab, as Automations does; without one, after the same
+  // settle a restored workspace gets, the overlay is the only surface left.
+  const usageOpenPending = useUIStore((s) => s.usageOpenPending)
+  useEffect(() => {
+    if (!usageOpenPending) return undefined
+    const take = () => {
+      if (!useUIStore.getState().takeUsageOpenRequest()) return
+      if (schedulerInDock) {
+        useUIStore.getState().closeTelemetry()
+        closeOtherMobileOverlays('workspace-panel')
+        setWorkspacePanel((value) => value ?? 'changed')
+        moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'usage' } })
+      } else {
+        useUIStore.getState().openTelemetry()
+      }
+    }
+    // An overlay already up (no workspace) takes a new range or trace at once.
+    if (workspace || useUIStore.getState().telemetryOpen) {
+      take()
+      return undefined
+    }
+    const timer = window.setTimeout(take, SCHEDULER_LINK_SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [closeOtherMobileOverlays, schedulerInDock, usageOpenPending, workspace])
+
   const handleTogglePalette = useCallback(() => {
     if (!useUIStore.getState().paletteOpen) closeOtherMobileOverlays('palette')
     togglePalette()

@@ -31,14 +31,14 @@ const RANGE_FOCUS: RefObject<HTMLElement | null> = {
 
 const RANGE_WORDS: Record<number, string> = { 1: 'Last 24 hours', 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' }
 
-/** "Last 7 days · all workspaces · all models": what the numbers cover. */
+/** "Last 7 days · all projects · all models": what the numbers cover. */
 function UsageScope() {
   const days = useTelemetryStore((s) => s.days)
   const workspace = useTelemetryStore((s) => s.workspace)
   const model = useTelemetryStore((s) => s.model)
   return (
     <span className="max-sm:hidden">
-      {RANGE_WORDS[days] ?? `Last ${days} days`} · {workspace ? workspaceName(workspace) : 'all workspaces'} ·{' '}
+      {RANGE_WORDS[days] ?? `Last ${days} days`} · {workspace ? workspaceName(workspace) : 'all projects'} ·{' '}
       {model ? <span className="font-mono">{model}</span> : 'all models'}
     </span>
   )

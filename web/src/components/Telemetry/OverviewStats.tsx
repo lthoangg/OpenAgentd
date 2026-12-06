@@ -81,6 +81,31 @@ const PERCENTILES = (
   </>
 )
 
+const RANGE_NAMES: Record<number, string> = { 1: '24 hours', 7: '7 days', 30: '30 days', 90: '90 days' }
+
+/**
+ * Spend first and on its own (gallery page 8): the estimate for the range,
+ * what the last 24 hours cost (the old status bar's number), and the per-day
+ * bars under it.
+ */
+export function SpendTile({ data, days, spend24h, chart }: { data: Headline; days: number; spend24h?: number; chart?: ReactNode }) {
+  return (
+    <section aria-label="Spend" className="overflow-hidden rounded-sm border border-(--color-border) bg-(--bg-card)">
+      <div className="flex flex-col gap-0.5 px-3 py-2.5">
+        <p className="text-meta text-(--color-text-muted)">
+          <Term definition={TERMS.spendEstimate}>{`Spend (est.), ${RANGE_NAMES[days] ?? `${days} days`}`}</Term>
+        </p>
+        <p className="font-mono text-lg font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>
+        <p className="flex flex-wrap gap-x-2 text-meta leading-snug text-(--color-text-subtle)">
+          {days > 1 && spend24h !== undefined && <span>{`${formatSpend(spend24h)} in the last 24 hours`}</span>}
+          {data.turns > 0 ? <Pair k="per turn">{formatSpend(data.spendPerTurn)}</Pair> : <span>No turns in this range</span>}
+        </p>
+      </div>
+      {chart}
+    </section>
+  )
+}
+
 export function OverviewStats({ data, onShowFailed }: { data: Headline; onShowFailed?: () => void }) {
   const failedShare = data.turns > 0 ? (data.failedTurns / data.turns) * 100 : 0
   const totalTokens = data.inputTokens + data.outputTokens
@@ -88,17 +113,8 @@ export function OverviewStats({ data, onShowFailed }: { data: Headline; onShowFa
   return (
     <dl
       aria-label="Overview"
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-(--color-border) bg-(--color-border) md:grid-cols-4 xl:grid-cols-7"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-(--color-border) bg-(--color-border) @lg:grid-cols-3 @4xl:grid-cols-6"
     >
-      <Stat
-        label="Spend (est.)"
-        definition={TERMS.spendEstimate}
-        value={formatSpend(data.spend)}
-        detail={data.turns > 0 ? <Pair k="per turn">{formatSpend(data.spendPerTurn)}</Pair> : 'No turns in this range'}
-        // Seven cells: the lead stat spans a row on phones so the two-column
-        // grid fills evenly (the last one spans two on the four-column grid).
-        className="col-span-2 md:col-span-1"
-      />
       <Stat
         label="Turns"
         value={formatCompact(data.turns)}
@@ -156,8 +172,6 @@ export function OverviewStats({ data, onShowFailed }: { data: Headline; onShowFa
         definition={TERMS.cacheHit}
         value={formatPercent(data.cachePercent)}
         detail={<span className="font-mono text-(--color-text-muted)">{formatCompact(data.cachedTokens)} / {formatCompact(data.inputTokens)} in</span>}
-        // The four-column grid has one slot left in its second row: fill it.
-        className="md:col-span-2 xl:col-span-1"
       />
     </dl>
   )

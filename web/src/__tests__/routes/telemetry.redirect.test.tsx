@@ -1,6 +1,6 @@
 /**
- * /telemetry is a deep-link shim: it opens the overlay with the requested
- * range and trace, then replaces the URL with the coding workspace.
+ * /telemetry is a deep-link shim: it asks for Usage (the canvas tab, or the
+ * overlay with no workspace) on the requested range and trace, then goes to /.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
@@ -20,17 +20,17 @@ afterEach(() => {
   cleanup()
   navigate.mockClear()
   search = {}
-  useUIStore.setState({ telemetryOpen: false })
+  useUIStore.setState({ telemetryOpen: false, usageOpenPending: false })
   useTelemetryStore.setState({ days: 7, traceId: null, session: null })
   localStorage.removeItem('oa.telemetry.v1')
 })
 
 describe('/telemetry', () => {
-  it('opens the overlay on the linked range, trace, and session, then goes to /', () => {
+  it('asks for Usage on the linked range, trace, and session, then goes to /', () => {
     search = { days: 30, traceId: 'trace-1', session: 'sess-1' }
     render(<TelemetryPage />)
 
-    expect(useUIStore.getState().telemetryOpen).toBe(true)
+    expect(useUIStore.getState().usageOpenPending).toBe(true)
     expect(useTelemetryStore.getState()).toMatchObject({ days: 30, traceId: 'trace-1', session: 'sess-1' })
     expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true })
   })
@@ -40,6 +40,6 @@ describe('/telemetry', () => {
     render(<TelemetryPage />)
 
     expect(useTelemetryStore.getState()).toMatchObject({ days: 7, traceId: null })
-    expect(useUIStore.getState().telemetryOpen).toBe(true)
+    expect(useUIStore.getState().usageOpenPending).toBe(true)
   })
 })

@@ -1,10 +1,10 @@
 /**
- * Per-day activity: spend or turns as a bar series over the selected window.
+ * Per-day activity, folded into the spend tile: spend or turns as a bar
+ * series over the selected window.
  * Failed turns stack at the base of each turns bar in the error tone. Days
  * with no activity keep their slot so gaps read as gaps.
  */
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { SectionCard, SectionCardHeader } from '@/components/ui/section-card'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatCompact, formatSpend } from '@/utils/telemetryFormat'
@@ -61,8 +61,9 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
   }
 
   return (
-    <SectionCard>
-      <SectionCardHeader className="flex items-center justify-between gap-2 py-1">
+    // Inside the spend tile (``SpendTile``), under its numbers.
+    <div className="border-t border-(--color-border-subtle)">
+      <div className="flex items-center justify-between gap-2 px-3 py-1 text-xs font-medium text-(--color-text-muted)">
         <span>{metric === 'spend' ? 'Spend per day' : 'Turns per day'}</span>
         {hasCost && (
           <SegmentedControl
@@ -74,7 +75,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
             options={METRIC_OPTIONS}
           />
         )}
-      </SectionCardHeader>
+      </div>
       <div className="px-3 pt-2 pb-2.5">
         <div className="mb-1 flex items-baseline justify-between text-meta text-(--color-text-subtle)">
           <span>
@@ -149,6 +150,6 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
           <span>Days in UTC</span>
         </p>
       </div>
-    </SectionCard>
+    </div>
   )
 }

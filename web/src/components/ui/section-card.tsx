@@ -10,7 +10,7 @@
  *   </SectionCard>
  *
  * Design language:
- *   warm paper surface · crisp 1px border · uppercase tracking header ·
+ *   warm paper surface · crisp 1px border · sentence-case header ·
  *   divide-y rows that lift to --bg-page on hover
  */
 import { type ComponentPropsWithRef } from 'react'
@@ -45,7 +45,7 @@ function SectionCardHeader({ className, flush = false, ...props }: SectionCardHe
       className={cn(
         'border-b border-(--color-border-subtle) bg-(--bg-key)/30',
         !flush && 'px-3 py-1.5',
-        'label-caps text-(--color-text-muted)',
+        'text-xs font-medium text-(--color-text-muted)',
         'select-none',
         className,
       )}

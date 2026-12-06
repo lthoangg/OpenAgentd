@@ -37,7 +37,7 @@ export function SessionHeader({
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
         <h3 className="truncate text-base font-semibold text-(--color-text)">
-          {row ? sessionName(row) : `Session ${formatShortId(sessionId)}`}
+          {row ? sessionName(row) : `Chat ${formatShortId(sessionId)}`}
         </h3>
         {facts.length > 0 && <p className="truncate text-xs text-(--color-text-muted)">{facts.join(', ')}</p>}
         {subAgentCount > 0 && (
@@ -54,7 +54,7 @@ export function SessionHeader({
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-(--bg-key) px-2.5 text-xs text-(--color-text-2) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:h-9"
         >
           <MessageSquare size={13} aria-hidden="true" />
-          Open session
+          Open chat
         </button>
       )}
     </div>

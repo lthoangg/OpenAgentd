@@ -66,7 +66,7 @@ describe('coarse-pointer touch targets', () => {
   it('grows the small controls found in the phone audit to 36px on touch', () => {
     const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../../components/${rel}`, import.meta.url)), 'utf8')
     const cases: Array<[string, RegExp]> = [
-      ['Telemetry/SessionHeader.tsx', /pointer-coarse:h-9"[\s\S]{0,80}Open session/],
+      ['Telemetry/SessionHeader.tsx', /pointer-coarse:h-9"[\s\S]{0,80}Open chat/],
       ['settings/WorkspaceGroupsSettings.tsx', /aria-label=\{`Remove \$\{repo\.name\} from[\s\S]{0,300}className="[^"]*pointer-coarse:size-9/],
       ['settings/pages/settings.models/CredentialList.tsx', /aria-label=\{`New name for[\s\S]{0,300}className="[^"]*pointer-coarse:h-9/],
       // Review panel views (audit R10-R12): scheduler ⋯, preview address, model list controls.

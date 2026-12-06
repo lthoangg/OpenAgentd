@@ -71,7 +71,7 @@ function usage(session_id: string, parent_session_id: string | null = null): Ses
 describe('telemetry model', () => {
   it('labels workspaces: unrecorded, chat root, and project basename', () => {
     setChatWorkspaceEntry({ path: '/home/me/.openagentd/chat', name: 'Chat' })
-    expect(workspaceName(null)).toBe('Unknown workspace')
+    expect(workspaceName(null)).toBe('Unknown project')
     expect(workspaceName('/home/me/.openagentd/chat')).toBe('Chat')
     expect(workspaceName('/home/me/code/site')).toBe('site')
   })
@@ -79,9 +79,9 @@ describe('telemetry model', () => {
   it('names sessions by title, else by what they were', () => {
     const base = { title: null, deleted: false, parent_session_id: null, agent_name: 'lead' }
     expect(sessionName({ ...base, title: 'Fix login' })).toBe('Fix login')
-    expect(sessionName({ ...base, deleted: true })).toBe('Deleted session')
+    expect(sessionName({ ...base, deleted: true })).toBe('Deleted chat')
     expect(sessionName({ ...base, parent_session_id: 'p', agent_name: 'explorer' })).toBe('explorer sub-agent')
-    expect(sessionName(base)).toBe('Untitled session')
+    expect(sessionName(base)).toBe('Untitled chat')
   })
 
   it('nests sub-agent sessions under their parent across id forms, keeping rank among siblings', () => {

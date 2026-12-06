@@ -112,24 +112,24 @@ export function FilterBar({
           <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Usage filters">
             <div data-usage-filters="" className="flex flex-col items-start gap-3 px-4 pb-4">
       {facets === null ? (
-        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by workspace or model.</span>
+        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by project or model.</span>
       ) : null}
 
       {workspaces.length > 0 && (
         <Dropdown
-          aria-label="Workspace"
+          aria-label="Project"
           value={workspace ?? ALL}
           onValueChange={(value) => onWorkspaceChange(value === ALL ? null : value)}
           renderValue={(value, label) => (
             <>
-              <span className="text-(--color-text-muted)">Workspace:</span>
+              <span className="text-(--color-text-muted)">Project:</span>
               <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
             </>
           )}
           trigger="All workspaces"
           className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
         >
-          <DropdownItem value={ALL}>All workspaces</DropdownItem>
+          <DropdownItem value={ALL}>All projects</DropdownItem>
           {workspaces.map((path) => (
             <DropdownItem key={path} value={path} title={path}>
               {workspaceName(path)}
@@ -163,12 +163,12 @@ export function FilterBar({
 
       {session !== null && (
         <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-sm bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text)">
-          <span className="text-(--color-text-muted)">Session</span>
-          {sessionLabel ? <span className="min-w-0 truncate font-medium">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the session's title" tone="filled" className="h-3 w-20" />}
+          <span className="text-(--color-text-muted)">Chat</span>
+          {sessionLabel ? <span className="min-w-0 truncate font-medium">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the chat's title" tone="filled" className="h-3 w-20" />}
           <button
             type="button"
             onClick={() => onSessionChange(null)}
-            aria-label="Remove session filter"
+            aria-label="Remove chat filter"
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:size-9"
           >
             <X size={12} aria-hidden="true" />
@@ -209,24 +209,24 @@ export function FilterBar({
       ) : (
         <>
       {facets === null ? (
-        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by workspace or model.</span>
+        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by project or model.</span>
       ) : null}
 
       {workspaces.length > 0 && (
         <Dropdown
-          aria-label="Workspace"
+          aria-label="Project"
           value={workspace ?? ALL}
           onValueChange={(value) => onWorkspaceChange(value === ALL ? null : value)}
           renderValue={(value, label) => (
             <>
-              <span className="text-(--color-text-muted)">Workspace:</span>
+              <span className="text-(--color-text-muted)">Project:</span>
               <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
             </>
           )}
           trigger="All workspaces"
           className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
         >
-          <DropdownItem value={ALL}>All workspaces</DropdownItem>
+          <DropdownItem value={ALL}>All projects</DropdownItem>
           {workspaces.map((path) => (
             <DropdownItem key={path} value={path} title={path}>
               {workspaceName(path)}
@@ -260,12 +260,12 @@ export function FilterBar({
 
       {session !== null && (
         <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-sm bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text)">
-          <span className="text-(--color-text-muted)">Session</span>
-          {sessionLabel ? <span className="min-w-0 truncate font-medium">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the session's title" tone="filled" className="h-3 w-20" />}
+          <span className="text-(--color-text-muted)">Chat</span>
+          {sessionLabel ? <span className="min-w-0 truncate font-medium">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the chat's title" tone="filled" className="h-3 w-20" />}
           <button
             type="button"
             onClick={() => onSessionChange(null)}
-            aria-label="Remove session filter"
+            aria-label="Remove chat filter"
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:size-9"
           >
             <X size={12} aria-hidden="true" />

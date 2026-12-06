@@ -9,17 +9,17 @@
  * same cards into a per-session view under a session heading; the backend
  * counts the session's sub-agent sessions in it, listed in the Sessions card.
  */
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import { useInfiniteTracesQuery, useObservabilitySummaryQuery } from '@/queries'
-import { cn } from '@/lib/utils'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
 import { formatShortId } from '@/utils/telemetryFormat'
 import { ActivityChart } from './ActivityChart'
 import { ModelsCard, SessionsCard, ToolsCard, WorkspacesCard } from './Breakdowns'
 import { FilterBar } from './FilterBar'
 import { dailySeries, headline, sessionKey, sessionName, workspaceName } from './model'
-import { OverviewStats } from './OverviewStats'
+import { OverviewStats, SpendTile } from './OverviewStats'
+import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { RecentTurns } from './RecentTurns'
 import { SessionHeader } from './SessionHeader'
 import { TelemetrySkeleton } from './TelemetrySkeleton'
@@ -67,6 +67,9 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
   const clearFilters = useTelemetryStore((s) => s.clearFilters)
 
   const summary = useObservabilitySummaryQuery(days, { workspace, model, session })
+  // The last 24 hours under the spend number; the range's own query when it is 24 hours.
+  const lastDay = useObservabilitySummaryQuery(1, { workspace, model, session }, { enabled: days > 1 })
+  const [breakdown, setBreakdown] = useState<Breakdown>('projects')
   const turns = useInfiniteTracesQuery(days, TURNS_PAGE_SIZE, { workspace, model, session, errorsOnly })
   const data = summary.data
   // Undefined until the server has answered; null when it predates filters.
@@ -118,9 +121,9 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
     // A one-row breakdown says nothing, so its card is hidden; say why.
     const hiddenNote = [
       workspace === null && session === null && workspaces.length === 1
-        ? `All turns are in one workspace (${workspaceName(workspaces[0].workspace)}).`
+        ? `All turns are in one project (${workspaceName(workspaces[0].workspace)}).`
         : null,
-      session === null && sessions.length === 1 ? `All turns are in one session (${sessionName(sessions[0])}).` : null,
+      session === null && sessions.length === 1 ? `All turns are in one chat (${sessionName(sessions[0])}).` : null,
     ].filter(Boolean).join(' ')
     body = (
       <div className="flex flex-col gap-4 p-3 sm:p-4">
@@ -137,25 +140,33 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
             </span>
           </p>
         )}
+        <SpendTile
+          data={headline(data)}
+          days={days}
+          spend24h={lastDay.data?.totals.estimated_cost_usd}
+          chart={days > 1 ? (
+            <ActivityChart points={dailySeries(data)} hasCost={data.daily_turns.some((d) => d.estimated_cost_usd !== undefined)} />
+          ) : (
+            <p className="border-t border-(--color-border-subtle) px-3 py-2 text-meta text-(--color-text-subtle)">Daily activity shows for 7 days or more.</p>
+          )}
+        />
         <OverviewStats data={headline(data)} onShowFailed={errorsOnly ? undefined : () => setErrorsOnly(true)} />
-        {days > 1 ? (
-          <ActivityChart points={dailySeries(data)} hasCost={data.daily_turns.some((d) => d.estimated_cost_usd !== undefined)} />
-        ) : (
-          <p className="text-meta text-(--color-text-subtle)">Daily activity shows for 7 days or more.</p>
-        )}
-        {(showWorkspaces || showSessions) && (
-          <div className={cn('grid items-start gap-4', showWorkspaces && showSessions && 'lg:grid-cols-2')}>
-            {showWorkspaces && <WorkspacesCard rows={workspaces} onSelect={setWorkspace} />}
-            {showSessions && (
-              <SessionsCard rows={sessions} showWorkspace={workspace === null && session === null} selected={session} onSelect={setSession} />
-            )}
-          </div>
-        )}
         {hiddenNote && <p className="text-meta text-(--color-text-subtle)">{hiddenNote}</p>}
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <ModelsCard rows={data.by_model} filterable={filterableModels} onSelect={setModel} />
-          <ToolsCard rows={data.by_tool} />
-        </div>
+        <BreakdownSwitch
+          value={breakdown}
+          onChange={setBreakdown}
+          options={[
+            ...(showWorkspaces ? [{ value: 'projects' as const, label: 'Projects' }] : []),
+            ...(showSessions ? [{ value: 'chats' as const, label: 'Chats' }] : []),
+            { value: 'models' as const, label: 'Models' },
+            { value: 'tools' as const, label: 'Tools' },
+          ]}
+          render={(shown) =>
+            shown === 'projects' ? <WorkspacesCard rows={workspaces} onSelect={setWorkspace} />
+              : shown === 'chats' ? <SessionsCard rows={sessions} showWorkspace={workspace === null && session === null} selected={session} onSelect={setSession} />
+                : shown === 'models' ? <ModelsCard rows={data.by_model} filterable={filterableModels} onSelect={setModel} />
+                  : <ToolsCard rows={data.by_tool} />}
+        />
         <RecentTurns
           turns={turnRows}
           total={turnTotal}
@@ -194,7 +205,37 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
         onErrorsOnlyChange={setErrorsOnly}
         fetching={summary.isFetching || (turns.isFetching && !turns.isFetchingNextPage)}
       />
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">{body}</div>
+      {/* A container: the tiles fit the canvas width as well as the overlay's. */}
+      <div className="@container min-h-0 flex-1 overflow-x-hidden overflow-y-auto">{body}</div>
     </>
+  )
+}
+
+type Breakdown = 'projects' | 'chats' | 'models' | 'tools'
+
+/**
+ * Where it went, one breakdown at a time (gallery page 8): a switch over
+ * Projects, Chats, Models and Tools; a one-row Projects or Chats breakdown
+ * says nothing, so it is left out. The shown card crossfades in at `fast`.
+ */
+function BreakdownSwitch({
+  value,
+  onChange,
+  options,
+  render,
+}: {
+  value: Breakdown
+  onChange: (value: Breakdown) => void
+  options: SegmentedOption<Breakdown>[]
+  render: (shown: Breakdown) => ReactNode
+}) {
+  const shown = options.some((option) => option.value === value) ? value : options[0].value
+  return (
+    <section aria-label="Breakdowns" className="flex flex-col gap-2">
+      <SegmentedControl label="Breakdown" size="sm" value={shown} onChange={onChange} options={options} className="self-start" />
+      <div key={shown} data-breakdown={shown} className="oa-fade-in-fast">
+        {render(shown)}
+      </div>
+    </section>
   )
 }

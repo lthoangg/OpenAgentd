@@ -31,6 +31,7 @@ export const SCHEDULE_TAB_ID = 'schedule'
 export const PLAN_TAB_ID = 'plan'
 export const BTW_TAB_ID = 'btw'
 export const RESULT_TAB_ID = 'result'
+export const USAGE_TAB_ID = 'usage'
 
 export type DockTab =
   | { id: typeof REVIEW_TAB_ID; type: 'review'; title: 'Git' }
@@ -40,6 +41,8 @@ export type DockTab =
   | { id: typeof BTW_TAB_ID; type: 'btw'; title: 'Side questions' }
   /** A plan chat's Result: how its goal came out (only while the session has a goal). */
   | { id: typeof RESULT_TAB_ID; type: 'result'; title: 'Result' }
+  /** Spend and turn traces (today's Usage overlay, as a tab). */
+  | { id: typeof USAGE_TAB_ID; type: 'usage'; title: 'Usage' }
   | { id: string; type: 'file'; title: string; file: WorkspaceFileInfo }
   | { id: string; type: 'diff'; title: string; path: string; status: ChangedFileStatus }
   | { id: string; type: 'commit'; title: string; commit: GitCommit }
@@ -59,8 +62,8 @@ export type DockTab =
 
 export type DockTabOf<T extends DockTab['type']> = Extract<DockTab, { type: T }>
 
-/** Singleton view tabs the shell can ask the dock to open (Git / Tasks / Scheduled Tasks / Plan / BTW / Goal). */
-export type DockView = 'review' | 'tasks' | 'schedule' | 'plan' | 'btw' | 'result'
+/** Singleton view tabs the shell can ask the dock to open (Git / Tasks / Automations / Plan / BTW / Result / Usage). */
+export type DockView = 'review' | 'tasks' | 'schedule' | 'plan' | 'btw' | 'result' | 'usage'
 
 /**
  * A file tab's info at render time. Tabs keep the listing entry they opened
@@ -120,8 +123,9 @@ export const SCHEDULE_TAB: DockTabOf<'schedule'> = { id: SCHEDULE_TAB_ID, type: 
 export const PLAN_TAB: DockTabOf<'plan'> = { id: PLAN_TAB_ID, type: 'plan', title: 'Plan' }
 export const BTW_TAB: DockTabOf<'btw'> = { id: BTW_TAB_ID, type: 'btw', title: 'Side questions' }
 export const RESULT_TAB: DockTabOf<'result'> = { id: RESULT_TAB_ID, type: 'result', title: 'Result' }
+export const USAGE_TAB: DockTabOf<'usage'> = { id: USAGE_TAB_ID, type: 'usage', title: 'Usage' }
 
-const VIEW_TABS: Record<DockView, DockTab> = { review: REVIEW_TAB, tasks: TASKS_TAB, schedule: SCHEDULE_TAB, plan: PLAN_TAB, btw: BTW_TAB, result: RESULT_TAB }
+const VIEW_TABS: Record<DockView, DockTab> = { review: REVIEW_TAB, tasks: TASKS_TAB, schedule: SCHEDULE_TAB, plan: PLAN_TAB, btw: BTW_TAB, result: RESULT_TAB, usage: USAGE_TAB }
 
 /** The singleton tab a view request opens. */
 export function viewTab(view: DockView): DockTab {

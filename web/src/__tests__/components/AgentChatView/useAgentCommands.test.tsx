@@ -292,13 +292,13 @@ describe("useAgentCommands — navigation", () => {
     expect(openSettings).toHaveBeenCalledWith("switch_computer")
   })
 
-  it("go-telemetry opens the Usage overlay", () => {
+  it("go-telemetry asks for Usage (a canvas tab, or the overlay without a workspace)", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     expect(byId(result.current, "go-telemetry").label).toBe("Open Usage")
-    expect(byId(result.current, "go-telemetry").description).toBe("Spend, turns and traces by workspace and model")
+    expect(byId(result.current, "go-telemetry").description).toBe("Spend, turns and traces by project and model")
     byId(result.current, "go-telemetry").action()
-    expect(useUIStore.getState().telemetryOpen).toBe(true)
-    useUIStore.getState().closeTelemetry()
+    expect(useUIStore.getState().usageOpenPending).toBe(true)
+    useUIStore.getState().takeUsageOpenRequest()
   })
 
   it("offers theme and text size on one Appearance… page, found by the old names", () => {

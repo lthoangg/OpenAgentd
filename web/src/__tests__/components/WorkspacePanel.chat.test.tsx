@@ -17,7 +17,7 @@ const Icon = () => null
 mock.module('lucide-react', () => ({
   MoreHorizontal: Icon, SlidersHorizontal: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
   Globe: Icon, ArrowRight: Icon, MousePointerClick: Icon, RotateCw: Icon, Smartphone: Icon, SquareTerminal: Icon, Send: Icon, Bot: Icon,
-  CalendarClock: Icon, ListTodo: Icon, MessageCircleQuestion: Icon, Target: Icon, CircleCheck: Icon, Square: Icon, Unlink: Icon, MessageSquarePlus: Icon, FileVideo: Icon, ImageOff: Icon,
+  CalendarClock: Icon, Activity: Icon, ListTodo: Icon, MessageCircleQuestion: Icon, Target: Icon, CircleCheck: Icon, Square: Icon, Unlink: Icon, MessageSquarePlus: Icon, FileVideo: Icon, ImageOff: Icon,
   AlertCircle: Icon, ArrowLeft: Icon, CalendarIcon: Icon, Circle: Icon, Clock: Icon, Minus: Icon,
   Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
   ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
@@ -155,7 +155,7 @@ describe('WorkspacePanel in a folder without Git', () => {
 
     expect(launcherRow('Git')).toBeNull()
     const names = Array.from(document.querySelectorAll('[data-dock-launcher] button'), (row) => row.querySelector('span')?.textContent)
-    expect(names).toEqual(['Find file…', 'Browser', 'Terminal', 'Tasks', 'Automations'])
+    expect(names).toEqual(['Find file…', 'Browser', 'Terminal', 'Tasks', 'Automations', 'Usage'])
     // Tools lead, so the hairline sits between Terminal and Tasks.
     const divider = document.querySelector('[data-launcher-divider]') as HTMLElement
     expect(divider.previousElementSibling?.textContent).toContain('Terminal')
@@ -173,7 +173,7 @@ describe('WorkspacePanel in a folder without Git', () => {
   it('keeps Changes first in a repository', async () => {
     await renderPanel(false)
     const names = Array.from(document.querySelectorAll('[data-dock-launcher] button'), (row) => row.querySelector('span')?.textContent)
-    expect(names).toEqual(['Git', 'Tasks', 'Automations', 'Terminal', 'Browser', 'Find file…'])
+    expect(names).toEqual(['Git', 'Tasks', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
   })
 })
 

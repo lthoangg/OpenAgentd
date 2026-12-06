@@ -9,7 +9,7 @@ import { pathBasename } from '@/utils/workspace'
 
 /** Label for a workspace root; ``null`` is a turn recorded before v3.0.0. */
 export function workspaceName(path: string | null): string {
-  if (path === null) return 'Unknown workspace'
+  if (path === null) return 'Unknown project'
   if (isChatWorkspacePath(path)) return 'Chat'
   return pathBasename(path)
 }
@@ -17,9 +17,9 @@ export function workspaceName(path: string | null): string {
 /** Display name for a ``by_session`` row: its title, else what it was. */
 export function sessionName(row: Pick<SessionUsage, 'title' | 'deleted' | 'parent_session_id' | 'agent_name'>): string {
   if (row.title) return row.title
-  if (row.deleted) return 'Deleted session'
+  if (row.deleted) return 'Deleted chat'
   if (row.parent_session_id) return row.agent_name ? `${row.agent_name} sub-agent` : 'Sub-agent'
-  return 'Untitled session'
+  return 'Untitled chat'
 }
 
 /**

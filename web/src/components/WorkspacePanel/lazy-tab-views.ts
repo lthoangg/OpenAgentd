@@ -2,6 +2,7 @@ import { lazySurface } from '@/lib/lazy-surface'
 
 // Dock views kept out of the startup bundle; prefetched while the app is idle.
 export const SchedulerDockView = lazySurface(() => import('../SchedulerPanel/SchedulerDockView'), 'SchedulerDockView')
+export const UsageDockView = lazySurface(() => import('../Telemetry/UsageDockView'), 'UsageDockView')
 export const AttachmentTabView = lazySurface(() => import('./AttachmentTabView'), 'AttachmentTabView')
 export const CommandTabView = lazySurface(() => import('./CommandTabView'), 'CommandTabView')
 export const PlanTabView = lazySurface(() => import('./PlanTabView'), 'PlanTabView')

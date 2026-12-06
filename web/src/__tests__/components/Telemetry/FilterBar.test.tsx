@@ -24,7 +24,7 @@ function renderLoadingTitle() {
       fetching
     />,
   )
-  return screen.getByRole('status', { name: "Loading the session's title" })
+  return screen.getByRole('status', { name: "Loading the chat's title" })
 }
 
 describe('FilterBar session chip', () => {

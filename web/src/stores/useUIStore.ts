@@ -59,6 +59,11 @@ interface UIStore {
   requestSchedulerOpen: (taskId: string | null) => void
   /** Clear a pending scheduler request; true when there was one. */
   takeSchedulerOpenRequest: () => boolean
+  /** Usage was asked for: the chat view opens its canvas tab, or the overlay without a workspace. */
+  usageOpenPending: boolean
+  requestUsageOpen: () => void
+  /** Clear a pending Usage request; true when there was one. */
+  takeUsageOpenRequest: () => boolean
   /**
    * Text a deep link (``openagentd://new?prompt=…``) asked to put in a new
    * draft's composer in ``workspace``. Kept until that draft's composer
@@ -125,6 +130,24 @@ export const useUIStore = create<UIStore>()(
     takeSchedulerOpenRequest: () => {
       if (!get().schedulerOpenPending) return false
       set((state) => { state.schedulerOpenPending = false })
+      return true
+    },
+    usageOpenPending: false,
+    requestUsageOpen: () => {
+      // Usage comes forward wherever it opens: the other surfaces step aside.
+      set((state) => {
+        state.usageOpenPending = true
+        state.schedulerOpen = false
+        state.runPickerOpen = false
+        state.paletteOpen = false
+        state.quickOpenOpen = false
+        state.shortcutsHelpOpen = false
+      })
+      _closeSettings?.()
+    },
+    takeUsageOpenRequest: () => {
+      if (!get().usageOpenPending) return false
+      set((state) => { state.usageOpenPending = false })
       return true
     },
     composerPrefill: null,

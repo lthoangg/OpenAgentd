@@ -114,7 +114,7 @@ export function TraceView({
             </button>
             {summary.sessionId && onOpenSession && (
               <button type="button" onClick={() => onOpenSession(summary.sessionId!)} className={ACTION_CLASS}>
-                Open session
+                Open chat
               </button>
             )}
           </div>
@@ -127,7 +127,7 @@ export function TraceView({
           <Fact label="Started" title={formatFullDateTime(new Date(summary.startMs))}>
             {shortDateTime(summary.startMs)}
           </Fact>
-          <Fact label="Workspace" title={summary.workspace ?? undefined}>
+          <Fact label="Project" title={summary.workspace ?? undefined}>
             {summary.workspace === undefined ? '-' : workspaceName(summary.workspace)}
           </Fact>
           <Fact label="Model" title={summary.providerModel ?? undefined}>

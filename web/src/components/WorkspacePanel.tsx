@@ -83,6 +83,7 @@ import {
   PLAN_TAB,
   REVIEW_TAB_ID,
   SCHEDULE_TAB,
+  USAGE_TAB,
   TASKS_TAB,
   basename,
   fileTabId,
@@ -90,7 +91,7 @@ import {
 } from './WorkspacePanel/dock-tabs'
 import type { DockRequestSlot } from './WorkspacePanel/dock-requests-state'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
-import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTabView, PlanTabView, SchedulerDockView, TerminalSubPanel } from './WorkspacePanel/lazy-tab-views'
+import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTabView, PlanTabView, SchedulerDockView, TerminalSubPanel, UsageDockView } from './WorkspacePanel/lazy-tab-views'
 
 const EMPTY_TODOS: TodoItem[] = []
 /** Tabs the strip's More actions Refresh reloads: the ones read from the workspace's files and Git. */
@@ -358,6 +359,7 @@ export function WorkspacePanel({
     onOpenTasks: mobile ? undefined : () => openTab(TASKS_TAB),
     onOpenSideQuestions: mobile || !sessionId || !hasSideQuestions ? undefined : () => openTab(BTW_TAB),
     onOpenSchedule: () => openTab(SCHEDULE_TAB),
+    onOpenUsage: () => openTab(USAGE_TAB),
     onOpenTerminal: () => openTerminal(),
     onOpenPreview: canPreview ? openNewPreview : undefined,
     onOpenFile: openQuickOpen,
@@ -514,6 +516,8 @@ export function WorkspacePanel({
         )
       case 'schedule':
         return <SchedulerDockView contextWorkspace={chatWorkspace ? null : workspace} />
+      case 'usage':
+        return <UsageDockView />
       case 'preview':
         return null
       default:

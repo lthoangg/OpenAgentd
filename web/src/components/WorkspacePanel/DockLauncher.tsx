@@ -8,7 +8,7 @@
  * Git once the Plan is showing.
  */
 import { Fragment, type KeyboardEvent, type ReactNode } from 'react'
-import { CalendarClock, ChevronRight, FileText, GitCompare, Globe, ListTodo, MessageCircleQuestion, Search, Target, TerminalSquare } from 'lucide-react'
+import { Activity, CalendarClock, ChevronRight, FileText, GitCompare, Globe, ListTodo, MessageCircleQuestion, Search, Target, TerminalSquare } from 'lucide-react'
 
 import type { OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
@@ -36,6 +36,7 @@ export interface DockOpenActions {
   onOpenTasks?: () => void
   onOpenSideQuestions?: () => void
   onOpenSchedule?: () => void
+  onOpenUsage?: () => void
   onOpenTerminal?: () => void
   onOpenPreview?: () => void
   onOpenFile?: () => void
@@ -70,6 +71,7 @@ export function dockOpenItems(
   view('tasks', 'Tasks', <ListTodo size={14} aria-hidden="true" />, actions.onOpenTasks)
   view('btw', 'Side questions', <MessageCircleQuestion size={14} aria-hidden="true" />, actions.onOpenSideQuestions)
   view('schedule', 'Automations', <CalendarClock size={14} aria-hidden="true" />, actions.onOpenSchedule)
+  view('usage', 'Usage', <Activity size={14} aria-hidden="true" />, actions.onOpenUsage)
   for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.icon, panel.run)
   tool('terminal', 'Terminal', <TerminalSquare size={14} aria-hidden="true" />, actions.onOpenTerminal)
   tool('preview', 'Browser', <Globe size={14} aria-hidden="true" />, actions.onOpenPreview)

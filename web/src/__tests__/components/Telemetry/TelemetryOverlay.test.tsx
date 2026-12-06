@@ -1,7 +1,7 @@
 /**
  * TelemetryOverlay — the root-mounted shell: the shared AppOverlay frame
  * (wide, app-level), open/close through the stores, Escape steps out of a
- * trace before closing, and "Open session" leaves the overlay for the
+ * trace before closing, and "Open chat" leaves the overlay for the
  * session route.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
@@ -17,8 +17,15 @@ const navigate = mock(() => Promise.resolve())
 mock.module('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 
 import { TelemetryOverlay } from '@/components/Telemetry/TelemetryOverlay'
-import { openTelemetry, useTelemetryStore } from '@/stores/useTelemetryStore'
+import { openTelemetry as askForUsage, useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
+
+/** Usage with no workspace: the chat view hands the request to this overlay. */
+function openTelemetry(options: Parameters<typeof askForUsage>[0] = {}) {
+  askForUsage(options)
+  useUIStore.getState().takeUsageOpenRequest()
+  useUIStore.getState().openTelemetry()
+}
 
 const API = 'http://localhost/api/observability'
 const server = setupServer(
@@ -115,7 +122,7 @@ describe('TelemetryOverlay', () => {
     expect(screen.getByRole('dialog', { name: 'Usage' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy()
     // The subtitle says what the numbers cover
-    expect(screen.getByText('Last 7 days · all workspaces · all models')).toBeTruthy()
+    expect(screen.getByText('Last 7 days · all projects · all models')).toBeTruthy()
     expect(await screen.findByText('No usage yet')).toBeTruthy()
     expect(screen.queryByText('No telemetry yet')).toBeNull()
   })
@@ -161,7 +168,7 @@ describe('TelemetryOverlay', () => {
     const user = userEvent.setup()
     renderOverlay()
     act(() => openTelemetry({ traceId: 'trace-9' }))
-    await screen.findByRole('button', { name: 'Open session' })
+    await screen.findByRole('button', { name: 'Open chat' })
     act(() => useTelemetryStore.getState().selectSpan('run'))
 
     // With a span open, Back goes to the trace, not the usage overview
@@ -192,12 +199,12 @@ describe('TelemetryOverlay', () => {
     expect(useUIStore.getState().telemetryOpen).toBe(false)
   })
 
-  it('"Open session" closes the overlay and routes to the session', async () => {
+  it('"Open chat" closes the overlay and routes to the session', async () => {
     const user = userEvent.setup()
     renderOverlay()
     act(() => openTelemetry({ traceId: 'trace-9' }))
 
-    await user.click(await screen.findByRole('button', { name: 'Open session' }))
+    await user.click(await screen.findByRole('button', { name: 'Open chat' }))
     expect(useUIStore.getState().telemetryOpen).toBe(false)
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'sess-9' } }))
   })

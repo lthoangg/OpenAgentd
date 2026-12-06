@@ -89,8 +89,9 @@ export const useTelemetryStore = create<TelemetryState>()(
 )
 
 /**
- * Open the telemetry overlay, optionally jumping to a range, filter, or trace
- * (deep links from ``/telemetry?traceId=…``, the palette, and the status bar).
+ * Open Usage, optionally on a range, filter, or trace (deep links from
+ * ``/telemetry?traceId=…``, the palette, a turn's usage). The chat view takes
+ * the request: the canvas's Usage tab with a workspace, else the overlay.
  * Filters carry over from the last visit; an open trace does not, so entry
  * points without a ``traceId`` land on the overview.
  */
@@ -101,5 +102,5 @@ export function openTelemetry(options: OpenTelemetryOptions = {}): void {
   if (options.model !== undefined) patch.model = options.model
   if (options.session !== undefined) patch.session = options.session
   useTelemetryStore.setState(patch)
-  useUIStore.getState().openTelemetry()
+  useUIStore.getState().requestUsageOpen()
 }

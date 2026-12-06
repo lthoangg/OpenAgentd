@@ -89,7 +89,7 @@ export function RecentTurns({
                 <tr className="border-b border-(--color-border)/60 text-left">
                   <th scope="col" className={TH}>When</th>
                   {showAgent && <th scope="col" className={TH}>Agent</th>}
-                  {showWorkspace && <th scope="col" className={TH}>Workspace</th>}
+                  {showWorkspace && <th scope="col" className={TH}>Project</th>}
                   {showModel && <th scope="col" className={TH}>Model</th>}
                   <th scope="col" className={`${TH} text-right`}>Duration</th>
                   <th scope="col" className={`${TH} text-right`}>Tokens in / out</th>

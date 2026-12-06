@@ -23,7 +23,7 @@ export function ProblemStrip({ strip }: { strip: Problem }) {
       {strip.busy && (
         <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-[1.5px] border-current border-t-transparent motion-safe:animate-spin" />
       )}
-      <p className="min-w-0 flex-1 truncate">{strip.text}</p>
+      <p className="min-w-0 flex-1 text-pretty">{strip.text}</p>
       {strip.actions?.map((action) => (
         <Button key={action.label} type="button" size="xs" variant={action.quiet ? 'ghost' : 'default'} disabled={action.disabled} onClick={action.run}>
           {action.label}

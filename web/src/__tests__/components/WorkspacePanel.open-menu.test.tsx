@@ -275,7 +275,7 @@ describe('Review dock "+" menu', () => {
     expect(names).toEqual(['Git', 'Tasks', 'Scheduled tasks', 'Terminal', 'Browser', 'Find file…'])
     expect(launcher.querySelectorAll('[data-launcher-divider]')).toHaveLength(1)
 
-    await userEvent.setup().click(within(launcher).getByRole('button', { name: 'Tasks (Ctrl+T)' }))
+    await userEvent.setup().click(within(launcher).getByRole('button', { name: 'Tasks' }))
     expect(screen.getByRole('button', { name: 'Tasks' }).getAttribute('aria-current')).toBe('true')
   })
 

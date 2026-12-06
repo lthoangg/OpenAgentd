@@ -9,9 +9,9 @@
  * scroll under it (``useStickyFold``), and a Collapse row ends the steps. An
  * opened step pins its own header just below the row.
  *
- * While the agent works, the row reads "Working · 1m 12s · shell bun test":
- * how long the turn has run, then the step taking output (or the counts so
- * far). A blue dot marks it live; no text blinks. A
+ * While the agent works, the row reads "Working · 1m 12s · Tasks 2 of 5 ·
+ * shell bun test": how long the turn has run, how far its task list is,
+ * then the step taking output (or the counts so far). A blue dot marks it live; no text blinks. A
  * turn waiting on the user is not working, so its row shows the counts.
  * A compaction divider ends the row before it, which then shows its counts;
  * the steps after the divider get a row of their own.
@@ -74,7 +74,7 @@ const ROW_CLASS = 'group inline-flex max-w-full items-center gap-1.5 py-1 text-l
 /** The row's height (``ROW_CLASS``: one ``text-xs`` line plus ``py-1``, or ``min-h-9`` on touch), so an opened step pins below it. */
 const BELOW_ROW = '[--fold-top:1.5rem] pointer-coarse:[--fold-top:2.25rem]'
 
-export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, children }: {
+export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, tasks = null, children }: {
   /** Names the fold, so it is still open when it comes back into the page. */
   foldKey?: string
   /** The folded blocks. */
@@ -85,6 +85,8 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
   startedAt?: number
   /** The step taking output right now, if the turn ends on one. */
   currentStep?: ContentBlock | null
+  /** The turn's task list, so the working row reads "Tasks 2 of 5". */
+  tasks?: { done: number; total: number } | null
   children: ReactNode
 }) {
   const { open, setOpen, close, anchorRef: rowRef } = useStickyFold(foldWasOpen(foldKey))
@@ -125,6 +127,7 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
               <span className="size-1.5 shrink-0 rounded-full bg-(--color-text-2)" aria-hidden="true" />
               <span className="shrink-0 font-semibold text-(--color-text)">Working</span>
               {elapsed && <span className="shrink-0 text-(--color-text-muted)">{` · ${elapsed}`}</span>}
+              {tasks && <span className="shrink-0" data-work-tasks="">{` · Tasks ${tasks.done} of ${tasks.total}`}</span>}
               {doing && <span className="min-w-0 truncate">{` · ${doing}`}</span>}
             </>
           ) : (

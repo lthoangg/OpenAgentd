@@ -173,7 +173,6 @@ export interface UseOverlayStateResult {
   openWorkspaceDialogKey: number
   /** Bumped by ⌘⇧F: the sidebar opens its session search. */
   searchSessionsKey: number
-  showTodos: boolean
 
   closeOtherMobileOverlays: (keep: MobileOverlay) => void
   handleWorkspaceFiles: () => void
@@ -201,7 +200,6 @@ export interface UseOverlayStateResult {
   /** Open Session Settings to pick another model. */
   handleSwitchModel: () => void
   handleToggleQuickOpen: () => void
-  handleSetShowTodos: Dispatch<SetStateAction<boolean>>
   /** ⌘T, the header Tasks button, and the palette's Task List command. */
   handleToggleTasks: () => void
   /**
@@ -291,7 +289,6 @@ export function useOverlayState({
   }, [setSidebarCollapsed, sidebarDrawer])
   const [openWorkspaceDialogKey, setOpenWorkspaceDialogKey] = useState(0)
   const [searchSessionsKey, setSearchSessionsKey] = useState(0)
-  const [showTodos, setShowTodos] = useState(false)
 
   useEffect(() => {
     setFileViewer(null)
@@ -325,7 +322,6 @@ export function useOverlayState({
       setWorkspacePanel(null)
       setFileViewer(null)
     }
-    if (toClose.has('todos')) setShowTodos(false)
     const ui = useUIStore.getState()
     if (toClose.has('scheduler')) ui.closeScheduler()
     if (toClose.has('capabilities')) ui.closeRunPicker()
@@ -572,35 +568,19 @@ export function useOverlayState({
     toggleQuickOpen()
   }, [closeOtherMobileOverlays, toggleQuickOpen])
 
-  const handleSetShowTodos = useCallback<typeof setShowTodos>((value) => {
-    setShowTodos((prev) => {
-      const next = typeof value === 'function' ? value(prev) : value
-      if (next && !prev) closeOtherMobileOverlays('todos')
-      return next
-    })
-  }, [closeOtherMobileOverlays])
-
+  // ⌘⇧… and the palette's Tasks: the dock's Tasks tab (the task list
+  // otherwise stays in the thread, as the todo step's folded result).
   const handleToggleTasks = useCallback(() => {
     if (dockViewsEnabled) toggleDockView('tasks')
-    else handleSetShowTodos((value) => !value)
-  }, [dockViewsEnabled, handleSetShowTodos, toggleDockView])
-
-  // The fallback popover must not linger when the dock takes over (e.g. a
-  // workspace attaches while it is open on desktop).
-  useEffect(() => {
-    if (dockViewsEnabled) setShowTodos(false)
-  }, [dockViewsEnabled])
+  }, [dockViewsEnabled, toggleDockView])
 
   const handleOpenPlan = useCallback(() => {
-    if (!workspace) {
-      handleSetShowTodos(true)
-      return
-    }
+    if (!workspace) return
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
     moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'plan' } })
-  }, [closeOtherMobileOverlays, handleSetShowTodos, isMobile, workspace])
+  }, [closeOtherMobileOverlays, isMobile, workspace])
 
   const handleOpenSideQuestions = useCallback((sessionId: string) => {
     if (!dockViewsEnabled) {
@@ -758,7 +738,6 @@ export function useOverlayState({
     setSidebarDrawerOpen,
     openWorkspaceDialogKey,
     searchSessionsKey,
-    showTodos,
 
     closeOtherMobileOverlays,
     handleWorkspaceFiles,
@@ -776,7 +755,6 @@ export function useOverlayState({
     handleTogglePalette,
     handleSwitchModel,
     handleToggleQuickOpen,
-    handleSetShowTodos,
     handleToggleTasks,
     handleOpenPlan,
     handleOpenSideQuestions,

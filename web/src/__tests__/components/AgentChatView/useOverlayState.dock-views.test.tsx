@@ -64,7 +64,6 @@ describe('useOverlayState dock views', () => {
 
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockViewRequest).toEqual({ view: 'tasks', key: 1 })
-    expect(result.current.showTodos).toBe(false)
   })
 
   it('hides the dock on a second press while that view is focused', () => {
@@ -88,13 +87,12 @@ describe('useOverlayState dock views', () => {
     expect(useUIStore.getState().schedulerOpen).toBe(false)
   })
 
-  it('keeps the tasks popover on mobile but opens the scheduler in the dock sheet', () => {
+  it('has no tasks popover on mobile (the list stays in the thread) but opens the scheduler in the dock sheet', () => {
     const { result, args } = renderOverlay({ isMobile: true })
     expect(result.current.dockViewsEnabled).toBe(false)
     expect(result.current.schedulerInDock).toBe(true)
 
     act(() => result.current.handleToggleTasks())
-    expect(result.current.showTodos).toBe(true)
     expect(result.current.dockViewRequest).toBeNull()
 
     act(() => result.current.handleToggleScheduler())
@@ -102,8 +100,6 @@ describe('useOverlayState dock views', () => {
     expect(useUIStore.getState().schedulerOpen).toBe(false)
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-    // Opening the sheet closes the tasks popover (single-overlay rule).
-    expect(result.current.showTodos).toBe(false)
 
     act(() => result.current.setDockActiveView('schedule'))
     act(() => result.current.handleToggleScheduler())
@@ -119,11 +115,8 @@ describe('useOverlayState dock views', () => {
     expect(useUIStore.getState().schedulerOpen).toBe(true)
   })
 
-  it('falls back to the popover and overlay on desktop without a workspace', () => {
+  it('falls back to the overlay on desktop without a workspace', () => {
     const { result, args } = renderOverlay({ workspace: null })
-
-    act(() => result.current.handleToggleTasks())
-    expect(result.current.showTodos).toBe(true)
 
     act(() => result.current.handleToggleScheduler())
     expect(args.toggleScheduler).toHaveBeenCalledTimes(1)
@@ -154,23 +147,19 @@ describe('useOverlayState Plan view', () => {
     expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 1 })
   })
 
-  it('opens the dock sheet on mobile too, closing the tasks popover', () => {
+  it('opens the dock sheet on mobile too', () => {
     const { result } = renderOverlay({ isMobile: true })
-    act(() => result.current.handleToggleTasks())
-    expect(result.current.showTodos).toBe(true)
 
     act(() => result.current.handleOpenPlan())
 
     expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 1 })
-    expect(result.current.showTodos).toBe(false)
   })
 
-  it('falls back to the tasks popover without a workspace', () => {
+  it('does nothing without a workspace, which has no Plan tab', () => {
     const { result } = renderOverlay({ workspace: null })
 
     act(() => result.current.handleOpenPlan())
 
-    expect(result.current.showTodos).toBe(true)
     expect(result.current.dockViewRequest).toBeNull()
   })
 
@@ -255,14 +244,12 @@ describe('useOverlayState Goal view', () => {
     expect(result.current.dockViewRequest).toEqual({ view: 'goal', key: 1 })
   })
 
-  it('opens the dock drawer on phones too, closing the tasks popover', () => {
+  it('opens the dock drawer on phones too', () => {
     const { result } = renderOverlay({ isMobile: true })
-    act(() => result.current.handleToggleTasks())
 
     act(() => result.current.handleOpenGoal())
 
     expect(result.current.dockViewRequest).toEqual({ view: 'goal', key: 1 })
-    expect(result.current.showTodos).toBe(false)
   })
 
   it('does nothing without a workspace, which has no dock', () => {

@@ -9,7 +9,6 @@ import { cleanup, render, screen } from '@testing-library/react'
 mock.module('@/components/SchedulerPanel', () => ({
   SchedulerPanel: ({ open }: { open: boolean }) => <div role="dialog" aria-label="Scheduled tasks" data-open={open} />,
 }))
-mock.module('@/components/TodosPopover', () => ({ TodosPopover: () => null }))
 mock.module('@/components/CommandPalette', () => ({ CommandPalette: () => null, QuickOpen: () => null }))
 mock.module('@/components/AgentChatView/PaletteHost', () => ({
   PaletteHost: (props: { scope?: string; sessionId: string | null; workspaceFiles?: unknown[]; filesLoading?: boolean; onFileOpen?: unknown }) => (
@@ -37,9 +36,6 @@ afterEach(cleanup)
 function panels(open: { scheduler?: boolean; palette?: boolean; findFile?: boolean; noWorkspace?: boolean }) {
   return (
     <AgentChatPanels
-      showTodos={false}
-      onShowTodosChange={() => {}}
-      todos={[]}
       schedulerOpen={open.scheduler ?? false}
       onCloseScheduler={() => {}}
       showPalette={open.palette ?? false}

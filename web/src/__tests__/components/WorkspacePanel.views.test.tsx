@@ -1,5 +1,5 @@
 /**
- * Review dock view tabs — the desktop Tasks (⌘T) and Schedule tabs.
+ * Review dock view tabs — the desktop Tasks and Schedule tabs.
  *
  * The shell asks the dock to open a view through a keyed request that stays
  * pending until the dock reports it took it up (``dock-requests-state``),
@@ -176,7 +176,8 @@ describe('Review dock Tasks tab', () => {
     await shell.setMounted(false)
 
     await shell.setMounted(true)
-    expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
+    // The tab is gone (the empty launcher still lists Tasks).
+    expect(screen.queryByRole('button', { name: 'Close Tasks' })).toBeNull()
   })
 
   it('a request made while the dock is closed waits for it, and is taken up once it mounts', async () => {
@@ -208,10 +209,11 @@ describe('Review dock Tasks tab', () => {
     await screen.findByRole('button', { name: 'Tasks' })
 
     await act(async () => { view.rerenderWith({ sessionId: 'session-2', request: null }) })
-    expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
+    // The tab is gone (the empty launcher still lists Tasks).
+    expect(screen.queryByRole('button', { name: 'Close Tasks' })).toBeNull()
 
     await act(async () => { view.rerenderWith({ sessionId: 'session-1', request: null }) })
-    expect(screen.getByRole('button', { name: 'Tasks' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Close Tasks' })).toBeTruthy()
   })
 
   it('reports null when the view tab is closed or the dock unmounts', async () => {
@@ -221,7 +223,8 @@ describe('Review dock Tasks tab', () => {
     await screen.findByRole('button', { name: 'Tasks' })
 
     await user.click(screen.getByRole('button', { name: 'Close Tasks' }))
-    expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
+    // The tab is gone (the empty launcher still lists Tasks).
+    expect(screen.queryByRole('button', { name: 'Close Tasks' })).toBeNull()
     expect(reported.at(-1)).toBeNull()
 
     view.rerenderWith({ request: { view: 'tasks', key: 2 } })

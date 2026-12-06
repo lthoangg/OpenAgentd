@@ -119,6 +119,18 @@ function describeTodoOutcome(outcome: string, tasks: TodoResultTask[]): string {
   return task ? `${m[1]} "${task.content}"${m[3]} · ${m[2]}` : outcome
 }
 
+/**
+ * How far the board is: done tasks of the ones not cancelled, for the
+ * thread's "Tasks N of M". ``null`` when the result is not a board.
+ */
+export function todoProgress(result: string | undefined): { done: number; total: number } | null {
+  if (!result) return null
+  const parsed = parseTodoList(result)
+  if (!parsed || parsed.tasks.length === 0) return null
+  const live = parsed.tasks.filter((task) => task.status !== 'cancelled')
+  return { done: live.filter((task) => task.status === 'completed').length, total: live.length }
+}
+
 export function TodoListResult({ result }: { result: string }) {
   if (result.trim() === 'No todos.') {
     return <EmptyState fill={false} icon={ListTodo} title="No tasks" className="py-3" />

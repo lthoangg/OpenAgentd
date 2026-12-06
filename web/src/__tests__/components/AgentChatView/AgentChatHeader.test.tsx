@@ -17,9 +17,6 @@ function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>>
     sessionTitle: 'Fix updater restart',
     onSidebarToggle: () => undefined,
     sessionId: 'session-1',
-    todos: [],
-    onToggleTasks: () => undefined,
-    tasksViewActive: false,
     workspacePanel: null,
     onWorkspaceFiles: () => undefined,
     ...overrides,
@@ -47,10 +44,10 @@ describe('AgentChatHeader', () => {
     expect(screen.getByText('Workspace A')).toBeInTheDocument()
   })
 
-  it('keeps the mobile header to sidebar, title, Tasks and Review panel, with no More sheet', () => {
+  it('keeps the mobile header to sidebar, title and Review panel (no Tasks: the list stays in the thread), with no More sheet', () => {
     const { container } = renderHeader({ isMobile: true })
     const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-    expect(names).toEqual(['Toggle sidebar', 'Tasks', 'Review panel'])
+    expect(names).toEqual(['Toggle sidebar', 'Review panel'])
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -83,10 +80,10 @@ describe('AgentChatHeader', () => {
       expect(lead.contains(screen.getByRole('button', { name: 'Show sidebar' }))).toBe(true)
     })
 
-    it('puts the Tasks and canvas buttons at its end, no wider than they are', () => {
+    it('puts the canvas button at its end, no wider than it is, and no Tasks button', () => {
       renderHeader({ isMobile: false })
       const trail = document.querySelector('[data-header-actions]') as HTMLElement
-      expect(trail.contains(screen.getByRole('button', { name: 'Tasks' }))).toBe(true)
+      expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
       expect(trail.contains(screen.getByRole('button', { name: 'Review panel' }))).toBe(true)
       expect(document.querySelector('[data-header-cap]')).toBeNull()
     })
@@ -223,7 +220,6 @@ describe('AgentChatHeader', () => {
       'Show sidebar',
       'Search',
       'New chat',
-      'Tasks',
       'Review panel',
     ])
     for (const el of buttons) {
@@ -262,7 +258,6 @@ describe('AgentChatHeader', () => {
       ['Show sidebar', /^Show sidebar \((⌘B|Ctrl\+B)\)$/],
       ['Search', /^Search \((⌘K|Ctrl\+K)\)$/],
       ['New chat', /^New chat \((⌘N|Ctrl\+N)\)$/],
-      ['Tasks', /^Tasks \((⌘T|Ctrl\+T)\)$/],
       ['Review panel', /^Show Review panel \((⌘D|Ctrl\+D)\)$/],
     ]
     for (const [name, form] of cases) {
@@ -275,7 +270,7 @@ describe('AgentChatHeader', () => {
   it('sizes every mobile header action to the full header height on touch', () => {
     renderHeader({ isMobile: true })
 
-    for (const name of ['Toggle sidebar', 'Tasks', 'Review panel']) {
+    for (const name of ['Toggle sidebar', 'Review panel']) {
       expect([name, hasTouchFooting(screen.getByRole('button', { name }))]).toEqual([name, true])
     }
   })
@@ -337,9 +332,6 @@ describe('AgentChatHeader', () => {
         sessionTitle={null}
         onSidebarToggle={() => undefined}
         sessionId="session-1"
-        todos={[]}
-        onToggleTasks={() => undefined}
-        tasksViewActive={false}
         workspacePanel="changed"
         onWorkspaceFiles={() => undefined}
       />,
@@ -347,91 +339,11 @@ describe('AgentChatHeader', () => {
     expect(screen.getByRole('button', { name: 'Review panel' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('routes the desktop Tasks button through onToggleTasks with progress and pressed state', async () => {
-    const user = userEvent.setup()
-    const onToggleTasks = mock(() => {})
-    renderHeader({
-      isMobile: false,
-      onToggleTasks,
-      tasksViewActive: true,
-      todos: [
-        { task_id: '1', content: 'Plan', status: 'completed' },
-        { task_id: '2', content: 'Build', status: 'in_progress' },
-        { task_id: '3', content: 'Ship', status: 'pending' },
-      ],
-    })
 
-    const button = screen.getByRole('button', { name: 'Tasks' })
-    expect(button).toHaveAttribute('aria-pressed', 'true')
-    expect(button).toHaveTextContent('1/3')
-    await user.click(button)
-    expect(onToggleTasks).toHaveBeenCalledTimes(1)
-  })
 
-  it('puts a dot on the Tasks button while a task is in progress, and none otherwise', () => {
-    const dot = () => screen.getByRole('button', { name: 'Tasks' }).querySelector('span.rounded-full.h-1\\.5')
-    const working = renderHeader({
-      isMobile: false,
-      todos: [
-        { task_id: '1', content: 'Plan', status: 'completed' },
-        { task_id: '2', content: 'Build', status: 'in_progress' },
-      ],
-    })
-    expect(dot()).not.toBeNull()
-    working.unmount()
 
-    renderHeader({
-      isMobile: false,
-      todos: [
-        { task_id: '1', content: 'Plan', status: 'completed' },
-        { task_id: '2', content: 'Build', status: 'pending' },
-        { task_id: '3', content: 'Ship', status: 'cancelled' },
-      ],
-    })
-    expect(dot()).toBeNull()
-  })
 
-  it('shows the live goal as a ring on the Tasks button, and nothing without one', () => {
-    const goalState = { tone: 'wait' as const, text: 'Goal · Needs you · a question' }
-    const { unmount } = renderHeader({ isMobile: false, goalState })
-    expect(screen.getByRole('button', { name: 'Tasks' }).querySelector('[data-goal-ring="wait"]')).not.toBeNull()
-    unmount()
 
-    const phone = renderHeader({ isMobile: true, goalState })
-    expect(screen.getByRole('button', { name: 'Tasks' }).querySelector('[data-goal-ring="wait"]')).not.toBeNull()
-    phone.unmount()
-
-    renderHeader({ isMobile: false })
-    expect(document.querySelector('[data-goal-ring]')).toBeNull()
-  })
-
-  it('disables the desktop Tasks button without a session', () => {
-    renderHeader({ isMobile: false, sessionId: null })
-    expect(screen.getByRole('button', { name: 'Tasks' })).toBeDisabled()
-  })
-
-  it('opens tasks from the phone header through the same handler, with the open-task count', async () => {
-    const user = userEvent.setup()
-    const onToggleTasks = mock(() => {})
-    renderHeader({
-      isMobile: true,
-      onToggleTasks,
-      todos: [
-        { task_id: '1', content: 'Build', status: 'in_progress' },
-        { task_id: '2', content: 'Ship', status: 'pending' },
-      ],
-    })
-
-    const button = screen.getByRole('button', { name: 'Tasks, 2 open' })
-    expect(button).toHaveTextContent('2')
-    await user.click(button)
-    expect(onToggleTasks).toHaveBeenCalledTimes(1)
-  })
-
-  it('disables the phone Tasks button without a session', () => {
-    renderHeader({ isMobile: true, sessionId: null })
-    expect(screen.getByRole('button', { name: 'Tasks' })).toBeDisabled()
-  })
 
   it('opens the Review panel (terminal, find file, scheduled tasks) from the phone header in one tap', async () => {
     const onWorkspaceFiles = mock(() => {})
@@ -460,7 +372,7 @@ describe('AgentChatHeader', () => {
       expect(onSidebarToggle).not.toHaveBeenCalled()
     })
 
-    it('left-aligns the title (a tap opens Session info) and its workspace, then Tasks and Review panel', () => {
+    it('left-aligns the title (a tap opens Session info) and its workspace, then Review panel', () => {
       const { container } = renderHeader({ onBack: () => undefined })
       const title = container.querySelector('[data-phone-nav-title]')!
       expect(title).toHaveTextContent('Fix updater restart')
@@ -468,7 +380,7 @@ describe('AgentChatHeader', () => {
       expect(title.className).toContain('text-left')
       expect(title.className).not.toContain('text-center')
       const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-      expect(names).toEqual(['Back to Sessions', 'Session info', 'Tasks', 'Review panel'])
+      expect(names).toEqual(['Back to Sessions', 'Session info', 'Review panel'])
     })
 
     it('draws the tappable title as the bar title, not as a 40px muted button', () => {
@@ -502,11 +414,5 @@ describe('AgentChatHeader', () => {
       expect(info.querySelector('[data-session-branch]')).toHaveTextContent('feat/phone-bar')
     })
 
-    it('opens Tasks in one tap, even before the agent makes any', async () => {
-      const onToggleTasks = mock(() => {})
-      renderHeader({ onBack: () => undefined, onToggleTasks, todos: [] })
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Tasks' }))
-      expect(onToggleTasks).toHaveBeenCalledTimes(1)
-    })
   })
 })

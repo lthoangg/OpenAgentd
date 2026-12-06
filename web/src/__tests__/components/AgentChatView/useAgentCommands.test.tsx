@@ -60,7 +60,7 @@ describe("useAgentCommands — shortcut labels", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     expect(byId(result.current, "new-chat").shortcut).toBe("Ctrl+N")
     expect(byId(result.current, "agent-info").shortcut).toBe("Ctrl+.")
-    expect(byId(result.current, "todos").shortcut).toBe("Ctrl+T")
+    expect(byId(result.current, "todos").shortcut).toBeUndefined()
     expect(byId(result.current, "workspace-files").shortcut).toBe("Ctrl+D")
     expect(byId(result.current, "scheduled-tasks").shortcut).toBeUndefined()
     expect(byId(result.current, "collapse-sidebar").shortcut).toBe("Ctrl+B")

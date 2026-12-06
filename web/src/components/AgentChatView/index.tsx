@@ -211,7 +211,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     setSidebarDrawerOpen,
     openWorkspaceDialogKey,
     searchSessionsKey,
-    showTodos,
     handleWorkspaceFiles,
     handleOpenGit,
     handleSidebarToggle,
@@ -225,7 +224,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleTogglePalette,
     handleSwitchModel,
     handleToggleQuickOpen,
-    handleSetShowTodos,
     handleToggleTasks,
     handleOpenPlan,
     handleOpenSideQuestions,
@@ -257,10 +255,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     plan,
     planAwaitingReview,
     handleClearPlan,
-    goal,
     paletteGoal,
-    headerGoalState,
-    goalControls,
   } = useSessionWork({ sessionId: sessionIdState, workspace, handleOpenGoal })
 
   const agentWorkspace = workspace
@@ -531,10 +526,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       onSidebarToggle={handleSidebarToggle}
       onBack={phoneStack?.onBack}
       sessionId={sessionIdState}
-      todos={todos}
-      onToggleTasks={handleToggleTasks}
-      tasksViewActive={dockViewsEnabled ? workspacePanel !== null && dockActiveView === 'tasks' : showTodos}
-      goalState={headerGoalState}
       workspacePanel={workspacePanel}
       onWorkspaceFiles={handleWorkspaceFiles}
       pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
@@ -707,15 +698,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       </ChatFrame>
 
       <AgentChatPanels
-        showTodos={!dockViewsEnabled && showTodos}
-        onShowTodosChange={handleSetShowTodos}
-        todos={todos}
-        goal={goal}
-        onGoalAction={goalControls}
-        plan={plan}
-        onClearPlan={handleClearPlan}
-        onOpenPlan={workspace ? handleOpenPlan : undefined}
-        onOpenGoal={workspace ? handleOpenGoal : undefined}
         schedulerOpen={schedulerOpen}
         onCloseScheduler={closeScheduler}
         showPalette={paletteOpen}

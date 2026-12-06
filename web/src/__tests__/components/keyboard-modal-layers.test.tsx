@@ -8,7 +8,6 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { TodosPopover } from '@/components/TodosPopover'
 import { useModalFocus } from '@/hooks/useModalFocus'
 import { getPlatform } from '@/hooks/use-platform'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
@@ -170,26 +169,4 @@ describe('modal layers', () => {
     expect(closeDialog).not.toHaveBeenCalled()
   })
 
-  // One menu at a time: the palette opening closes the popover under it,
-  // so Escape then closes the palette and nothing is left behind.
-  it('closes the Todos popover when an overlay opens over it', () => {
-    const closeTodos = mock((_open: unknown) => {})
-    const closeOverlay = mock(() => {})
-    const { rerender } = render(
-      <>
-        <TodosPopover open onOpenChange={closeTodos} todos={[]} />
-        <Overlay open={false} onClose={closeOverlay} label="Palette" />
-      </>,
-    )
-    rerender(
-      <>
-        <TodosPopover open onOpenChange={closeTodos} todos={[]} />
-        <Overlay open onClose={closeOverlay} label="Palette" />
-      </>,
-    )
-    expect(closeTodos).toHaveBeenCalledWith(false)
-    press({ key: 'Escape' }, document.body)
-    expect(closeOverlay).toHaveBeenCalledTimes(1)
-    expect(closeTodos).toHaveBeenCalledTimes(1)
-  })
 })

@@ -16,7 +16,7 @@ import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
  * 1. tool_call / tool_start for todo_manage → block created (same as any tool)
  * 2. tool_end for todo_manage → block completed with the board-state result
  * 3. tool_end for todo_manage ALSO pushes ``{ kind: 'todos', sessionId }``
- *    onto ``cacheInvalidations`` (when sessionId is set) so the TodosPopover
+ *    onto ``cacheInvalidations`` (when sessionId is set) so the task list
  *    query refreshes.
  *
  * The React-side bridge translates the invalidation into a

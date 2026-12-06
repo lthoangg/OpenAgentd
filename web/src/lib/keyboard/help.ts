@@ -82,7 +82,6 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         app('findInSession', 'Find in session (from the chat)'),
         keys('Previous prompt', promptKeys.previous),
         keys('Next prompt', promptKeys.next),
-        app('tasks', 'Tasks'),
       ],
     },
     {

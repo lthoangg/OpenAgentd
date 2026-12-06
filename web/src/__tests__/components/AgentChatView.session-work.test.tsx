@@ -5,10 +5,11 @@
  * ring and the panel.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
 import { forwardRef, useImperativeHandle } from 'react'
 import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
+import { useSessionWork } from '@/components/AgentChatView/useSessionWork'
 import type { SessionGoal } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
@@ -95,17 +96,10 @@ mock.module('framer-motion', () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
-  AgentChatHeader: ({ todos, goalState }: { todos: Array<{ content: string }>; goalState: unknown }) => (
-    <header data-testid="header">{`tasks: ${todos.map((t) => t.content).join(', ')}; goal: ${goalState ? 'shown' : 'none'}`}</header>
-  ),
+  AgentChatHeader: () => <header data-testid="header">header</header>,
 }))
 mock.module('@/components/AgentChatView/AgentChatPanels', () => ({
-  AgentChatPanels: ({ todos, plan, goal: panelGoal, onClearPlan }: { todos: unknown[]; plan: string | null; goal: SessionGoal | null; onClearPlan: () => void }) => (
-    <section data-testid="panels">
-      {`tasks: ${todos.length}; plan: ${plan}; goal: ${panelGoal?.objective ?? 'none'}`}
-      <button type="button" onClick={onClearPlan}>Clear plan</button>
-    </section>
-  ),
+  AgentChatPanels: () => <section data-testid="panels" />,
 }))
 mock.module('@/components/AgentChatView/useAgentCommands', () => ({ useAgentCommands: () => [] }))
 mock.module('@/components/AgentChatView/usePaletteSwitchCommands', () => ({ usePaletteSwitchCommands: () => [] }))
@@ -202,30 +196,29 @@ beforeEach(() => {
 })
 
 describe("AgentChatView and the session's work", () => {
-  it('hands the task list to the header and the panel, and the plan to the panel', () => {
+  // The task list no longer goes to a header button or a popover: it stays
+  // in the thread. The plan reaches the canvas; Clear plan goes through here.
+  it('renders the chat without handing the task list to the header or the panels', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
-    expect(screen.getByTestId('header').textContent).toBe('tasks: Write the test; goal: none')
-    expect(screen.getByTestId('panels').textContent).toContain('tasks: 1; plan: # Ship it; goal: none')
+    expect(screen.getByTestId('header').textContent).toBe('header')
+    expect(screen.getByTestId('panels')).toBeTruthy()
   })
 
-  it("clears the session's plan on the server", () => {
-    render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Clear plan' }))
+  it("reads the session's tasks, plan and goal, and clears the plan on the server", () => {
+    goal = activeGoal
+    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenGoal: () => {} }))
+    expect(result.current.todos.map((t) => t.content)).toEqual(['Write the test'])
+    expect(String(result.current.plan)).toBe('# Ship it')
+    expect(result.current.goal?.objective).toBe('Make the suite green')
+    act(() => result.current.handleClearPlan())
     expect(clears).toEqual(['test-session'])
     expect(toasts).toEqual([])
   })
 
   it('says so when the plan could not be cleared', () => {
     clearFails = true
-    render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Clear plan' }))
+    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenGoal: () => {} }))
+    act(() => result.current.handleClearPlan())
     expect(toasts.map((t) => t.title)).toEqual(["Couldn't clear the plan"])
-  })
-
-  it('shows a live goal on the header and in the panel', () => {
-    goal = activeGoal
-    render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
-    expect(screen.getByTestId('header').textContent).toBe('tasks: Write the test; goal: shown')
-    expect(screen.getByTestId('panels').textContent).toContain('goal: Make the suite green')
   })
 })

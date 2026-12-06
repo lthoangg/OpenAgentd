@@ -196,7 +196,6 @@ export function useCommandPalette({
     appShortcut('sessionSettings', () => { handleToggleRunPicker() }),
     appShortcut('workspaceFiles', () => { handleWorkspaceFiles() }),
     appShortcut('maximizeDock', () => { handleToggleDockMaximized() }, { enabled: !isMobile && Boolean(workspace) }),
-    appShortcut('tasks', () => { handleToggleTasks() }, { enabled: Boolean(sessionIdState) }),
     appShortcut('quickOpen', () => { handleToggleQuickOpen() }, { enabled: !isMobile && hasQuickOpenWorkspace }),
     appShortcut('commandPalette', () => { handleTogglePalette() }, { enabled: !isMobile }),
     appShortcut('switchWorkspace', () => { useUIStore.getState().openPaletteAt(switchPagePath(switchCommands, 'workspaces')) }, { enabled: !isMobile }),

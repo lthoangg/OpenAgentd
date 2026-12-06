@@ -118,7 +118,7 @@ export function useAgentCommands({
     { id: 'new-chat', group: 'Session', label: 'New Session', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
     ...goalCommands(goal),
     { id: 'agent-info',       group: 'Session',    label: 'Model and Thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
-    { id: 'todos',            group: 'View',       label: 'Tasks',          description: "The agent's task list and progress", keywords: 'todos task list progress', shortcut: shortcutLabel(KEYS.tasks, os), action: toggleTasks },
+    { id: 'todos',            group: 'View',       label: 'Tasks',          description: "The agent's task list and progress", keywords: 'todos task list progress', action: toggleTasks },
     ...(handleOpenPlan
       ? [{
           id: 'open-plan',

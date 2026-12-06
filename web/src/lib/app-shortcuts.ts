@@ -35,7 +35,6 @@ export const APP_SHORTCUTS = {
   maximizeDock: { key: 'D', shift: true },
   // Find in this session's transcript (only while focus is in the chat).
   findInSession: { key: 'F' },
-  tasks: { key: 'T' },
   quickOpen: { key: 'P', switcher: true },
   commandPalette: { key: 'K', switcher: true },
   // The palette opened on Switch Workspace/Session…, or on the current

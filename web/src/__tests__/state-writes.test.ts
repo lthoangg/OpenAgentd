@@ -319,7 +319,6 @@ export const MACHINES: Record<string, MachineEntry> = {
         sidebarDrawerOpen: 'whether the sidebar drawer is open: a toggle',
         openWorkspaceDialogKey: 'a counter bumped by the open-workspace shortcut',
         searchSessionsKey: 'a counter bumped by the session-search shortcut',
-        showTodos: 'whether the todo list is shown: a toggle',
         dockRestored: 'the Review panel was restored once on this window; set once, never cleared',
       },
     },

@@ -54,6 +54,7 @@ import { McpSignInChips } from './McpSignInChips'
 import { getDiffStats } from './diffUtils'
 import { isFailedResult } from './toolResultStatus'
 import { parseBackgroundStart, parseShellOutcome } from './summary'
+import { todoProgress } from '../ToolResult/TodoListResult'
 import { useToolArguments, useToolResult } from './useToolResult'
 import { toolFileTargets } from './fileTargets'
 import { formatMetaDuration } from '@/components/ui/meta-row'
@@ -331,6 +332,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // tooltip: what it cuts, the open row shows (``ToolDisplay.fullTarget``).
   const label = headerTitle ? `${displayName}: ${headerTitle}` : displayName
   const elapsedMs = durationMs ?? (!done && startedAt ? now - startedAt : undefined)
+  const todoCount = name === 'todo' ? todoProgress(shownResult) : null
 
   // The row's right-click menu and touch long-press sheet open files: each
   // one a patch left in place, the file a read read (``fileTargets``), named
@@ -409,8 +411,13 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
-          <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
-          {visibleHeader && (
+          {todoCount ? (
+            // The task list stays in the thread as one row; it opens to the board.
+            <span className="shrink-0 text-(--color-text-2)" data-todo-progress="">Tasks {todoCount.done} of {todoCount.total}</span>
+          ) : (
+            <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
+          )}
+          {!todoCount && visibleHeader && (
             <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
           )}
           {scriptRun && (

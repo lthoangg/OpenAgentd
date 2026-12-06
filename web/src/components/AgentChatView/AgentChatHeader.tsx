@@ -4,7 +4,7 @@ import { queryKeys } from '@/queries/keys'
 import { getCodingWorkspaceStatus } from '@/api/client'
 import { AnimatedTitle } from '@/components/ui/animated-title'
 import { cn } from '@/lib/utils'
-import { ListTodo, Menu, PanelLeft, PanelRight } from 'lucide-react'
+import { Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 
 import { AgentTopbar } from '@/components/AgentTopbar'
@@ -18,9 +18,7 @@ import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/nativ
 import { MobileHeaderAction } from './MobileHeaderAction'
 import { SidebarButtons } from '@/components/Sidebar/SidebarStageHeader'
 import { HeaderCrumb } from './HeaderCrumb'
-import { summarizeTodos } from '@/components/TaskChecklist'
-import type { GoalHeaderState } from '@/lib/work'
-import type { CodingWorkspaceTreeChat, SessionSentFrom, TodoItem } from '@/api/types'
+import type { CodingWorkspaceTreeChat, SessionSentFrom } from '@/api/types'
 import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { workspaceLabel } from '@/utils/workspace'
 
@@ -66,13 +64,6 @@ interface AgentChatHeaderProps {
    */
   onBack?: () => void
   sessionId: string | null
-  todos: TodoItem[]
-  /** ⌘T target: the dock's Tasks tab on desktop, the popover otherwise. */
-  onToggleTasks: () => void
-  /** Whether the task list is showing (popover open, or Tasks tab focused). */
-  tasksViewActive: boolean
-  /** The session's live goal: its ring and tooltip sit on the Task list button. */
-  goalState?: GoalHeaderState | null
   workspacePanel: null | 'changed' | 'files'
   onWorkspaceFiles: () => void
   /** Optional plugin status chips rendered beside the topbar actions. */
@@ -170,10 +161,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   onSidebarToggle,
   onBack,
   sessionId,
-  todos,
-  onToggleTasks,
-  tasksViewActive,
-  goalState = null,
   workspacePanel,
   onWorkspaceFiles,
   pluginStatus,
@@ -183,8 +170,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   // Windows: this header is the title bar, and the page's caption buttons
   // (WindowCaptionButtons, fixed at the top right) take its last 3 × 46px.
   const captionInset = hasWindowCaption(platform)
-  const activeTodoCount = todos.filter((todo) => todo.status === 'pending' || todo.status === 'in_progress').length
-  const todoSummary = summarizeTodos(todos)
   // The chat workspace reads as "Chat" rather than the home directory's
   // basename, on every label derived from the workspace path.
   const isChatWorkspace = isChatWorkspacePath(workspace, chatWorkspace)
@@ -292,21 +277,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
           >
             {pluginStatus}
             <AgentTopbar
-              todosAction={{
-                Icon: ListTodo,
-                onClick: onToggleTasks,
-                disabled: !sessionId,
-                title: sessionId
-                  ? `${goalState ? `${goalState.text} · ` : ''}Tasks (${shortcutLabel(APP_SHORTCUTS.tasks, os)})`
-                  : 'No active session',
-                ariaLabel: 'Tasks',
-                badge: todoSummary.progressLabel,
-                indicator: todoSummary.hasInProgress,
-                goalTone: goalState?.tone,
-                indicatorClassName: 'bg-(--color-text-2)',
-                pressed: tasksViewActive,
-                className: tasksViewActive ? 'bg-(--bg-key) text-(--color-text)' : undefined,
-              }}
               filesAction={workspace ? {
                     Icon: PanelRight,
                     onClick: onWorkspaceFiles,
@@ -322,18 +292,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
     )
   }
 
-  const tasksAction = (
-    <MobileHeaderAction
-      Icon={ListTodo}
-      label={activeTodoCount > 0 ? `Tasks, ${activeTodoCount} open` : 'Tasks'}
-      tooltip={goalState ? `${goalState.text} · Tasks` : 'Tasks'}
-      onClick={sessionId ? onToggleTasks : undefined}
-      active={tasksViewActive}
-      disabled={!sessionId}
-      badge={activeTodoCount}
-      goalTone={goalState?.tone}
-    />
-  )
   const reviewAction = (
     <MobileHeaderAction
       Icon={PanelRight}
@@ -353,7 +311,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         sessionId={sessionId}
         sessionTitle={sessionTitle}
         titlePending={titlePending}
-        actions={<>{tasksAction}{reviewAction}</>}
+        actions={reviewAction}
       />
     )
   }
@@ -395,11 +353,10 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             </div>
         </div>
 
-        {/* Right cluster, as on desktop: the task list, then the Review panel,
+        {/* Right cluster, as on desktop: the Review panel,
             whose "+" menu holds terminal, find file and scheduled tasks. Its
             pr-2 mirrors the left cluster's pl-2. */}
         <div data-header-cluster="end" className="flex min-w-0 items-center justify-self-end gap-0.5 pr-2 md:pr-1">
-            {tasksAction}
             {reviewAction}
         </div>
     </header>

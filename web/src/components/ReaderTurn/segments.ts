@@ -91,8 +91,14 @@ export function readerSegments(blocks: readonly ContentBlock[], awaitsUser: Awai
   // Messages from ``shell`` that end the turn: shown, not folded.
   let end = blocks.length
   while (end > 0 && isShellNote(blocks[end - 1])) end--
+  // The turn's latest task list stays in the thread, as its own "Tasks N of M" row.
+  let lastTodo = -1
+  for (let i = blocks.length - 1; i >= 0 && lastTodo < 0; i--) {
+    if (blocks[i].type === 'tool' && blocks[i].toolName === 'todo' && blocks[i].toolDone) lastTodo = i
+  }
+  const works = (index: number) => index !== lastTodo && isWork(blocks[index], awaitsUser)
   let lastWork = -1
-  for (let i = end - 1; i >= 0 && lastWork < 0; i--) if (isWork(blocks[i], awaitsUser)) lastWork = i
+  for (let i = end - 1; i >= 0 && lastWork < 0; i--) if (works(i)) lastWork = i
   if (lastWork < 0) return blocks.map((_, index) => ({ kind: 'block', index }))
 
   const segments: ReaderSegment[] = []
@@ -101,7 +107,7 @@ export function readerSegments(blocks: readonly ContentBlock[], awaitsUser: Awai
     const block = blocks[index]
     // A compaction ends the work before it; later steps fold behind a row of their own.
     if (block.type === 'compaction') work = null
-    if (index >= end || (!isWork(block, awaitsUser) && !(block.type === 'text' && index < lastWork))) {
+    if (index >= end || (!works(index) && !(block.type === 'text' && index < lastWork))) {
       segments.push({ kind: 'block', index })
       continue
     }

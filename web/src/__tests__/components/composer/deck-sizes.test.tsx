@@ -1,9 +1,8 @@
 /**
  * The run deck (the composer's action row) is one height on each kind of
  * device: 28px on desktop, 36px on any touch screen, phones included (32px
- * in a narrow mouse window). "+", Code/Plan, the model chip, the context ring
- * and Send all take the same steps, and all but Send (a full pill) share the
- * 6px radius. On a phone the controls stay 36px (the composer is compact)
+ * in a narrow mouse window). "+", Build/Plan, the model chip, the context ring
+ * and Send all take the same steps, and all are pills (Stage chips). On a phone the controls stay 36px (the composer is compact)
  * and their touch area grows to 44px; the text is the phone's Default:
  * 15px for the message (``text-xs``), 13px on the deck (``text-subhead``).
  *
@@ -70,7 +69,7 @@ function deck() {
   )
   return {
     plus: screen.getByRole('button', { name: 'Add to message' }),
-    mode: screen.getByRole('button', { name: /^Code mode/ }),
+    mode: screen.getByRole('button', { name: /^Build\. Switch/ }),
     chip: document.querySelector('[data-run-chip]') as HTMLElement,
     context: document.querySelector('[data-context-meter]') as HTMLElement,
   }
@@ -87,7 +86,7 @@ describe('the run deck is one height per device', () => {
     }
   })
 
-  it('gives Code/Plan, the model chip and the context ring the same heights', () => {
+  it('gives Build/Plan, the model chip and the context ring the same heights', () => {
     const { mode, chip, context } = deck()
     for (const el of [mode, chip, context]) {
       expect(classes(el)).toEqual(expect.arrayContaining(steps('h')))
@@ -106,11 +105,13 @@ describe('the run deck is one height per device', () => {
     }
   })
 
-  it('rounds every control 6px but Send, which stays a full pill', () => {
+  it('rounds every control as a pill, Send too (design/redesign.md → Stage shape and depth)', () => {
     const { plus, mode, chip, context } = deck()
-    for (const el of [plus, mode, chip, context]) {
-      expect(classes(el)).toContain('rounded-sm')
-      expect(classes(el)).not.toContain('rounded-md')
+    // "+" is a ui/button, whose small size brings rounded-sm: the pill wins with !.
+    expect(classes(plus)).toContain('rounded-full!')
+    for (const el of [mode, chip, context]) {
+      expect(classes(el)).toContain('rounded-full')
+      expect(classes(el)).not.toContain('rounded-sm')
     }
     render(<InputComposer onSubmit={() => {}} />)
     expect(classes(screen.getByRole('button', { name: 'Send message' }))).toContain('rounded-full')
@@ -131,7 +132,7 @@ describe('the phone composer\'s text, the phone\'s Default steps', () => {
     expect(field).not.toContain('max-md:pointer-coarse:text-base')
   })
 
-  it('labels Code/Plan, the model chip and the context ring at 13px on a phone', () => {
+  it('labels Build/Plan, the model chip and the context ring at 13px on a phone', () => {
     const { mode, chip, context } = deck()
     for (const el of [mode, chip, context]) {
       expect(classes(el)).toContain('phone:text-subhead')

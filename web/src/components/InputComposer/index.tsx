@@ -736,8 +736,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   // Focus is a step along the border ramp rather than the blue input ring:
   // the composer holds focus nearly all the time, and a standing blue halo
   // on its warm border read as a stray colour. Its controls keep their own
-  // focus rings.
-  const pillClassName = 'oa-composer-pill @container relative block w-full rounded-lg border border-(--color-border) bg-(--color-surface) p-2 transition-[border-color] duration-(--motion-base) focus-within:border-(--color-border-strong)'
+  // focus rings. Stage: Raised (input paper light, card dark), 18px corners.
+  const pillClassName = 'oa-composer-pill @container relative block w-full rounded-(--radius-composer) border border-(--color-border) bg-(--bg-input) dark:bg-(--bg-card) px-2.5 pt-3 pb-2 transition-[border-color] duration-(--motion-base) focus-within:border-(--color-border-strong)'
 
   const pill = (
     <div
@@ -767,12 +767,12 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
             />
           )}
         </div>
-        {deck}
-        {/* A phone keeps the context ring with the run controls, away from
-            Send, so a tap meant for one never lands on the other. */}
+        {/* Context and model on the right; a phone keeps them by the mode, away from Send. */}
+        {isPhone && deck}
         {isPhone && deckEnd}
         <div className="min-w-0 flex-1" />
         {!isPhone && deckEnd}
+        {!isPhone && deck}
         <SendButton
           hasMessage={hasMessage}
           isStreaming={isStreaming}

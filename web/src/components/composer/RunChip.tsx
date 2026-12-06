@@ -59,7 +59,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
   const open = useUIStore((s) => s.runPickerOpen)
   const focus = useUIStore((s) => s.runPickerFocus)
   // Focus goes back where it was when the picker opened: the message box
-  // after ⌘. (so Tab switches Code/Plan again), the chip when the keyboard
+  // after ⌘. (so Tab switches Build/Plan again), the chip when the keyboard
   // reached it first. Opened by a click (focus on the page), the message box.
   const returnTo = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -104,7 +104,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
       data-run-chip=""
       onClick={isMobile ? () => setOpen(!open) : undefined}
       className={cn(
-        'relative touch-hit flex h-8 min-w-0 shrink items-center gap-1.5 rounded-sm px-2 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant)',
+        'relative touch-hit flex h-8 min-w-0 shrink items-center gap-1.5 rounded-full px-2.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant)',
         'hover:bg-(--bg-key) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text)',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-50',
         'md:h-7 pointer-coarse:h-9',

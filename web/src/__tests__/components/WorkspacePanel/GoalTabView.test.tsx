@@ -150,7 +150,7 @@ describe('GoalTabView', () => {
 
     useAgentStore.setState({ sessionRun: runOf(false), questionCard: questionCardOf(null), sessionPendingInteractionMode: 'plan' })
     renderTab(makeGoal())
-    expect(now()?.textContent).toContain('Waiting for Code mode')
+    expect(now()?.textContent).toContain('Waiting for Build')
     cleanup()
 
     useAgentStore.setState({ sessionRun: runOf(true), sessionPendingInteractionMode: null, _pendingMessages: [{ id: 'm1', content: 'also fix lint' }] })

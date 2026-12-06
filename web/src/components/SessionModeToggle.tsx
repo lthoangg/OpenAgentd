@@ -2,16 +2,19 @@ import type { SessionInteractionMode } from '@/api/types'
 import { selectionHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 
-const LABEL: Record<SessionInteractionMode, string> = { code: 'Code', plan: 'Plan' }
+// The words the user sees (design/redesign.md → Stage icons and words); the
+// wire keeps ``code``.
+const LABEL: Record<SessionInteractionMode, string> = { code: 'Build', plan: 'Plan' }
 const OTHER: Record<SessionInteractionMode, SessionInteractionMode> = { code: 'plan', plan: 'code' }
 
 /**
- * Code / Plan: one button that names the mode in force; a tap switches to
+ * Build / Plan: one chip that names the mode in force; a tap switches to
  * the other (Tab does too, from the message field). One word on the run
- * deck rather than two segments. Code, the default, sits on the keycap
- * wash; Plan takes the selection fill, so it reads at a glance. Both words
- * hold the slot (the other one unseen), so a switch moves nothing beside it.
- * Sized as the deck's other controls (InputComposer → Send).
+ * deck rather than two segments, and no icon. Build, the default, sits on
+ * the keycap wash; Plan takes the amber warn pair, so you always know you
+ * are planning. Both words hold the slot (the other one unseen), so a
+ * switch moves nothing beside it. Sized as the deck's other controls
+ * (InputComposer → Send).
  */
 export function SessionModeToggle({
   mode,
@@ -30,7 +33,7 @@ export function SessionModeToggle({
   disabled?: boolean
 }) {
   const other = OTHER[mode]
-  const name = `${LABEL[mode]} mode${pending ? ' (applies after the current turn)' : ''}. Switch to ${LABEL[other]}`
+  const name = `${LABEL[mode]}${pending ? ' (applies after the current turn)' : ''}. Switch to ${LABEL[other]}`
   return (
     <button
       type="button"
@@ -46,11 +49,11 @@ export function SessionModeToggle({
         onChange(other)
       }}
       className={cn(
-        'relative touch-hit inline-grid shrink-0 place-items-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap select-none',
+        'relative touch-hit inline-grid shrink-0 place-items-center rounded-full px-3 text-xs font-medium whitespace-nowrap select-none',
         'h-8 md:h-7 pointer-coarse:h-9 phone:text-subhead',
         'transition-colors duration-(--motion-instant) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)',
         mode === 'plan'
-          ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
+          ? 'bg-(--accent-orange-soft) text-(--accent-orange-text)'
           : 'bg-(--bg-key) text-(--color-text-2) hover:text-(--color-text)',
         disabled ? 'cursor-not-allowed opacity-50' : 'pointer-coarse:active:scale-95 motion-reduce:active:scale-100',
         pending && 'italic',

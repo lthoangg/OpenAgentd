@@ -48,10 +48,10 @@ function renderChip() {
 }
 
 describe('RunChip on a phone', () => {
-  it('names only the model, in sans: Code / Plan is its own toggle', () => {
+  it('names only the model, in sans: Build / Plan is its own toggle', () => {
     renderChip()
     const chip = screen.getByRole('button', { name: /^Model / })
-    expect(chip.textContent).not.toContain('Code')
+    expect(chip.textContent).not.toContain('Build')
     const model = chip.querySelector('[data-run-chip-model]') as HTMLElement
     expect(model.className).not.toContain('font-mono')
   })

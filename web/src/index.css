@@ -83,8 +83,10 @@
     --radius-3xl: 24px;
     --radius-4xl: 28px;
     /* Stage shape (design/redesign.md → Stage shape and depth): corners
-     * shrink as things nest. Panel 16, menu 14, surface 12, control 10. */
+     * shrink as things nest. Panel 16, menu 14 (the composer 18), surface 12,
+     * control 10. */
     --radius-panel: 16px;
+    --radius-composer: 18px;
     --radius-menu: 14px;
     --radius-surface: 12px;
     --radius-control: 10px;

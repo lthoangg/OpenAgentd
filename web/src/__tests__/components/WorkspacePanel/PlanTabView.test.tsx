@@ -166,7 +166,7 @@ describe('PlanTabView', () => {
   it('explains where the plan comes from when there is none', () => {
     renderTab({ plan: null })
     expect(screen.getByText('No plan yet')).toBeTruthy()
-    expect(screen.getByText(/In Plan mode the agent writes its plan here/)).toBeTruthy()
+    expect(screen.getByText(/In Plan the agent writes its plan here/)).toBeTruthy()
   })
 
   it('renders the plan with its status and revision, and no review footer outside a review', () => {

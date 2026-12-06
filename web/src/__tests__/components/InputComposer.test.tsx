@@ -665,7 +665,7 @@ describe("InputComposer — interaction mode", () => {
       />,
     )
     const deck = document.querySelector("[data-run-deck]") as HTMLElement
-    expect(deck.contains(screen.getByRole("button", { name: "Code mode. Switch to Plan" }))).toBe(true)
+    expect(deck.contains(screen.getByRole("button", { name: "Build. Switch to Plan" }))).toBe(true)
   })
 
   it("switches modes with Tab when empty and when containing a draft", async () => {
@@ -740,7 +740,7 @@ describe("InputComposer — run deck", () => {
     expect(screen.queryByRole("button", { name: "Expand input bar" })).toBeNull()
   })
 
-  it("puts the deck controls between the mode toggle and Send", () => {
+  it("puts + and the mode on the left, context and model on the right, then Send", () => {
     render(
       <InputComposer
         onSubmit={() => {}}
@@ -752,7 +752,7 @@ describe("InputComposer — run deck", () => {
     )
     const deck = document.querySelector("[data-run-deck]") as HTMLElement
     const names = Array.from(deck.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)
-    expect(names).toEqual(["Attach file", "Code mode. Switch to Plan", "Run chip", "Context", "Send message"])
+    expect(names).toEqual(["Attach file", "Build. Switch to Plan", "Context", "Run chip", "Send message"])
   })
 
   it("hands the + control actions that start a mention at the caret", async () => {

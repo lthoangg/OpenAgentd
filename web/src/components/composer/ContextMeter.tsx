@@ -1,7 +1,7 @@
 /**
  * ContextMeter — the run deck's context ring: how full the context is before
  * older messages are summarized, with the numbers and "Summarize now" behind
- * a click. The percentage drops out when the composer is narrow.
+ * a click. The number stays beside the ring, except on a phone.
  *
  * It shows from a session's first message with either Detail setting.
  *
@@ -40,7 +40,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
       <PopoverTrigger
         aria-label={label}
         data-context-meter=""
-        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-sm px-1.5 font-mono text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
+        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 font-mono text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
       >
         <svg className="size-4 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
           {/* A full, visible track: with a faint one, a part-filled ring read
@@ -53,7 +53,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             cy="9"
             r={RADIUS}
             fill="none"
-            stroke="var(--color-accent)"
+            stroke="var(--color-text-2)"
             strokeLinecap="round"
             strokeWidth="2.6"
             className="phone:stroke-[1.5] phone:[stroke-linecap:butt]"
@@ -61,7 +61,8 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
           />
         </svg>
-        <span className="@max-[520px]:hidden">{percent}%</span>
+        {/* The number beside the ring, always (a phone has room for the ring only). */}
+        <span className="phone:hidden">{percent}%</span>
       </PopoverTrigger>
       <PopoverContent side="top" align="end" sideOffset={8} className="w-60 gap-2 p-3">
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}

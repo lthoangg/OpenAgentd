@@ -77,7 +77,7 @@ export interface ComposerProps {
   onValueChange?: (value: string) => void
   /** The run deck's "+" control. */
   renderPlus?: (actions: ComposerActions) => ReactNode
-  /** Run deck controls after Code/Plan, and before Send. */
+  /** Run deck controls: the model chip (right of the mode, before Send). */
   deck?: ReactNode
   deckEnd?: ReactNode
   /** In the tray above the box: the side-question panel or its chip. */

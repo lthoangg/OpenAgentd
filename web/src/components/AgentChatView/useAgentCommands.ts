@@ -126,7 +126,7 @@ export function useAgentCommands({
           label: 'Open Plan',
           description: planAwaitingReview
             ? 'Needs you · approve, or reply in chat with changes'
-            : hasPlan ? "View or edit this session's plan" : 'No plan yet · in Plan mode the agent writes one here',
+            : hasPlan ? "View or edit this session's plan" : 'No plan yet · in Plan the agent writes one here',
           keywords: 'plan review approve request changes reply comment',
           action: handleOpenPlan,
         }]

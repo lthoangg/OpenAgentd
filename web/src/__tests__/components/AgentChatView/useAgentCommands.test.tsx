@@ -118,7 +118,7 @@ describe("useAgentCommands — shortcut labels", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan, hasPlan: false })))
     const cmd = byId(result.current, "open-plan")
     expect(cmd.label).toBe("Open Plan")
-    expect(cmd.description).toBe("No plan yet · in Plan mode the agent writes one here")
+    expect(cmd.description).toBe("No plan yet · in Plan the agent writes one here")
     cmd.action()
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
   })

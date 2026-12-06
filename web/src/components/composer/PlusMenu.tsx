@@ -81,7 +81,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
   const trigger = (
     <Button
       type="button"
-      variant="ghost"
+      variant="subtle"
       size="icon-sm"
       disabled={disabled}
       aria-label="Add to message"
@@ -90,7 +90,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
       onClick={isMobile ? () => setOpen(!open) : undefined}
       // The run deck's steps (InputComposer → Send): explicit, since the
       // popover trigger a tablet gets carries no button touch floor.
-      className="relative touch-hit aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) md:size-7 pointer-coarse:size-9"
+      className="relative touch-hit rounded-full! aria-expanded:bg-(--color-border) aria-expanded:text-(--color-text) md:size-7 pointer-coarse:size-9"
     >
       <Plus size={14} aria-hidden="true" />
       {attention.summary && (

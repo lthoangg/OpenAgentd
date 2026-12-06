@@ -58,7 +58,7 @@ describe('goalNow', () => {
 
   it('names what the goal waits for', () => {
     expect(goalNow(makeGoal(), { ...IDLE, running: true, waitingForUser: true })).toMatchObject({ tone: 'wait', text: 'Needs you · a question' })
-    expect(goalNow(makeGoal(), { ...IDLE, planMode: true })).toMatchObject({ tone: 'wait', text: 'Waiting for Code mode' })
+    expect(goalNow(makeGoal(), { ...IDLE, planMode: true })).toMatchObject({ tone: 'wait', text: 'Waiting for Build' })
     expect(goalNow(makeGoal(), { ...IDLE, sessionsAwaited: 1 })).toMatchObject({ tone: 'active', text: 'Waiting for 1 session' })
     // A background command the session waits for holds the next turn too.
     expect(goalNow(makeGoal(), { ...IDLE, commandsAwaited: 1 })).toEqual({ tone: 'active', text: 'Waiting for 1 command', note: 'Its result starts the next turn.' })

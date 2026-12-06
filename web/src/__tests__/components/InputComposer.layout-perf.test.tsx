@@ -70,10 +70,10 @@ afterEach(() => {
   captured.length = 0
 })
 
-/** The composer pill is the motion element carrying the rounded-lg shell. */
+/** The composer pill is the motion element carrying the composer's rounded shell. */
 function findPill() {
   return captured.find(
-    (p) => typeof p.className === 'string' && p.className.includes('rounded-lg'),
+    (p) => typeof p.className === 'string' && p.className.includes('oa-composer-pill'),
   )
 }
 

@@ -1,5 +1,5 @@
 /**
- * Code / Plan is one button: it names the mode in force and a tap switches
+ * Build / Plan is one button: it names the mode in force and a tap switches
  * to the other, so the run deck spends one word on it, not two segments.
  */
 import { afterEach, describe, expect, mock, test } from 'bun:test'
@@ -17,22 +17,22 @@ describe('SessionModeToggle', () => {
     const { rerender } = render(<SessionModeToggle mode="code" onChange={onChange} />)
 
     expect(screen.getAllByRole('button')).toHaveLength(1)
-    const toggle = screen.getByRole('button', { name: 'Code mode. Switch to Plan' })
+    const toggle = screen.getByRole('button', { name: 'Build. Switch to Plan' })
     fireEvent.click(toggle)
     expect(onChange).toHaveBeenLastCalledWith('plan')
 
     rerender(<SessionModeToggle mode="plan" onChange={onChange} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Plan mode. Switch to Code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Plan. Switch to Build' }))
     expect(onChange).toHaveBeenLastCalledWith('code')
   })
 
-  test('fills Plan with the selection tone and leaves Code on the keycap wash', () => {
+  test('tints Plan amber (the warn pair) and leaves Build on the keycap wash', () => {
     const { rerender } = render(<SessionModeToggle mode="code" onChange={() => {}} />)
     expect(classes(screen.getByRole('button'))).toContain('bg-(--bg-key)')
 
     rerender(<SessionModeToggle mode="plan" onChange={() => {}} />)
     expect(classes(screen.getByRole('button'))).toEqual(
-      expect.arrayContaining(['bg-(--color-fill-selected)', 'text-(--color-text-on-selected)']),
+      expect.arrayContaining(['bg-(--accent-orange-soft)', 'text-(--accent-orange-text)']),
     )
   })
 
@@ -40,7 +40,7 @@ describe('SessionModeToggle', () => {
     render(<SessionModeToggle mode="code" onChange={() => {}} />)
     const words = Array.from(screen.getByRole('button').querySelectorAll('[data-mode-word]'))
     expect(words.map((w) => [w.textContent, w.classList.contains('invisible'), w.getAttribute('aria-hidden')])).toEqual([
-      ['Code', false, 'true'],
+      ['Build', false, 'true'],
       ['Plan', true, 'true'],
     ])
   })
@@ -50,7 +50,7 @@ describe('SessionModeToggle', () => {
     // the toggle has to show the pick without claiming it is already active.
     render(<SessionModeToggle mode="plan" pending onChange={() => {}} />)
 
-    const queued = screen.getByRole('button', { name: 'Plan mode (applies after the current turn). Switch to Code' })
+    const queued = screen.getByRole('button', { name: 'Plan (applies after the current turn). Switch to Build' })
     expect(queued.getAttribute('title')).toBe('Applies when the current turn finishes')
     expect(classes(queued)).toContain('italic')
   })
@@ -58,7 +58,7 @@ describe('SessionModeToggle', () => {
   test('does not annotate the mode when nothing is queued', () => {
     render(<SessionModeToggle mode="plan" onChange={() => {}} />)
 
-    const active = screen.getByRole('button', { name: 'Plan mode. Switch to Code' })
+    const active = screen.getByRole('button', { name: 'Plan. Switch to Build' })
     expect(active.getAttribute('title')).toBeNull()
     expect(classes(active)).not.toContain('italic')
   })
@@ -67,7 +67,7 @@ describe('SessionModeToggle', () => {
     const onChange = mock(() => {})
     render(<SessionModeToggle mode="code" disabled onChange={onChange} />)
 
-    const toggle = screen.getByRole('button', { name: 'Code mode. Switch to Plan' }) as HTMLButtonElement
+    const toggle = screen.getByRole('button', { name: 'Build. Switch to Plan' }) as HTMLButtonElement
     expect(toggle.disabled).toBe(false)
     expect(toggle.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(toggle)

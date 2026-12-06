@@ -255,8 +255,8 @@ export function ChatComposer({
         isDraft && needsModelSetup
           ? 'Connect a model to start'
           : composerMode === 'plan'
-            // Says what Plan mode does before the first message does it.
-            ? 'Plan mode: the agent reads and writes a plan. It changes no files.'
+            // Says what Plan does before the first message does it.
+            ? 'Plan: the agent reads and writes a plan. It changes no files.'
             : 'Ask anything…'
       }
       capabilities={capabilities}

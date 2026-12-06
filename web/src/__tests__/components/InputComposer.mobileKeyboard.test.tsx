@@ -46,7 +46,7 @@ describe('InputComposer on a phone — keyboard stays up', () => {
     const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
     box.focus()
 
-    const toggle = screen.getByRole('button', { name: 'Code mode. Switch to Plan' })
+    const toggle = screen.getByRole('button', { name: 'Build. Switch to Plan' })
     expect(fireEvent.pointerDown(toggle)).toBe(false)
     fireEvent.click(toggle)
     expect(onChange).toHaveBeenCalledWith('plan')
@@ -58,7 +58,7 @@ describe('InputComposer on a phone — keyboard stays up', () => {
     const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
     box.focus()
 
-    expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Code mode. Switch to Plan' }))).toBe(false)
+    expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Build. Switch to Plan' }))).toBe(false)
     expect(document.activeElement).toBe(box)
   })
 })

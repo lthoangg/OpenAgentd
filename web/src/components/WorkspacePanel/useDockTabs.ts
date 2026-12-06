@@ -69,6 +69,10 @@ interface DockTabsOptions {
   open?: boolean
   /** Chat, or a folder without Git: there is no Changes view to open or show. */
   noGit: boolean
+  /** The session has a plan: only then is a Plan tab in the strip. */
+  hasPlan?: boolean
+  /** The session has a goal: only then is a Result tab in the strip. */
+  hasResult?: boolean
   onFileSelect?: (file: WorkspaceFileInfo | null) => void
   terminalOpenKey: number
   /** Shell request to run a code block's command in a terminal. */
@@ -140,6 +144,8 @@ export function useDockTabs({
   sessionId = null,
   open = true,
   noGit,
+  hasPlan = true,
+  hasResult = true,
   onFileSelect,
   terminalOpenKey,
   terminalRunRequest,
@@ -204,8 +210,13 @@ export function useDockTabs({
     useTerminalStore.getState().noteTerminalOrder(workspace, terminalTabOrder)
   }, [workspace, terminalTabOrder, terminalMetas])
 
-  // A chat workspace is not a repository: no Git tab in its strip.
-  const hidden = useCallback((tab: DockTab) => noGit && tab.type === 'review', [noGit])
+  // A chat workspace is not a repository: no Git tab in its strip. Plan and
+  // Result show only once the session has a plan or a goal (a remembered or
+  // requested tab waits, hidden, until then).
+  const hidden = useCallback(
+    (tab: DockTab) => (noGit && tab.type === 'review') || (!hasPlan && tab.type === 'plan') || (!hasResult && tab.type === 'result'),
+    [noGit, hasPlan, hasResult],
+  )
   const visibleTabs = useMemo(() => stripTabs(state).filter((tab) => !hidden(tab)), [state, hidden])
   const activeTab = useMemo<DockTab | undefined>(() => {
     const id = state.active

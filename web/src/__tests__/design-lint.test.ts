@@ -140,12 +140,10 @@ const RULES: Rule[] = [
       // Skeleton blocks.
       'components/ui/skeleton.tsx': 1,
       // Live dots and marks, not text.
-      'components/ui/goal-ring.tsx': 1,
       'components/AgentChatView/FileDropOverlay.tsx': 1,
       'components/AgentView/WaitingForLine.tsx': 1,
       'components/servers/ServerRow.tsx': 1,
       'components/WorkSummary.tsx': 1,
-      'components/WorkspacePanel/ResultTabView.tsx': 1,
       // The download icon while a file downloads.
     },
   },

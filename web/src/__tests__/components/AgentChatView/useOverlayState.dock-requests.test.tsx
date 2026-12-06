@@ -69,11 +69,11 @@ describe('useOverlayState dock requests', () => {
   it('does not let the report of a replaced request use up the new one', () => {
     const { result } = renderOverlay()
     act(() => result.current.handleOpenPlan())
-    act(() => result.current.handleOpenGoal())
-    expect(result.current.dockViewRequest).toEqual({ view: 'goal', key: 2 })
+    act(() => result.current.handleOpenResult())
+    expect(result.current.dockViewRequest).toEqual({ view: 'result', key: 2 })
 
     act(() => result.current.onDockRequestHandled('view', 1))
-    expect(result.current.dockViewRequest).toEqual({ view: 'goal', key: 2 })
+    expect(result.current.dockViewRequest).toEqual({ view: 'result', key: 2 })
   })
 
   it('asks the launcher to take focus when the user opens an empty panel, once', () => {

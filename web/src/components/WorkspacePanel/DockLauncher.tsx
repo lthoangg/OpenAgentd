@@ -32,7 +32,7 @@ export interface DockOpenActions {
   /** Project workspaces only: chat workspaces are not repositories. */
   onOpenGit?: () => void
   onOpenPlan?: () => void
-  onOpenGoal?: () => void
+  onOpenResult?: () => void
   onOpenTasks?: () => void
   onOpenSideQuestions?: () => void
   onOpenSchedule?: () => void
@@ -65,8 +65,8 @@ export function dockOpenItems(
     if (run) tools.push({ id, label, icon, shortcut, group: 'tool', run })
   }
   view('review', 'Git', <GitCompare size={14} aria-hidden="true" />, actions.onOpenGit, shortcutLabel(APP_SHORTCUTS.openGit, os))
-  view('goal', 'Goal', <Target size={14} aria-hidden="true" />, actions.onOpenGoal)
   view('plan', 'Plan', <FileText size={14} aria-hidden="true" />, actions.onOpenPlan)
+  view('result', 'Result', <Target size={14} aria-hidden="true" />, actions.onOpenResult)
   view('tasks', 'Tasks', <ListTodo size={14} aria-hidden="true" />, actions.onOpenTasks)
   view('btw', 'Side questions', <MessageCircleQuestion size={14} aria-hidden="true" />, actions.onOpenSideQuestions)
   view('schedule', 'Scheduled tasks', <CalendarClock size={14} aria-hidden="true" />, actions.onOpenSchedule)

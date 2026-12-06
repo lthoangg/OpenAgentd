@@ -10,12 +10,12 @@ import { DockLauncher, dockOpenItems } from '@/components/WorkspacePanel/DockLau
 afterEach(cleanup)
 
 const run = () => {}
-const everything = { onOpenGit: run, onOpenGoal: run, onOpenPlan: run, onOpenTasks: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
+const everything = { onOpenGit: run, onOpenPlan: run, onOpenResult: run, onOpenTasks: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
 
 describe('dockOpenItems', () => {
   it('lists views, then tools', () => {
     expect(dockOpenItems('macos', everything).map((row) => row.label)).toEqual([
-      'Git', 'Goal', 'Plan', 'Tasks', 'Side questions', 'Scheduled tasks', 'Terminal', 'Browser', 'Find file…',
+      'Git', 'Plan', 'Result', 'Tasks', 'Side questions', 'Scheduled tasks', 'Terminal', 'Browser', 'Find file…',
     ])
   })
 

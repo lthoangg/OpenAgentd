@@ -4,7 +4,6 @@ import {
   formatGoalDuration,
   formatGoalTokens,
   goalNow,
-  goalTabTitle,
   goalTurnInfo,
   goalTurnReason,
   parseGoalClaim,
@@ -33,22 +32,6 @@ function makeGoal(overrides: Partial<SessionGoal> = {}): SessionGoal {
 }
 
 const IDLE = { running: false, waitingForUser: false, planMode: false, queuedMessages: 0, sessionsAwaited: 0 }
-
-describe('goalTabTitle', () => {
-  it('counts the running turn while the goal works', () => {
-    expect(goalTabTitle(makeGoal(), true)).toBe('Goal 7/50')
-    expect(goalTabTitle(makeGoal(), false)).toBe('Goal 6/50')
-    expect(goalTabTitle(makeGoal({ turns_used: 0 }), false)).toBe('Goal 1/50')
-  })
-
-  it('names how a goal stopped, and stays plain without one', () => {
-    expect(goalTabTitle(makeGoal({ status: 'paused', pause_reason: 'turn_limit' }), false)).toBe('Goal paused')
-    expect(goalTabTitle(makeGoal({ status: 'paused', pause_reason: 'blocked' }), false)).toBe('Goal blocked')
-    expect(goalTabTitle(makeGoal({ status: 'achieved' }), false)).toBe('Goal achieved')
-    expect(goalTabTitle(makeGoal({ status: 'cleared' }), false)).toBe('Goal')
-    expect(goalTabTitle(null, true)).toBe('Goal')
-  })
-})
 
 describe('goalNow', () => {
   it('says which turn runs, and that queued messages go first', () => {

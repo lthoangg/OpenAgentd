@@ -64,7 +64,7 @@ const GOAL: SessionGoal = {
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', ended_at: null,
 }
 
-async function renderPanel({ mobile = false, plan = PLAN, chatWorkspace = false, goal = null }: { mobile?: boolean; plan?: SessionPlan | null; chatWorkspace?: boolean; goal?: SessionGoal | null } = {}) {
+async function renderPanel({ mobile = false, plan = PLAN, chatWorkspace = false, goal = null, view }: { mobile?: boolean; plan?: SessionPlan | null; chatWorkspace?: boolean; goal?: SessionGoal | null; view?: 'plan' | 'result' } = {}) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(queryKeys.goal('session-1'), { goal })
@@ -78,7 +78,7 @@ async function renderPanel({ mobile = false, plan = PLAN, chatWorkspace = false,
           chatWorkspace={chatWorkspace}
           sessionId="session-1"
           plan={plan}
-          viewRequest={plan ? { view: 'plan', key: 1 } : null}
+          viewRequest={view ? { view, key: 1 } : plan ? { view: 'plan', key: 1 } : null}
         />
       </QueryClientProvider>,
     )
@@ -99,8 +99,8 @@ describe('Review dock "+" menu', () => {
     await screen.findByRole('button', { name: 'Plan' })
 
     const menu = await openMenu()
-    // Opening things only: the pane's splits are in its ⋯ menu. No Goal or
-    // Side questions row: this session has neither yet.
+    // Opening things only. No Result or Side questions row: this session
+    // has neither yet.
     expect(rowNames(menu)).toEqual(['Git', 'Plan (open)', 'Tasks', 'Scheduled tasks', 'Terminal', 'Browser', 'Find file…'])
 
     await userEvent.setup().click(within(menu).getByRole('menuitem', { name: 'Git' }))
@@ -192,11 +192,11 @@ describe('Review dock "+" menu', () => {
     expect(rowNames(await openMenu())).toEqual(['Find file…', 'Browser', 'Terminal', 'Scheduled tasks'])
   })
 
-  it('lists Goal and Side questions once the session has them', async () => {
+  it('lists Result and Side questions once the session has them', async () => {
     const client = await renderPanel({ goal: GOAL })
     await act(async () => { client.setQueryData(queryKeys.sideQuestions.count('session-1'), { total: 1 }) })
     await screen.findByRole('button', { name: 'Plan' })
-    expect(rowNames(await openMenu())).toEqual(['Git', 'Goal', 'Plan (open)', 'Tasks', 'Side questions', 'Scheduled tasks', 'Terminal', 'Browser', 'Find file…'])
+    expect(rowNames(await openMenu())).toEqual(['Git', 'Plan (open)', 'Result', 'Tasks', 'Side questions', 'Scheduled tasks', 'Terminal', 'Browser', 'Find file…'])
   })
 
   // The phone has no More sheet: terminal, find file and scheduled tasks open
@@ -240,31 +240,41 @@ describe('Review dock "+" menu', () => {
     })
   })
 
-  it('opens the Goal tab, titled with how far the goal has got', async () => {
+  it('opens the Result tab beside Plan, showing what the goal does now', async () => {
     useAgentStore.setState({ sessionRun: runOf(true) })
     try {
-      const client = await renderPanel({ goal: GOAL })
+      await renderPanel({ goal: GOAL })
       await screen.findByRole('button', { name: 'Plan' })
-      await userEvent.setup().click(within(await openMenu()).getByRole('menuitem', { name: 'Goal' }))
+      await userEvent.setup().click(within(await openMenu()).getByRole('menuitem', { name: 'Result' }))
 
-      const tab = screen.getByRole('button', { name: 'Goal 7/50' })
-      expect(tab.getAttribute('aria-current')).toBe('true')
+      expect(screen.getByRole('button', { name: 'Result' }).getAttribute('aria-current')).toBe('true')
       // The tab's view loads on first use (``lazySurface``).
       await waitFor(() => expect(document.querySelector('[data-goal-now]')?.textContent).toBe('Working · turn 7/50'))
-
-      await act(async () => {
-        client.setQueryData(queryKeys.goal('session-1'), { goal: { ...GOAL, status: 'paused', pause_reason: 'stopped' } })
-      })
-      expect((await screen.findByRole('button', { name: 'Goal paused' })).getAttribute('aria-current')).toBe('true')
     } finally {
       useAgentStore.setState({ sessionRun: runOf(false) })
     }
   })
 
+  it('shows no Plan tab without a plan, and no Result tab without a goal', async () => {
+    await renderPanel({ plan: null, view: 'plan' })
+    expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
+    cleanup()
+
+    await renderPanel({ goal: null, view: 'result' })
+    expect(screen.queryByRole('button', { name: 'Result' })).toBeNull()
+  })
+
+  it('shows the Result tab it was asked for once the session has a goal', async () => {
+    const client = await renderPanel({ goal: null, view: 'result' })
+    expect(screen.queryByRole('button', { name: 'Result' })).toBeNull()
+    await act(async () => { client.setQueryData(queryKeys.goal('session-1'), { goal: GOAL }) })
+    expect(await screen.findByRole('button', { name: 'Result' })).toBeTruthy()
+  })
+
   it('puts a live goal on the empty launcher', async () => {
     await renderPanel({ plan: null, goal: GOAL })
     const launcher = screen.getByRole('group', { name: 'Open in Review panel' })
-    expect(launcher.textContent).toContain('Goal')
+    expect(launcher.textContent).toContain('Result')
     expect(screen.getByRole('heading', { name: 'Open in Review panel' })).toBeTruthy()
   })
 

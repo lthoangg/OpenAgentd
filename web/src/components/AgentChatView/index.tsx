@@ -228,7 +228,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleToggleTasks,
     handleOpenPlan,
     handleOpenSideQuestions,
-    handleOpenGoal,
+    handleOpenResult,
     handleOpenTerminal,
     edgeSwipeHandlers,
   } = useOverlayState({
@@ -257,7 +257,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     planAwaitingReview,
     handleClearPlan,
     paletteGoal,
-  } = useSessionWork({ sessionId: sessionIdState, workspace, handleOpenGoal })
+  } = useSessionWork({ sessionId: sessionIdState, workspace, handleOpenResult })
 
   const agentWorkspace = workspace
   const hasWorkspace = Boolean(workspace)

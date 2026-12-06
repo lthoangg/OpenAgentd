@@ -238,24 +238,24 @@ describe('useOverlayState Goal view', () => {
   it('opens the dock on its Goal tab on desktop', () => {
     const { result } = renderOverlay()
 
-    act(() => result.current.handleOpenGoal())
+    act(() => result.current.handleOpenResult())
 
     expect(result.current.workspacePanel).toBe('changed')
-    expect(result.current.dockViewRequest).toEqual({ view: 'goal', key: 1 })
+    expect(result.current.dockViewRequest).toEqual({ view: 'result', key: 1 })
   })
 
   it('opens the dock drawer on phones too', () => {
     const { result } = renderOverlay({ isMobile: true })
 
-    act(() => result.current.handleOpenGoal())
+    act(() => result.current.handleOpenResult())
 
-    expect(result.current.dockViewRequest).toEqual({ view: 'goal', key: 1 })
+    expect(result.current.dockViewRequest).toEqual({ view: 'result', key: 1 })
   })
 
   it('does nothing without a workspace, which has no dock', () => {
     const { result } = renderOverlay({ workspace: null })
 
-    act(() => result.current.handleOpenGoal())
+    act(() => result.current.handleOpenResult())
 
     expect(result.current.dockViewRequest).toBeNull()
     expect(result.current.workspacePanel).toBeNull()

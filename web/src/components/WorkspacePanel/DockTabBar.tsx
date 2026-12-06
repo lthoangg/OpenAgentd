@@ -373,7 +373,7 @@ export function DockTabBar({
               }}
               className={cn(dockTabButtonClass(true), 'flex-1')}
             >
-              <span className={cn('truncate', !isViewTab(tab) && 'font-mono', tab.type === 'goal' && 'tabular-nums', preview && 'italic')}>{tab.title}</span>
+              <span className={cn('truncate', !isViewTab(tab) && 'font-mono', preview && 'italic')}>{tab.title}</span>
             </button>
           )
           return [divider, (

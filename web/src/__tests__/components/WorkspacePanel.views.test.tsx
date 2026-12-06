@@ -255,9 +255,11 @@ describe('Review dock Plan tab', () => {
     expect(reported.at(-1)).toBe('plan')
   })
 
-  it('shows the empty state before the agent writes a plan', async () => {
+  it('shows no Plan tab before the agent writes a plan', async () => {
     await renderPanel({ request: { view: 'plan', key: 1 } })
-    expect(await screen.findByText('No plan yet')).toBeTruthy()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
+    expect(screen.queryByText('No plan yet')).toBeNull()
   })
 })
 

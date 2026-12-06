@@ -205,7 +205,7 @@ describe("AgentChatView and the session's work", () => {
 
   it("reads the session's tasks, plan and goal, and clears the plan on the server", () => {
     goal = activeGoal
-    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenGoal: () => {} }))
+    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenResult: () => {} }))
     expect(result.current.todos.map((t) => t.content)).toEqual(['Write the test'])
     expect(String(result.current.plan)).toBe('# Ship it')
     expect(result.current.goal?.objective).toBe('Make the suite green')
@@ -216,8 +216,28 @@ describe("AgentChatView and the session's work", () => {
 
   it('says so when the plan could not be cleared', () => {
     clearFails = true
-    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenGoal: () => {} }))
+    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenResult: () => {} }))
     act(() => result.current.handleClearPlan())
     expect(toasts.map((t) => t.title)).toEqual(["Couldn't clear the plan"])
+  })
+
+  it('opens the Result tab once when a check ends, never for where a session already was', () => {
+    const opens: string[] = []
+    goal = { ...activeGoal, status: 'achieved' }
+    const { rerender } = renderHook(({ id }) => useSessionWork({ sessionId: id, workspace: '/repo/project', handleOpenResult: () => opens.push(id) }), { initialProps: { id: 'test-session' } })
+    // Opened on a goal already met: nothing opens.
+    expect(opens).toEqual([])
+
+    goal = activeGoal
+    rerender({ id: 'other-session' })
+    expect(opens).toEqual([])
+    goal = { ...activeGoal, rejected_claims: 1 }
+    rerender({ id: 'other-session' })
+    expect(opens).toEqual(['other-session'])
+    rerender({ id: 'other-session' })
+    expect(opens).toEqual(['other-session'])
+    goal = { ...activeGoal, status: 'achieved', rejected_claims: 1 }
+    rerender({ id: 'other-session' })
+    expect(opens).toEqual(['other-session', 'other-session'])
   })
 })

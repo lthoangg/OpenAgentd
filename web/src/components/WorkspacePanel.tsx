@@ -45,10 +45,7 @@ import { stageCanvasGapClass, stagePanelClass } from '@/components/stage/StageLa
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useUIStore } from '@/stores/useUIStore'
-import { useAgentStore } from '@/stores/useAgentStore'
-import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { useGoalControls, useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
-import { goalTabTitle } from '@/lib/goal'
 import type { SessionPlan, TodoItem, WorkspaceFileInfo } from '@/api/types'
 import { type PreviewTarget, lastPreviewUrl, previewsAvailable } from '@/api/preview'
 import {
@@ -82,7 +79,7 @@ import {
   type DockViewRequest,
   type PreviewTabRequest,
   BTW_TAB,
-  GOAL_TAB,
+  RESULT_TAB,
   PLAN_TAB,
   REVIEW_TAB_ID,
   SCHEDULE_TAB,
@@ -213,6 +210,10 @@ export function WorkspacePanel({
   const workspaceGit = useWorkspaceHasGit(workspace)
   const noGit = chatWorkspace || workspaceGit === false
   const gitKnown = !chatWorkspace && workspaceGit === true
+  // A plan chat's Result tab: there while the session has a goal.
+  const { data: goalData } = useSessionGoalQuery(sessionId)
+  const goal = goalData?.goal ?? null
+  const hasGoal = goal !== null && goal.status !== 'cleared'
   // Tab state comes first: the Git queries below are gated on the active tab.
   const {
     state: strip,
@@ -243,6 +244,8 @@ export function WorkspacePanel({
     sessionId,
     open,
     noGit,
+    hasPlan: plan !== null && plan !== undefined,
+    hasResult: hasGoal,
     onFileSelect,
     terminalOpenKey,
     terminalRunRequest,
@@ -336,22 +339,10 @@ export function WorkspacePanel({
   }, [openPreviewTab])
   const openPreviewTarget = useCallback((target: PreviewTarget) => openPreviewTab(target), [openPreviewTab])
   const openQuickOpen = () => useUIStore.getState().openQuickOpen('')
-  // The Goal tab's title follows the goal ("Goal 7/50", "Goal paused").
-  const { data: goalData } = useSessionGoalQuery(sessionId)
-  const goal = goalData?.goal ?? null
   const goalControls = useGoalControls(sessionId)
-  const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
-  const goalTitle = goalTabTitle(goal, agentWorking)
-  const stripTabs = useMemo(
-    () => (visibleTabs.some((tab) => tab.type === 'goal' && tab.title !== goalTitle)
-      ? visibleTabs.map((tab) => (tab.type === 'goal' ? { ...tab, title: goalTitle } : tab))
-      : visibleTabs),
-    [visibleTabs, goalTitle],
-  )
-  const openGoal = sessionId ? () => openTab(GOAL_TAB) : undefined
-  // Empty things take no room: the launcher and the "+" menu list Goal and
+  const openResult = sessionId ? () => openTab(RESULT_TAB) : undefined
+  // Empty things take no room: the launcher and the "+" menu list Result and
   // Side questions once the session has one (the palette opens either before).
-  const hasGoal = goal !== null && goal.status !== 'cleared'
   const sideQuestions = useSideQuestions(sessionId, { countEnabled: open && !mobile, listEnabled: false })
   const hasSideQuestions = sideQuestions.total > 0 || sideQuestions.live !== null
   // The tab strip's "+" menu: every view and tool this dock can open, so one
@@ -362,7 +353,7 @@ export function WorkspacePanel({
   const pluginDock = usePluginDockPanels(Boolean(workspace), openTab)
   const openItems = dockOpenItems(os, {
     onOpenGit: noGit ? undefined : () => openGitTab(),
-    onOpenGoal: openGoal && hasGoal ? openGoal : undefined,
+    onOpenResult: openResult && hasGoal ? openResult : undefined,
     onOpenPlan: plan ? () => openTab(PLAN_TAB) : undefined,
     onOpenTasks: mobile ? undefined : () => openTab(TASKS_TAB),
     onOpenSideQuestions: mobile || !sessionId || !hasSideQuestions ? undefined : () => openTab(BTW_TAB),
@@ -491,7 +482,7 @@ export function WorkspacePanel({
             onClearPlan={onClearPlan}
             onOpenPlan={() => openTab(PLAN_TAB)}
             goal={goal}
-            onOpenGoal={openGoal}
+            onOpenGoal={openResult}
             onGoalAction={goalControls}
           />
         )
@@ -510,8 +501,17 @@ export function WorkspacePanel({
         )
       case 'btw':
         return <SideQuestionsTabView sessionId={sessionId} active={open} />
-      case 'goal':
-        return <ResultTabView sessionId={sessionId} plan={plan} todos={todos} onOpenPlan={plan ? () => openTab(PLAN_TAB) : undefined} />
+      case 'result':
+        return (
+          <ResultTabView
+            sessionId={sessionId}
+            plan={plan}
+            todos={todos}
+            onOpenPlan={plan ? () => openTab(PLAN_TAB) : undefined}
+            changedFiles={changedFiles.map((file) => file.path)}
+            onOpenFile={openChangedFile}
+          />
+        )
       case 'schedule':
         return <SchedulerDockView contextWorkspace={chatWorkspace ? null : workspace} />
       case 'preview':
@@ -596,7 +596,7 @@ export function WorkspacePanel({
               no tabs to strip: the launcher starts right under the bar. */}
           {!(phone && visibleTabs.length === 0) && (
             <DockTabBar
-              tabs={stripTabs}
+              tabs={visibleTabs}
               activeTabId={activeTabId}
               previewTabId={strip.preview}
               workspace={workspace}

@@ -213,7 +213,7 @@ export interface UseOverlayStateResult {
    */
   handleOpenSideQuestions: (sessionId: string) => void
   /** Show the session goal: the dock's Goal tab (the drawer on phones). */
-  handleOpenGoal: () => void
+  handleOpenResult: () => void
   handleToggleFilesPanel: () => void
   handleOpenTerminal: () => void
   closeAllDrawers: () => void
@@ -591,14 +591,14 @@ export function useOverlayState({
     moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'btw' } })
   }, [dockViewsEnabled])
 
-  // The session's goal: the dock's Goal tab, in the drawer on phones (as the
-  // plan is). Without a workspace there is no dock to show it in.
-  const handleOpenGoal = useCallback(() => {
+  // The session's goal: the canvas's Result tab, in the drawer on phones (as
+  // the plan is). Without a workspace there is no dock to show it in.
+  const handleOpenResult = useCallback(() => {
     if (!workspace) return
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'goal' } })
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'result' } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   // A new plan review brings the plan forward on desktop, once per review; on phones the transcript card opens it.
@@ -758,7 +758,7 @@ export function useOverlayState({
     handleToggleTasks,
     handleOpenPlan,
     handleOpenSideQuestions,
-    handleOpenGoal,
+    handleOpenResult,
     handleToggleFilesPanel,
     handleOpenTerminal,
     closeAllDrawers,

@@ -1,9 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { GoalRing } from '@/components/ui/goal-ring'
 import { useBadgeBump } from '@/components/ui/swap'
-import type { GoalTone } from '@/lib/goal'
 import { cn } from '@/lib/utils'
 
 /**
@@ -19,7 +17,6 @@ export function MobileHeaderAction({
   active = false,
   disabled = false,
   badge = 0,
-  goalTone,
   tooltip,
 }: {
   Icon: LucideIcon
@@ -28,8 +25,6 @@ export function MobileHeaderAction({
   active?: boolean
   disabled?: boolean
   badge?: number
-  /** A goal's ring, in the colour of its status. */
-  goalTone?: GoalTone
   /** Tooltip text when it should say more than the label. */
   tooltip?: string
 }) {
@@ -54,7 +49,6 @@ export function MobileHeaderAction({
                 {badge > 9 ? '9+' : badge}
               </span>
             )}
-            {goalTone && <GoalRing tone={goalTone} className="absolute bottom-1 right-1" />}
           </Button>
         }
       />

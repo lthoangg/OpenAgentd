@@ -1,7 +1,7 @@
 /**
- * ResultTabView — the session's goal as a review-dock tab: what the session is
- * doing for it now, the plan it runs, its progress and last check, and Pause,
- * Resume and Clear. Without a goal it says how to start one.
+ * ResultTabView — a plan chat's Result tab: how the goal's check came out
+ * (or what the goal does now), each Done when line, the evidence the agent
+ * claimed, what changed, its progress, and Pause, Resume and Clear.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -54,7 +54,7 @@ const TODOS: TodoItem[] = [
   { task_id: 't4', content: 'Docs', status: 'pending' },
 ]
 
-function renderTab(goal: SessionGoal | null, sessionId: string | null = 's1', extra: { plan?: SessionPlan; todos?: TodoItem[]; onOpenPlan?: () => void } = {}) {
+function renderTab(goal: SessionGoal | null, sessionId: string | null = 's1', extra: { plan?: SessionPlan; todos?: TodoItem[]; onOpenPlan?: () => void; changedFiles?: string[]; onOpenFile?: (path: string) => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.goal('s1'), { goal })
   client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
@@ -99,7 +99,7 @@ describe('ResultTabView', () => {
     expect(screen.getByText('412k')).toBeTruthy()
     expect(screen.getByText('12m 30s')).toBeTruthy()
     // Code the user wrote in the objective is set in mono.
-    expect(screen.getByRole('region', { name: 'Objective' }).querySelector('code')?.textContent).toBe('tsc -b')
+    expect(screen.getByRole('region', { name: 'Done when' }).querySelector('code')?.textContent).toBe('tsc -b')
 
     await user.click(screen.getByRole('button', { name: 'Pause' }))
 
@@ -229,14 +229,14 @@ describe('ResultTabView', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('says how to start a goal when there is none', () => {
+  it('says how a result comes when there is no goal', () => {
     renderTab(makeGoal({ status: 'cleared' }))
-    expect(screen.getByRole('heading', { name: 'No goal' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'No result yet' })).toBeTruthy()
     expect(screen.getByText(/Approve a plan with Keep going until done/)).toBeTruthy()
     cleanup()
 
     renderTab(null, null)
-    expect(screen.getByRole('heading', { name: 'No goal' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'No result yet' })).toBeTruthy()
   })
 
   it('offers Retry when the goal fails to load, instead of saying there is none', async () => {
@@ -250,7 +250,7 @@ describe('ResultTabView', () => {
     render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
 
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'No goal' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'No result yet' })).toBeNull()
 
     fail = false
     await user.click(screen.getByRole('button', { name: 'Retry' }))
@@ -267,7 +267,71 @@ describe('ResultTabView', () => {
     const loading = screen.getByRole('status', { name: 'Loading the goal' })
     expect(loading.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3)
     expect(container.textContent).not.toContain('Loading the goal')
-    expect(screen.queryByRole('heading', { name: 'No goal' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'No result yet' })).toBeNull()
+  })
+})
+
+describe('ResultTabView once the check is done', () => {
+  const claimBlock = {
+    id: 'b1',
+    type: 'tool' as const,
+    content: '',
+    toolName: 'update_goal',
+    toolArgs: JSON.stringify({ status: 'achieved', evidence: '- `bun test` passed: 214 tests\n- `tsc -b` exits 0' }),
+    toolDone: true,
+    toolResult: 'The check confirmed the goal is met: both commands pass.\nThe goal is achieved.',
+  }
+  afterEach(() => { useAgentStore.setState({ leadName: null, agentStreams: {} } as never) })
+
+  it('is titled Result, with no goal ring', () => {
+    useAgentStore.setState({ sessionRun: runOf(true) })
+    renderTab(makeGoal())
+    expect(document.querySelector('[data-goal-tab]')?.textContent).toContain('Result')
+    expect(document.querySelector('[data-goal-ring]')).toBeNull()
+    expect(now()?.querySelector('.oa-breathe')).toBeNull()
+  })
+
+  it('shows the outcome, each Done when line met, the evidence and what changed', async () => {
+    useAgentStore.setState({ leadName: 'lead', agentStreams: { lead: { blocks: [claimBlock], currentBlocks: [] } } } as never)
+    const onOpenFile = mock(() => {})
+    const user = userEvent.setup()
+    renderTab(
+      makeGoal({ status: 'achieved', objective: '- All web tests pass\n- `tsc -b` is clean', detail: 'Both commands pass.', turns_used: 3 }),
+      's1',
+      { plan: PLAN, todos: TODOS, changedFiles: ['cart/coupon.ts', 'cart/total.ts', 'checkout/CodeField.tsx', 'a.ts', 'b.ts'], onOpenFile },
+    )
+
+    const outcome = screen.getByRole('region', { name: 'Outcome' })
+    expect(outcome.textContent).toContain('Met')
+    expect(outcome.textContent).toContain('Checked by a second pass')
+    expect(screen.getByRole('heading', { level: 3, name: 'Export sessions as Markdown' })).toBeTruthy()
+
+    const lines = within(screen.getByRole('region', { name: 'Done when' })).getAllByRole('listitem')
+    expect(lines.map((li) => li.textContent)).toEqual(['✓All web tests pass', '✓tsc -b is clean'])
+    expect(lines.every((li) => li.hasAttribute('data-met'))).toBe(true)
+
+    const evidence = within(screen.getByRole('region', { name: 'Evidence' })).getAllByRole('listitem')
+    expect(evidence.map((li) => li.textContent)).toEqual(['bun test passed: 214 tests', 'tsc -b exits 0'])
+
+    const changed = screen.getByRole('region', { name: 'What changed' })
+    expect(changed.textContent).toContain('5 files')
+    expect(changed.textContent).toContain('2 of 4 tasks')
+    expect(changed.textContent).toContain('+2 more')
+    await user.click(within(changed).getByRole('button', { name: 'cart/coupon.ts' }))
+    expect(onOpenFile).toHaveBeenCalledWith('cart/coupon.ts')
+  })
+
+  it('reads Not yet while the agent works past a rejected claim, and Blocked when it stopped', () => {
+    renderTab(makeGoal({ rejected_claims: 1, detail: 'No bun test output is shown.' }))
+    expect(screen.getByRole('region', { name: 'Outcome' }).textContent).toContain('Not yet')
+    cleanup()
+    renderTab(makeGoal({ status: 'paused', pause_reason: 'blocked', detail: 'Need a key.' }))
+    expect(screen.getByRole('region', { name: 'Outcome' }).textContent).toContain('Blocked')
+  })
+
+  it('crossfades its content in at fast', () => {
+    renderTab(makeGoal())
+    expect(document.querySelector('[data-result-body]')?.classList.contains('oa-fade-in-fast')).toBe(true)
   })
 })
 

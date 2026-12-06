@@ -81,20 +81,6 @@ export function goalStatusTone(goal: SessionGoal): GoalTone {
   return 'active'
 }
 
-/**
- * The Goal tab's title: how far a running goal has got ("Goal 7/50"), or
- * how it ended. Plain "Goal" without one.
- */
-export function goalTabTitle(goal: SessionGoal | null | undefined, running: boolean): string {
-  if (!goal || goal.status === 'cleared') return 'Goal'
-  switch (goalStatusTone(goal)) {
-    case 'achieved': return 'Goal achieved'
-    case 'blocked': return 'Goal blocked'
-    case 'paused': return 'Goal paused'
-    default: return `Goal ${Math.max(1, goalTurnNumber(goal, running))}/${goal.max_turns}`
-  }
-}
-
 /** What the session is doing that the goal waits on, or works through. */
 export interface GoalSessionState {
   /** A turn is running. */

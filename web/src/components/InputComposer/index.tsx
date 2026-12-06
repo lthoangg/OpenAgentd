@@ -1,15 +1,14 @@
-// size-ceiling: 828 — the composer's wiring: move the imperative handle (lines ~320-420) into its own hook
 // Not compiled: the React Compiler skipped InputComposer (a ref read in
 // render) before its split; compiling it is a change of its own to verify.
 'use no memo'
-import { useRef, useState, useCallback, useImperativeHandle, forwardRef, useEffect, type ReactNode } from 'react'
+import { useRef, useState, useCallback, forwardRef, useEffect, type ReactNode } from 'react'
 import { Paperclip } from 'lucide-react'
 import { FilePreviewStrip } from '../FilePreviewStrip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DesignFeedbackStrip } from '../DesignFeedbackViews'
 import { PlanCommentsChip } from '../PlanReview/PlanCommentsViews'
-import { mergePlanComments, type PlanCommentsBlock } from '../PlanReview/plan-comments-block'
-import { composeMessageBlocks, splitMessageBlocks } from './blocks'
+import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
+import { composeMessageBlocks } from './blocks'
 import { findActiveMention, type FileRef } from './mentions'
 import { useCommittedMentions } from './committedMentions'
 import { COMPOSER_TEXT_CLASS, MentionOverlay } from './overlay'
@@ -26,7 +25,6 @@ import { cn } from '@/lib/utils'
 import { designFeedbackMentions, type DesignFeedback } from '@/lib/design-feedback'
 import { usePromptHistory } from './history'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { focusQuietly } from '@/lib/focus/quiet'
 import { selectionHapticFeedback } from '@/lib/haptics'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { deliveryForKey, type SendDelivery } from './deliveries'
@@ -34,6 +32,7 @@ import { SendButton } from './sendButton'
 import { SessionModeToggle } from '../SessionModeToggle'
 import type { ComposerActions } from '../composer/PlusMenu'
 import { useComposerActions } from './plusActions'
+import { useComposerHandle, type ComposerSubmission } from './handle'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 
 // Re-export the public type so callers can import ``FileRef`` from this module
@@ -219,13 +218,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const [isComposing, setIsComposing] = useState(false)
 
   /** Last submitted draft, held only until the send is confirmed or restored. */
-  const lastSubmissionRef = useRef<{
-    value: string
-    files: File[]
-    mentions: string[]
-    designFeedback: DesignFeedback[]
-    planComments: PlanCommentsBlock | null
-  } | null>(null)
+  const lastSubmissionRef = useRef<ComposerSubmission | null>(null)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isMobile = useIsMobile()
@@ -323,107 +316,12 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     setSnippetRange(null)
   }, [setHistoryIndex, setMentionRange, setSnippetRange])
 
-  useImperativeHandle(ref, () => ({
-    focus: (options) => {
-      const el = textareaRef.current
-      if (!el) return
-      // Handing focus back (page load, panel close) isn't keyboard-steered,
-      // but a script focus() on a fresh page counts as :focus-visible. Focus
-      // quietly then: Tab still continues from here.
-      if (options?.expand === false) focusQuietly(el, {})
-      // No scroll: the docked composer is on screen, and iOS scrolling the
-      // page to it as the keyboard rises shoved the whole shell up.
-      else el.focus({ preventScroll: true })
-    },
-    setValue: (text: string) => {
-      // A restored message's blocks come back as chips.
-      const split = splitMessageBlocks(text)
-      setValue(split.text)
-      setDesignFeedback(split.designFeedback)
-      setPlanComments(split.planComments)
-      resetDraftState()
-      // Recalculate height after injecting text programmatically — see
-      // ``resizeAfterLayout`` for why this must wait two frames.
-      resizeAfterLayout()
-    },
-    appendValue: (text: string, options?: { paragraph?: boolean; mentions?: readonly string[] }) => {
-      const split = splitMessageBlocks(text)
-      if (split.designFeedback.length > 0) setDesignFeedback((prev) => [...prev, ...split.designFeedback])
-      const addedPlan = split.planComments
-      if (addedPlan) setPlanComments((prev) => mergePlanComments(prev, addedPlan))
-      const added = split.text
-      if (added) {
-        setValue((prev) => {
-          if (options?.paragraph) return prev.trim() ? `${prev.trimEnd()}\n\n${added}` : added
-          const spacer = prev && !/\s$/.test(prev) ? ' ' : ''
-          return `${prev}${spacer}${added}`
-        })
-      }
-      const addedMentions = options?.mentions
-      if (addedMentions && addedMentions.length > 0) {
-        // Tokens not present in the text are pruned by the sync effect.
-        setMentions((prev) => {
-          const next = [...prev, ...addedMentions.filter((path) => path && !prev.includes(path))]
-          return next.length !== prev.length ? next : prev
-        })
-      }
-      resetDraftState()
-      resizeAfterLayout()
-    },
-    addDesignFeedback: (feedback: DesignFeedback) => {
-      if (feedback.items.length === 0) return
-      setDesignFeedback((prev) => [...prev, feedback])
-      resetDraftState()
-      resizeAfterLayout()
-    },
-    addPlanComments: (block: PlanCommentsBlock) => {
-      if (block.comments.length === 0) return
-      setPlanComments((prev) => mergePlanComments(prev, block))
-      resetDraftState()
-      resizeAfterLayout()
-    },
-    insertText: (text: string) => {
-      const el = textareaRef.current
-      setValue((prev) => {
-        const start = el?.selectionStart ?? prev.length
-        const end = el?.selectionEnd ?? start
-        const next = prev.slice(0, start) + text + prev.slice(end)
-        // Single rAF (not ``resizeAfterLayout``): this path forwards live
-        // keystrokes, so the caret must land as soon as React has painted.
-        requestAnimationFrame(() => {
-          el?.setSelectionRange(start + text.length, start + text.length)
-          resize()
-        })
-        return next
-      })
-      resetDraftState()
-    },
-    setFiles: (nextFiles: File[]) => {
-      setFiles(nextFiles)
-    },
-    addFiles: (nextFiles: File[]) => {
-      addAllowedFiles(nextFiles)
-    },
-    restoreLastSubmission: () => {
-      const snapshot = lastSubmissionRef.current
-      if (!snapshot) return
-      // One restore per submission — a second failure report (or a retry
-      // that also failed) must not resurrect an older draft.
-      lastSubmissionRef.current = null
-      // The failure can land seconds later, by which time the user may have
-      // moved on and started typing. Their current draft wins; overwriting it
-      // would trade one lost message for another.
-      if (value.trim().length > 0 || files.length > 0 || designFeedback.length > 0 || planComments) return
-
-      setValue(snapshot.value)
-      setFiles(snapshot.files)
-      setMentions(snapshot.mentions)
-      setDesignFeedback(snapshot.designFeedback)
-      setPlanComments(snapshot.planComments)
-      resetDraftState()
-      resizeAfterLayout(() => textareaRef.current?.focus())
-    },
-  }))
+  // What the parent may do to the draft (handle.ts).
+  useComposerHandle(ref, {
+    textareaRef, value, files, designFeedback, planComments, lastSubmissionRef,
+    setValue, setFiles, addAllowedFiles, setMentions, setDesignFeedback, setPlanComments,
+    resetDraftState, resize, resizeAfterLayout,
+  })
 
   const setTextareaRef = useCallback((node: HTMLTextAreaElement | null) => {
     textareaRef.current = node

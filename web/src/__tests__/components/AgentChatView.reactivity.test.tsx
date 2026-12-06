@@ -53,7 +53,6 @@ mock.module('@/stores/useUIStore', () => ({
 }))
 mock.module('@/stores/useSettingsStore', () => ({ useSettingsStore: () => () => {} }))
 mock.module('@/components/AgentView', () => ({ AgentView: () => null }))
-mock.module('@/components/WorkspaceInfoCard', () => ({ WorkspaceInfoCard: () => null, RecentSessionsList: () => null, ChatNote: () => null }))
 mock.module('@/components/Sidebar', () => ({ Sidebar: () => null }))
 mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }))
 mock.module('@/components/AgentChatView/AgentChatPanels', () => ({ AgentChatPanels: () => null }))

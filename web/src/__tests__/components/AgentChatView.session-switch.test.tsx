@@ -86,7 +86,6 @@ mock.module('@/components/AgentView', () => ({
 }))
 mock.module('@/components/PendingMessageQueue', () => ({ PendingMessageQueue: () => <div data-testid="pending-queue" /> }))
 // The transcript (AgentView, mocked here) is the one place that draws the queue.
-mock.module('@/components/WorkspaceInfoCard', () => ({ WorkspaceInfoCard: () => null, RecentSessionsList: () => null, ChatNote: () => null }))
 mock.module('@/components/Sidebar', () => ({ Sidebar: () => null }))
 mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }))
 // The header's props, so a test can follow what it is given (the parent link).

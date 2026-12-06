@@ -23,8 +23,8 @@ describe('WorkspacePicker hover', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Folder: app. Change folder' }))
-    const filter = await screen.findByRole('combobox', { name: 'Filter folders' })
+    await user.click(screen.getByRole('button', { name: 'Project: app. Change project' }))
+    const filter = await screen.findByRole('combobox', { name: 'Filter projects' })
     const active = () => document.getElementById(filter.getAttribute('aria-activedescendant') ?? '')?.textContent
     const before = active()
 

@@ -41,6 +41,7 @@ function renderScreen({
   here = [],
   everywhere = [],
   phone = false,
+  anyChat,
 }: {
   workspace?: string
   isChat?: boolean
@@ -50,6 +51,8 @@ function renderScreen({
   here?: SessionResponse[]
   everywhere?: SessionResponse[]
   phone?: boolean
+  /** Whether any chat exists (the starters); ``undefined``: not known yet. */
+  anyChat?: boolean
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.coding.tree(), tree)
@@ -57,8 +60,10 @@ function renderScreen({
   client.setQueryData(queryKeys.coding.status(workspace), { is_git_repo: true, branch: 'main' })
   client.setQueryData(queryKeys.session.sessions.workspace(workspace, 'activity'), page(here))
   client.setQueryData(queryKeys.session.sessions.everywhere('activity'), page(everywhere))
+  if (anyChat !== undefined) client.setQueryData(queryKeys.session.sessions.exists(), { data: anyChat ? [session('x', 'Any', REPO)] : [], has_more: false, next_cursor: null })
   const onSelectWorkspace = mock((..._args: unknown[]) => {})
   const onOpenFolder = mock(() => {})
+  const onStarter = mock((..._args: unknown[]) => {})
   render(
     <QueryClientProvider client={client}>
       <NewSessionScreen
@@ -74,10 +79,11 @@ function renderScreen({
         composerPlaceholderHeight={composerPlaceholderHeight}
         onSelectWorkspace={onSelectWorkspace}
         onOpenFolder={onOpenFolder}
+        onStarter={onStarter}
       />
     </QueryClientProvider>,
   )
-  return { onSelectWorkspace, onOpenFolder }
+  return { onSelectWorkspace, onOpenFolder, onStarter }
 }
 
 beforeEach(() => {
@@ -91,20 +97,23 @@ afterEach(() => {
 })
 
 describe('NewSessionScreen', () => {
-  it('on a phone: only the folder chip, no suggestions, heading or Continue', () => {
-    renderScreen({ isMobile: true, phone: true, here: [session('s1', 'Earlier work', REPO)] })
-
+  it('is just the composer under "<project> on <computer>": no heading, no Continue', () => {
+    renderScreen({ here: [session('s1', 'Earlier work', REPO)], everywhere: [session('s1', 'Earlier work', REPO)] })
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(screen.queryByText('Continue')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Folder: openagentd. Change folder' })).toBeTruthy()
-    expect(screen.queryByRole('list', { name: 'Suggestions' })).toBeNull()
+    expect(screen.queryByText('Earlier work')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' }).textContent).toBe('openagentd')
+    // The computer is a label, not a button.
+    expect(screen.getByText(/^on /).tagName).not.toBe('BUTTON')
+    expect(screen.getByRole('textbox', { name: 'Composer' })).toBeTruthy()
+    expect(screen.queryByText('main')).toBeNull()
   })
 
-  it('asks what to build in a repository, with the folder chip and no branch: the status bar has it', () => {
-    renderScreen()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What should we do in openagentd?')
-    expect(screen.getByRole('button', { name: 'Folder: openagentd. Change folder' })).toBeTruthy()
-    expect(screen.queryByText('main')).toBeNull()
+  it('on a phone: the project and computer above, the composer docked below', () => {
+    renderScreen({ isMobile: true, phone: true })
+    expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' })).toBeTruthy()
+    expect(screen.getByText(/^on /)).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Composer' })).toBeNull()
   })
 
   it('does not fetch the git status: nothing here shows it', async () => {
@@ -125,7 +134,6 @@ describe('NewSessionScreen', () => {
         />
       </QueryClientProvider>,
     )
-    // The recent-sessions request goes out; the status one must not.
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0))
     const urls = fetchMock.mock.calls.map((call) => String(call[0]))
     expect(urls.some((url) => url.includes('/workspace/status'))).toBe(false)
@@ -148,75 +156,37 @@ describe('NewSessionScreen', () => {
     )
 
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load folders.")
-    // The chip still opens the picker, so Open workspace… stays in reach.
-    expect(screen.getByRole('button', { name: 'Folder: openagentd. Change folder' })).toBeTruthy()
+    // The picker still opens, so Open workspace… stays in reach.
+    expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' })).toBeTruthy()
     fail = false
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
-  it('says on a first Chat how to work with Undo, and opens the folder picker from there', async () => {
+  it('offers three starters before the very first chat; one only fills the composer', async () => {
     const user = userEvent.setup()
-    const { onOpenFolder } = renderScreen({ workspace: CHAT.path, isChat: true })
-
-    expect(screen.getByText(/Chat works in your home folder\./)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'open a folder' }))
-
-    expect(onOpenFolder).toHaveBeenCalledTimes(1)
+    const { onStarter } = renderScreen({ anyChat: false })
+    const starters = screen.getByRole('list', { name: 'Starters' })
+    expect(within(starters).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Explain how this project is laid outread only',
+      'Find and fix a failing test',
+      'Set up instructions for the agent/init',
+    ])
+    await user.click(within(starters).getByRole('button', { name: /Set up instructions/ }))
+    expect(onStarter).toHaveBeenCalledWith(expect.objectContaining({ text: '/init' }))
   })
 
-  it('says it on a phone too', () => {
-    renderScreen({ workspace: CHAT.path, isChat: true, isMobile: true, phone: true })
-
-    expect(screen.getByText(/To have the agent change files with Undo,/)).toBeTruthy()
-  })
-
-  it('leaves the Chat note out once Chat has sessions (Continue takes its place), and in a folder', () => {
-    renderScreen({ workspace: CHAT.path, isChat: true, here: [session('s1', 'Earlier chat', CHAT.path)] })
-    expect(screen.queryByText(/Chat works in your home folder\./)).toBeNull()
+  it('hides the starters once any chat exists, and until that is known', () => {
+    renderScreen({ anyChat: true })
+    expect(screen.queryByRole('list', { name: 'Starters' })).toBeNull()
     cleanup()
-
-    renderScreen()
-    expect(screen.queryByText(/Chat works in your home folder\./)).toBeNull()
+    renderScreen({ anyChat: undefined })
+    expect(screen.queryByRole('list', { name: 'Starters' })).toBeNull()
   })
 
-  it('asks anything in Chat, without a branch', () => {
-    renderScreen({ workspace: CHAT.path, isChat: true })
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ask anything')
-    expect(screen.queryByText('main')).toBeNull()
-  })
-
-  it('labels the folder picker with "in", so it reads as a place, not a mode', () => {
-    renderScreen()
-    expect(screen.getByRole('button', { name: 'Folder: openagentd. Change folder' }).textContent).toContain('in')
-  })
-
-  it('has no second folder list: other folders live in the picker', () => {
-    renderScreen({ everywhere: [session('a', 'Landing copy', '/work/agent-sdk')] })
-    expect(screen.queryByRole('region', { name: 'Recent folders' })).toBeNull()
-  })
-
-  it('lists at most three sessions under Continue', () => {
-    renderScreen({ here: ['1', '2', '3', '4', '5'].map((id) => session(`s-${id}`, `Session ${id}`, REPO)) })
-    const recent = screen.getByRole('region', { name: 'Continue' })
-    expect(within(recent).queryByText('Session 3')).toBeTruthy()
-    expect(within(recent).queryByText('Session 4')).toBeNull()
-  })
-
-  it("lists this folder's recent sessions and opens one", async () => {
-    const user = userEvent.setup()
-    renderScreen({ here: [session('s-1', 'Sidebar redesign', REPO), session('s-2', 'Fix tray label', REPO)] })
-
-    const recent = screen.getByRole('region', { name: 'Continue' })
-    await user.click(within(recent).getByText('Sidebar redesign'))
-    expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 's-1' } })
-  })
-
-  it('has no starter prompts: the composer is the call to action', () => {
-    renderScreen()
-    const buttons = screen.getAllByRole('button').map((button) => button.textContent ?? '')
-    // Only the folder picker and the folder chips are buttons here.
-    expect(buttons.every((text) => !/explain|review|write|fix|summari[sz]e/i.test(text))).toBe(true)
+  it('shows the starters on a phone too, before the first chat', () => {
+    renderScreen({ isMobile: true, phone: true, anyChat: false })
+    expect(screen.getByRole('list', { name: 'Starters' })).toBeTruthy()
   })
 
   it('hosts the composer when centered, with no hint line under it', () => {
@@ -227,29 +197,14 @@ describe('NewSessionScreen', () => {
     expect(screen.queryByText(/Start typing/)).toBeNull()
   })
 
-  it('left-aligns the centered composer so typed text starts at the caret', () => {
-    // The hero is `text-center`; the composer must not inherit it, or typed
-    // text centers while the caret sits at the left edge of an empty line.
-    renderScreen()
-    const slot = screen.getByRole('textbox', { name: 'Composer' }).parentElement
-    expect(slot?.className).toContain('text-left')
-  })
-
-  it('leaves the composer docked on mobile', () => {
-    renderScreen({ isMobile: true, here: [session('s-1', 'Sidebar redesign', REPO)] })
-    expect(screen.queryByRole('textbox', { name: 'Composer' })).toBeNull()
-    expect(screen.queryByText(/Start typing/)).toBeNull()
-    expect(screen.queryByLabelText('Shortcuts')).toBeNull()
-    expect(screen.getByRole('region', { name: 'Continue' })).toBeTruthy()
-  })
-
   it('fades out as an inert copy that holds the composer’s place while leaving', () => {
-    renderScreen({ leaving: true, composerPlaceholderHeight: 96 })
+    renderScreen({ leaving: true, composerPlaceholderHeight: 96, anyChat: false })
     const leaving = screen.getByTestId('new-session-screen-leaving')
     expect(leaving.getAttribute('aria-hidden')).toBe('true')
     expect(leaving.hasAttribute('inert')).toBe(true)
     expect(screen.queryByTestId('new-session-screen')).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Composer' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Starters' })).toBeNull()
     const placeholder = leaving.querySelector('[data-composer-placeholder]') as HTMLElement | null
     expect(placeholder?.style.height).toBe('96px')
   })
@@ -260,9 +215,9 @@ describe('WorkspacePicker', () => {
   it('filters folders and picks one with the keyboard', async () => {
     const user = userEvent.setup()
     const { onSelectWorkspace } = renderScreen()
-    await user.click(screen.getByRole('button', { name: 'Folder: openagentd. Change folder' }))
+    await user.click(screen.getByRole('button', { name: 'Project: openagentd. Change project' }))
 
-    const listbox = await screen.findByRole('listbox', { name: 'Folders' })
+    const listbox = await screen.findByRole('listbox', { name: 'Projects' })
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Chat',
       'openagentd',
@@ -273,7 +228,7 @@ describe('WorkspacePicker', () => {
     ])
     expect(within(listbox).getByRole('option', { name: 'openagentd' }).getAttribute('aria-selected')).toBe('true')
 
-    await user.type(screen.getByRole('combobox', { name: 'Filter folders' }), 'land')
+    await user.type(screen.getByRole('combobox', { name: 'Filter projects' }), 'land')
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['web-landing', 'Open workspace…'])
     await user.keyboard('{Enter}')
     expect(onSelectWorkspace).toHaveBeenCalledWith('/work/web-landing')
@@ -282,8 +237,8 @@ describe('WorkspacePicker', () => {
   it('reaches Open workspace… with the arrows', async () => {
     const user = userEvent.setup()
     const { onOpenFolder } = renderScreen()
-    await user.click(screen.getByRole('button', { name: 'Folder: openagentd. Change folder' }))
-    await screen.findByRole('listbox', { name: 'Folders' })
+    await user.click(screen.getByRole('button', { name: 'Project: openagentd. Change project' }))
+    await screen.findByRole('listbox', { name: 'Projects' })
 
     await user.keyboard('{End}{Enter}')
     expect(onOpenFolder).toHaveBeenCalledTimes(1)
@@ -292,9 +247,9 @@ describe('WorkspacePicker', () => {
   it('closes on Escape and gives focus back to the chip', async () => {
     const user = userEvent.setup()
     renderScreen()
-    const chip = screen.getByRole('button', { name: 'Folder: openagentd. Change folder' })
+    const chip = screen.getByRole('button', { name: 'Project: openagentd. Change project' })
     await user.click(chip)
-    await screen.findByRole('listbox', { name: 'Folders' })
+    await screen.findByRole('listbox', { name: 'Projects' })
 
     await user.keyboard('{Escape}')
     expect(chip.getAttribute('aria-expanded')).toBe('false')

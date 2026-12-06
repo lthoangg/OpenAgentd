@@ -300,7 +300,7 @@ export function ChatComposer({
           : composerMode === 'plan'
             // Says what Plan does before the first message does it.
             ? 'Plan: the agent reads and writes a plan. It changes no files.'
-            : 'Ask anything…'
+            : isDraft ? 'What should we work on?' : 'Ask anything…'
       }
       capabilities={capabilities}
       // A switch requested mid-turn is queued server-side, so the toggle

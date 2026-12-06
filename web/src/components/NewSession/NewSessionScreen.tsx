@@ -1,13 +1,11 @@
 /**
- * NewSessionScreen — the new-session draft (`/?workspace=<path>`).
+ * NewSessionScreen: the new chat (`/?workspace=<path>`, gallery page 2).
  *
- * Nothing is saved until the first message: this screen names the folder
- * the session will run in (a chip that switches it), hosts the composer on
- * desktop (phones dock it at the bottom), and offers the way back to earlier work:
- * this folder's three latest sessions, under Continue. Other folders are one
- * click away in the folder picker, so there is no second folder list. No
- * starter prompts, key hints or branch: the composer is the call to action,
- * and the status bar already shows the branch.
+ * Just the composer. Above it, "<project> on <computer>": the project is a
+ * picker, the computer a label (a window is on one computer; the sidebar
+ * foot changes it). Nothing is saved until the first message. Before the
+ * user's very first chat, three starters sit under the composer; each only
+ * fills it.
  *
  * ``setup``: until a message could run (no model, or its provider is not
  * connected), the model setup card sits above the composer.
@@ -24,14 +22,30 @@ import { useQuery } from '@tanstack/react-query'
 import { getCodingWorkspaceTree } from '@/api/client'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
-import { useWorkspaceSessionsQuery } from '@/queries/useSessionsQuery'
+import { useAnyChatExistsQuery } from '@/queries/useSessionsQuery'
+import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { ChatNote, RecentSessionsList } from '../WorkspaceInfoCard'
 import { DockLoadError } from '../WorkspacePanel/DockLoadError'
 import { WorkspacePicker } from './WorkspacePicker'
 
-const RECENT_SESSIONS = 3
 const NO_REPOSITORIES: CodingWorkspaceTreeRepository[] = []
+
+/** A starter fills the composer; nothing runs until the user sends. */
+export interface Starter {
+  label: string
+  /** What goes in the composer. */
+  text: string
+  /** A quiet word after the label. */
+  hint?: string
+  /** The mode it fills in with: "read only" is Plan, which changes no files. */
+  mode?: 'plan'
+}
+
+export const STARTERS: readonly Starter[] = [
+  { label: 'Explain how this project is laid out', text: 'Explain how this project is laid out', hint: 'read only', mode: 'plan' },
+  { label: 'Find and fix a failing test', text: 'Find and fix a failing test' },
+  { label: 'Set up instructions for the agent', text: '/init', hint: '/init' },
+]
 
 export function NewSessionScreen({
   workspace,
@@ -46,6 +60,7 @@ export function NewSessionScreen({
   composerPlaceholderHeight,
   onSelectWorkspace,
   onOpenFolder,
+  onStarter,
 }: {
   workspace: string
   workspaceName: string
@@ -56,18 +71,17 @@ export function NewSessionScreen({
   /** The model setup card, while no message could run. */
   setup?: ReactNode
   isMobile: boolean
-  /**
-   * A phone: just the folder chip, no heading and no Continue
-   * (Sessions is one level up).
-   */
+  /** A phone: the composer docks at the bottom, the rest sits at the top. */
   phone?: boolean
   /** Fade out as an inert copy (the hand-off into the chat). */
   leaving?: boolean
   /** While leaving: the height the composer had, kept as empty space. */
   composerPlaceholderHeight?: number
-  /** Switch the draft to another folder. */
+  /** Switch the draft to another project. */
   onSelectWorkspace: (path: string) => void
   onOpenFolder: () => void
+  /** Fill the composer with a starter. */
+  onStarter?: (starter: Starter) => void
 }) {
   const reducedMotion = useReducedMotion()
   const { data: tree, isError: treeFailed, isFetching: treeFetching, refetch: refetchTree } = useQuery({
@@ -76,32 +90,45 @@ export function NewSessionScreen({
     staleTime: 30_000,
   })
   const repositories = tree?.repositories ?? NO_REPOSITORIES
-  // A failed load is not "no folders": say so (DESIGN.md → Rulebook 10). The
-  // chip still opens the picker, so Open workspace… stays in reach.
+  // A failed load is not "no projects": say so (DESIGN.md → Rulebook 10). The
+  // picker still opens, so Open workspace… stays in reach.
   const treeError = treeFailed && !tree
     ? <DockLoadError message="Couldn't load folders." onRetry={() => { void refetchTree() }} retrying={treeFetching} className="" />
     : null
-  const { data: here } = useWorkspaceSessionsQuery(workspace)
+  const { name: computer } = useComputerName()
+  // Starters only before the very first chat; waits for the answer, so
+  // they never flash for someone who has chats.
+  const { data: anyChat } = useAnyChatExistsQuery()
+  const starters = anyChat === false && onStarter && !leaving ? (
+    <ul aria-label="Starters" className="mx-auto flex w-full max-w-160 flex-col gap-0.5">
+      {STARTERS.map((starter) => (
+        <li key={starter.label}>
+          <button
+            type="button"
+            onClick={() => onStarter(starter)}
+            className="flex w-full items-baseline gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm text-(--color-text-2) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
+          >
+            <span className="min-w-0 truncate">{starter.label}</span>
+            {starter.hint && <span className="ml-auto shrink-0 text-xs text-(--color-text-muted)">{starter.hint}</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  ) : null
 
-  const recentSessions = (here?.pages.flatMap((page) => page.data) ?? [])
-    .filter((session) => !session.parent_session_id)
-    .slice(0, RECENT_SESSIONS)
-  // A first Chat: once it has sessions the note has been read (and, on
-  // desktop, Continue takes its place). Waits for the list, so it never flashes.
-  const chatNote = isChat && here !== undefined && recentSessions.length === 0
-    ? <ChatNote onOpenFolder={onOpenFolder} />
-    : null
-
-  const picker = (
-    <WorkspacePicker
-      workspace={workspace}
-      label={workspaceName}
-      isChat={isChat}
-      chat={chatWorkspace}
-      repositories={repositories}
-      onSelect={onSelectWorkspace}
-      onOpenFolder={onOpenFolder}
-    />
+  const where = (
+    <div className={`flex min-w-0 max-w-full items-center gap-1 ${phone ? '' : 'justify-center'}`}>
+      <WorkspacePicker
+        workspace={workspace}
+        label={workspaceName}
+        isChat={isChat}
+        chat={chatWorkspace}
+        repositories={repositories}
+        onSelect={onSelectWorkspace}
+        onOpenFolder={onOpenFolder}
+      />
+      <span className="min-w-0 truncate text-sm text-(--color-text-muted)">on {computer}</span>
+    </div>
   )
 
   const motionProps = {
@@ -122,11 +149,10 @@ export function NewSessionScreen({
     return (
       <motion.div {...motionProps}>
         <div className="flex w-full flex-col gap-4 px-4 pt-4 pb-4">
-          {/* The chip reads "in <folder>" itself. */}
-          <div className="flex min-w-0 items-center">{picker}</div>
+          {where}
           {treeError}
           {setup && <div className="w-full">{setup}</div>}
-          {chatNote}
+          {starters}
         </div>
       </motion.div>
     )
@@ -134,39 +160,19 @@ export function NewSessionScreen({
 
   return (
     <motion.div {...motionProps}>
-      {/* Desktop: the hero sits a little above center (the spacer above is
-          the shorter one) so the composer lands near the optical middle. */}
+      {/* Desktop: the composer sits a little above center (the spacer above
+          is the shorter one), so it lands near the optical middle. */}
       <div className={`mx-auto flex w-full max-w-3xl flex-col px-4 ${isMobile ? 'pt-6 pb-4' : 'flex-1 pb-28'}`}>
         {!isMobile && <div className="min-h-8 flex-[38]" aria-hidden="true" />}
-        <div className="flex flex-col items-center gap-3 text-center">
-          <h1 className={`font-semibold text-(--color-text) ${isMobile ? 'self-start text-left text-base' : 'text-base md:text-lg'}`}>
-            {isChat ? 'Ask anything' : (
-              <>What should we do in <span className="font-mono">{workspaceName}</span>?</>
-            )}
-          </h1>
-          <div className={`flex max-w-full flex-wrap items-center gap-2 ${isMobile ? 'self-start' : 'justify-center'}`}>
-            {picker}
-            {treeError}
-          </div>
-          {setup && <div className="mx-auto mt-2 w-full max-w-160">{setup}</div>}
-          {/* ``text-left``: the hero is centered, and the composer's
-              textarea, chips and menus must not inherit it. */}
-          {composer && <div className="mt-2 w-full text-left">{composer}</div>}
-          {chatNote && <div className="mx-auto mt-1 w-full max-w-160 text-left">{chatNote}</div>}
+        <div className="flex flex-col gap-3.5">
+          {where}
+          {treeError}
+          {setup && <div className="w-full">{setup}</div>}
+          {composer && <div className="w-full">{composer}</div>}
           {leaving && composerPlaceholderHeight !== undefined && (
-            <div data-composer-placeholder aria-hidden="true" className="mt-2 w-full" style={{ height: composerPlaceholderHeight }} />
+            <div data-composer-placeholder aria-hidden="true" className="w-full" style={{ height: composerPlaceholderHeight }} />
           )}
-        </div>
-
-        <div className={`mx-auto mt-8 flex w-full flex-col gap-6 ${isMobile ? 'mt-6' : 'max-w-160'}`}>
-          {recentSessions.length > 0 && (
-            <RecentSessionsList
-              sessions={recentSessions}
-              workspace={workspace}
-              label="Continue"
-              headingLevel={2}
-            />
-          )}
+          {starters}
         </div>
         {!isMobile && <div className="min-h-8 flex-[62]" aria-hidden="true" />}
       </div>

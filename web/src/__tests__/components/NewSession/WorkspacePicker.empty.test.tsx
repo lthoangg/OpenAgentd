@@ -10,7 +10,7 @@ afterEach(() => {
 })
 
 describe('WorkspacePicker empty filter', () => {
-  it('says "No folder matches" as a compact empty state, and still offers Open workspace…', async () => {
+  it('says "No project matches" as plain text, and still offers Open workspace…', async () => {
     const user = userEvent.setup()
     render(
       <WorkspacePicker
@@ -23,14 +23,13 @@ describe('WorkspacePicker empty filter', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Folder: app. Change folder' }))
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Filter folders' }), { target: { value: 'zzz' } })
+    await user.click(screen.getByRole('button', { name: 'Project: app. Change project' }))
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Filter projects' }), { target: { value: 'zzz' } })
 
-    const list = screen.getByRole('listbox', { name: 'Folders' })
+    const list = screen.getByRole('listbox', { name: 'Projects' })
     // Sentence case, no trailing period, at row scale.
-    const title = within(list).getByText('No folder matches')
-    expect(title.closest('[data-empty-state="compact"]')).toBeTruthy()
-    expect(within(list).queryByText('No folder matches.')).toBeNull()
+    const title = within(list).getByText('No project matches')
+    expect(title.querySelector('svg')).toBeNull()
     expect(within(list).getByRole('option', { name: 'Open workspace…' })).toBeTruthy()
   })
 })

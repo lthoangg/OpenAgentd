@@ -1,7 +1,5 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Check, ChevronDown, Folder, FolderPlus, GitBranch, MessageCircle, Search } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { EmptyState } from '@/components/ui/empty-state'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/api/types'
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu-styles'
 import { sameWorkspacePath } from '@/utils/workspace'
@@ -30,14 +28,14 @@ export function pickerOptions(chat: CodingWorkspaceTreeChat | null, repositories
 }
 
 /**
- * The new-session screen's folder chip and its listbox: Chat, then each
- * repository with its worktrees indented, then Open folder…. Type to filter;
+ * The new chat's project name, a picker (gallery page 2: "<project> on
+ * <computer>"), and its listbox: Chat, then each repository with its
+ * worktrees indented, then Open workspace…. Text only. Type to filter;
  * arrows, Enter and Escape work from the filter field.
  */
 export function WorkspacePicker({
   workspace,
   label,
-  isChat,
   chat,
   repositories,
   onSelect,
@@ -45,6 +43,7 @@ export function WorkspacePicker({
 }: {
   workspace: string
   label: string
+  /** Kept for callers; the trigger reads the same either way. */
   isChat: boolean
   chat: CodingWorkspaceTreeChat | null
   repositories: readonly CodingWorkspaceTreeRepository[]
@@ -114,20 +113,13 @@ export function WorkspacePicker({
       <PopoverTrigger
         ref={triggerRef}
         aria-haspopup="listbox"
-        aria-label={`Folder: ${label}. Change folder`}
-        className="h-6 max-w-full items-center gap-1.5 rounded-full border border-(--color-border) bg-(--bg-card) pl-2 pr-1.5 text-(--color-text-2) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-3 phone:h-(--phone-control)"
+        aria-label={`Project: ${label}. Change project`}
+        className="h-7 max-w-full items-center rounded-lg px-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--bg-key) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)"
       >
-        {/* "in": reads as where the session runs, not as a mode switch. */}
-        <span className="shrink-0 text-xs text-(--color-text-subtle)" aria-hidden="true">in</span>
-        {isChat
-          ? <MessageCircle size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />
-          : <Folder size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />}
-        <span className={`min-w-0 truncate text-xs ${isChat ? '' : 'font-mono'}`}>{label}</span>
-        <ChevronDown size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
+        <span className="min-w-0 truncate">{label}</span>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
+      <PopoverContent align="start" className="w-[min(18rem,calc(100vw-1rem))] gap-0 p-1">
         <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5 pt-1">
-          <Search size={12} className="shrink-0 text-(--color-text-subtle)" aria-hidden="true" />
           <input
             autoFocus={hasFinePointer()}
             value={query}
@@ -136,8 +128,8 @@ export function WorkspacePicker({
               setActiveIndex(0)
             }}
             onKeyDown={onKeyDown}
-            placeholder="Filter folders…"
-            aria-label="Filter folders"
+            placeholder="Filter projects…"
+            aria-label="Filter projects"
             role="combobox"
             aria-expanded
             aria-controls={listId}
@@ -149,9 +141,9 @@ export function WorkspacePicker({
             className="h-7 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control) max-md:pointer-coarse:text-base"
           />
         </div>
-        <div id={listId} role="listbox" aria-label="Folders" className="max-h-72 scroll-y pt-1">
+        <div id={listId} role="listbox" aria-label="Projects" className="max-h-72 scroll-y pt-1">
           {options.length === 0 && (
-            <EmptyState compact icon={Search} title="No folder matches" className="px-2 py-1.5" />
+            <p className="px-2 py-1.5 text-xs text-(--color-text-muted)">No project matches</p>
           )}
           {options.map((option, index) => {
             const selected = sameWorkspacePath(option.path, workspace)
@@ -165,14 +157,9 @@ export function WorkspacePicker({
                 {...hoverIntent(() => setActiveIndex(index))}
                 onClick={() => choose(index)}
                 data-picker-kind={option.kind}
-                className={`${MENU_ITEM_CLASS} ${index === activeIndex ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2)'} ${option.kind === 'worktree' || option.kind === 'folder' ? 'pl-7' : ''}`}
+                className={`${MENU_ITEM_CLASS} ${index === activeIndex ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2)'} ${selected ? 'font-medium text-(--color-text)' : ''} ${option.kind === 'worktree' || option.kind === 'folder' ? 'pl-5' : ''}`}
               >
-                {option.kind === 'chat' && <MessageCircle size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />}
-                {option.kind === 'repo' && <Folder size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />}
-                {option.kind === 'worktree' && <GitBranch size={12} className="shrink-0 text-(--accent-orange-text)" aria-hidden="true" />}
-                {option.kind === 'folder' && <Folder size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
-                <span className={`min-w-0 flex-1 truncate ${option.kind === 'chat' ? '' : 'font-mono'}`}>{option.label}</span>
-                {selected && <Check size={12} className="shrink-0" aria-hidden="true" />}
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
               </div>
             )
           })}
@@ -185,7 +172,6 @@ export function WorkspacePicker({
             onClick={() => choose(openFolderIndex)}
             className={`${MENU_ITEM_CLASS} ${activeIndex === openFolderIndex ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2)'}`}
           >
-            <FolderPlus size={12} className="shrink-0" aria-hidden="true" />
             Open workspace…
           </div>
         </div>

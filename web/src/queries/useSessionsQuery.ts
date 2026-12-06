@@ -116,6 +116,19 @@ export function usePinnedSessionsQuery() {
 }
 
 /**
+ * Whether this computer has any chat yet (pinned or not, any workspace):
+ * ``undefined`` until known. The new chat offers starters only before the
+ * very first one.
+ */
+export function useAnyChatExistsQuery() {
+  return useQuery({
+    queryKey: queryKeys.session.sessions.exists(),
+    queryFn: ({ signal }) => listSessions(null, 1, {}, signal),
+    select: (page: SessionPageResponse) => page.data.length > 0,
+  })
+}
+
+/**
  * Pin or unpin a session. Patches ``pinned_at`` in every cached list first so
  * the row moves at once, then refetches the lists (here and, via the
  * broadcast channel, in other windows) to settle order and membership.

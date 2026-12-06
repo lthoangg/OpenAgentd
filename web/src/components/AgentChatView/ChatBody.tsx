@@ -9,8 +9,7 @@ import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { ActiveAgentView } from './ActiveAgentView'
-import { WorkspaceInfoCard } from '../WorkspaceInfoCard'
-import { NewSessionScreen } from '../NewSession/NewSessionScreen'
+import { NewSessionScreen, type Starter } from '../NewSession/NewSessionScreen'
 import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound } from './ChatPlaceholders'
 import type { useDraftHandoff } from './useDraftHandoff'
 import type { CodingWorkspaceTreeChat } from '@/api/types'
@@ -21,7 +20,6 @@ interface ChatBodyProps {
   sessionNotFound: boolean
   workspace: string | null
   effectiveWorkspace: string | null
-  sessionIdState: string | null
   isSessionLoading: boolean
   chatOnScreen: boolean
   isChatWorkspace: boolean
@@ -39,6 +37,8 @@ interface ChatBodyProps {
   isPhone: boolean
   onSelectWorkspace: (path: string) => void
   onOpenFolder: () => void
+  /** Fill the composer with a new chat's starter. */
+  onStarter: (starter: Starter) => void
   draftHandoff: ReturnType<typeof useDraftHandoff>
   transcriptCoveredByDock: boolean
   reducedMotion: boolean
@@ -49,7 +49,6 @@ export function ChatBody({
   sessionNotFound,
   workspace,
   effectiveWorkspace,
-  sessionIdState,
   isSessionLoading,
   chatOnScreen,
   isChatWorkspace,
@@ -65,6 +64,7 @@ export function ChatBody({
   isPhone,
   onSelectWorkspace,
   onOpenFolder,
+  onStarter,
   draftHandoff,
   transcriptCoveredByDock,
   reducedMotion,
@@ -92,6 +92,7 @@ export function ChatBody({
         phone={isPhone}
         onSelectWorkspace={onSelectWorkspace}
         onOpenFolder={onOpenFolder}
+        onStarter={onStarter}
       />
     )
   }
@@ -126,17 +127,9 @@ export function ChatBody({
       >
         <ActiveAgentView
           {...activeView}
-          emptyState={
-            effectiveWorkspace ? (
-              <div className="flex flex-col items-center justify-center py-16">
-                <WorkspaceInfoCard
-                  workspace={effectiveWorkspace}
-                  chatWorkspace={isChatWorkspace}
-                  currentSessionId={sessionIdState}
-                />
-              </div>
-            ) : undefined
-          }
+          // A chat with no messages yet shows nothing: the composer is the
+          // call to action.
+          emptyState={effectiveWorkspace ? <></> : undefined}
         />
       </motion.div>
     </>

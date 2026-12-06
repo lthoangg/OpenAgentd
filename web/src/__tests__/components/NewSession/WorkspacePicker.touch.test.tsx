@@ -32,8 +32,8 @@ async function openPicker() {
       onOpenFolder={() => {}}
     />,
   )
-  await user.click(screen.getByRole('button', { name: 'Folder: app. Change folder' }))
-  return screen.findByRole('combobox', { name: 'Filter folders' })
+  await user.click(screen.getByRole('button', { name: 'Project: app. Change project' }))
+  return screen.findByRole('combobox', { name: 'Filter projects' })
 }
 
 describe('WorkspacePicker autofocus', () => {

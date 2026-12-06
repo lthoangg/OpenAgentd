@@ -64,6 +64,7 @@ import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
 import { useTitlePending } from './ChatPlaceholders'
 import { ChatBody } from './ChatBody'
+import type { Starter } from '../NewSession/NewSessionScreen'
 import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
@@ -328,6 +329,12 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const handleSelectDraftWorkspace = useCallback((path: string) => {
     startNewSession({ navigate, workspace: path, current: { sessionId, workspace }, replace: true })
   }, [navigate, sessionId, workspace])
+  // A starter only fills the composer (and Plan for the read-only one).
+  const handleStarter = useCallback((starter: Starter) => {
+    if (starter.mode) void useAgentStore.getState().setSessionInteractionMode(starter.mode)
+    inputRef.current?.setValue(starter.text)
+    inputRef.current?.focus()
+  }, [])
 
   // ── Commands / shortcuts ───────────────────────────────────────────────────
 
@@ -618,7 +625,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           sessionNotFound={sessionNotFound}
           workspace={workspace}
           effectiveWorkspace={effectiveWorkspace}
-          sessionIdState={sessionIdState}
           isSessionLoading={isSessionLoading}
           chatOnScreen={chatOnScreen}
           isChatWorkspace={isChatWorkspace}
@@ -641,6 +647,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           isPhone={isPhone}
           onSelectWorkspace={handleSelectDraftWorkspace}
           onOpenFolder={handleOpenWorkspaceDialog}
+          onStarter={handleStarter}
           draftHandoff={draftHandoff}
           transcriptCoveredByDock={transcriptCoveredByDock}
           reducedMotion={reducedMotion}

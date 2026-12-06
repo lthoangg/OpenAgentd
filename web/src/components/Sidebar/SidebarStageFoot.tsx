@@ -9,29 +9,19 @@ import { Settings } from 'lucide-react'
 import { AppBackendDialog } from '@/components/LazyAppBackendDialog'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { apiBaseUrl } from '@/api/base-url'
+import { useComputerName } from '@/hooks/use-computer-name'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
-import { BUILT_IN_NAME_KEY, computerNameKey, connectionDisplayName, formatBackendConnectionLabel } from '@/lib/app-backend'
 import { cn } from '@/lib/utils'
-import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
+import { useHealthQuery } from '@/queries/useHealthQuery'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 
 export function SidebarStageFoot() {
   const { os } = usePlatform()
   const health = useHealthQuery()
-  const backendStatus = useBackendStatusQuery()
   const openSettings = useSettingsStore((s) => s.openSettings)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const status = backendStatus.data ?? null
-  const label = formatBackendConnectionLabel(status, apiBaseUrl())
-  const builtIn = label === BUILT_IN_NAME_KEY
-  // The name the computer goes by, when the app knows it; else what the
-  // connection is called ("This computer", a server's name).
-  const key = computerNameKey(status)
-  const knownName = key ? status?.computer_names?.[key]?.trim() : undefined
-  const where = connectionDisplayName(label, backendStatus.isSuccess && status === null)
-  const name = knownName || where
+  const { name, where, builtIn } = useComputerName()
   const state = health.isError ? "Can't reach" : health.isSuccess ? 'Connected' : 'Connecting'
   // The second line says which computer this is; it never repeats the first.
   const detail = builtIn && name !== where ? where : state

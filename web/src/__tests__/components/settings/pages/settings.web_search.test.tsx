@@ -199,6 +199,30 @@ describe('WebSearchSettingsPage', () => {
     expect(sent).toEqual([])
   })
 
+  it('keeps the dropped order on screen while the save is in flight, and puts it back if the save fails', async () => {
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    let release: (ok: boolean) => void = () => {}
+    server.use(
+      http.put(URL_, async ({ request }) => {
+        sent.push({ method: 'PUT', path: '', body: await request.json() })
+        const ok = await new Promise<boolean>((resolve) => (release = resolve))
+        return ok ? HttpResponse.json({}) : HttpResponse.json({ detail: 'disk full' }, { status: 500 })
+      }),
+    )
+    renderPage()
+    await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
+    act(() => handle('Exa').focus())
+    fireEvent.keyDown(handle('Exa'), { key: ' ' })
+    fireEvent.keyDown(handle('Exa'), { key: 'ArrowDown' })
+    fireEvent.keyDown(handle('Exa'), { key: ' ' })
+    await waitFor(() => expect(sent.at(-1)?.body).toEqual({ order: ['free', 'exa'] }))
+    // In flight: no snap back to the old order.
+    expect(orderShown()).toEqual(['free', 'exa'])
+    await act(async () => release(false))
+    expect(await screen.findByText("Couldn't save web search settings")).toBeTruthy()
+    await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
+  })
+
   it('turns a source off and back on', async () => {
     backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
     renderPage()

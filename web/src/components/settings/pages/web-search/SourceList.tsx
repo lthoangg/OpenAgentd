@@ -93,54 +93,60 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
     <li
       ref={rowRef}
       data-source={source.id}
+      data-dragging={dragging || undefined}
       className={cn(
-        'flex flex-col gap-2 border-t border-(--color-border-subtle) px-3 py-2.5 first:border-t-0 md:px-4',
-        dragging && 'relative z-10 rounded-md bg-(--color-surface) shadow-(--shadow-depth) ring-1 ring-(--color-border)',
+        'group/row relative flex flex-col gap-2 border-t border-(--color-border-subtle) bg-(--bg-card) px-3 py-3 first:border-t-0 md:px-4',
+        dragging && 'z-10 rounded-sm border-transparent bg-(--color-surface) shadow-(--shadow-depth) ring-1 ring-(--color-border)',
       )}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 md:gap-3">
         {handle ? (
           <button
             type="button"
             {...handle}
             aria-label={`Drag to reorder ${source.label}`}
             aria-pressed={dragging}
-            className="-ml-1 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) select-none hover:bg-(--bg-key) focus-visible:outline-2 focus-visible:outline-(--color-accent) active:cursor-grabbing md:size-7"
+            title="Drag to reorder"
+            className={cn(
+              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) transition-colors select-none hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--color-accent) active:cursor-grabbing md:size-7',
+              dragging && 'bg-(--bg-key) text-(--color-text)',
+            )}
           >
             <GripVertical aria-hidden className="size-4" />
           </button>
         ) : (
-          <span aria-hidden className="-ml-1 size-9 shrink-0 md:size-7" />
+          <span aria-hidden className="-ml-1.5 size-9 shrink-0 md:size-7" />
         )}
-        <span aria-hidden className="w-4 shrink-0 text-center text-meta text-(--color-text-subtle) tabular-nums">
-          {rank ?? '–'}
-        </span>
+        <RankBadge rank={rank} />
         <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-medium text-(--color-text)">{source.label}</span>
+            <span className="text-xs font-medium text-(--color-text)">{source.label}</span>
             {source.cooling && on && <Chip tone="warning">{coolingText(source.cooling)}</Chip>}
           </div>
-          <p className="truncate text-meta text-(--color-text-muted)">{describe(source)}</p>
+          <p className="mt-0.5 line-clamp-2 text-meta leading-snug text-(--color-text-muted) md:truncate">{describe(source)}</p>
           {source.cooling && on && <p className="text-meta text-(--color-text-subtle)">{source.cooling.reason}</p>}
         </div>
-        <Button
-          type="button"
-          size="xs"
-          className="min-h-9 md:min-h-0"
-          disabled={test.running || (source.kind === 'provider' && !source.model && !model)}
-          onClick={() => void test.run({ source: source.id, model: source.kind === 'provider' && model ? model : undefined })}
-        >
-          {test.running ? 'Testing…' : 'Test'}
-        </Button>
-        <Switch
-          aria-label={`Use ${source.label}`}
-          checked={on}
-          disabled={saving || (on && !canTurnOff)}
-          onCheckedChange={onToggle}
-        />
+        <div className="flex shrink-0 items-center gap-2 md:gap-3">
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            className="min-h-9 md:min-h-0"
+            disabled={test.running || (source.kind === 'provider' && !source.model && !model)}
+            onClick={() => void test.run({ source: source.id, model: source.kind === 'provider' && model ? model : undefined })}
+          >
+            {test.running ? 'Testing…' : 'Test'}
+          </Button>
+          <Switch
+            aria-label={`Use ${source.label}`}
+            checked={on}
+            disabled={saving || (on && !canTurnOff)}
+            onCheckedChange={onToggle}
+          />
+        </div>
       </div>
       {source.kind === 'provider' && (modelOpen || (on && !source.model)) && (
-        <div className="flex flex-col gap-1 pl-12">
+        <div className={cn('flex flex-col gap-1', INDENT)}>
           <ModelCombobox
             value={model}
             onChange={(value) => {
@@ -159,16 +165,41 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         </div>
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
-        <div className="pl-12">
-          <Button type="button" size="xs" variant="subtle" onClick={() => setModelOpen(true)}>
+        <div className={cn('-mt-1', INDENT)}>
+          <Button type="button" size="xs" variant="ghost" className="-ml-2" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>
       )}
-      <div className="pl-12 empty:hidden">
+      <div className={cn('empty:hidden', INDENT)}>
         <TestOutcome result={test.result} />
       </div>
     </li>
+  )
+}
+
+/**
+ * Lines extra content up with the label: the handle (36px, 28px from md,
+ * pulled 6px left), the badge (20px) and the gaps between them.
+ */
+const INDENT = 'pl-[4.125rem]'
+
+/** The row's place in the order; the first is marked as the one tried first. */
+function RankBadge({ rank }: { rank: number | null }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex size-5 shrink-0 items-center justify-center rounded-full text-meta font-semibold tabular-nums transition-colors',
+        rank === 1
+          ? 'bg-(--color-fill-selected) text-(--color-text)'
+          : rank
+            ? 'bg-(--bg-key) text-(--color-text-muted)'
+            : 'border border-dashed border-(--color-border) text-transparent',
+      )}
+    >
+      {rank ?? ''}
+    </span>
   )
 }
 
@@ -185,7 +216,7 @@ export function SourceList({
   const enabledIds = settings.order.filter((id) => byId.has(id))
   const off = settings.sources.filter((s) => s.available && !s.enabled)
   const [modelOpen, setModelOpen] = useState<string | null>(null)
-  const drag = useDragOrder(enabledIds, (next) => void onSave({ order: next }), (id) => byId.get(id)?.label ?? id)
+  const drag = useDragOrder(enabledIds, (next) => onSave({ order: next }), (id) => byId.get(id)?.label ?? id)
 
   const toggle = (s: WebSearchSource, on: boolean) => {
     if (!on) {
@@ -224,16 +255,19 @@ export function SourceList({
 
   return (
     <>
-      <ul aria-label="Search order" className="flex flex-col">
+      <ul aria-label="Search order" className={cn('relative flex flex-col', drag.dragging && 'select-none')}>
         {drag.order.map((id, i) => {
           const s = byId.get(id)
           return s ? rowFor(s, i + 1, true) : null
         })}
       </ul>
       {off.length > 0 && (
-        <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
-          {off.map((s) => rowFor(s, null, false))}
-        </ul>
+        <div>
+          <p aria-hidden className="bg-(--bg-key)/40 px-3 py-1.5 text-meta font-medium text-(--color-text-muted) md:px-4">Off · not tried</p>
+          <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
+            {off.map((s) => rowFor(s, null, false))}
+          </ul>
+        </div>
       )}
       <span role="status" aria-live="assertive" className="sr-only">
         {drag.announcement}

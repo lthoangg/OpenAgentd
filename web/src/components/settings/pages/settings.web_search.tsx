@@ -139,14 +139,19 @@ export function WebSearchSettingsPage() {
       title="Web search"
       loading={isLoading}
       error={error}
-      description="Where web search gets its results, for every agent. Sources are tried top to bottom; when one fails, the next answers and the agent is told."
+      description="Where web search gets its results, for every agent."
     >
       {data && (
         <>
-          <PanelSection title="Search order" flush>
-            {data.order.length > 1 && (
-              <p className="px-3 pt-2 text-meta text-(--color-text-muted) md:px-4">Drag a row by its handle to reorder. Turned-off sources are skipped.</p>
-            )}
+          <PanelSection
+            title="Search order"
+            description={
+              data.order.length > 1
+                ? 'Tried top to bottom: when one fails, the next answers and the agent is told. Drag a row by its handle to reorder.'
+                : 'Tried top to bottom: when one fails, the next answers and the agent is told.'
+            }
+            flush
+          >
             <SourceList settings={data} saving={update.isPending} onSave={save} />
             {onlyFree && (
               <PanelRow

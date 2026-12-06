@@ -26,6 +26,10 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
 
 - Reorder with a real pointer drag on the handle (mouse at desktop width,
   touch at phone width), or focus the handle and press Space, ↓, Space.
+- While a pointer drag is held, the lifted row is drawn under the pointer
+  (kept inside the list) and the other rows slide out of its way; the handle
+  has `aria-pressed="true"`. Nothing is saved until the drop, and the new
+  order stays on screen while the save is in flight.
 - Key field labelled "Exa API key"; buttons "Save", "Test", "Remove key".
   Test reports "✓ Works — N results in X s" or "✕ <reason>".
 - Exa is a stand-in the journey serves on `EXA_STUB_PORT` (8793);

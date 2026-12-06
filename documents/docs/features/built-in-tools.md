@@ -216,7 +216,8 @@ MCP.
   ChatGPT (your Codex sign-in), OpenAI, Claude (an API key or a Claude
   sign-in plugin), Gemini, Vertex AI, xAI and OpenRouter — through a model you
   pick, which returns a short answer and its sources. Drag rows by their handle
-  to reorder (mouse, touch or keyboard), switch one off to skip it, and
+  to reorder (mouse, touch or keyboard; the lifted row follows the pointer and
+  the others slide aside), switch one off to skip it, and
   **Test** any row with one real query. Saving a key adds its service just
   above the free search; model searches start off, since they cost money or
   plan quota. When a source fails (rejected key, quota used up, outage) the

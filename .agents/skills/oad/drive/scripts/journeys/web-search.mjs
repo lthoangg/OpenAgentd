@@ -118,6 +118,35 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       await expect.poll(storedOrder).toEqual(["exa", "free"])
     })
 
+    if (!phone) {
+      await step("mid-drag, the lifted row follows the mouse and the free search slides up", async () => {
+        const handle = dialog.getByRole("button", { name: "Drag to reorder Exa" })
+        const a = await handle.boundingBox()
+        const exaTop = (await row("exa").boundingBox()).y
+        const freeTop = (await row("free").boundingBox()).y
+        const x = a.x + a.width / 2
+        const y0 = a.y + a.height / 2
+        await page.mouse.move(x, y0)
+        await page.mouse.down()
+        await page.mouse.move(x, y0 + (freeTop - exaTop) * 0.7, { steps: 8 })
+        await expect(handle).toHaveAttribute("aria-pressed", "true")
+        // Exa is drawn under the pointer, not snapped to a slot…
+        await expect.poll(async () => Math.round((await row("exa").boundingBox()).y - exaTop)).toBe(Math.round((freeTop - exaTop) * 0.7))
+        // …and the free search has eased up into the first slot.
+        await expect.poll(async () => Math.round((await row("free").boundingBox()).y)).toBe(Math.round(exaTop))
+        // Nothing is saved until the drop.
+        expect(await storedOrder()).toEqual(["exa", "free"])
+      })
+
+      await step("dropping settles Exa into the second slot and saves it", async () => {
+        await page.mouse.up()
+        await expect.poll(storedOrder).toEqual(["free", "exa"])
+        await expect.poll(shownOrder).toEqual(["free", "exa"])
+        await drag("Exa", row("free"), "above")
+        await expect.poll(storedOrder).toEqual(["exa", "free"])
+      })
+    }
+
     await step("the agent's next web_search gets Exa's results", async () => {
       await newSessionInDemo()
       const before = exa.seen.length

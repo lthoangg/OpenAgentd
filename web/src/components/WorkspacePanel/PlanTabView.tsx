@@ -59,6 +59,7 @@ import { workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { KeepGoingControl, KeepGoingToggle } from '../PlanReview/KeepGoingControl'
+import { PlanCommentsSendRow, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
 import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
@@ -72,7 +73,7 @@ import {
   type PlanReviewDraft,
   type PlanSelection,
 } from '../PlanReview/plan-comments'
-import type { PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
+import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
@@ -162,6 +163,11 @@ export interface PlanTabViewProps {
   todos?: readonly TodoItem[]
   /** Reply in chat: moves the review's comments into the chat composer and focuses it. */
   onSendPlanComments?: (handoff: PlanCommentsHandoff) => void
+  /**
+   * A phone's Send: posts the comments as the next message from here, so
+   * the plan stays on screen. Resolves false when the message did not go.
+   */
+  onPostPlanComments?: (block: PlanCommentsBlock) => Promise<boolean>
 }
 
 /** How plan links open workspace files: HTML in Preview, the rest as file tabs. */
@@ -183,7 +189,7 @@ export function planFileOpener(
   }
 }
 
-export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPreview, workspace = null, todos, onSendPlanComments }: PlanTabViewProps) {
+export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPreview, workspace = null, todos, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
   const pendingQuestion = useAgentStore((s) => openQuestion(s))
   const review = pendingQuestion?.kind === 'plan_review' ? pendingQuestion : null
   const reviewId = review?.id ?? null
@@ -224,6 +230,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     ? { quote: written.quote, text: written.text, anchor: anchored?.quote === written.quote ? anchored.at : null }
     : null
   const previousReview = useRef(reviewId)
+  const post = usePlanCommentsPost(reviewId, onPostPlanComments)
   useEffect(() => {
     const previous = previousReview.current
     if (previous && previous !== reviewId) forgetPlanReviewDraft(previous)
@@ -438,6 +445,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     const next = { ...reviewDraft, comments: [...comments, { id, quote: composer.quote, text: composer.text.trim() }] }
     setAnchored(null)
     persist(next, null)
+    post.reset()
   }
 
   // Reply in chat: every comment (a half-written one included) and any
@@ -452,6 +460,16 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     setAnchored(null)
     persist({ comments: [], overall: '' }, null)
     onSendPlanComments({ block, text: overall })
+  }
+
+  // A phone's Send (PlanCommentsSend): the same comments as Reply in chat.
+  const postComments = () => {
+    const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment.map(({ quote, text }) => ({ quote, text: text.trim() }))]
+    const block = { path: plan.workspace_path ?? plan.path ?? null, revision: review?.planRevision ?? plan.revision ?? null, comments: all }
+    void post.send(block, () => {
+      setAnchored(null)
+      persist({ comments: [], overall }, null)
+    })
   }
 
   const copy = () => {
@@ -644,6 +662,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         </div>
       )}
 
+      {mobile && post.outcome === 'sent' && <PlanCommentsSentLine />}
       {review && mobile && composer ? (
         // Mobile: the comment being written docks here, on the keyboard.
         <div className={FOOTER_BAND_MOBILE}>
@@ -705,6 +724,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 onShow={(comment) => showComment(comment.quote)}
                 onRemove={(comment) => changeDraft({ ...reviewDraft, comments: comments.filter((c) => c.id !== comment.id) })}
               />
+            )}
+            {mobile && onPostPlanComments && comments.length > 0 && (!compactFooter || showComments) && (
+              <PlanCommentsSendRow count={unsentHere} disabled={decision.submitting} failed={post.outcome === 'failed'} onSend={postComments} />
             )}
             {compactFooter && comments.length > 0 && (
               <button

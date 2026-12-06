@@ -1,6 +1,7 @@
 /**
  * On a phone the run deck has one chip for how a message runs: the model in
- * sans, its sheet picks Model and Thinking; Code / Plan stays a separate toggle (Phone system; mockup C6 / J3 3.5).
+ * sans; its one sheet picks model, thinking and mode (redesign 6.5, gallery
+ * page 5). The deck keeps the Build / Plan chip beside it.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -38,11 +39,11 @@ function settings(): RunSettings {
   }
 }
 
-function renderChip() {
+function renderChip(mode?: Parameters<typeof RunChip>[0]['mode']) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
   render(
     <QueryClientProvider client={client}>
-      <RunChip settings={settings()} />
+      <RunChip settings={settings()} mode={mode} />
     </QueryClientProvider>,
   )
 }
@@ -56,10 +57,27 @@ describe('RunChip on a phone', () => {
     expect(model.className).not.toContain('font-mono')
   })
 
-  it('has no Mode control in the sheet', () => {
-    renderChip()
+  it('holds model, thinking and mode in one sheet; a mode pick keeps it open', () => {
+    const picked: string[] = []
+    renderChip({ value: 'code', pending: false, disabled: false, onChange: (next) => picked.push(next) })
+    fireEvent.click(screen.getByRole('button', { name: /^Model / }))
+    const sheet = screen.getByRole('dialog', { name: 'Model, thinking and mode' })
+    const mode = within(sheet).getByRole('radiogroup', { name: 'Mode' })
+    expect(within(mode).getByRole('radio', { name: 'Build' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(within(mode).getByRole('radio', { name: 'Plan' }))
+    expect(picked).toEqual(['plan'])
+    expect(useUIStore.getState().runPickerOpen).toBe(true)
+  })
+
+  it('says a mode picked mid-turn applies after it, and has no Mode without a session to set it on', () => {
+    renderChip({ value: 'plan', pending: true, disabled: false, onChange: () => undefined })
     fireEvent.click(screen.getByRole('button', { name: /^Model / }))
     const sheet = document.querySelector<HTMLElement>('[data-bottom-sheet]')!
-    expect(within(sheet).queryByRole('radiogroup', { name: 'Mode' })).toBeNull()
+    expect(within(sheet).getByText('Applies when the current turn finishes')).toBeTruthy()
+    cleanup()
+    useUIStore.setState({ runPickerOpen: false })
+    renderChip()
+    fireEvent.click(screen.getByRole('button', { name: /^Model / }))
+    expect(within(document.querySelector<HTMLElement>('[data-bottom-sheet]')!).queryByRole('radiogroup', { name: 'Mode' })).toBeNull()
   })
 })

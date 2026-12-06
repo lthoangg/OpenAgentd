@@ -359,9 +359,10 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
 
   const {
     handleSendPlanComments,
+    handlePostPlanComments,
     handlePlanCommentsRemoved,
     handlePlanCommentsChange,
-  } = useChatPlanComments({ isMobile, inputRef, setWorkspacePanel })
+  } = useChatPlanComments({ workspace, isMobile, inputRef, setWorkspacePanel })
 
   const {
     slashCommands,
@@ -691,6 +692,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}
               onSendPlanComments={handleSendPlanComments}
+              onPostPlanComments={handlePostPlanComments}
               onActiveViewChange={setDockActiveView}
               todos={todos}
               sessionId={sessionIdState}

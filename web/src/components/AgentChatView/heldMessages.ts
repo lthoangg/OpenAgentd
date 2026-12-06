@@ -15,7 +15,7 @@ import type { InputComposerHandle } from '../InputComposer'
 import type { SendDelivery } from '../InputComposer/deliveries'
 
 /** Send with the session's current model settings, as the composer does. */
-function sendFromComposer(workspace: string, content: string, files?: File[], mentions?: string[], holdUntilTurnEnd = false) {
+export function sendFromComposer(workspace: string, content: string, files?: File[], mentions?: string[], holdUntilTurnEnd = false) {
   const current = useAgentStore.getState()
   return current.sendMessage(content, files, {
     workspace,

@@ -56,7 +56,7 @@ import { FilePreviewSubPanel } from './WorkspacePanel/FilePreviewSubPanel'
 import { TasksTabView } from './WorkspacePanel/TasksTabView'
 import { SideQuestionsTabView } from './WorkspacePanel/SideQuestionsTabView'
 import type { DesignFeedback } from '@/lib/design-feedback'
-import type { PlanCommentsHandoff } from './PlanReview/plan-comments-block'
+import type { PlanCommentsBlock, PlanCommentsHandoff } from './PlanReview/plan-comments-block'
 import { DockTabBar } from './WorkspacePanel/DockTabBar'
 import { PhoneReviewBar } from './WorkspacePanel/PhoneReviewBar'
 import { useDockFrame } from './WorkspacePanel/useDockFrame'
@@ -126,6 +126,7 @@ export function WorkspacePanel({
   onAddComment,
   onSendPreviewComments,
   onSendPlanComments,
+  onPostPlanComments,
   chatWorkspace = false,
   onRequestClose,
   slideIn = false,
@@ -183,6 +184,8 @@ export function WorkspacePanel({
   onSendPreviewComments?: (feedback: DesignFeedback) => void
   /** Moves the plan review's comments to the composer as a chip (Plan tab: Reply in chat). */
   onSendPlanComments?: (handoff: PlanCommentsHandoff) => void
+  /** A phone's Send in the Plan tab: posts the comments without leaving it. */
+  onPostPlanComments?: (block: PlanCommentsBlock) => Promise<boolean>
   /**
    * True when ``workspace`` is the chat root (see ``useChatWorkspace``).
    * Chat workspaces are not repositories: the Git review tab is hidden and its
@@ -499,6 +502,7 @@ export function WorkspacePanel({
             onOpenPreview={canPreview ? openFilePreview : undefined}
             workspace={workspace}
             onSendPlanComments={onSendPlanComments}
+            onPostPlanComments={onPostPlanComments}
           />
         )
       case 'btw':

@@ -1,7 +1,8 @@
 /**
  * The chat's side of the Plan tab's comments: Reply in chat puts them in the
- * composer (a phone closes the Review panel), the chip's x returns them to the
- * open review, and the composer's chip is published for the Plan tab.
+ * composer (a phone closes the Review panel), a phone's Send posts them as
+ * the next message, the chip's x returns them to the open review, and the
+ * composer's chip is published for the Plan tab.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { createRef } from 'react'
@@ -50,7 +51,7 @@ describe('useChatPlanComments', () => {
   it('puts the comments and any old feedback in the composer, closing a phone panel', async () => {
     const { ref, handle } = composer()
     const setWorkspacePanel = mock((..._args: unknown[]) => {})
-    const { result } = renderHook(() => useChatPlanComments({ isMobile: true, inputRef: ref, setWorkspacePanel }))
+    const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: true, inputRef: ref, setWorkspacePanel }))
     result.current.handleSendPlanComments({ block: BLOCK, text: ' Old note ' })
 
     expect(handle.addPlanComments.mock.calls).toEqual([[BLOCK]])
@@ -67,7 +68,7 @@ describe('useChatPlanComments', () => {
   it('only focuses the composer on desktop when there is nothing to move', async () => {
     const { ref, handle } = composer()
     const setWorkspacePanel = mock((..._args: unknown[]) => {})
-    const { result } = renderHook(() => useChatPlanComments({ isMobile: false, inputRef: ref, setWorkspacePanel }))
+    const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: false, inputRef: ref, setWorkspacePanel }))
     result.current.handleSendPlanComments({ block: null, text: '' })
 
     expect(handle.addPlanComments).not.toHaveBeenCalled()
@@ -80,7 +81,7 @@ describe('useChatPlanComments', () => {
   it('returns removed comments to the open review, after the ones there', () => {
     const { ref } = composer()
     writePlanReviewDraft('q-1', { comments: [{ id: 'c1', quote: 'Step B', text: 'Keep' }], overall: '' })
-    const { result } = renderHook(() => useChatPlanComments({ isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
+    const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
     result.current.handlePlanCommentsRemoved(BLOCK)
 
     expect(readPlanReviewDraft('q-1').comments.map(({ quote, text }) => ({ quote, text }))).toEqual([
@@ -92,17 +93,42 @@ describe('useChatPlanComments', () => {
   it('drops removed comments once the review is closed', () => {
     const { ref } = composer()
     useAgentStore.setState({ questionCard: questionCardOf(null) })
-    const { result } = renderHook(() => useChatPlanComments({ isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
+    const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
     result.current.handlePlanCommentsRemoved(BLOCK)
     expect(readPlanReviewDraft('q-1').comments).toEqual([])
   })
 
   it('publishes the composer chip for the Plan tab', () => {
     const { ref } = composer()
-    const { result } = renderHook(() => useChatPlanComments({ isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
+    const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
     result.current.handlePlanCommentsChange(BLOCK)
     expect(usePlanCommentsInChat.getState().block).toBe(BLOCK)
     result.current.handlePlanCommentsChange(null)
     expect(usePlanCommentsInChat.getState().block).toBeNull()
+  })
+
+  it('posts the comments as the next message, leaving the composer and the panel alone', async () => {
+    const { ref, handle } = composer()
+    const setWorkspacePanel = mock((..._args: unknown[]) => {})
+    const sent: unknown[][] = []
+    const sendMessage = useAgentStore.getState().sendMessage
+    useAgentStore.setState({ sendMessage: async (...args: unknown[]) => { sent.push(args); return true } })
+    try {
+      const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: true, inputRef: ref, setWorkspacePanel }))
+      expect(await result.current.handlePostPlanComments(BLOCK)).toBe(true)
+      expect(sent).toHaveLength(1)
+      expect(String(sent[0]?.[0])).toBe('<plan-comments path=".agents/plans/x.md" revision="2">\n**Comment 1**\n> Step A\n\nSplit it\n</plan-comments>')
+      expect((sent[0]![2] as { workspace: string }).workspace).toBe('/repo')
+      expect(handle.addPlanComments).not.toHaveBeenCalled()
+      expect(setWorkspacePanel).not.toHaveBeenCalled()
+    } finally {
+      useAgentStore.setState({ sendMessage })
+    }
+  })
+
+  it('posts nothing without a workspace', async () => {
+    const { ref } = composer()
+    const { result } = renderHook(() => useChatPlanComments({ workspace: null, isMobile: true, inputRef: ref, setWorkspacePanel: () => {} }))
+    expect(await result.current.handlePostPlanComments(BLOCK)).toBe(false)
   })
 })

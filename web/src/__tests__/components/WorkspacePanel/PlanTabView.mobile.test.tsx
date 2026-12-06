@@ -2,8 +2,9 @@
  * PlanTabView on a phone: the Comment action and the comment composer dock in
  * the review footer (on the soft keyboard), a touch selection survives the tap
  * that collapses it, the footer compacts while the keyboard is up, a
- * half-written comment survives the tab remounting, and Reply in chat hands
- * the comments to the chat composer.
+ * half-written comment survives the tab remounting, Reply in chat hands
+ * the comments to the chat composer, and Send posts them from the plan
+ * without leaving it (redesign 6.5).
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -53,10 +54,14 @@ const REVIEW: PendingQuestion = {
 
 let answers: unknown[] = []
 const sendPlanComments = mock((..._args: unknown[]) => {})
+let postResult = true
+const postPlanComments = mock(async (..._args: unknown[]) => postResult)
 
 beforeEach(() => {
   answers = []
   sendPlanComments.mockClear()
+  postPlanComments.mockClear()
+  postResult = true
   usePlanCommentsInChat.setState({ block: null })
   clearQuestionDrafts()
   clearPlanReviewDrafts()
@@ -88,7 +93,7 @@ function renderTab() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <PlanTabView plan={PLAN} sessionId="s-1" onSendPlanComments={sendPlanComments} />
+      <PlanTabView plan={PLAN} sessionId="s-1" onSendPlanComments={sendPlanComments} onPostPlanComments={postPlanComments} />
     </QueryClientProvider>,
   )
 }
@@ -235,6 +240,38 @@ describe('PlanTabView on a phone', () => {
       text: '',
     })
     expect(answers).toHaveLength(0)
+  })
+
+  it('sends the comments from the plan: the plan stays, the list empties, nothing is answered', async () => {
+    const { container } = renderTab()
+    selectText(planItem(container, 'Write the migration'))
+    fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
+    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Make it reversible.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 comment to the agent' }))
+
+    await waitFor(() => expect(postPlanComments).toHaveBeenCalledTimes(1))
+    expect(postPlanComments.mock.calls[0]?.[0]).toEqual({
+      path: '.agents/plans/ship-it-0000abcd.md', revision: 2, comments: [{ quote: 'Write the migration', text: 'Make it reversible.' }],
+    })
+    expect(sendPlanComments).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Comments on the plan' })).toBeNull())
+    expect(screen.getByRole('status').textContent).toBe('Sent. The agent answers in the chat and revises the plan here.')
+    expect(screen.getByRole('heading', { name: 'Ship it' })).toBeTruthy()
+    expect(answers).toHaveLength(0)
+  })
+
+  it('keeps the comments when sending fails, and says so', async () => {
+    postResult = false
+    const { container } = renderTab()
+    selectText(planItem(container, 'Write the migration'))
+    fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
+    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Make it reversible.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 comment to the agent' }))
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe("Couldn't send your comments. They are still here."))
+    expect(screen.getByRole('list', { name: 'Comments on the plan' }).textContent).toContain('Make it reversible.')
   })
 
   it('keeps the turns field mounted and focused when the keyboard opens for it', async () => {

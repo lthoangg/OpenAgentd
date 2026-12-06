@@ -1,7 +1,8 @@
 /**
  * The chat's side of the Plan tab's comments: **Reply in chat** moves them
  * into the composer as one chip (a phone closes the Review panel to show
- * it), and the chip's x hands them back to the open review's draft. The
+ * it), a phone's **Send** posts them as the next message and keeps the plan
+ * on screen, and the chip's x hands them back to the open review's draft. The
  * composer reports its chip so the Plan tab knows comments wait there.
  */
 import { useCallback, type RefObject } from 'react'
@@ -9,10 +10,12 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import type { InputComposerHandle } from '../InputComposer'
 import { readPlanReviewDraft, writePlanReviewDraft } from '../PlanReview/plan-comments'
-import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
+import { composeWithPlanComments, type PlanCommentsBlock, type PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { setPlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
+import { sendFromComposer } from './heldMessages'
 
-export function useChatPlanComments({ isMobile, inputRef, setWorkspacePanel }: {
+export function useChatPlanComments({ workspace, isMobile, inputRef, setWorkspacePanel }: {
+  workspace: string | null
   isMobile: boolean
   inputRef: RefObject<InputComposerHandle | null>
   setWorkspacePanel: (panel: null) => void
@@ -45,5 +48,13 @@ export function useChatPlanComments({ isMobile, inputRef, setWorkspacePanel }: {
     writePlanReviewDraft(question.id, { ...draft, comments: [...draft.comments, ...returned] })
   }, [])
 
-  return { handleSendPlanComments, handlePlanCommentsRemoved, handlePlanCommentsChange: setPlanCommentsInChat }
+  // Send from the plan: the same message Reply in chat would send, without
+  // the trip to the composer. The plan review takes no steering prompt
+  // (``steeringReplacesQuestion``): a reply is how a review asks for changes.
+  const handlePostPlanComments = useCallback(async (block: PlanCommentsBlock) => {
+    if (!workspace) return false
+    return sendFromComposer(workspace, composeWithPlanComments('', block))
+  }, [workspace])
+
+  return { handleSendPlanComments, handlePostPlanComments, handlePlanCommentsRemoved, handlePlanCommentsChange: setPlanCommentsInChat }
 }

@@ -321,6 +321,12 @@ export function ChatComposer({
         <RunChip
           settings={runSettings}
           disabled={isSessionLoading}
+          mode={{
+            value: composerMode,
+            pending: pendingInteractionMode !== null,
+            disabled: isSwitchingInteractionMode || (!sessionId && !isDraft),
+            onChange: onInteractionModeChange,
+          }}
         />
       )}
       deckEnd={sessionId ? (

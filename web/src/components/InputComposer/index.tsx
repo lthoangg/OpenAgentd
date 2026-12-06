@@ -33,6 +33,7 @@ import { SessionModeToggle } from '../SessionModeToggle'
 import type { ComposerActions } from '../composer/PlusMenu'
 import { useComposerActions } from './plusActions'
 import { useComposerHandle, type ComposerSubmission } from './handle'
+import { useStopKey } from './useStopKey'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 
 // Re-export the public type so callers can import ``FileRef`` from this module
@@ -395,8 +396,12 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     }
   }
 
+  // esc esc stops the run; typing disarms the first esc (useStopKey.ts).
+  const escStop = useStopKey({ canStop: isStreaming && !disabled && stopPhase !== 'interrupting', onStop, rootRef: textareaRef })
+
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const nextValue = e.target.value
+    if (escStop.hint) escStop.cancel()
     setValue(nextValue)
     setHistoryIndex(-1)
     setMenuIndex(0)
@@ -672,6 +677,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         <div className="min-w-0 flex-1" />
         {!isPhone && deckEnd}
         {!isPhone && deck}
+        {escStop.hint && <span role="status" className="shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
         <SendButton
           hasMessage={hasMessage}
           isStreaming={isStreaming}

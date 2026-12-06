@@ -87,6 +87,13 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: { showScrollBtn: 'whether the jump-to-latest button shows, drawn from the scroll position' },
     },
   },
+  'stop key': {
+    file: 'components/InputComposer/stop-key-state.ts',
+    // Held by ``useReducer(stopKeyStep)``, so it has no write to look for.
+    fields: ['stopKey'],
+    initial: [],
+    heldIn: { file: 'components/InputComposer/useStopKey.ts', siblings: {} },
+  },
   'cloud pairing ui': {
     file: 'components/settings/pages/pairing-ui-state.ts',
     // Held by ``useReducer(pairingStep)``, so it has no write to look for.

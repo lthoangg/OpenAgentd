@@ -7,7 +7,6 @@ import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { SidebarViewMenu } from './SidebarViewMenu'
 import { SidebarHeading } from './SidebarHeading'
-import { cn } from '@/lib/utils'
 
 const ACTION_CLASS =
   'flex h-8 w-8 items-center justify-center rounded-xs transition-colors hover:bg-(--bg-key) hover:text-(--color-text) md:h-6 md:w-6 pointer-coarse:size-9 phone:size-(--phone-control)'
@@ -74,6 +73,7 @@ export function SidebarSectionHeader({
   onCollapseAll,
   onOpenFolder,
   page = false,
+  searchInHeader = false,
 }: {
   groupBy: SidebarGroupBy
   /** Workspace groups for the View options filter (Workspace view). */
@@ -84,18 +84,23 @@ export function SidebarSectionHeader({
   onCollapseAll: () => void
   onOpenFolder: () => void
   page?: boolean
+  /**
+   * The desktop sidebar's header holds Search: this one shows its button
+   * only to close a search already open.
+   */
+  searchInHeader?: boolean
 }) {
   const [viewMenuAt, setViewMenuAt] = useState<{ x: number; y: number } | null>(null)
   const project = groupBy === 'project'
   const { os } = usePlatform()
 
   return (
-    <div className={cn('sticky top-0 z-10 shrink-0 bg-(--bg-page)', !page && 'dark:bg-(--bg-sidebar)')}>
+    <div className="sticky top-0 z-10 shrink-0 bg-(--bg-page)">
       <SidebarHeading
         label={project ? 'Workspaces' : 'Sessions'}
         actions={(
           <>
-          {!page && (
+          {!page && (searchOpen || !searchInHeader) && (
             <HeaderAction
               label="Search sessions"
               tooltip={`Search sessions (${shortcutLabel(APP_SHORTCUTS.searchSessions, os)})`}

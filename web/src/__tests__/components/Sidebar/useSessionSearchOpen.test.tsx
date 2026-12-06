@@ -5,7 +5,6 @@ import {
   cleanupSidebarHarness,
   fx,
   navigate,
-  renderSidebarForSessions,
   renderSidebarWithProps,
   resetSidebarHarness,
 } from './harness'
@@ -48,8 +47,8 @@ describe('Sidebar workspace trust flow', () => {
       },
     ]
 
-    await renderSidebarForSessions('session-1')
-    await user.click(screen.getByRole('button', { name: 'Search sessions' }))
+    // Desktop opens it with ⌘⇧F (its header's Search is the palette).
+    await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', searchSessionsKey: 1 })
     const input = await screen.findByRole('searchbox', { name: 'Search sessions' })
     await waitFor(() => expect(document.activeElement).toBe(input))
     await user.type(input, 'MIGR')
@@ -67,9 +66,10 @@ describe('Sidebar workspace trust flow', () => {
     expect(screen.getByLabelText('Collapse workspace project')).toBeTruthy()
   })
 
-  it('opens session search from its button and gives focus back on Escape', async () => {
+  it('opens session search from its button and gives focus back on Escape (the narrow drawer)', async () => {
     const user = userEvent.setup()
-    await renderSidebarForSessions(undefined)
+    fx.isMobile = true
+    await renderSidebarWithProps({ mobileOpen: true })
 
     await user.click(screen.getByRole('button', { name: 'Search sessions' }))
     const input = await screen.findByRole('searchbox', { name: 'Search sessions' })

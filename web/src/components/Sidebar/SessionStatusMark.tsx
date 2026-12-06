@@ -1,4 +1,4 @@
-import { Loader2, X } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { IconSwap } from '@/components/ui/swap'
 import { sessionActivity } from '@/lib/active-sessions'
@@ -45,9 +45,11 @@ export function sessionStateWord(status: SessionStatus): string | null {
 }
 
 /**
- * One fixed slot per row, so titles stay aligned whatever the state. A new
- * state replaces the old mark the SF Symbols way (``IconSwap``): the spinner
- * shrinks away as the dot or ✗ springs up.
+ * One fixed slot per row, so titles stay aligned whatever the state. Rows
+ * carry a spinner while a chat runs and the accent dot once a turn ended
+ * while you were elsewhere, failed or not; a waiting chat sits in Needs you,
+ * so its row draws nothing here (its label still says so). A new state
+ * replaces the old mark the SF Symbols way (``IconSwap``).
  */
 export function SessionStatusMark({ status, label }: { status: SessionStatus; label?: string }) {
   const idle = status === 'idle'
@@ -59,12 +61,8 @@ export function SessionStatusMark({ status, label }: { status: SessionStatus; la
       className="flex size-3 shrink-0 items-center justify-center"
     >
       <IconSwap swapKey={status}>
-        {status === 'needs_input' && (
-          <span className="text-meta font-bold leading-none text-(--accent-orange-text)" aria-hidden="true">!</span>
-        )}
         {status === 'running' && <Loader2 size={12} className="animate-spin text-(--color-text-2)" aria-hidden="true" />}
-        {status === 'unread' && <span className="size-1.5 rounded-full bg-(--color-accent)" aria-hidden="true" />}
-        {status === 'failed' && <X size={12} strokeWidth={2.5} className="text-(--color-error)" aria-hidden="true" />}
+        {(status === 'unread' || status === 'failed') && <span className="size-1.5 rounded-full bg-(--color-accent)" aria-hidden="true" />}
       </IconSwap>
     </span>
   )

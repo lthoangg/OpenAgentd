@@ -671,15 +671,15 @@ describe('Sidebar page mode: section order', () => {
     expect(before(pinned, workspaces)).toBe(true)
   })
 
-  it('keeps the sidebar\'s own order: Pinned, then Needs you', async () => {
+  it('keeps the sidebar\'s order: Needs you, then Pinned', async () => {
     activeSessionsData = [waiting()]
     pinnedSessionsData = [pin()]
     await renderSidebar({ mobileOpen: true })
 
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
-    expect(before(pinned, needsYou)).toBe(true)
-    expect(before(needsYou, screen.getByRole('heading', { name: 'Workspaces' }))).toBe(true)
+    expect(before(needsYou, pinned)).toBe(true)
+    expect(before(pinned, screen.getByRole('heading', { name: 'Workspaces' }))).toBe(true)
   })
 
   it('lists the waiting sessions once in Status grouping, as the sidebar does', async () => {
@@ -968,7 +968,8 @@ describe('Sidebar without page mode', () => {
     expect(view.container.querySelector('[data-sessions-page-toolbar]')).toBeNull()
     expect(view.container.querySelector('[data-sessions-page-bar]')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Scheduled' })).toBeNull()
-    expect(await screen.findByRole('region', { name: 'Scheduled' })).toBeTruthy()
+    // The sidebar has no Scheduled section (Automations is a canvas tab).
+    expect(view.container.querySelector('section[aria-label="Scheduled"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Settings' }).textContent).toBe('')
     expect(screen.getByRole('button', { name: /^Theme:/ })).toBeTruthy()
     expect(view.container.querySelector('[data-swipe-row]')).toBeNull()

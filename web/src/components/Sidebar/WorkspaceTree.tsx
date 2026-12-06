@@ -8,7 +8,7 @@
  * tree's load error, empty state, loading rows and workspace-group filter.
  */
 import type { Dispatch, SetStateAction } from 'react'
-import { ChevronRight, Folder, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronRight, FolderPlus, GitBranch, Loader2, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { cn } from '@/lib/utils'
@@ -251,11 +251,6 @@ export function WorkspaceTree({
                       aria-label={`Open workspace ${sourceLabel}`}
                       aria-description={sourceIsExpanded ? 'Expanded' : 'Collapsed'}
                     >
-                      {sourceIsChat ? (
-                        <MessageCircle size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />
-                      ) : (
-                        <Folder size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />
-                      )}
                       {/* A folder that is gone reads muted, with a ⚠ after it
                           (its tooltip says where it was). */}
                       <span
@@ -378,11 +373,6 @@ export function WorkspaceTree({
                   // The active filter, named where its sessions are, with
                   // a one-step way back to every checkout.
                   <div className="flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-subtle) pointer-coarse:h-9">
-                    <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden="true">
-                      {selectedWorktree && selectedWorktree.kind !== 'folder'
-                        ? <GitBranch size={12} className="text-(--accent-orange-text)" />
-                        : <Folder size={12} className="text-(--color-accent)" />}
-                    </span>
                     <span className="min-w-0 flex-1 truncate font-mono text-(--color-text-2)">
                       {selectedWorktree?.name ?? 'Workspace'}
                     </span>

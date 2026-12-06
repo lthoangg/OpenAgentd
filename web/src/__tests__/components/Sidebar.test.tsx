@@ -117,14 +117,12 @@ describe('Sidebar workspace trust flow', () => {
       fx.workspaceSessionsData = fx.sessionsData
     }
 
-    it('starts a new session from the New session row the way ⌘N does', async () => {
+    it('starts a new chat from the header the way ⌘N does', async () => {
       twoWorkspaces()
       const onNewSession = mock(() => {})
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', onNewSession })
 
-      const row = screen.getByRole('button', { name: 'New session' })
-      expect(row.getAttribute('aria-keyshortcuts')).toBe('Meta+N')
-      fireEvent.click(row)
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
       expect(onNewSession).toHaveBeenCalledTimes(1)
       expect(navigate).not.toHaveBeenCalled()
     })
@@ -133,7 +131,7 @@ describe('Sidebar workspace trust flow', () => {
       twoWorkspaces()
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project' })
 
-      fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
       expect(navigate).toHaveBeenCalledWith({ to: '/', search: { workspace: '/repo/project' }, replace: false })
     })
 
@@ -271,44 +269,24 @@ describe('Sidebar workspace trust flow', () => {
       expect(empty.textContent).toContain('A workspace is a folder the agent works in.')
     })
 
-    it('scrolls the session list and pins Scheduled below it with its own scroll', async () => {
+    it('scrolls Needs you, Pinned and the sessions in one scroller, with no Scheduled section', async () => {
       twoWorkspaces()
-      const baseFetch = globalThis.fetch
-      globalThis.fetch = mock(async (input: unknown, init?: unknown) => {
-        if (String(input).includes('/api/scheduler/tasks')) {
-          return new Response(JSON.stringify({ tasks: [{
-            id: 'weekly', slug: 'weekly', name: 'Weekly report', workspace: '/repo/project', schedule_type: 'every', at_datetime: null, every_seconds: 3600,
-            cron_expression: null, timezone: 'UTC', prompt: 'p', session_id: null, max_runs: null, enabled: false,
-            status: 'paused', run_count: 0, last_run_at: null, last_error: null, next_fire_at: null,
-            created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
-          }] }))
-        }
-        return baseFetch(input as RequestInfo, init as RequestInit | undefined)
-      }) as typeof fetch
       fx.pinnedSessionsData = [{ id: 'pinned-1', title: 'Pinned review', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project', pinned_at: '2026-05-14T00:00:00Z' }]
       const view = await renderSidebarForSessions('session-1')
 
       const scroller = view!.container.querySelector('[data-sidebar-scroller]') as HTMLElement
       expect(scroller.className).toContain('overflow-y-auto')
       expect(scroller.contains(screen.getByRole('region', { name: 'Pinned' }))).toBe(true)
-      expect(scroller.contains(screen.getByRole('button', { name: 'New session' }))).toBe(false)
+      // The header's buttons stay put above it.
+      expect(scroller.contains(screen.getByRole('button', { name: 'New chat' }))).toBe(false)
       // The sticky section header stays inside the session scroller.
       const stickyHeader = scroller.querySelector('.sticky') as HTMLElement
       expect(stickyHeader).toBeTruthy()
       expect(stickyHeader.className).toContain('top-0')
-      // Scheduled sits after it, outside, in its own capped scroller.
-      const scheduled = await screen.findByRole('region', { name: 'Scheduled' })
-      expect(scroller.contains(scheduled)).toBe(false)
-      const scheduledScroller = view!.container.querySelector('[data-sidebar-scheduled-scroller]') as HTMLElement
-      expect(scheduledScroller.contains(scheduled)).toBe(true)
-      expect(scheduledScroller.className).toContain('max-h-56')
-      expect(scheduledScroller.className).toContain('overflow-y-auto')
-      expect(scroller.compareDocumentPosition(scheduledScroller) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(scheduledScroller.parentElement).toBe(scroller.parentElement)
-      expect(Array.from(view!.container.querySelectorAll('.overflow-y-auto'))).toEqual([scroller, scheduledScroller])
-      // Touch keeps the pin mark, though it drops the rest of the row meta for ⋯.
-      const pinMark = view!.container.querySelector('[data-pin-mark]') as HTMLElement
-      expect(pinMark.className).not.toContain('pointer-coarse:hidden')
+      expect(view!.container.querySelector('[data-sidebar-scheduled-scroller]')).toBeNull()
+      expect(Array.from(view!.container.querySelectorAll('.overflow-y-auto'))).toEqual([scroller])
+      // A pinned row carries no pin mark: it already sits under Pinned.
+      expect(view!.container.querySelector('[data-pin-mark]')).toBeNull()
     })
   })
 
@@ -401,13 +379,14 @@ describe('Sidebar workspace trust flow', () => {
       useSidebarViewStore.setState({ groupBy: 'project', showDetails: true, pinnedCollapsed: false, collapsedGroups: [] })
     })
 
-    it('has New session only atop the sidebar in Project mode, and keeps Collapse all in View options', async () => {
+    it('has New chat only in the sidebar header in Project mode, and keeps Collapse all in View options', async () => {
       fx.sessionsData = [projectSession('session-1', 'Feature')]
       fx.workspaceSessionsData = fx.sessionsData
       await renderSidebarForSessions('session-1')
 
-      // One entry per place: the row atop the sidebar, not the section header.
-      expect(screen.getAllByRole('button', { name: 'New session' }).map((el) => el.hasAttribute('data-sidebar-new-session'))).toEqual([true])
+      // One entry per place: the header's button, not the section header.
+      expect(screen.getAllByRole('button', { name: 'New chat' }).map((el) => el.closest('[data-sidebar-header]') !== null)).toEqual([true])
+      expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'View options' }))
       expect(screen.getByRole('menuitem', { name: 'Collapse all workspaces' })).toBeTruthy()
       expect(fx.allSessionsQueryArgs).toEqual([])

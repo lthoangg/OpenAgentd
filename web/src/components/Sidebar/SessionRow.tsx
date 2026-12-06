@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
-import { ArrowUpRight, Bot, CornerLeftUp, GitBranch, MoreHorizontal, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Bot, MoreHorizontal, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react'
 import { useSessionTeamQuery } from '@/queries/useSessionsQuery'
 import type { SessionResponse, TeamMember } from '@/api/types'
 import { teamStatusView } from '@/components/ToolCall/teamStatus'
@@ -263,7 +263,6 @@ function SessionRowView({
     : 'group-hover/row:hidden group-focus-within/row:hidden pointer-coarse:hidden'
   // Touch shows ⋯ at all times and drops the meta for it, but the pin mark
   // is small and says why the row is where it is, so it stays.
-  const pinMarkVisibility = mobileLongPressActions ? '' : 'group-hover/row:hidden group-focus-within/row:hidden'
   // The row's state is its leading mark (! spinner dot ✗); the word is only
   // in the tooltip, so the meta slot keeps the age.
   const stateWord = sessionStateWord(status)
@@ -449,7 +448,6 @@ function SessionRowView({
             stays on the row, after the title, giving way first when narrow. */}
         {mobileLongPressActions && checkoutName && !isEditing && (
           <span className={`ml-1 inline-flex min-w-12 max-w-24 shrink-2 items-center gap-0.5 text-meta text-(--color-text-muted) ${ageVisibility}`} aria-hidden="true">
-            <GitBranch size={12} className="shrink-0 text-(--accent-orange-text)" aria-hidden="true" />
             <span data-checkout-tag className="truncate">{checkoutName}</span>
           </span>
         )}
@@ -480,17 +478,11 @@ function SessionRowView({
             aria-label={`Open the session that sent this, in ${sentFromName}`}
             title={`Sent from ${sentFrom.title ? `"${sentFrom.title}" in ` : ''}${sentFromName}`}
           >
-            <CornerLeftUp size={12} className="shrink-0" aria-hidden="true" />
             <span className="truncate">{sentFromName}</span>
           </button>
         )}
-        {/* The phone's Sessions screen drops the mark: a pinned row already
-            sits under Pinned, and the swipe says Unpin. */}
-        {pinned && !isEditing && !page && (
-          <span data-pin-mark="" className={`ml-1 flex shrink-0 items-center text-(--color-text-muted) ${pinMarkVisibility}`} aria-hidden="true">
-            <Pin size={12} />
-          </span>
-        )}
+        {/* No pin mark: a pinned row already sits under Pinned (rows carry
+            no icons, design/redesign.md → Stage icons and words). */}
         {/* The state is the leading mark, not a word here: a word only
             repeated the mark and squeezed the title. A running row shows its
             spinner alone. The goal stays in the row's accessible name

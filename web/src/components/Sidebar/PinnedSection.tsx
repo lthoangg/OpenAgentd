@@ -8,8 +8,8 @@ import { SessionRow, useStableSessionHandlers, type SessionHandlers } from './Se
 
 /**
  * Pinned sessions from every workspace, above Needs you and the session
- * list, each with the name of the workspace it lives in. Hidden when
- * nothing is pinned. Part of the sidebar's one scroller.
+ * list, each with the name of the workspace it lives in. Not there at all
+ * until something is pinned. Part of the sidebar's one scroller.
  */
 export function PinnedSection({
   currentSessionId,
@@ -41,6 +41,7 @@ export function PinnedSection({
   const listRef = useRef<HTMLDivElement>(null)
   useFlipReorder(listRef)
 
+  if (shown.length === 0) return null
   return (
     <Collapsible open={sessions.length > 0}>
     <section aria-label="Pinned" className="shrink-0 pb-1.5">

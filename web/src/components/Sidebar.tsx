@@ -2,11 +2,11 @@
  * Sidebar — flat workspace + session switcher for the app's one
  * screen:
  *
- *   • "New session" at the top, always visible (⌘N does the same).
- *   • The session list scrolls below it: Pinned, Needs you, then the
- *     "Workspaces" section (its header sticks to the top, so Search and View
- *     options stay reachable however long the list is). Scheduled sits
- *     pinned at the bottom and scrolls on its own past 224 px.
+ *   • Desktop (the Stage): a header with Hide, Search (the command palette)
+ *     and New chat (⌘N), and a foot with the computer and Settings.
+ *   • The session list scrolls between them: Needs you, Pinned (only once
+ *     something is pinned), then the "Workspaces" section (its header sticks
+ *     to the top, so View options stay reachable however long the list is).
  *   • Repositories and their sessions as 28 px rows, one level deep.
  *     A repository's name opens its latest session; the chevron folds it.
  *     Worktrees are not rows: a repository lists the sessions of every
@@ -41,6 +41,7 @@ import { PanelResizeHandle, ResizableAside } from '@/components/ResizableAside'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { SquarePen } from 'lucide-react'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { listRowClass } from '@/components/ui/list-row'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { useSessionsQuery } from '@/queries/useSessionsQuery'
 import { queryKeys } from '@/queries/keys'
@@ -51,13 +52,11 @@ import { softHapticFeedback } from '@/lib/haptics'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
-import { listRowClass } from '@/components/ui/list-row'
 import { useToastStore } from '@/stores/useToastStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
 import type { SessionResponse } from '@/api/types'
 import { NeedsYouSection, RunningSection } from './Sidebar/NeedsYouSection'
-import { ScheduledSection } from './Sidebar/ScheduledSection'
 import { SidebarConfirmDialogs } from './Sidebar/ConfirmDialogs'
 import { SidebarSectionHeader } from './Sidebar/SidebarSectionHeader'
 import { PinnedSection } from './Sidebar/PinnedSection'
@@ -93,6 +92,7 @@ import { useWorkspaceTree } from './Sidebar/useWorkspaceTree'
 import { WorkspaceTree } from './Sidebar/WorkspaceTree'
 import { MobileDrawerFooter } from './Sidebar/MobileDrawerFooter'
 import { SidebarStageHeader } from './Sidebar/SidebarStageHeader'
+import { SidebarStageFoot } from './Sidebar/SidebarStageFoot'
 import { stagePanelClass, stageSidebarGapClass } from './stage/StageLayout'
 import { STAGE_GAP } from '@/lib/workbench-layout'
 import { walkSidebarRows } from './Sidebar/rowKeys'
@@ -578,16 +578,24 @@ export function Sidebar({
         style={pinRows ? { width: sidebarResize.width - STAGE_GAP } : undefined}
       >
       {isPage && <SessionsPageBar barRef={barRef} onOpenServers={onOpenServers} />}
-      {!isMobile && <SidebarStageHeader onHide={onCollapse} dragHandlers={dragHandlers} />}
+      {!isMobile && (
+        <SidebarStageHeader
+          onHide={onCollapse}
+          onSearch={onOpenPalette ?? (() => useUIStore.getState().togglePalette())}
+          onNewChat={startSessionFromSidebar}
+          dragHandlers={dragHandlers}
+        />
+      )}
 
       <div
         data-focus-region="sidebar"
         className="flex min-h-0 flex-1 flex-col"
         onKeyDown={walkSidebarRows}
       >
-      {/* Always visible, above the scroller: the one-step way to start. The
-          Sessions page starts one from ✎ in its top bar instead. */}
-      {!isPage && (
+      {/* The narrow window's drawer keeps its New session row; the desktop
+          sidebar starts one from New chat in its header, the Sessions page
+          from ✎ in its top bar. */}
+      {isMobile && !isPage && (
       <div className="shrink-0 px-1.5 pb-1 pt-1.5">
         <button
           type="button"
@@ -615,6 +623,7 @@ export function Sidebar({
           onToggleSearch={closeSessionSearch}
           onCollapseAll={collapseAllWorkspaces}
           onOpenFolder={() => { void openWorkspace.open() }}
+          searchInHeader={!isMobile}
         />
       )}
 
@@ -632,11 +641,11 @@ export function Sidebar({
         />
       ) : (
       <>
-      {/* The sessions scroller: Pinned, Needs you and the sessions (under a
-          header that sticks) scroll together. Scheduled is pinned below it. */}
+      {/* The sessions scroller: Needs you, Pinned and the sessions (under a
+          header that sticks) scroll together. */}
       <SidebarScroller page={isPage} onRefresh={refreshSessionList} onScroll={onListScroll}>
       {isPage && <SessionsPageHeader titleRef={titleRef} searchRef={searchButtonRef} onSearch={openSessionSearch} onOpenServers={onOpenServers} />}
-      {isPage && needsYouSection}
+      {needsYouSection}
       {isPage && groupBy !== 'status' && (
         <RunningSection
           currentSessionId={currentSessionId}
@@ -653,8 +662,6 @@ export function Sidebar({
         {...sessionRowHandlers}
       />
 
-      {!isPage && needsYouSection}
-
       <SidebarSectionHeader
         groupBy={groupBy}
         workspaceGroups={workspaceGroups}
@@ -664,6 +671,7 @@ export function Sidebar({
         onCollapseAll={collapseAllWorkspaces}
         onOpenFolder={() => { void openWorkspace.open() }}
         page={isPage}
+        searchInHeader={!isMobile}
       />
 
       {groupBy !== 'project' ? (
@@ -714,13 +722,6 @@ export function Sidebar({
       {isPage && !searchOpen && <div aria-hidden="true" className="h-24 shrink-0" />}
       </SidebarScroller>
 
-      {/* Pinned at the bottom, own scroll past 224px; hidden during search.
-          The Sessions page has no Scheduled section: its toolbar opens it. */}
-      {!isPage && (
-      <div data-sidebar-scheduled-scroller="" className="max-h-56 shrink-0 overflow-y-auto overflow-x-hidden">
-        <ScheduledSection onMobileClose={onMobileClose} />
-      </div>
-      )}
       </>
       )}
       </div>
@@ -738,8 +739,10 @@ export function Sidebar({
             onOpenUsage={() => openTelemetry()}
           />
         )
-      ) : (
+      ) : isMobile ? (
         <MobileDrawerFooter onMobileClose={onMobileClose} onOpenPalette={onOpenPalette} />
+      ) : (
+        <SidebarStageFoot />
       )}
       </div>
 

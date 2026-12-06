@@ -3,9 +3,9 @@
  * (OpenAgentd has one agent, `code`; a `team` call starts a copy of it.)
  *
  * Modes:
- *   - **form**: structured fields for frontmatter + textarea for the
- *     system prompt body. Changes are serialised to canonical YAML on
- *     save. Recommended for most users.
+ *   - **form**: structured fields for description, model and thinking
+ *     level. Tool overrides and the prompt body are not editable here and
+ *     are written back unchanged. Recommended for most users.
  *   - **raw**: plain textarea with the full .md contents (frontmatter +
  *     body). Power users can hand-edit nested fields the form doesn't
  *     model (e.g. custom hook configuration).
@@ -23,8 +23,7 @@ import { useMemo, useState } from 'react'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Textarea } from '@/components/ui/textarea'
 
-import { useCodeAgentQuery, useMcpServersQuery, useRegistryQuery } from '@/queries'
-import { type MultiSelectOption } from './MultiSelect'
+import { useCodeAgentQuery, useRegistryQuery } from '@/queries'
 import { combine, type AgentFrontmatter } from './frontmatter'
 import { FormFields, ParseErrorBanner } from './AgentForm/FormFields'
 import { parseFormState } from './AgentForm/utils'
@@ -33,8 +32,6 @@ interface Props {
   initial: string
   /** Effective tools for the agent, supplied by the API. */
   effectiveTools?: string[]
-  /** Default/effective system prompt for the agent. */
-  defaultPrompt?: string
   /** Fires on every keystroke with the up-to-date raw content. */
   onChange: (raw: string) => void
   /** Disabled when the caller is mid-save / validation. */
@@ -48,7 +45,6 @@ interface Props {
 export function AgentForm({
   initial,
   effectiveTools,
-  defaultPrompt,
   onChange,
   disabled,
   mode,
@@ -93,22 +89,7 @@ export function AgentForm({
   }
 
   const registry = useRegistryQuery()
-  const mcpServers = useMcpServersQuery()
   const codeAgent = useCodeAgentQuery()
-
-  // Hide ``<server>_<tool>`` entries from the Tools picker — they are
-  // granted en bloc via the MCP server picker below, so showing them in
-  // both places would let the user pick the same capability twice. The
-  // registry says which tools the agent file can list.
-  const toolOptions: MultiSelectOption[] =
-    registry.data?.tools
-      .filter((t) => !mcpServers.data?.servers.some((s) => t.name.startsWith(`${s.name}_`)))
-      .filter((t) => t.lead !== false)
-      .map((t) => ({
-        value: t.name,
-        label: t.name,
-        description: t.description,
-      })) ?? []
 
   const modelOptions = registry.data?.models ?? []
 
@@ -147,10 +128,8 @@ export function AgentForm({
           fm={fm}
           body={body}
           disabled={disabled}
-          toolOptions={toolOptions}
           modelOptions={modelOptions}
           effectiveTools={effectiveTools ?? codeAgent.data?.config?.tools}
-          defaultPrompt={defaultPrompt}
           updateFromForm={updateFromForm}
         />
       ) : (

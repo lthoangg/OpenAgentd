@@ -366,7 +366,12 @@ executes tools, manages its task list, and inspects workspace repositories.
     in `join`), when the group is created or on its own; the card shows the
     brief before and after, and an edit made in Settings meanwhile is not
     overwritten.
-- **System prompt editor** `[v2.17.0, updated v3.67.0]` — Agent settings
+- **System prompt editor** `[v2.17.0, updated v3.67.0]` *(deprecated in
+  v3.68.0: the Agents form no longer has a System prompt card or a "Pick extra
+  tools" picker; it shows the built-in tools read-only. A prompt body or
+  `tools:` list already in `agents/code.md` is written back unchanged, the
+  Source view still edits the file, and your own instructions go in AGENTS.md)* —
+  Agent settings
   features a dedicated System prompt card with a monospace textarea bound to the
   Markdown prompt body of the default agent (`agents/code.md`). A "Load default
   prompt" action populates the built-in instructions into the editor for

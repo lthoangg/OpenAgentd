@@ -118,7 +118,6 @@ export function AgentEditorPage() {
               key={formKey}
               initial={data.content}
               effectiveTools={data.config?.tools}
-              defaultPrompt={data.config?.system_prompt}
               onChange={setDraft}
               disabled={updateMut.isPending}
               mode={mode}

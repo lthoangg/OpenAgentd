@@ -3,10 +3,8 @@ import { useMemo } from 'react'
 import { Callout } from '@/components/ui/callout'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { Button } from '@/components/ui/button'
-import { MultiSelect, type MultiSelectOption } from '../MultiSelect'
 import { Field } from '@/components/ui/field'
 import { type AgentFrontmatter } from '../frontmatter'
 import { validateDescription, validateModel } from '../schema'
@@ -41,26 +39,23 @@ export function ParseErrorBanner({
 
 /**
  * The Form-mode UI, organised into Cards so each concern has a clear title
- * and the form scans top-to-bottom: who → what model → behaviour → tools
- * & skills → system prompt.
+ * and the form scans top-to-bottom: who → what model → built-in tools.
+ * Tool overrides and the prompt body are not editable here; the body is
+ * passed through unchanged on save.
  */
 export function FormFields({
   fm,
   body,
   disabled,
-  toolOptions,
   modelOptions,
   effectiveTools,
-  defaultPrompt,
   updateFromForm,
 }: {
   fm: AgentFrontmatter
   body: string
   disabled?: boolean
-  toolOptions: MultiSelectOption[]
   modelOptions: (ModelOption & { thinking_levels?: string[] })[]
   effectiveTools?: string[]
-  defaultPrompt?: string
   updateFromForm: (next: AgentFrontmatter, nextBody: string) => void
 }) {
   // Per-field errors computed fresh from zod on render. For the scalar
@@ -97,13 +92,7 @@ export function FormFields({
     return levels && levels.length > 0 ? levels : FALLBACK_THINKING_LEVELS
   }, [currentModelOptions, fm.model])
 
-  const implicitToolNames = new Set(['skill', 'todo', 'schedule', 'note', 'plan', 'submit_plan', 'todo_manage', 'schedule_task'])
-
-  // Core tools and implicit tools are built in; the file lists only extras.
-  const builtInTools = (effectiveTools ?? []).filter((tool) => !(fm.tools ?? []).includes(tool))
-  const extraToolOptions = toolOptions.filter(
-    (option) => !builtInTools.includes(option.value) && !implicitToolNames.has(option.value),
-  )
+  const builtInTools = effectiveTools ?? []
 
   return (
     <div className="flex flex-col gap-8">
@@ -191,68 +180,16 @@ export function FormFields({
       </PanelSection>
 
       {/* Capabilities ──────────────────────────────────────────── */}
-      <PanelSection
-        title="Capabilities"
-        description="Extra tools and skills on top of the built-in defaults."
-      >
-        <div className="flex flex-col gap-5">
-          <Field
-            label="Tools"
-            hint={
-              builtInTools.length > 0
-                ? `${(fm.tools ?? []).length} extra selected. Built-in tools are always included.`
-                : `${(fm.tools ?? []).length} selected of ${extraToolOptions.length} available.`
-            }
-          >
-            {builtInTools.length > 0 && (
-              <CapabilityChips label="Built-in tools" values={builtInTools} />
-            )}
-            <MultiSelect
-              options={extraToolOptions}
-              value={fm.tools ?? []}
-              onChange={(v) => updateFromForm({ ...fm, tools: v }, body)}
-              placeholder="Pick extra tools this agent may invoke…"
-              selectedLabel="Selected tools"
-            />
+      {builtInTools.length > 0 && (
+        <PanelSection
+          title="Capabilities"
+          description="Tools this agent can use."
+        >
+          <Field label="Tools" hint="Built-in tools are always included.">
+            <CapabilityChips label="Built-in tools" values={builtInTools} />
           </Field>
-
-        </div>
-      </PanelSection>
-
-      {/* System prompt ─────────────────────────────────────────── */}
-      <PanelSection
-        title="System prompt"
-        description="Custom instructions for the default agent."
-      >
-        <div className="flex flex-col gap-3">
-          {!body.trim() && (
-            <div className="flex items-center justify-between text-xs text-(--color-text-muted)">
-              <span>Using built-in system prompt. Edit below to override.</span>
-              {defaultPrompt && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="min-h-9 md:min-h-0"
-                  onClick={() => updateFromForm(fm, defaultPrompt)}
-                  disabled={disabled}
-                >
-                  Load default prompt
-                </Button>
-              )}
-            </div>
-          )}
-          <Textarea
-            value={body}
-            onChange={(e) => updateFromForm(fm, e.target.value)}
-            disabled={disabled}
-            rows={14}
-            placeholder={defaultPrompt || 'You are …'}
-            className="min-h-72 font-mono text-code leading-relaxed"
-            aria-label="System prompt"
-          />
-        </div>
-      </PanelSection>
+        </PanelSection>
+      )}
     </div>
   )
 }

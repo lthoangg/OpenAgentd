@@ -226,22 +226,15 @@ function comboboxIn(label: string): HTMLElement {
 }
 
 describe('AgentForm — Capabilities card', () => {
-  it('hides MCP server-prefixed entries from the Tools picker', async () => {
-    const user = userEvent.setup()
+  it('does not render an extra-tools picker or a system prompt editor', () => {
     renderForm()
 
-    await user.click(comboboxIn('Tools'))
-    // After opening, the search input is focused. Type a query that would
-    // otherwise match the context7_* entries.
-    const search = screen.getByLabelText('Search options')
-    await user.type(search, 'context7_')
-
-    // The list shows the empty state and the count only includes selectable
-    // non-MCP, non-implicit tools.
-    expect(screen.queryByText('context7_resolve_library_id')).toBeNull()
-    expect(screen.queryByText('context7_get_library_docs')).toBeNull()
-    // shell, read and web_fetch; todo is every lead's already.
-    expect(screen.getByText('0/3')).toBeTruthy()
+    expect(screen.queryByPlaceholderText(/Pick extra tools/)).toBeNull()
+    expect(screen.queryByLabelText('Selected tools')).toBeNull()
+    expect(within(fieldFor('Tools')).queryByRole('combobox')).toBeNull()
+    expect(screen.queryByText('System prompt')).toBeNull()
+    expect(screen.queryByLabelText('System prompt')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Load default prompt' })).toBeNull()
   })
 
   it('groups the model and thinking fields in one "Model and thinking" section', () => {
@@ -277,7 +270,7 @@ describe('AgentForm — Capabilities card', () => {
     expect(screen.queryByText('MCP servers', { selector: 'span' })).toBeNull()
   })
 
-  it('shows built-in tools separately from extra tool overrides', () => {
+  it('shows the built-in tools as a read-only list', () => {
     renderForm(SAMPLE_RAW)
 
     const toolsField = fieldFor('Tools')
@@ -286,32 +279,7 @@ describe('AgentForm — Capabilities card', () => {
     expect(within(builtInBox).getByText('write')).toBeTruthy()
     expect(within(builtInBox).getByText('skill')).toBeTruthy()
     expect(within(builtInBox).getByText('todo_manage')).toBeTruthy()
-    expect(within(builtInBox).queryByText('shell')).toBeNull()
-    expect(within(builtInBox).queryByText('read')).toBeNull()
-    expect(screen.getByText(/2 extra selected/i)).toBeTruthy()
-  })
-
-  it('groups selected extra tools in a labelled selection list', () => {
-    renderForm(SAMPLE_RAW)
-
-    const selected = screen.getByLabelText('Selected tools')
-    expect(within(selected).getByText('shell')).toBeTruthy()
-    expect(within(selected).getByText('read')).toBeTruthy()
-    expect(within(selected).getByRole('button', { name: 'Remove shell' })).toBeTruthy()
-  })
-
-  it('does not offer implicit lead-only or skill tools in the extra picker', async () => {
-    const user = userEvent.setup()
-    renderForm(SAMPLE_RAW)
-
-    await user.click(comboboxIn('Tools'))
-    const listbox = screen.getByRole('listbox')
-    expect(within(listbox).queryByText('skill')).toBeNull()
-    expect(within(listbox).queryByText('todo_manage')).toBeNull()
-    expect(within(listbox).queryByText('schedule_task')).toBeNull()
-    expect(within(listbox).queryByText('note')).toBeNull()
-    expect(within(listbox).queryByText('plan')).toBeNull()
-    expect(within(listbox).queryByText('submit_plan')).toBeNull()
+    expect(within(builtInBox).queryByRole('button')).toBeNull()
   })
 
   it('treats the agent file as additive over built-in defaults', () => {
@@ -425,7 +393,7 @@ System prompt here
     }
   })
 
-  it('allows viewing and editing the system prompt in form mode', async () => {
+  it('keeps existing tools and prompt text when a form field changes', async () => {
     const user = userEvent.setup()
     const raw = `---
 name: code
@@ -434,7 +402,7 @@ tools:
   - read
 ---
 
-Initial prompt
+Existing custom prompt
 `
     const onChange = mock(() => {})
     render(
@@ -446,44 +414,14 @@ Initial prompt
       />
     )
 
-    const promptArea = screen.getByLabelText('System prompt') as HTMLTextAreaElement
-    expect(promptArea.value.trim()).toBe('Initial prompt')
-
-    await user.clear(promptArea)
-    await user.type(promptArea, 'Updated custom prompt')
+    const description = within(fieldFor('Description')).getByRole('textbox')
+    await user.type(description, 'Helps')
 
     const lastCall = onChange.mock.calls.at(-1)
     expect(lastCall).toBeDefined()
     const nextRaw = lastCall![0] as string
-    expect(nextRaw).toContain('Updated custom prompt')
-  })
-
-  it('provides button to load default prompt for lead code agent when prompt is empty', async () => {
-    const user = userEvent.setup()
-    const codeRaw = `---
-name: code
-role: lead
-model: openai:gpt-5.4
----
-`
-    const onChange = mock(() => {})
-    render(
-      <AgentForm
-        initial={codeRaw}
-        defaultPrompt="You are OpenAgentd built-in coding agent."
-        onChange={onChange}
-        mode="form"
-        onModeChange={() => {}}
-      />
-    )
-
-    expect(screen.getByText(/Using built-in system prompt/i)).toBeTruthy()
-    const loadBtn = screen.getByRole('button', { name: 'Load default prompt' })
-    await user.click(loadBtn)
-
-    const lastCall = onChange.mock.calls.at(-1)
-    expect(lastCall).toBeDefined()
-    const nextRaw = lastCall![0] as string
-    expect(nextRaw).toContain('You are OpenAgentd built-in coding agent.')
+    expect(nextRaw).toContain('description: Helps')
+    expect(nextRaw).toContain('tools:\n  - read')
+    expect(nextRaw).toContain('Existing custom prompt')
   })
 })

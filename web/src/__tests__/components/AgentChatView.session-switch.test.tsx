@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { forwardRef, useImperativeHandle } from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { runOf } from '@/stores/useAgentStore/run-state'
@@ -89,7 +89,14 @@ mock.module('@/components/PendingMessageQueue', () => ({ PendingMessageQueue: ()
 mock.module('@/components/WorkspaceInfoCard', () => ({ WorkspaceInfoCard: () => null, RecentSessionsList: () => null, ChatNote: () => null }))
 mock.module('@/components/Sidebar', () => ({ Sidebar: () => null }))
 mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }))
-mock.module('@/components/AgentChatView/AgentChatHeader', () => ({ AgentChatHeader: () => null }))
+// The header's props, so a test can follow what it is given (the parent link).
+let headerProps: { parentSessionId?: string | null; onOpenParent?: () => void } = {}
+mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
+  AgentChatHeader: (props: typeof headerProps) => {
+    headerProps = props
+    return null
+  },
+}))
 mock.module('@/components/AgentChatView/AgentChatPanels', () => ({ AgentChatPanels: () => null }))
 mock.module('@/components/AgentChatView/useAgentCommands', () => ({ useAgentCommands: () => [] }))
 mock.module('@/components/AgentChatView/usePaletteSwitchCommands', () => ({ usePaletteSwitchCommands: () => [] }))
@@ -287,12 +294,13 @@ describe('AgentChatView — switching sessions', () => {
     expect(screen.getByTestId('transcript').hasAttribute('data-composer-tray')).toBe(true)
   })
 
-  it("says above the composer which session started a delegated one, and opens it", () => {
+  it('names the chat that started a delegated one in the header, not above the composer, and opens it', () => {
     useAgentStore.setState({ sessionId: 'session-sub', parentSessionId: 'session-main', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-sub" workspace="/repo/b" />)
 
-    expect(document.querySelector('[data-handled-by="session-main"]')?.textContent).toContain('Started by')
-    fireEvent.click(screen.getByRole('button', { name: 'Open the session that started this' }))
+    expect(document.querySelector('[data-handled-by]')).toBeNull()
+    expect(headerProps.parentSessionId).toBe('session-main')
+    act(() => headerProps.onOpenParent?.())
     expect(navigateMock).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-main' } })
   })
 

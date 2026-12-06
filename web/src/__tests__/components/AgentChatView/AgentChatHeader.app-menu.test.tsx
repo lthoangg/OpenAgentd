@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // The ☰ button exists only in the Windows and Linux desktop apps, where the
 // OS menu bar is hidden.
@@ -49,7 +50,9 @@ function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>>
     onWorkspaceFiles: () => undefined,
     ...overrides,
   }
-  return render(<AgentChatHeader {...props} />)
+  // The header line asks the workspace's status for its branch.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
+  return render(<QueryClientProvider client={client}><AgentChatHeader {...props} /></QueryClientProvider>)
 }
 
 /** Place the button where a real layout would, so the menu's anchor is checkable. */

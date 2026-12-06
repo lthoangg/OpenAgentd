@@ -24,6 +24,7 @@ import type { RunSettings } from '../composer/useRunSettings'
 import type { InputComposerHandle } from '../InputComposer'
 import { PinnedPlanReview } from '../PlanReview/PlanReviewCard'
 import { HandledByStrip } from './HandledByStrip'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { deliverFromComposer, pushStoppedToast, stopTurn } from './heldMessages'
 import { btwSubmit, newestUserBlockId, parseBuiltInSlashCommand } from './helpers'
 import type { DraftHandoff } from './useDraftHandoff'
@@ -129,6 +130,7 @@ export function ChatComposer({
   sideQuestionsTabShown,
   onMount,
 }: ChatComposerProps) {
+  const isMobile = useIsMobile()
   const pushToast = useToastStore((s) => s.push)
   const stopKind = useAgentStore((s) => stopPhase(s.sessionRun))
 
@@ -290,8 +292,10 @@ export function ChatComposer({
       ) : null}
       aboveComposer={(
         <>
-          {/* Another session handed this one its work and is waiting on it. */}
-          <HandledByStrip sentFrom={sentFrom} parentSessionId={parentSessionId ?? null} onOpenSession={onOpenSession} onOpenParent={onOpenLead} />
+          {/* Another session handed this one its work and is waiting on it.
+              The desktop header names it (HeaderCrumb); narrow windows and
+              phones keep the strip. */}
+          {isMobile && <HandledByStrip sentFrom={sentFrom} parentSessionId={parentSessionId ?? null} onOpenSession={onOpenSession} onOpenParent={onOpenLead} />}
           {/* What the run waits on, pinned so it cannot scroll away. */}
           <PinnedQuestion />
           <PinnedPlanReview />

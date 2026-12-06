@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useNavigate } from '@tanstack/react-router'
 import { ActiveAgentView } from './ActiveAgentView'
-import type { FileRefOpener } from '../FileRefLink'
+import { useFileRefOpener } from './useFileRefOpener'
 import { WorkspaceInfoCard } from '../WorkspaceInfoCard'
 import { NewSessionScreen } from '../NewSession/NewSessionScreen'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
@@ -60,7 +60,6 @@ import { ViewErrorBoundary } from '../ViewErrorBoundary'
 import { WorkspacePanel } from '../WorkspacePanel'
 import { stagePanelClass } from '../stage/StageLayout'
 import { workspaceLabel } from '@/utils/workspace'
-import { workspaceRelativePath } from '@/utils/file-refs'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { TranscriptFind } from '@/components/TranscriptFind'
@@ -443,17 +442,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     if (effectiveWorkspace) void retryLatestPrompt(effectiveWorkspace)
   }, [effectiveWorkspace])
 
-  const fileRefOpener = useMemo<FileRefOpener | undefined>(() => (workspace
-    ? {
-        workspace,
-        canOpen: (ref) => workspaceRelativePath(ref.path, workspace) !== null,
-        open: (ref) => void handleFileRefOpen(ref),
-        openDiff: (ref) => void handleDiffOpen(ref),
-        ...(previewsAvailable() ? { openPreview: handleOpenPreview } : {}),
-        // Phones keep the full-screen lightbox, with pinch-zoom and swipe.
-        ...(dockViewsEnabled ? { openAttachment: handleOpenAttachment } : {}),
-      }
-    : undefined), [dockViewsEnabled, handleDiffOpen, handleFileRefOpen, handleOpenAttachment, handleOpenPreview, workspace])
+  const fileRefOpener = useFileRefOpener(workspace, dockViewsEnabled, { handleFileRefOpen, handleDiffOpen, handleOpenPreview, handleOpenAttachment })
 
   // How the next message runs, for the run deck under the composer.
   const runSettings = useRunSettings(workspace)
@@ -528,6 +517,10 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       onSearch={handleTogglePalette}
       onNewChat={handleNewSession}
       needsYouCount={needsYouCount}
+      parentSessionId={parentSessionId}
+      onOpenParent={handleOpenLead}
+      sentFrom={sessionSentFrom}
+      onOpenSession={handleOpenSession}
       workspace={workspace}
       chatWorkspace={chatWorkspace}
       workspaceTitle={headerLabel?.workspace}

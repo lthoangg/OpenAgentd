@@ -26,7 +26,7 @@ function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>>
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.coding.status(props.workspace ?? ''), { is_git_repo: true, branch: 'feat/phone-bar' })
-  return render(<QueryClientProvider client={client}><AgentChatHeader {...props} /></QueryClientProvider>)
+  return render(<AgentChatHeader {...props} />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
 }
 
 /**
@@ -141,12 +141,13 @@ describe('AgentChatHeader', () => {
     expect(title.className.split(' ')).toContain('min-w-0')
   })
 
-  it('names a worktree "repo (worktree)" on desktop and on phones', () => {
-    for (const isMobile of [false, true]) {
-      const { unmount } = renderHeader({ isMobile, workspace: '/wt/openagentd-1a2b/fix-login', workspaceTitle: 'openagentd', checkoutName: 'fix-login' })
-      expect(document.querySelector('header')).toHaveTextContent('openagentd (fix-login)')
-      unmount()
-    }
+  it('names a worktree "repo (worktree)" on phones, and as the repo part of the line on desktop', () => {
+    const phone = renderHeader({ isMobile: true, workspace: '/wt/openagentd-1a2b/fix-login', workspaceTitle: 'openagentd', checkoutName: 'fix-login' })
+    expect(document.querySelector('header')).toHaveTextContent('openagentd (fix-login)')
+    phone.unmount()
+    renderHeader({ isMobile: false, workspace: '/wt/openagentd-1a2b/fix-login', workspaceTitle: 'openagentd', checkoutName: 'fix-login' })
+    expect((document.querySelector('[data-header-workspace]') as HTMLElement).textContent).toBe('openagentd')
+    expect(document.querySelector('[data-header-crumb]')).toHaveTextContent('fix-login')
   })
 
   it('keeps the main checkout to the repository name', () => {

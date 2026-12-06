@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/queries/keys'
 import { getCodingWorkspaceStatus } from '@/api/client'
 import { AnimatedTitle } from '@/components/ui/animated-title'
-import { isFreshAutoTitle } from '@/lib/auto-title'
 import { cn } from '@/lib/utils'
 import { ListTodo, Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -18,10 +17,10 @@ import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/native-menu'
 import { MobileHeaderAction } from './MobileHeaderAction'
 import { SidebarButtons } from '@/components/Sidebar/SidebarStageHeader'
-import { HeaderSessionTitle } from './HeaderSessionTitle'
+import { HeaderCrumb } from './HeaderCrumb'
 import { summarizeTodos } from '@/components/TaskChecklist'
 import type { GoalHeaderState } from '@/lib/work'
-import type { CodingWorkspaceTreeChat, TodoItem } from '@/api/types'
+import type { CodingWorkspaceTreeChat, SessionSentFrom, TodoItem } from '@/api/types'
 import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { workspaceLabel } from '@/utils/workspace'
 
@@ -40,6 +39,12 @@ interface AgentChatHeaderProps {
   onNewChat?: () => void
   /** Chats waiting on you, counted on the sidebar button while the sidebar is hidden. */
   needsYouCount?: number
+  /** The chat that started this one: its name in the header opens it (``onOpenParent``). */
+  parentSessionId?: string | null
+  onOpenParent?: () => void
+  /** The chat in another project that sent this one its work. */
+  sentFrom?: SessionSentFrom | null
+  onOpenSession?: (sessionId: string, workspace: string) => void
   workspace: string | null
   /** Chat entry from the workspace tree — labels the chat root as "Chat". */
   chatWorkspace?: CodingWorkspaceTreeChat | null
@@ -152,6 +157,10 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   onSearch,
   onNewChat,
   needsYouCount = 0,
+  parentSessionId = null,
+  onOpenParent,
+  sentFrom = null,
+  onOpenSession,
   workspace,
   chatWorkspace = null,
   workspaceTitle = null,
@@ -255,35 +264,23 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         {/* The title over the chat, then the Review panel's cap. The command
             palette has no button: ⌘K and the View menu open it. */}
         <div data-header-main="" className="flex min-w-0 flex-1 items-stretch">
-          {/* Workspace · session, read-only: sessions are renamed from the
-              sidebar, and a double-click here maximizes the window. */}
-          <div className="flex min-w-0 flex-1 items-center pr-2 pl-3">
+          {/* project · chat title · repo (HeaderCrumb): the title takes the
+              free width and shortens first; a double-click maximizes. */}
+          <div data-header-title="" className="flex min-w-0 flex-1 items-center pr-2 pl-3">
             {workspace ? (
-              // No width cap: the title takes the header's free width and
-              // truncates only at the dock cap.
-              <div data-header-title="" className="flex min-w-0 items-baseline gap-1 text-sm">
-                <Tooltip className="shrink-0">
-                  <TooltipTrigger
-                    render={(
-                      <span data-header-workspace="" className="font-semibold text-(--color-text)">
-                        {repoName}
-                        {checkoutName && <span className="font-normal text-(--color-text-2)">{` (${checkoutName})`}</span>}
-                      </span>
-                    )}
-                  />
-                  <TooltipContent>{workspaceTooltip}</TooltipContent>
-                </Tooltip>
-                {sessionTitle && (
-                  <>
-                    <TitleSeparator sessionId={sessionId} title={sessionTitle} />
-                    <HeaderSessionTitle
-                      key={sessionId ?? 'new'}
-                      sessionId={sessionId}
-                      title={sessionTitle}
-                    />
-                  </>
-                )}
-              </div>
+              <HeaderCrumb
+                workspace={workspace}
+                projectName={repoName}
+                projectTooltip={workspaceTooltip ?? undefined}
+                checkoutName={checkoutName}
+                isChat={isChatWorkspace}
+                sessionId={sessionId}
+                sessionTitle={sessionTitle}
+                parentSessionId={parentSessionId}
+                onOpenParent={onOpenParent}
+                sentFrom={sentFrom}
+                onOpenSession={onOpenSession}
+              />
             ) : null}
           </div>
           <div
@@ -408,12 +405,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
     </header>
   )
 })
-
-/** The "·" before the title; fades in with a first title as it lands. */
-function TitleSeparator({ sessionId, title }: { sessionId: string | null | undefined; title: string }) {
-  const [landing] = useState(() => isFreshAutoTitle(sessionId, title))
-  return <span className={cn('shrink-0 text-(--color-text-muted)', landing && 'oa-fade-in')}>·</span>
-}
 
 /**
  * The phone stack's chat bar: ‹ Sessions, the title left-aligned (a tap

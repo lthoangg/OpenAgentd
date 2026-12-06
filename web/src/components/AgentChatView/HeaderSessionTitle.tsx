@@ -19,7 +19,7 @@ export function HeaderSessionTitle({ sessionId, title }: HeaderSessionTitleProps
       <TooltipTrigger
         className="min-w-0"
         render={
-          <span className="flex min-w-0 text-(--color-text-muted)">
+          <span className="flex min-w-0">
             <AnimatedTitle text={title} sessionId={sessionId} />
           </span>
         }

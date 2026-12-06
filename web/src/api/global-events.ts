@@ -13,6 +13,9 @@ export const GLOBAL_EVENT_TYPES = [
   'session_turn_started',
   'session_turn_completed',
   'session_activity',
+  // A client of this server showed the session (a phone, another computer
+  // on the account, the notch): its unread mark clears everywhere.
+  'session_seen',
   'title_update',
   'desktop_notification',
   // A background shell command of a session started or ended.

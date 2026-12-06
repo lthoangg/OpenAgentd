@@ -125,6 +125,7 @@ export function RecentSessionsList({
 }) {
   const navigate = useNavigate()
   const unreadIds = useUnreadStore((state) => state.ids)
+  const failedIds = useUnreadStore((state) => state.failed)
   const now = new Date()
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
@@ -138,7 +139,7 @@ export function RecentSessionsList({
               onClick={() => applySessionSelection({ session, workspacePath: session.workspace ?? workspace, navigate })}
               className={listRowClass()}
             >
-              <SessionStatusMark status={sessionStatus(session, unreadIds.includes(session.id))} />
+              <SessionStatusMark status={sessionStatus(session, unreadIds.includes(session.id), failedIds.includes(session.id))} />
               <span className="min-w-0 flex-1 truncate font-medium">{session.title || 'Untitled'}</span>
               <span className="shrink-0 font-mono text-meta text-(--color-text-subtle)">
                 {formatCompactRelative(sessionActivityTime(session), now)}

@@ -302,6 +302,16 @@ async function handleEvent(
     return true
   }
 
+  if (type === 'session_seen') {
+    // Someone looked at the session on a client of this server (a phone,
+    // another computer, a browser, the desktop notch): its Done or Failed
+    // mark goes here too. Stream order keeps a later turn's mark.
+    const sessionId = typeof event.session_id === 'string' ? event.session_id : null
+    if (!sessionId) return false
+    useUnreadStore.getState().applyRemoteRead(sessionId)
+    return true
+  }
+
   if (type === 'title_update') {
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     const title = typeof event.title === 'string' ? event.title : null

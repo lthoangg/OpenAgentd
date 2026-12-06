@@ -19,13 +19,18 @@ pub(super) const IDLE_COMPACTION_STATUS: &str = "idle_compaction";
 /// How the memo records a turn only agents worked in (`quiet` on its
 /// completion): another workspace's request, nothing for the user to read.
 pub(super) const QUIET_STATUS: &str = "quiet";
+/// How the memo records a turn whose session was read on a client of its
+/// server (`session_seen`: a phone, another computer, a browser) after it
+/// ended: nothing left to read. A later turn's outcome replaces it.
+pub(super) const SEEN_STATUS: &str = "seen";
 /// Notifications kept until their turn's completion arrives, at most.
 const MAX_NOTIFIED: usize = 32;
 
 /// Sessions that left the active list, as finished rows. A turn the user
 /// stopped is their own doing, an idle compaction only summarised what was
-/// already read, and a turn only agents worked in (`quiet`) is theirs to
-/// read; none is reported. Without an outcome (a missed event) the turn
+/// already read, a turn only agents worked in (`quiet`) is theirs to read,
+/// and one already read on another device (`seen`) is not news; none is
+/// reported. Without an outcome (a missed event) the turn
 /// counts as done, except in a session another workspace started: its turns
 /// are usually that agent's, so a guess would be noise. A goal's last turn
 /// carries what became of the goal (`goals`, from its notification).
@@ -41,7 +46,7 @@ pub fn newly_finished(
         .filter_map(|session| {
             let key = id_key(&session.id);
             let state = match statuses.get(&key).map(String::as_str) {
-                Some("stopped" | IDLE_COMPACTION_STATUS | QUIET_STATUS) => return None,
+                Some("stopped" | IDLE_COMPACTION_STATUS | QUIET_STATUS | SEEN_STATUS) => return None,
                 Some("error" | "failed") => SessionState::Failed,
                 None if session.sent_from.is_some() => return None,
                 _ => SessionState::Done,
@@ -432,6 +437,18 @@ impl FeedMemo {
                 true
             }
             "title_update" => true,
+            // Read on a client of the server: whatever finished before is
+            // not unread. Clearing the rows already shown is the caller's
+            // (`mark_session_read`); nothing on the list changes.
+            "session_seen" => {
+                if let Some(id) = data()["session_id"].as_str() {
+                    let key = id_key(id);
+                    self.notified.remove(&key);
+                    self.late.retain(|l| id_key(&l.id) != key);
+                    self.statuses.insert(key, SEEN_STATUS.to_string());
+                }
+                false
+            }
             // Goal progress and status show on the session's row.
             "session_goal" => true,
             "session_turn_completed" => {

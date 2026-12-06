@@ -13,6 +13,10 @@ client reported the session seen (`appv3/crates/api/src/cloud/letters.rs`).
   notch island (Later on a question too) reports it seen from the shell
   (`desktop/src-tauri/src/answers.rs`, `report_seen`); a browser drive
   cannot show it, the desktop log says `seen: session=… reported`.
+- Read elsewhere (journey `read-elsewhere`): every seen report is announced
+  as `session_seen` on the global stream, so a Done or Failed mark drawn on
+  another client of the server clears there too (web: `use-global-event-stream.ts`;
+  desktop shell: `island/stream.rs` → `mark_session_read`).
 
 ## How to get to it (user POV)
 
@@ -24,6 +28,8 @@ side needs an account and a real iPhone, which a drive cannot show.
 - The proof is the server's `session_seen session_id=<id>` log line, read from
   `$DRIVE_DIR/state/logs/app/app.log`: one when the session opens, one more
   when its turn's notification arrives.
+- `read-elsewhere` stands in for the other device with `POST /agent/{id}/seen`
+  from `ctx.api`, and checks the row's "Unread session" mark leaves the sidebar.
 - The page must have focus (`document.hasFocus()`); a headless page does.
 
 ## Gotchas

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@testing-library/jest-dom'
@@ -11,6 +11,7 @@ const navigate = mock((..._args: unknown[]) => {})
 mock.module('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 
 import { WorkspaceInfoCard } from '@/components/WorkspaceInfoCard'
+import { useUnreadStore } from '@/stores/useUnreadStore'
 
 const WORKSPACE = '/work/project'
 let requested: string[] = []
@@ -46,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  useUnreadStore.setState({ ids: [], failed: [] })
   navigate.mockClear()
   globalThis.fetch = realFetch
 })
@@ -68,6 +70,18 @@ describe('WorkspaceInfoCard', () => {
 
     await user.click(screen.getByRole('button', { name: /Fix login bug/ }))
     expect(navigate.mock.calls).toEqual([[{ to: '/$sessionId', params: { sessionId: 'old' } }]])
+  })
+
+  it('tells a failed session from a finished one, as the sidebar does', () => {
+    useUnreadStore.setState({ ids: ['done', 'broke'], failed: ['broke'] })
+    renderCard([
+      session('done', 'Ship updater', '2026-01-02T10:00:00Z'),
+      session('broke', 'Fix login bug', '2026-01-01T10:00:00Z'),
+    ])
+
+    const recent = screen.getByRole('region', { name: 'Recent sessions' })
+    expect(within(recent).getByRole('button', { name: /Ship updater/ }).querySelector('[aria-label="Unread session"]')).toBeTruthy()
+    expect(within(recent).getByRole('button', { name: /Fix login bug/ }).querySelector('[aria-label="Session failed"]')).toBeTruthy()
   })
 
   it('shows the workspace without the old git status block', () => {

@@ -407,6 +407,26 @@ fn a_missed_outcome_reads_done_except_for_an_agent_started_session() {
 
 // A compaction's start event can land after a list that showed the
 // session as running; the next list hid it, and it turned Done.
+// Read on another device (a phone, another computer on the account) before
+// the notch's next list: the server says so, and the finish is not unread.
+#[test]
+fn a_turn_read_on_another_device_is_not_unread() {
+    let mut memo = FeedMemo::default();
+    let previous = [session("a", SessionState::Running)];
+    memo.note(&event("session_turn_started", serde_json::json!({"session_id": "a"})));
+    memo.note(&event("desktop_notification", serde_json::json!({"kind": "assistant_done", "session_id": "a", "title": "Done · web", "body": "Fix it"})));
+    memo.note(&event("session_turn_completed", serde_json::json!({"session_id": "a", "status": "error"})));
+    assert!(!memo.note(&event("session_seen", serde_json::json!({"session_id": "a"}))), "no list fetch for a read");
+    assert!(memo.take_late().is_empty());
+    assert!(newly_finished(&previous, &[], &memo.statuses, &memo.goals).is_empty());
+
+    // A later turn ending is news again.
+    memo.note(&event("session_turn_started", serde_json::json!({"session_id": "a"})));
+    memo.note(&event("session_turn_completed", serde_json::json!({"session_id": "a", "status": "completed"})));
+    let finished = newly_finished(&previous, &[], &memo.statuses, &memo.goals);
+    assert_eq!(finished.iter().map(|s| s.state).collect::<Vec<_>>(), [SessionState::Done]);
+}
+
 #[test]
 fn an_idle_compaction_seen_late_is_still_not_news() {
     let mut memo = FeedMemo::default();

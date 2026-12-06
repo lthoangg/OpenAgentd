@@ -33,9 +33,12 @@ async fn get_question(State(st): State<AppState>, AxPath(raw): AxPath<String>) -
 
 /// A client shows the session in a focused window: its notification was
 /// seen, so the phone is not told (`cloud::letters`). Memory only, no row.
+/// Every client hears it (`session_seen`), so a Done or Failed mark drawn
+/// on another device, or in the desktop notch, clears there too.
 async fn seen(AxPath(raw): AxPath<String>) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &raw)?;
     crate::cloud::letters::mark_seen(&sid);
+    broadcaster::publish("session_seen", json!({"session_id": sid}));
     tracing::info!("session_seen session_id={}", sid);
     Ok(json(json!({"status": "ok"})))
 }
@@ -474,5 +477,25 @@ mod tests {
         assert!(seen(AxPath(sid.to_string())).await.is_ok());
         assert!(!crate::cloud::letters::unseen(crate::cloud::letters::seen_at(sid), raised));
         assert!(seen(AxPath("not-a-session".to_string())).await.is_err(), "422 for an id that is not a UUID");
+    }
+
+    /// Every other client of this server (a phone, another computer on the
+    /// account, the desktop shell) hears the read and clears its Done mark.
+    #[tokio::test]
+    async fn a_seen_report_is_announced_to_every_client() {
+        let sid = "0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f8"; // gitleaks:allow (a session id)
+        let mut heard = broadcaster::broadcaster().tap("session_seen");
+        assert!(seen(AxPath(sid.to_string())).await.is_ok());
+        let event = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let data = heard.recv().await.expect("the tap stays open");
+                if data["session_id"] == sid {
+                    return data;
+                }
+            }
+        })
+        .await
+        .expect("session_seen was published");
+        assert_eq!(event, json!({"session_id": sid}));
     }
 }

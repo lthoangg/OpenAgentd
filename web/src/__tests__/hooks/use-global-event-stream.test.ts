@@ -819,6 +819,30 @@ describe('handleGlobalEvent', () => {
     expect(await handleGlobalEvent(new QueryClient(), 'session_activity', { last_message_at: '2026-10-31T09:00:00Z' }, 1, () => 1)).toBe(false)
   })
 
+  // Read on a phone, another computer or another browser: the server says so.
+  it('clears the Done or Failed mark of a session read on another device', async () => {
+    useUnreadStore.setState({ ids: ['0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6', 'kept'], failed: ['0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6'] })
+
+    expect(await handleGlobalEvent(new QueryClient(), 'session_seen', { session_id: '0192F5A0B1C27D3E8F40A1B2C3D4E5F6' }, 1, () => 1)).toBe(true)
+
+    expect(useUnreadStore.getState().ids).toEqual(['kept'])
+    expect(useUnreadStore.getState().failed).toEqual([])
+  })
+
+  it('keeps a session read while the app was away read after the catch-up', async () => {
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const client = new QueryClient()
+    await handleGlobalEvent(client, 'stream_resume', { replay: 2 }, 1, () => 1)
+    await handleGlobalEvent(client, 'session_turn_completed', { session_id: 'away', status: 'completed' }, 1, () => 1)
+    await handleGlobalEvent(client, 'session_seen', { session_id: 'away' }, 1, () => 1)
+
+    expect(useUnreadStore.getState().ids).toEqual([])
+  })
+
+  it('ignores a session_seen event without a session id', async () => {
+    expect(await handleGlobalEvent(new QueryClient(), 'session_seen', {}, 1, () => 1)).toBe(false)
+  })
+
   it('marks a finished session unread when this window is not showing it', async () => {
     const client = new QueryClient()
     useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })

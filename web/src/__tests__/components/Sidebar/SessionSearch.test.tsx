@@ -24,8 +24,12 @@ mock.module('@/queries/useSessionsQuery', () => ({
 }))
 
 import { SessionSearch } from '@/components/Sidebar/SessionSearch'
+import { useUnreadStore } from '@/stores/useUnreadStore'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useUnreadStore.setState({ ids: [], failed: [] })
+})
 
 function renderSearch(onClose = () => {}) {
   render(
@@ -61,6 +65,15 @@ describe('SessionSearch — no matches', () => {
 })
 
 describe('SessionSearch — before typing', () => {
+  it('tells a failed session from a finished one, as the sidebar does', () => {
+    useUnreadStore.setState({ ids: ['a', 'c'], failed: ['c'] })
+    render(<SessionSearch cancel focusKey={0} workspaceName={(path) => path} onSessionSelect={() => {}} onClose={() => {}} />)
+
+    const recent = screen.getByRole('list', { name: 'Recently opened' })
+    expect(within(recent).getByRole('img', { name: 'Unread session' })).toBeTruthy()
+    expect(within(recent).getByRole('img', { name: 'Session failed' })).toBeTruthy()
+  })
+
   it('lists recently opened sessions on the phone (with Cancel), not an empty pane', () => {
     const onSelect = mock(() => {})
     render(<SessionSearch cancel focusKey={0} workspaceName={(path) => path} onSessionSelect={onSelect} onClose={() => {}} />)

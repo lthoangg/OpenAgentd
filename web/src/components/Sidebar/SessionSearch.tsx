@@ -52,6 +52,7 @@ export function SessionSearch({
   const [query] = useDebouncedValue(text.trim(), { wait: 200 })
   const { data, isFetching } = useSessionSearchQuery(query)
   const unreadIds = useUnreadStore((state) => state.ids)
+  const failedIds = useUnreadStore((state) => state.failed)
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
 
@@ -77,7 +78,7 @@ export function SessionSearch({
     <li key={session.id}>
       <CompactSessionRow
         session={session}
-        status={sessionStatus(session, unreadIds.includes(session.id))}
+        status={sessionStatus(session, unreadIds.includes(session.id), failedIds.includes(session.id))}
         isCurrent={session.id === currentSessionId}
         workspaceName={workspaceName(session.workspace ?? '')}
         onSelect={(event) => onSessionSelect(session, session.workspace ?? '', event)}
@@ -101,7 +102,7 @@ export function SessionSearch({
     <li key={session.id}>
       <CompactSessionRow
         session={session}
-        status={sessionStatus(session, unreadIds.includes(session.id))}
+        status={sessionStatus(session, unreadIds.includes(session.id), failedIds.includes(session.id))}
         isCurrent={session.id === currentSessionId}
         workspaceName={workspaceName(session.workspace ?? '')}
         title={<span data-search-title=""><MatchMarks text={session.title || 'Untitled'} words={[needle]} /></span>}

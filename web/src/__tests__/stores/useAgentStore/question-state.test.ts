@@ -10,6 +10,7 @@ import {
   openQuestion,
   questionCardOf,
   questionMachine,
+  steeringReplacesQuestion,
   type QuestionCard,
 } from "@/stores/useAgentStore/question-state"
 import type { CacheInvalidation, ResolvedQuestion } from "@/stores/useAgentStore/types"
@@ -32,6 +33,13 @@ function draftWith(card: QuestionCard) {
 }
 
 describe("question card machine", () => {
+  it("says a message would replace only this chat's open question, not a plan", () => {
+    expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a")), sessionId: "s" })).toBe(true)
+    expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a", "plan_review")), sessionId: "s" })).toBe(false)
+    expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a")), sessionId: "other" })).toBe(false)
+    expect(steeringReplacesQuestion({ questionCard: NO_QUESTION, sessionId: "s" })).toBe(false)
+  })
+
   it("lists exactly these moves", () => {
     expect(questionMachine.moves()).toEqual([
       ["none", "ask"],

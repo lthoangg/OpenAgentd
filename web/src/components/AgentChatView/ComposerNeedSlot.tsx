@@ -13,7 +13,12 @@ import type { ComposerNeed } from '../composer/useComposerNeed'
 export function useNeedReply(need: ComposerNeed | null) {
   const [repliedTo, setRepliedTo] = useState<string | null>(null)
   const shown = need !== null && repliedTo !== need.id ? need : null
-  return { shown, reply: () => setRepliedTo(need?.id ?? null) }
+  return {
+    shown,
+    reply: () => setRepliedTo(need?.id ?? null),
+    /** The need takes the composer's place again (a cancelled steer). */
+    showAgain: () => setRepliedTo(null),
+  }
 }
 
 export function ComposerNeedSlot({ need, onReply, onRetry, onSwitchModel }: {

@@ -55,6 +55,15 @@ export function openQuestion(state: Pick<AgentStore, 'questionCard'>): PendingQu
   return state.questionCard.kind === 'open' ? state.questionCard.question : null
 }
 
+/**
+ * A question the agent asked (not a plan review) waits in this session, so a
+ * message sent now would replace it: the composer asks once first.
+ */
+export function steeringReplacesQuestion(state: Pick<AgentStore, 'questionCard' | 'sessionId'>): boolean {
+  const question = openQuestion(state)
+  return question !== null && question.kind !== 'plan_review' && state.sessionId !== null && question.sessionId === state.sessionId
+}
+
 /** The open plan review, or ``null`` (also ``null`` while another kind of question is open). */
 export function openPlanReview(state: Pick<AgentStore, 'questionCard'>): PendingQuestion | null {
   const question = openQuestion(state)

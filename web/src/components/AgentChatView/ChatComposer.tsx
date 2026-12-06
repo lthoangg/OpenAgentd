@@ -9,6 +9,7 @@
 import { useCallback, useEffect, type RefObject } from 'react'
 import type { AgentCapabilities, ContentBlock } from '@/api/types'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { steeringReplacesQuestion } from '@/stores/useAgentStore/question-state'
 import { stopPhase } from '@/stores/useAgentStore/run-state'
 import type { AgentStoreState } from '@/stores/useAgentStore/types'
 import { useBtwStore } from '@/stores/useBtwStore'
@@ -22,6 +23,7 @@ import { PhoneStatusLine, RunBar } from '../composer/RunBar'
 import { RunChip } from '../composer/RunChip'
 import type { RunSettings } from '../composer/useRunSettings'
 import type { InputComposerHandle } from '../InputComposer'
+import { useSteerConfirm } from '../InputComposer/steer-confirm'
 import { useComposerNeed } from '../composer/useComposerNeed'
 import { ComposerNeedSlot, useNeedReply } from './ComposerNeedSlot'
 import { HandledByStrip } from './HandledByStrip'
@@ -31,6 +33,15 @@ import { btwSubmit, newestUserBlockId, parseBuiltInSlashCommand } from './helper
 import type { DraftHandoff } from './useDraftHandoff'
 
 const EMPTY_BLOCKS: ContentBlock[] = []
+
+/** A submit on its way to the chat, held while the steer question is open. */
+interface DeliveredMessage {
+  workspace: string
+  content: string
+  files?: File[]
+  mentions?: string[]
+  delivery?: Parameters<ComposerProps['onSubmit']>[3]
+}
 
 interface ChatComposerProps {
   composerRef: RefObject<InputComposerHandle | null>
@@ -145,11 +156,27 @@ export function ChatComposer({
 
   // A question, a plan to approve or a stopped run takes the box's place;
   // Reply in chat gives it back (ComposerNeedSlot).
-  const { shown: need, reply } = useNeedReply(useComposerNeed())
+  const { shown: need, reply, showAgain } = useNeedReply(useComposerNeed())
   const replyInChat = useCallback(() => {
     reply()
     setTimeout(() => composerRef.current?.focus(), 0)
   }, [reply, composerRef])
+
+  // A message sent while the agent's question waits replaces the question,
+  // so it asks once first; Cancel puts the draft back and the question in
+  // the composer's place again.
+  const steer = useSteerConfirm<DeliveredMessage>({
+    waits: () => steeringReplacesQuestion(useAgentStore.getState()),
+    deliver: async ({ workspace: ws, content, files, mentions, delivery }) => {
+      const expanded = await expandUserCommand(content)
+      await deliverFromComposer(ws, composerRef.current, { content: expanded, files, mentions }, delivery)
+    },
+    giveBack: ({ content, files }) => {
+      composerRef.current?.setValue(content)
+      if (files?.length) composerRef.current?.setFiles(files)
+      showAgain()
+    },
+  })
 
   // ↑/↓ recall in the composer shows the recalled prompt in the transcript;
   // walking back out to an empty draft returns to the live end, as ⌥⌘↓ past
@@ -224,6 +251,8 @@ export function ChatComposer({
     />
   )
   return (
+    <>
+    {steer.dialog}
     <Composer
       ref={composerRef}
       placement={placement}
@@ -240,8 +269,7 @@ export function ChatComposer({
             return
           }
         }
-        const expanded = await expandUserCommand(content)
-        await deliverFromComposer(workspace, composerRef.current, { content: expanded, files, mentions }, delivery)
+        await steer.submit({ workspace, content, files, mentions, delivery })
       }}
       onStop={() => {
         void stopTurn(composerRef.current)
@@ -322,5 +350,6 @@ export function ChatComposer({
         </>
       )}
     />
+    </>
   )
 }

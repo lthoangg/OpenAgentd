@@ -158,6 +158,7 @@ export const queryKeys = {
     titleGeneration: () => ['settings', 'titleGeneration'] as const,
     goals: () => ['settings', 'goals'] as const,
     telemetry: () => ['settings', 'telemetry'] as const,
+    webSearch: () => ['settings', 'web-search'] as const,
     providers: () => ['settings', 'providers'] as const,
     providerModels: (providerId: string) => ['settings', 'providers', providerId, 'models'] as const,
     /**

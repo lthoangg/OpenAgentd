@@ -16,6 +16,7 @@ import {
   MonitorSmartphone,
   Plug,
   Puzzle,
+  Search,
   Shield,
   SlidersHorizontal,
   Sparkles,
@@ -92,6 +93,7 @@ const SECTION_DEFS = {
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'agent' },
   plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', icon: Puzzle, group: 'agent', capability: 'api.plugins' },
   memory: { label: 'Memory', description: 'Shared Markdown knowledge base', icon: Brain, group: 'agent' },
+  web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl or your model', keywords: ['exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search'], icon: Search, group: 'agent' },
   // Work
   sessions: { label: 'Sessions', description: 'Names, summaries, goals and history', keywords: ['session titles', 'context', 'goals', 'retention'], icon: MessagesSquare, group: 'work' },
   workspaces: { label: 'Workspaces', description: 'Messages and groups across workspaces', icon: Waypoints, group: 'work' },

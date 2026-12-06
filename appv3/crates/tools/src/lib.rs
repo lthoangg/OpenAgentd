@@ -20,6 +20,7 @@ mod shell_env;
 pub mod shell_snapshot;
 pub mod todo;
 pub mod web;
+pub mod web_search;
 pub mod worktree_folder;
 
 use appv3_providers::ContentBlock;

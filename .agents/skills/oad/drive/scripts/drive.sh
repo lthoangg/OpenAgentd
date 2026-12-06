@@ -116,6 +116,7 @@ cmd_up() {
       OPENAGENTD_WORKSPACE_DIR="$DRIVE_DIR/workspace" AGENT_MEMORY_DIR="$DRIVE_DIR/memory" \
       OPENAGENTD_COMMAND_CHECK_IN_SECONDS=15 \
       ${DRIVE_SERVER_ENV:-} \
+      EXA_BASE_URL="http://127.0.0.1:${EXA_STUB_PORT:-8793}" \
       LOCALAI_BASE_URL="http://127.0.0.1:$MODEL_PORT/v1" \
       ANTHROPIC_BASE_URL="http://127.0.0.1:$MODEL_PORT" ANTHROPIC_API_KEY="drive-stub-not-a-key" \
       "$AGENTD" server serve --port "$API_PORT"

@@ -208,6 +208,15 @@ MCP.
 - **Resilient web search Exa fallback** `[v2.21.0]` — `web_search` uses `web_search_exa`
   with Server-Sent Events (SSE) stream parsing and normalized result structures
   when DDGS search backends are unreachable or return no results.
+- **Choose the web search source** `[v3.68.0]` — Settings → Web search picks
+  where `web_search` gets results: the free search (default, unchanged), Exa or
+  Firecrawl with your own API key (stored in `credentials.yaml`;
+  `EXA_API_KEY` / `FIRECRAWL_API_KEY` override it), or your model provider's
+  built-in search (OpenAI, Anthropic, Gemini) through a model already set up in
+  Models, which returns a short answer and its sources. **Test** runs one real
+  query. When a paid source fails (rejected key, quota used up, outage) the
+  search falls back to the free one and tells the model why, unless fallback
+  is turned off.
 - **Search usage guidance** `[v2.21.0]` — `web_search` instructions guide agents to
   write focused queries, fetch known URLs directly, evaluate primary sources,
   and report uncertainty when search results cannot be verified.

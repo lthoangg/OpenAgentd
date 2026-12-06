@@ -60,6 +60,11 @@ export {
 } from './useDeniedPathsSettingsQuery'
 export { useBrowserSitesQuery, useChangeBrowserSitesMutation } from './useBrowserSitesQuery'
 export {
+  useWebSearchSettingsQuery,
+  useUpdateWebSearchSettingsMutation,
+  useSaveWebSearchKeyMutation,
+} from './useWebSearchSettingsQuery'
+export {
   useSecretsQuery,
   useSaveSecretMutation,
   useDeleteSecretMutation,

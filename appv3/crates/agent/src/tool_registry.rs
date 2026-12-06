@@ -74,7 +74,7 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "glob", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::glob::GlobTool)) },
     ToolEntry { name: "patch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::patch::PatchTool)) },
     ToolEntry { name: "shell", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
-    ToolEntry { name: "web_search", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebSearchTool)) },
+    ToolEntry { name: "web_search", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
     ToolEntry { name: "web_fetch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
     ToolEntry { name: "mcp", plan_mode: true, offer: Offer::Mcp },
     ToolEntry {

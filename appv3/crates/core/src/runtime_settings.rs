@@ -183,6 +183,75 @@ pub struct RuntimeSettings {
     /// unset (`GET|PUT /api/server/name`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub computer_name: Option<String>,
+    /// Where `web_search` gets results (v3 only). Written only when it
+    /// differs from the default, so existing files stay unchanged.
+    #[serde(skip_serializing_if = "WebSearchSettings::is_default")]
+    pub web_search: WebSearchSettings,
+}
+
+/// Where the `web_search` tool gets its results (Settings → Web search).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebSearchSource {
+    /// DuckDuckGo, then Exa's free endpoint: no key.
+    Free,
+    /// Exa's search API with the user's key.
+    Exa,
+    /// Firecrawl's search API with the user's key.
+    Firecrawl,
+    /// A model provider's built-in search (`WebSearchSettings::model`).
+    Model,
+}
+
+impl WebSearchSource {
+    pub const ALL: [WebSearchSource; 4] = [Self::Free, Self::Exa, Self::Firecrawl, Self::Model];
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Free => "free",
+            Self::Exa => "exa",
+            Self::Firecrawl => "firecrawl",
+            Self::Model => "model",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.as_str() == s.trim())
+    }
+}
+
+/// `web_search` in `settings.yaml`. `source` stays a string so a hand-edited
+/// or newer value never fails the whole file: an unknown one means free.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct WebSearchSettings {
+    pub source: String,
+    /// `<provider>:<model>` that searches when `source` is `model`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Use the free search when the chosen source fails.
+    pub fallback: bool,
+}
+
+impl Default for WebSearchSettings {
+    fn default() -> Self {
+        Self { source: "free".into(), model: None, fallback: true }
+    }
+}
+
+impl WebSearchSettings {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+    /// The effective source; unknown values fall back to free.
+    pub fn source(&self) -> WebSearchSource {
+        WebSearchSource::parse(&self.source).unwrap_or_else(|| {
+            tracing::warn!("web_search_source_unknown value={} using=free", self.source);
+            WebSearchSource::Free
+        })
+    }
+}
+
+/// Web search settings (defaults when the file is unreadable).
+pub fn web_search_settings() -> WebSearchSettings {
+    load_runtime_settings().map(|c| c.web_search).unwrap_or_default()
 }
 
 pub fn load_runtime_settings_from(path: &Path) -> Result<RuntimeSettings> {

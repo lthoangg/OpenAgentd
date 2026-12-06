@@ -9,12 +9,12 @@ describe('settings sections', () => {
 
     expect(byGroup).toEqual([
       ['Basics', ['General', 'Models', 'Desktop']],
-      ['Agent', ['Agents', 'Skills', 'Connectors', 'Plugins', 'Memory']],
+      ['Agent', ['Agents', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search']],
       ['Work', ['Sessions', 'Workspaces', 'Blocked files', 'Browser', 'Secrets']],
       ['Devices', ['Devices']],
       [null, ['About']],
     ])
-    expect(SETTINGS_SECTIONS).toHaveLength(15)
+    expect(SETTINGS_SECTIONS).toHaveLength(16)
   })
 
   it('names every section id after its label', () => {

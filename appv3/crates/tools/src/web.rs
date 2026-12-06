@@ -7,8 +7,10 @@
 //! extraction is empty or lost the page's code blocks. Binary documents
 //! convert through `anydoc`, the crate v2's `firecrawl-anydoc` wraps.
 //!
-//! Difference (inherent): search scrapes DuckDuckGo's HTML endpoint instead of
-//! the `ddgs` library, then falls back to Exa MCP exactly like v2.
+//! Difference (inherent): the free search scrapes DuckDuckGo's HTML endpoint
+//! instead of the `ddgs` library, then falls back to Exa MCP exactly like v2.
+//! The `web_search` tool itself, with its keyed sources, is in
+//! [`crate::web_search`].
 //!
 //! v3 addition: known anti-bot interstitials become a typed "browser
 //! verification" error instead of junk content.
@@ -922,32 +924,20 @@ async fn exa_search(query: &str, max: usize) -> Result<Value, String> {
 
 /// JSON text handed to the model: compact with non-ASCII verbatim, since
 /// `\uXXXX` escapes cost several tokens per character.
-fn model_json(v: &Value) -> String {
+pub(crate) fn model_json(v: &Value) -> String {
     v.to_string()
 }
 
-pub struct WebSearchTool;
-
-#[async_trait]
-impl Tool for WebSearchTool {
-    fn name(&self) -> &str {
-        "web_search"
+/// The free search (no key): DuckDuckGo, then Exa's free MCP endpoint. The
+/// text the model sees, or `No result found` / an error line.
+pub(crate) async fn free_search(query: &str, max: usize, page: i64, safesearch: &str) -> String {
+    let results = ddg_search(query, max, page, safesearch).await;
+    if !results.is_empty() {
+        return model_json(&Value::Array(results));
     }
-    async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
-        let mut a = Args::new("web_search", &args);
-        let query = a.req_str(&["query", "q", "search_query"]);
-        let max = a.opt_int(&["max_results"], Some(1), Some(20)).unwrap_or(5) as usize;
-        let page = a.opt_int(&["page"], Some(1), None).unwrap_or(1);
-        let safesearch = a.literal(&["safesearch"], &["on", "moderate", "off"], "moderate");
-        a.finish()?;
-        let results = ddg_search(&query, max, page, &safesearch).await;
-        if !results.is_empty() {
-            return Ok(ToolOutput::Text(model_json(&Value::Array(results))));
-        }
-        Ok(ToolOutput::Text(match exa_search(&query, max).await {
-            Ok(v) => model_json(&v),
-            Err(s) => s,
-        }))
+    match exa_search(query, max).await {
+        Ok(v) => model_json(&v),
+        Err(s) => s,
     }
 }
 

@@ -26,6 +26,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   connectors: [`${P}/settings.connectors.tsx`],
   plugins: [`${P}/settings.plugins.tsx`],
   memory: [`${P}/settings.memory.tsx`],
+  web_search: [`${P}/settings.web_search.tsx`],
   sessions: [`${P}/sessions/titles.tsx`, `${P}/sessions/summaries.tsx`, `${P}/sessions/goals.tsx`, `${P}/sessions/history.tsx`],
   workspaces: [`${P}/settings.workspaces.tsx`],
   blocked_files: [`${P}/settings.blocked_files.tsx`],

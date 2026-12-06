@@ -20,6 +20,7 @@ pub mod server_name;
 pub mod server_update;
 pub mod settings;
 pub mod terminal;
+pub mod web_search;
 
 use crate::util::json_code;
 use crate::AppState;
@@ -37,6 +38,7 @@ pub fn router() -> Router<AppState> {
         .nest("/api/snippets", library::snippets_router())
         .nest("/api/scheduler", scheduler::router())
         .nest("/api/settings", settings::router())
+        .nest("/api/settings/web-search", web_search::router())
         .nest("/api/secrets", secrets::router())
         .nest("/api/mcp", mcp::router())
         .nest("/api/plugins", plugins::router())

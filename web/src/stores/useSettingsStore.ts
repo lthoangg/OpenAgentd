@@ -32,6 +32,7 @@ export const SETTINGS_SECTION_IDS = [
   'connectors-edit',
   'plugins',
   'memory',
+  'web_search',
   'sessions',
   'workspaces',
   'blocked_files',

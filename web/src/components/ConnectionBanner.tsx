@@ -1,23 +1,23 @@
 /**
- * ConnectionBanner — one slim row under the header while the backend does
- * not answer (phone off Wi-Fi, sidecar restarting). The health dot alone is
- * easy to miss: on phones it lives in the drawer. It shows only once the
- * health query has failed its retries (~3 s, `useHealthQuery`), so a short
- * stream drop never flashes it, and it goes the moment health succeeds; no
- * "reconnected" message, the banner leaving is the confirmation. The global
- * event stream rechecks health on every reconnect attempt.
+ * ConnectionBanner: the one strip at the top of the chat panel for what is
+ * wrong (gallery page 2, "Only when something is wrong"). It shows only
+ * while something is off, says what and what to do, and leaves when it is
+ * fixed; no "reconnected" message, the strip leaving is the confirmation.
+ * Two problems make one strip, the worse first (``stripOf``). Amber while it
+ * fixes itself, red when it won't, quiet for an update.
  *
- * A phone keeps one action, Change server (Phone system → Notices). Desktop
- * also offers the way back in place (desktop mockup 12.2): Retry checks at
- * once, and the desktop app starts its built-in server when that is the one
- * down and not running, or offers it when a remote server is down.
- *
- * While this client updates the server (`useServerUpdateStore`) the server
- * is away on purpose, so the row says that instead, with no actions.
+ * The connection is worked out here: it shows once the health query has
+ * failed its retries (~3 s, ``useHealthQuery``), so a short stream drop
+ * never flashes it. Losing this computer's server is amber (it retries);
+ * a remote computer that does not answer is offline, red. Desktop offers
+ * Reconnect and, in the desktop app, its built-in server; a phone keeps one
+ * action, Switch computer. While this client updates the server the strip
+ * says that instead, with no actions. Other problems (a key that stopped
+ * working, an update ready) are published to ``useProblemStripStore``.
  */
 import { lazy, Suspense, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { ProblemStrip } from '@/components/ProblemStrip'
 import { apiBaseUrl } from '@/api/base-url'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { formatBackendConnectionLabel, type AppBackendStatus } from '@/lib/app-backend'
@@ -25,6 +25,7 @@ import { connectBundledBackend, reloadForBackendSwitch } from '@/lib/backend-swi
 import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
 import { openServersScreen } from '@/stores/useServersScreenStore'
 import { useServerUpdateStore } from '@/stores/useServerUpdateStore'
+import { stripOf, useProblemStripStore, type Problem, type ProblemAction } from '@/stores/useProblemStripStore'
 
 // Loaded on first open: the dialog pulls in the backend-switching machinery
 // (query client, auth), which the chat view does not otherwise import. It is
@@ -33,7 +34,7 @@ const AppBackendDialog = lazy(() =>
   import('@/components/AppBackendDialog').then((m) => ({ default: m.AppBackendDialog })),
 )
 
-/** What the banner offers to do with this computer's own OpenAgentd, if anything. */
+/** What the strip offers to do with this computer's own OpenAgentd, if anything. */
 function builtinAction(status: AppBackendStatus | null): string | null {
   if (!status?.supports_bundled) return null
   if (status.external) return 'Use this computer'
@@ -47,11 +48,13 @@ export function ConnectionBanner({ retry = true }: {
   const health = useHealthQuery()
   const backendStatus = useBackendStatusQuery()
   const isPhone = useIsPhone()
-  // The dialog outlives the banner, so reconnecting mid-edit does not close it.
+  // The dialog outlives the strip, so reconnecting mid-edit does not close it.
   const [dialogOpen, setDialogOpen] = useState(false)
   const [starting, setStarting] = useState(false)
-  const label = formatBackendConnectionLabel(backendStatus.data ?? null, apiBaseUrl())
-  const builtin = isPhone ? null : builtinAction(backendStatus.data ?? null)
+  const published = useProblemStripStore((s) => s.problems)
+  const status = backendStatus.data ?? null
+  const label = formatBackendConnectionLabel(status, apiBaseUrl())
+  const builtin = isPhone ? null : builtinAction(status)
   const updatingTo = useServerUpdateStore((s) => (s.updatePhase.kind === 'updating' ? s.updatePhase.target : null))
 
   const switchToBuiltin = async () => {
@@ -62,42 +65,23 @@ export function ConnectionBanner({ retry = true }: {
     else if (!result.ok && !result.cancelled) setDialogOpen(true)
   }
 
+  let connection: Problem | null = null
+  if (health.isError && updatingTo) {
+    connection = { severity: 'info', busy: true, text: `Updating to v${updatingTo} · it reconnects on its own` }
+  } else if (health.isError) {
+    const actions: ProblemAction[] = []
+    if (!isPhone && retry) actions.push({ label: 'Reconnect', quiet: true, run: () => { void health.refetch() } })
+    if (builtin) actions.push({ label: builtin, disabled: starting, run: () => { void switchToBuiltin() } })
+    actions.push({ label: 'Switch computer', run: () => (isPhone ? openServersScreen() : setDialogOpen(true)) })
+    connection = status?.external
+      ? { severity: 'error', text: `${label} is offline. Its chats can't run until it's back.`, actions }
+      : { severity: 'warn', busy: true, text: `${label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Lost the connection to ${label}`}. Trying again…`, actions }
+  }
+  const strip = stripOf([...(connection ? [connection] : []), ...Object.values(published)])
+
   return (
     <>
-      {health.isError && updatingTo && (
-        <div
-          role="status"
-          data-connection-banner="updating"
-          className="flex min-h-8 shrink-0 items-center gap-2 border-b border-(--color-border) bg-(--bg-key) py-1 pr-2 pl-3 text-xs text-(--color-text-muted)"
-        >
-          <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-(--color-text-muted)" aria-hidden="true" />
-          <p className="min-w-0 flex-1 truncate">Updating to v{updatingTo} · it reconnects on its own</p>
-        </div>
-      )}
-      {health.isError && !updatingTo && (
-        <div
-          role="alert"
-          className="flex min-h-8 shrink-0 items-center gap-2 border-b border-(--color-warning)/30 bg-(--color-warning-subtle) py-1 pr-2 pl-3 text-xs text-(--accent-orange-text)"
-        >
-          <span className="size-1.5 shrink-0 rounded-full bg-(--color-error)" aria-hidden="true" />
-          <p className="min-w-0 flex-1 truncate">
-            {label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Can't reach ${label}`} · Retrying…
-          </p>
-          {!isPhone && retry && (
-            <Button type="button" size="xs" variant="ghost" onClick={() => { void health.refetch() }}>
-              Retry
-            </Button>
-          )}
-          {builtin && (
-            <Button type="button" size="xs" disabled={starting} onClick={() => { void switchToBuiltin() }}>
-              {builtin}
-            </Button>
-          )}
-          <Button type="button" size="xs" onClick={() => (isPhone ? openServersScreen() : setDialogOpen(true))}>
-            Change computer
-          </Button>
-        </div>
-      )}
+      {strip && <ProblemStrip strip={strip} />}
       {dialogOpen && (
         <Suspense fallback={null}>
           <AppBackendDialog open onOpenChange={setDialogOpen} />

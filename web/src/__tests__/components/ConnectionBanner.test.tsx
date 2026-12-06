@@ -22,13 +22,17 @@ mock.module('@/components/AppBackendDialog', () => ({
 
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { useServerUpdateStore } from '@/stores/useServerUpdateStore'
+import { useProblemStripStore } from '@/stores/useProblemStripStore'
 
 beforeEach(() => {
   health = { isSuccess: true, isError: false, isPending: false }
   external = false
   useServerUpdateStore.setState({ updatePhase: { kind: 'idle' } })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useProblemStripStore.setState({ problems: {} })
+})
 
 describe('ConnectionBanner', () => {
   it('says the server is updating, with no alarm or actions, while this app updates it', () => {
@@ -56,7 +60,7 @@ describe('ConnectionBanner', () => {
   it('says OpenAgentd stopped on this computer once the health check has failed', () => {
     health = { isSuccess: false, isError: true, isPending: false }
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').textContent).toContain("OpenAgentd stopped on this computer · Retrying…")
+    expect(screen.getByRole('alert').textContent).toContain("OpenAgentd stopped on this computer. Trying again…")
   })
 
   // A phone is 390pt wide: the banner stays one line and never pushes the
@@ -68,24 +72,24 @@ describe('ConnectionBanner', () => {
     expect(message?.className.split(' ')).toContain('truncate')
   })
 
-  it('names the remote server by its host', () => {
+  it('says a remote computer that does not answer is offline', () => {
     health = { isSuccess: false, isError: true, isPending: false }
     external = true
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').textContent).toContain("Can't reach 192.168.1.20 · Retrying…")
+    expect(screen.getByRole('alert').textContent).toContain("192.168.1.20 is offline. Its chats can't run until it's back.")
   })
 
-  it('opens the backend connection dialog from Change computer', async () => {
+  it('opens the backend connection dialog from Switch computer', async () => {
     health = { isSuccess: false, isError: true, isPending: false }
     render(<ConnectionBanner />)
-    fireEvent.click(screen.getByRole('button', { name: 'Change computer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch computer' }))
     expect(await screen.findByRole('dialog', { name: 'Backend connection' })).toBeTruthy()
   })
 
   it('goes away when the backend answers again, keeping an open dialog', async () => {
     health = { isSuccess: false, isError: true, isPending: false }
     const { rerender } = render(<ConnectionBanner />)
-    fireEvent.click(screen.getByRole('button', { name: 'Change computer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch computer' }))
     await screen.findByRole('dialog', { name: 'Backend connection' })
 
     health = { isSuccess: true, isError: false, isPending: false }
@@ -93,5 +97,29 @@ describe('ConnectionBanner', () => {
 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Backend connection' })).toBeTruthy()
+  })
+
+  it('shows two problems as one strip, the worse first', () => {
+    health = { isSuccess: false, isError: true, isPending: false }
+    external = true
+    useProblemStripStore.getState().publish('update', { severity: 'info', text: 'OpenAgentd 4.0 is ready', actions: [{ label: 'Restart to update', run: () => {} }] })
+    render(<ConnectionBanner />)
+    const strips = document.querySelectorAll('[data-problem-strip]')
+    expect(strips).toHaveLength(1)
+    expect(strips[0].getAttribute('data-problem-strip')).toBe('error')
+    expect(strips[0].textContent).toContain("192.168.1.20 is offline. Its chats can't run until it's back. · OpenAgentd 4.0 is ready")
+    expect(screen.queryByRole('button', { name: 'Restart to update' })).toBeNull()
+  })
+
+  it('shows a published problem alone while the connection is fine', () => {
+    useProblemStripStore.getState().publish('update', { severity: 'info', text: 'OpenAgentd 4.0 is ready', actions: [{ label: 'Restart to update', run: () => {} }] })
+    render(<ConnectionBanner />)
+    expect(screen.getByRole('status').textContent).toContain('OpenAgentd 4.0 is ready')
+    expect(screen.getByRole('button', { name: 'Restart to update' })).toBeTruthy()
+  })
+
+  it('shows no strip when all is well', () => {
+    render(<ConnectionBanner />)
+    expect(document.querySelector('[data-problem-strip]')).toBeNull()
   })
 })

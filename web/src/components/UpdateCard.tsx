@@ -1,5 +1,7 @@
 /**
- * The update notice: one line in the notices column, one decision.
+ * The update notice: one decision. A desktop update ready to restart into
+ * shows in the chat's one strip (``useProblemStripStore``); downloading,
+ * installing and Android's offer stay one line in the notices column.
  *
  * The desktop downloads a new version on its own and shows nothing until it
  * is ready; the line then asks once, to restart. Android asks before the
@@ -30,6 +32,7 @@ import { noticePresence } from '@/lib/motion'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
+import { useProblemStripStore } from '@/stores/useProblemStripStore'
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 const RESTART_TIMEOUT_MS = 60_000
@@ -298,9 +301,33 @@ export function UpdateCard() {
 
   const line = tauriReady ? updateLine(update, mobile) : null
 
+  // A desktop update ready to restart into goes to the chat's one strip
+  // (ConnectionBanner); the busy lines and Android's offer stay here.
+  const ready = line === 'ready' && !mobile
+  const version = status.version
+  const publish = useProblemStripStore((s) => s.publish)
+  useEffect(() => {
+    if (!ready) {
+      publish('update', null)
+      return undefined
+    }
+    publish('update', waiting
+      ? { severity: 'info', text: 'Restarts to update when agents finish', actions: [
+          { label: 'Cancel', quiet: true, run: () => { moveIf({ type: 'cancelWait' }) } },
+          { label: 'Restart now', run: () => { void installUpdate() } },
+        ] }
+      : { severity: 'info', text: `OpenAgentd ${version} is ready`, actions: [
+          { label: 'Later', quiet: true, run: handleLater },
+          working
+            ? { label: 'Restart when agents finish', run: () => { moveIf({ type: 'wait' }) } }
+            : { label: 'Restart to update', run: () => { void installUpdate() } },
+        ] })
+    return () => publish('update', null)
+  }, [ready, waiting, working, version, publish, moveIf, installUpdate, handleLater])
+
   return (
     <AnimatePresence>
-      {line && (
+      {line && !ready && (
         <motion.aside
           key="update-notice"
           className="pointer-events-none flex w-full justify-end"
@@ -315,7 +342,7 @@ export function UpdateCard() {
               <Button type="button" variant="primary" size="xs" onClick={() => void downloadUpdate()}>Download</Button>
             </NoticeLine>
           )}
-          {line === 'ready' && (waiting ? (
+          {line === 'ready' && mobile && (waiting ? (
             <NoticeLine text="Restarts to update when agents finish">
               <Button type="button" variant="ghost" size="xs" onClick={() => moveIf({ type: 'cancelWait' })}>Cancel</Button>
               <Button type="button" variant="default" size="xs" onClick={() => void installUpdate()}>Restart now</Button>

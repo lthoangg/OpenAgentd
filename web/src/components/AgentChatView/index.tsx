@@ -67,6 +67,7 @@ import { ChatBody } from './ChatBody'
 import { FileDropOverlay } from './FileDropOverlay'
 import { AgentChatPanels } from './AgentChatPanels'
 import { ProviderSetupNotice } from './ProviderSetupNotice'
+import { useKeyProblem } from './useKeyProblem'
 import { MissingFolderBanner, useFolderMissing } from './MissingFolderBanner'
 import { takeQuietOpen } from '@/lib/quiet-open'
 import { retryLatestPrompt } from './retryPrompt'
@@ -430,6 +431,11 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   useStrandedFocusGuard(!isMobile, returnFocusToComposer)
   useStartInComposer(!isMobile && !isSessionLoading, sessionIdState, returnFocusToComposer, takeQuietOpen)
 
+  const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
+  const openModels = useCallback(() => openSettings('models'), [openSettings])
+  const chooseModel = useCallback(() => { if (!useUIStore.getState().runPickerOpen) handleToggleRunPicker() }, [handleToggleRunPicker])
+  useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
+
   const handleRetry = useCallback(() => {
     if (effectiveWorkspace) void retryLatestPrompt(effectiveWorkspace)
   }, [effectiveWorkspace])
@@ -601,12 +607,12 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         {stage && chatHeader}
         <ConnectionBanner retry={!(!effectiveWorkspace && !isSessionLoading && serverDown)} />
         {findOpen && !isMobile && <TranscriptFind onClose={closeFind} />}
-        {/* The draft screen carries its own setup card instead. */}
-        {!isDraft && (
+        {/* The draft screen carries its own setup card instead; a chat whose
+            provider went away says so in the strip (useKeyProblem). */}
+        {!isDraft && !missingProvider && (
           <ProviderSetupNotice
             setupMessage={setupRequired?.message ?? null}
             hasConfiguredProvider={!needsModelSetup}
-            missingProvider={modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null}
             onOpenProviders={() => openSettings('models')}
             onChooseModel={() => { if (!useUIStore.getState().runPickerOpen) handleToggleRunPicker() }}
             onDismiss={dismissSetupRequired}

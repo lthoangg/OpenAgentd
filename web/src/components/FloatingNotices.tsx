@@ -1,7 +1,9 @@
 /**
  * FloatingNotices — the one top-right column for the app's non-blocking
- * notices: toasts, the TypeScript tools prompt and the update notice (one
- * line each). Sharing a column makes them stack instead of landing on the
+ * notices: toasts, the TypeScript tools prompt and the update's progress
+ * lines (one line each). What is wrong (connection, an offline computer, a
+ * key, an update ready to restart into) goes to the chat's one strip
+ * instead (``ConnectionBanner``). Sharing a column makes them stack instead of landing on the
  * same spot. It hangs under
  * the app header (``.mobile-safe-floating``, safe areas included) on every
  * screen, full width on phones, so the composer and its run deck own the

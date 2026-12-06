@@ -143,7 +143,6 @@ const RULES: Rule[] = [
       'components/AgentChatView/FileDropOverlay.tsx': 1,
       'components/AgentView/WaitingForLine.tsx': 1,
       'components/servers/ServerRow.tsx': 1,
-      'components/ConnectionBanner.tsx': 1,
       'components/WorkSummary.tsx': 1,
       'components/WorkspacePanel/GoalTabView.tsx': 1,
       // The download icon while a file downloads.

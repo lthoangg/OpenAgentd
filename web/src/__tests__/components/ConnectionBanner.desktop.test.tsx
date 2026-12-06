@@ -1,7 +1,7 @@
 /**
  * On desktop the connection banner also offers a way back (desktop mockup
  * 12.2): Retry checks now, and the desktop app can start (or switch to) its
- * built-in server. A phone keeps its one action, Change computer.
+ * built-in server. A phone keeps its one action, Switch computer.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -32,9 +32,9 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('ConnectionBanner on desktop', () => {
-  it('checks again at once from Retry', () => {
+  it('checks again at once from Reconnect', () => {
     render(<ConnectionBanner />)
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
@@ -54,7 +54,7 @@ describe('ConnectionBanner on desktop', () => {
     status = { ...BUNDLED, sidecar_running: true }
     render(<ConnectionBanner />)
     expect(screen.queryByRole('button', { name: /Start it|Use this computer/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy()
   })
 
   it('offers nothing built-in outside the desktop app', () => {
@@ -66,14 +66,14 @@ describe('ConnectionBanner on desktop', () => {
   it('keeps a phone to one action', () => {
     isPhone = true
     render(<ConnectionBanner />)
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Change computer'])
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Switch computer'])
   })
 
   it('sends a phone to its Computers screen, not a dialog', () => {
     isPhone = true
     const before = useServersScreenStore.getState().request
     render(<ConnectionBanner />)
-    fireEvent.click(screen.getByRole('button', { name: 'Change computer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch computer' }))
     expect(useServersScreenStore.getState().request).toBe(before + 1)
     expect(useServersScreenStore.getState().prefill).toBeNull()
   })

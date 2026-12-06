@@ -118,7 +118,20 @@ mock.module('@/hooks/use-platform', () => ({
 // ---------------------------------------------------------------------------
 // Import component after mocks are set up
 // ---------------------------------------------------------------------------
-import { UpdateCard } from '@/components/UpdateCard'
+import { UpdateCard as UpdateCardOnly } from '@/components/UpdateCard'
+import { ProblemStrip } from '@/components/ProblemStrip'
+import { stripOf, useProblemStripStore } from '@/stores/useProblemStripStore'
+
+/** The card with the chat's strip, where a desktop update ready to restart into shows. */
+function UpdateCard() {
+  const strip = stripOf(Object.values(useProblemStripStore((s) => s.problems)))
+  return (
+    <>
+      <UpdateCardOnly />
+      {strip && <ProblemStrip strip={strip} />}
+    </>
+  )
+}
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'

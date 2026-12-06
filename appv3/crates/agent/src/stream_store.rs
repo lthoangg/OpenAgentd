@@ -545,7 +545,6 @@ impl StreamStore {
             (Some(crate::secret_request::SECRET_KIND), _) => {
                 events::secret_request_asked(&qid, session_id, &row.tool_call_id, &questions, &row.secret_request().unwrap_or_default())
             }
-            (Some(crate::browser_handoff::HANDOFF_KIND), _) => events::browser_handoff_asked(&qid, session_id, &row.tool_call_id, &questions, &row.handoff_page()),
             _ => events::question_asked(&qid, session_id, &row.tool_call_id, &questions),
         };
         let mut turns = self.turns.lock().unwrap();

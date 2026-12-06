@@ -145,8 +145,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   `browser` tool. What the tab does is unchanged; the button that hands a
   page to your own browser now reads **Open in your browser**. Searching
   Settings or the Command Palette for "preview" still finds them.
-- **Public sites in the Browser tab** `[v3.62.0]` (desktop app on a Mac):
-  the Browser tab's address bar takes any site (`example.com`, `https://…`),
+- **Public sites in the Browser tab** `[v3.62.0]` *(deprecated)* (desktop app
+  on a Mac): the Browser tab is local only again (servers on this computer
+  and workspace files); web browsing moves to a separate product. The server
+  refuses a public address, and the site rules, the site card and the
+  hand-over card are gone. What follows is how it worked before.
+  The Browser tab's address bar takes any site (`example.com`, `https://…`),
   not only servers on this computer. The real page loads in a browser view
   inside the tab, with a profile that belongs to OpenAgentd: nothing is
   shared with Safari or Chrome, you sign in on the page as in any browser,
@@ -179,8 +183,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - Phones, a plain browser, and the Windows and Linux apps say that public
     sites open in the desktop app on a Mac, and offer **Open in your browser**.
     Local dev servers and workspace files preview as before on every client.
-- **The Browser tab acts more like a browser** `[v3.64.0]` (desktop app on a
-  Mac, public sites):
+- **The Browser tab acts more like a browser** `[v3.64.0]` *(deprecated, with
+  public sites)* (desktop app on a Mac, public sites):
   - **Downloads** save straight to `~/Downloads` with the site's sign-in, as
     in Safari: a file the page offers as an attachment (an Apple Developer
     `.p8` key, say), a download link, or a file the page makes itself. A bar

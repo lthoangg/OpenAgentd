@@ -109,7 +109,9 @@ async fn web_search_settings_keys_test_and_tool() {
     std::env::set_var("OPENAGENTD_ENV", "production");
     std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "EXA_API_KEY", "FIRECRAWL_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"] {
+    for k in
+        ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "EXA_API_KEY", "FIRECRAWL_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]
+    {
         std::env::remove_var(k);
     }
     std::env::set_var("EXA_BASE_URL", fake_exa().await);

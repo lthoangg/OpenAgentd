@@ -10,19 +10,18 @@
 //! captured by the in-page inspector, and page commands are run by it, so
 //! both work only while the page is loaded.
 //!
-//! A URL on another machine is a site: the desktop app shows it in a browser
-//! view with a profile of its own, where the user may be signed in, so the
-//! agent uses it only once the user allowed the site (`browser_site`).
+//! The Browser tab is local only: a server on this computer or a workspace
+//! file. An address on another machine is refused ([`not_local`]); reading
+//! a public page is `web_fetch`'s job.
 //! What a call may say is checked in `browser_args`.
 
 use super::browser_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
-use super::browser_site::{self, site_of};
 use super::browser_view::{
-    bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, untrusted_note, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER,
+    bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER, UNTRUSTED_NOTE,
 };
 use super::invalid_args;
 use appv3_preview::agent::AgentError;
-use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry};
+use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry, TargetError};
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
@@ -104,21 +103,27 @@ fn fmt_time(ts: f64) -> String {
 /// Does `entry` serve `target`?
 fn matches(entry: &Entry, target: &Target, ws: &str) -> Result<bool, ToolError> {
     Ok(match (target, &entry.backend) {
-        (Target::Url(u), Backend::Upstream(t)) => {
-            // A site's address is no local server's.
-            parse_url_target(u).is_ok_and(|(want, _)| t.origin_aliases().contains(&want.origin()))
-        }
+        (Target::Url(u), Backend::Upstream(t)) => parse_url_target(u).is_ok_and(|(want, _)| t.origin_aliases().contains(&want.origin())),
         (Target::Path(_), Backend::Static(root)) => root == &appv3_tools::denied::resolve(Path::new(ws)),
-        (Target::Url(u), Backend::Site(site)) => site_of(u).is_some_and(|(wanted, _)| &wanted == site),
         _ => false,
     })
+}
+
+/// Why an address the browser does not open is refused: one on another
+/// machine gets where to go instead.
+fn not_local(e: TargetError) -> ToolError {
+    match e {
+        TargetError::NotLocal(host) => ToolError::exec(format!(
+            "The browser only opens pages on this computer: a local server (localhost, 127.0.0.1, ::1) or a workspace HTML file (path), not {host}. To read a public page, use web_fetch."
+        )),
+        other => ToolError::exec(other.to_string()),
+    }
 }
 
 pub(super) fn describe(entry: &Entry) -> String {
     match &entry.backend {
         Backend::Upstream(t) => t.origin(),
         Backend::Static(_) => "workspace files".to_string(),
-        Backend::Site(site) => entry.page_url().unwrap_or_else(|| site.origin.clone()),
     }
 }
 
@@ -130,28 +135,9 @@ fn something_loads_pages() -> bool {
 }
 
 async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'static str>, orientation: Option<&'static str>, connect_wait: Duration) -> ToolResult {
-    if let Target::Url(u) = &target {
-        if let Some((site, url)) = site_of(u) {
-            let backend = Backend::Site(site.clone());
-            let text = match browser_site::open(ctx, ws, site, url.clone(), device, orientation).await? {
-                ToolOutput::Text(t) => t,
-                other => return Ok(other),
-            };
-            // This site's page (not `matching`: a local server's address is not the site's).
-            let entry = agents_latest(&global().list(Some(ws)).into_iter().filter(|e| e.backend == backend).collect::<Vec<_>>());
-            // Only the desktop app shows a site: a browser window cannot.
-            if let Some(entry) = entry.filter(|e| appv3_core::auth::is_desktop_session() || e.agent.connected()) {
-                let site = browser_site::allowed_host(ctx, &entry).await.ok().flatten();
-                let path = url.split_once("://").map(|(_, rest)| bare_path(rest.find('/').map(|i| &rest[i..]).unwrap_or("/")));
-                let view = page_view(&entry, site.as_deref(), path, None, device.map(|d| device_size(d, orientation).0), connect_wait).await;
-                return Ok(ToolOutput::text(with_view(text, &entry, view, "")));
-            }
-            return Ok(ToolOutput::text(text));
-        }
-    }
     let (backend, path, shown, wanted) = match target {
         Target::Url(u) => {
-            let (t, path) = parse_url_target(&u).map_err(ToolError::exec)?;
+            let (t, path) = parse_url_target(&u).map_err(not_local)?;
             let shown = format!("{}{path}", t.origin());
             let wanted = json!({"kind": "url", "url": u});
             (Backend::Upstream(t), path, shown, wanted)
@@ -178,11 +164,11 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
         info.origin
     );
     let Some(entry) = global().get(&info.id).filter(|_| something_loads_pages()) else { return Ok(ToolOutput::text(text)) };
-    let view = page_view(&entry, None, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d, orientation).0), connect_wait).await;
-    Ok(ToolOutput::text(with_view(text, &entry, view, "The page has not loaded yet; take a snapshot to read it.")))
+    let view = page_view(&entry, Some(bare_path(&path)), Some(&path), device.map(|d| device_size(d, orientation).0), connect_wait).await;
+    Ok(ToolOutput::text(with_view(text, view, "The page has not loaded yet; take a snapshot to read it.")))
 }
 
-async fn logs(ctx: &ToolContext, ws: &str, target: Option<Target>, errors_only: bool, limit: usize, clear: bool) -> ToolResult {
+fn logs(ws: &str, target: Option<Target>, errors_only: bool, limit: usize, clear: bool) -> ToolResult {
     let mut entries: Vec<Arc<Entry>> = global().list(Some(ws));
     if let Some(t) = &target {
         let mut kept = vec![];
@@ -202,12 +188,6 @@ async fn logs(ctx: &ToolContext, ws: &str, target: Option<Target>, errors_only: 
         Some(Target::Path(p)) => Some(url_path(&resolve_workspace_file(Path::new(ws), p).map_err(ToolError::exec)?)),
         _ => None,
     };
-    // A site's console is part of a page the user must have allowed.
-    for e in &entries {
-        if let Err(stop) = browser_site::allowed_host(ctx, e).await {
-            return stop;
-        }
-    }
     let mut out = String::new();
     for e in &entries {
         let all = e.console();
@@ -243,8 +223,8 @@ impl Tool for BrowserTool {
 
     fn definition(&self) -> Value {
         let mut properties = json!({
-            "action": {"type": "string", "enum": ["open", "close", "logs", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect", "handoff"], "description": "See the tool description."},
-            "url": {"type": "string", "default": null, "description": "A local dev server (localhost, 127.0.0.1, ::1) or public http(s) URL. For other actions, picks the open page (default: the last one used)."},
+            "action": {"type": "string", "enum": ["open", "close", "logs", "snapshot", "click", "fill", "press", "scroll", "navigate", "wait", "inspect"], "description": "See the tool description."},
+            "url": {"type": "string", "default": null, "description": "A server on this computer (localhost, 127.0.0.1, ::1). For other actions, picks the open page (default: the last one used)."},
             "path": {"type": "string", "default": null, "description": "Workspace HTML file to open instead of a URL; for other actions, picks that file's page."},
             "device": {"type": "string", "enum": ["phone", "tablet", "desktop"], "default": null, "description": "[open] Screen size to lay the page out at."},
             "orientation": {"type": "string", "enum": ["portrait", "landscape"], "default": null, "description": "[open, with device] Default: the device's usual way up."},
@@ -259,7 +239,7 @@ impl Tool for BrowserTool {
             "type": "function",
             "function": {
                 "name": BROWSER_TOOL,
-                "description": "Use a page in the user's Browser tab. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: url (a local dev server you started, or a public page) or path (a workspace HTML file). Returns the loaded page's snapshot. A public page opens in the desktop app's own browser profile, where the user may be signed in; the user is asked once per site, so open one only when the task needs it.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\nHandoff: only for a step you truly cannot do: the user's password or other secret, 2FA, CAPTCHA, payment, or a choice only they can make. text says what to do and why you can't; ref or selector marks the field. The turn pauses until they are done. Do every other step yourself.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+                "description": "Use a page on this computer in the user's Browser tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
                 "parameters": {
                     "type": "object",
                     "properties": properties,
@@ -288,30 +268,10 @@ pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Durat
             let _opening = Opening::start(&ws);
             open(ctx, &ws, target, device, orientation, connect_wait).await
         }
-        Args::Logs { target, errors_only, limit, clear } => logs(ctx, &ws, target, errors_only, limit, clear).await,
+        Args::Logs { target, errors_only, limit, clear } => logs(&ws, target, errors_only, limit, clear),
         Args::Page { target, command, timeout } => page(ctx, &ws, target, command, timeout, connect_wait).await,
         Args::Close(target) => super::browser_close::close(ctx, &ws, target),
-        Args::Handoff { target, command, message } => handoff(ctx, &ws, target, command, message, connect_wait).await,
     }
-}
-
-/// Ask the user to do a step on the page that only they can do. The page
-/// shows what is asked (and the field, when given), and the turn pauses on
-/// a card until they answer it (`crate::browser_handoff`).
-async fn handoff(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Value, message: String, connect_wait: Duration) -> ToolResult {
-    if ctx.metadata.lock().unwrap().get(crate::agent::UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false) {
-        return Err(ToolError::exec("Nobody is here to hand the page to: this turn runs unattended. Do what you can yourself, and say in your reply what is left for the user."));
-    }
-    if !browser_site::may_ask(ctx) {
-        return Err(ToolError::exec("A handoff pauses the turn: call browser with action 'handoff' as a call of its own (not from a script)."));
-    }
-    let entry = pick_page(ws, &holder(ctx), target.as_ref(), connect_wait).await?;
-    let site = match browser_site::allowed_host(ctx, &entry).await {
-        Ok(site) => site,
-        Err(stop) => return stop,
-    };
-    entry.agent.run(browser_site::for_site(command, site.as_deref()), Duration::from_secs(10)).await.map_err(|e| ToolError::exec(e.to_string()))?;
-    crate::browser_handoff::ask(ctx, BROWSER_TOOL, &entry, site.as_deref(), &message).await
 }
 
 /// A deleted session lets go of its pages; app windows close the copies
@@ -325,13 +285,13 @@ pub fn release_session(session_id: &str) {
 /// Fields of a page action.
 fn page_action_props() -> Map<String, Value> {
     let props = json!({
-        "ref": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, handoff] Element ref from the latest snapshot, e.g. e3."},
-        "selector": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, wait, snapshot, handoff] CSS selector instead of a ref. For snapshot, limits the outline to that element."},
+        "ref": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."},
+        "selector": {"type": "string", "default": null, "description": "[click, fill, press, scroll, inspect, wait, snapshot] CSS selector instead of a ref. For snapshot, limits the outline to that element."},
         "value": {"type": "string", "default": null, "description": "[fill] Text for a field, an option's value or label for a select, or true/false for a checkbox."},
         "key": {"type": "string", "default": null, "description": "[press] Key name (Enter, Escape, Tab, ArrowDown) or a character; goes to ref/selector, else the focused element."},
-        "to": {"type": "string", "default": null, "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."},
+        "to": {"type": "string", "default": null, "description": "[navigate] Path on the page's server such as /pricing, or back, forward, reload. [scroll] top or bottom."},
         "dy": {"type": "number", "default": null, "description": "[scroll] Pixels down (negative: up); default most of a screen."},
-        "text": {"type": "string", "default": null, "description": "[wait] Text to wait for. [handoff] What the user should do."},
+        "text": {"type": "string", "default": null, "description": "[wait] Text to wait for."},
         "gone": {"type": "boolean", "default": false, "description": "[wait] Wait for the text or selector to disappear instead."},
         "timeout_ms": {"type": "integer", "default": 5000, "minimum": 0, "maximum": MAX_WAIT_MS, "description": "[wait] How long to wait; with neither text nor selector, just waits."}
     });
@@ -423,9 +383,6 @@ fn why_not_connected(entries: &[Arc<Entry>], waited: Duration, desktop: bool, fo
         _ => {}
     }
     let shown = entries.first().map(|e| describe(e)).unwrap_or_default();
-    if entries.iter().all(|e| e.is_site()) {
-        return format!("The page did not connect within {secs} s. A page of the public web loads in the OpenAgentd desktop app on a Mac; a phone or a browser cannot show {shown}. Ask the user to open the desktop app, then retry.");
-    }
     let loader = if desktop {
         "The OpenAgentd desktop app loads it out of sight while the Browser tab is closed."
     } else {
@@ -448,17 +405,13 @@ fn action_of(command: &Value) -> &str {
 
 async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Value, timeout: Duration, connect_wait: Duration) -> ToolResult {
     let entry = pick_page(ws, &holder(ctx), target.as_ref(), connect_wait).await?;
-    let site = match browser_site::allowed_host(ctx, &entry).await {
-        Ok(site) => site,
-        Err(stop) => return stop,
-    };
     let action = action_of(&command).to_string();
-    let result = match entry.agent.run(browser_site::for_site(command, site.as_deref()), timeout).await {
+    let result = match entry.agent.run(command, timeout).await {
         Ok(result) => result,
         // A ref from an older snapshot: the page as it is now saves a call.
         Err(AgentError::Page(why)) if why.contains("take a new snapshot") => {
-            let view = page_view(&entry, site.as_deref(), None, None, None, AFTER_ACTION_WAIT).await;
-            return Err(ToolError::exec(with_view(why, &entry, view, "")));
+            let view = page_view(&entry, None, None, None, AFTER_ACTION_WAIT).await;
+            return Err(ToolError::exec(with_view(why, view, "")));
         }
         Err(e) => return Err(ToolError::exec(e.to_string())),
     };
@@ -466,10 +419,10 @@ async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Valu
     if SHOWS_PAGE_AFTER.contains(&action.as_str()) {
         // After navigate, the page is on its way to the path it was sent to.
         let to = (action == "navigate").then(|| result.get("text").and_then(Value::as_str).and_then(navigated_path)).flatten();
-        let view = page_view(&entry, site.as_deref(), to.as_deref(), None, None, AFTER_ACTION_WAIT).await;
-        return Ok(ToolOutput::text(with_view(text, &entry, view, "")));
+        let view = page_view(&entry, to.as_deref(), None, None, AFTER_ACTION_WAIT).await;
+        return Ok(ToolOutput::text(with_view(text, view, "")));
     }
-    let text = if returns_page_content(&action) { format!("{}\n{text}", untrusted_note(&entry)) } else { text };
+    let text = if returns_page_content(&action) { format!("{UNTRUSTED_NOTE}\n{text}") } else { text };
     Ok(ToolOutput::text(cap(text, MAX_PAGE_OUTPUT_CHARS)))
 }
 
@@ -780,6 +733,25 @@ pub(super) mod tests {
         global().close(&second.id);
     }
 
+    /// The Browser tab is local only: a public page is refused with where to
+    /// go instead, and a server on this computer opens.
+    #[tokio::test]
+    async fn opens_only_pages_on_this_computer() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = ctx(dir.path());
+        let ws = workspace_of(dir.path());
+        for public in ["https://example.com", "example.com/docs", "http://192.168.1.20:3000/"] {
+            let err = BrowserTool.run(&c, json!({"action": "open", "url": public})).await.unwrap_err().to_string();
+            assert!(err.contains("only opens pages on this computer") && err.contains("web_fetch"), "{public}: {err}");
+        }
+        assert!(global().list(Some(&ws)).is_empty(), "a refused address opens nothing");
+        let opened = text(BrowserTool.run(&c, json!({"action": "open", "url": "http://127.0.0.1:5173"})).await);
+        assert!(opened.starts_with("Opening http://127.0.0.1:5173/ in the user's Browser tab"), "{opened}");
+        for e in global().list(Some(&ws)) {
+            global().close(&e.id);
+        }
+    }
+
     #[tokio::test]
     async fn opens_files_and_reads_their_console() {
         let dir = tempfile::tempdir().unwrap();
@@ -826,47 +798,5 @@ pub(super) mod tests {
             }
         });
         (task, seen)
-    }
-
-    #[tokio::test]
-    async fn a_handoff_needs_someone_to_answer_and_a_call_of_its_own() {
-        let _clients = crate::broadcaster::TEST_CLIENTS_LOCK.lock().await;
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("login.html"), "<html></html>").unwrap();
-        let c = ctx(dir.path());
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "login.html"})).await);
-        let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
-        let (page, seen) = fake_page(entry.clone(), |_| Ok(json!({"text": "Showing the user what to do."})));
-        while !entry.agent.connected() {
-            tokio::task::yield_now().await;
-        }
-        let ask = json!({"action": "handoff", "text": "Type your password", "ref": "e2"});
-        let err = BrowserTool.run(&c, ask.clone()).await.unwrap_err().to_string();
-        assert!(err.contains("as a call of its own"), "{err}");
-        c.metadata.lock().unwrap().insert(crate::site_access::SITE_ASK_META.into(), json!(["c1"]));
-        // The page shows what is asked; with no session here, no card can open.
-        let err = BrowserTool.run(&c, ask.clone()).await.unwrap_err().to_string();
-        assert!(err.contains("no session"), "{err}");
-        assert_eq!(seen.lock().unwrap().last(), Some(&json!({"action": "handoff", "text": "Type your password", "ref": "e2"})));
-        c.metadata.lock().unwrap().insert(crate::agent::UNATTENDED_META.into(), json!(true));
-        let err = BrowserTool.run(&c, ask).await.unwrap_err().to_string();
-        assert!(err.contains("runs unattended"), "{err}");
-        page.abort();
-        global().close(&entry.id);
-    }
-
-    /// Logs: opening an allowed site failed with "Only local servers can be
-    /// previewed" once a local server's page was open in the workspace.
-    #[tokio::test]
-    async fn a_sites_address_matches_no_local_server() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = ctx(dir.path());
-        text(BrowserTool.run(&c, json!({"action": "open", "url": "http://localhost:59175/app"})).await);
-        let ws = workspace_of(dir.path());
-        assert!(matching(&ws, Some(&Target::Url("https://shop.test/cart".into()))).unwrap().is_empty());
-        assert_eq!(matching(&ws, Some(&Target::Url("http://localhost:59175/other".into()))).unwrap().len(), 1);
-        for e in global().list(Some(&ws)) {
-            global().close(&e.id);
-        }
     }
 }

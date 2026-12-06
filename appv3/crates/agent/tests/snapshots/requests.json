@@ -742,7 +742,7 @@
         "type": "function",
         "function": {
           "name": "browser",
-          "description": "Use a page in the user's Browser tab. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: url (a local dev server you started, or a public page) or path (a workspace HTML file). Returns the loaded page's snapshot. A public page opens in the desktop app's own browser profile, where the user may be signed in; the user is asked once per site, so open one only when the task needs it.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\nHandoff: only for a step you truly cannot do: the user's password or other secret, 2FA, CAPTCHA, payment, or a choice only they can make. text says what to do and why you can't; ref or selector marks the field. The turn pauses until they are done. Do every other step yourself.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+          "description": "Use a page on this computer in the user's Browser tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -759,15 +759,14 @@
                   "scroll",
                   "navigate",
                   "wait",
-                  "inspect",
-                  "handoff"
+                  "inspect"
                 ],
                 "description": "See the tool description."
               },
               "url": {
                 "type": "string",
                 "default": null,
-                "description": "A local dev server (localhost, 127.0.0.1, ::1) or public http(s) URL. For other actions, picks the open page (default: the last one used)."
+                "description": "A server on this computer (localhost, 127.0.0.1, ::1). For other actions, picks the open page (default: the last one used)."
               },
               "path": {
                 "type": "string",
@@ -817,12 +816,12 @@
               "ref": {
                 "type": "string",
                 "default": null,
-                "description": "[click, fill, press, scroll, inspect, handoff] Element ref from the latest snapshot, e.g. e3."
+                "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."
               },
               "selector": {
                 "type": "string",
                 "default": null,
-                "description": "[click, fill, press, scroll, inspect, wait, snapshot, handoff] CSS selector instead of a ref. For snapshot, limits the outline to that element."
+                "description": "[click, fill, press, scroll, inspect, wait, snapshot] CSS selector instead of a ref. For snapshot, limits the outline to that element."
               },
               "value": {
                 "type": "string",
@@ -837,7 +836,7 @@
               "to": {
                 "type": "string",
                 "default": null,
-                "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."
+                "description": "[navigate] Path on the page's server such as /pricing, or back, forward, reload. [scroll] top or bottom."
               },
               "dy": {
                 "type": "number",
@@ -847,7 +846,7 @@
               "text": {
                 "type": "string",
                 "default": null,
-                "description": "[wait] Text to wait for. [handoff] What the user should do."
+                "description": "[wait] Text to wait for."
               },
               "gone": {
                 "type": "boolean",
@@ -1680,7 +1679,7 @@
         "type": "function",
         "function": {
           "name": "browser",
-          "description": "Use a page in the user's Browser tab. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: url (a local dev server you started, or a public page) or path (a workspace HTML file). Returns the loaded page's snapshot. A public page opens in the desktop app's own browser profile, where the user may be signed in; the user is asked once per site, so open one only when the task needs it.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\nHandoff: only for a step you truly cannot do: the user's password or other secret, 2FA, CAPTCHA, payment, or a choice only they can make. text says what to do and why you can't; ref or selector marks the field. The turn pauses until they are done. Do every other step yourself.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+          "description": "Use a page on this computer in the user's Browser tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -1697,15 +1696,14 @@
                   "scroll",
                   "navigate",
                   "wait",
-                  "inspect",
-                  "handoff"
+                  "inspect"
                 ],
                 "description": "See the tool description."
               },
               "url": {
                 "type": "string",
                 "default": null,
-                "description": "A local dev server (localhost, 127.0.0.1, ::1) or public http(s) URL. For other actions, picks the open page (default: the last one used)."
+                "description": "A server on this computer (localhost, 127.0.0.1, ::1). For other actions, picks the open page (default: the last one used)."
               },
               "path": {
                 "type": "string",
@@ -1755,12 +1753,12 @@
               "ref": {
                 "type": "string",
                 "default": null,
-                "description": "[click, fill, press, scroll, inspect, handoff] Element ref from the latest snapshot, e.g. e3."
+                "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."
               },
               "selector": {
                 "type": "string",
                 "default": null,
-                "description": "[click, fill, press, scroll, inspect, wait, snapshot, handoff] CSS selector instead of a ref. For snapshot, limits the outline to that element."
+                "description": "[click, fill, press, scroll, inspect, wait, snapshot] CSS selector instead of a ref. For snapshot, limits the outline to that element."
               },
               "value": {
                 "type": "string",
@@ -1775,7 +1773,7 @@
               "to": {
                 "type": "string",
                 "default": null,
-                "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."
+                "description": "[navigate] Path on the page's server such as /pricing, or back, forward, reload. [scroll] top or bottom."
               },
               "dy": {
                 "type": "number",
@@ -1785,7 +1783,7 @@
               "text": {
                 "type": "string",
                 "default": null,
-                "description": "[wait] Text to wait for. [handoff] What the user should do."
+                "description": "[wait] Text to wait for."
               },
               "gone": {
                 "type": "boolean",
@@ -2618,7 +2616,7 @@
         "type": "function",
         "function": {
           "name": "browser",
-          "description": "Use a page in the user's Browser tab. Use it to check a web UI you built or changed, or to do something on a website for the user; to only read a public page's text, use web_fetch.\nOpen: url (a local dev server you started, or a public page) or path (a workspace HTML file). Returns the loaded page's snapshot. A public page opens in the desktop app's own browser profile, where the user may be signed in; the user is asked once per site, so open one only when the task needs it.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\nHandoff: only for a step you truly cannot do: the user's password or other secret, 2FA, CAPTCHA, payment, or a choice only they can make. text says what to do and why you can't; ref or selector marks the field. The turn pauses until they are done. Do every other step yourself.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+          "description": "Use a page on this computer in the user's Browser tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -2635,15 +2633,14 @@
                   "scroll",
                   "navigate",
                   "wait",
-                  "inspect",
-                  "handoff"
+                  "inspect"
                 ],
                 "description": "See the tool description."
               },
               "url": {
                 "type": "string",
                 "default": null,
-                "description": "A local dev server (localhost, 127.0.0.1, ::1) or public http(s) URL. For other actions, picks the open page (default: the last one used)."
+                "description": "A server on this computer (localhost, 127.0.0.1, ::1). For other actions, picks the open page (default: the last one used)."
               },
               "path": {
                 "type": "string",
@@ -2693,12 +2690,12 @@
               "ref": {
                 "type": "string",
                 "default": null,
-                "description": "[click, fill, press, scroll, inspect, handoff] Element ref from the latest snapshot, e.g. e3."
+                "description": "[click, fill, press, scroll, inspect] Element ref from the latest snapshot, e.g. e3."
               },
               "selector": {
                 "type": "string",
                 "default": null,
-                "description": "[click, fill, press, scroll, inspect, wait, snapshot, handoff] CSS selector instead of a ref. For snapshot, limits the outline to that element."
+                "description": "[click, fill, press, scroll, inspect, wait, snapshot] CSS selector instead of a ref. For snapshot, limits the outline to that element."
               },
               "value": {
                 "type": "string",
@@ -2713,7 +2710,7 @@
               "to": {
                 "type": "string",
                 "default": null,
-                "description": "[navigate] Path on the page's site such as /pricing, or back, forward, reload. [scroll] top or bottom."
+                "description": "[navigate] Path on the page's server such as /pricing, or back, forward, reload. [scroll] top or bottom."
               },
               "dy": {
                 "type": "number",
@@ -2723,7 +2720,7 @@
               "text": {
                 "type": "string",
                 "default": null,
-                "description": "[wait] Text to wait for. [handoff] What the user should do."
+                "description": "[wait] Text to wait for."
               },
               "gone": {
                 "type": "boolean",

@@ -93,6 +93,9 @@ MCP.
   form, submitting it and taking a snapshot, stopping at the first step that
   fails `[v3.5.0]`. Session settings list `preview` among the agent's tools
   in coding workspaces `[v3.5.0]`.
+  *(Deprecated: `open` takes only a server on this computer or a workspace
+  file again; a public address is refused with a pointer to `web_fetch`, and
+  there is no site card or hand-over.)*
   Since v3.62.0 `open` also takes a page of the public web
   (`https://example.com/docs`), shown by the desktop app on a Mac in its own
   browser profile, where you may be signed in. The agent may use a site only
@@ -135,16 +138,18 @@ MCP.
   `landscape`) with a `device`: the Browser tab turns the device with
   **Rotate** to match, and the agent reads the page at that size (a phone in
   landscape is 844×390).
-  Since `[v3.67.0]` `device` and `orientation` apply to public sites too:
+  Since `[v3.67.0]` `device` and `orientation` apply to public sites too
+  *(deprecated, with public sites)*:
   the site's Browser tab switches to that size, and while no tab shows the
   page, the agent's copy is laid out at it.
-  For a step only you can do, such as
+  *(Deprecated: the `handoff` action is gone.)* For a step only you can do, such as
   typing your password, a 2FA code or a CAPTCHA, paying, or a choice that
   is yours, the agent hands the page over: the page shows what is asked and
   highlights the field, and a card in the chat (with **Open Browser tab**)
   waits for **Done** or **Can't do it**. The agent never sees what you type
   there: snapshots hide password, one-time-code and card fields.
-  **One page per site, whatever is open** `[v3.64.0]`: with several app
+  **One page per site, whatever is open** `[v3.64.0]` *(deprecated, with
+  public sites)*: with several app
   windows open, each used to load its own copy of a site, and the agent
   could read one copy and click in another. Now exactly one copy takes the
   agent's commands: the Browser tab that shows the page, or else one

@@ -186,12 +186,6 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
     if row.kind().as_deref() == Some(appv3_agent::confirm::CONFIRM_KIND) {
         return answer_confirm_change(&st.pool, &sid, &qid, &row, &answers).await;
     }
-    if row.kind().as_deref() == Some(appv3_agent::site_access::SITE_ACCESS_KIND) {
-        return answer_site_access(&st.pool, &sid, &qid, &row, &answers).await;
-    }
-    if row.kind().as_deref() == Some(appv3_agent::browser_handoff::HANDOFF_KIND) {
-        return answer_browser_handoff(&st.pool, &sid, &qid, &row, &answers).await;
-    }
     validate_answers(&row.questions(), &answers, MAX_ANSWER_CHARS)?;
     let av = json!(answers);
     if appv3_agent::question::answer_by_id(&st.pool, &qid, &av).await?.is_none() {
@@ -219,39 +213,6 @@ async fn answer_confirm_change(pool: &DbPool, sid: &str, qid: &str, row: &db::Pe
         end_turn(pool, sid).await;
     }
     tracing::info!("confirm_change_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
-    Ok(json(json!({"status": "ok", "resumed": resumed})))
-}
-
-/// Close a site access card: the user's choice is applied on the server
-/// (the site is allowed for this chat or saved to the list), then the turn
-/// resumes with the outcome.
-async fn answer_site_access(pool: &DbPool, sid: &str, qid: &str, row: &db::PendingQuestion, answers: &[Vec<String>]) -> ApiResult<Response> {
-    validate_answers(&row.questions(), answers, appv3_agent::site_access::MAX_ANSWER_CHARS)?;
-    let Some(_) = appv3_agent::site_access::answer(pool, sid, qid, answers).await.map_err(ApiError::internal)? else {
-        return Err(ApiError::conflict("Question already resolved."));
-    };
-    store().push_event(sid, &events::question_answered(qid, sid, &json!(answers)), true);
-    let resumed = resume_agent(pool, sid, qid).await;
-    if !resumed {
-        end_turn(pool, sid).await;
-    }
-    tracing::info!("site_access_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
-    Ok(json(json!({"status": "ok", "resumed": resumed})))
-}
-
-/// Close a browser handoff card: the turn resumes with whether the user
-/// did the step (and their note), never with what they typed on the page.
-async fn answer_browser_handoff(pool: &DbPool, sid: &str, qid: &str, row: &db::PendingQuestion, answers: &[Vec<String>]) -> ApiResult<Response> {
-    validate_answers(&row.questions(), answers, appv3_agent::browser_handoff::MAX_ANSWER_CHARS)?;
-    let Some(_) = appv3_agent::browser_handoff::answer(pool, sid, qid, answers).await.map_err(ApiError::internal)? else {
-        return Err(ApiError::conflict("Question already resolved."));
-    };
-    store().push_event(sid, &events::question_answered(qid, sid, &json!(answers)), true);
-    let resumed = resume_agent(pool, sid, qid).await;
-    if !resumed {
-        end_turn(pool, sid).await;
-    }
-    tracing::info!("browser_handoff_answer_handled session_id={} question_id={} resumed={}", sid, qid, resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
 }
 

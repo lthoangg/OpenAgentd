@@ -454,10 +454,6 @@ pub fn pending_question_response(q: &PendingQuestion) -> Value {
         if let Some(secret) = q.secret_request() {
             v["secret"] = secret;
         }
-        let page = q.handoff_page();
-        if !page.is_null() {
-            v["page"] = page;
-        }
     }
     v
 }

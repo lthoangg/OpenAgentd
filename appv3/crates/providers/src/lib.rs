@@ -25,6 +25,7 @@ pub mod sse;
 pub mod suggest;
 pub mod types;
 pub mod usage;
+pub mod web_search;
 
 pub use factory::{build_provider, UnconfiguredProvider};
 pub use types::*;

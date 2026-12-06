@@ -1,196 +1,81 @@
-//! Search through a model: one request to a provider with its built-in web
-//! search turned on, using the key already saved in Settings → Models. The
-//! answer comes back as `{answer, results}`, the results being the pages the
-//! provider searched or cited.
-//!
-//! - OpenAI: Responses API, `web_search` tool, `url_citation` annotations
-//!   and the search call's sources.
-//! - Anthropic: Messages API, `web_search_20250305` server tool.
-//! - Gemini: `generateContent` with `google_search` grounding.
+//! Search through a model provider's built-in web search. The provider is
+//! built like the agent's own (stored keys, OAuth logins, several
+//! credentials), and asked for one search; the answer comes back as
+//! `{answer, results}`.
 
-use super::{hit, post_json, Query, SourceError};
-use appv3_core::credentials;
+use super::{hit, FailKind, Query, SourceError};
+use appv3_core::runtime_settings as rs;
+use appv3_providers::types::{Kwargs, ProviderError};
 use serde_json::{json, Value};
 
-/// Providers with built-in search: (provider id, label, key name).
-pub const PROVIDERS: [(&str, &str, &str); 3] =
-    [("openai", "OpenAI", "OPENAI_API_KEY"), ("anthropic", "Anthropic", "ANTHROPIC_API_KEY"), ("googlegenai", "Gemini", "GOOGLE_API_KEY")];
+/// Built-in providers with a built-in search: (id, name the user knows).
+pub const PROVIDERS: [(&str, &str); 7] =
+    [("codex", "ChatGPT"), ("openai", "OpenAI"), ("anthropic", "Claude"), ("googlegenai", "Gemini"), ("vertexai", "Vertex AI"), ("xai", "xAI"), ("openrouter", "OpenRouter")];
 
-/// Output budget: room for reasoning models to think, while the prompt asks
-/// for a short answer.
-const MAX_OUTPUT_TOKENS: u32 = 4096;
-const TIMEOUT_S: u64 = 90;
-
-fn prompt(q: &Query) -> String {
-    format!("Search the web for the query below. Answer it briefly (at most 120 words) from what you find, and cite the pages you used.\n\nQuery: {}", q.text)
+/// Whether provider `id` can search: a built-in one above, or a plugin on
+/// the Anthropic base (its models are Anthropic's).
+pub fn can_search(id: &str) -> bool {
+    PROVIDERS.iter().any(|(p, _)| *p == id) || plugin_label(id).is_some()
 }
 
-/// Split `<provider>:<model>` and check the provider has built-in search.
-pub fn parse_model(model: &str) -> Result<(&'static str, &'static str, &'static str, &str), SourceError> {
-    let (pid, name) = model
-        .split_once(':')
-        .map(|(p, m)| (p.trim(), m.trim()))
-        .filter(|(_, m)| !m.is_empty())
-        .ok_or_else(|| SourceError(format!("'{model}' is not a <provider>:<model> name")))?;
-    let (id, label, key) = PROVIDERS
-        .into_iter()
-        .find(|(id, _, _)| *id == pid)
-        .ok_or_else(|| SourceError(format!("provider '{pid}' has no built-in web search here (use OpenAI, Anthropic or Gemini)")))?;
-    Ok((id, label, key, name))
+fn plugin_label(id: &str) -> Option<String> {
+    let p = appv3_providers::plugin::find_provider_plugin(id)?;
+    let info = p.info();
+    (info.metadata_source_provider == "anthropic" || info.models_dev_provider_id == "anthropic").then(|| info.label.clone())
 }
 
-/// Search with `model` (`<provider>:<model>`).
-pub async fn search(model: &str, q: &Query) -> Result<Value, SourceError> {
-    let (pid, label, key_name, name) = parse_model(model)?;
-    let key = credentials::lookup(Some(pid), key_name);
-    if key.trim().is_empty() {
-        return Err(SourceError(format!("no {label} API key is set in Settings → Models")));
-    }
-    let base = default_base(pid);
-    search_at(pid, &base, key.trim(), name, q).await
-}
-
-fn default_base(pid: &str) -> String {
-    match pid {
-        "openai" => appv3_providers::openai::API_BASE_URL.to_string(),
-        "anthropic" => {
-            let b = credentials::lookup(Some("anthropic"), "ANTHROPIC_BASE_URL");
-            if b.trim().is_empty() {
-                appv3_providers::anthropic::ANTHROPIC_API_BASE.to_string()
-            } else {
-                b.trim().trim_end_matches('/').to_string()
-            }
-        }
-        _ => appv3_providers::google::API_BASE_URL.to_string(),
+/// What a provider source is called: "ChatGPT search", "Claude OAuth search".
+pub fn label(id: &str) -> String {
+    match PROVIDERS.iter().find(|(p, _)| *p == id) {
+        Some((_, name)) => format!("{name} search"),
+        None => format!("{} search", plugin_label(id).unwrap_or_else(|| id.to_string())),
     }
 }
 
-/// [`search`] against `base` (tests point it at a local stand-in).
-pub async fn search_at(pid: &str, base: &str, key: &str, name: &str, q: &Query) -> Result<Value, SourceError> {
-    let (answer, mut results) = match pid {
-        "openai" => {
-            let body = json!({"model": name, "input": prompt(q), "tools": [{"type": "web_search"}], "include": ["web_search_call.action.sources"], "max_output_tokens": MAX_OUTPUT_TOKENS});
-            let auth = format!("Bearer {key}");
-            parse_openai(&post_json("OpenAI", &format!("{base}/responses"), &[("authorization", &auth)], &body, TIMEOUT_S).await?)
-        }
-        "anthropic" => {
-            let body = json!({
-                "model": name, "max_tokens": MAX_OUTPUT_TOKENS,
-                "messages": [{"role": "user", "content": prompt(q)}],
-                "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": 2}],
-            });
-            parse_anthropic(&post_json("Anthropic", &format!("{base}/v1/messages"), &[("x-api-key", key), ("anthropic-version", "2023-06-01")], &body, TIMEOUT_S).await?)?
-        }
-        _ => {
-            let body = json!({"contents": [{"role": "user", "parts": [{"text": prompt(q)}]}], "tools": [{"google_search": {}}], "generationConfig": {"maxOutputTokens": MAX_OUTPUT_TOKENS}});
-            let model = name.trim_start_matches("models/");
-            parse_gemini(&post_json("Gemini", &format!("{base}/models/{model}:generateContent"), &[("x-goog-api-key", key)], &body, TIMEOUT_S).await?)
-        }
+/// The model provider `id` searches with: the chosen one, else the agent's
+/// default model when it is on the same provider.
+pub fn model_for(id: &str, chosen: Option<&str>) -> Option<String> {
+    if let Some(m) = chosen.map(str::trim).filter(|m| !m.is_empty()) {
+        return Some(m.strip_prefix(&format!("{id}:")).unwrap_or(m).to_string());
+    }
+    let agent = rs::load_runtime_settings().ok()?.agent?.model?;
+    agent.strip_prefix(&format!("{id}:")).filter(|m| !m.is_empty()).map(String::from)
+}
+
+/// Why a provider's search failed, without secrets or request URLs.
+pub(crate) fn reason(label: &str, e: &ProviderError) -> SourceError {
+    match e.status() {
+        Some(401 | 403) => SourceError(format!("{label} sign-in or key was rejected (HTTP {})", e.status().unwrap_or(401)), FailKind::Auth),
+        Some(402) => SourceError(format!("{label} is out of credits (HTTP 402)"), FailKind::Quota),
+        Some(429) => SourceError(format!("{label} rate or usage limit reached (HTTP 429)"), FailKind::Quota),
+        Some(s) => SourceError(format!("{label} is unavailable (HTTP {s})"), FailKind::Other),
+        None => match e {
+            ProviderError::Network(_) | ProviderError::NetworkPermanent(_) => SourceError(format!("{label} could not be reached"), FailKind::Other),
+            ProviderError::Auth(_) => SourceError(format!("{label} sign-in was rejected"), FailKind::Auth),
+            other => SourceError(format!("{label}: {}", first_line(&other.to_string())), FailKind::Other),
+        },
+    }
+}
+
+fn first_line(s: &str) -> &str {
+    s.lines().next().unwrap_or("").trim_end_matches('.')
+}
+
+/// One search through provider `id` with `model`.
+pub async fn search(id: &str, model: Option<&str>, q: &Query) -> Result<Value, SourceError> {
+    let label = label(id);
+    let Some(model) = model_for(id, model) else {
+        return Err(SourceError::other(format!("no model is chosen for {label}")));
     };
-    results.truncate(q.max);
-    if answer.trim().is_empty() && results.is_empty() {
-        return Err(SourceError("the model's search returned nothing".into()));
-    }
-    Ok(json!({"answer": answer.trim(), "results": results}))
-}
-
-/// Add a result unless its URL is already listed.
-fn push_unique(out: &mut Vec<Value>, title: &str, url: &str, body: &str) {
-    if url.is_empty() || out.iter().any(|r| r["href"] == url) {
-        return;
-    }
-    out.push(hit(title, url, body));
-}
-
-fn s<'a>(v: &'a Value, k: &str) -> &'a str {
-    v.get(k).and_then(Value::as_str).unwrap_or("")
-}
-
-fn arr<'a>(v: &'a Value, k: &str) -> impl Iterator<Item = &'a Value> {
-    v.get(k).and_then(Value::as_array).into_iter().flatten()
-}
-
-pub(crate) fn parse_openai(v: &Value) -> (String, Vec<Value>) {
-    let (mut answer, mut cited, mut searched) = (String::new(), vec![], vec![]);
-    for item in arr(v, "output") {
-        match s(item, "type") {
-            "message" => {
-                for c in arr(item, "content").filter(|c| s(c, "type") == "output_text") {
-                    answer.push_str(s(c, "text"));
-                    for a in arr(c, "annotations").filter(|a| s(a, "type") == "url_citation") {
-                        push_unique(&mut cited, s(a, "title"), s(a, "url"), "");
-                    }
-                }
-            }
-            "web_search_call" => {
-                for src in item.get("action").map(|a| arr(a, "sources")).into_iter().flatten() {
-                    push_unique(&mut searched, s(src, "title"), s(src, "url"), "");
-                }
-            }
-            _ => {}
-        }
-    }
-    for r in searched {
-        push_unique(&mut cited, s(&r, "title"), s(&r, "href"), "");
-    }
-    (answer, cited)
-}
-
-pub(crate) fn parse_anthropic(v: &Value) -> Result<(String, Vec<Value>), SourceError> {
-    let (mut answer, mut cited, mut searched, mut error) = (String::new(), vec![], vec![], None);
-    for block in arr(v, "content") {
-        match s(block, "type") {
-            "text" => {
-                answer.push_str(s(block, "text"));
-                for c in arr(block, "citations").filter(|c| s(c, "type") == "web_search_result_location") {
-                    push_unique(&mut cited, s(c, "title"), s(c, "url"), s(c, "cited_text"));
-                }
-            }
-            "web_search_tool_result" => match block.get("content") {
-                Some(Value::Array(items)) => {
-                    for r in items.iter().filter(|r| s(r, "type") == "web_search_result") {
-                        push_unique(&mut searched, s(r, "title"), s(r, "url"), "");
-                    }
-                }
-                Some(e) => error = Some(s(e, "error_code").to_string()),
-                None => {}
-            },
-            _ => {}
-        }
-    }
-    if answer.trim().is_empty() && cited.is_empty() && searched.is_empty() {
-        if let Some(code) = error {
-            return Err(SourceError(format!("Anthropic search failed ({code})")));
-        }
-    }
-    for r in searched {
-        push_unique(&mut cited, s(&r, "title"), s(&r, "href"), "");
-    }
-    Ok((answer, cited))
-}
-
-pub(crate) fn parse_gemini(v: &Value) -> (String, Vec<Value>) {
-    let Some(cand) = arr(v, "candidates").next() else { return (String::new(), vec![]) };
-    let answer: String = cand.get("content").map(|c| arr(c, "parts").map(|p| s(p, "text")).collect()).unwrap_or_default();
-    let meta = cand.get("groundingMetadata").cloned().unwrap_or(Value::Null);
-    let chunks: Vec<&Value> = arr(&meta, "groundingChunks").collect();
-    // The answer's sentences each chunk supports, as that result's snippet.
-    let mut snippets: Vec<Vec<&str>> = vec![vec![]; chunks.len()];
-    for sup in arr(&meta, "groundingSupports") {
-        let text = sup.get("segment").map(|g| s(g, "text")).unwrap_or("");
-        for i in arr(sup, "groundingChunkIndices").filter_map(Value::as_u64) {
-            if let Some(list) = snippets.get_mut(i as usize) {
-                if !text.is_empty() && !list.contains(&text) {
-                    list.push(text);
-                }
-            }
-        }
-    }
-    let mut out = vec![];
-    for (i, c) in chunks.iter().enumerate() {
-        if let Some(w) = c.get("web") {
-            push_unique(&mut out, s(w, "title"), s(w, "uri"), &snippets[i].join(" "));
-        }
-    }
-    (answer, out)
+    let model_id = format!("{id}:{model}");
+    // Builds can block (an OAuth refresh, a plugin's runtime).
+    let built = tokio::task::spawn_blocking(move || appv3_providers::factory::build_provider(Some(&model_id), Kwargs::new())).await;
+    let provider = match built {
+        Ok(Ok(p)) => p,
+        Ok(Err(e)) => return Err(reason(&label, &e)),
+        Err(_) => return Err(SourceError::other(format!("{label} could not start"))),
+    };
+    let a = provider.web_search(&q.text, q.max).await.map_err(|e| reason(&label, &e))?;
+    let results: Vec<Value> = a.results.iter().map(|r| hit(&r.title, &r.url, &r.snippet)).collect();
+    Ok(json!({"answer": a.answer, "results": results}))
 }

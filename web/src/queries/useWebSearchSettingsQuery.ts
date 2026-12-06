@@ -5,7 +5,6 @@ import {
   saveWebSearchKey,
   updateWebSearchSettings,
   type WebSearchService,
-  type WebSearchSettings,
   type WebSearchSettingsUpdate,
 } from '@/api/client'
 import { queryKeys } from './keys'
@@ -26,9 +25,8 @@ export function useSaveWebSearchKeyMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ service, apiKey }: { service: WebSearchService; apiKey: string }) => saveWebSearchKey(service, apiKey),
-    onSuccess: (key, { service }) =>
-      queryClient.setQueryData<WebSearchSettings>(queryKeys.settings.webSearch(), (now) =>
-        now ? { ...now, keys: { ...now.keys, [service]: key } } : now,
-      ),
+    // A saved key adds its service to the order (a removed one takes it
+    // out), so the whole page reloads.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.settings.webSearch() }),
   })
 }

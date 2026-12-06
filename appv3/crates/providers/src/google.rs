@@ -363,6 +363,19 @@ impl LlmProvider for GoogleGenAiProvider {
         &self.base_kwargs
     }
 
+    /// Grounding with Google Search (Gemini and Vertex).
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        let body = json!({
+            "contents": [{"role": "user", "parts": [{"text": crate::web_search::prompt(query)}]}],
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"maxOutputTokens": crate::web_search::MAX_OUTPUT_TOKENS},
+        });
+        let req = self.client.post(self.url("generateContent")).header("x-goog-api-key", &self.api_key).timeout(Duration::from_secs(120)).json(&body);
+        let data: Value = sse::send_checked(req, "gemini_web_search").await?.json().await.map_err(ProviderError::from_reqwest)?;
+        let (answer, results) = crate::web_search::parse_gemini(&data);
+        crate::web_search::finish(answer, results, max)
+    }
+
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);
         let body = self.build_request(messages, tools, &merged);

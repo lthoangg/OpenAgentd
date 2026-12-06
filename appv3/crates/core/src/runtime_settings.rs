@@ -204,50 +204,77 @@ pub struct RuntimeSettings {
     pub agent: Option<AgentSettings>,
 }
 
-/// Where the `web_search` tool gets its results (Settings → Web search).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WebSearchSource {
-    /// DuckDuckGo, then Exa's free endpoint: no key.
-    Free,
-    /// Exa's search API with the user's key.
-    Exa,
-    /// Firecrawl's search API with the user's key.
-    Firecrawl,
-    /// A model provider's built-in search (`WebSearchSettings::model`).
-    Model,
-}
-
-impl WebSearchSource {
-    pub const ALL: [WebSearchSource; 4] = [Self::Free, Self::Exa, Self::Firecrawl, Self::Model];
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Free => "free",
-            Self::Exa => "exa",
-            Self::Firecrawl => "firecrawl",
-            Self::Model => "model",
-        }
-    }
-    pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|v| v.as_str() == s.trim())
-    }
-}
-
-/// `web_search` in `settings.yaml`. `source` stays a string so a hand-edited
-/// or newer value never fails the whole file: an unknown one means free.
+/// `web_search` in `settings.yaml` (Settings → Web search): the sources the
+/// `web_search` tool tries, top to bottom, moving on when one fails.
+///
+/// Source ids are `free`, `exa`, `firecrawl`, or a model provider id
+/// (`codex`, `anthropic`, a plugin's id, …) whose built-in search runs on
+/// the model in `models`. Ids stay strings so a hand-edited or newer value
+/// never fails the whole file; the tool skips ids it does not know.
+///
+/// Files written before the ordered list (`source`, `model`, `fallback`)
+/// are read into the same behavior and written back in the new shape.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
+#[serde(from = "RawWebSearchSettings")]
 pub struct WebSearchSettings {
-    pub source: String,
-    /// `<provider>:<model>` that searches when `source` is `model`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
-    /// Use the free search when the chosen source fails.
-    pub fallback: bool,
+    /// Source ids in the order they are tried. Empty means `[free]`.
+    pub order: Vec<String>,
+    /// The model each provider source searches with: provider id → model.
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub models: IndexMap<String, String>,
+}
+
+/// Every shape `web_search` has had on disk.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawWebSearchSettings {
+    order: Option<Vec<String>>,
+    models: IndexMap<String, String>,
+    /// Legacy: the single source.
+    source: Option<String>,
+    /// Legacy: `<provider>:<model>` for `source: model`.
+    model: Option<String>,
+    /// Legacy: use the free search when the source failed (default on).
+    fallback: Option<bool>,
+}
+
+impl From<RawWebSearchSettings> for WebSearchSettings {
+    fn from(raw: RawWebSearchSettings) -> Self {
+        let mut models = raw.models;
+        let order = match raw.order {
+            Some(order) => order,
+            None => {
+                let fallback = raw.fallback.unwrap_or(true);
+                let mut order = match raw.source.as_deref().map(str::trim) {
+                    None | Some("" | "free") => vec![],
+                    Some("model") => match raw.model.as_deref().and_then(|m| m.split_once(':')).map(|(p, m)| (p.trim(), m.trim())) {
+                        Some((p, m)) if !p.is_empty() && !m.is_empty() => {
+                            models.entry(p.to_string()).or_insert_with(|| m.to_string());
+                            vec![p.to_string()]
+                        }
+                        _ => vec![],
+                    },
+                    Some(other) => vec![other.to_string()],
+                };
+                if order.is_empty() || fallback {
+                    order.push("free".into());
+                }
+                order
+            }
+        };
+        let mut out = Self { order: vec![], models };
+        for id in order.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if !out.order.iter().any(|o| o == id) {
+                out.order.push(id.to_string());
+            }
+        }
+        out
+    }
 }
 
 impl Default for WebSearchSettings {
     fn default() -> Self {
-        Self { source: "free".into(), model: None, fallback: true }
+        Self { order: vec!["free".into()], models: IndexMap::new() }
     }
 }
 
@@ -255,12 +282,13 @@ impl WebSearchSettings {
     fn is_default(&self) -> bool {
         *self == Self::default()
     }
-    /// The effective source; unknown values fall back to free.
-    pub fn source(&self) -> WebSearchSource {
-        WebSearchSource::parse(&self.source).unwrap_or_else(|| {
-            tracing::warn!("web_search_source_unknown value={} using=free", self.source);
-            WebSearchSource::Free
-        })
+    /// The order searches use: the stored one, or `[free]` when it is empty.
+    pub fn effective_order(&self) -> Vec<String> {
+        if self.order.is_empty() {
+            vec!["free".into()]
+        } else {
+            self.order.clone()
+        }
     }
 }
 
@@ -665,6 +693,42 @@ pub fn migrate_dotenv_server_keys(config_dir: &Path) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn web_search_from(v: serde_json::Value) -> WebSearchSettings {
+        serde_json::from_value::<RuntimeSettings>(serde_json::json!({ "web_search": v })).unwrap().web_search
+    }
+
+    #[test]
+    fn legacy_web_search_settings_read_into_the_same_order() {
+        let cases = [
+            (serde_json::json!({}), vec!["free"], vec![]),
+            (serde_json::json!({"source": "free", "fallback": false}), vec!["free"], vec![]),
+            (serde_json::json!({"source": "exa"}), vec!["exa", "free"], vec![]),
+            (serde_json::json!({"source": "exa", "fallback": true}), vec!["exa", "free"], vec![]),
+            (serde_json::json!({"source": "firecrawl", "fallback": false}), vec!["firecrawl"], vec![]),
+            (serde_json::json!({"source": "model", "model": "openai:gpt-5-mini", "fallback": true}), vec!["openai", "free"], vec![("openai", "gpt-5-mini")]),
+            (serde_json::json!({"source": "model", "model": "anthropic:claude-haiku-4-5", "fallback": false}), vec!["anthropic"], vec![("anthropic", "claude-haiku-4-5")]),
+            (serde_json::json!({"source": "model", "fallback": false}), vec!["free"], vec![]),
+        ];
+        for (raw, order, models) in cases {
+            let w = web_search_from(raw.clone());
+            assert_eq!(w.order, order, "{raw}");
+            assert_eq!(w.models.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>(), models, "{raw}");
+        }
+        assert!(serde_json::from_value::<RuntimeSettings>(serde_json::json!({})).unwrap().web_search.is_default());
+    }
+
+    #[test]
+    fn web_search_order_is_written_in_the_new_shape_only() {
+        let w = web_search_from(serde_json::json!({"source": "model", "model": "codex:gpt-5.4-mini"}));
+        let out = serde_json::to_value(&w).unwrap();
+        assert_eq!(out, serde_json::json!({"order": ["codex", "free"], "models": {"codex": "gpt-5.4-mini"}}));
+        assert_eq!(web_search_from(out), w, "it reads back unchanged");
+        let w = web_search_from(serde_json::json!({"order": [" exa ", "exa", "", "free"], "source": "firecrawl"}));
+        assert_eq!(w.order, ["exa", "free"], "order wins over legacy fields; blanks and repeats go");
+        let empty = web_search_from(serde_json::json!({"order": []}));
+        assert_eq!(empty.effective_order(), ["free"]);
+    }
 
     #[test]
     fn dotenv_server_keys_move_into_server_yaml() {

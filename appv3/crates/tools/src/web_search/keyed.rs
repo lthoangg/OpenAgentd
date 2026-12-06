@@ -41,7 +41,7 @@ impl Service {
             None => self.stored_key(),
         };
         if k.trim().is_empty() {
-            return Err(SourceError(format!("no {} API key is set", self.label)));
+            return Err(SourceError(format!("no {} API key is set", self.label), super::FailKind::Auth));
         }
         Ok(k.trim().to_string())
     }
@@ -103,7 +103,7 @@ pub async fn firecrawl(base: &str, key: &str, q: &Query) -> Result<Vec<Value>, S
     let auth = format!("Bearer {key}");
     let v = post_json("Firecrawl", &format!("{base}/v2/search"), &[("authorization", &auth)], &body, 45).await?;
     if v.get("success").and_then(Value::as_bool) == Some(false) {
-        return Err(SourceError("Firecrawl reported the search failed".into()));
+        return Err(SourceError::other("Firecrawl reported the search failed"));
     }
     Ok(parse_firecrawl(&v).into_iter().skip(skip).take(q.max).collect())
 }

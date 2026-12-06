@@ -1,15 +1,21 @@
 # Web search
 
-Choose where the agent's `web_search` gets results: the free search, Exa or
-Firecrawl with your own key, or a model provider's built-in search.
+Choose the sources the agent's `web_search` tries, in order: the free search,
+Exa or Firecrawl with your own key, and the built-in search of connected
+models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
 
 ## Sub-features
 
-- Settings → Web search: the source picker, a key field with Save, Test and
-  Remove key for Exa / Firecrawl, the model picker for "Your model", and the
-  "Fall back to free search" switch.
-- The `web_search` tool using the saved source, and falling back to the free
-  search with a one-line note when the source fails.
+- Settings → Web search, "Search order": one row per source with a drag
+  handle ("Drag to reorder <label>"), a rank, a "Test" button and a
+  "Use <label>" switch. Turned-off rows sit below in the list "Turned off".
+  Provider rows ask for "Model for <label>" before they can be on.
+- "Search API keys": key fields for Exa / Firecrawl with Save, Test and
+  Remove key. Saving a key adds the service above the free search.
+- "Search with your models": providers not connected yet, and connected ones
+  without built-in search.
+- The `web_search` tool trying the order, with a one-line note naming what
+  failed and which source answered; a cooling source shows "Skipped for N min".
 
 ## How to get to it (user POV)
 
@@ -18,7 +24,8 @@ Firecrawl with your own key, or a model provider's built-in search.
 
 ## Driving it with Playwright
 
-- Radios "Free", "Exa", "Firecrawl", "Your model" in the radiogroup "Search with".
+- Reorder with a real pointer drag on the handle (mouse at desktop width,
+  touch at phone width), or focus the handle and press Space, ↓, Space.
 - Key field labelled "Exa API key"; buttons "Save", "Test", "Remove key".
   Test reports "✓ Works — N results in X s" or "✕ <reason>".
 - Exa is a stand-in the journey serves on `EXA_STUB_PORT` (8793);
@@ -30,7 +37,7 @@ Firecrawl with your own key, or a model provider's built-in search.
 
 ## Gotchas
 
-- The server is shared by both widths: the journey resets the source and the
+- The server is shared by both widths: the journey resets the order and the
   key first.
 - The fallback step runs the real free search (DuckDuckGo); the check is the
   note, not its results, so it passes offline too.

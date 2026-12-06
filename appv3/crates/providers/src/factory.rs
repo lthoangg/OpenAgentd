@@ -436,6 +436,9 @@ impl LlmProvider for RetryingProvider {
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         self.provider().await?.stream(messages, tools, kwargs).await
     }
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        self.provider().await?.web_search(query, max).await
+    }
     fn rotate_credential(&self, err: &ProviderError, reason: &str, cooldown_secs: f64) -> Option<String> {
         self.built.get()?.rotate_credential(err, reason, cooldown_secs)
     }

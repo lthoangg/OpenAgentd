@@ -50,6 +50,8 @@ message:
   ``Retry-After`` for a request sent with the API key ``drive-limited``, the
   usual answer for any other key, so a provider with several keys moves on
   to the next one and cools the first
+- a user message holding ``drive:status <4xx|5xx>``: that HTTP status for
+  any key, every time (a web search provider source that fails)
 - a summary request (compaction: the last user message asks to summarise or
   update the handoff note): ``Stub summary (<protocol>): the session so far.``
   When an earlier message in the request holds ``drive:slow-summary
@@ -95,6 +97,7 @@ JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team", "mcp")
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
+STATUS = re.compile(r"drive:status\s+([45]\d\d)")
 # The opening words of the backend's summary requests (`summary_request`,
 # `summary_merge` in builtin_prompts.json).
 SUMMARY_REQUEST = ("Summarise the conversation above", "Update the earlier handoff note")
@@ -322,7 +325,15 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": {"message": f"the stub does not speak {path}"}}, 404)
             return
         protocol, events_for = match
-        limit = LIMIT.search(read_request(protocol, body)[1])
+        last = read_request(protocol, body)[1]
+        forced = STATUS.search(last)
+        if forced:
+            if self.log_path:
+                with self.log_path.open("a", encoding="utf-8") as log:
+                    log.write(json.dumps({"ts": time.time(), "protocol": protocol, "stream": bool(body.get("stream")), "answer": ["status", forced.group(1)], "request": body}) + "\n")
+            self._json({"type": "error", "error": {"type": "drive_status", "message": f"Drive stub: HTTP {forced.group(1)} on request."}}, int(forced.group(1)))
+            return
+        limit = LIMIT.search(last)
         key = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip() or (self.headers.get("x-api-key") or "")
         limited = bool(limit) and key == LIMITED_KEY
         kind, value = ("limit", limit.group(1)) if limited and limit else plan(protocol, body)

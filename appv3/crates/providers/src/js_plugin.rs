@@ -672,6 +672,17 @@ impl LlmProvider for JsProvider {
     fn base_kwargs(&self) -> &Kwargs {
         &self.kw
     }
+    /// Plugins on the Anthropic base search with its server tool, after the
+    /// plugin refreshed its auth and rewrote the prompt as it does for chat.
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        match &self.base {
+            Base::Anthropic { inner, .. } => {
+                let (msgs, _) = self.prepare(&[ChatMessage::user(crate::web_search::prompt(query))], None, &Kwargs::new(), false).await?;
+                inner.web_search_messages(&msgs, max).await
+            }
+            Base::Http => Err(crate::web_search::unsupported(self.provider_name())),
+        }
+    }
     fn cost_model_id(&self) -> Option<String> {
         match &self.cost_model {
             Some(c) => c.clone(),

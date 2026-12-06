@@ -1403,7 +1403,11 @@ impl LlmProvider for OpenAiProvider {
             self.completions.stream(&self.client, messages, tools, &merged).await
         }
     }
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        web_search::run(self, query, max).await
+    }
 }
 
 #[cfg(test)]
 mod tests;
+mod web_search;

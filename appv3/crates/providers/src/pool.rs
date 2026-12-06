@@ -31,6 +31,10 @@ pub const PIN_KWARG: &str = "__openagentd_credential_id";
 /// bad stored value) is skipped.
 const BUILD_FAILURE_COOLDOWN: f64 = 600.0;
 
+/// How long a credential whose web search hit a quota or was rejected is
+/// skipped (chat turns read real retry hints; a search has none to read).
+const WEB_SEARCH_COOLDOWN: f64 = 600.0;
+
 /// The variable that, exported in the server's environment, pins the
 /// provider to that value instead of the stored credentials.
 pub fn env_pin_var(provider_id: &str) -> Option<&'static str> {
@@ -294,6 +298,31 @@ impl LlmProvider for PooledProvider {
         let (id, p) = self.member().await?;
         let s = p.stream(messages, tools, kwargs).await.map_err(|e| tag(e, &id))?;
         Ok(Box::pin(s.map(move |r| r.map_err(|e| tag(e, &id)))))
+    }
+    /// A credential that is out of quota or rejected moves the search to the
+    /// next ready credential, as a chat turn would.
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        let tries = enabled_credentials(&self.provider_id, &store::snapshot()).len().max(1);
+        let mut last = None;
+        for _ in 0..tries {
+            let (id, p) = self.member().await?;
+            match p.web_search(query, max).await.map_err(|e| tag(e, &id)) {
+                Ok(a) => return Ok(a),
+                Err(e) => {
+                    let reason = match e.status() {
+                        Some(429 | 402) => "rate_limit",
+                        Some(401 | 403) => "auth",
+                        _ => return Err(e),
+                    };
+                    let moved = self.rotate_credential(&e, reason, WEB_SEARCH_COOLDOWN);
+                    last = Some(e);
+                    if moved.is_none() {
+                        break;
+                    }
+                }
+            }
+        }
+        Err(last.expect("at least one try"))
     }
     fn rotate_credential(&self, err: &ProviderError, reason: &str, cooldown_secs: f64) -> Option<String> {
         let failed = err.header(CREDENTIAL_HEADER)?.to_string();

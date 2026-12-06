@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
 
-import type { WebSearchSettings } from '@/api/client'
+import type { WebSearchSettings, WebSearchSource } from '@/api/client'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'
@@ -37,28 +37,51 @@ afterEach(() => {
 const URL_ = 'http://localhost/api/settings/web-search'
 const NO_KEY = { saved: false, hint: null, env_pinned: false }
 
-function backend(start: Partial<WebSearchSettings> = {}) {
-  let current: WebSearchSettings = {
-    source: 'free',
-    model: '',
-    fallback: true,
-    keys: { exa: NO_KEY, firecrawl: NO_KEY },
-    model_providers: [{ id: 'openai', label: 'OpenAI' }, { id: 'anthropic', label: 'Anthropic' }, { id: 'googlegenai', label: 'Gemini' }],
-    ...start,
-  }
+type State = {
+  order: string[]
+  models: Record<string, string>
+  keys: Record<'exa' | 'firecrawl', typeof NO_KEY | { saved: true; hint: string; env_pinned: boolean }>
+  connected: string[]
+  cooling?: Record<string, WebSearchSource['cooling']>
+}
+
+const LABELS: Record<string, string> = { free: 'Free search', exa: 'Exa', firecrawl: 'Firecrawl', codex: 'ChatGPT search', anthropic: 'Claude search' }
+const PROVIDER_LABELS: Record<string, string> = { codex: 'OpenAI Codex', anthropic: 'Anthropic' }
+
+/** The server's answer for `st`, built the way the API builds it. */
+function view(st: State): WebSearchSettings {
+  const ids = ['free', 'exa', 'firecrawl', 'codex', 'anthropic']
+  const sorted = [...st.order, ...ids.filter((id) => !st.order.includes(id))]
+  const sources: WebSearchSource[] = sorted.map((id) => {
+    const kind = id === 'free' ? 'free' : id === 'exa' || id === 'firecrawl' ? 'key' : 'provider'
+    const available = kind === 'free' || (kind === 'key' ? st.keys[id as 'exa'].saved : st.connected.includes(id))
+    const s: WebSearchSource = { id, label: LABELS[id], kind, available, enabled: st.order.includes(id), cooling: st.cooling?.[id] ?? null }
+    if (kind === 'provider') Object.assign(s, { provider_label: PROVIDER_LABELS[id], model: st.models[id] ?? null })
+    if (kind === 'key') s.key = st.keys[id as 'exa']
+    return s
+  })
+  return { order: st.order, models: st.models, sources, keys: st.keys, no_search_providers: [] }
+}
+
+function backend(start: Partial<State> = {}) {
+  const st: State = { order: ['free'], models: {}, keys: { exa: NO_KEY, firecrawl: NO_KEY }, connected: [], ...start }
   server.use(
-    http.get(URL_, () => HttpResponse.json(current)),
+    http.get(URL_, () => HttpResponse.json(view(st))),
     http.put(URL_, async ({ request }) => {
-      const body = (await request.json()) as Partial<WebSearchSettings>
+      const body = (await request.json()) as { order?: string[]; models?: Record<string, string> }
       sent.push({ method: 'PUT', path: '', body })
-      current = { ...current, ...body }
-      return HttpResponse.json(current)
+      if (body.models) Object.assign(st.models, body.models)
+      if (body.order) st.order = body.order
+      return HttpResponse.json(view(st))
     }),
     http.put(`${URL_}/keys/:service`, async ({ request, params }) => {
       const body = (await request.json()) as { api_key: string }
-      sent.push({ method: 'PUT', path: `keys/${String(params.service)}`, body })
-      const key = body.api_key ? { saved: true, hint: `…${body.api_key.slice(-4)}`, env_pinned: false } : NO_KEY
-      current = { ...current, keys: { ...current.keys, [String(params.service)]: key } }
+      const service = String(params.service) as 'exa' | 'firecrawl'
+      sent.push({ method: 'PUT', path: `keys/${service}`, body })
+      const key = body.api_key ? { saved: true as const, hint: `…${body.api_key.slice(-4)}`, env_pinned: false } : NO_KEY
+      st.keys = { ...st.keys, [service]: key }
+      if (key.saved && !st.order.includes(service)) st.order.splice(Math.max(0, st.order.indexOf('free')), 0, service)
+      if (!key.saved) st.order = st.order.filter((id) => id !== service)
       return HttpResponse.json(key)
     }),
     http.post(`${URL_}/test`, async ({ request }) => {
@@ -73,12 +96,13 @@ function backend(start: Partial<WebSearchSettings> = {}) {
       HttpResponse.json({
         agents: [], skills: [], tools: [],
         models: [
-          { id: 'openai:gpt-5-mini', provider: 'openai', model: 'gpt-5-mini', vision: true },
+          { id: 'codex:gpt-5.4-mini', provider: 'codex', model: 'gpt-5.4-mini', vision: true },
           { id: 'deepseek:chat', provider: 'deepseek', model: 'chat', vision: false },
         ],
       }),
     ),
   )
+  return st
 }
 
 function renderPage() {
@@ -91,72 +115,134 @@ function renderPage() {
   )
 }
 
-const radio = (name: string) => screen.getByRole('radio', { name })
+/** Labels of the numbered rows, top to bottom. */
+const orderShown = () =>
+  within(screen.getByRole('list', { name: 'Search order' }))
+    .getAllByRole('listitem')
+    .map((li) => li.getAttribute('data-source'))
+
+const handle = (label: string) => screen.getByRole('button', { name: `Drag to reorder ${label}` })
+const EXA_KEY = { saved: true as const, hint: '…abcd', env_pinned: false }
 
 describe('WebSearchSettingsPage', () => {
-  it('starts on the free search with no key fields', async () => {
+  it('with no setup lists only the free search, which cannot be turned off', async () => {
     backend()
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Web search' })).toBeTruthy()
-    await waitFor(() => expect(radio('Free').getAttribute('aria-checked')).toBe('true'))
-    expect(screen.queryByLabelText('Exa API key')).toBeNull()
-    expect(screen.queryByText('Fall back to free search')).toBeNull()
+    expect(await screen.findByText('Only the free search is set up')).toBeTruthy()
+    expect(orderShown()).toEqual(['free'])
+    expect(screen.queryByRole('button', { name: /Drag to reorder/ })).toBeNull()
+    expect((screen.getByRole('switch', { name: 'Use Free search' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('list', { name: 'Turned off' })).toBeNull()
   })
 
-  it('switches to Exa, tests a typed key, saves it and shows only its last characters', async () => {
+  it('tests a typed key, saves it, and Exa joins the order above the free search', async () => {
     backend()
     renderPage()
-    fireEvent.click(await screen.findByRole('radio', { name: 'Exa' }))
-    await waitFor(() => expect(sent[0]).toEqual({ method: 'PUT', path: '', body: { source: 'exa' } }))
-    expect(await screen.findByText('No key saved yet')).toBeTruthy()
     const input = await screen.findByLabelText('Exa API key')
+    const form = input.closest('form') as HTMLElement
 
     fireEvent.change(input, { target: { value: 'bad-key' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Test' }))
     expect(await screen.findByText(/Exa rejected the API key \(HTTP 401\)/)).toBeTruthy()
 
     fireEvent.change(input, { target: { value: 'exa-good-key-9f3a' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }))
-    expect(await screen.findByText(/Works — 5 results in 0\.8 s/)).toBeTruthy()
-    expect(sent.at(-1)).toEqual({ method: 'POST', path: 'test', body: { source: 'exa', api_key: 'exa-good-key-9f3a' } })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Exa key saved')).toBeTruthy()
     expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/exa', body: { api_key: 'exa-good-key-9f3a' } })
-    expect((input as HTMLInputElement).value).toBe('')
+    await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
     expect(await screen.findByText(/Saved key …9f3a/)).toBeTruthy()
-    expect(screen.queryByText('No key saved yet')).toBeNull()
   })
 
-  it('removes a saved key', async () => {
-    backend({ source: 'firecrawl', keys: { exa: NO_KEY, firecrawl: { saved: true, hint: '…abcd', env_pinned: false } } })
+  it('reorders by dragging a row with the pointer', async () => {
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    renderPage()
+    await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
+    // Rows 40px tall: Exa at 0–40, Free at 40–80.
+    for (const li of within(screen.getByRole('list', { name: 'Search order' })).getAllByRole('listitem')) {
+      const top = li.getAttribute('data-source') === 'exa' ? 0 : 40
+      li.getBoundingClientRect = () => ({ top, height: 40, bottom: top + 40, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    }
+    const h = handle('Exa')
+    fireEvent.pointerDown(h, { button: 0, pointerId: 1, clientY: 20 })
+    // A real browser drops pointer capture once the row moves in the DOM, so
+    // the move and the release arrive elsewhere: they are followed on the document.
+    fireEvent.pointerMove(document, { pointerId: 1, clientY: 75 })
+    expect(orderShown()).toEqual(['free', 'exa'])
+    expect(sent).toEqual([])
+    fireEvent.pointerUp(document.body, { pointerId: 1, clientY: 75 })
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { order: ['free', 'exa'] } }))
+  })
+
+  it('reorders from the keyboard on the drag handle', async () => {
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    renderPage()
+    await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
+    act(() => handle('Exa').focus())
+    fireEvent.keyDown(handle('Exa'), { key: ' ' })
+    expect(await screen.findByText(/Picked up Exa, position 1 of 2/)).toBeTruthy()
+    fireEvent.keyDown(handle('Exa'), { key: 'ArrowDown' })
+    expect(orderShown()).toEqual(['free', 'exa'])
+    fireEvent.keyDown(handle('Exa'), { key: ' ' })
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { order: ['free', 'exa'] } }))
+    expect(screen.getByText(/Dropped. Exa, position 2 of 2/)).toBeTruthy()
+  })
+
+  it('Escape puts a lifted row back without saving', async () => {
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    renderPage()
+    await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
+    act(() => handle('Exa').focus())
+    fireEvent.keyDown(handle('Exa'), { key: 'Enter' })
+    fireEvent.keyDown(handle('Exa'), { key: 'ArrowDown' })
+    fireEvent.keyDown(handle('Exa'), { key: 'Escape' })
+    expect(orderShown()).toEqual(['exa', 'free'])
+    expect(sent).toEqual([])
+  })
+
+  it('turns a source off and back on', async () => {
+    backend({ order: ['exa', 'free'], keys: { exa: EXA_KEY, firecrawl: NO_KEY } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('switch', { name: 'Use Free search' }))
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { order: ['exa'] } }))
+    const off = await screen.findByRole('list', { name: 'Turned off' })
+    fireEvent.click(within(off).getByRole('switch', { name: 'Use Free search' }))
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { order: ['exa', 'free'] } }))
+  })
+
+  it('a connected model turns on once the model that searches is chosen', async () => {
+    backend({ connected: ['codex'] })
+    renderPage()
+    const off = await screen.findByRole('list', { name: 'Turned off' })
+    expect(within(off).getByText('ChatGPT search')).toBeTruthy()
+    fireEvent.click(within(off).getByRole('switch', { name: 'Use ChatGPT search' }))
+    const combo = await screen.findByLabelText('Model for ChatGPT search')
+    expect(sent).toEqual([])
+    fireEvent.focus(combo)
+    expect(await screen.findByText(/gpt-5\.4-mini/)).toBeTruthy()
+    expect(screen.queryByText(/deepseek/)).toBeNull()
+    fireEvent.change(combo, { target: { value: 'codex:gpt-5.4-mini' } })
+    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { models: { codex: 'gpt-5.4-mini' }, order: ['free', 'codex'] } }))
+    await waitFor(() => expect(orderShown()).toEqual(['free', 'codex']))
+    expect(screen.getByText(/gpt-5\.4-mini · uses your ChatGPT plan's limits/)).toBeTruthy()
+  })
+
+  it('shows a source that is cooling down and lists models that are not connected', async () => {
+    backend({
+      order: ['exa', 'free'],
+      keys: { exa: EXA_KEY, firecrawl: NO_KEY },
+      cooling: { exa: { reason: 'Exa account is out of credits (HTTP 402)', retry_in_s: 480 } },
+    })
+    renderPage()
+    expect(await screen.findByText('Skipped for 8 min')).toBeTruthy()
+    expect(screen.getByText('Exa account is out of credits (HTTP 402)')).toBeTruthy()
+    expect(screen.getByText('OpenAI Codex or Anthropic')).toBeTruthy()
+  })
+
+  it('removes a saved key, which takes its service out of the order', async () => {
+    backend({ order: ['firecrawl', 'free'], keys: { exa: NO_KEY, firecrawl: { saved: true, hint: '…abcd', env_pinned: false } } })
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Remove key' }))
     await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/firecrawl', body: { api_key: '' } }))
-    expect(await screen.findByText('No key saved yet')).toBeTruthy()
-  })
-
-  it('turns fallback off', async () => {
-    backend({ source: 'exa', keys: { exa: { saved: true, hint: '…abcd', env_pinned: false }, firecrawl: NO_KEY } })
-    renderPage()
-    const row = (await screen.findByText('Fall back to free search')).closest('div') as HTMLElement
-    const toggle = within(row.parentElement as HTMLElement).getByRole('switch')
-    fireEvent.click(toggle)
-    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { fallback: false } }))
-  })
-
-  it('saves model search only once a model with built-in search is chosen', async () => {
-    backend()
-    renderPage()
-    fireEvent.click(await screen.findByRole('radio', { name: 'Your model' }))
-    expect(await screen.findByText('Choose a model')).toBeTruthy()
-    expect(sent).toEqual([])
-    const combo = await screen.findByLabelText('Model that searches')
-    fireEvent.focus(combo)
-    expect(await screen.findByText(/gpt-5-mini/)).toBeTruthy()
-    expect(screen.queryByText(/deepseek/)).toBeNull()
-    fireEvent.change(combo, { target: { value: 'openai:gpt-5-mini' } })
-    await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: '', body: { source: 'model', model: 'openai:gpt-5-mini' } }))
-    await waitFor(() => expect(radio('Your model').getAttribute('aria-checked')).toBe('true'))
+    await waitFor(() => expect(orderShown()).toEqual(['free']))
   })
 })

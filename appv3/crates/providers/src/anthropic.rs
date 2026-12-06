@@ -377,6 +377,27 @@ impl AnthropicProvider {
         *self.headers.write().unwrap() = headers;
     }
 
+    /// One built-in web search (`web_search_20250305`) for `messages`: the
+    /// prompt as [`crate::web_search::prompt`] builds it, after a plugin
+    /// rewrote it (an OAuth plugin adds the system text its login needs).
+    pub async fn web_search_messages(&self, messages: &[ChatMessage], max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        let (system, msgs) = split_messages(messages);
+        let mut body = json!({
+            "model": self.model,
+            "max_tokens": crate::web_search::MAX_OUTPUT_TOKENS,
+            "messages": msgs,
+            "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": 2}],
+        });
+        if let Some(s) = system {
+            body["system"] = json!(s);
+        }
+        let url = format!("{}{}", self.base_url, self.path(&self.base_kwargs));
+        let resp = sse::send_checked(self.request(&url, &body).timeout(Duration::from_secs(120)), "anthropic_web_search").await?;
+        let data: Value = resp.json().await.map_err(ProviderError::from_reqwest)?;
+        let (answer, results) = crate::web_search::parse_anthropic(&data)?;
+        crate::web_search::finish(answer, results, max)
+    }
+
     fn max_output_default(&self) -> i64 {
         get_model_limits(Some(&format!("anthropic:{}", model_name(&self.model)))).max_completion_tokens.unwrap_or(DEFAULT_MAX_OUTPUT_TOKENS)
     }
@@ -519,6 +540,9 @@ impl LlmProvider for AnthropicProvider {
     }
     fn base_kwargs(&self) -> &Kwargs {
         &self.base_kwargs
+    }
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        self.web_search_messages(&[ChatMessage::user(crate::web_search::prompt(query))], max).await
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);

@@ -1,6 +1,6 @@
 use super::keyed::{exa, firecrawl, parse_exa, parse_firecrawl};
-use super::model::{parse_anthropic, parse_gemini, parse_model, parse_openai, search_at};
 use super::*;
+use async_trait::async_trait;
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -130,93 +130,195 @@ async fn a_rejected_key_is_a_reason_without_the_key() {
     assert_eq!(e.0, "Firecrawl account is out of credits (HTTP 402)");
 }
 
-#[tokio::test]
-async fn a_failed_source_falls_back_with_a_note() {
-    let out = compose("Exa", Err(SourceError("Exa rate limit or quota reached (HTTP 429)".into())), true, || async { r#"[{"title":"free"}]"#.to_string() }).await;
-    assert_eq!(out, "Note: Exa rate limit or quota reached (HTTP 429); used the free search instead.\n[{\"title\":\"free\"}]");
-    let out = compose("Exa", Err(SourceError("no Exa API key is set".into())), false, || async { unreachable!("fallback is off") }).await;
-    assert_eq!(out, "Web search failed: no Exa API key is set.");
+
+// ── router ──────────────────────────────────────────────────────────────
+
+/// Stand-in sources: each id answers its scripted outcomes in turn (the
+/// last one repeats), and every call is recorded.
+struct Fake {
+    script: Mutex<std::collections::HashMap<String, Vec<Result<String, SourceError>>>>,
+    keys: Mutex<std::collections::HashMap<String, u64>>,
+    calls: Mutex<Vec<String>>,
+}
+
+impl Fake {
+    fn new(script: &[(&str, Vec<Result<&str, SourceError>>)]) -> Self {
+        let script = script.iter().map(|(id, outs)| (id.to_string(), outs.iter().map(|o| o.clone().map(String::from)).collect())).collect();
+        Self { script: Mutex::new(script), keys: Mutex::default(), calls: Mutex::default() }
+    }
+    fn calls(&self) -> Vec<String> {
+        std::mem::take(&mut *self.calls.lock().unwrap())
+    }
+}
+
+#[async_trait]
+impl Sources for Fake {
+    async fn run(&self, id: &str, _q: &Query) -> Result<String, SourceError> {
+        self.calls.lock().unwrap().push(id.to_string());
+        let mut script = self.script.lock().unwrap();
+        let outs = script.get_mut(id).expect("scripted source");
+        if outs.len() > 1 {
+            outs.remove(0)
+        } else {
+            outs[0].clone()
+        }
+    }
+    fn key_fingerprint(&self, id: &str) -> Option<u64> {
+        self.keys.lock().unwrap().get(id).copied()
+    }
+}
+
+fn order(ids: &[&str]) -> Vec<String> {
+    ids.iter().map(|s| s.to_string()).collect()
+}
+
+fn q() -> Query {
+    Query::new("rust", 5)
 }
 
 #[tokio::test]
-async fn working_sources_reach_the_model_unchanged() {
-    let v = json!([{"title": "A", "href": "https://a.example", "body": "b"}]);
-    let out = compose("Exa", Ok(v.clone()), true, || async { unreachable!("no fallback on success") }).await;
-    assert_eq!(out, v.to_string());
-    let out = compose("Exa", Ok(json!([])), true, || async { unreachable!() }).await;
-    assert_eq!(out, "No result found");
-}
-
-#[test]
-fn only_providers_with_built_in_search_are_accepted() {
-    assert_eq!(parse_model("openai:gpt-5-mini").unwrap().3, "gpt-5-mini");
-    assert_eq!(parse_model("googlegenai:gemini-2.5-flash").unwrap().1, "Gemini");
-    assert!(parse_model("deepseek:chat").unwrap_err().0.contains("no built-in web search"));
-    assert!(parse_model("openai").is_err());
-}
-
-#[test]
-fn openai_answers_list_cited_then_searched_pages() {
-    let v = json!({"output": [
-        {"type": "web_search_call", "action": {"type": "search", "sources": [{"type": "url", "url": "https://b.example"}, {"type": "url", "url": "https://a.example"}]}},
-        {"type": "message", "content": [{"type": "output_text", "text": "Answer.", "annotations": [{"type": "url_citation", "url": "https://a.example", "title": "A"}]}]},
-    ]});
-    let (answer, r) = parse_openai(&v);
-    assert_eq!(answer, "Answer.");
-    assert_eq!(r.iter().map(|x| x["href"].as_str().unwrap()).collect::<Vec<_>>(), ["https://a.example", "https://b.example"]);
-}
-
-#[test]
-fn anthropic_answers_keep_cited_text_and_report_search_errors() {
-    let v = json!({"content": [
-        {"type": "server_tool_use", "id": "s1", "name": "web_search", "input": {"query": "q"}},
-        {"type": "web_search_tool_result", "tool_use_id": "s1", "content": [{"type": "web_search_result", "url": "https://b.example", "title": "B", "encrypted_content": "x"}]},
-        {"type": "text", "text": "It is so.", "citations": [{"type": "web_search_result_location", "url": "https://a.example", "title": "A", "cited_text": "so it is"}]},
-    ]});
-    let (answer, r) = parse_anthropic(&v).unwrap();
-    assert_eq!(answer, "It is so.");
-    assert_eq!(r, vec![json!({"title": "A", "href": "https://a.example", "body": "so it is"}), json!({"title": "B", "href": "https://b.example", "body": ""})]);
-    let failed = json!({"content": [{"type": "web_search_tool_result", "content": {"type": "web_search_tool_result_error", "error_code": "max_uses_exceeded"}}]});
-    assert_eq!(parse_anthropic(&failed).unwrap_err().0, "Anthropic search failed (max_uses_exceeded)");
-}
-
-#[test]
-fn gemini_grounding_chunks_become_results_with_supported_text() {
-    let v = json!({"candidates": [{"content": {"parts": [{"text": "Fact one. "}, {"text": "Fact two."}]}, "groundingMetadata": {
-        "groundingChunks": [{"web": {"uri": "https://g.example/1", "title": "one.example"}}, {"web": {"uri": "https://g.example/2", "title": "two.example"}}],
-        "groundingSupports": [{"segment": {"text": "Fact one."}, "groundingChunkIndices": [0]}, {"segment": {"text": "Fact two."}, "groundingChunkIndices": [0, 1]}],
-    }}]});
-    let (answer, r) = parse_gemini(&v);
-    assert_eq!(answer, "Fact one. Fact two.");
-    assert_eq!(r[0], json!({"title": "one.example", "href": "https://g.example/1", "body": "Fact one. Fact two."}));
-    assert_eq!(r[1]["body"], "Fact two.");
+async fn the_first_source_that_answers_wins_without_a_note() {
+    let f = Fake::new(&[("exa", vec![Ok(r#"[{"title":"exa"}]"#)]), ("free", vec![Ok("free")])]);
+    let out = route(&f, &Cooldowns::default(), &order(&["exa", "free"]), &q()).await;
+    assert_eq!(out, r#"[{"title":"exa"}]"#);
+    assert_eq!(f.calls(), ["exa"]);
 }
 
 #[tokio::test]
-async fn model_search_requests_each_providers_search_tool() {
+async fn a_source_out_of_credits_hands_over_and_is_skipped_for_a_while() {
+    let f = Fake::new(&[
+        ("codex", vec![Err(SourceError("ChatGPT search rate or usage limit reached (HTTP 429)".into(), FailKind::Quota))]),
+        ("exa", vec![Ok("from exa")]),
+        ("free", vec![Ok("free")]),
+    ]);
+    let cd = Cooldowns::default();
+    let out = route(&f, &cd, &order(&["codex", "exa", "free"]), &q()).await;
+    assert_eq!(out, "Note: ChatGPT search rate or usage limit reached (HTTP 429); used Exa instead.\nfrom exa");
+    assert_eq!(f.calls(), ["codex", "exa"]);
+    let out = route(&f, &cd, &order(&["codex", "exa", "free"]), &q()).await;
+    assert_eq!(out, "Note: ChatGPT search rate or usage limit reached (HTTP 429) (skipped for 10 more min); used Exa instead.\nfrom exa");
+    assert_eq!(f.calls(), ["exa"], "the cooling source is not called");
+}
+
+#[tokio::test]
+async fn a_rejected_key_is_skipped_until_the_key_changes() {
+    let f = Fake::new(&[("exa", vec![Err(SourceError("Exa rejected the API key (HTTP 401)".into(), FailKind::Auth)), Ok("exa again")]), ("free", vec![Ok("free")])]);
+    f.keys.lock().unwrap().insert("exa".into(), 1);
+    let cd = Cooldowns::default();
+    let out = route(&f, &cd, &order(&["exa", "free"]), &q()).await;
+    assert_eq!(out, "Note: Exa rejected the API key (HTTP 401); used the free search instead.\nfree");
+    let out = route(&f, &cd, &order(&["exa", "free"]), &q()).await;
+    assert!(out.starts_with("Note: Exa rejected the API key (HTTP 401) (skipped until its key changes)"), "{out}");
+    assert_eq!(f.calls(), ["exa", "free", "free"]);
+    f.keys.lock().unwrap().insert("exa".into(), 2);
+    assert_eq!(route(&f, &cd, &order(&["exa", "free"]), &q()).await, "exa again");
+}
+
+#[tokio::test]
+async fn an_outage_is_retried_on_the_next_search() {
+    let f = Fake::new(&[("firecrawl", vec![Err(SourceError::other("Firecrawl is unavailable (HTTP 503)")), Ok("fc")]), ("free", vec![Ok("free")])]);
+    let cd = Cooldowns::default();
+    assert!(route(&f, &cd, &order(&["firecrawl", "free"]), &q()).await.starts_with("Note: Firecrawl is unavailable (HTTP 503); used the free search instead."));
+    assert_eq!(route(&f, &cd, &order(&["firecrawl", "free"]), &q()).await, "fc");
+}
+
+#[tokio::test]
+async fn an_empty_result_is_an_answer() {
+    let f = Fake::new(&[("exa", vec![Ok("No result found")]), ("free", vec![Ok("free")])]);
+    assert_eq!(route(&f, &Cooldowns::default(), &order(&["exa", "free"]), &q()).await, "No result found");
+    assert_eq!(f.calls(), ["exa"]);
+}
+
+#[tokio::test]
+async fn when_every_source_fails_the_model_reads_every_reason() {
+    let f = Fake::new(&[
+        ("exa", vec![Err(SourceError("Exa account is out of credits (HTTP 402)".into(), FailKind::Quota))]),
+        ("firecrawl", vec![Err(SourceError("Firecrawl rate limit or quota reached (HTTP 429)".into(), FailKind::Quota))]),
+    ]);
+    let cd = Cooldowns::default();
+    let out = route(&f, &cd, &order(&["exa", "firecrawl"]), &q()).await;
+    assert_eq!(out, "Web search failed: Exa account is out of credits (HTTP 402); Firecrawl rate limit or quota reached (HTTP 429).");
+    // Both cooling: they are tried anyway rather than searching nothing.
+    f.calls();
+    route(&f, &cd, &order(&["exa", "firecrawl"]), &q()).await;
+    assert_eq!(f.calls(), ["exa", "firecrawl"]);
+}
+
+#[tokio::test]
+async fn only_free_behaves_as_before_the_ordered_list() {
+    let f = Fake::new(&[("free", vec![Ok("No result found")])]);
+    assert_eq!(route(&f, &Cooldowns::default(), &WebSearchSettings::default().effective_order(), &q()).await, "No result found");
+    assert_eq!(f.calls(), ["free"]);
+}
+
+#[test]
+fn sources_have_the_names_the_user_knows() {
+    assert_eq!(source_label("free"), "Free search");
+    assert_eq!(source_label("exa"), "Exa");
+    assert_eq!(source_label("codex"), "ChatGPT search");
+    assert_eq!(source_label("anthropic"), "Claude search");
+    assert!(is_known_source("codex") && is_known_source("openrouter"));
+    assert!(!is_known_source("deepseek") && !is_known_source("copilot") && !is_known_source("bing"));
+}
+
+#[test]
+fn provider_failures_read_as_reasons_without_urls() {
+    use appv3_providers::types::ProviderError;
+    let e = ProviderError::http(429, "https://chatgpt.com/backend-api/codex/responses?k=secret", "{}".into(), vec![]);
+    let r = model::reason("ChatGPT search", &e);
+    assert_eq!((r.0.as_str(), r.1), ("ChatGPT search rate or usage limit reached (HTTP 429)", FailKind::Quota));
+    let r = model::reason("Claude search", &ProviderError::http(401, "https://x", String::new(), vec![]));
+    assert_eq!(r.1, FailKind::Auth);
+    let r = model::reason("Gemini search", &ProviderError::Unconfigured("Google API key is required. Add one in Settings → Models.".into()));
+    assert_eq!(r.0, "Gemini search: Google API key is required. Add one in Settings → Models");
+}
+
+// ── provider built-in search, against stand-ins ─────────────────────────
+
+use appv3_providers::types::{Kwargs, LlmProvider};
+
+#[tokio::test]
+async fn openai_xai_and_openrouter_search_with_their_tools() {
     let (base, seen) = stub(200, json!({"output": [{"type": "message", "content": [{"type": "output_text", "text": "ok", "annotations": [{"type": "url_citation", "url": "https://a.example", "title": "A"}]}]}]})).await;
-    let v = search_at("openai", &base, "sk-1", "gpt-5-mini", &Query::new("q", 5)).await.unwrap();
-    assert_eq!(v["answer"], "ok");
+    let mut p = appv3_providers::openai::OpenAiProvider::new("sk-1", "gpt-5-mini", &base, Kwargs::new(), appv3_providers::openai::CompletionsDialect::OpenAi, true).unwrap();
+    p.provider_name = Some("openai".into());
+    let a = p.web_search("q", 5).await.unwrap();
+    assert_eq!((a.answer.as_str(), a.results[0].url.as_str()), ("ok", "https://a.example"));
     let req = seen.lock().unwrap()[0].clone();
-    assert!(req.starts_with("POST /responses ") && req.contains(r#""type":"web_search""#), "{req}");
+    assert!(req.starts_with("POST /responses ") && req.contains(r#""type":"web_search""#) && !req.contains("tool_choice"), "{req}");
 
-    let (base, seen) = stub(200, json!({"content": [{"type": "text", "text": "ok"}]})).await;
-    search_at("anthropic", &base, "sk-ant", "claude-haiku-4-5", &Query::new("q", 5)).await.unwrap();
+    let (base, seen) = stub(200, json!({"choices": [{"message": {"content": "yes", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://o.example", "title": "O"}}]}}]})).await;
+    let mut p = appv3_providers::openai::OpenAiProvider::new("or-1", "openai/gpt-5-mini", &base, Kwargs::new(), appv3_providers::openai::CompletionsDialect::OpenAi, false).unwrap();
+    p.provider_name = Some("openrouter".into());
+    let a = p.web_search("q", 5).await.unwrap();
+    assert_eq!(a.results[0].url, "https://o.example");
     let req = seen.lock().unwrap()[0].clone();
-    assert!(req.starts_with("POST /v1/messages ") && req.contains("web_search_20250305") && req.to_ascii_lowercase().contains("x-api-key: sk-ant"), "{req}");
+    assert!(req.starts_with("POST /chat/completions ") && req.contains(r#""plugins":[{"id":"web""#), "{req}");
+
+    let mut p = appv3_providers::openai::OpenAiProvider::new("k", "m", &base, Kwargs::new(), appv3_providers::openai::CompletionsDialect::OpenAi, false).unwrap();
+    p.provider_name = Some("deepseek".into());
+    assert_eq!(p.web_search("q", 5).await.unwrap_err().to_string(), "deepseek has no built-in web search");
+}
+
+#[tokio::test]
+async fn anthropic_and_gemini_search_with_their_tools() {
+    let (base, seen) = stub(200, json!({"content": [{"type": "text", "text": "ok"}]})).await;
+    let p = appv3_providers::anthropic::AnthropicProvider::new("sk-ant", "claude-haiku-4-5", &base, Kwargs::new()).unwrap();
+    assert_eq!(p.web_search("q", 5).await.unwrap().answer, "ok");
+    let req = seen.lock().unwrap()[0].clone();
+    let want = format!("x-api-key: {}", ["sk", "ant"].join("-"));
+    assert!(req.starts_with("POST /v1/messages ") && req.contains("web_search_20250305") && req.to_ascii_lowercase().contains(&want), "{req}");
 
     let (base, seen) = stub(200, json!({"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})).await;
-    search_at("googlegenai", &base, "AIza-1", "gemini-2.5-flash", &Query::new("q", 5)).await.unwrap();
+    let p = appv3_providers::google::GoogleGenAiProvider::new("AIza-1", "gemini-2.5-flash", &base, Kwargs::new()).unwrap();
+    assert_eq!(p.web_search("q", 5).await.unwrap().answer, "ok");
     let req = seen.lock().unwrap()[0].clone();
     assert!(
         req.starts_with("POST /models/gemini-2.5-flash:generateContent ") && req.contains("google_search") && !req.lines().next().unwrap().contains("AIza"),
         "the key goes in a header, not the URL: {req}"
     );
-}
 
-#[tokio::test]
-async fn an_empty_model_answer_is_a_failure_so_fallback_runs() {
     let (base, _) = stub(200, json!({"candidates": []})).await;
-    let e = search_at("googlegenai", &base, "k", "gemini-2.5-flash", &Query::new("q", 5)).await.unwrap_err();
-    assert_eq!(e.0, "the model's search returned nothing");
+    let p = appv3_providers::google::GoogleGenAiProvider::new("k", "gemini-2.5-flash", &base, Kwargs::new()).unwrap();
+    assert_eq!(p.web_search("q", 5).await.unwrap_err().to_string(), "the model's search returned nothing");
 }

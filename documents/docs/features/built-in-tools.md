@@ -208,15 +208,22 @@ MCP.
 - **Resilient web search Exa fallback** `[v2.21.0]` — `web_search` uses `web_search_exa`
   with Server-Sent Events (SSE) stream parsing and normalized result structures
   when DDGS search backends are unreachable or return no results.
-- **Choose the web search source** `[v3.68.0]` — Settings → Web search picks
-  where `web_search` gets results: the free search (default, unchanged), Exa or
-  Firecrawl with your own API key (stored in `credentials.yaml`;
-  `EXA_API_KEY` / `FIRECRAWL_API_KEY` override it), or your model provider's
-  built-in search (OpenAI, Anthropic, Gemini) through a model already set up in
-  Models, which returns a short answer and its sources. **Test** runs one real
-  query. When a paid source fails (rejected key, quota used up, outage) the
-  search falls back to the free one and tells the model why, unless fallback
-  is turned off.
+- **Web search sources, in your order** `[v3.68.0]` — Settings → Web search
+  lists the sources `web_search` tries, top to bottom: the free search (the
+  default, and the only one with no setup), Exa or Firecrawl with your own API
+  key (stored in `credentials.yaml`; `EXA_API_KEY` / `FIRECRAWL_API_KEY`
+  override it), and the built-in search of models you connected in Models —
+  ChatGPT (your Codex sign-in), OpenAI, Claude (an API key or a Claude
+  sign-in plugin), Gemini, Vertex AI, xAI and OpenRouter — through a model you
+  pick, which returns a short answer and its sources. Drag rows by their handle
+  to reorder (mouse, touch or keyboard), switch one off to skip it, and
+  **Test** any row with one real query. Saving a key adds its service just
+  above the free search; model searches start off, since they cost money or
+  plan quota. When a source fails (rejected key, quota used up, outage) the
+  next one answers and the model is told why in one line; a source out of
+  quota is skipped for 10 minutes, one whose key was rejected until the key
+  changes, and a subscription at its limit first moves to your other signed-in
+  accounts. Settings written by earlier versions keep their behavior.
 - **Search usage guidance** `[v2.21.0]` — `web_search` instructions guide agents to
   write focused queries, fetch known URLs directly, evaluate primary sources,
   and report uncertainty when search results cannot be verified.

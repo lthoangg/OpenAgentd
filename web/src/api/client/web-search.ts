@@ -1,12 +1,13 @@
 /**
- * OpenAgentd API client — Settings → Web search: where the agent's
- * `web_search` tool gets results, the Exa / Firecrawl keys, and a test search.
+ * OpenAgentd API client — Settings → Web search: the ordered sources the
+ * agent's `web_search` tool tries (top to bottom, moving on when one fails),
+ * the model each provider source searches with, the Exa / Firecrawl keys,
+ * and a test search.
  */
 
 import { apiBaseUrl } from '../base-url'
 import { parseDetailOrThrow } from './_shared'
 
-export type WebSearchSource = 'free' | 'exa' | 'firecrawl' | 'model'
 export type WebSearchService = 'exa' | 'firecrawl'
 
 export type WebSearchKey = {
@@ -17,17 +18,39 @@ export type WebSearchKey = {
   env_pinned: boolean
 }
 
-export type WebSearchSettings = {
-  source: WebSearchSource
-  /** `<provider>:<model>` used when `source` is `model`. */
-  model: string
-  fallback: boolean
-  keys: Record<WebSearchService, WebSearchKey>
-  /** Model providers with built-in search. */
-  model_providers: { id: string; label: string }[]
+export type WebSearchSource = {
+  /** `free`, `exa`, `firecrawl`, or a model provider id (`codex`, `anthropic`, …). */
+  id: string
+  /** "Free search", "Exa", "ChatGPT search". */
+  label: string
+  kind: 'free' | 'key' | 'provider'
+  /** Set up: a key saved, or the provider connected. */
+  available: boolean
+  /** In the order searches try. */
+  enabled: boolean
+  /** Skipped for now after a quota or key failure. */
+  cooling: { reason: string; retry_in_s: number | null } | null
+  /** Provider sources: the provider's name in Settings → Models. */
+  provider_label?: string
+  /** Provider sources: the model that searches (bare model id). */
+  model?: string | null
+  /** Keyed sources: the saved key. */
+  key?: WebSearchKey
 }
 
-export type WebSearchSettingsUpdate = Partial<Pick<WebSearchSettings, 'source' | 'model' | 'fallback'>>
+export type WebSearchSettings = {
+  /** Source ids in the order searches try them. */
+  order: string[]
+  /** Provider id → model that searches. */
+  models: Record<string, string>
+  /** Every source: enabled ones first, in order. */
+  sources: WebSearchSource[]
+  keys: Record<WebSearchService, WebSearchKey>
+  /** Connected providers without a built-in search. */
+  no_search_providers: string[]
+}
+
+export type WebSearchSettingsUpdate = { order?: string[]; models?: Record<string, string> }
 
 export type WebSearchTestResult = {
   ok: boolean
@@ -56,12 +79,12 @@ export function updateWebSearchSettings(body: WebSearchSettingsUpdate): Promise<
   return send('PUT', BASE(), body, 'PUT /settings/web-search')
 }
 
-/** Saves a key; an empty one removes it. */
+/** Saves a key (its service joins the order); an empty one removes it. */
 export function saveWebSearchKey(service: WebSearchService, apiKey: string): Promise<WebSearchKey> {
   return send('PUT', `${BASE()}/keys/${service}`, { api_key: apiKey }, `PUT /settings/web-search/keys/${service}`)
 }
 
-/** One search through `source`; `api_key` tries a key before it is saved. */
-export function testWebSearch(body: { source: WebSearchSource; api_key?: string; model?: string }): Promise<WebSearchTestResult> {
+/** One search through `source`; `api_key` tries a key before it is saved, `model` a model. */
+export function testWebSearch(body: { source: string; api_key?: string; model?: string }): Promise<WebSearchTestResult> {
   return send('POST', `${BASE()}/test`, body, 'POST /settings/web-search/test')
 }

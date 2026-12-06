@@ -1,6 +1,8 @@
-// Settings → Web search: switch to Exa, test a wrong and a right key, save
-// it, and see the agent's next web_search use it; an exhausted key falls
-// back to the free search with a note; model search through anthropic:stub.
+// Settings → Web search: the ordered sources. Save an Exa key (it joins the
+// order above the free search), drag rows to reorder with a real pointer (a
+// mouse on desktop, a finger on the phone), turn on Claude search through
+// anthropic:stub and drag it to the top; the agent's web_search uses Claude,
+// and when Claude fails it moves on to Exa and says so in one line.
 // Exa is a stand-in served here on EXA_STUB_PORT (drive.sh points the
 // backend's EXA_BASE_URL at it).
 // Feature notes: ../../features/web-search.md
@@ -31,50 +33,89 @@ function fakeExa(port) {
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, seen })))
 }
 
-export default async function webSearch({ page, expect, step, open, phone, run, api, send, newSessionInDemo, modelRequests }) {
+export default async function webSearch({ page, expect, step, open, phone, run, api, send, newSessionInDemo, modelRequests, sessionId }) {
+  let session = null
   const exa = await fakeExa(Number(process.env.EXA_STUB_PORT ?? 8793))
   const dialog = page.getByRole("dialog", { name: "Settings" })
+  const orderList = dialog.getByRole("list", { name: "Search order" })
+  const offList = dialog.getByRole("list", { name: "Turned off" })
+  const exaForm = dialog.getByRole("form", { name: "Exa key" })
+  const row = (id) => dialog.locator(`li[data-source="${id}"]`)
+  const shownOrder = () => orderList.locator(":scope > li").evaluateAll((lis) => lis.map((li) => li.getAttribute("data-source")))
+  const storedOrder = async () => (await api("GET", "/settings/web-search")).order
   const openWebSearch = async () => {
-    await open("/")
+    // On a phone "/" can come back to the last session; the list has Settings.
+    await open(phone ? "/sessions" : "/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await dialog.getByRole("searchbox", { name: "Search settings" }).fill("exa")
-    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: "Search with, in Web search" }).click()
+    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: "Search order, in Web search" }).click()
     await expect(dialog.getByRole("heading", { name: "Web search", level: 1 })).toBeVisible()
+  }
+  /** Drag `label`'s handle onto `target` (its top or bottom part): a finger on the phone, the mouse on desktop. */
+  const drag = async (label, target, where) => {
+    const handle = dialog.getByRole("button", { name: `Drag to reorder ${label}` })
+    await handle.scrollIntoViewIfNeeded()
+    const a = await handle.boundingBox()
+    const b = await target.boundingBox()
+    const x = Math.round(a.x + a.width / 2)
+    const y0 = Math.round(a.y + a.height / 2)
+    const y1 = Math.round(where === "below" ? b.y + b.height * 0.9 : b.y + b.height * 0.1)
+    if (phone) {
+      const cdp = await page.context().newCDPSession(page)
+      const at = (y) => ({ type: "touchMove", touchPoints: [{ x, y, id: 1 }] })
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0, id: 1 }] })
+      for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", at(Math.round(y0 + ((y1 - y0) * i) / 10)))
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await cdp.detach()
+    } else {
+      await page.mouse.move(x, y0)
+      await page.mouse.down()
+      await page.mouse.move(x, y1, { steps: 10 })
+      await page.mouse.up()
+    }
   }
   const toolResultSeen = (text) => modelRequests().some((r) => JSON.stringify(r.request).includes(text))
   try {
-    await step("open Settings → Web search by searching for Exa", async () => {
+    await step("with no search source set up, the order holds only the free search", async () => {
       // Each width starts from the defaults: the server is shared by both runs.
       await api("PUT", "/settings/web-search/keys/exa", { api_key: "" })
-      await api("PUT", "/settings/web-search", { source: "free", model: "", fallback: true })
+      await api("PUT", "/settings/web-search", { order: ["free"], models: { anthropic: "" } })
+      // A Claude search left cooling by the other width is cleared by a passing test.
+      await api("POST", "/settings/web-search/test", { source: "anthropic", model: "anthropic:stub" })
       await openWebSearch()
-      await expect(dialog.getByRole("radio", { name: "Free" })).toBeChecked()
-    })
-
-    await step("choose Exa: it says no key is saved yet", async () => {
-      await dialog.getByRole("radio", { name: "Exa" }).click()
-      await expect(dialog.getByRole("radio", { name: "Exa" })).toBeChecked()
-      await expect(dialog.getByText("No key saved yet")).toBeVisible()
-      await expect(dialog.getByText("Searches use the free search until you save a key.")).toBeVisible()
+      await expect.poll(shownOrder).toEqual(["free"])
+      // The drive backend has Anthropic connected: Claude search waits, off.
+      await expect(offList.getByRole("switch", { name: "Use Claude search" })).not.toBeChecked()
+      await expect(dialog.getByRole("button", { name: /Drag to reorder/ })).toHaveCount(0)
+      await expect(dialog.getByRole("switch", { name: "Use Free search" })).toBeDisabled()
     })
 
     await step("Test with a wrong key says Exa rejected it", async () => {
-      await dialog.getByLabel("Exa API key").fill("exa-wrong-key-9999")
-      await dialog.getByRole("button", { name: "Test" }).click()
+      await exaForm.getByLabel("Exa API key").fill("exa-wrong-key-9999")
+      await exaForm.getByRole("button", { name: "Test" }).click()
       await expect(dialog.getByText("✕ Exa rejected the API key (HTTP 401)")).toBeVisible()
     })
 
-    await step("Test with the right key works, and Save keeps only its last characters", async () => {
-      await dialog.getByLabel("Exa API key").fill(GOOD_KEY)
-      await dialog.getByRole("button", { name: "Test" }).click()
-      await expect(dialog.getByText(/✓ Works — 2 results in \d+\.\d s/)).toBeVisible()
-      await dialog.getByRole("button", { name: "Save" }).click()
+    await step("saving the right key puts Exa first, above the free search", async () => {
+      await exaForm.getByLabel("Exa API key").fill(GOOD_KEY)
+      await exaForm.getByRole("button", { name: "Save" }).click()
       await expect(dialog.getByText(/Saved key …0001/)).toBeVisible()
-      await expect(dialog.getByText("No key saved yet")).toHaveCount(0)
+      await expect.poll(shownOrder).toEqual(["exa", "free"])
       const stored = await api("GET", "/settings/web-search")
-      expect(stored.source).toBe("exa")
+      expect(stored.order).toEqual(["exa", "free"])
       expect(stored.keys.exa).toEqual({ saved: true, hint: "…0001", env_pinned: false })
       expect(JSON.stringify(stored)).not.toContain(GOOD_KEY)
+    })
+
+    await step(`drag Exa below the free search with ${phone ? "a finger" : "the mouse"}`, async () => {
+      await drag("Exa", row("free"), "below")
+      await expect.poll(shownOrder).toEqual(["free", "exa"])
+      await expect.poll(storedOrder).toEqual(["free", "exa"])
+    })
+
+    await step("and drag it back to the top", async () => {
+      await drag("Exa", row("free"), "above")
+      await expect.poll(storedOrder).toEqual(["exa", "free"])
     })
 
     await step("the agent's next web_search gets Exa's results", async () => {
@@ -85,30 +126,55 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       const call = exa.seen.slice(before).find((r) => r.body.includes(`drive ${run}`))
       expect(call?.key).toBe(GOOD_KEY)
       expect(toolResultSeen("Exa drive result one")).toBe(true)
+      session = sessionId()
     })
 
-    await step("an exhausted key falls back to the free search and the agent is told why", async () => {
-      await send(`drive:script return await tools.web_search({ query: "quota ${run}" })`)
-      await expect(page.getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible({ timeout: 30_000 })
-      expect(toolResultSeen("Note: Exa rate limit or quota reached (HTTP 429); used the free search instead.")).toBe(true)
-    })
-
-    await step("model search: pick anthropic:stub, Test, and the provider got its search tool", async () => {
+    await step("turn on Claude search: it asks for the model that searches, then joins the order", async () => {
       await openWebSearch()
-      await dialog.getByRole("radio", { name: "Your model" }).click()
-      await expect(dialog.getByText("Choose a model", { exact: true })).toBeVisible()
-      const combo = dialog.getByLabel("Model that searches")
+      await offList.getByRole("switch", { name: "Use Claude search" }).click()
+      const combo = dialog.getByLabel("Model for Claude search")
       await combo.click()
-      await combo.fill("anthropic:stub")
+      await combo.fill("stub")
       await page.getByRole("option", { name: /stub/ }).first().click()
-      await expect(dialog.getByRole("radio", { name: "Your model" })).toBeChecked()
-      await dialog.getByRole("button", { name: "Test" }).click()
-      await expect(dialog.getByText(/✓ Works/)).toBeVisible({ timeout: 20_000 })
-      const stored = await api("GET", "/settings/web-search")
-      expect([stored.source, stored.model]).toEqual(["model", "anthropic:stub"])
+      await expect.poll(storedOrder).toEqual(["exa", "free", "anthropic"])
+      expect((await api("GET", "/settings/web-search")).models).toEqual({ anthropic: "stub" })
+    })
+
+    await step("drag Claude search to the top", async () => {
+      await drag("Claude search", row("exa"), "above")
+      await expect.poll(shownOrder).toEqual(["anthropic", "exa", "free"])
+      await expect.poll(storedOrder).toEqual(["anthropic", "exa", "free"])
+    })
+
+    await step("Test on the Claude row works and the provider got its search tool", async () => {
+      await row("anthropic").getByRole("button", { name: "Test" }).click()
+      await expect(row("anthropic").getByText(/✓ Works/)).toBeVisible({ timeout: 20_000 })
       const searched = modelRequests().filter((r) => r.protocol === "messages" && JSON.stringify(r.request).includes("web_search_20250305"))
       expect(searched.length).toBeGreaterThan(0)
-      if (phone) await expect(dialog.getByRole("button", { name: "Test" })).toBeVisible()
+    })
+
+    await step("the agent searches with Claude first", async () => {
+      await open(`/${session}`)
+      const before = exa.seen.length
+      await send(`drive:script return await tools.web_search({ query: "claude ${run}" })`)
+      await expect(page.getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible({ timeout: 20_000 })
+      expect(modelRequests().some((r) => r.protocol === "messages" && JSON.stringify(r.request).includes(`Query: claude ${run}`))).toBe(true)
+      expect(exa.seen.slice(before).length).toBe(0)
+    })
+
+    await step("when Claude fails, Exa answers and the agent is told in one line", async () => {
+      // The stub fails a request whose prompt holds "drive:status 429"; the
+      // script builds it so the chat turn itself does not hold it.
+      await send(`drive:script return await tools.web_search({ query: ["drive", "status 429 ${run}"].join(":") })`)
+      await expect(page.getByText("Stub (chat): the tool finished.").nth(2)).toBeVisible({ timeout: 30_000 })
+      expect(toolResultSeen("Note: Claude search rate or usage limit reached (HTTP 429); used Exa instead.")).toBe(true)
+      expect(toolResultSeen("Exa drive result one")).toBe(true)
+    })
+
+    await step("Settings shows Claude search skipped for now", async () => {
+      await openWebSearch()
+      await expect(row("anthropic").getByText(/Skipped for (9|10) min/)).toBeVisible()
+      if (phone) await expect(row("anthropic").getByRole("button", { name: "Test" })).toBeVisible()
     })
   } finally {
     await new Promise((resolve) => exa.server.close(resolve))

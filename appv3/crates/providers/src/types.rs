@@ -456,4 +456,9 @@ pub trait LlmProvider: Send + Sync {
     fn pinned_credential(&self) -> Option<String> {
         None
     }
+    /// One search with the provider's built-in web search (the `web_search`
+    /// tool's provider sources). Providers without one answer an error.
+    async fn web_search(&self, _query: &str, _max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        Err(crate::web_search::unsupported(self.provider_name()))
+    }
 }

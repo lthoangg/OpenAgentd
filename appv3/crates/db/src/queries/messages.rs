@@ -817,6 +817,18 @@ pub async fn last_assistant_content(pool: &DbPool, session_id: &str) -> Result<O
     Ok(row.and_then(|r| r.0))
 }
 
+/// Content of the newest assistant row after `after_seq`: the final answer
+/// of a turn that started with [`last_assistant_seq`] at `after_seq`.
+pub async fn turn_answer(pool: &DbPool, session_id: &str, after_seq: i64) -> Result<Option<String>> {
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT content FROM session_messages WHERE session_id = ? AND role = 'assistant' AND seq > ? ORDER BY seq DESC, id DESC LIMIT 1")
+            .bind(db_id(session_id))
+            .bind(after_seq)
+            .fetch_optional(pool)
+            .await?;
+    Ok(row.and_then(|r| r.0))
+}
+
 /// `seq` of the newest assistant row, `0` when there is none: what a turn
 /// about to run comes after, for [`turn_prompt_authors`].
 pub async fn last_assistant_seq(pool: &DbPool, session_id: &str) -> Result<i64> {

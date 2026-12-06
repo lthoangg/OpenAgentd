@@ -591,6 +591,7 @@ impl AgentSession {
         store().mark_done(session_id);
         crate::session_activity::set_housekeeping(session_id, false);
         let floor = self.turn_floor.lock().unwrap().take();
+        let answer_after = floor.as_ref().filter(|(s, _)| s == session_id).map(|(_, seq)| *seq);
         let quiet = self.parent_session_id.is_none() && self.turn_is_quiet(session_id, floor).await;
         match &self.parent_session_id {
             None => {
@@ -605,7 +606,9 @@ impl AgentSession {
                     _ => None,
                 };
                 if let Some(label) = goal.map(notification::goal_status).or(label) {
-                    let mut payload = self.completion_notification(session_id, label).await;
+                    // A failed turn's last words are not its answer.
+                    let answer_after = answer_after.filter(|_| status != "error");
+                    let mut payload = self.completion_notification(session_id, label, answer_after).await;
                     payload["outcome"] = json!(notification::outcome(status == "error", goal));
                     if let Some(goal) = goal {
                         payload["goal"] = json!(goal);
@@ -688,7 +691,11 @@ impl AgentSession {
     /// `kind` stays `assistant_done` for a failed turn so clients that only
     /// know the original kinds still show it; the caller adds `outcome`,
     /// which says how the turn ended.
-    async fn completion_notification(&self, session_id: &str, status: &str) -> Value {
+    ///
+    /// The body is the headline of the turn's answer (the newest assistant
+    /// row after `answer_after`), which the phone push forwards as is; the
+    /// session title when there is none.
+    async fn completion_notification(&self, session_id: &str, status: &str, answer_after: Option<i64>) -> Value {
         let (title, workspace) = match db::get_session(&self.pool, session_id).await {
             Ok(Some(r)) => (r.title, Some(r.workspace)),
             Ok(None) => (None, None),
@@ -697,7 +704,18 @@ impl AgentSession {
                 (None, None)
             }
         };
-        let body = title.as_deref().and_then(notification::body).unwrap_or_else(|| format!("Session {}", crate::util::head_chars(session_id, 8)));
+        let answer = match answer_after {
+            Some(seq) => db::turn_answer(&self.pool, session_id, seq).await.unwrap_or_else(|e| {
+                tracing::warn!("completion_notification_answer_failed session_id={} error={}", session_id, e);
+                None
+            }),
+            None => None,
+        };
+        let body = answer
+            .as_deref()
+            .and_then(notification::headline)
+            .or_else(|| title.as_deref().and_then(notification::body))
+            .unwrap_or_else(|| format!("Session {}", crate::util::head_chars(session_id, 8)));
         json!({
             "type": "desktop_notification",
             "notification_id": uuid::Uuid::new_v4().to_string(),

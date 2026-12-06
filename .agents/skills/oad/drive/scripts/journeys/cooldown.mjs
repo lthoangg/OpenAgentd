@@ -42,7 +42,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
 
   await step("the first key is rate-limited: the turn goes on with the second", async () => {
     await send(`drive:limit ${SECONDS} ${run}`)
-    await expect(page.getByText(`Stub reply (chat): drive:limit ${SECONDS} ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): drive:limit ${SECONDS} ${run}`)).toBeVisible()
     // The chip names the account in use.
     await expect(chip).toHaveAccessibleName(new RegExp(`account ${spare}\\.`))
   })
@@ -67,7 +67,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
   await step("limited again: Settings shows the countdown", async () => {
     const again = `drive:limit ${SECONDS} again ${run}`
     await send(again)
-    await expect(page.getByText(`Stub reply (chat): ${again}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${again}`)).toBeVisible()
     // A phone's Settings button is on the home screen, not in a session.
     if (phone) await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()

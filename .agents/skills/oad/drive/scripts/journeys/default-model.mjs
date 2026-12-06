@@ -17,7 +17,7 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
 
   await step("Models opens on the default model, set to the stub", async () => {
     await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
-    await openSection("Models")
+    await openSection("Models & keys")
     await expect(dialog.getByRole("heading", { name: "Default model" })).toBeVisible()
     await expect(dialog.getByRole("combobox").first()).toHaveValue(/stub/)
     // local:stub has no thinking levels in the drive registry.
@@ -44,7 +44,10 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
 
   await step("Tools lists the built-in tools, with nothing to change", async () => {
     if (phone) await page.reload({ waitUntil: "load" })
-    await openSection("Tools")
+    // Tools is a row of Agent.
+    await openSection("Agent")
+    await dialog.getByRole("button", { name: /^Tools\b/ }).click()
+    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
     for (const group of ["Files", "Commands and web", "Planning and teamwork", "Extensions"]) {
       await expect(dialog.getByRole("heading", { name: group })).toBeVisible()
     }
@@ -53,15 +56,11 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
     await expect(dialog.getByRole("button", { name: "Save" })).toHaveCount(0)
   })
 
-  await step("opening a tool shows its full description and its parameters", async () => {
+  await step("opening a tool shows its full description, with no parameter list", async () => {
     const tool = dialog.getByRole("button", { name: /^read\b/ })
     await tool.click()
     await expect(tool).toHaveAttribute("aria-expanded", "true")
-    const params = dialog.getByRole("definition").first()
-    await expect(params).toBeVisible()
-    const list = dialog.getByLabel("read parameters")
-    await expect(list.getByText("path", { exact: true })).toBeVisible()
-    await expect(list.getByText("required").first()).toBeVisible()
+    await expect(dialog.getByLabel("read parameters")).toHaveCount(0)
     // The same text the server gives the model, past its first sentence.
     const read = (await api("GET", "/agents/registry")).tools.find((t) => t.name === "read")
     expect(read.details.length).toBeGreaterThan(20)

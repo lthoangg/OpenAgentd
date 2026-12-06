@@ -1,15 +1,68 @@
-// Find a setting by search, change it, and see it kept.
+// Six pages (redesign 5.1, gallery page 6); find a setting by search, change
+// it, and see it kept. Screens also go to STAGE_SHOTS/5.1 in both themes.
 // Feature notes: ../../features/settings.md
+import { mkdirSync } from "node:fs"
+
+const SHOTS = process.env.STAGE_SHOTS
+const SIX = ["General", "Models & keys", "Extensions", "Agent", "Devices", "About"]
+
 export default async function settings({ page, expect, step, open, phone }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
+  const width = phone ? 390 : 1440
+  if (phone) await page.setViewportSize({ width: 390, height: 844 })
+  const shot = async (name) => {
+    if (!SHOTS) return
+    mkdirSync(`${SHOTS}/5.1`, { recursive: true })
+    for (const theme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.waitForTimeout(250)
+      await page.screenshot({ path: `${SHOTS}/5.1/${name}-${width}-${theme}.png` })
+    }
+    await page.emulateMedia({ colorScheme: null })
+  }
+  // A page's row: on a phone the list's button, on a desktop the sidebar's.
+  const pageRow = (name) => dialog.getByRole("button", { name: new RegExp(`^${name.replace(/[&]/g, "\\$&")}\\b`) }).first()
   const openSettings = async () => {
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await expect(dialog.getByRole("searchbox", { name: "Search settings" })).toBeVisible()
   }
 
-  await step("open Settings", async () => {
+  await step("open Settings: six pages, About last", async () => {
     await open("/")
     await openSettings()
+    for (const name of SIX) await expect(pageRow(name)).toBeVisible()
+    for (const old of ["Tools", "Skills", "Connectors", "Memory", "Blocked files", "Secrets"]) {
+      await expect(dialog.getByRole("button", { name: old, exact: true })).toHaveCount(0)
+    }
+    await shot("index")
+  })
+
+  await step("Extensions: one list with a Show filter, and adding is done in chat", async () => {
+    await pageRow("Extensions").click()
+    await expect(dialog.getByRole("heading", { name: "Extensions", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("radiogroup", { name: "Show" })).toBeVisible()
+    await expect(dialog.getByText(/To add one, ask in any chat/)).toBeVisible()
+    await shot("extensions")
+  })
+
+  await step("Agent: rows open Tools and come back to Agent", async () => {
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+    await pageRow("Agent").click()
+    await expect(dialog.getByRole("heading", { name: "Agent", level: 1 })).toBeVisible()
+    await shot("agent")
+    await dialog.getByRole("button", { name: /^Tools\b/ }).click()
+    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
+    await dialog.getByRole("button", { name: "Back to Agent" }).filter({ visible: true }).click()
+    await expect(dialog.getByRole("heading", { name: "Agent", level: 1 })).toBeVisible()
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+  })
+
+  await step("Models & keys holds the keys the agent uses", async () => {
+    await pageRow("Models & keys").click()
+    await expect(dialog.getByRole("heading", { name: "Models & keys", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("heading", { name: "Keys the agent uses" })).toBeVisible({ timeout: 15_000 })
+    await shot("models")
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
   await step("search lands on the setting it names", async () => {

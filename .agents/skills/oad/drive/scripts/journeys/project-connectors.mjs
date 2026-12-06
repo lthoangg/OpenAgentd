@@ -67,7 +67,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
   await step("the agent uses it by its name in this session", async () => {
     const code = `return await tools.mcp({ action: "call", server: "${name}", tool: "echo", arguments: { x: "hi-${run}" } })`
     await send(`drive:script ${code}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator("p").filter({ hasText: /^Stub \(\w+\): the tool finished\.$/ })).toBeVisible({ timeout: 30_000 })
     const lead = await history(sessionId())
     const call = lead.messages.filter((m) => m.role === "tool").at(-1)
     const result = await api("GET", `/agent/${sessionId()}/tool-results/${call.tool_call_id}`)
@@ -83,17 +83,16 @@ export default async function projectConnectors({ page, expect, step, phone, api
     await page.keyboard.press("Escape")
   })
 
-  await step("Settings → Connectors lists it from this project", async () => {
+  await step("Settings → Extensions lists it, and its editor says it is from this project", async () => {
     // A phone keeps Settings in the Sessions toolbar.
     if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "Settings" })
-    await dialog.getByRole("button", { name: /^Connectors\b/ }).click()
-    // Not a gallery address, so it is under MCP servers.
-    await expect(dialog.getByRole("heading", { name: "MCP servers" })).toBeVisible({ timeout: 15_000 })
-    const entry = dialog.getByText(name, { exact: true })
+    await dialog.getByRole("button", { name: /^Extensions\b/ }).click()
+    const entry = dialog.getByRole("button", { name: new RegExp(`^${name}\\b`) })
     await entry.scrollIntoViewIfNeeded()
-    await expect(entry).toBeVisible()
+    await expect(entry).toBeVisible({ timeout: 15_000 })
+    await entry.click()
     await expect(dialog.getByText("from this project", { exact: true })).toBeVisible()
   })
 

@@ -15,12 +15,12 @@ agent learns only the names. It then uses a key through the `shell` tool's
   "Skipped: …".
 - A `shell` call with `secrets` runs with the variable set; its output shows
   `[secret NAME]` where the value was.
-- Settings → Secrets: one row per value with the projects that use it.
+- Settings → Models & keys → "Keys the agent uses": one row per value with the projects that use it.
 
 ## How to get to it (user POV)
 
 - The card opens above the composer (and "Answer below" in the transcript)
-  when the agent asks. Settings → Secrets is under Work.
+  when the agent asks. They are listed in Settings → Models & keys.
 
 ## Driving it with Playwright
 

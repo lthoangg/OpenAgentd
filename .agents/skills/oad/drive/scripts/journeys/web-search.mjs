@@ -151,7 +151,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       await newSessionInDemo()
       const before = exa.seen.length
       await send(`drive:script return await tools.web_search({ query: "drive ${run}" })`)
-      await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
       const call = exa.seen.slice(before).find((r) => r.body.includes(`drive ${run}`))
       expect(call?.key).toBe(GOOD_KEY)
       expect(toolResultSeen("Exa drive result one")).toBe(true)
@@ -186,7 +186,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       await open(`/${session}`)
       const before = exa.seen.length
       await send(`drive:script return await tools.web_search({ query: "claude ${run}" })`)
-      await expect(page.getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible({ timeout: 20_000 })
       expect(modelRequests().some((r) => r.protocol === "messages" && JSON.stringify(r.request).includes(`Query: claude ${run}`))).toBe(true)
       expect(exa.seen.slice(before).length).toBe(0)
     })
@@ -195,7 +195,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       // The stub fails a request whose prompt holds "drive:status 429"; the
       // script builds it so the chat turn itself does not hold it.
       await send(`drive:script return await tools.web_search({ query: ["drive", "status 429 ${run}"].join(":") })`)
-      await expect(page.getByText("Stub (chat): the tool finished.").nth(2)).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").nth(2)).toBeVisible({ timeout: 30_000 })
       expect(toolResultSeen("Note: Claude search rate or usage limit reached (HTTP 429); used Exa instead.")).toBe(true)
       expect(toolResultSeen("Exa drive result one")).toBe(true)
     })

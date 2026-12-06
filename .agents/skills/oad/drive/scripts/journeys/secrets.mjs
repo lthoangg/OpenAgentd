@@ -36,7 +36,7 @@ export default async function secrets({ page, expect, step, newSessionInDemo, se
   await step("paste one key, leave the optional one, and save", async () => {
     await field.fill(value)
     await page.getByRole("button", { name: "Save", exact: true }).click()
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     // A finished turn folds its work at phone width (Simple detail); a user opens it to read the answer.
     const folded = page.getByRole("button", { name: "1 question", exact: true })
     if (await folded.isVisible()) await folded.click()
@@ -58,7 +58,7 @@ export default async function secrets({ page, expect, step, newSessionInDemo, se
 
   await step("the agent runs a command with the key and reads it masked", async () => {
     await send(`drive:shell ${JSON.stringify({ command: `echo got=$${key}; printf %s "$${key}" | wc -c`, secrets: [key] })}`)
-    await expect(page.getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible()
     const lead = await history(sessionId())
     const call = lead.messages.filter((m) => m.role === "tool" && m.name === "shell").at(-1)
     shellCallId = call.tool_call_id
@@ -70,14 +70,13 @@ export default async function secrets({ page, expect, step, newSessionInDemo, se
     nowhere(JSON.stringify(lead))
   })
 
-  await step("Settings → Secrets lists the key for demo", async () => {
+  await step("Settings → Models & keys lists the key for demo", async () => {
     // A phone's session view has no Settings button; the home screen does.
     if (phone) await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "Settings" })
-    if (phone) await dialog.getByRole("button", { name: "Secrets", exact: true }).click()
-    else await dialog.getByRole("button", { name: "Secrets", exact: true }).first().click()
-    await expect(dialog.getByRole("heading", { name: "Secrets", level: 1 })).toBeVisible()
+    await dialog.getByRole("button", { name: "Models & keys", exact: true }).first().click()
+    await expect(dialog.getByRole("heading", { name: "Keys the agent uses" })).toBeVisible()
     await expect(dialog.getByText(key, { exact: true })).toBeVisible()
     nowhere(await dialog.innerText())
   })

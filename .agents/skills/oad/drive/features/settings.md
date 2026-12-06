@@ -4,7 +4,10 @@ Find a setting, change it, and have it stay changed.
 
 ## Sub-features
 
-- The Settings dialog and its sections.
+- The Settings dialog and its six pages: General, Models & keys, Extensions,
+  Agent, Devices, and About apart at the bottom. Agent's rows (Tools, Web
+  search, Blocked files, Memory, Titles/summaries/goals, History,
+  Workspaces) open their own page with "Back to Agent".
 - Search, whose results name a section or a setting inside one.
 - Device settings on the General page: theme and text size.
 
@@ -18,12 +21,17 @@ Find a setting, change it, and have it stay changed.
 ## Driving it with Playwright
 
 - Dialog "Settings", searchbox "Search settings", list "Search results".
-- A result for a setting is named "<setting>, in <section>".
+- A result for a setting is named "<setting>, in <page>" ("…, in Models & keys").
+- A page's row: a button whose name starts with the page's name (the
+  sidebar's may carry a count, "Extensions 1 needs sign-in").
 - Theme: `html` gains the class `dark`. Text size: `html` gets
   `data-text-size`, and the text on the page grows.
 - After a reload both are still set (they are stored in the browser).
 
 ## Gotchas
+
+- The This Mac settings (login, notch, pet) are found by search only inside
+  the desktop app; Plugins only when the server has them.
 
 - On a phone, Settings reopens on the section list, not on the last page.
 - Settings stored on the server (models, agents, blocked files) are not

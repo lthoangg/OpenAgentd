@@ -1,0 +1,35 @@
+# Stage canvas: one Browser tab, .html file tabs, Plan and Result
+
+The canvas (redesign Phase 4) has one Browser tab, local only: a page the
+agent or the user opens replaces the one it shows. An .html file opens as a
+file tab, rendered with its scripts running (through the workspace's local
+preview listener), with Source beside it. A plan chat gets a Plan tab once a
+plan exists and a Result tab once it has a goal.
+
+## Sub-features
+
+- A second `browser` open shows its page in the same Browser tab; the first
+  page's tab and frame are gone.
+- Find file → an .html file: Rendered is checked, the page's button works;
+  Source shows the text.
+- No Plan or Result tab before a plan; approving a plan with keep going
+  brings both; Result shows the Done when lines and the outcome.
+
+## How to get to it (user POV)
+
+- Ask the agent to open two local pages one after the other.
+- Open an .html file from Find file or a file chip.
+- Approve a plan with Approve and keep going, then open Result from "+".
+
+## Driving it with Playwright
+
+- `STAGE_SHOTS=<folder>` also saves each checked screen in dark and light
+  as `<folder>/<step>/<name>-<width>-<theme>.png`.
+- The rendered page is the iframe titled `Rendered <path>`.
+
+## Gotchas
+
+- A phone runs only the .html file steps: the agent's Browser tab opens
+  from the tool row there, and the plan sheet covers the canvas.
+- The stub cannot pass a goal check, so Result is shown while the goal
+  works; the Met state is covered by `ResultTabView.test.tsx`.

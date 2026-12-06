@@ -96,8 +96,8 @@ async function runJourney(browser, name, run, width, report) {
     async newSessionInDemo() {
       await ctx.open("/")
       if (ctx.phone) await page.getByRole("button", { name: "New session", exact: true }).click()
-      await page.getByRole("button", { name: /^Folder: .*Change folder$/ }).click()
-      await page.getByRole("listbox", { name: "Folders" }).waitFor()
+      await page.getByRole("button", { name: /^Project: .*Change project$/ }).click()
+      await page.getByRole("listbox", { name: "Projects" }).waitFor()
       const known = page.getByRole("option", { name: "demo", exact: true })
       if (await known.count()) {
         await known.click()
@@ -111,7 +111,7 @@ async function runJourney(browser, name, run, width, report) {
         await dialog.getByRole("button", { name: "Open this folder" }).click()
         await page.getByRole("dialog", { name: "Let agents work in demo?" }).getByRole("button", { name: "Allow and open" }).click()
       }
-      await expect(page.getByRole("button", { name: /^Folder: demo\. Change folder$/ })).toBeVisible()
+      await expect(page.getByRole("button", { name: /^Project: demo\. Change project$/ })).toBeVisible()
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
     },
     /** Type a message in the composer and send it. */

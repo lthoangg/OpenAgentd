@@ -93,7 +93,7 @@ import {
 } from './WorkspacePanel/dock-tabs'
 import type { DockRequestSlot } from './WorkspacePanel/dock-requests-state'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
-import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, GoalTabView, PlanTabView, SchedulerDockView, TerminalSubPanel } from './WorkspacePanel/lazy-tab-views'
+import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTabView, PlanTabView, SchedulerDockView, TerminalSubPanel } from './WorkspacePanel/lazy-tab-views'
 
 const EMPTY_TODOS: TodoItem[] = []
 /** Tabs the strip's More actions Refresh reloads: the ones read from the workspace's files and Git. */
@@ -511,7 +511,7 @@ export function WorkspacePanel({
       case 'btw':
         return <SideQuestionsTabView sessionId={sessionId} active={open} />
       case 'goal':
-        return <GoalTabView sessionId={sessionId} plan={plan} todos={todos} onOpenPlan={plan ? () => openTab(PLAN_TAB) : undefined} />
+        return <ResultTabView sessionId={sessionId} plan={plan} todos={todos} onOpenPlan={plan ? () => openTab(PLAN_TAB) : undefined} />
       case 'schedule':
         return <SchedulerDockView contextWorkspace={chatWorkspace ? null : workspace} />
       case 'preview':

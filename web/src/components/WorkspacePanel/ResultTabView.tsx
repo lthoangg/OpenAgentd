@@ -1,5 +1,5 @@
 /**
- * GoalTabView — the session's goal as a review-dock tab (the dock drawer on
+ * ResultTabView — the session's goal as a review-dock tab (the dock drawer on
  * phones): what the session is doing for the goal right now, the objective
  * (the approved plan's Done when), the plan it runs and how far its tasks
  * have got, how far the goal has got against its limits, what the last
@@ -225,7 +225,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan }: {
   )
 }
 
-export interface GoalTabViewProps {
+export interface ResultTabViewProps {
   sessionId: string | null
   /** The session plan; its section sits under the objective. */
   plan?: SessionPlan | null
@@ -234,7 +234,7 @@ export interface GoalTabViewProps {
   onOpenPlan?: () => void
 }
 
-export function GoalTabView({ sessionId, plan = null, todos = [], onOpenPlan }: GoalTabViewProps) {
+export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan }: ResultTabViewProps) {
   const scrollRef = useScrollMemory(sessionId ? `goal:${sessionId}` : null)
   const { data, isLoading, isError, isFetching, refetch } = useSessionGoalQuery(sessionId)
   const goal = data?.goal && data.goal.status !== 'cleared' ? data.goal : null

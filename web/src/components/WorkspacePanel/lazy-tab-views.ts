@@ -5,7 +5,7 @@ export const SchedulerDockView = lazySurface(() => import('../SchedulerPanel/Sch
 export const AttachmentTabView = lazySurface(() => import('./AttachmentTabView'), 'AttachmentTabView')
 export const CommandTabView = lazySurface(() => import('./CommandTabView'), 'CommandTabView')
 export const PlanTabView = lazySurface(() => import('./PlanTabView'), 'PlanTabView')
-export const GoalTabView = lazySurface(() => import('./GoalTabView'), 'GoalTabView')
+export const ResultTabView = lazySurface(() => import('./ResultTabView'), 'ResultTabView')
 export const TerminalSubPanel = lazySurface(() => import('./TerminalSubPanel'), 'TerminalSubPanel')
 export const CommitTabView = lazySurface(() => import('./CommitTabView'), 'CommitTabView')
 export const DiffTabView = lazySurface(() => import('./DiffTabView'), 'DiffTabView')

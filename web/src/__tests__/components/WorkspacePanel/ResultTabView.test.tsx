@@ -1,5 +1,5 @@
 /**
- * GoalTabView — the session's goal as a review-dock tab: what the session is
+ * ResultTabView — the session's goal as a review-dock tab: what the session is
  * doing for it now, the plan it runs, its progress and last check, and Pause,
  * Resume and Clear. Without a goal it says how to start one.
  */
@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setApiBaseUrl } from '@/api/base-url'
 import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
-import { GoalTabView } from '@/components/WorkspacePanel/GoalTabView'
+import { ResultTabView } from '@/components/WorkspacePanel/ResultTabView'
 import { queryKeys } from '@/queries/keys'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
@@ -58,7 +58,7 @@ function renderTab(goal: SessionGoal | null, sessionId: string | null = 's1', ex
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.goal('s1'), { goal })
   client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
-  render(<QueryClientProvider client={client}><GoalTabView sessionId={sessionId} {...extra} /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><ResultTabView sessionId={sessionId} {...extra} /></QueryClientProvider>)
   return client
 }
 
@@ -82,7 +82,7 @@ afterEach(() => {
   useAgentStore.setState({ sessionId: null, sessionRun: runOf(false), _pendingMessages: [] })
 })
 
-describe('GoalTabView', () => {
+describe('ResultTabView', () => {
   it('shows the running turn and progress, and pauses the goal', async () => {
     useAgentStore.setState({ sessionRun: runOf(true) })
     const calls: { url: string; method?: string }[] = []
@@ -247,7 +247,7 @@ describe('GoalTabView', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
     const user = userEvent.setup()
-    render(<QueryClientProvider client={client}><GoalTabView sessionId="s1" /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
 
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'No goal' })).toBeNull()
@@ -262,7 +262,7 @@ describe('GoalTabView', () => {
     globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
-    const { container } = render(<QueryClientProvider client={client}><GoalTabView sessionId="s1" /></QueryClientProvider>)
+    const { container } = render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
 
     const loading = screen.getByRole('status', { name: 'Loading the goal' })
     expect(loading.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThanOrEqual(3)
@@ -272,7 +272,7 @@ describe('GoalTabView', () => {
 })
 
 /** The goal's numbers: every one in Full, the ones a person can act on in Simple. */
-describe('GoalTabView numbers and the Detail setting', () => {
+describe('ResultTabView numbers and the Detail setting', () => {
   const stats = () => Array.from(document.querySelectorAll('[data-goal-stat]'), (row) => row.textContent)
   afterEach(() => { useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' }) })
 

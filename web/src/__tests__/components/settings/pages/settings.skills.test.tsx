@@ -23,7 +23,7 @@ mock.module('@/queries', () => ({
   useDeleteSkillMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
 }))
 
-const { SkillsListPage, skillSourceLabel } = await import('@/components/settings/pages/settings.skills')
+const { skillSourceLabel } = await import('@/components/settings/pages/settings.skills')
 const { SkillEditorPage } = await import('@/components/settings/pages/settings.skills.$name')
 
 afterEach(cleanup)
@@ -35,13 +35,6 @@ describe('skillSourceLabel', () => {
 })
 
 describe('a skill with a lint warning', () => {
-  it('is listed with its description and a lint note, not as invalid', () => {
-    render(<SkillsListPage onSelect={() => {}} onNew={() => {}} />)
-    expect(screen.getByText(/Ship it safely: checks, push/)).toBeTruthy()
-    expect(screen.getByText(/Not standard YAML/)).toBeTruthy()
-    expect(screen.queryByText('Invalid')).toBeNull()
-  })
-
   it('says how to fix it in its editor', () => {
     render(<SkillEditorPage name="deploy" onBack={() => {}} />)
     expect(screen.getByText(WARNING)).toBeTruthy()

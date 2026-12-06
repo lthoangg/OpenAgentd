@@ -13,6 +13,7 @@ import { SettingsPage } from '@/components/settings/SettingsPage'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
 import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
+import { SecretsSection } from './settings.secrets'
 
 // ─── Filter types ───────────────────────────────────────────────────────────
 
@@ -79,8 +80,8 @@ export function ModelsSettingsPage() {
 
   return (
     <SettingsPage
-      title="Models"
-      description="Pick the default model, and connect the accounts models come from. Keys stay on this computer."
+      title="Models & keys"
+      description="The default model, the accounts and API keys models come from, and the keys the agent uses for your projects. Keys stay on this computer."
       actions={
         providers.length > 0 ? (
           <span className="text-xs text-(--color-text-muted) tabular-nums">
@@ -178,6 +179,8 @@ export function ModelsSettingsPage() {
             </>
           )}
         </div>
+        {/* Today's Secrets page, as the last group (Models & keys). */}
+        <SecretsSection />
     </SettingsPage>
   )
 }

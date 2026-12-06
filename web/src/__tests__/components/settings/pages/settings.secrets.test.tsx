@@ -24,7 +24,7 @@ mock.module('@/api/client', () => ({
   getCodingWorkspaceTree: async () => ({ repositories: [], groups: [] }),
 }))
 
-const { SecretsSettingsPage } = await import('@/components/settings/pages/settings.secrets')
+const { SecretsSection } = await import('@/components/settings/pages/settings.secrets')
 
 const clientA: SecretEntry = {
   name: 'STRIPE_SECRET_KEY',
@@ -52,7 +52,7 @@ function renderPage() {
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <SecretsSettingsPage />
+      <SecretsSection />
     </QueryClientProvider>,
   )
 }
@@ -70,10 +70,10 @@ afterEach(() => {
   localStorage.clear()
 })
 
-describe('SecretsSettingsPage', () => {
-  it('is titled Secrets, and says what to do when there are none', async () => {
+describe('SecretsSection', () => {
+  it('is headed Keys the agent uses, and says what to do when there are none', async () => {
     renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Secrets' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Keys the agent uses' })).toBeTruthy()
     expect(await screen.findByText('No secrets yet')).toBeTruthy()
     expect(screen.getByText(/When a task needs an API key/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Add secret/ })).toBeTruthy()

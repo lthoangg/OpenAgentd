@@ -30,9 +30,9 @@ describe('the Tools page', () => {
     expect(document.querySelector('[data-editor-delete]')).toBeNull()
   })
 
-  it('is a top-level section: the phone Back button returns to the section list', () => {
-    expect(parentSection('tools')).toBe('tools')
-    expect(mobileBackTarget('tools')).toBe('index')
+  it('is a row of Agent: the phone Back button returns to Agent', () => {
+    expect(parentSection('tools')).toBe('agent')
+    expect(mobileBackTarget('tools')).toBe('agent')
   })
 })
 

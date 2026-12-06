@@ -68,6 +68,6 @@ describe('useSettingsSectionCounts', () => {
     client.setQueryData(queryKeys.settings.deniedPaths(), { denied_patterns: [] })
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
     const { result } = renderHook(() => useSettingsSectionCounts(), { wrapper })
-    expect(result.current).toEqual({ skills: null, connectors: null, blocked_files: null })
+    expect(result.current).toEqual({ skills: null, connectors: null, extensions: null, blocked_files: null })
   })
 })

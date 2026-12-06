@@ -25,7 +25,7 @@
  * above the status bar, border and motion as every other overlay.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { ChevronLeft, Search } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
@@ -37,8 +37,8 @@ import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStor
 import {
   SETTINGS_GROUPS,
   mobileBackTarget,
+  pageLabel,
   parentSection,
-  sectionDef,
   type SettingsSectionDef,
   type TopLevelSection,
 } from '@/components/settings/sections'
@@ -53,20 +53,18 @@ import { AboutSettingsPage } from '@/components/settings/pages/settings.about'
 import { GeneralSettingsPage } from '@/components/settings/pages/settings.general'
 import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
 import { ToolsSettingsPage } from '@/components/settings/pages/settings.tools'
-import { SkillsListPage } from '@/components/settings/pages/settings.skills'
 import { NewSkillPage } from '@/components/settings/pages/settings.skills.new'
 import { SkillEditorPage } from '@/components/settings/pages/settings.skills.$name'
-import { ConnectorsListPage } from '@/components/settings/pages/settings.connectors'
 import { NewConnectorPage } from '@/components/settings/pages/settings.connectors.new'
 import { ConnectorDetailPage } from '@/components/settings/pages/settings.connectors.$name'
 import { MemorySettingsPage } from '@/components/settings/pages/settings.memory'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
 import { BlockedFilesSettingsPage } from '@/components/settings/pages/settings.blocked_files'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
-import { SecretsSettingsPage } from '@/components/settings/pages/settings.secrets'
 import { WorkspacesSettingsPage } from '@/components/settings/pages/settings.workspaces'
 import { SessionsSettingsPage } from '@/components/settings/pages/settings.sessions'
-import { DesktopSettingsPage } from '@/components/settings/pages/settings.desktop'
+import { AgentSettingsPage } from '@/components/settings/pages/settings.agent'
+import { ExtensionsSettingsPage } from '@/components/settings/pages/settings.extensions'
 import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugins'
 
 // ── Sidebar ───────────────────────────────────────────────────────────────
@@ -195,8 +193,8 @@ function ModalSidebar({
         {SETTINGS_GROUPS.map((group) => {
           const items = sections.filter((s) => s.group === group.id)
           if (items.length === 0) return null
-          // The footer group (About) has no label: it sits apart at the bottom.
-          if (group.label === null) {
+          // The footer group (About) sits apart at the bottom.
+          if (group.id === 'footer') {
             return (
               <div key={group.id} className="mt-auto flex flex-col gap-0.5 border-t border-(--color-border-subtle) pt-1.5 settings-list:pt-2">
                 {items.map((item) => (
@@ -215,10 +213,10 @@ function ModalSidebar({
             <div
               key={group.id}
               role="group"
-              aria-label={group.label}
+              aria-label={group.label ?? 'Pages'}
               className="settings-rail:mt-1.5 settings-rail:border-t settings-rail:border-(--color-border-subtle) settings-rail:pt-1.5 settings-rail:first:mt-0 settings-rail:first:border-t-0 settings-rail:first:pt-0"
             >
-              <GroupLabel>{group.label}</GroupLabel>
+              {group.label && <GroupLabel>{group.label}</GroupLabel>}
               <div className="flex flex-col gap-0.5">
                 {items.map((item) => (
                   <SidebarRow
@@ -250,28 +248,28 @@ function SectionContent({
   section,
   selectedName,
   setSection,
+  openAt,
 }: {
   section: SettingsSection
   selectedName: string | null
   setSection: (s: SettingsSection, name?: string) => void
+  /** Open a page on one of its settings (Agent → History). */
+  openAt: (s: SettingsSection, anchor?: string) => void
 }) {
   switch (section) {
     case 'general':
       return <GeneralSettingsPage />
-    case 'desktop':
-      return <DesktopSettingsPage />
+    case 'extensions':
+      return <ExtensionsSettingsPage onOpen={setSection} />
+    case 'agent':
+      return <AgentSettingsPage onOpen={openAt} />
     case 'switch_computer':
       return <SwitchComputerSettingsPage />
     case 'tools':
       return <ToolsSettingsPage />
+    // Extensions of one kind: the same list, filtered (an editor's Back lands here).
     case 'skills':
-      return (
-        <SkillsListPage
-          selectedName={selectedName}
-          onSelect={(name) => setSection('skills-edit', name)}
-          onNew={() => setSection('skills-new')}
-        />
-      )
+      return <ExtensionsSettingsPage kind="skills" onOpen={setSection} />
     case 'skills-new':
       return (
         <NewSkillPage
@@ -284,13 +282,7 @@ function SectionContent({
         <SkillEditorPage name={selectedName} onBack={() => setSection('skills')} />
       ) : null
     case 'connectors':
-      return (
-        <ConnectorsListPage
-          selectedName={selectedName}
-          onSelect={(name) => setSection('connectors-edit', name)}
-          onNew={() => setSection('connectors-new')}
-        />
-      )
+      return <ExtensionsSettingsPage kind="connectors" onOpen={setSection} />
     case 'connectors-new':
       return (
         <NewConnectorPage
@@ -307,7 +299,6 @@ function SectionContent({
     case 'models':        return <ModelsSettingsPage />
     case 'blocked_files': return <BlockedFilesSettingsPage />
     case 'web_search': return <WebSearchSettingsPage />
-    case 'secrets': return <SecretsSettingsPage />
     case 'workspaces':   return <WorkspacesSettingsPage />
     case 'sessions':     return <SessionsSettingsPage />
     case 'about':        return <AboutSettingsPage />
@@ -338,6 +329,10 @@ export function SettingsModal() {
     setSection(hit.section)
     setReveal(hit.kind === 'setting' ? { anchor: hit.anchor, nonce: Date.now() } : null)
   }
+  const openAt = (target: SettingsSection, anchor?: string) => {
+    setSection(target)
+    setReveal(anchor ? { anchor, nonce: Date.now() } : null)
+  }
   useEffect(() => {
     if (!open || !reveal) return undefined
     let tries = 0
@@ -362,7 +357,7 @@ export function SettingsModal() {
     },
   }), [])
   const atIndex = mobileView === 'index'
-  const sectionLabel = sectionDef(section)?.label ?? 'Settings'
+  const sectionLabel = pageLabel(section)
   const backTarget = mobileBackTarget(section)
   const goBack = () => {
     if (backTarget === 'index') showIndex()
@@ -386,10 +381,21 @@ export function SettingsModal() {
     >
       {/* Keyed by the page, so a new section fades in (``fast``). */}
       <div key={`${section}:${selectedName ?? ''}`} className="oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col">
+        {/* A row of Agent is its own page: on a desktop, a way back to Agent
+            (the sidebar shows Agent; a phone has the header's Back). */}
+        {!phone && backTarget === 'agent' && (
+          <div className="max-md:hidden mx-auto w-full max-w-3xl px-8 pt-4">
+            <Button type="button" variant="ghost" size="sm" className="-ml-2" aria-label="Back to Agent" onClick={goBack}>
+              <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
+              Agent
+            </Button>
+          </div>
+        )}
         <SectionContent
           section={section}
           selectedName={selectedName}
           setSection={setSection}
+          openAt={openAt}
         />
       </div>
     </main>
@@ -427,7 +433,7 @@ export function SettingsModal() {
           onClose={closeSettings}
           closeLabel="Close settings"
           back={atIndex ? undefined : {
-            label: backTarget === 'index' ? 'Settings' : (sectionDef(backTarget)?.label ?? 'Back'),
+            label: backTarget === 'index' ? 'Settings' : pageLabel(backTarget),
             onBack: goBack,
             className: 'md:hidden group-has-[[data-editor-kind]]/settings:hidden',
           }}

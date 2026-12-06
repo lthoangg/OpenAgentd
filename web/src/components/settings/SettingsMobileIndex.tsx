@@ -13,7 +13,8 @@ import { ChevronRight } from 'lucide-react'
 
 import { PanelSection } from '@/components/ui/panel-section'
 import { SectionCard } from '@/components/ui/section-card'
-import { SETTINGS_GROUPS, type TopLevelSection } from '@/components/settings/sections'
+import { SETTINGS_GROUPS } from '@/components/settings/sections'
+import type { SettingsSection } from '@/stores/useSettingsStore'
 import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from '@/components/settings/SettingsSearch'
 import type { SettingsHit } from '@/components/settings/settings-index'
 import { ICON_SIZE, PAGE_BODY, ROW_PAD, TEXT } from '@/components/settings/tokens'
@@ -25,7 +26,7 @@ export function SettingsMobileIndex({
   onOpenHit,
   phone = false,
 }: {
-  onSelect: (section: TopLevelSection) => void
+  onSelect: (section: SettingsSection) => void
   /** A search result: a section, or one setting inside it. Defaults to opening its section. */
   onOpenHit?: (hit: SettingsHit) => void
   /** iOS Settings style: large title, icon tiles, no descriptions. */
@@ -82,7 +83,7 @@ export function SettingsMobileIndex({
                   </button>
                 )
               })
-          // The footer group (About) has no heading.
+          // A group without a heading (the five pages, then About) is a plain card.
           if (group.label === null) {
             return (
               <SectionCard key={group.id}>

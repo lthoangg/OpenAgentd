@@ -1,8 +1,8 @@
 import { useHealthQuery } from '@/queries/useHealthQuery'
 import { isDesktopShell } from '@/lib/desktop-shell'
-import { hasDesktopSettings } from './pages/settings.desktop'
 import { useDeniedPathsSettingsQuery, useMcpServersQuery, useSkillFilesQuery } from '@/queries'
-import { SETTINGS_SECTIONS, type SettingsSectionDef, type TopLevelSection } from './sections'
+import type { SettingsSection } from '@/stores/useSettingsStore'
+import { SETTINGS_SECTIONS, type SettingsSectionDef } from './sections'
 
 /**
  * The section registry minus sections whose backend capability is missing
@@ -13,9 +13,7 @@ export function useVisibleSettingsSections(): readonly SettingsSectionDef[] {
   const desktop = isDesktopShell()
   return SETTINGS_SECTIONS.filter((s) =>
     (!s.capability || (capabilities?.includes(s.capability) ?? false))
-    && (!s.desktopOnly || desktop)
-    // Desktop is the desktop app's own page (startup, the notch, the pet).
-    && (s.id !== 'desktop' || hasDesktopSettings()),
+    && (!s.desktopOnly || desktop),
   )
 }
 
@@ -27,7 +25,7 @@ const counted = (n: number | undefined, one: string, many: string) => (n ? `${n}
  * "1 needs sign-in"), so a bare number never has to be guessed; `null`
  * while loading or when there is nothing worth saying.
  */
-export function useSettingsSectionCounts(): Partial<Record<TopLevelSection, string | null>> {
+export function useSettingsSectionCounts(): Partial<Record<SettingsSection, string | null>> {
   const skillsQ = useSkillFilesQuery()
   const mcpQ = useMcpServersQuery()
   const deniedPathsQ = useDeniedPathsSettingsQuery()
@@ -36,6 +34,8 @@ export function useSettingsSectionCounts(): Partial<Record<TopLevelSection, stri
   const skills = skillsQ.data?.skills.length
   const rules = deniedPathsQ.data?.denied_patterns.length
   return {
+    // Extensions in the sidebar: what needs you first, else nothing (its page counts each kind).
+    extensions: signIn > 0 ? `${signIn} needs sign-in` : null,
     skills: counted(skills, 'skill', 'skills'),
     connectors: signIn > 0 ? `${signIn} needs sign-in` : counted(servers?.length, 'connector', 'connectors'),
     blocked_files: counted(rules, 'rule', 'rules'),

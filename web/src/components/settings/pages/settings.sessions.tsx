@@ -11,5 +11,5 @@ import { useTitlesPart } from '@/components/settings/pages/sessions/titles'
 
 export function SessionsSettingsPage() {
   const parts = [useTitlesPart(), useSummariesPart(), useGoalsPart(), useHistoryPart()]
-  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={parts} />
+  return <SettingsPartsPage title="Chats" description="Names, summaries, goals and history." parts={parts} />
 }

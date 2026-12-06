@@ -60,10 +60,12 @@ mock.module('@/components/settings/pages/settings.general', () => ({
 }))
 mock.module('@/components/settings/pages/settings.switch_computer', () => ({ SwitchComputerSettingsPage: () => <div>connection</div> }))
 mock.module('@/components/settings/pages/settings.tools', () => ({ ToolsSettingsPage: () => <div>tools</div> }))
-mock.module('@/components/settings/pages/settings.skills', () => ({ SkillsListPage: () => <div>skills</div> }))
+mock.module('@/components/settings/pages/settings.extensions', () => ({
+  ExtensionsSettingsPage: ({ kind }: { kind?: string }) => <div>{`extensions:${kind ?? 'all'}`}</div>,
+}))
+mock.module('@/components/settings/pages/settings.agent', () => ({ AgentSettingsPage: () => <div>agent</div> }))
 mock.module('@/components/settings/pages/settings.skills.new', () => ({ NewSkillPage: () => <div>new-skill</div> }))
 mock.module('@/components/settings/pages/settings.skills.$name', () => ({ SkillEditorPage: () => <div>skill-edit</div> }))
-mock.module('@/components/settings/pages/settings.connectors', () => ({ ConnectorsListPage: () => <div>mcp</div> }))
 mock.module('@/components/settings/pages/settings.connectors.new', () => ({ NewConnectorPage: () => <div>new-mcp</div> }))
 mock.module('@/components/settings/pages/settings.connectors.$name', () => ({ ConnectorDetailPage: () => <div>mcp-edit</div> }))
 mock.module('@/components/settings/pages/settings.models', () => ({ ModelsSettingsPage: () => <div>providers</div> }))
@@ -137,7 +139,7 @@ describe('SettingsModal — sections', () => {
     expect(screen.getByText('providers')).toBeTruthy()
 
     act(() => useSettingsStore.setState({ section: 'connectors' }))
-    expect(screen.getByText('mcp')).toBeTruthy()
+    expect(screen.getByText('extensions:connectors')).toBeTruthy()
   })
 })
 
@@ -239,21 +241,30 @@ describe('SettingsModal — prefers-reduced-motion', () => {
 })
 
 describe('SettingsModal — nav search and groups', () => {
-  it('groups the nav as Basics, Agent, Work and Devices, with About apart at the bottom', () => {
+  it('lists six pages, with About apart at the bottom', () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
 
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
-    const groups = [...nav.querySelectorAll('[role=group]')].map((g) => g.getAttribute('aria-label'))
-    expect(groups).toEqual(['Basics', 'Agent', 'Work', 'Devices'])
-    // About sits under the groups, in none of them.
+    const group = nav.querySelector('[role=group]') as HTMLElement
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent))
+      .toEqual(['General', 'Models & keys', 'Extensions', 'Agent', 'Devices'])
+    // About sits under the group, in none.
     expect(within(nav).getByRole('button', { name: 'About' }).closest('[role=group]')).toBeNull()
-    // Four small pages are one, Sessions (the registry test counts all fifteen).
-    expect(within(nav).getByRole('button', { name: 'Sessions' })).toBeTruthy()
-    expect(within(nav).getByRole('button', { name: 'Blocked files' })).toBeTruthy()
-    for (const old of ['Session titles', 'Context', 'Goals', 'Retention', 'Providers', 'MCP servers', 'Denied paths', 'Server', 'Appearance']) {
+    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Sessions', 'Blocked files', 'Secrets', 'Desktop']) {
       expect(within(nav).queryByRole('button', { name: old })).toBeNull()
     }
+  })
+
+  it('shows a row of Agent under Agent in the sidebar, with Back to Agent', () => {
+    useSettingsStore.setState({ open: true, section: 'tools', selectedName: null })
+    renderModal()
+
+    expect(screen.getByText('tools')).toBeTruthy()
+    const nav = screen.getByRole('navigation', { name: 'Settings categories' })
+    expect(within(nav).getByRole('button', { name: 'Agent' })).toHaveAttribute('aria-current', 'page')
+    act(() => within(screen.getByRole('main')).getByRole('button', { name: 'Back to Agent' }).click())
+    expect(useSettingsStore.getState().section).toBe('agent')
   })
 
   /** The sidebar's own search: the phone section list has one too, hidden by CSS from 768px up. */
@@ -269,7 +280,7 @@ describe('SettingsModal — nav search and groups', () => {
     act(() => { fireEvent.change(search, { target: { value: 'api keys' } }) })
     // The results list stands in for the section list while there is a query.
     const results = within(sidebar().getByRole('list', { name: 'Search results' }))
-    expect(results.getByRole('button', { name: 'Models' })).toBeTruthy()
+    expect(results.getByRole('button', { name: 'Models & keys' })).toBeTruthy()
     expect(results.queryByRole('button', { name: 'Memory' })).toBeNull()
 
     act(() => { fireEvent.keyDown(search, { key: 'Enter' }) })
@@ -281,7 +292,7 @@ describe('SettingsModal — nav search and groups', () => {
     renderModal()
 
     act(() => { fireEvent.change(sidebar().getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'fallback order' } }) })
-    const result = sidebar().getByRole('button', { name: 'Accounts and fallback order, in Models' })
+    const result = sidebar().getByRole('button', { name: 'Accounts and fallback order, in Models & keys' })
     act(() => { fireEvent.click(result) })
     expect(useSettingsStore.getState().section).toBe('models')
   })
@@ -338,23 +349,21 @@ describe('SettingsModal — icon rail below 900px with a mouse', () => {
 
     expect(sidebar().className).toContain('w-12')
     expect(sidebar().className).toContain('settings-list:w-60')
-    const providers = within(sidebar()).getByRole('button', { name: 'Models' })
-    expect(providers.querySelector('span.settings-rail\\:sr-only')?.textContent).toBe('Models')
-    // Group headings go with the labels; the groups stay named for assistive tech.
-    expect(within(sidebar()).getAllByRole('group').length).toBe(4)
+    const providers = within(sidebar()).getByRole('button', { name: 'Models & keys' })
+    expect(providers.querySelector('span.settings-rail\\:sr-only')?.textContent).toBe('Models & keys')
   })
 
   it('names a section in an app tooltip, with what it holds', async () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
 
-    const row = within(sidebar()).getByRole('button', { name: 'Models' })
+    const row = within(sidebar()).getByRole('button', { name: 'Models & keys' })
     expect(row.getAttribute('title')).toBeNull()
     fireEvent.mouseEnter(row.parentElement as HTMLElement)
     // The close button's own hint may be open too (it holds focus first).
     await waitFor(() => {
       const tips = [...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent ?? '')
-      expect(tips.some((t) => t.includes('Models') && t.includes('The default model, and the accounts and API keys models come from'))).toBe(true)
+      expect(tips.some((t) => t.includes('Models & keys') && t.includes('Default model, providers, keys'))).toBe(true)
     }, { timeout: 1500 })
   })
 
@@ -390,10 +399,11 @@ describe('SettingsModal — one name for the switch computer section', () => {
       act(() => { fireEvent.change(search, { target: { value: query } }) })
       return within(nav.getByRole('list', { name: 'Search results' })).getAllByRole('button')[0]?.textContent ?? ''
     }
-    expect(first('providers')).toContain('Models')
+    expect(first('providers')).toContain('Models & keys')
+    expect(first('secrets')).toContain('Models & keys')
     expect(first('mcp')).toContain('Connectors')
     expect(first('denied')).toContain('Blocked files')
-    expect(first('retention')).toContain('Sessions')
+    expect(first('retention')).toContain('Chats')
     expect(first('server')).toContain('Devices')
     expect(first('computers')).toContain('Devices')
     expect(first('switch computer')).toContain('Devices')
@@ -425,7 +435,7 @@ describe('SettingsModal — on a phone', () => {
 
     act(() => useSettingsStore.getState().setSection('models'))
     expect(document.querySelector('[data-phone-stack-page]')?.hasAttribute('inert')).toBe(false)
-    expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Models & keys' })).toBeTruthy()
     // The list is still there, under the section, for the pop.
     expect(screen.getByRole('navigation', { name: 'Settings sections', hidden: true })).toBeTruthy()
   })

@@ -4,15 +4,16 @@
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 
-import { SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { revealSetting, searchSettings, SETTINGS_INDEX } from '@/components/settings/settings-index'
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
+const PLUGINS = { capabilities: ['api.plugins'] }
 const labelsFor = (query: string, sections = SETTINGS_SECTIONS) =>
-  searchSettings(query, sections).map((hit) => `${hit.kind}:${hit.section}:${hit.label}`)
+  searchSettings(query, sections, PLUGINS).map((hit) => `${hit.kind}:${hit.section}:${hit.label}`)
 
 describe('searchSettings', () => {
   it('finds nothing for an empty query', () => {
@@ -53,7 +54,7 @@ describe('searchSettings', () => {
 
   it('scrolls to the page\'s own headings for the two plugin lists', () => {
     const anchors = Object.fromEntries(
-      searchSettings('plugins', SETTINGS_SECTIONS).flatMap((hit) => (hit.kind === 'setting' && hit.section === 'plugins' ? [[hit.label, hit.anchor]] : [])),
+      searchSettings('plugins', SETTINGS_SECTIONS, PLUGINS).flatMap((hit) => (hit.kind === 'setting' && hit.section === 'plugins' ? [[hit.label, hit.anchor]] : [])),
     )
     expect(anchors).toEqual({ 'Plugin folders': 'Plugin folders', 'Single-file plugins': 'Single-file plugins' })
   })
@@ -62,8 +63,8 @@ describe('searchSettings', () => {
     const firstSection = (query: string) => searchSettings(query, SETTINGS_SECTIONS).find((hit) => hit.kind === 'section')
     expect(firstSection('mcp')).toMatchObject({ section: 'connectors', label: 'Connectors' })
     expect(firstSection('mcp servers')).toMatchObject({ section: 'connectors', label: 'Connectors' })
-    expect(firstSection('provider')).toMatchObject({ section: 'models', label: 'Models' })
-    expect(firstSection('providers')).toMatchObject({ section: 'models', label: 'Models' })
+    expect(firstSection('provider')).toMatchObject({ section: 'models', label: 'Models & keys' })
+    expect(firstSection('providers')).toMatchObject({ section: 'models', label: 'Models & keys' })
     expect(firstSection('denied')).toMatchObject({ section: 'blocked_files', label: 'Blocked files' })
     expect(firstSection('denied paths')).toMatchObject({ section: 'blocked_files', label: 'Blocked files' })
     expect(firstSection('server')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
@@ -74,7 +75,7 @@ describe('searchSettings', () => {
 
   it('finds Sessions by each of the four pages it replaced, and their settings by the old names', () => {
     for (const query of ['session titles', 'context', 'goals', 'retention']) {
-      expect(searchSettings(query, SETTINGS_SECTIONS).find((hit) => hit.kind === 'section')).toMatchObject({ section: 'sessions', label: 'Sessions' })
+      expect(searchSettings(query, SETTINGS_SECTIONS).find((hit) => hit.kind === 'section')).toMatchObject({ section: 'sessions', label: 'Chats' })
     }
     expect(labelsFor('token threshold')).toContain('setting:sessions:Summarize when a session reaches')
     expect(labelsFor('idle trigger')).toContain('setting:sessions:Summarize idle sessions')
@@ -106,26 +107,42 @@ describe('searchSettings', () => {
   })
 
   it('names the section a setting lives in', () => {
-    const hit = searchSettings('climb', SETTINGS_SECTIONS).find((h) => h.label === 'Climb on windows')
-    expect(hit).toMatchObject({ kind: 'setting', section: 'desktop', sectionLabel: 'Desktop' })
+    const hit = searchSettings('climb', SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Climb on windows')
+    expect(hit).toMatchObject({ kind: 'setting', section: 'general', sectionLabel: 'General' })
   })
 
   it('finds the pet\'s jumping and falling under climbing on windows', () => {
     for (const query of ['jump', 'fall']) {
-      const hit = searchSettings(query, SETTINGS_SECTIONS).find((h) => h.label === 'Climb on windows')
-      expect(hit).toMatchObject({ kind: 'setting', section: 'desktop' })
+      const hit = searchSettings(query, SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Climb on windows')
+      expect(hit).toMatchObject({ kind: 'setting', section: 'general' })
     }
     expect(SETTINGS_INDEX.some((e) => e.label === 'Ladders')).toBe(false)
   })
 
   it('skips settings of a section this app does not show', () => {
-    const without = SETTINGS_SECTIONS.filter((s) => s.id !== 'desktop')
-    expect(labelsFor('notch', without).some((l) => l.includes(':desktop:'))).toBe(false)
-    expect(labelsFor('notch').some((l) => l.includes(':desktop:'))).toBe(true)
+    const without = SETTINGS_SECTIONS.filter((s) => s.id !== 'switch_computer')
+    expect(labelsFor('local network', without).some((l) => l.includes(':switch_computer:'))).toBe(false)
+    expect(labelsFor('local network').some((l) => l.includes(':switch_computer:'))).toBe(true)
+  })
+
+  it('finds Plugins only when the server has them', () => {
+    expect(searchSettings('plugin folders', SETTINGS_SECTIONS)).toEqual([])
+    expect(labelsFor('plugin folders')).toContain('setting:plugins:Plugin folders')
+  })
+
+  it('finds the This Mac settings only inside the desktop app', () => {
+    const notch = (desktop: boolean) => searchSettings('notch', SETTINGS_SECTIONS, { desktop }).filter((h) => h.kind === 'setting')
+    expect(notch(false)).toEqual([])
+    expect(notch(true).map((h) => h.label)).toContain('Agent status in the notch')
+  })
+
+  it('finds the old page names under the page that holds them now', () => {
+    expect(searchSettings('tools', SETTINGS_SECTIONS)[0]).toMatchObject({ kind: 'section', section: 'tools', label: 'Tools' })
+    expect(labelsFor('secrets')).toContain('section:models:Models & keys')
   })
 
   it('indexes only sections that exist', () => {
-    const ids = new Set(SETTINGS_SECTIONS.map((s) => s.id))
+    const ids = new Set([...SETTINGS_SECTIONS, ...SETTINGS_PAGES].map((s) => s.id as string))
     for (const entry of SETTINGS_INDEX) expect([entry.label, ids.has(entry.section)]).toEqual([entry.label, true])
   })
 })

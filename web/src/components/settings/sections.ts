@@ -2,58 +2,42 @@
  * Settings section registry.
  *
  * The single source for grouping, order, labels, icons and the one-line
- * descriptions shown in the phone section list. The content switch stays in
- * SettingsModal because each section takes genuinely different props; it has
- * no default, so a section without a page is a type error there.
+ * descriptions shown in the section list. Six pages sit in the sidebar
+ * (redesign 5.1, gallery page 6); today's other pages live under them
+ * (`SETTINGS_PAGES`) and search still finds each by its name. The content
+ * switch stays in SettingsModal because each section takes genuinely
+ * different props; it has no default, so a section without a page is a type
+ * error there.
  */
 import {
-  Brain,
+  Bot,
   Info,
   KeyRound,
-  MessagesSquare,
-  Monitor,
   MonitorSmartphone,
-  Plug,
   Puzzle,
-  Search,
-  Shield,
   SlidersHorizontal,
-  Sparkles,
-  Waypoints,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 
 import {
-  parentSection as parentSectionId,
+  parentSection as listOfEditor,
   type SettingsSection,
 } from '@/stores/useSettingsStore'
 
-/**
- * Sections that own a sidebar entry: every section but the `-new` / `-edit`
- * drill-down editors. Derived, so a new id in `SETTINGS_SECTION_IDS` is one.
- */
-export type TopLevelSection = Exclude<SettingsSection, `${string}-new` | `${string}-edit`>
+/** The six pages in the sidebar. */
+export type TopLevelSection = 'general' | 'models' | 'extensions' | 'agent' | 'switch_computer' | 'about'
 
-type SettingsGroupId = 'basics' | 'agent' | 'work' | 'devices' | 'footer'
+type SettingsGroupId = 'main' | 'footer'
 
 interface SettingsGroupDef {
   id: SettingsGroupId
-  /** Shown above the group; the footer (About) has none. */
+  /** Shown above the group; neither has one now. */
   label: string | null
 }
 
-/**
- * Grouped by what a page is about: what everyone sets once (Basics), what
- * shapes the agent (Agent), how sessions and workspaces behave (Work), and
- * which computers and phones reach each other (Devices). About sits apart at
- * the bottom.
- */
+/** The five pages, then About apart at the bottom. */
 export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
-  { id: 'basics', label: 'Basics' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'work', label: 'Work' },
-  { id: 'devices', label: 'Devices' },
+  { id: 'main', label: null },
   { id: 'footer', label: null },
 ]
 
@@ -61,11 +45,11 @@ export interface SettingsSectionDef {
   id: TopLevelSection
   /** Sidebar label. */
   label: string
-  /** One line shown under the label in the phone section list. */
+  /** One line shown under the label in the section list. */
   description: string
   /**
    * Words search also finds the section by and the page never shows: the
-   * names it had before (Providers, MCP servers, Server…).
+   * names of the pages it took in (Secrets, Desktop, Providers…).
    */
   keywords?: readonly string[]
   icon: LucideIcon
@@ -76,56 +60,72 @@ export interface SettingsSectionDef {
   desktopOnly?: boolean
 }
 
-/**
- * One entry per top-level section, in sidebar order. `satisfies` makes a
- * section without an entry a type error here, so adding an id to
- * `SETTINGS_SECTION_IDS` cannot leave it out of the sidebar and search.
- */
 const SECTION_DEFS = {
-  // Basics
-  general: { label: 'General', description: 'Theme, text size and how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'basics' },
-  models: { label: 'Models', description: 'The default model, and the accounts and API keys models come from', keywords: ['providers', 'provider', 'default model', 'thinking level'], icon: KeyRound, group: 'basics' },
-  desktop: { label: 'Desktop', description: 'Opening at login, the notch and the desktop pet', keywords: ['startup', 'autostart'], icon: Monitor, group: 'basics', desktopOnly: true },
-  // Agent
-  tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
-  skills: { label: 'Skills', description: 'Reusable instruction packs', icon: Sparkles, group: 'agent' },
-  connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'agent' },
-  plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', icon: Puzzle, group: 'agent', capability: 'api.plugins' },
-  memory: { label: 'Memory', description: 'Shared Markdown knowledge base', icon: Brain, group: 'agent' },
-  web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], icon: Search, group: 'agent' },
-  // Work
-  sessions: { label: 'Sessions', description: 'Names, summaries, goals and history', keywords: ['session titles', 'context', 'goals', 'retention'], icon: MessagesSquare, group: 'work' },
-  workspaces: { label: 'Workspaces', description: 'Messages and groups across workspaces', icon: Waypoints, group: 'work' },
-  blocked_files: { label: 'Blocked files', description: 'Files and folders agents cannot read or change', keywords: ['denied paths', 'denied', 'deny'], icon: Shield, group: 'work' },
-  secrets: { label: 'Secrets', description: 'Keys the agent uses without seeing them', keywords: ['api keys', 'tokens', 'env', 'credentials', 'environment variables'], icon: KeyRound, group: 'work' },
-  // Devices
+  general: { label: 'General', description: 'Theme, text size, how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'main' },
+  models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['models', 'providers', 'provider', 'default model', 'thinking level', 'secrets', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'main' },
+  extensions: { label: 'Extensions', description: 'Skills, connectors, plugins', keywords: ['skills', 'connectors', 'plugins'], icon: Puzzle, group: 'main' },
+  agent: { label: 'Agent', description: 'Tools, memory, chats', keywords: ['tools', 'web search', 'blocked files', 'memory', 'sessions', 'workspaces', 'history', 'titles', 'summaries', 'goals'], icon: Bot, group: 'main' },
   // One home: the computers, Remote control (the account) and the local network.
-  switch_computer: { label: 'Devices', description: 'Which computer this app uses, and which devices can reach it', keywords: ['computers', 'server', 'connection', 'backend', 'switch computer', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone'], icon: MonitorSmartphone, group: 'devices' },
-  // Footer
-  about: { label: 'About', description: 'Version, updates and community', keywords: ['about openagentd'], icon: Info, group: 'footer' },
+  switch_computer: { label: 'Devices', description: 'Computers, phones, your account', keywords: ['computers', 'server', 'connection', 'backend', 'switch computer', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone'], icon: MonitorSmartphone, group: 'main' },
+  about: { label: 'About', description: 'Version and updates', keywords: ['about openagentd'], icon: Info, group: 'footer' },
 } satisfies Record<TopLevelSection, Omit<SettingsSectionDef, 'id'>>
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = (
   Object.entries(SECTION_DEFS) as [TopLevelSection, Omit<SettingsSectionDef, 'id'>][]
 ).map(([id, def]) => ({ id, ...def }))
 
-const BY_ID = new Map(SETTINGS_SECTIONS.map((s) => [s.id, s]))
+/** A page under one of the six: a row of Agent, or Extensions of one kind. */
+export interface SettingsSubPageDef {
+  id: Exclude<SettingsSection, TopLevelSection | `${string}-new` | `${string}-edit`>
+  parent: TopLevelSection
+  label: string
+  description: string
+  /** Its other names, for search. */
+  keywords?: readonly string[]
+  capability?: string
+}
 
-/** Registry entry for a (possibly drilled-down) section. */
+/** Today's pages, under the page that holds them now; each found by search under its name. */
+export const SETTINGS_PAGES: readonly SettingsSubPageDef[] = [
+  { id: 'tools', parent: 'agent', label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['built-in tools', 'capabilities'] },
+  { id: 'web_search', parent: 'agent', label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'] },
+  { id: 'blocked_files', parent: 'agent', label: 'Blocked files', description: "Files and folders agents can't read or change", keywords: ['denied paths', 'denied', 'deny'] },
+  { id: 'memory', parent: 'agent', label: 'Memory', description: 'Shared Markdown knowledge base' },
+  { id: 'sessions', parent: 'agent', label: 'Chats', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['sessions', 'session titles', 'context', 'goals', 'retention', 'history'] },
+  { id: 'workspaces', parent: 'agent', label: 'Workspaces', description: 'Messages and groups across workspaces' },
+  { id: 'skills', parent: 'extensions', label: 'Skills', description: 'Reusable instruction packs' },
+  { id: 'connectors', parent: 'extensions', label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['mcp servers', 'mcp', 'model context protocol'] },
+  { id: 'plugins', parent: 'extensions', label: 'Plugins', description: 'Skills, connectors and tools from plugins', capability: 'api.plugins' },
+]
+
+const BY_ID = new Map(SETTINGS_SECTIONS.map((s) => [s.id, s]))
+const PAGE_BY_ID = new Map<SettingsSection, SettingsSubPageDef>(SETTINGS_PAGES.map((p) => [p.id, p]))
+
+/** The sidebar entry a (possibly nested) section shows under. */
 export function sectionDef(section: SettingsSection): SettingsSectionDef | undefined {
   return BY_ID.get(parentSection(section))
 }
 
-/** Which top-level section a (possibly drilled-down) section belongs to. */
+/** Which of the six pages a section belongs to. */
 export function parentSection(section: SettingsSection): TopLevelSection {
-  return parentSectionId(section) as TopLevelSection
+  const list = listOfEditor(section)
+  return PAGE_BY_ID.get(list)?.parent ?? (list as TopLevelSection)
+}
+
+/** The name a section's own page goes by: "Tools" under Agent, "Models & keys" for its own. */
+export function pageLabel(section: SettingsSection): string {
+  const list = listOfEditor(section)
+  return PAGE_BY_ID.get(list)?.label ?? BY_ID.get(list as TopLevelSection)?.label ?? 'Settings'
 }
 
 /**
- * Where the phone Back button goes: a drill-down (skill / MCP editor) returns
- * to its list, a top-level section returns to the section list.
+ * Where Back goes: an editor to its list, a row of Agent to Agent, and a
+ * page (Extensions of one kind included, which is the Extensions list) to
+ * the list of six.
  */
-export function mobileBackTarget(section: SettingsSection): TopLevelSection | 'index' {
-  const parent = parentSection(section)
-  return section !== parent ? parent : 'index'
+export function mobileBackTarget(section: SettingsSection): SettingsSection | 'index' {
+  const list = listOfEditor(section)
+  if (section !== list) return list
+  const page = PAGE_BY_ID.get(section)
+  return page && page.parent === 'agent' ? page.parent : 'index'
 }

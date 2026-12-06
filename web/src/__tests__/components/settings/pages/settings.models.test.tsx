@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
 
@@ -828,8 +828,8 @@ describe('ModelsSettingsPage', () => {
         }),
       )
       renderPage()
-      expect(await screen.findByText("Couldn't load your models")).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      const callout = (await screen.findByText("Couldn't load your models")).closest('[role="alert"]') as HTMLElement
+      fireEvent.click(within(callout).getByRole('button', { name: 'Retry' }))
       expect(await screen.findByRole('button', { name: /Alpha/ })).toBeTruthy()
       expect(screen.queryByText("Couldn't load your models")).toBeNull()
     })

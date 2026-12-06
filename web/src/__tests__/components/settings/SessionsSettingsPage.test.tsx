@@ -97,8 +97,8 @@ describe('Settings → Sessions', () => {
     renderPage()
 
     await screen.findByRole('switch', { name: 'Keep going after approval' })
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
-    const headings = screen.getAllByRole('heading').map((h) => h.textContent).filter((text) => text !== 'Sessions')
+    expect(screen.getByRole('heading', { level: 1, name: 'Chats' })).toBeTruthy()
+    const headings = screen.getAllByRole('heading').map((h) => h.textContent).filter((text) => text !== 'Chats')
     expect(headings).toEqual(['Titles', 'Summaries', 'Goals', 'History'])
   })
 

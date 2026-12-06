@@ -2,8 +2,8 @@
  * Settings → General — how OpenAgentd looks on this device (Appearance:
  * color theme and text size) and how chats show (Chat: how much detail,
  * Simple or Full, and whether the agent's previews open on their own). Each
- * pick applies at once. The desktop
- * app's notch status and pet live on Settings → Desktop.
+ * pick applies at once. In the desktop app, its own group follows ("This
+ * Mac": opening at login, the notch, the pet), which was the Desktop page.
  *
  * Each choice is the app's own segmented control on every platform, the
  * phone apps included.
@@ -11,6 +11,7 @@
 import { type ComponentType } from 'react'
 
 import { THEME_OPTIONS } from '@/components/ThemeToggle'
+import { DesktopSettingsSections, hasDesktopSettings } from '@/components/settings/pages/settings.desktop'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
@@ -50,7 +51,7 @@ export function GeneralSettingsPage() {
   return (
     <SettingsPage
       title="General"
-      description="How OpenAgentd looks and how chats show on this device."
+      description="How the app looks and behaves. Each change applies at once."
     >
       <PanelSection title="Appearance" flush>
         <PanelRow label="Theme" description="Follow the system, or always use light or dark.">
@@ -77,6 +78,7 @@ export function GeneralSettingsPage() {
           <SegmentedChoice label="Open the Browser tab" options={PREVIEW_OPENS} value={previewOpen} onChange={setPreviewOpen} />
         </PanelRow>
       </PanelSection>
+      {hasDesktopSettings() && <DesktopSettingsSections />}
     </SettingsPage>
   )
 }

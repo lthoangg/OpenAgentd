@@ -12,6 +12,8 @@ import { useState } from 'react'
 import { SearchBar } from '@/components/ui/search-bar'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { cn } from '@/lib/utils'
+import { isDesktopShell } from '@/lib/desktop-shell'
+import { useHealthQuery } from '@/queries/useHealthQuery'
 import type { SettingsSectionDef } from '@/components/settings/sections'
 import { searchSettings, type SettingsHit } from '@/components/settings/settings-index'
 
@@ -25,7 +27,8 @@ export interface SettingsSearchState {
 
 export function useSettingsSearch(sections: readonly SettingsSectionDef[]): SettingsSearchState {
   const [query, setQuery] = useState('')
-  return { query, setQuery, hits: searchSettings(query, sections), searching: query.trim() !== '' }
+  const capabilities = useHealthQuery().data?.capabilities ?? []
+  return { query, setQuery, hits: searchSettings(query, sections, { desktop: isDesktopShell(), capabilities }), searching: query.trim() !== '' }
 }
 
 export function SettingsSearchField({

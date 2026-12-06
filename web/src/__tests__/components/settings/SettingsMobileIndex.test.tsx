@@ -9,7 +9,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { queryKeys } from '@/queries'
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type TopLevelSection } from '@/components/settings/sections'
+import type { SettingsSection } from '@/stores/useSettingsStore'
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { SettingsMobileIndex } from '@/components/settings/SettingsMobileIndex'
 import type { SettingsHit } from '@/components/settings/settings-index'
 
@@ -17,7 +18,7 @@ const originalFetch = globalThis.fetch
 
 function renderIndex(
   capabilities: string[] = [],
-  onSelect: (section: TopLevelSection) => void = () => {},
+  onSelect: (section: SettingsSection) => void = () => {},
   onOpenHit?: (hit: SettingsHit) => void,
   phone = false,
 ) {
@@ -49,13 +50,11 @@ describe('SettingsMobileIndex', () => {
     }
   })
 
-  it('shows capability-gated sections only when the backend advertises them', () => {
-    const v2 = renderIndex()
-    expect(screen.queryByRole('button', { name: /^Plugins/ })).toBeNull()
-    v2.unmount()
-
-    renderIndex(['api.plugins'])
-    expect(screen.getByRole('button', { name: /^Plugins/ })).toBeInTheDocument()
+  it('lists the six pages, About last', () => {
+    renderIndex()
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' })
+    const rows = within(nav).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent)
+    expect(rows).toEqual(['General', 'Models & keys', 'Extensions', 'Agent', 'Devices', 'About'])
   })
 
   it('hides desktop-only sections outside the desktop app', () => {
@@ -63,13 +62,13 @@ describe('SettingsMobileIndex', () => {
     expect(screen.queryByRole('button', { name: /^Network access/ })).toBeNull()
   })
 
-  it('describes Plugins by what they bring: skills, connectors and tools', () => {
-    renderIndex(['api.plugins'])
-    expect(screen.getByRole('button', { name: /^Plugins/ })).toHaveTextContent('Skills, connectors and tools from plugins')
+  it('describes Extensions by what it holds: skills, connectors, plugins', () => {
+    renderIndex()
+    expect(screen.getByRole('button', { name: /^Extensions/ })).toHaveTextContent('Skills, connectors, plugins')
   })
 
   it('opens the section that was tapped', async () => {
-    const selected: TopLevelSection[] = []
+    const selected: SettingsSection[] = []
     renderIndex([], (section) => { selected.push(section) })
     await userEvent.click(screen.getByRole('button', { name: /^Models/ }))
     expect(selected).toEqual(['models'])
@@ -87,23 +86,23 @@ describe('SettingsMobileIndex', () => {
       const results = within(screen.getByRole('list', { name: 'Search results' }))
       expect(results.getByRole('button', { name: 'Text size, in General' })).toBeInTheDocument()
       // The section list gives way to the results.
-      expect(screen.queryByRole('heading', { name: 'Work' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Agent/ })).toBeNull()
     })
 
     it('opens the setting that was tapped, in its section', async () => {
       const hits: SettingsHit[] = []
       renderIndex([], () => {}, (hit) => { hits.push(hit) })
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'fallback')
-      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Models' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Models & keys' }))
       expect(hits).toHaveLength(1)
       expect(hits[0]).toMatchObject({ kind: 'setting', section: 'models', label: 'Accounts and fallback order' })
     })
 
     it('opens just the section when no handler for results is given', async () => {
-      const selected: TopLevelSection[] = []
+      const selected: SettingsSection[] = []
       renderIndex([], (section) => { selected.push(section) })
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'fallback')
-      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Models' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Models & keys' }))
       expect(selected).toEqual(['models'])
     })
 
@@ -113,15 +112,15 @@ describe('SettingsMobileIndex', () => {
       await userEvent.type(search, 'zzz')
       expect(screen.getByText('No settings match “zzz”.')).toBeInTheDocument()
       await userEvent.clear(search)
-      expect(screen.getByRole('heading', { name: 'Work' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Agent/ })).toBeInTheDocument()
     })
   })
 
   it('on a phone: a large title, an icon tile per row, and no descriptions', () => {
-    renderIndex(['api.plugins'], () => {}, undefined, true)
+    renderIndex([], () => {}, undefined, true)
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
-    const plugins = screen.getByRole('button', { name: /^Plugins/ })
-    expect(plugins.querySelector('[data-settings-tile]')).not.toBeNull()
-    expect(plugins).not.toHaveTextContent('Skills, connectors and tools from plugins')
+    const extensions = screen.getByRole('button', { name: /^Extensions/ })
+    expect(extensions.querySelector('[data-settings-tile]')).not.toBeNull()
+    expect(extensions).not.toHaveTextContent('Skills, connectors, plugins')
   })
 })

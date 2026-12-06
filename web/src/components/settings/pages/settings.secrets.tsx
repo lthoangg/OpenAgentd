@@ -1,5 +1,6 @@
 /**
- * Settings → Secrets: the keys the user gave the agent. The agent runs
+ * Settings → Models & keys, "Keys the agent uses" (today's Secrets page,
+ * folded into Models & keys by the six pages): the keys the user gave the agent. The agent runs
  * commands with them without seeing them, and a connector can use one as
  * `${NAME}`. A name may hold several values, each for some projects (folders)
  * or for every project. A value is write-only: it goes up when it is saved
@@ -34,7 +35,8 @@ import { Input } from '@/components/ui/input'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/ui/panel-tokens'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { Callout } from '@/components/ui/callout'
+import { Skeleton } from '@/components/ui/skeleton'
 import { errorMessage } from '@/utils/errors'
 
 const NAME_PATTERN = /^[A-Z_][A-Z0-9_]*$/
@@ -74,8 +76,8 @@ function useWorkspacePaths(): string[] {
   return data ?? []
 }
 
-export function SecretsSettingsPage() {
-  const { data, isLoading, error } = useSecretsQuery()
+export function SecretsSection() {
+  const { data, isLoading, error, refetch } = useSecretsQuery()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<SecretEntry | null>(null)
   const [deleting, setDeleting] = useState<SecretEntry | null>(null)
@@ -90,14 +92,28 @@ export function SecretsSettingsPage() {
   )
 
   return (
-    <SettingsPage
-      title="Secrets"
-      loading={isLoading}
-      error={error}
-      description="Keys you gave the agent. It uses them in its commands without seeing them; connectors can use one as ${NAME}. Values are never shown again — only replaced."
-    >
-      <PanelSection title="Saved keys" actions={secrets.length > 0 ? addButton : null} flush={secrets.length > 0}>
-        {secrets.length === 0 ? (
+    <>
+      <PanelSection
+        title="Keys the agent uses"
+        description="It uses them in its commands without seeing them; connectors can use one as ${NAME}. A value is never shown again, only replaced."
+        actions={secrets.length > 0 ? addButton : null}
+        flush={secrets.length > 0}
+      >
+        {isLoading ? (
+          <div role="status" aria-label="Loading keys" className="space-y-2 py-1">
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-3 w-56" />
+          </div>
+        ) : error ? (
+          <Callout
+            tone="error"
+            role="alert"
+            title="Couldn't load the keys"
+            action={<Button size="xs" onClick={() => void refetch()}>Retry</Button>}
+          >
+            Check the server connection, then try again.
+          </Callout>
+        ) : secrets.length === 0 ? (
           <EmptyState
             fill={false}
             className="py-4"
@@ -116,7 +132,7 @@ export function SecretsSettingsPage() {
       {adding && <AddSecretDialog onClose={() => setAdding(false)} />}
       {editing && <EditSecretDialog entry={editing} onClose={() => setEditing(null)} />}
       {deleting && <DeleteSecretDialog entry={deleting} onClose={() => setDeleting(null)} />}
-    </SettingsPage>
+    </>
   )
 }
 

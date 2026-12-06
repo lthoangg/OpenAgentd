@@ -1,11 +1,12 @@
 /**
- * Settings → Desktop (desktop app only): opening at login (every system),
- * the agent status in the notch (macOS) and the desktop pet (macOS and
- * Windows). Each switch saves at once.
+ * The desktop app's own group on Settings → General ("This Mac"): opening at
+ * login (every system), the agent status in the notch (macOS) and the
+ * desktop pet (macOS and Windows). Each switch saves at once. It was its own
+ * page, Desktop, before the six pages.
  */
 import { useEffect, useState } from 'react'
 
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { getPlatform } from '@/hooks/use-platform'
 import { PetSettingsSection } from '@/components/settings/PetSettingsSection'
 import { StartupSection } from '@/components/settings/StartupSection'
 import { Callout } from '@/components/ui/callout'
@@ -119,12 +120,19 @@ export function hasDesktopSettings(): boolean {
   return isDesktopShell()
 }
 
-export function DesktopSettingsPage() {
+/** What the group calls the computer: "This Mac", "This PC", else "This computer". */
+function thisComputer(): string {
+  const os = getPlatform().os
+  return os === 'macos' ? 'This Mac' : os === 'windows' ? 'This PC' : 'This computer'
+}
+
+export function DesktopSettingsSections() {
   return (
-    <SettingsPage title="Desktop" description="How OpenAgentd starts and shows itself outside its window. Changes save at once.">
+    <section aria-label={thisComputer()} className="space-y-6 md:space-y-8">
+      <h2 className="text-sm font-semibold text-(--color-text)">{thisComputer()}</h2>
       <StartupSection />
       {supportsIsland() && <NotchStatusSection />}
       {supportsPet() && <PetSettingsSection />}
-    </SettingsPage>
+    </section>
   )
 }

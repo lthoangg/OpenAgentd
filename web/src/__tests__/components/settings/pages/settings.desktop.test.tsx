@@ -36,7 +36,7 @@ mock.module('@/lib/island-setting', () => ({
   },
 }))
 
-const { DesktopSettingsPage } = await import('@/components/settings/pages/settings.desktop')
+const { DesktopSettingsSections } = await import('@/components/settings/pages/settings.desktop')
 const { GeneralSettingsPage } = await import('@/components/settings/pages/settings.general')
 
 const toggle = (name: string) => screen.findByRole('switch', { name })
@@ -49,9 +49,9 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('DesktopSettingsPage notch status', () => {
+describe('DesktopSettingsSections notch status', () => {
   it('shows the saved settings, with showing in front off by default', async () => {
-    render(<DesktopSettingsPage />)
+    render(<DesktopSettingsSections />)
     expect(await toggle('Agent status in the notch')).toHaveAttribute('aria-checked', 'true')
     expect(await toggle('Show while OpenAgentd is in front')).toHaveAttribute('aria-checked', 'false')
     expect(await toggle('Keep finished sessions until opened')).toHaveAttribute('aria-checked', 'true')
@@ -61,7 +61,7 @@ describe('DesktopSettingsPage notch status', () => {
   })
 
   it('saves only the option that changed', async () => {
-    render(<DesktopSettingsPage />)
+    render(<DesktopSettingsSections />)
     fireEvent.click(await toggle('Show while OpenAgentd is in front'))
     await waitFor(() => expect(patches).toEqual([{ showWhenFrontmost: true }]))
     expect(await toggle('Show while OpenAgentd is in front')).toHaveAttribute('aria-checked', 'true')
@@ -69,7 +69,7 @@ describe('DesktopSettingsPage notch status', () => {
 
   it('shows one row while the notch status is off, and its options once it is on', async () => {
     stored = { ...DEFAULT_ISLAND_SETTINGS, enabled: false }
-    render(<DesktopSettingsPage />)
+    render(<DesktopSettingsSections />)
     const main = await toggle('Agent status in the notch')
     expect(screen.queryByRole('switch', { name: 'Expand on hover' })).toBeNull()
     expect(screen.queryByText(/to change this/)).toBeNull()
@@ -81,7 +81,7 @@ describe('DesktopSettingsPage notch status', () => {
 
   it('puts the switch back and says why when saving fails', async () => {
     failWrite = true
-    render(<DesktopSettingsPage />)
+    render(<DesktopSettingsSections />)
     const main = await toggle('Agent status in the notch')
 
     fireEvent.click(main)
@@ -91,20 +91,20 @@ describe('DesktopSettingsPage notch status', () => {
 
   it('has no notch section outside the macOS app', async () => {
     supported = false
-    render(<DesktopSettingsPage />)
-    await screen.findByText('Desktop')
+    render(<DesktopSettingsSections />)
+    await screen.findByRole('heading', { name: /^This (Mac|PC|computer)$/ })
     expect(screen.queryByText('Agent status in the notch')).toBeNull()
   })
 
   it('offers Open at login with or without a notch, above it', async () => {
-    render(<DesktopSettingsPage />)
+    render(<DesktopSettingsSections />)
     const login = await toggle('Open at login')
     const notch = await toggle('Agent status in the notch')
     expect(login.compareDocumentPosition(notch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     cleanup()
 
     supported = false
-    render(<DesktopSettingsPage />)
+    render(<DesktopSettingsSections />)
     expect(await toggle('Open at login')).toHaveAttribute('aria-checked', 'false')
   })
 
@@ -116,7 +116,7 @@ describe('DesktopSettingsPage notch status', () => {
 
   // The notch's own menu, or Settings in another window, changes them too.
   it('follows a change made elsewhere, and stops listening when it closes', async () => {
-    const { unmount } = render(<DesktopSettingsPage />)
+    const { unmount } = render(<DesktopSettingsSections />)
     expect(await toggle('Agent status in the notch')).toHaveAttribute('aria-checked', 'true')
     await waitFor(() => expect(onExternalChange).toBeDefined())
 

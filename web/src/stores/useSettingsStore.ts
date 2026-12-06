@@ -15,15 +15,18 @@ import { immer } from 'zustand/middleware/immer'
 import { useUIStore, _registerCloseSettings } from './useUIStore'
 
 /**
- * Every page Settings can show. A section's id is its sidebar label in lower
- * case (`blocked_files` is "Blocked files"); `-new` / `-edit` are the
- * drill-down editors of a list.
+ * Every page Settings can show: the six in the sidebar, then the pages under
+ * them (`sections.ts`). `-new` / `-edit` are the drill-down editors of a list.
  */
 export const SETTINGS_SECTION_IDS = [
+  // The six pages (redesign 5.1): General, Models & keys, Extensions, Agent, Devices, About.
   'general',
   'models',
-  'desktop',
-  'tools',
+  'extensions',
+  'agent',
+  'switch_computer',
+  'about',
+  // Extensions by kind, and the editors a row opens.
   'skills',
   'skills-new',
   'skills-edit',
@@ -31,14 +34,13 @@ export const SETTINGS_SECTION_IDS = [
   'connectors-new',
   'connectors-edit',
   'plugins',
-  'memory',
+  // The rows of Agent, each its own page.
+  'tools',
   'web_search',
+  'blocked_files',
+  'memory',
   'sessions',
   'workspaces',
-  'blocked_files',
-  'secrets',
-  'switch_computer',
-  'about',
 ] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTION_IDS)[number]
@@ -182,8 +184,10 @@ export const useSettingsStore = create<SettingsStore>()(
       // A section saved under an id that no longer exists opens General.
       merge: (persisted, current) => {
         const saved = (persisted as { section?: unknown } | undefined)?.section
-        // Remote control was its own page until it joined Devices.
-        if (saved === 'remote') return { ...current, section: 'switch_computer' }
+        // Pages that joined another: Remote control (Devices), Desktop (General),
+        // Secrets (Models & keys).
+        const moved: Record<string, SettingsSection> = { remote: 'switch_computer', desktop: 'general', secrets: 'models' }
+        if (typeof saved === 'string' && moved[saved]) return { ...current, section: moved[saved] }
         return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'general' }
       },
     },

@@ -1,34 +1,49 @@
-/** The settings registry: 15 sections in four named groups, with About apart at the bottom. */
+/**
+ * The settings registry (redesign 5.1, gallery page 6): six pages named for
+ * what you came to change, with today's pages under them, each still found
+ * by search under its old name.
+ */
 import { describe, expect, it } from 'bun:test'
 
-import { parentSection, sectionDef, SETTINGS_GROUPS, SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { mobileBackTarget, pageLabel, parentSection, sectionDef, SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { SETTINGS_INDEX, searchSettings } from '@/components/settings/settings-index'
 
 describe('settings sections', () => {
-  it('groups the sections by what they are about, About last on its own', () => {
-    const byGroup = SETTINGS_GROUPS.map((group) => [group.label, SETTINGS_SECTIONS.filter((s) => s.group === group.id).map((s) => s.label)])
-
-    expect(byGroup).toEqual([
-      ['Basics', ['General', 'Models', 'Desktop']],
-      ['Agent', ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search']],
-      ['Work', ['Sessions', 'Workspaces', 'Blocked files', 'Secrets']],
-      ['Devices', ['Devices']],
-      [null, ['About']],
-    ])
-    expect(SETTINGS_SECTIONS).toHaveLength(15)
+  it('has six pages, About last', () => {
+    expect(SETTINGS_SECTIONS.map((s) => s.label)).toEqual(['General', 'Models & keys', 'Extensions', 'Agent', 'Devices', 'About'])
+    expect(SETTINGS_SECTIONS.map((s) => s.group)).toEqual(['main', 'main', 'main', 'main', 'main', 'footer'])
   })
 
-  it('names every section id after its label', () => {
-    for (const s of SETTINGS_SECTIONS) {
-      const id = s.id.replace(/_/g, ' ')
-      // Devices kept its old id, switch_computer.
-      const expected = { switch_computer: 'devices' }[s.id as string] ?? id
-      expect(s.label.toLowerCase()).toBe(expected)
+  it("files today's pages under the six", () => {
+    expect(parentSection('tools')).toBe('agent')
+    expect(parentSection('web_search')).toBe('agent')
+    expect(parentSection('blocked_files')).toBe('agent')
+    expect(parentSection('memory')).toBe('agent')
+    expect(parentSection('sessions')).toBe('agent')
+    expect(parentSection('workspaces')).toBe('agent')
+    expect(parentSection('skills')).toBe('extensions')
+    expect(parentSection('connectors-edit')).toBe('extensions')
+    expect(parentSection('plugins')).toBe('extensions')
+    expect(sectionDef('skills-new')?.label).toBe('Extensions')
+    expect(pageLabel('sessions')).toBe('Chats')
+    expect(pageLabel('tools')).toBe('Tools')
+    expect(pageLabel('models')).toBe('Models & keys')
+  })
+
+  it('goes back one level: an Agent row to Agent, an editor to its list, a page to the list of six', () => {
+    expect(mobileBackTarget('tools')).toBe('agent')
+    expect(mobileBackTarget('skills-edit')).toBe('skills')
+    expect(mobileBackTarget('connectors-new')).toBe('connectors')
+    expect(mobileBackTarget('skills')).toBe('index')
+    expect(mobileBackTarget('general')).toBe('index')
+  })
+
+  it('finds every indexed setting, and every old page by its name', () => {
+    const missing = SETTINGS_INDEX.filter((entry) => !searchSettings(entry.label, SETTINGS_SECTIONS, { desktop: true, capabilities: ['api.plugins'] }).some((hit) => hit.label === entry.label))
+    expect(missing.map((entry) => entry.label)).toEqual([])
+    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Blocked files', 'Secrets']) {
+      expect([old, searchSettings(old, SETTINGS_SECTIONS, { capabilities: ['api.plugins'] }).length > 0]).toEqual([old, true])
     }
-  })
-
-  it('files the drill-down editors under their list', () => {
-    expect(parentSection('connectors-edit')).toBe('connectors')
-    expect(parentSection('skills-new')).toBe('skills')
-    expect(sectionDef('connectors-new')?.label).toBe('Connectors')
+    expect(SETTINGS_PAGES.map((p) => p.id)).toEqual(['tools', 'web_search', 'blocked_files', 'memory', 'sessions', 'workspaces', 'skills', 'connectors', 'plugins'])
   })
 })

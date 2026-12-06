@@ -1,21 +1,23 @@
 /**
  * Settings → Devices — the one home for connecting devices (section id
- * `switch_computer`, its name before).
+ * `switch_computer`, its name before). Redesign 5.2, gallery page 4.
  *
- * - **Computers**: which computer this app uses. The account's computers
- *   are rows of it (`useAccountRows`), on the desktop and the phone alike,
- *   each opened in this window with Use.
- * - **Remote control**: the account. The desktop app (and a browser on a
- *   server that has it) shows it here (`RemoteControlSection`); the phone's
- *   account lives on its Computers screen, so here it is one row that opens
- *   the same sheet (`AccountSheet`).
- * - **Local network**: in the desktop app, which devices on the home
- *   network may connect, with the access key (`NetworkAccessCard`).
+ * - **One list** of everything: this computer first, then the account's
+ *   other computers (`useAccountRows`, each opened with Use), then its
+ *   phones (`RemoteControlSection`'s rows), then the computers saved by
+ *   address. Each row has one status line and Details. Under the list, Add
+ *   a device (for a computer that may add one) and Add a computer by address.
+ * - **The account** (Remote control): signed in, one sentence above the
+ *   list and Sign out at the foot; signed out, its Sign in above the list.
+ *   The phone's account lives on its Computers screen, so here it is one
+ *   row that opens the same sheet (`AccountSheet`).
+ * - **Local network**: in the desktop app, the two switches for who may
+ *   connect on the home network, with the access key (`NetworkAccessCard`).
  *
- * The Server dialog shows the same list of computers.
+ * The sidebar foot and ⌘K → Switch computer show the same list of computers.
  */
-import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ChevronRight, Plus } from 'lucide-react'
 
 import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { AppBackendPanel } from '@/components/AppBackendPanel'
@@ -25,11 +27,15 @@ import { NetworkAccessCard } from '@/components/NetworkAccessCard'
 import { AccountSheet } from '@/components/phone/AccountSheet'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { DEVICES_PAGE, FEATURE_NAME } from '@/components/settings/pages/remote-copy'
-import { RemoteControlSection } from '@/components/settings/pages/settings.remote'
+import { RemoteControlSection, type RemoteControlParts } from '@/components/settings/pages/settings.remote'
+import { ICON_SIZE_INLINE } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { isDesktopShell } from '@/lib/desktop-shell'
+import { canApproveHere } from '@/lib/approval-proof'
+import { useCloudMakeApprover, useCloudRemoveDevice } from '@/queries/cloud'
+import { useDesktopCloudStatus } from '@/queries/cloud-light'
 import { usePhoneCloudStatus } from '@/queries/phone-cloud'
 import { useHealthQuery } from '@/queries/useHealthQuery'
 
@@ -57,22 +63,53 @@ function PhoneRemoteControlRow() {
   )
 }
 
+/**
+ * Remove and Let it add devices in an account computer's Details: for a
+ * computer that adds devices, in the app that can prove the person asked.
+ */
+function useComputerActions(desktop: boolean) {
+  const status = useDesktopCloudStatus(desktop).data
+  const remove = useCloudRemoveDevice()
+  const promote = useCloudMakeApprover()
+  if (!desktop || status?.state !== 'connected' || !status.signer || !canApproveHere()) return {}
+  return {
+    onRemove: (deviceId: string) => remove.mutateAsync(deviceId),
+    onMakeApprover: (deviceId: string) => promote.mutateAsync(deviceId),
+  }
+}
+
 export function SwitchComputerSettingsPage() {
   const desktop = isDesktopShell()
   const phone = !desktop && isPhoneCloudShell()
-  const accountRows = useAccountRows(desktop || phone, closeSettings)
+  const accountRows = useAccountRows(desktop || phone, closeSettings, useComputerActions(desktop))
   const capabilities = useHealthQuery().data?.capabilities
   // The account is this computer's own: shown where the server has it.
   const serverAccount = !phone && (capabilities?.includes('api.cloud') ?? false)
+  const page = (parts: RemoteControlParts | null): ReactNode => (
+    <>
+      {parts?.top}
+      <AppBackendPanel
+        active
+        untitled
+        accountRows={<>{accountRows}{parts?.rows}</>}
+        footerActions={parts?.addDevice ? (
+          <Button type="button" variant="ghost" size="sm" onClick={parts.addDevice}>
+            <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
+            Add a device
+          </Button>
+        ) : null}
+      />
+      {phone && <PhoneRemoteControlRow />}
+      {desktop && <NetworkAccessCard extraRows={<DirectSessionsRow />} />}
+      {parts?.bottom}
+    </>
+  )
   return (
     <SettingsPage
       title={DEVICES_PAGE}
-      description="Which computer this app uses, and which devices can reach it."
+      description="Your computers and phones, and who can reach this computer."
     >
-      <AppBackendPanel active accountRows={accountRows} />
-      {phone && <PhoneRemoteControlRow />}
-      {serverAccount && <RemoteControlSection />}
-      {desktop && <NetworkAccessCard extraRows={<DirectSessionsRow />} />}
+      {serverAccount ? <RemoteControlSection around={page} /> : page(null)}
     </SettingsPage>
   )
 }

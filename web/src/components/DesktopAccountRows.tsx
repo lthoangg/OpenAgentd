@@ -14,7 +14,12 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
  * account is asked nothing while it is not. `onOpened`: a computer was
  * opened in this window (close what showed the list).
  */
-export function useAccountRows(active: boolean, onOpened: () => void) {
+export function useAccountRows(
+  active: boolean,
+  onOpened: () => void,
+  /** Remove and Let it add devices in a computer's Details, for an approver (Settings → Devices). */
+  actions: { onRemove?: (deviceId: string) => Promise<unknown>; onMakeApprover?: (deviceId: string) => Promise<unknown> } = {},
+) {
   const { computers, devices, connected, canOpen, builtinStopped, app, route, reloadApp } = useAccountComputers(active)
   const start = async () => {
     await startBundledAppBackend()
@@ -33,6 +38,8 @@ export function useAccountRows(active: boolean, onOpened: () => void) {
       onStartBuiltin={start}
       cannotOpen={!canOpen}
       onRenamed={reloadApp}
+      onRemove={actions.onRemove}
+      onMakeApprover={actions.onMakeApprover}
     />
   )
 }

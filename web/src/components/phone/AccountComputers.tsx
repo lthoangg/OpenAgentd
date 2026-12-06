@@ -40,13 +40,14 @@
 import { Fragment, useState } from 'react'
 import { Info } from 'lucide-react'
 
-import { isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
+import { deviceLabel, isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
 import { ServerRow } from '@/components/AppBackendPanel'
 import { ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import { ComputerDetailsDialog, deviceFacts } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROW_PAD } from '@/components/settings/tokens'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import {
@@ -100,6 +101,8 @@ export function AccountComputerRows({
   onStartBuiltin,
   cannotOpen = false,
   onRenamed,
+  onRemove,
+  onMakeApprover,
 }: {
   computers: AccountComputer[]
   /** The account's devices have loaded (else an empty list says nothing yet). */
@@ -117,6 +120,10 @@ export function AccountComputerRows({
   cannotOpen?: boolean
   /** A computer was renamed: the host reads the app's status again. */
   onRenamed?: () => void | Promise<void>
+  /** Removes a computer from the account; absent where this device may not (Settings → Devices, an approver). */
+  onRemove?: (deviceId: string) => Promise<unknown>
+  /** Lets a computer add devices too; absent where this device may not. */
+  onMakeApprover?: (deviceId: string) => Promise<unknown>
 }) {
   const touch = useTouchFirst()
   const [opening, setOpening] = useState<string | null>(null)
@@ -126,6 +133,9 @@ export function AccountComputerRows({
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [sheet, setSheet] = useState<AccountComputer | null>(null)
+  const [removing, setRemoving] = useState<AccountComputer | null>(null)
+  const [promoting, setPromoting] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   if (builtinStopped) {
     const start = async () => {
       if (!onStartBuiltin) return
@@ -281,6 +291,49 @@ export function AccountComputerRows({
           },
         } : null}
         renameHint={NAME_NEEDS_UPDATE}
+      >
+        {detailed && (onRemove || (onMakeApprover && !detailed.device.signer)) ? (
+          <div className="space-y-2">
+            {actionError ? <p role="alert" className="text-xs text-(--color-error)">{actionError}</p> : null}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {onMakeApprover && !detailed.device.signer ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={promoting}
+                  onClick={() => {
+                    setPromoting(true)
+                    setActionError(null)
+                    onMakeApprover(detailed.device.device_id)
+                      .catch((err: unknown) => setActionError(`Couldn't let it add devices: ${err instanceof Error ? err.message : String(err)}. Try again.`))
+                      .finally(() => setPromoting(false))
+                  }}
+                >
+                  {promoting ? 'Letting it add devices…' : 'Let it add devices'}
+                </Button>
+              ) : null}
+              {onRemove ? (
+                <Button type="button" variant="danger-subtle" size="sm" onClick={() => { setDetailsOpen(false); setRemoving(detailed) }}>
+                  Remove…
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </ComputerDetailsDialog>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(next) => { if (!next) setRemoving(null) }}
+        title="Remove this device?"
+        description={(
+          <>
+            {/* The key, in full: a name is only what the device is called. */}
+            {removing && <span className="mb-1 block font-mono text-(--color-text)">{deviceLabel(removing.device)}</span>}
+            <span>It stops reaching your devices through your account.</span>
+          </>
+        )}
+        confirmLabel="Remove"
+        onConfirm={() => (removing && onRemove ? onRemove(removing.device.device_id).catch(() => undefined) : undefined)}
       />
     </>
   )

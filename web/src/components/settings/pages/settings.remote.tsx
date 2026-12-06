@@ -132,11 +132,14 @@ function RolesFold({ roles, onChange, disabled }: { roles: Roles; onChange: (rol
 }
 
 /** The account's devices, this computer first; an approver adds, removes, and lets another approve. */
-function DevicesSection({ status, onAdd, onSignOut, busy }: {
+function DevicesSection({ status, onAdd, onSignOut, busy, part = 'all', only }: {
   status: Extract<CloudStatus, { state: 'connected' }>
   onAdd: () => void
   onSignOut: () => void
   busy: boolean
+  /** The whole section, or its rows or its note for the page's one list (`DeviceRows`). */
+  part?: 'all' | 'rows' | 'note'
+  only?: (device: ListedDevice) => boolean
 }) {
   const devicesQ = useCloudDevicesQuery(true)
   const remove = useCloudRemoveDevice()
@@ -146,6 +149,7 @@ function DevicesSection({ status, onAdd, onSignOut, busy }: {
   const here = canApproveHere()
   // A remote viewer: these routes answer only this computer.
   if (isForbidden(devicesQ.error)) {
+    if (part !== 'all') return null
     return (
       <PanelSection title={FEATURE_NAME} flush>
         <PanelRow label="Signed in" description={relayText(status.relay)} />
@@ -198,8 +202,10 @@ function DevicesSection({ status, onAdd, onSignOut, busy }: {
         uploadName={(deviceId, name) => cloudRenameDevice(deviceId, name)}
         onSignOut={onSignOut}
         signOutDisabled={busy}
+        part={part}
+        only={only}
       />
-      {(devicesQ.error ?? remove.error) && (
+      {part !== 'rows' && (devicesQ.error ?? remove.error) && (
         <Callout tone="error" role="alert">{(devicesQ.error ?? remove.error)?.message}</Callout>
       )}
     </>
@@ -243,7 +249,29 @@ function BrowserWay({ status, readOnly, cancel = null }: { status: Extract<Cloud
 }
 
 /** Remote control: the account's part of Settings → Devices. */
-export function RemoteControlSection() {
+/**
+ * What the page's one list needs from the account (redesign 5.2): what goes
+ * above the list (the state, the note, requests waiting), the rows of the
+ * account's other devices that are not computers (its phones), what goes at
+ * the foot (Sign out), and Add a device for a computer that may add one.
+ */
+export interface RemoteControlParts {
+  top: ReactNode
+  rows: ReactNode
+  bottom: ReactNode
+  addDevice: (() => void) | null
+}
+
+/** Signed in, above the one list. */
+export const SIGNED_IN_LINE = 'Signed in to your account. Any device here can open your computers, at home or away.'
+
+/** The phones of the account and its devices that only open others: listed between the computers and the saved servers. */
+const notAComputer = (device: ListedDevice) => !device.me && !device.server
+
+export function RemoteControlSection({ around }: {
+  /** Settings → Devices: draws the parts around its one list; without it, the section stands alone. */
+  around?: (parts: RemoteControlParts) => ReactNode
+} = {}) {
   const statusQ = useCloudStatusQuery()
   const login = useCloudLoginMutation()
   const join = useCloudJoinMutation()
@@ -515,7 +543,29 @@ export function RemoteControlSection() {
       break
   }
 
-  if (statusQ.isLoading) return null
+  const oneList = around !== undefined && status?.state === 'connected' && !readOnly
+  if (oneList) {
+    content = (
+      <>
+        {status.recovered && <RecoveredNote device="computer" busy={recoveredAck.isPending} onDone={() => recoveredAck.mutate()} />}
+        <p className="text-sm text-(--color-text-2)">
+          {SIGNED_IN_LINE}
+          {/* Only when something is off: online is what the line already says. */}
+          {status.relay.state !== 'online' && <span className="block text-(--color-text-muted)">{relayText(status.relay)}</span>}
+        </p>
+        <DevicesSection status={status} part="note" onAdd={() => {}} onSignOut={askSignOut} busy={busy} />
+        {status.signer && <PendingSection onReview={(row: CloudPending) => sendPairing({ type: 'sheet', sheet: { kind: 'review', row } })} />}
+      </>
+    )
+  }
+  const parts: RemoteControlParts = {
+    top: content,
+    rows: oneList ? <DevicesSection status={status} part="rows" only={notAComputer} onAdd={() => {}} onSignOut={askSignOut} busy={busy} /> : null,
+    bottom: oneList ? <div>{signOutButton}</div> : null,
+    addDevice: oneList && status.signer && canApproveHere() ? () => sendPairing({ type: 'sheet', sheet: { kind: 'add' } }) : null,
+  }
+
+  if (statusQ.isLoading) return around ? around({ top: null, rows: null, bottom: null, addDevice: null }) : null
   return (
     <div data-remote-control="" className="space-y-6 md:space-y-8">
       {statusQ.error && (
@@ -529,7 +579,7 @@ export function RemoteControlSection() {
       {failure instanceof Error && (
         <Callout tone="error" role="alert" title="That didn't work">{failure.message}</Callout>
       )}
-      {content}
+      {around ? around(parts) : content}
       {sheet.kind === 'review' && <DesktopApprovalSheet row={sheet.row} onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}
       {sheet.kind === 'add' && <DesktopAddDeviceSheet onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}
       <SignOutDialog

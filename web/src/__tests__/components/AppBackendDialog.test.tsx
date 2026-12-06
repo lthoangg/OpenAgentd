@@ -6,6 +6,7 @@ import { AppBackendDialog } from '@/components/AppBackendDialog'
 import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 
 const originalFetch = globalThis.fetch
 const originalWindowFetch = window.fetch
@@ -570,7 +571,7 @@ describe('AppBackendDialog', () => {
     render(<AppBackendDialog open onOpenChange={onOpenChangeMock} />)
 
     // Click inside the dialog (e.g. the title)
-    const title = screen.getByRole('heading', { name: 'Server' })
+    const title = screen.getByRole('heading', { name: 'Computers' })
     await user.click(title)
 
     expect(onOpenChangeMock).not.toHaveBeenCalled()
@@ -641,11 +642,17 @@ describe('the list of computers: use, in use, one close', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('names the dialog Server, like the Settings section', async () => {
-    render(<AppBackendDialog open onOpenChange={() => {}} />)
+  it('names the dialog Computers, and Devices… opens Settings → Devices', async () => {
+    const onOpenChange = mock((..._args: unknown[]) => {})
+    render(<AppBackendDialog open onOpenChange={onOpenChange} />)
     await screen.findByText('This computer')
-    expect(screen.getByRole('dialog', { name: 'Server' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Computers' })).toBeTruthy()
     expect(screen.queryByText('Backend connection')).toBeNull()
+    // The network switches live on Settings → Devices, not in this list.
+    expect(screen.queryByRole('heading', { name: 'Local network' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Devices…' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'switch_computer' })
   })
 
   it('says what this computer is doing in its row, with nothing to edit', async () => {

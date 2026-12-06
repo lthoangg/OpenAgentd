@@ -40,7 +40,6 @@ import { pickReachableUrl } from '@/hooks/useConnectLink'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { NetworkAccessCard } from '@/components/NetworkAccessCard'
 import { ComputerDetailsDialog } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Callout } from '@/components/ui/callout'
@@ -141,11 +140,8 @@ interface AppBackendPanelProps {
   active: boolean
   /** Fill the form and test it; the user still confirms with Connect. */
   prefill?: AppBackendPrefill | null
-  /**
-   * Include desktop network access. The dialog does; Settings → Devices shows
-   * its own "Access from other devices" card.
-   */
-  showNetworkAccess?: boolean
+  /** Settings → Devices: Add a device, before Add a computer by address. */
+  footerActions?: ReactNode
   /**
    * The account's computers, as rows of this list (`AccountComputerRows`),
    * after this computer and before the ones added by address.
@@ -170,7 +166,7 @@ export interface AppBackendPanelControl {
   refresh: () => Promise<void>
 }
 
-export function AppBackendPanel({ active, prefill = null, showNetworkAccess = false, accountRows = null, untitled = false, onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
+export function AppBackendPanel({ active, prefill = null, accountRows = null, footerActions = null, untitled = false, onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
   // The list's own life (``server-panel-state.ts``): not loaded until the
   // shell has answered once (a phone with no server would flash the browser
   // build's placeholder rows), then idle or running one action. The machine
@@ -724,6 +720,7 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
         })}
         {form?.kind === 'add' ? serverForm(form) : (
           <div className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
+            {footerActions}
             <Button ref={addButtonRef} type="button" variant="ghost" size="sm" onClick={openAdd} disabled={pending}>
               <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
               Add a computer by address
@@ -824,7 +821,6 @@ export function AppBackendPanel({ active, prefill = null, showNetworkAccess = fa
         }}
       />
 
-      {showNetworkAccess && isDesktopShell() && status?.supports_bundled !== false ? <NetworkAccessCard /> : null}
     </div>
   )
 }

@@ -14,6 +14,10 @@
  *
  * Above the list, while only one device can approve new devices: a short
  * note, with a button that lets another device approve too.
+ *
+ * Settings → Devices on a computer draws one list of everything (redesign
+ * 5.2): there the note (`part="note"`) and the rows (`part="rows"`, the
+ * phones, between the computers and the saved servers) are drawn apart.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -26,6 +30,8 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { ROW_PAD } from '@/components/ui/panel-tokens'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ServerRow } from '@/components/servers/ServerRow'
+import { useTouchFirst } from '@/hooks/use-touch-first'
 import { deviceLabel, deviceTitles, type ComputerNames } from '@/lib/app-backend'
 import { cn } from '@/lib/utils'
 
@@ -147,6 +153,8 @@ export function DeviceRows({
   onSignOut,
   signOutDisabled = false,
   noApproverNote = false,
+  only,
+  part = 'all',
 }: {
   /** The list's heading ("Remote control" on the desktop's Devices page). */
   title?: string
@@ -183,6 +191,13 @@ export function DeviceRows({
   signOutDisabled?: boolean
   /** No one-approver note (just after a recovery, whose own note says it). */
   noApproverNote?: boolean
+  /** The rows to list (the note still counts every device). */
+  only?: (device: ListedDevice) => boolean
+  /**
+   * `all`: the note and the titled list. `rows`: the rows alone, for a list
+   * drawn by the host. `note`: the note alone.
+   */
+  part?: 'all' | 'rows' | 'note'
 }) {
   const [removing, setRemoving] = useState<string | null>(null)
   // Details stays on its device while the dialog closes.
@@ -190,6 +205,7 @@ export function DeviceRows({
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [promoting, setPromoting] = useState<string | null>(null)
   const [promoteError, setPromoteError] = useState<string | null>(null)
+  const touch = useTouchFirst()
   useUploadRememberedNames(devices, names, meSigner, uploadName)
 
   const list = [...(devices ?? [])].sort((a, b) => Number(b.me) - Number(a.me))
@@ -242,28 +258,52 @@ export function DeviceRows({
     )
   }
 
-  return (
+  const noteAndError = (
     <>
       {note}
       {promoteError && <Callout tone="error" role="alert">{promoteError}</Callout>}
-      <PanelSection
-        title={title}
-        description={meSigner && !canChange ? changeElsewhere : undefined}
-        flush
-        actions={onAdd && canChange && <Button size="sm" variant="primary" onClick={onAdd}>Add a device</Button>}
+    </>
+  )
+  if (part === 'note') return noteAndError
+  const shown = only ? list.filter(only) : list
+  // In the one list of Settings → Devices a row says what it is ("Phone").
+  const lineOf = (device: ListedDevice) => {
+    if (device.me) return [named(device) ? selfLabel : null, selfLine].filter(Boolean).join(' · ') || undefined
+    if (part !== 'rows') return otherLine(device)
+    const kind = device.kind === 'ios' || device.kind === 'android' ? 'Phone' : device.server ? null : 'Computer'
+    return [kind, otherLine(device)].filter(Boolean).join(' · ') || undefined
+  }
+  const showDetails = (device: ListedDevice) => { setDetailsId(device.device_id); setDetailsOpen(true) }
+  // In the one list a row is drawn as the computers' rows are (a dot, one
+  // line; on touch, ⋯ for Details) and fades in as the account answers.
+  const listRow = (device: ListedDevice) => (
+    <div key={device.device_id} data-device-row="" className="oa-fade-in-fast">
+      <ServerRow
+        health={device.online === true ? 'online' : device.online === false ? 'offline' : null}
+        title={titleOf(device)}
+        subtitle={lineOf(device)}
+        inUse={false}
+        onMore={touch ? () => showDetails(device) : undefined}
       >
-        {loading && <DeviceRowsSkeleton />}
-        {list.map((device) => (
+        {touch ? null : (
+          <Button size="sm" variant="ghost" aria-label={`Details of ${titleOf(device)}`} onClick={() => showDetails(device)}>
+            Details
+          </Button>
+        )}
+      </ServerRow>
+    </div>
+  )
+  const rows = part === 'rows' ? shown.map(listRow) : shown.map((device) => (
+          <div key={device.device_id} data-device-row="">
           <PanelRow
-            key={device.device_id}
             label={<bdi>{titleOf(device)}</bdi>}
-            description={device.me ? [named(device) ? selfLabel : null, selfLine].filter(Boolean).join(' · ') || undefined : otherLine(device)}
+            description={lineOf(device)}
           >
             <Button
               size="sm"
               variant="ghost"
               aria-label={`Details of ${titleOf(device)}`}
-              onClick={() => { setDetailsId(device.device_id); setDetailsOpen(true) }}
+              onClick={() => showDetails(device)}
             >
               Details
             </Button>
@@ -276,8 +316,22 @@ export function DeviceRows({
               </Button>
             )}
           </PanelRow>
-        ))}
-      </PanelSection>
+          </div>
+  ))
+  return (
+    <>
+      {part === 'all' && noteAndError}
+      {part === 'all' ? (
+        <PanelSection
+          title={title}
+          description={meSigner && !canChange ? changeElsewhere : undefined}
+          flush
+          actions={onAdd && canChange && <Button size="sm" variant="primary" onClick={onAdd}>Add a device</Button>}
+        >
+          {loading && <DeviceRowsSkeleton />}
+          {rows}
+        </PanelSection>
+      ) : rows}
       <ComputerDetailsDialog
         open={detailsOpen && detailed !== null}
         onOpenChange={setDetailsOpen}

@@ -175,9 +175,9 @@ describe('the account’s computers on the desktop', () => {
     const windows = rowOf('Windows · 1111 2222')
     expect(within(windows).getByText("Can't reach · from your account")).toBeTruthy()
     expect(within(windows).getByRole('button', { name: 'Use Windows · 1111 2222' })).toBeTruthy()
-    // One list under one heading: this computer first, then the account's.
+    // One list, no heading of its own (the page is Devices): this computer first, then the account's.
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings.filter((heading) => /computers|servers/i.test(heading ?? ''))).toEqual(['Computers'])
+    expect(headings.filter((heading) => /computers|servers/i.test(heading ?? ''))).toEqual([])
     const titles = Array.from(linux.parentElement!.querySelectorAll('[data-server-row]')).map((row) => row.querySelector('span.truncate')?.textContent)
     expect(titles.slice(0, 3)).toEqual(['This computer', 'Linux · 9C02 E1B7', 'Windows · 1111 2222'])
   })
@@ -225,17 +225,48 @@ describe('the account’s computers on the desktop', () => {
     }
   })
 
-  it('is the one home: the computers, Remote control and the local network, on one Devices page', async () => {
+  it('is one list: this computer, then the computers, then the phones, then the ones saved by address', async () => {
+    backend = app({ servers: [{ base_url: 'http://192.168.1.40:4082', name: 'Lab server' }] })
     shell()
     queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
     page()
     expect(screen.getByRole('heading', { level: 1, name: 'Devices' })).toBeTruthy()
-    const remote = await screen.findByRole('heading', { level: 2, name: 'Remote control' })
+    const phone = await screen.findByText('iOS · CC33 DD44')
+    const rows = Array.from(document.querySelectorAll('[data-server-row]'))
+    const titles = rows.map((row) => row.querySelector('span.truncate')?.textContent)
+    expect(titles).toEqual(['This computer', 'Linux · 9C02 E1B7', 'Windows · 1111 2222', 'iOS · CC33 DD44', 'Lab server'])
+    // Each device once: no second list of the account's devices.
+    expect(screen.getAllByText('iOS · CC33 DD44')).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: 'Remote control' })).toBeNull()
+    const phoneRow = phone.closest('[data-device-row]') as HTMLElement
+    expect(within(phoneRow).getByText('Phone · Can add devices')).toBeTruthy()
+    // It fades in with the account's answer (design/motion.md, fast).
+    expect(phoneRow.className).toContain('oa-fade-in-fast')
+    expect(screen.getByText(/Signed in to your account/)).toBeTruthy()
+  })
+
+  it('has one Add a device, beside Add a computer by address, and Sign out at the foot', async () => {
+    shell()
+    queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
+    page()
+    await screen.findByText('iOS · CC33 DD44')
+    const add = screen.getAllByRole('button', { name: 'Add a device' })
+    expect(add).toHaveLength(1)
+    const byAddress = screen.getByRole('button', { name: 'Add a computer by address' })
+    expect(add[0].parentElement).toBe(byAddress.parentElement)
     const local = screen.getByRole('heading', { level: 2, name: 'Local network' })
-    expect(remote.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // The account's devices are listed here, once: the phone that can add devices among them.
-    expect((await screen.findAllByText(/CC33 DD44/)).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('heading', { name: 'Remote control' })).toHaveLength(1)
+    const signOut = screen.getByRole('button', { name: 'Sign out' })
+    expect(local.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('offers Remove and Let it add devices in an account computer\'s Details', async () => {
+    shell()
+    queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: 'Details of Linux · 9C02 E1B7' }))
+    const details = await screen.findByRole('dialog', { name: 'Linux · 9C02 E1B7' })
+    expect(within(details).getByRole('button', { name: 'Let it add devices' })).toBeTruthy()
+    expect(within(details).getByRole('button', { name: 'Remove…' })).toBeTruthy()
   })
 
   it('opens a computer through the shell and moves the window to it', async () => {

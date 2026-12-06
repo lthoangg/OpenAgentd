@@ -83,6 +83,9 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
               <>
                 Busiest day: <span className="font-mono text-(--color-text-muted)">{fmt(max)}</span> on {dayLabel(peakPoint.day)}
               </>
+            ) : metric === 'spend' && points.some((p) => p.turns > 0) ? (
+              // Turns ran on a model that costs nothing (or reports no cost).
+              'No spend in this range'
             ) : (
               'No activity in this range'
             )}

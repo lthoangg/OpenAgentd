@@ -10,7 +10,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
   const limited = `Limited ${run}`
   const spare = `Spare ${run}`
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
-  const picker = page.getByRole("dialog", { name: "Model and thinking" })
+  const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
   const accounts = picker.getByRole("radiogroup", { name: "9Router account" })
   const settings = page.getByRole("dialog", { name: "Settings" })
   const keys = settings.getByRole("list", { name: "9Router keys" })

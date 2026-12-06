@@ -8,7 +8,7 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
   await step("pick the Anthropic model in the picker", async () => {
     await newSessionInDemo()
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
-    const picker = page.getByRole("dialog", { name: "Model and thinking" })
+    const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
     // Each provider's models are a group named after it: another journey's provider may list a "stub" too.
     await picker.getByRole("group", { name: "Anthropic Claude" }).getByRole("option", { name: "stub", exact: true }).click()
     // On a phone the picker is a sheet that stays open after a choice.

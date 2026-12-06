@@ -25,6 +25,6 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
 
 ## Gotchas
 
-- In a browser there is no Computers screen above Chats unless the shell has
-  one: the bar shows the server chip instead of ‹ Computers, so the journey
-  skips that step there.
+- A `touch-hit` button with no `relative` grew its hit area over the whole
+  bar: Back to Computers then never took a tap (Playwright hangs at
+  "scrolling into view"). `touch-targets.test.ts` now fails on that.

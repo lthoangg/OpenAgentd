@@ -3,7 +3,7 @@
 // Feature notes: ../../features/run-picker.md
 export default async function runPicker({ page, expect, step, phone, newSessionInDemo, send, run, modelRequests }) {
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
-  const picker = page.getByRole("dialog", { name: "Model and thinking" })
+  const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
   const models = picker.getByRole("listbox", { name: "Models" })
   const levels = picker.getByRole("listbox", { name: "Thinking for anthropic:stub" })
   // Each provider's models are a group named after it: another journey's provider may list a "stub" too.

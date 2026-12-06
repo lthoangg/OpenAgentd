@@ -140,10 +140,11 @@ interface AgentViewProps {
    * neither of the other two conditions can detect.
    */
   isAwaitingRestart?: boolean
-  /** True when the agent is in error state. */
+  /** The agent is in error state, with this message. */
   isError?: boolean
-  /** Error message to display when isError is true. */
   lastError?: string | null
+  /** The stopping error and its Retry / Switch model stand in the composer's place, not here. */
+  errorsInComposer?: boolean
   /** Optional slot rendered in place of the default Seal empty state. */
   emptyState?: React.ReactNode
   /** Open a mentioned workspace file in the file viewer. */
@@ -152,9 +153,8 @@ interface AgentViewProps {
   onOpenSession?: OpenSessionHandler
   /** Opens ``path:line`` references in replies and tool output. */
   fileRefOpener?: FileRefOpener
-  /** Resend the latest prompt; offered under the latest finished answer. */
+  /** Resend the latest prompt, and pick another model: offered on the error a turn ended with. */
   onRetry?: () => void
-  /** Pick another model; offered with Retry on the error a turn ended with. */
   onSwitchModel?: () => void
   /**
    * The floating composer carries the jump-to-latest chip, so the transcript
@@ -175,8 +175,7 @@ export function AgentView({
   isWorking,
   isTurnOpen = isWorking,
   isAwaitingRestart = false,
-  isError,
-  lastError,
+  isError, lastError, errorsInComposer = false,
   emptyState,
   onMentionFileOpen,
   onOpenSession,
@@ -268,12 +267,12 @@ export function AgentView({
   // A failed turn offers its way forward on the failure itself: the card for
   // a failure the transcript does not show, else the error the turn ended on.
   const trailingBlocks = lastTurnItem?.kind === 'assistant' ? lastTurnItem.blocks : []
-  const showsLastError = Boolean(isError && lastError) && !trailingBlocks.some(
+  const showsLastError = Boolean(isError && lastError) && !errorsInComposer && !trailingBlocks.some(
     (b) => isProviderErrorBlock(b) && (b.extra?.message === lastError || b.content === lastError),
   )
   const endingErrorId = isTurnOpen || showsLastError ? undefined : endingProviderError(trailingBlocks)?.id
-  const errorRetry = canRetry ? onRetry : undefined
-  const errorSwitchModel = isTurnOpen ? undefined : onSwitchModel ?? openModelPicker
+  const errorRetry = canRetry && !errorsInComposer ? onRetry : undefined
+  const errorSwitchModel = isTurnOpen || errorsInComposer ? undefined : onSwitchModel ?? openModelPicker
   // The render window counts back from the newest turn. A running session
   // adds turns at the end (a reply, a subagent's report, a steer), and a
   // sync can merge them again; counted from the end, each one hid or showed

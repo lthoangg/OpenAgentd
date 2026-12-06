@@ -80,6 +80,15 @@ export function usePlanDecision({
       ...patch,
     }))
 
+  const approveAs = (andKeepGoing: boolean) => {
+    if (!andKeepGoing || !canKeepGoing) {
+      resolver.answer([[APPROVE]])
+      return
+    }
+    const maxTurns = turnsError(turnsText) ? defaultTurns : Number(turnsText)
+    resolver.answer([[APPROVE]], { keepGoing: maxTurns === defaultTurns ? {} : { maxTurns } })
+  }
+
   return {
     submitting: resolver.submitting,
     error: resolver.error,
@@ -92,14 +101,11 @@ export function usePlanDecision({
     setTurnsText: (next: string) => choose({ turns: next }),
     turnsProblem,
     approveLabel: approveLabel(keepGoing, turnsText),
-    approve: () => {
-      if (!keepGoing) {
-        resolver.answer([[APPROVE]])
-        return
-      }
-      const maxTurns = Number(turnsText)
-      resolver.answer([[APPROVE]], { keepGoing: maxTurns === defaultTurns ? {} : { maxTurns } })
-    },
+    /** The keep-going button's words, with the real turn count. */
+    keepGoingLabel: approveLabel(true, turnsError(turnsText) ? String(defaultTurns) : turnsText),
+    approve: () => approveAs(keepGoing),
+    /** Approve plainly, or approve and keep going (the composer's two answers). */
+    approveAs,
     keepGoingHint: canKeepGoing
       ? "The goal is the plan's Done when. A check confirms it before the goal ends."
       : 'Add a Done when to the plan to keep going',

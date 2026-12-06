@@ -82,6 +82,11 @@ export interface ComposerProps {
   deckEnd?: ReactNode
   /** In the tray above the box: the side-question panel or its chip. */
   aboveComposer?: ReactNode
+  /**
+   * What the agent needs (a question, a plan, a stopped run) in the box's
+   * place (``NeedFrame``). The box stays mounted, hidden, so the draft waits.
+   */
+  need?: ReactNode
   placement?: 'docked' | 'inline'
   /** Inline only: reports where the composer sat, just before each submit. */
   onHandoffCapture?: (snapshot: ComposerHandoff) => void
@@ -94,6 +99,7 @@ const GLIDE_EASING = `cubic-bezier(${EASINGS.out.join(', ')})`
 
 export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(function Composer({
   aboveComposer,
+  need = null,
   placement = 'docked',
   onHandoffCapture,
   enterFrom = null,
@@ -219,7 +225,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
     </div>
   )
 
-  const composer = (
+  const input = (
     <InputComposer
       ref={innerRef}
       floating
@@ -229,6 +235,12 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       onSubmit={handleSubmit}
     />
   )
+  const composer = need ? (
+    <>
+      {need}
+      <div hidden>{input}</div>
+    </>
+  ) : input
 
   if (placement === 'inline' && !isMobile) {
     return (

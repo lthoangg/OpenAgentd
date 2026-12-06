@@ -52,6 +52,8 @@ export const ActiveAgentView = memo(function ActiveAgentView({
       isAwaitingRestart={activeAwaitingRestart}
       isError={activeStatus === 'error'}
       lastError={activeLastError}
+      // The composer holds the stopping error's actions (ComposerError).
+      errorsInComposer
       onMentionFileOpen={onMentionFileOpen}
       onOpenSession={onOpenSession}
       fileRefOpener={fileRefOpener}

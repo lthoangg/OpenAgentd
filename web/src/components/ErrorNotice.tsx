@@ -1,11 +1,14 @@
 /**
  * What a crash screen says: a title, a sentence, the error's message in a
  * box that scrolls, its actions and Copy error details for a bug report.
+ * ``ComposerError`` is the other error notice: a stopped run, in the
+ * composer's place.
  * The view boundary and the router's error page share it; the whole-app
  * screen (AppErrorBoundary) keeps its own copy so it imports almost nothing.
  */
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { NeedFrame } from '@/components/composer/NeedFrame'
 
 export function errorOf(value: unknown): Error {
   return value instanceof Error ? value : new Error(typeof value === 'string' ? value : 'Unknown error')
@@ -49,5 +52,38 @@ export function ErrorNotice({ title, description, error, actions, heading: Headi
         <CopyErrorButton error={error} />
       </div>
     </div>
+  )
+}
+
+/**
+ * An error that stopped the run, in the composer's place (gallery page 2):
+ * said plainly, the raw detail one line below, then today's Retry and
+ * Switch model. ⌘↵ retries. Reply in chat brings the composer back, and a
+ * new message runs as usual. Errors of a single step stay in the step list.
+ */
+export function ComposerError({ message, detail, onRetry, onSwitchModel, onReply }: {
+  message: string
+  detail: string | null
+  onRetry?: () => void
+  onSwitchModel?: () => void
+  onReply: () => void
+}) {
+  return (
+    <NeedFrame
+      tone="error"
+      caption="The run stopped"
+      title={message}
+      hint="Your work so far is kept"
+      onYes={onRetry}
+      actions={(
+        <>
+          <Button type="button" size="sm" variant="ghost" onClick={onReply}>Reply in chat</Button>
+          {onSwitchModel && <Button type="button" size="sm" variant="default" onClick={onSwitchModel}>Switch model</Button>}
+          {onRetry && <Button type="button" size="sm" variant="primary" onClick={onRetry}>Retry</Button>}
+        </>
+      )}
+    >
+      {detail && <p className="mx-0.5 rounded-sm bg-(--bg-page) px-2.5 py-2 font-mono text-meta break-words text-(--color-text-muted)">{detail}</p>}
+    </NeedFrame>
   )
 }

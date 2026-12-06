@@ -494,6 +494,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       onOpenSideQuestions={handleOpenSideQuestions}
       sideQuestionsInDock={dockViewsEnabled}
       sideQuestionsTabShown={dockViewsEnabled && workspacePanel !== null && dockActiveView === 'btw'}
+      onRetry={handleRetry}
+      onSwitchModel={handleSwitchModel}
     />
   ) : null
 

@@ -40,6 +40,8 @@ import { useQuestionResolver } from './useQuestionResolver'
 import { SecretRequestCard } from '@/components/SecretRequest/SecretRequestCard'
 import { secretSummaryFromResult } from '@/components/SecretRequest/summary'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
+import { Button } from '@/components/ui/button'
+import { NeedFrame } from '@/components/composer/NeedFrame'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { cn } from '@/lib/utils'
 
@@ -257,12 +259,14 @@ function SummaryLines({ lines }: { lines: string[] }) {
 }
 
 /**
- * The open question, pinned above the composer so it cannot scroll away
- * while the run waits on it (phone mockup J6 6.1, desktop 6.1): the orange
- * frame of "needs you", the same form. Its number keys and ⌘↵ answer it
- * once focus is in it.
+ * The open question in the composer's place (gallery page 2): today's
+ * question card in the composer's shape, Back and Next through several
+ * questions, Send on the last, keys 1 to 9. Its number keys and ⌘↵ answer it
+ * once focus is in it; ⌘↵ from elsewhere moves focus into it. ``onReply``
+ * (Reply in chat) brings the composer back, and the transcript card takes
+ * the form over while this is gone.
  */
-export function PinnedQuestion() {
+export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
   useRegisterPinHost()
   const isPhone = useIsPhone()
   const pendingQuestion = useAgentStore(openQuestion)
@@ -271,27 +275,31 @@ export function PinnedQuestion() {
   const { submitting, error, answer, answerSecret } = useQuestionResolver(show ? pendingQuestion : null)
   if (!show) return null
   const secret = pendingQuestion.kind === 'secret_request'
+  const focusIn = () => document.querySelector<HTMLElement>('[data-question-pinned] input, [data-question-pinned] button')?.focus()
+  const reply = onReply ? <Button type="button" variant="ghost" size="sm" onClick={onReply}>Reply in chat</Button> : null
   return (
-    <div
-      data-question-pinned=""
-      // A desktop window keeps more of the transcript above it.
-      className={cn(
-        'mb-2 scroll-y overscroll-contain rounded-md border border-(--accent-orange-text) bg-(--bg-card)',
-        isPhone ? 'max-h-[55dvh]' : 'max-h-[45vh]',
-      )}
-    >
-      <div className="px-3 pt-2 pb-1 label-caps text-(--accent-orange-text)">{secret ? 'Needs you · secrets' : 'Needs you · a question'}</div>
-      {secret ? (
-        <SecretRequestCard key={pendingQuestion.id} question={pendingQuestion} submitting={submitting} error={error} onSave={answerSecret} />
-      ) : (
-        <QuestionCard
-          key={pendingQuestion.id}
-          question={pendingQuestion}
-          submitting={submitting}
-          error={error}
-          onSubmit={answer}
-        />
-      )}
+    <div data-question-pinned="">
+      <NeedFrame
+        tone="ask"
+        caption={secret ? 'Secrets' : 'Question'}
+        onYes={focusIn}
+        bleed
+        // A desktop window keeps more of the transcript above it.
+        className={cn('scroll-y overscroll-contain', isPhone ? 'max-h-[55dvh]' : 'max-h-[45vh]')}
+      >
+        {secret ? (
+          <SecretRequestCard key={pendingQuestion.id} question={pendingQuestion} submitting={submitting} error={error} onSave={answerSecret} />
+        ) : (
+          <QuestionCard
+            key={pendingQuestion.id}
+            question={pendingQuestion}
+            submitting={submitting}
+            error={error}
+            onSubmit={answer}
+            extraAction={reply}
+          />
+        )}
+      </NeedFrame>
     </div>
   )
 }

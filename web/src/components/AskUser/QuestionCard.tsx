@@ -25,7 +25,7 @@
  * Double-clicking a single-answer option chooses it and goes on, as a list
  * dialog does: to the next question, or Send from the last.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Check } from 'lucide-react'
 
@@ -63,6 +63,8 @@ interface QuestionCardProps {
   error: string | null
   /** Rendered above the questions — the dock and the sheet frame it differently. */
   className?: string
+  /** A quiet action before Back (the composer's Reply in chat). */
+  extraAction?: ReactNode
 }
 
 /** Collapse the draft into the wire shape. */
@@ -84,6 +86,7 @@ export function QuestionCard({
   submitting,
   error,
   className,
+  extraAction,
 }: QuestionCardProps) {
   const questions = question.questions
   const [draft, setDraft] = useState<QuestionDraft>(() => readQuestionDraft(question.id))
@@ -356,6 +359,7 @@ export function QuestionCard({
           </span>
         )}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {extraAction}
           {!isFirstStep && (
             <Button type="button" variant="ghost" size="sm" onClick={() => update({ step: step - 1 })} disabled={submitting}>
               Back

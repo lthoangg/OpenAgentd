@@ -2,8 +2,9 @@
  * The chat's composer as this view wires it: where a submit goes (a side
  * question, a built-in slash command, or a message after user commands
  * expand), Stop, prompt recall, the mode toggle and its placeholder, redo,
- * the run deck and context meter under the box, and what sits pinned above
- * it (who drives the session, the run's question or plan, side questions).
+ * the run deck and context meter under the box, what sits pinned above it
+ * (who drives the session, side questions), and what takes its place (the
+ * run's question, plan or stopping error).
  */
 import { useCallback, useEffect, type RefObject } from 'react'
 import type { AgentCapabilities, ContentBlock } from '@/api/types'
@@ -13,7 +14,6 @@ import type { AgentStoreState } from '@/stores/useAgentStore/types'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useTranscriptFollowStore } from '@/stores/useTranscriptFollowStore'
-import { PinnedQuestion } from '../AskUser'
 import { BtwPanel } from '../BtwPanel'
 import { Composer, type ComposerProps } from '../composer/Composer'
 import { ContextMeter } from '../composer/ContextMeter'
@@ -22,7 +22,8 @@ import { PhoneStatusLine, RunBar } from '../composer/RunBar'
 import { RunChip } from '../composer/RunChip'
 import type { RunSettings } from '../composer/useRunSettings'
 import type { InputComposerHandle } from '../InputComposer'
-import { PinnedPlanReview } from '../PlanReview/PlanReviewCard'
+import { useComposerNeed } from '../composer/useComposerNeed'
+import { ComposerNeedSlot, useNeedReply } from './ComposerNeedSlot'
 import { HandledByStrip } from './HandledByStrip'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { deliverFromComposer, pushStoppedToast, stopTurn } from './heldMessages'
@@ -82,6 +83,9 @@ interface ChatComposerProps {
   sideQuestionsTabShown: boolean
   /** Called once the composer is mounted and ``composerRef`` is set. */
   onMount?: () => void
+  /** A stopped run's Retry and Switch model, in the composer's place. */
+  onRetry?: () => void
+  onSwitchModel?: () => void
 }
 
 export function ChatComposer({
@@ -129,6 +133,8 @@ export function ChatComposer({
   sideQuestionsInDock,
   sideQuestionsTabShown,
   onMount,
+  onRetry,
+  onSwitchModel,
 }: ChatComposerProps) {
   const isMobile = useIsMobile()
   const pushToast = useToastStore((s) => s.push)
@@ -136,6 +142,14 @@ export function ChatComposer({
 
   // The child composer's ref is set before this runs.
   useEffect(() => { onMount?.() }, [onMount])
+
+  // A question, a plan to approve or a stopped run takes the box's place;
+  // Reply in chat gives it back (ComposerNeedSlot).
+  const { shown: need, reply } = useNeedReply(useComposerNeed())
+  const replyInChat = useCallback(() => {
+    reply()
+    setTimeout(() => composerRef.current?.focus(), 0)
+  }, [reply, composerRef])
 
   // ↑/↓ recall in the composer shows the recalled prompt in the transcript;
   // walking back out to an empty draft returns to the live end, as ⌥⌘↓ past
@@ -213,6 +227,7 @@ export function ChatComposer({
     <Composer
       ref={composerRef}
       placement={placement}
+      need={need ? <ComposerNeedSlot need={need} onReply={replyInChat} onRetry={onRetry} onSwitchModel={onSwitchModel} /> : null}
       onHandoffCapture={draftHandoff.capture}
       enterFrom={draftHandoff.active ? draftHandoff.snapshot : null}
       onSubmit={async (content, files, mentions, delivery) => {
@@ -296,9 +311,6 @@ export function ChatComposer({
               The desktop header names it (HeaderCrumb); narrow windows and
               phones keep the strip. */}
           {isMobile && <HandledByStrip sentFrom={sentFrom} parentSessionId={parentSessionId ?? null} onOpenSession={onOpenSession} onOpenParent={onOpenLead} />}
-          {/* What the run waits on, pinned so it cannot scroll away. */}
-          <PinnedQuestion />
-          <PinnedPlanReview />
           {isPhone ? (
             // One status line: the run on the left, the "btw" pill on the right.
             <PhoneStatusLine>

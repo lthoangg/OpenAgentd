@@ -444,6 +444,7 @@ chapter for what you change. Do not load every chapter.
 | The desktop app's window, title bar, tray, notch or notifications, and what each OS draws itself | [`design/desktop.md`](design/desktop.md) |
 | Where keyboard focus goes | [`design/keyboard.md`](design/keyboard.md) |
 | The logo or app icon | [`design/brand.md`](design/brand.md) |
+| The Stage redesign on the `oad/redesign` branch: panels on a stage, colour roles, type and shape scales, parts, icons, words and keys | [`design/redesign.md`](design/redesign.md) |
 
 A UI change that a phone can show also reads `design/phone.md`: the phone
 rules apply to every screen.

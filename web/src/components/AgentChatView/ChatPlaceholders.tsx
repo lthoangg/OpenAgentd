@@ -32,7 +32,7 @@ export function SessionNotFound() {
         // can also look for the session it meant (desktop mockup 12.5).
         <div className="flex flex-wrap justify-center gap-2">
           <Button type="button" onClick={() => navigate({ to: isPhone ? '/sessions' : '/', replace: true })}>
-            {isPhone ? 'Back to Sessions' : 'New session'}
+            {isPhone ? 'Back to Chats' : 'New session'}
           </Button>
           {!isMobile && (
             <Button type="button" variant="subtle" onClick={() => dispatchAppShortcut(APP_SHORTCUTS.switchWorkspace, os)}>

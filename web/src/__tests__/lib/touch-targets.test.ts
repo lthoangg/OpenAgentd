@@ -181,4 +181,26 @@ describe('controls that measured under the size rule', () => {
     expect(css).toMatch(/@custom-variant settings-list \{\s*@media \(min-width: 900px\), \(pointer: coarse\) \{/)
     expect(src('SettingsModal.tsx')).not.toMatch(/max-\[899px\]|min-\[900px\]/)
   })
+
+  it('positions every touch-hit control, so its grown hit area stays on it', () => {
+    // ``.touch-hit::before`` is absolute. Without a positioned control it
+    // spans the nearest positioned ancestor and swallows its neighbours'
+    // taps (a phone bar's Settings once covered its back button).
+    const root = fileURLToPath(new URL('../../', import.meta.url))
+    const files = (readdirSync(root, { recursive: true }) as string[])
+      .filter((file) => /\.tsx?$/.test(file) && !file.startsWith('__tests__'))
+    const unpositioned: string[] = []
+    for (const file of files) {
+      const lines = readFileSync(`${root}${file}`, 'utf8').split('\n')
+      lines.forEach((line, index) => {
+        if (/^\s*(\*|\/\/|\{\/\*)/.test(line)) return
+        // ``touch-hit`` in a comment names the class; it is not one.
+        for (const match of line.replaceAll('``touch-hit``', '').matchAll(/(['"`])([^'"`]*\btouch-hit\b[^'"`]*)\1/g)) {
+          const near = [lines[index - 1] ?? '', match[2]].join(' ')
+          if (!/(^|\s|')(relative|absolute|fixed|sticky)(\s|'|$)/.test(near)) unpositioned.push(`${file}:${index + 1}`)
+        }
+      })
+    }
+    expect(unpositioned).toEqual([])
+  })
 })

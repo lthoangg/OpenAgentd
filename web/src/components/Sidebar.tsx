@@ -77,7 +77,7 @@ import {
   restoreHiddenWorkspace,
 } from './Sidebar/workspace'
 import { SessionSearch } from './Sidebar/SessionSearch'
-import { SessionsPageBar, SessionsPageHeader, SessionsPageToolbar } from './Sidebar/SessionsPage'
+import { SessionsNewChatButton, SessionsPageBar, SessionsPageEnd, SessionsPageHeader, SessionsSettingsButton } from './Sidebar/SessionsPage'
 import { SidebarPageContext } from './Sidebar/SidebarPageContext'
 import { SidebarScroller } from './Sidebar/SidebarScroller'
 import { useLargeTitleCollapse } from './Sidebar/useLargeTitleCollapse'
@@ -577,7 +577,18 @@ export function Sidebar({
         className={cn('flex min-h-0 flex-1 flex-col', !isMobile && stagePanelClass, !isMobile && drawer && 'shadow-(--shadow-depth)', pinRows && 'shrink-0 self-end')}
         style={pinRows ? { width: sidebarResize.width - STAGE_GAP } : undefined}
       >
-      {isPage && <SessionsPageBar barRef={barRef} onOpenServers={onOpenServers} />}
+      {isPage && (
+        <SessionsPageBar
+          barRef={barRef}
+          onOpenServers={onOpenServers}
+          actions={(
+            <>
+              <SessionsSettingsButton onOpenSettings={() => openSettings()} />
+              <SessionsNewChatButton onNewSession={startSessionFromSidebar} onNewSessionIn={pushPageDraft} newSessionChoices={newSessionChoices} />
+            </>
+          )}
+        />
+      )}
       {!isMobile && (
         <SidebarStageHeader
           onHide={onCollapse}
@@ -718,28 +729,15 @@ export function Sidebar({
         sessionRowHandlers={sessionRowHandlers}
       />
       )}
-      {/* Room under the last row for the floating toolbar. */}
-      {isPage && !searchOpen && <div aria-hidden="true" className="h-24 shrink-0" />}
+      {/* The list's end: Automations and Usage, where the toolbar was. */}
+      {isPage && !searchOpen && <SessionsPageEnd onOpenScheduler={openScheduler} onOpenUsage={() => openTelemetry()} />}
       </SidebarScroller>
 
       </>
       )}
       </div>
 
-      {isPage ? (
-        // Hidden while searching, as an iOS toolbar is: the soft keyboard
-        // shrinks the shell, and the toolbar would ride up on top of it.
-        !searchOpen && (
-          <SessionsPageToolbar
-            onNewSession={startSessionFromSidebar}
-            onNewSessionIn={pushPageDraft}
-            newSessionChoices={newSessionChoices}
-            onOpenSettings={() => openSettings()}
-            onOpenScheduler={openScheduler}
-            onOpenUsage={() => openTelemetry()}
-          />
-        )
-      ) : isMobile ? (
+      {isPage ? null : isMobile ? (
         <MobileDrawerFooter onMobileClose={onMobileClose} onOpenPalette={onOpenPalette} />
       ) : (
         <SidebarStageFoot />

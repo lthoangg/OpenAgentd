@@ -126,7 +126,7 @@ mock.module('framer-motion', () => ({
 mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
   AgentChatHeader: ({ onWorkspaceFiles, onBack }: { onWorkspaceFiles: () => void; onBack?: () => void }) => (
     <header>
-      {onBack && <button type="button" onClick={onBack}>Back to Sessions</button>}
+      {onBack && <button type="button" onClick={onBack}>Back to Chats</button>}
       <button type="button" onClick={onWorkspaceFiles}>Toggle workspace panel</button>
     </header>
   ),
@@ -221,7 +221,7 @@ describe('the phone navigation stack', () => {
   it('goes back up to Sessions from the header', () => {
     const onBack = mock(() => {})
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" phoneStack={{ atSessions: false, onBack }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Chats' }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
@@ -239,7 +239,7 @@ describe('the phone navigation stack', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     expect(stack()).toBeNull()
     expect(screen.getByTestId('sessions').dataset.page).toBe('false')
-    expect(screen.queryByRole('button', { name: 'Back to Sessions' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back to Chats' })).toBeNull()
   })
 })
 

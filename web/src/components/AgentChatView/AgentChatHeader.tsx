@@ -402,7 +402,7 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
       <PhoneNavBar
         separator="scrolled"
         titleAlign="start"
-        back={{ label: 'Sessions', onBack }}
+        back={{ label: 'Chats', onBack }}
         title={sessionId ? (
           <Button
             type="button"

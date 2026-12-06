@@ -17,8 +17,8 @@ afterEach(() => {
 describe('PhoneNavBar', () => {
   it('on iOS, shows ‹ with the parent name and centres the title between equal sides', () => {
     const onBack = mock(() => {})
-    render(<PhoneNavBar title="Fix the build" subtitle="openagentd" back={{ label: 'Sessions', onBack }} trailing={<button type="button">Review</button>} />)
-    const back = screen.getByRole('button', { name: 'Back to Sessions' })
+    render(<PhoneNavBar title="Fix the build" subtitle="openagentd" back={{ label: 'Chats', onBack }} trailing={<button type="button">Review</button>} />)
+    const back = screen.getByRole('button', { name: 'Back to Chats' })
     expect(back.textContent).toBe('')
     fireEvent.click(back)
     expect(onBack).toHaveBeenCalledTimes(1)
@@ -36,8 +36,8 @@ describe('PhoneNavBar', () => {
 
   it('on Android, shows a bare ← and puts the title beside it', () => {
     os = 'android'
-    render(<PhoneNavBar title="Fix the build" back={{ label: 'Sessions', onBack: () => {} }} />)
-    const back = screen.getByRole('button', { name: 'Back to Sessions' })
+    render(<PhoneNavBar title="Fix the build" back={{ label: 'Chats', onBack: () => {} }} />)
+    const back = screen.getByRole('button', { name: 'Back to Chats' })
     expect(back.textContent).toBe('')
     const bar = document.querySelector('[data-phone-nav-bar]') as HTMLElement
     expect(bar.className).toContain('flex')

@@ -1,10 +1,11 @@
 /**
- * Sidebar `page` mode: the phone's Sessions screen (the PhoneStack root).
- * The same component as the drawer, drawn as a full screen: a top bar (server
- * chip, small title, ✎), a large title and a search field that scroll with
- * the list, pull to refresh, swipe actions on session rows and a bottom
- * toolbar (Settings · Scheduled · Usage · Theme). No scrim, no drawer
- * motion, no New session row, no Scheduled section.
+ * Sidebar `page` mode: the phone's Chats screen (the PhoneStack root,
+ * redesign 6.1). The same component as the drawer, drawn as a full screen: a
+ * top bar (‹ Computers or the server chip, small title, Settings and ✎), a
+ * large title naming the computer and a search field that scroll with the
+ * list, pull to refresh, swipe actions on chat rows, and Automations and
+ * Usage at the list's end. No bottom toolbar, no scrim, no drawer motion,
+ * no New session row, no Scheduled section.
  */
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import type React from 'react'
@@ -12,7 +13,6 @@ import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within }
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { queryKeys } from '@/queries'
 import { APP_EVENTS } from '@/lib/app-events'
-import { themeStorageKey } from '@/lib/theme'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -248,8 +248,8 @@ describe('Sidebar page mode: the Sessions screen', () => {
     const { view } = await renderPage()
     const page = pageEl(view.container)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessions' }).className).toContain('text-large-title')
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessions' }).className).toContain('font-bold')
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('text-large-title')
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('font-bold')
     const classes = page.className.split(/\s+/)
     expect(classes).toEqual(expect.arrayContaining(['flex', 'h-full', 'w-full', 'flex-col']))
     expect(classes).not.toContain('fixed')
@@ -268,14 +268,18 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(pageEl(view.container).hasAttribute('inert')).toBe(false)
   })
 
-  it('drops the New session row and the Scheduled section, which ✎ and the toolbar replace', async () => {
+  it('drops the New session row, the Scheduled section and the bottom toolbar', async () => {
     const { view } = await renderPage()
 
     expect(view.container.querySelector('[data-sidebar-new-session]')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Scheduled' })).toBeNull()
     expect(view.container.querySelector('[data-sidebar-scheduled-scroller]')).toBeNull()
-    // One New session: the round ✎ in the floating toolbar.
-    expect(screen.getAllByRole('button', { name: 'New session' })).toHaveLength(1)
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Theme:/ })).toBeNull()
+    // One New chat: ✎ in the top bar.
+    const bar = view.container.querySelector('[data-sessions-page-bar]') as HTMLElement
+    expect(screen.getAllByRole('button', { name: 'New chat' })).toHaveLength(1)
+    expect(within(bar).getByRole('button', { name: 'New chat' })).toBeTruthy()
   })
 
   it('keeps Pinned, the workspace tree and the list header with View options', async () => {
@@ -329,7 +333,9 @@ describe('Sidebar page mode: the Sessions screen', () => {
 
     expect(within(bar).getByRole('button', { name: /Change computer$/ }).textContent).toBe('backend-name')
     expect(bar.hasAttribute('data-title-visible')).toBe(false)
-    const small = within(bar).getByText('Sessions')
+    // The small title echoes the large one: the computer's name.
+    const large = screen.getByRole('heading', { level: 1 }).textContent ?? ''
+    const small = within(bar).getByText(large, { selector: 'span' })
     expect(small.className).toContain('text-base')
     expect(small.className).toContain('font-semibold')
 
@@ -343,7 +349,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(bar.hasAttribute('data-title-visible')).toBe(false)
   })
 
-  it('goes down to Computers from ‹ Computers, naming the computer under the large title', async () => {
+  it('goes down to Computers from ‹ Computers, titled by the computer, with whether it answers under it', async () => {
     const onOpenServers = mock(() => {})
     const { view } = await renderPage({ onOpenServers })
     const bar = view.container.querySelector('[data-sessions-page-bar]') as HTMLElement
@@ -353,12 +359,12 @@ describe('Sidebar page mode: the Sessions screen', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Back to Computers' }))
     expect(onOpenServers).toHaveBeenCalledTimes(1)
 
-    // The server stays in sight under the title, and goes to Computers too.
+    // In a browser (no app shell status) it is "This server", the Computers screen's name.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This server'))
+    // Under the title: whether it answers; a tap goes to Computers too.
     const line = view.container.querySelector('[data-sessions-server]') as HTMLElement
     expect(line.closest('[data-sessions-page-header]')).not.toBeNull()
-    expect(line.textContent).toContain('·')
-    // In a browser (no app shell status) it is "This server", the Computers screen's name.
-    await waitFor(() => expect(line.textContent).toContain('This server'))
+    expect(line.getAttribute('aria-label')).toMatch(/^This server, (connected|connecting…|not reachable)\. Show computers$/)
     fireEvent.click(line)
     expect(onOpenServers).toHaveBeenCalledTimes(2)
   })
@@ -369,7 +375,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     // chat's own handler would do nothing.
     await renderPage({ onNewSession })
 
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
 
     expect(onNewSession).not.toHaveBeenCalled()
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/', search: { workspace: '/repo/project' } }))
@@ -379,7 +385,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     await renderPage()
     softHaptic.mockClear()
 
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
 
     expect(softHaptic).toHaveBeenCalledTimes(1)
   })
@@ -388,7 +394,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     // A session is on screen, so the draft is a new screen (an empty draft already open stays).
     await renderPage({ currentSessionId: 's-1' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
 
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/', search: { workspace: '/repo/project' } }))
   })
@@ -397,7 +403,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
 describe('Sidebar page mode: search', () => {
   it('opens session search from the field, with a Cancel that comes back', async () => {
     const { view } = await renderPage()
-    const field = screen.getByRole('button', { name: 'Search' })
+    const field = screen.getByRole('button', { name: 'Search chats' })
     expect(field.className).toContain('bg-(--bg-key)')
     // The phone's control step, like the real field it opens.
     expect(field.className).toContain('h-(--phone-control)')
@@ -405,7 +411,7 @@ describe('Sidebar page mode: search', () => {
     fireEvent.click(field)
 
     expect(screen.getByPlaceholderText('Search sessions')).toBeTruthy()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Sessions' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(scrollerEl(view.container)).toBeNull()
     // The small title takes over while the large one is gone.
     expect(view.container.querySelector('[data-sessions-page-bar]')?.hasAttribute('data-title-visible')).toBe(true)
@@ -413,7 +419,7 @@ describe('Sidebar page mode: search', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByPlaceholderText('Search sessions')).toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
     expect(view.container.querySelector('[data-sessions-page-bar]')?.hasAttribute('data-title-visible')).toBe(false)
   })
 
@@ -453,73 +459,47 @@ describe('Sidebar page mode: pull to refresh', () => {
   })
 })
 
-describe('Sidebar page mode: bottom toolbar', () => {
-  it('floats a pill of four icon buttons and the round New session button', async () => {
+describe('Sidebar page mode: Settings top right, Automations and Usage at the end', () => {
+  it('opens Settings from the gear beside ✎ in the top bar', async () => {
     const openSettings = mock(() => {})
     const real = useSettingsStore.getState().openSettings
     useSettingsStore.setState({ openSettings })
-    const onOpenScheduler = mock(() => {})
     try {
-      const { view } = await renderPage({ onOpenScheduler, onOpenPalette: () => {} })
-      const toolbar = view.container.querySelector('[data-sessions-page-toolbar]') as HTMLElement
-      const pill = within(toolbar).getByRole('toolbar', { name: 'Sessions' })
-      const names = within(pill).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-      expect(names).toEqual(['Settings', 'Automations', 'Usage', 'Theme: System. Switch to Light.'])
-      // Icons only: actions, not tabs, so no captions.
-      expect(pill.textContent).toBe('')
-      expect(toolbar.className).toContain('absolute')
-      expect(toolbar.className).toContain('pb-safe')
-      expect(within(toolbar).getByRole('button', { name: 'New session' }).dataset.sessionsNew).toBe('')
-
-      fireEvent.click(within(toolbar).getByRole('button', { name: 'Settings' }))
+      const { view } = await renderPage()
+      const bar = view.container.querySelector('[data-sessions-page-bar]') as HTMLElement
+      const names = within(bar).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+      expect(names.slice(-2)).toEqual(['Settings', 'New chat'])
+      fireEvent.click(within(bar).getByRole('button', { name: 'Settings' }))
       expect(openSettings).toHaveBeenCalledTimes(1)
-
-      fireEvent.click(within(toolbar).getByRole('button', { name: 'Automations' }))
-      expect(onOpenScheduler).toHaveBeenCalledTimes(1)
-
-      expect(useUIStore.getState().usageOpenPending).toBe(false)
-      fireEvent.click(within(toolbar).getByRole('button', { name: 'Usage' }))
-      expect(useUIStore.getState().usageOpenPending).toBe(true)
     } finally {
       useSettingsStore.setState({ openSettings: real })
     }
   })
 
-  it('has no Commands button: the palette is a keyboard surface', async () => {
-    await renderPage({ onOpenScheduler: () => {}, onOpenPalette: () => {} })
+  it('closes the list with Automations and Usage, each with one line', async () => {
+    const onOpenScheduler = mock(() => {})
+    const { view } = await renderPage({ onOpenScheduler })
+    const end = view.container.querySelector('[data-sessions-page-end]') as HTMLElement
+    // Last in the scroller, after the projects.
+    expect(scrollerEl(view.container).contains(end)).toBe(true)
+    expect(end.compareDocumentPosition(screen.getByText('Fix login redirect loop')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(within(end).getByRole('heading', { level: 2 }).textContent).toMatch(/^On /)
 
-    expect(screen.queryByRole('button', { name: 'Commands' })).toBeNull()
+    fireEvent.click(within(end).getByRole('button', { name: /^Automations\./ }))
+    expect(onOpenScheduler).toHaveBeenCalledTimes(1)
+    expect(useUIStore.getState().usageOpenPending).toBe(false)
+    fireEvent.click(within(end).getByRole('button', { name: /^Usage\./ }))
+    expect(useUIStore.getState().usageOpenPending).toBe(true)
   })
 
-  it('cycles the theme System → Light → Dark → System, showing the current one', async () => {
-    localStorage.removeItem(themeStorageKey())
-    try {
-      const { view } = await renderPage()
-      const toolbar = view.container.querySelector('[data-sessions-page-toolbar]') as HTMLElement
-      const themeButton = () => within(toolbar).getByRole('button', { name: /^Theme:/ })
-
-      expect(themeButton().getAttribute('aria-label')).toBe('Theme: System. Switch to Light.')
-      expect(themeButton().getAttribute('title')).toBe('Theme: System')
-      for (const [next, label] of [['Light', 'Theme: Light. Switch to Dark.'], ['Dark', 'Theme: Dark. Switch to System.'], ['System', 'Theme: System. Switch to Light.']]) {
-        fireEvent.click(themeButton())
-        await waitFor(() => expect(themeButton().getAttribute('title')).toBe(`Theme: ${next}`))
-        expect(themeButton().getAttribute('aria-label')).toBe(label)
-      }
-    } finally {
-      localStorage.removeItem(themeStorageKey())
-    }
-  })
-
-  it('steps aside while searching, so it never rides up on the soft keyboard', async () => {
+  it('steps aside while searching', async () => {
     const { view } = await renderPage()
-    const toolbar = () => view.container.querySelector('[data-sessions-page-toolbar]')
-    expect(toolbar()).not.toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    expect(toolbar()).toBeNull()
-
+    const end = () => view.container.querySelector('[data-sessions-page-end]')
+    expect(end()).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }))
+    expect(end()).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(toolbar()).not.toBeNull()
+    expect(end()).not.toBeNull()
   })
 
   it('opens Automations the way the drawer\'s section does when the caller gives no handler', async () => {
@@ -529,7 +509,7 @@ describe('Sidebar page mode: bottom toolbar', () => {
     try {
       await renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Automations' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Automations\./ }))
 
       expect(opened).toHaveBeenCalledTimes(1)
       // No task is picked: the list opens, not a leftover detail.
@@ -792,7 +772,7 @@ describe('Sidebar page mode: deleting the chat kept under Sessions', () => {
   })
 })
 
-describe('Sidebar page mode: press and slide on the toolbar', () => {
+describe('Sidebar page mode: ✎ and its hold sheet', () => {
   // jsdom lays nothing out: place the slide targets as the phone would.
   // ✎ at the bottom right, its menu rows stacked above it, the pill's four
   // 40px buttons along the bottom left.
@@ -803,10 +783,6 @@ describe('Sidebar page mode: press and slide on the toolbar', () => {
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
       const id = this.dataset.slideId
       if (id === 'new') return box(300, 600, 52, 52)
-      if (id !== undefined) {
-        const items = [...document.querySelectorAll('[data-sessions-toolbar-item]')]
-        return box(16 + items.indexOf(this) * 44, 604, 40, 40)
-      }
       return realRect.call(this)
     }
     workspaceSessionsData = [
@@ -847,11 +823,11 @@ describe('Sidebar page mode: press and slide on the toolbar', () => {
   }
   const rowLabels = () => [...(sheet() as HTMLElement).querySelectorAll('[data-action-sheet-item]')].map((row) => row.textContent)
 
-  it('holds ✎ to open "New session in…": Chat, the recent workspaces and the current one last, with Cancel', async () => {
+  it('holds ✎ to open "New chat in…": Chat, the recent projects and the current one last, with Cancel', async () => {
     await renderPage()
     await holdNew()
 
-    expect(within(sheet() as HTMLElement).getByText('New session in…')).toBeTruthy()
+    expect(within(sheet() as HTMLElement).getByText('New chat in…')).toBeTruthy()
     expect(rowLabels()).toEqual(['Chat', 'api', 'web', 'projectcurrent'])
     expect(within(sheet() as HTMLElement).getByRole('button', { name: 'Cancel' })).toBeTruthy()
     expect(newButton().getAttribute('aria-expanded')).toBe('true')
@@ -905,55 +881,6 @@ describe('Sidebar page mode: press and slide on the toolbar', () => {
     expect(draftsIn()).toEqual(['/repo/project'])
     expect(sheet()).toBeNull()
   })
-
-  it('slides across the pill with a highlight and a name bubble, and runs only the button it lifts on', async () => {
-    const openSettings = mock(() => {})
-    const real = useSettingsStore.getState().openSettings
-    useSettingsStore.setState({ openSettings })
-    try {
-      const { view } = await renderPage()
-      const settings = screen.getByRole('button', { name: 'Settings' })
-      const bubble = () => view.container.querySelector('[data-sessions-toolbar-bubble]')?.textContent
-
-      fireEvent.pointerDown(settings, at(30, 620))
-      expect(settings.hasAttribute('data-active')).toBe(true)
-      expect(bubble()).toBe('Settings')
-      fireEvent.pointerMove(settings, at(80, 620))
-      expect(bubble()).toBe('Automations')
-      fireEvent.pointerMove(settings, at(120, 620))
-      const usage = screen.getByRole('button', { name: 'Usage' })
-      expect(usage.hasAttribute('data-active')).toBe(true)
-      expect(settings.hasAttribute('data-active')).toBe(false)
-      expect(bubble()).toBe('Usage')
-      fireEvent.pointerUp(settings, at(120, 620))
-      fireEvent.click(settings)
-
-      expect(useUIStore.getState().usageOpenPending).toBe(true)
-      expect(openSettings).not.toHaveBeenCalled()
-      expect(bubble()).toBeUndefined()
-    } finally {
-      useSettingsStore.setState({ openSettings: real })
-    }
-  })
-
-  it('runs nothing when the pill slide lifts off every button', async () => {
-    const openSettings = mock(() => {})
-    const real = useSettingsStore.getState().openSettings
-    useSettingsStore.setState({ openSettings })
-    try {
-      await renderPage()
-      const settings = screen.getByRole('button', { name: 'Settings' })
-
-      fireEvent.pointerDown(settings, at(30, 620))
-      fireEvent.pointerMove(settings, at(30, 300))
-      fireEvent.pointerUp(settings, at(30, 300))
-      fireEvent.click(settings)
-
-      expect(openSettings).not.toHaveBeenCalled()
-    } finally {
-      useSettingsStore.setState({ openSettings: real })
-    }
-  })
 })
 
 describe('Sidebar without page mode', () => {
@@ -964,7 +891,7 @@ describe('Sidebar without page mode', () => {
     expect(pageEl(view.container).getAttribute('data-edge-drawer')).toBe('sidebar')
     expect(pageEl(view.container).hasAttribute('data-sidebar-page')).toBe(false)
     expect(view.container.querySelector('[data-sidebar-new-session]')).toBeTruthy()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Sessions' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(view.container.querySelector('[data-sessions-page-toolbar]')).toBeNull()
     expect(view.container.querySelector('[data-sessions-page-bar]')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Automations' })).toBeNull()
@@ -981,6 +908,6 @@ describe('Sidebar without page mode', () => {
 
     expect(view.container.querySelector('[data-sidebar-page]')).toBeNull()
     expect(view.container.querySelector('[data-swipe-row]')).toBeNull()
-    expect(screen.queryByRole('heading', { level: 1, name: 'Sessions' })).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   })
 })

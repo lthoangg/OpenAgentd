@@ -365,7 +365,7 @@ describe('AgentChatHeader', () => {
       const onSidebarToggle = mock(() => {})
       renderHeader({ onBack, onSidebarToggle })
       expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull()
-      const back = screen.getByRole('button', { name: 'Back to Sessions' })
+      const back = screen.getByRole('button', { name: 'Back to Chats' })
       expect(back.textContent).toBe('')
       await userEvent.setup().click(back)
       expect(onBack).toHaveBeenCalledTimes(1)
@@ -380,7 +380,7 @@ describe('AgentChatHeader', () => {
       expect(title.className).toContain('text-left')
       expect(title.className).not.toContain('text-center')
       const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-      expect(names).toEqual(['Back to Sessions', 'Session info', 'Review panel'])
+      expect(names).toEqual(['Back to Chats', 'Session info', 'Review panel'])
     })
 
     it('draws the tappable title as the bar title, not as a 40px muted button', () => {

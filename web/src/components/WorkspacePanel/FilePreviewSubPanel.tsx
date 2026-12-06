@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Copy, Download, Globe, Search } from 'lucide-react'
+import { Copy, Download, Search } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
@@ -10,6 +10,7 @@ import { isMarkdownFile, type MarkdownView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { FileTypeIcon } from '../FileTypeIcon'
 import { copyText } from '@/lib/copy-text'
+import { cn } from '@/lib/utils'
 import { downloadWorkspaceFile } from '@/lib/workspace-download'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
@@ -20,13 +21,14 @@ import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { DockRefreshButton } from './DockRefreshButton'
+import { HtmlFileFrame } from './HtmlFileFrame'
 
 interface FilePreviewSubPanelProps {
   workspace: string
   file: WorkspaceFileInfo
   onAddComment?: (path: string, startLine: number, endLine: number) => void
-  /** Shown for HTML files: open the file in a web preview tab. */
-  onOpenPreview?: (path: string) => void
+  /** An .html file can open rendered, through the local preview (it is reachable here). */
+  renderHtml?: boolean
   /** Open a workspace-relative path as a file tab; enables file links in rendered markdown. */
   onOpenFile?: (path: string) => void
   /** Whether the workspace listing has ``path``; links to unlisted files report them missing. */
@@ -59,13 +61,12 @@ const MARKDOWN_VIEW_OPTIONS: readonly SegmentedOption<MarkdownView>[] = [
 
 /**
  * How links in a rendered markdown file open workspace files: read from the
- * file's folder, then the root; HTML in Preview, the rest as file tabs.
+ * file's folder, then the root, as file tabs (an .html one shows rendered).
  */
 function documentFileOpener(
   workspace: string,
   fromFile: string,
   onOpenFile: (path: string) => void,
-  onOpenPreview: ((path: string) => void) | undefined,
   isListed: (path: string) => boolean,
   truncated: boolean,
 ): FileRefOpener {
@@ -77,10 +78,6 @@ function documentFileOpener(
       if (!match) return
       if (match.kind === 'missing') {
         useToastStore.getState().push({ tone: 'info', title: 'File not found', description: `No file in this workspace matches ${ref.path}.` })
-        return
-      }
-      if (HTML_FILE.test(match.path) && onOpenPreview) {
-        onOpenPreview(match.path)
         return
       }
       onOpenFile(match.path)
@@ -163,7 +160,7 @@ export function FilePreviewSubPanel({
   workspace,
   file,
   onAddComment,
-  onOpenPreview,
+  renderHtml = false,
   onOpenFile,
   isListed = ALWAYS_LISTED,
   listingTruncated = false,
@@ -173,22 +170,26 @@ export function FilePreviewSubPanel({
   const deleted = file.deleted === true
   const downloadLabel = deleted ? 'File deleted from workspace' : 'Download file'
   const markdown = isMarkdownFile(file)
-  // Markdown opens rendered; each file starts over when the tab shows another.
+  // A page renders with its scripts on, where a local preview is reachable.
+  const html = renderHtml && !deleted && HTML_FILE.test(file.path)
+  const switchable = markdown || html
+  // Markdown and HTML open rendered; each file starts over when the tab shows another.
   const [view, setView] = useState<{ path: string; value: MarkdownView }>({ path: file.path, value: 'rendered' })
   let markdownView: MarkdownView = view.path === file.path ? view.value : 'rendered'
   // A ``path:line`` reference needs line numbers: show the source.
   const revealing = useFileRevealStore((s) => s.request?.path === file.path)
-  if (markdown && revealing && markdownView !== 'source') {
+  if (switchable && revealing && markdownView !== 'source') {
     markdownView = 'source'
     setView({ path: file.path, value: 'source' })
   }
+  const showsPage = html && markdownView === 'rendered'
   const fileOpener = useMemo(
-    () => (onOpenFile ? documentFileOpener(workspace, file.path, onOpenFile, onOpenPreview, isListed, listingTruncated) : null),
-    [workspace, file.path, onOpenFile, onOpenPreview, isListed, listingTruncated],
+    () => (onOpenFile ? documentFileOpener(workspace, file.path, onOpenFile, isListed, listingTruncated) : null),
+    [workspace, file.path, onOpenFile, isListed, listingTruncated],
   )
   // Find in file: the toolbar button (a phone has no ⌘F) opens the bar.
   const [findRequest, setFindRequest] = useState(0)
-  const findable = canCopyFileContents(file) && !(markdown && markdownView === 'rendered')
+  const findable = canCopyFileContents(file) && !(switchable && markdownView === 'rendered')
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -199,32 +200,15 @@ export function FilePreviewSubPanel({
           <span className="hidden shrink-0 font-mono text-meta text-(--color-text-subtle) md:inline">{formatBytes(file.size)}</span>
         )}
         <div className="flex shrink-0 items-center gap-0.5">
-          {markdown && (
+          {switchable && (
             <SegmentedControl
-              label="Markdown view"
+              label={markdown ? 'Markdown view' : 'Page view'}
               size="sm"
               value={markdownView}
               onChange={(value) => setView({ path: file.path, value })}
               options={MARKDOWN_VIEW_OPTIONS}
               className="mr-1"
             />
-          )}
-          {onOpenPreview && !deleted && HTML_FILE.test(file.path) && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    onClick={() => onOpenPreview(file.path)}
-                    aria-label="Open in the Browser tab"
-                    className={DOCK_ACTION_BUTTON_CLASS}
-                  >
-                    <Globe size={14} aria-hidden="true" />
-                  </button>
-                }
-              />
-              <TooltipContent side="bottom">Open in the Browser tab</TooltipContent>
-            </Tooltip>
           )}
           <Tooltip>
             <TooltipTrigger
@@ -258,10 +242,16 @@ export function FilePreviewSubPanel({
           {onRefresh && <DockRefreshButton label="Refresh file" onClick={onRefresh} />}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <FileRefContext.Provider value={fileOpener}>
-          <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} markdownView={markdownView} findRequest={findRequest} />
-        </FileRefContext.Provider>
+      {/* A page's Rendered and Source replace each other in place: a crossfade at `fast`
+          (DESIGN.md → Motion). Markdown keeps one view, so its file is not read again. */}
+      <div key={html ? markdownView : 'file'} data-file-view={html ? markdownView : undefined} className={cn('min-h-0 flex-1 overflow-hidden', html && 'oa-fade-in-fast')}>
+        {showsPage ? (
+          <HtmlFileFrame workspace={workspace} path={file.path} />
+        ) : (
+          <FileRefContext.Provider value={fileOpener}>
+            <FilePreviewContent workspace={workspace} file={file} onAddComment={onAddComment} markdownView={markdownView} findRequest={findRequest} />
+          </FileRefContext.Provider>
+        )}
       </div>
     </div>
   )

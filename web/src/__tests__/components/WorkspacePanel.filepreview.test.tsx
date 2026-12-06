@@ -646,7 +646,6 @@ describe('Links in a rendered markdown file', () => {
 
   async function renderLinked() {
     const onOpenFile = mock(() => {})
-    const onOpenPreview = mock(() => {})
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
     await act(async () => {
       render(
@@ -654,13 +653,12 @@ describe('Links in a rendered markdown file', () => {
           workspace={WORKSPACE}
           file={markdown}
           onOpenFile={onOpenFile}
-          onOpenPreview={onOpenPreview}
           isListed={(path) => LISTED.has(path)}
         />,
       )
     })
     await waitFor(() => expect(screen.getByRole('link', { name: 'the guide' })).toBeTruthy())
-    return { onOpenFile, onOpenPreview, user: userEvent.setup() }
+    return { onOpenFile, user: userEvent.setup() }
   }
 
   it("opens a relative link from the file's folder in a file tab", async () => {
@@ -689,13 +687,12 @@ describe('Links in a rendered markdown file', () => {
     expect(useFileRevealStore.getState().request).toMatchObject({ path: 'src/app.ts', line: 42 })
   })
 
-  it('opens an HTML link in Preview', async () => {
-    const { onOpenFile, onOpenPreview, user } = await renderLinked()
+  it('opens an HTML link as a file tab, where it shows rendered', async () => {
+    const { onOpenFile, user } = await renderLinked()
 
     await user.click(screen.getByRole('link', { name: 'the demo' }))
 
-    expect(onOpenPreview).toHaveBeenCalledWith('docs/demo.html')
-    expect(onOpenFile).not.toHaveBeenCalled()
+    expect(onOpenFile).toHaveBeenCalledWith('docs/demo.html')
   })
 
   it('says so when the linked file is missing', async () => {
@@ -773,5 +770,71 @@ describe('Copying the open file\'s path', () => {
     const sheet = screen.getByRole('dialog', { name: 'src/app.ts' })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Copy path' }))
     await waitFor(() => expect(writes).toEqual(['/repo/project/src/app.ts']))
+  })
+})
+
+describe('An .html file tab', () => {
+  const page: WorkspaceFileInfo = { path: 'site/index.html', name: 'index.html', size: 120, mtime: 1, mime: 'text/html' }
+  const ORIGIN = 'http://127.0.0.1:52011'
+  let posts: Record<string, unknown>[] = []
+
+  beforeEach(() => {
+    posts = []
+    globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
+      const url = String(input)
+      const init = raw as RequestInit | undefined
+      if (url.endsWith('/api/preview') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>
+        posts.push(body)
+        return new Response(JSON.stringify({ id: 'files', workspace: WORKSPACE, kind: 'file', target: WORKSPACE, port: 52011, origin: ORIGIN, path: `/${String(body.path)}`, url: `${ORIGIN}/${String(body.path)}`, console_errors: 0 }))
+      }
+      if (url.includes('/workspace/files/read')) return new Response('<h1>Hello</h1>\n<script>document.title = "x"</script>\n')
+      return new Response(null, { status: 404 })
+    }) as typeof fetch
+  })
+
+  async function renderPage(canRender: boolean) {
+    const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await act(async () => {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <FilePreviewSubPanel workspace={WORKSPACE} file={page} renderHtml={canRender} />
+        </QueryClientProvider>,
+      )
+    })
+  }
+
+  it('opens rendered, with its scripts on, through the local preview', async () => {
+    await renderPage(true)
+    expect(screen.getByRole('radio', { name: 'Rendered' }).getAttribute('aria-checked')).toBe('true')
+    const frame = await screen.findByTitle('Rendered site/index.html')
+    await waitFor(() => expect(frame.getAttribute('src')).toBe(`${ORIGIN}/site/index.html`))
+    expect(posts).toEqual([{ workspace: WORKSPACE, path: 'site/index.html' }])
+    expect(frame.getAttribute('sandbox')).toContain('allow-scripts')
+    // Never a public address: the page loads from the local listener only.
+    expect(frame.getAttribute('src')?.startsWith('http://127.0.0.1:')).toBe(true)
+  })
+
+  it('switches to Source and back, crossfading at fast', async () => {
+    const user = userEvent.setup()
+    await renderPage(true)
+    await screen.findByTitle('Rendered site/index.html')
+    expect(document.querySelector('[data-file-view="rendered"]')?.classList.contains('oa-fade-in-fast')).toBe(true)
+
+    await user.click(screen.getByRole('radio', { name: 'Source' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
+    expect(screen.queryByTitle('Rendered site/index.html')).toBeNull()
+    expect(document.querySelector('[data-file-view="source"]')?.classList.contains('oa-fade-in-fast')).toBe(true)
+
+    await user.click(screen.getByRole('radio', { name: 'Rendered' }))
+    expect(await screen.findByTitle('Rendered site/index.html')).toBeTruthy()
+  })
+
+  it('shows only its source where no local preview can be reached', async () => {
+    await renderPage(false)
+    await waitFor(() => expect(screen.getByRole('button', { name: /select line 1/i })).toBeTruthy())
+    expect(screen.queryByRole('radio', { name: 'Rendered' })).toBeNull()
+    expect(posts).toHaveLength(0)
   })
 })

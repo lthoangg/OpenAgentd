@@ -130,7 +130,6 @@ async fn a_rejected_key_is_a_reason_without_the_key() {
     assert_eq!(e.0, "Firecrawl account is out of credits (HTTP 402)");
 }
 
-
 // ── router ──────────────────────────────────────────────────────────────
 
 /// Stand-in sources: each id answers its scripted outcomes in turn (the
@@ -287,8 +286,11 @@ async fn openai_xai_and_openrouter_search_with_their_tools() {
     let req = seen.lock().unwrap()[0].clone();
     assert!(req.starts_with("POST /responses ") && req.contains(r#""type":"web_search""#) && !req.contains("tool_choice"), "{req}");
 
-    let (base, seen) = stub(200, json!({"choices": [{"message": {"content": "yes", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://o.example", "title": "O"}}]}}]})).await;
-    let mut p = appv3_providers::openai::OpenAiProvider::new("or-1", "openai/gpt-5-mini", &base, Kwargs::new(), appv3_providers::openai::CompletionsDialect::OpenAi, false).unwrap();
+    let (base, seen) =
+        stub(200, json!({"choices": [{"message": {"content": "yes", "annotations": [{"type": "url_citation", "url_citation": {"url": "https://o.example", "title": "O"}}]}}]}))
+            .await;
+    let mut p =
+        appv3_providers::openai::OpenAiProvider::new("or-1", "openai/gpt-5-mini", &base, Kwargs::new(), appv3_providers::openai::CompletionsDialect::OpenAi, false).unwrap();
     p.provider_name = Some("openrouter".into());
     let a = p.web_search("q", 5).await.unwrap();
     assert_eq!(a.results[0].url, "https://o.example");

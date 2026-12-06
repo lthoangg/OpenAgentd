@@ -106,11 +106,8 @@ fn settings_json(cfg: &WebSearchSettings) -> Value {
     let mut sorted: Vec<String> = order.iter().filter(|id| ids.contains(id)).cloned().collect();
     sorted.extend(ids.into_iter().filter(|id| !order.contains(id)));
     // Connected providers that have no built-in search, for the page's hint.
-    let no_search: Vec<String> = prov::all_providers()
-        .iter()
-        .filter(|e| !model::can_search(prov::s(e, "id")) && prov::provider_is_configured(e))
-        .map(|e| prov::s(e, "label").to_string())
-        .collect();
+    let no_search: Vec<String> =
+        prov::all_providers().iter().filter(|e| !model::can_search(prov::s(e, "id")) && prov::provider_is_configured(e)).map(|e| prov::s(e, "label").to_string()).collect();
     json!({
         "order": order,
         "models": cfg.models,

@@ -154,9 +154,6 @@ describe('controls that measured under the size rule', () => {
 
   it('makes the status bar 37px on touch so its items are 36px, and carries the server to the bar edges', () => {
     expect(css).toMatch(/--spacing-tab-bar:\s*2\.8125rem;[^}]*--spacing-status-bar:\s*2\.3125rem;/)
-    const footer = src('AppFooter.tsx')
-    expect(footer).toMatch(/const ITEM =\s*'flex h-6 [^']*pointer-coarse:h-9'/)
-    expect(footer).toMatch(/const ICON_ITEM =\s*'flex size-6 [^']*pointer-coarse:size-9'/)
     expect(src('HealthDot.tsx')).toMatch(/'relative flex h-6 [^']*before:absolute before:inset-x-0 before:-inset-y-0\.5 [^']*pointer-coarse:h-9'/)
   })
 

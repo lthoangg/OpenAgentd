@@ -6,7 +6,7 @@
  * desktop the agent Tasks, `/btw` side questions, and Schedule views)
  * over their content, in panes split right and down as often as there is
  * room (⌘\, ⌘⇧\, or a tab dragged onto a pane's edge; a terminal is a tab
- * like any other). Desktop geometry is a ratio of the shell's center
+ * like any other). Desktop geometry is the remembered width (StageLayout) beside the shell's center
  * region (measured by ``useDockFrame`` from ``centerRef``) in ``side`` mode, or the whole
  * center in ``overlay`` mode (maximized, or a window too narrow for a
  * side-by-side split; then it leaves the composer uncovered unless
@@ -45,6 +45,7 @@ import {
 } from '@/components/ResizableAside'
 import { focusQuietly } from '@/lib/focus/quiet'
 import { usePlatform } from '@/hooks/use-platform'
+import { stageCanvasGapClass, stagePanelClass } from '@/components/stage/StageLayout'
 import {
   DOCK_PANE_MIN_HEIGHT,
   DOCK_PANE_MIN_WIDTH,
@@ -210,7 +211,12 @@ export function WorkspacePanel({
   onRequestClose?: () => void
 }) {
   const prefersReducedMotion = useReducedMotion()
-  const { os, isTauri } = usePlatform()
+  const platform = usePlatform()
+  const { os, isTauri } = platform
+  // Windows: the window's caption buttons sit at the top right, over the
+  // canvas's tab strip while it is a panel of its own (``hasWindowCaption``,
+  // spelled out: many tests stand in for the platform module with fields only).
+  const captionInset = platform.os === 'windows' && platform.isTauri && !platform.isFullscreen
   // A phone is touch and narrow: its Review panel is a page over the chat. A
   // narrow mouse window (``mobile`` without touch) keeps the drawer.
   const phone = useIsPhone() && mobile
@@ -304,10 +310,9 @@ export function WorkspacePanel({
   const {
     parked,
     settleToggle,
-    shownOpen,
-    sliding,
     dockMaximized,
     overlay,
+    besideGap,
     dockResize,
     dockMotion,
     maximizeState,
@@ -661,15 +666,16 @@ export function WorkspacePanel({
       getMotion={dockMotion}
       onAnimationComplete={settleToggle}
       pinContentWidth
-      // The header's Review panel cap matches this column while it sits
-      // beside the chat (open, or sliding); an overlay or the phone sheet floats.
-      publishWidthAs={!mobile && !overlay && (shownOpen || sliding) ? '--oa-dock-w' : undefined}
       className={cn(
-        'fixed bottom-0 right-0 z-40 min-h-0 w-full overflow-hidden bg-(--bg-page) shadow-(--shadow-depth)',
-        // A phone's page is edged by its shadow, as the stack's pages are.
-        !phone && 'border-l border-(--color-border)',
+        'fixed bottom-0 right-0 z-40 min-h-0 w-full overflow-hidden',
+        // Desktop: a transparent column on the stage; the panel inside it
+        // floats (StageLayout). A phone's page is edged by its shadow, as the
+        // stack's pages are; the narrow window's drawer by its edge.
+        mobile && 'bg-(--bg-page) shadow-(--shadow-depth)',
+        mobile && !phone && 'border-l border-(--color-border)',
+        besideGap && stageCanvasGapClass,
         // Overlay covers the chat column (kept mounted underneath); side mode
-        // is an in-flow sibling that takes its ratio of the center. Keyed on
+        // is an in-flow sibling at its remembered width. Keyed on
         // `mobile`, not only `md:`: a landscape phone is wider than md but
         // keeps the full-screen mobile dock, clear of side cutouts. The
         // drawer sits under the app header; a phone's page covers the screen.
@@ -679,8 +685,10 @@ export function WorkspacePanel({
               'h-full md:w-auto md:shadow-none',
               overlay
                 ? cn(
-                    'md:absolute md:top-0 md:right-0 md:z-20',
-                    leavesComposer ? 'md:bottom-(--composer-h) md:h-auto md:border-b' : 'md:bottom-0',
+                    // Below the chat panel's header, which keeps the
+                    // window's controls (and the traffic lights' room).
+                    'md:absolute md:top-(--spacing-app-header) md:right-0 md:z-20',
+                    leavesComposer ? 'md:bottom-(--composer-h) md:h-auto' : 'md:bottom-0',
                   )
                 : 'md:relative md:inset-y-auto md:right-auto md:z-auto md:shrink-0',
             ),
@@ -695,7 +703,7 @@ export function WorkspacePanel({
         // Lets reading-column tabs (Plan, Side questions) drop their width cap.
         data-dock-maximized={maximizeState === true || undefined}
         inert={parked}
-        className="relative flex h-full min-h-0 w-full flex-col"
+        className={cn('relative flex h-full min-h-0 w-full flex-col', !mobile && stagePanelClass, !mobile && !overlay && captionInset && '[&_[data-dock-strip]]:pr-34.5')}
         onKeyDown={(event) => {
           // Escape gives the chat back from a maximized panel, unless a shell
           // or a field inside it wants the key.

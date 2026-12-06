@@ -1,8 +1,8 @@
 /**
  * AgentChatView — top-level layout for the agent chat route.
  *
- * Wires the parts in this folder together: the frame (``ChatFrame``) with
- * header, sidebar and status bar; the chat column (``ChatPlaceholders``, the
+ * Wires the parts in this folder together: the frame (``ChatFrame``): on
+ * desktop the stage, with the header inside the chat panel; the chat column (``ChatPlaceholders``, the
  * draft screen, ``ActiveAgentView``, then ``ChatComposer``, whose
  * ``HandledByStrip`` names the session that handed this one its work); the
  * Review dock (``useDockCover``); the panels and
@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useNavigate } from '@tanstack/react-router'
 import { ActiveAgentView } from './ActiveAgentView'
@@ -53,9 +54,9 @@ import { usePlatform } from '@/hooks/use-platform'
 import { useTauriDrag } from '@/hooks/use-tauri-drag'
 import { type InputComposerHandle } from '../InputComposer'
 import { useRunSettings } from '../composer/useRunSettings'
-import { AppFooter } from '../AppFooter'
 import { ViewErrorBoundary } from '../ViewErrorBoundary'
 import { WorkspacePanel } from '../WorkspacePanel'
+import { stagePanelClass } from '../stage/StageLayout'
 import { workspaceLabel } from '@/utils/workspace'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import type { ContentBlock } from '@/api/types'
@@ -514,12 +515,41 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     />
   ) : null
 
+  // Desktop: the stage (StageLayout), the header inside the chat panel. On
+  // macOS the bare header drags the window, and it leaves the traffic lights
+  // their room while the sidebar (which otherwise holds them) is hidden.
+  const stage = !isMobile && !phoneStack
+  const chatHeader = (
+    <AgentChatHeader
+      dragHandlers={dragHandlers}
+      isMacOverlay={isMacOverlay}
+      isMobile={isMobile}
+      sidebarShown={stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed)}
+      workspace={workspace}
+      chatWorkspace={chatWorkspace}
+      workspaceTitle={headerLabel?.workspace}
+      checkoutName={headerLabel?.checkout}
+      sessionTitle={sessionTitle}
+      titlePending={titlePending}
+      onSidebarToggle={handleSidebarToggle}
+      onBack={phoneStack?.onBack}
+      sessionId={sessionIdState}
+      todos={todos}
+      onToggleTasks={handleToggleTasks}
+      tasksViewActive={dockViewsEnabled ? workspacePanel !== null && dockActiveView === 'tasks' : showTodos}
+      goalState={headerGoalState}
+      workspacePanel={workspacePanel}
+      onWorkspaceFiles={handleWorkspaceFiles}
+      pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
+    />
+  )
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
     // h-dvh handles iOS Safari's dynamic toolbar.
     <div
-      className="mobile-safe-shell mobile-viewport flex h-dvh flex-col bg-(--bg-page)"
+      className={cn('mobile-safe-shell mobile-viewport flex h-dvh flex-col', stage ? 'bg-(--bg-stage)' : 'bg-(--bg-page)')}
       data-chat-shell=""
       {...edgeSwipeHandlers}
       // Files dropped anywhere in the window (header, sidebar, dock) attach
@@ -547,30 +577,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         // The Review panel and a file sheet cover the chat on a phone, and
         // close by their own swipe and Back first.
         backEnabled={workspacePanel === null && fileViewer === null}
-        // 36 px header above the sidebar/content row. On macOS Tauri it
-        // doubles as the window drag region via useTauriDrag, with a 70 px
-        // left inset reserved for the OS traffic-lights.
-        header={<AgentChatHeader
-          dragHandlers={dragHandlers}
-          isMacOverlay={isMacOverlay}
-          isMobile={isMobile}
-          workspace={workspace}
-          chatWorkspace={chatWorkspace}
-          workspaceTitle={headerLabel?.workspace}
-          checkoutName={headerLabel?.checkout}
-          sessionTitle={sessionTitle}
-          titlePending={titlePending}
-          onSidebarToggle={handleSidebarToggle}
-          onBack={phoneStack?.onBack}
-          sessionId={sessionIdState}
-          todos={todos}
-          onToggleTasks={handleToggleTasks}
-          tasksViewActive={dockViewsEnabled ? workspacePanel !== null && dockActiveView === 'tasks' : showTodos}
-          goalState={headerGoalState}
-          workspacePanel={workspacePanel}
-          onWorkspaceFiles={handleWorkspaceFiles}
-          pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
-        />}
+        header={chatHeader}
+        stage={stage}
+        dragHandlers={dragHandlers}
         // Beside the chat on desktop. A narrow window's drawer is
         // position:fixed and takes no room; a phone's is the Sessions screen.
         sidebar={<Sidebar
@@ -589,32 +598,27 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             onOpenPalette={handleTogglePalette}
             onOpenScheduler={handleToggleScheduler}
             onOpenServers={phoneStack?.onBackToServers}
+            dragHandlers={dragHandlers}
             onMobileClose={() => {
               setMobileSidebarOpen(false)
               setSidebarDrawerOpen(false)
             }}
         />}
-        footer={<AppFooter
-          workspace={workspace}
-          chatWorkspace={isChatWorkspace}
-          sessionId={sessionIdState}
-          sessionFastMode={storeState.sessionFastMode}
-          onOpenGitChanges={workspace && canOpenGit ? handleOpenGit : undefined}
-        />}
       >
-        {/* A crash in the chat or the Review panel shows in their place; the
-            header, sidebar and status bar keep working. */}
+        {/* A crash in the chat or the canvas shows in their place; the
+            sidebar keeps working. */}
         <ViewErrorBoundary resetKey={sessionIdState}>
         <div ref={centerRef} data-workbench-center="" className="relative flex min-w-0 flex-1 overflow-hidden">
         <main
           id="main"
-          className="relative flex min-w-0 flex-1 flex-col overflow-hidden"
+          className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden', stage && stagePanelClass)}
           inert={chatCoveredByDock}
           aria-hidden={chatCoveredByDock || undefined}
           // The shell above handles the drop; the chat column stays a marked
           // drop zone so it is never mistaken for a stray drop target.
           data-file-drop-zone
         >
+        {stage && chatHeader}
         <ConnectionBanner retry={!(!effectiveWorkspace && !isSessionLoading && serverDown)} />
         {findOpen && !isMobile && <TranscriptFind onClose={closeFind} />}
         {/* The draft screen carries its own setup card instead. */}

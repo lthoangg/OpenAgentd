@@ -12,10 +12,9 @@ beforeEach(() => navigate.mockClear())
 
 describe('router coupling', () => {
   it('does not import the router singleton (it would close a cycle through the route tree)', () => {
-    // router.ts -> routes/__root.tsx -> desktop-commands -> router.ts, and
-    // router.ts -> routes/cockpit.tsx -> AgentChatView -> AppFooter -> router.ts.
-    // Both must obtain the router from context instead.
-    for (const rel of ['../../lib/desktop-commands.ts', '../../components/AppFooter.tsx']) {
+    // router.ts -> routes/__root.tsx -> desktop-commands -> router.ts: it
+    // must obtain the router from context instead.
+    for (const rel of ['../../lib/desktop-commands.ts']) {
       const src = readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
       expect(src).not.toMatch(/from '@\/router'/)
     }

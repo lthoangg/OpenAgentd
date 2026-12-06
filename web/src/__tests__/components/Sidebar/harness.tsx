@@ -176,7 +176,7 @@ mock.module('@/lib/app-backend', () => ({
 
 const Icon = () => null
 mock.module('lucide-react', () => ({
-  SlidersHorizontal: Icon, Activity: Icon,
+  SlidersHorizontal: Icon, Activity: Icon, PanelLeft: Icon,
   AlertCircle: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
   AppWindow: Icon,
   ArrowLeft: Icon,

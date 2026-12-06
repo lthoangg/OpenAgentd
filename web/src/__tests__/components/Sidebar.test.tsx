@@ -34,7 +34,8 @@ describe('Sidebar workspace trust flow', () => {
     const view = await renderSidebarWithProps({ desktopCollapsed: false, drawer: true, onCollapse })
     const sidebar = view.container.querySelector('aside') as HTMLElement
     expect(sidebar.className).toContain('absolute')
-    expect(sidebar.className).toContain('shadow-(--shadow-depth)')
+    // A floating panel on the stage, in the sidebar's place.
+    expect(sidebar.querySelector('[data-sidebar-panel]')!.className).toContain('shadow-(--shadow-depth)')
     // It takes no room: the Review panel beside the chat keeps its width.
     expect(sidebar.hasAttribute('data-panel-target-width')).toBe(false)
     // The scrim sits over the Review panel, even one covering the chat (z-20),
@@ -53,13 +54,14 @@ describe('Sidebar workspace trust flow', () => {
     expect(open.container.querySelector('aside')?.hasAttribute('inert')).toBe(false)
   })
 
-  it('leaves no 1px edge down the window side once collapsed', async () => {
-    // Collapsed to 0 wide, its right border still drew a hairline at x=0.
+  it('leaves no stage gap behind once collapsed', async () => {
+    // The column holds the 8px gap before the chat; collapsed to 0 wide it
+    // would still hold 8px of stage.
     const collapsed = await renderSidebarWithProps({ desktopCollapsed: true })
-    expect(collapsed.container.querySelector('aside')?.className.split(' ')).toContain('border-r-0')
+    expect(collapsed.container.querySelector('aside')?.className.split(' ')).not.toContain('pr-(--spacing-stage-gap)')
     collapsed.unmount()
     const open = await renderSidebarWithProps({ desktopCollapsed: false })
-    expect(open.container.querySelector('aside')?.className.split(' ')).not.toContain('border-r-0')
+    expect(open.container.querySelector('aside')?.className.split(' ')).toContain('pr-(--spacing-stage-gap)')
   })
 
   it('renders a backdrop when the mobile coding sidebar is open', async () => {
@@ -310,12 +312,12 @@ describe('Sidebar workspace trust flow', () => {
     })
   })
 
-  it('keeps the sidebar on the page tone in light mode and the rail in dark', async () => {
+  it('draws the desktop sidebar as a floating panel on the stage', async () => {
     const view = await renderSidebarForSessions(undefined)
-    const aside = view?.container.querySelector('aside') as HTMLElement
-    expect(aside.className).toContain('bg-(--bg-page)')
-    expect(aside.className).toContain('dark:bg-(--bg-sidebar)')
-    expect(aside.className.split(' ')).not.toContain('bg-(--bg-sidebar)')
+    const panel = view?.container.querySelector('[data-sidebar-panel]') as HTMLElement
+    expect(panel.className).toContain('rounded-(--radius-panel)')
+    expect(panel.className).toContain('bg-(--bg-page)')
+    expect(panel.className).not.toContain('bg-(--bg-sidebar)')
   })
 
   it('marks a session that finished while you were elsewhere as unread', async () => {

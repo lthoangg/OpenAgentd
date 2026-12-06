@@ -2,8 +2,8 @@
  * useLayoutStore — persisted desktop workbench layout.
  *
  * Owns the geometry that used to be scattered across component state and
- * per-component localStorage keys: sidebar collapse + width and the review
- * dock's width ratio, and whether it is open. (How the dock splits into
+ * per-component localStorage keys: sidebar collapse + width and the canvas's
+ * width, and whether it is open. (How the dock splits into
  * panes belongs to each session: ``dock-memory.ts``.)
  * ``dockMaximized`` is session-only (never persisted), so a reload always
  * lands with the chat visible.
@@ -17,7 +17,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 
-import { DOCK_DEFAULT_RATIO, SIDEBAR_DEFAULT_WIDTH } from '@/lib/workbench-layout'
+import { DOCK_DEFAULT_WIDTH, SIDEBAR_DEFAULT_WIDTH } from '@/lib/workbench-layout'
 
 export const LAYOUT_STORAGE_KEY = 'oa.layout.v1'
 /** Pre-store sidebar width key, read once so existing widths survive. */
@@ -29,14 +29,15 @@ interface LayoutState {
   /** ``null`` until the user chooses; resolved by ``resolveSidebarCollapsed``. */
   sidebarCollapsed: boolean | null
   sidebarWidth: number
-  dockRatio: number
+  /** The canvas panel's width beside the chat (design/redesign.md → Stage layout). */
+  dockWidth: number
   /** The Review panel is open in this window (desktop). */
   dockOpen: boolean
   dockMaximized: boolean
   setSidebarCollapsed: (value: Updater<boolean>, fallback: boolean) => void
   setSidebarWidth: (width: number) => void
-  setDockRatio: (ratio: number) => void
-  resetDockRatio: () => void
+  setDockWidth: (width: number) => void
+  resetDockWidth: () => void
   setDockOpen: (open: boolean) => void
   setDockMaximized: (value: boolean) => void
   toggleDockMaximized: () => void
@@ -82,7 +83,7 @@ export const useLayoutStore = create<LayoutState>()(
     (set, get) => ({
       sidebarCollapsed: null,
       sidebarWidth: legacySidebarWidth(),
-      dockRatio: DOCK_DEFAULT_RATIO,
+      dockWidth: DOCK_DEFAULT_WIDTH,
       dockOpen: false,
       dockMaximized: false,
       setSidebarCollapsed: (value, fallback) => {
@@ -93,10 +94,10 @@ export const useLayoutStore = create<LayoutState>()(
       setSidebarWidth: (width) => {
         if (Number.isFinite(width)) set({ sidebarWidth: Math.round(width) })
       },
-      setDockRatio: (ratio) => {
-        if (Number.isFinite(ratio) && ratio > 0 && ratio < 1) set({ dockRatio: ratio })
+      setDockWidth: (width) => {
+        if (Number.isFinite(width) && width > 0) set({ dockWidth: Math.round(width) })
       },
-      resetDockRatio: () => set({ dockRatio: DOCK_DEFAULT_RATIO }),
+      resetDockWidth: () => set({ dockWidth: DOCK_DEFAULT_WIDTH }),
       setDockOpen: (open) => {
         if (get().dockOpen !== open) set({ dockOpen: open })
       },
@@ -107,15 +108,15 @@ export const useLayoutStore = create<LayoutState>()(
       resetLayout: () => set({
         sidebarCollapsed: null,
         sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
-        dockRatio: DOCK_DEFAULT_RATIO,
+        dockWidth: DOCK_DEFAULT_WIDTH,
         dockMaximized: false,
       }),
     }),
     {
       name: LAYOUT_STORAGE_KEY,
       storage: createJSONStorage(() => windowLayoutStorage),
-      partialize: ({ sidebarCollapsed, sidebarWidth, dockRatio, dockOpen }) => ({
-        sidebarCollapsed, sidebarWidth, dockRatio, dockOpen,
+      partialize: ({ sidebarCollapsed, sidebarWidth, dockWidth, dockOpen }) => ({
+        sidebarCollapsed, sidebarWidth, dockWidth, dockOpen,
       }),
     },
   ),

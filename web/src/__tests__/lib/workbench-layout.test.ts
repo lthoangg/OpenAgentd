@@ -2,18 +2,21 @@ import { describe, expect, it } from 'bun:test'
 
 import {
   CHAT_MIN_WIDTH,
-  DOCK_DEFAULT_RATIO,
+  DOCK_DEFAULT_WIDTH,
   DOCK_MIN_WIDTH,
+  SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
-  TOUCH_CHAT_MIN_WIDTH,
+  STAGE_GAP,
   clampSidebarWidth,
   dockOverlaysChat,
-  ratioFromWidth,
   resolveDockLayout,
   resolveSidebarCollapsed,
   sidebarIsDrawer,
 } from '@/lib/workbench-layout'
+
+/** The stage's edges plus the gap a beside panel holds. */
+const EDGES = 2 * STAGE_GAP
 
 describe('resolveSidebarCollapsed', () => {
   it('keeps an explicit user choice regardless of viewport', () => {
@@ -34,108 +37,70 @@ describe('clampSidebarWidth', () => {
     expect(clampSidebarWidth(300, 1920)).toBe(300)
   })
 
-  it('never exceeds what leaves room for chat + dock, but never drops below the minimum', () => {
-    expect(clampSidebarWidth(440, 1100)).toBe(1100 - CHAT_MIN_WIDTH - DOCK_MIN_WIDTH)
-    expect(clampSidebarWidth(440, 820)).toBe(SIDEBAR_MIN_WIDTH)
+  it('never exceeds what leaves room for the chat and the canvas, but never drops below the minimum', () => {
+    const roomy = EDGES + STAGE_GAP + CHAT_MIN_WIDTH + STAGE_GAP + DOCK_MIN_WIDTH
+    expect(clampSidebarWidth(360, roomy + 300)).toBe(300)
+    expect(clampSidebarWidth(360, 900)).toBe(SIDEBAR_MIN_WIDTH)
   })
 
-  it('only keeps room for the chat while the Review panel is closed', () => {
-    expect(clampSidebarWidth(440, 780, { dockOpen: false })).toBe(780 - CHAT_MIN_WIDTH)
-    expect(clampSidebarWidth(264, 856, { dockOpen: false })).toBe(264)
+  it('only keeps room for the chat while the canvas is closed', () => {
+    expect(clampSidebarWidth(360, 800, { dockOpen: false })).toBe(800 - EDGES - STAGE_GAP - CHAT_MIN_WIDTH)
+    expect(clampSidebarWidth(268, 1100, { dockOpen: false })).toBe(268)
   })
 
   it('falls back to the default for non-finite widths', () => {
-    expect(clampSidebarWidth(Number.NaN, 1920)).toBe(264)
+    expect(clampSidebarWidth(Number.NaN, 1920)).toBe(SIDEBAR_DEFAULT_WIDTH)
   })
 })
 
 describe('resolveDockLayout', () => {
-  it('sizes the dock as a ratio of the center at common window widths', () => {
-    expect(resolveDockLayout({ centerWidth: 1280 - 264, ratio: DOCK_DEFAULT_RATIO, maximized: false }))
-      .toEqual({ mode: 'side', width: 457 })
-    expect(resolveDockLayout({ centerWidth: 1280, ratio: DOCK_DEFAULT_RATIO, maximized: false }))
-      .toEqual({ mode: 'side', width: 576 })
-    expect(resolveDockLayout({ centerWidth: 1920 - 264, ratio: DOCK_DEFAULT_RATIO, maximized: false }))
-      .toEqual({ mode: 'side', width: 745 })
+  it('keeps the remembered width beside the chat', () => {
+    expect(resolveDockLayout({ centerWidth: 1140, width: DOCK_DEFAULT_WIDTH, maximized: false, viewportWidth: 1440 }))
+      .toEqual({ mode: 'side', width: 470 })
+    expect(resolveDockLayout({ centerWidth: 1140, width: 600, maximized: false, viewportWidth: 1440 }))
+      .toEqual({ mode: 'side', width: 600 })
   })
 
-  it('keeps the chat at least CHAT_MIN wide and the dock at least DOCK_MIN wide', () => {
-    const center = 1280 - 264
-    expect(resolveDockLayout({ centerWidth: center, ratio: 0.95, maximized: false }).width).toBe(center - CHAT_MIN_WIDTH)
-    expect(resolveDockLayout({ centerWidth: center, ratio: 0.05, maximized: false }).width).toBe(DOCK_MIN_WIDTH)
+  it('keeps the chat at least CHAT_MIN wide, the canvas at least DOCK_MIN and at most 60% of the window', () => {
+    expect(resolveDockLayout({ centerWidth: 1000, width: 900, maximized: false, viewportWidth: 1300 }).width).toBe(1000 - CHAT_MIN_WIDTH - STAGE_GAP)
+    expect(resolveDockLayout({ centerWidth: 1000, width: 100, maximized: false, viewportWidth: 1300 }).width).toBe(DOCK_MIN_WIDTH)
+    expect(resolveDockLayout({ centerWidth: 2400, width: 2000, maximized: false, viewportWidth: 2500 }).width).toBe(1500)
   })
 
-  it('overlays the chat when maximized or when the center is too narrow for a split', () => {
-    expect(resolveDockLayout({ centerWidth: 1016, ratio: 0.45, maximized: true })).toEqual({ mode: 'overlay', width: 1016 })
-    expect(resolveDockLayout({ centerWidth: 820 - 264, ratio: 0.45, maximized: false })).toEqual({ mode: 'overlay', width: 556 })
-    expect(resolveDockLayout({ centerWidth: CHAT_MIN_WIDTH + DOCK_MIN_WIDTH, ratio: 0.45, maximized: false }).mode).toBe('side')
+  it('overlays the chat when maximized, below 1024 or when the center is too narrow for both', () => {
+    expect(resolveDockLayout({ centerWidth: 1016, width: 470, maximized: true, viewportWidth: 1300 })).toEqual({ mode: 'overlay', width: 1016 })
+    expect(resolveDockLayout({ centerWidth: 1000, width: 470, maximized: false, viewportWidth: 1016 })).toEqual({ mode: 'overlay', width: 1000 })
+    const split = CHAT_MIN_WIDTH + STAGE_GAP + DOCK_MIN_WIDTH
+    expect(resolveDockLayout({ centerWidth: split - 1, width: 470, maximized: false, viewportWidth: 1300 }).mode).toBe('overlay')
+    expect(resolveDockLayout({ centerWidth: split, width: 470, maximized: false, viewportWidth: 1300 }).mode).toBe('side')
   })
 
-  it('treats an invalid ratio as the default', () => {
-    expect(resolveDockLayout({ centerWidth: 1000, ratio: Number.NaN, maximized: false }).width).toBe(450)
+  it('treats an invalid width as the default', () => {
+    expect(resolveDockLayout({ centerWidth: 1200, width: Number.NaN, maximized: false, viewportWidth: 1440 }).width).toBe(DOCK_DEFAULT_WIDTH)
   })
 
   it('agrees with dockOverlaysChat, which the shell reads on its own', () => {
-    const split = CHAT_MIN_WIDTH + DOCK_MIN_WIDTH
-    for (const centerWidth of [split - 0.6, split - 0.4, split, 1200]) {
-      for (const maximized of [false, true]) {
-        const overlay = resolveDockLayout({ centerWidth, ratio: 0.45, maximized }).mode === 'overlay'
-        expect(dockOverlaysChat(centerWidth, maximized)).toBe(overlay)
+    const split = CHAT_MIN_WIDTH + STAGE_GAP + DOCK_MIN_WIDTH
+    for (const viewportWidth of [900, 1100, 1440]) {
+      for (const centerWidth of [split - 0.6, split - 0.4, split, 1200]) {
+        for (const maximized of [false, true]) {
+          const overlay = resolveDockLayout({ centerWidth, width: 470, maximized, viewportWidth }).mode === 'overlay'
+          expect(dockOverlaysChat(centerWidth, maximized, viewportWidth)).toBe(overlay)
+        }
       }
     }
-    expect(dockOverlaysChat(split - 0.6, false)).toBe(true)
-    expect(dockOverlaysChat(split - 0.4, false)).toBe(false)
-  })
-
-  // layout.html: an 820px tablet in portrait gets the overlay, the composer
-  // full width under it; a 1024px tablet keeps the chat beside the panel,
-  // wide enough for a one-line run deck (it stacks under 520px).
-  it('covers the chat on an 820px touch tablet and sits beside it at 1024px', () => {
-    expect(dockOverlaysChat(820, false, { touch: true })).toBe(true)
-    const side = resolveDockLayout({ centerWidth: 1024, ratio: DOCK_DEFAULT_RATIO, maximized: false, touch: true })
-    expect(side.mode).toBe('side')
-    expect(1024 - side.width).toBeGreaterThanOrEqual(TOUCH_CHAT_MIN_WIDTH)
-  })
-
-  // A desktop window is driven by a pointer: like any desktop app the panel
-  // sits beside the chat while both fit (740px of center, layout.html), and
-  // only covers it below that.
-  it('keeps the panel beside the chat in an 856px desktop window', () => {
-    const side = resolveDockLayout({ centerWidth: 856, ratio: DOCK_DEFAULT_RATIO, maximized: false })
-    expect(side.mode).toBe('side')
-    expect(856 - side.width).toBeGreaterThanOrEqual(CHAT_MIN_WIDTH)
-    expect(dockOverlaysChat(856, false)).toBe(false)
-    expect(dockOverlaysChat(739, false)).toBe(true)
-    expect(dockOverlaysChat(740, false)).toBe(false)
-  })
-})
-
-describe('ratioFromWidth', () => {
-  it('converts a committed width back to a bounded ratio', () => {
-    expect(ratioFromWidth(500, 1000)).toBe(0.5)
-    expect(ratioFromWidth(5000, 1000)).toBe(0.95)
-    expect(ratioFromWidth(500, 0)).toBe(DOCK_DEFAULT_RATIO)
   })
 })
 
 describe('sidebarIsDrawer', () => {
-  it('pushes the chat in a desktop window whenever the chat keeps its width', () => {
-    expect(sidebarIsDrawer(820)).toBe(false)
-    expect(sidebarIsDrawer(856)).toBe(false)
+  it('keeps the sidebar beside the chat from 1024 while the canvas is closed', () => {
+    expect(sidebarIsDrawer(1023)).toBe(true)
     expect(sidebarIsDrawer(1024)).toBe(false)
     expect(sidebarIsDrawer(1440)).toBe(false)
   })
 
-  it('covers the content when pushing would squeeze the chat and the open Review panel', () => {
-    expect(sidebarIsDrawer(856, { dockOpen: true })).toBe(true)
-    expect(sidebarIsDrawer(SIDEBAR_MIN_WIDTH + CHAT_MIN_WIDTH + DOCK_MIN_WIDTH - 1, { dockOpen: true })).toBe(true)
-    expect(sidebarIsDrawer(SIDEBAR_MIN_WIDTH + CHAT_MIN_WIDTH + DOCK_MIN_WIDTH, { dockOpen: true })).toBe(false)
-    expect(sidebarIsDrawer(1024, { dockOpen: true })).toBe(false)
-  })
-
-  it('covers the content below 1180px on a touch tablet, as iPadOS sidebars do', () => {
-    expect(sidebarIsDrawer(1179, { touch: true })).toBe(true)
-    expect(sidebarIsDrawer(820, { touch: true })).toBe(true)
-    expect(sidebarIsDrawer(1180, { touch: true })).toBe(false)
+  it('folds the sidebar into a drawer below 1280 while the canvas is open', () => {
+    expect(sidebarIsDrawer(1279, { dockOpen: true })).toBe(true)
+    expect(sidebarIsDrawer(1280, { dockOpen: true })).toBe(false)
   })
 })

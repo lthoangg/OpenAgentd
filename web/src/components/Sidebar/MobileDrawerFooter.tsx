@@ -4,8 +4,8 @@
 /**
  * The phone drawer's footer: Settings, Usage and the command palette as
  * icons, the server (which takes the free width and names itself, so the
- * connection is readable at a glance), and the theme. On desktop these live
- * in the status bar (AppFooter).
+ * connection is readable at a glance), and the theme. On desktop the stage
+ * sidebar holds Settings, and ⌘K the rest.
  */
 import { Activity, Command, Settings } from 'lucide-react'
 import { useSettingsStore } from '@/stores/useSettingsStore'

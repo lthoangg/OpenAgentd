@@ -2,9 +2,10 @@
  * The Review dock's frame: how it opens, closes, sizes and slides, apart
  * from what it shows.
  *
- * Desktop geometry is a ratio of the shell's center region in ``side``
- * mode, or the whole center in ``overlay`` mode (maximized, or a window too
- * narrow for a side-by-side split). Desktop sets the width as a style and
+ * Desktop geometry is the remembered canvas width in ``side`` mode (with
+ * the stage gap before it, inside the column), or the whole center in
+ * ``overlay`` mode (maximized, or a window too narrow for a side-by-side
+ * split). Desktop sets the width as a style and
  * slides it only while showing, hiding, maximizing or beside a sliding
  * sidebar; a drag-resize is instant. The mobile sheet and the phone's page
  * follow an edge swipe through the drawer driver instead. A closed dock
@@ -17,7 +18,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { useDrawerMotion } from '@/hooks/use-drawer-motion'
 import { useElementWidth } from '@/hooks/use-element-width'
 import { useToggleTween } from '@/hooks/useToggleTween'
-import { useTouchFirst } from '@/hooks/use-touch-first'
+import { useViewportWidth } from '@/hooks/use-viewport-width'
 import {
   PANEL_SLIDE_MS,
   onPanelSlideBeside,
@@ -26,10 +27,10 @@ import {
   type LiveWidth,
 } from '@/components/ResizableAside'
 import {
-  DOCK_DEFAULT_RATIO,
+  DOCK_DEFAULT_WIDTH,
   DOCK_MIN_WIDTH,
+  STAGE_GAP,
   dockMaxWidth,
-  ratioFromWidth,
   resolveDockLayout,
   sideDockWidth,
   type DockLayout,
@@ -96,19 +97,19 @@ export function useDockFrame({
   const sliding = useToggleTween(shownOpen, PANEL_SLIDE_MS) && !mobile
 
   // ── Geometry ───────────────────────────────────────────────────────────────
-  const dockRatio = useLayoutStore((s) => s.dockRatio)
+  const dockWidth = useLayoutStore((s) => s.dockWidth)
   const dockMaximized = useLayoutStore((s) => s.dockMaximized)
   // Maximize, restore and Escape slide the width like open and close; a
   // drag-resize never sets this, so it stays instant.
   const maximizeSliding = useToggleTween(dockMaximized, PANEL_SLIDE_MS) && !mobile
   // The sidebar showing or hiding changes the center: re-measured in the
-  // commit its slide starts, the dock slides to its new ratio alongside it,
+  // commit its slide starts, the dock slides to its new width alongside it,
   // on the same curve, and the chat between them moves in one motion.
   const measuredCenter = useElementWidth(centerRef, settledWidthBesidePanels, onPanelSlideBeside)
   const besideSliding = usePanelSlideBeside(centerRef) && !mobile
   const center = centerWidth ?? measuredCenter
-  const touch = useTouchFirst()
-  const liveLayout = resolveDockLayout({ centerWidth: center, ratio: dockRatio, maximized: dockMaximized, touch })
+  const viewportWidth = useViewportWidth()
+  const liveLayout = resolveDockLayout({ centerWidth: center, width: dockWidth, maximized: dockMaximized, viewportWidth })
   // A dock that was beside the chat closes beside it. Closing frees room the
   // sidebar may take at once (its clamp leaves an open dock 340px), which can
   // drop the center under the side-by-side minimum mid-slide: switching to
@@ -117,20 +118,23 @@ export function useDockFrame({
   const [openMode, setOpenMode] = useState(liveLayout.mode)
   if (open && openMode !== liveLayout.mode) setOpenMode(liveLayout.mode)
   const layout: DockLayout = !open && openMode === 'side' && liveLayout.mode === 'overlay' && !dockMaximized
-    ? { mode: 'side', width: sideDockWidth(center, dockRatio, { touch }) }
+    ? { mode: 'side', width: sideDockWidth(center, dockWidth, viewportWidth) }
     : liveLayout
   const overlay = !mobile && layout.mode === 'overlay'
+  // Beside the chat the column holds the stage gap before the panel, so the
+  // resize edge sits in the gap; its numbers are the column's, the stored
+  // width the panel's.
+  const gap = overlay || mobile ? 0 : STAGE_GAP
   // The default width a drag snaps onto: where a double-click puts the edge.
-  const dockDetent = sideDockWidth(center, DOCK_DEFAULT_RATIO, { touch })
+  const dockDetent = sideDockWidth(center, DOCK_DEFAULT_WIDTH, viewportWidth) + gap
   const dockResize = {
-    width: layout.width,
-    min: DOCK_MIN_WIDTH,
-    max: dockMaxWidth(center, { touch }),
+    width: layout.width + gap,
+    min: DOCK_MIN_WIDTH + gap,
+    max: dockMaxWidth(center, viewportWidth) + gap,
     edge: 'left' as const,
     detent: dockDetent,
-    // Snapped onto the default, it is the default ratio, not a rounded one.
-    onCommit: (width: number) => useLayoutStore.getState().setDockRatio(width === dockDetent ? DOCK_DEFAULT_RATIO : ratioFromWidth(width, center)),
-    onReset: () => useLayoutStore.getState().resetDockRatio(),
+    onCommit: (width: number) => useLayoutStore.getState().setDockWidth(width - gap),
+    onReset: () => useLayoutStore.getState().resetDockWidth(),
     disabled: mobile || overlay || !open,
     label: 'Resize Review panel',
   }
@@ -174,6 +178,8 @@ export function useDockFrame({
     sliding,
     dockMaximized,
     overlay,
+    /** The column holds the stage gap before the panel (beside the chat). */
+    besideGap: gap > 0,
     dockResize,
     dockMotion,
     maximizeState,

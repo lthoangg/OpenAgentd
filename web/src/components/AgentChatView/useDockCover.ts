@@ -5,18 +5,15 @@
  * the dock stays mounted after a close and whether its first mount slides
  * in, and focus handed back when it stops covering the chat.
  */
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { onPanelSlideBeside, settledWidthBesidePanels } from '@/components/ResizableAside'
 import { useElementWidthSelect } from '@/hooks/use-element-width'
 import { useReturnFocusFromDock } from '@/hooks/use-dock-focus'
-import { useTouchFirst } from '@/hooks/use-touch-first'
+import { useViewportWidth } from '@/hooks/use-viewport-width'
 import { dockOverlaysChat } from '@/lib/workbench-layout'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 
 const isInReviewDock = (element: Element) => element.closest('[data-review-dock]') !== null
-/** Stable selector: the shell only needs to know when the split stops fitting. */
-const isCenterTooNarrow = (width: number) => dockOverlaysChat(width, false)
-const isCenterTooNarrowForTouch = (width: number) => dockOverlaysChat(width, false, { touch: true })
 
 export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer }: {
   workspace: string | null
@@ -32,10 +29,13 @@ export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusT
   // center itself; the shell subscribes to one bit so a sidebar tween or a
   // window drag does not re-render this whole tree every frame.
   const centerRef = useRef<HTMLDivElement>(null)
-  const touchFirst = useTouchFirst()
+  // The shell only needs to know when the split stops fitting (or the
+  // window is narrow enough for one panel at a time).
+  const viewportWidth = useViewportWidth()
+  const isCenterTooNarrow = useCallback((width: number) => dockOverlaysChat(width, false, viewportWidth), [viewportWidth])
   const centerTooNarrow = useElementWidthSelect(
     centerRef,
-    touchFirst ? isCenterTooNarrowForTouch : isCenterTooNarrow,
+    isCenterTooNarrow,
     settledWidthBesidePanels,
     // Decided in the commit a sidebar slide starts, as the dock's mode is.
     onPanelSlideBeside,

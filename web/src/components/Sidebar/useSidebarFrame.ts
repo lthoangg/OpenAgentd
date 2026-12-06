@@ -11,11 +11,11 @@ import { PANEL_SLIDE_MS, type LiveWidth } from '@/components/ResizableAside'
 import { useDrawerMotion } from '@/hooks/use-drawer-motion'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useToggleTween } from '@/hooks/useToggleTween'
-import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useViewportWidth } from '@/hooks/use-viewport-width'
 import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MIN_WIDTH,
+  STAGE_GAP,
   clampSidebarWidth,
   sidebarMaxWidth,
 } from '@/lib/workbench-layout'
@@ -42,20 +42,23 @@ export function useSidebarFrame({
   // the chat and a side-by-side dock always keep their minimums. A drawer
   // covers the chat, so it only has to leave the chat visible beside it.
   const viewportWidth = useViewportWidth()
-  const touch = useTouchFirst()
-  const widthContext = { dockOpen: dockOpen && !drawer, touch }
+  const widthContext = { dockOpen: dockOpen && !drawer }
+  // On the desktop stage the column holds the gap at the panel's right
+  // (StageLayout), so the resize edge sits in the gap: the column's numbers
+  // carry it, the stored width is the panel's.
+  const gap = isMobile ? 0 : STAGE_GAP
   const storedSidebarWidth = useLayoutStore((s) => s.sidebarWidth)
   const setSidebarWidth = useLayoutStore((s) => s.setSidebarWidth)
-  const commitSidebarWidth = useCallback((width: number) => setSidebarWidth(width), [setSidebarWidth])
+  const commitSidebarWidth = useCallback((width: number) => setSidebarWidth(width - gap), [gap, setSidebarWidth])
   const resetSidebarWidth = useCallback(() => setSidebarWidth(SIDEBAR_DEFAULT_WIDTH), [setSidebarWidth])
   const sidebarResize = {
-    width: clampSidebarWidth(storedSidebarWidth, viewportWidth, widthContext),
-    min: SIDEBAR_MIN_WIDTH,
-    max: sidebarMaxWidth(viewportWidth, widthContext),
+    width: clampSidebarWidth(storedSidebarWidth, viewportWidth, widthContext) + gap,
+    min: SIDEBAR_MIN_WIDTH + gap,
+    max: sidebarMaxWidth(viewportWidth, widthContext) + gap,
     edge: 'right' as const,
     onCommit: commitSidebarWidth,
     onReset: resetSidebarWidth,
-    detent: SIDEBAR_DEFAULT_WIDTH,
+    detent: SIDEBAR_DEFAULT_WIDTH + gap,
     disabled: isMobile || desktopCollapsed,
     label: 'Resize sidebar',
   }

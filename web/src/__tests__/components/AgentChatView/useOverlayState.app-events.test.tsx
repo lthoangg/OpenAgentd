@@ -118,8 +118,8 @@ describe('useOverlayState app events', () => {
 
   // A narrow desktop window still pushes the chat with the sidebar, as
   // desktop apps do, while the chat keeps its width beside it.
-  it('pushes the chat with the sidebar in an 856px desktop window', () => {
-    setViewportWidth(856)
+  it('keeps the sidebar beside the chat in a 1024px window with the canvas closed', () => {
+    setViewportWidth(1024)
     useLayoutStore.getState().setSidebarCollapsed(true, false)
     const { result } = renderOverlay()
     expect(result.current.sidebarDrawer).toBe(false)
@@ -130,10 +130,10 @@ describe('useOverlayState app events', () => {
     expect(result.current.sidebarDrawerOpen).toBe(false)
   })
 
-  // With the Review panel open there is no room to push: the sidebar covers
-  // the chat as a drawer, and the remembered column state is left alone.
-  it('makes the sidebar a drawer in an 856px window while the Review panel is open', () => {
-    setViewportWidth(856)
+  // From 1024 to 1279 opening the canvas folds the sidebar: it covers the
+  // chat as a drawer (⌘B), and the remembered column state is left alone.
+  it('folds the sidebar into a drawer in a 1200px window when the canvas opens', () => {
+    setViewportWidth(1200)
     useLayoutStore.getState().setSidebarCollapsed(false, false)
     const { result } = renderOverlay()
     expect(result.current.sidebarDrawer).toBe(false)
@@ -147,11 +147,11 @@ describe('useOverlayState app events', () => {
     expect(useLayoutStore.getState().sidebarCollapsed).toBe(false)
   })
 
-  // Below 1180 px a touch tablet's sidebar is a drawer over the chat: it
-  // opens instead, and the remembered column state is left alone.
-  it('opens the sidebar drawer on openWorkspace on a narrow touch tablet', () => {
+  // Below 1024 px one panel shows at a time: the sidebar is a drawer over
+  // the chat, so it opens, and the remembered column state is left alone.
+  it('opens the sidebar drawer on openWorkspace below 1024px', () => {
     setTouchFirst(true)
-    setViewportWidth(1024)
+    setViewportWidth(900)
     useLayoutStore.getState().setSidebarCollapsed(true, false)
     const { result } = renderOverlay()
     expect(result.current.sidebarDrawer).toBe(true)
@@ -165,7 +165,7 @@ describe('useOverlayState app events', () => {
 
   it('closes the drawer once the window is wide enough for the sidebar column', () => {
     setTouchFirst(true)
-    setViewportWidth(1024)
+    setViewportWidth(900)
     const { result } = renderOverlay()
     act(() => result.current.handleSidebarToggle())
     expect(result.current.sidebarDrawerOpen).toBe(true)

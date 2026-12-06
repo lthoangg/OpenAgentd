@@ -1,3 +1,4 @@
+import { useLayoutStore } from '@/stores/useLayoutStore'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -18,7 +19,7 @@ describe('Sidebar workspace trust flow', () => {
     let view: ReturnType<typeof render> | undefined
     await act(async () => { view = render(tree(false)) })
     const sidebar = view!.container.querySelector('aside') as HTMLElement
-    const region = sidebar.querySelector('[data-focus-region="sidebar"]') as HTMLElement
+    const region = sidebar.querySelector('[data-sidebar-panel]') as HTMLElement
     // At rest nothing tweens, so a window resize moves the edge at once.
     expect(sidebar.style.transition).toBe('')
     expect(region.style.width).toBe('')
@@ -27,12 +28,13 @@ describe('Sidebar workspace trust flow', () => {
     await act(async () => { view!.rerender(tree(true)) })
     expect(sidebar.style.width).toBe('0px')
     expect(sidebar.style.transition).toContain('width')
-    // The rows keep the open width and sit at the moving edge, so they
-    // slide out with it instead of rewrapping every frame.
-    expect(region.style.width).toBe(open)
+    // The rows keep the open width (the column less the stage gap it holds)
+    // and sit at the moving edge, so they slide out with it instead of
+    // rewrapping every frame.
+    expect(region.style.width).toBe(`${parseInt(open, 10) - 8}px`)
     expect(region.className).toContain('self-end')
-    // The hairline and the drawer stay until the slide is over.
-    expect(sidebar.className.split(' ')).not.toContain('border-r-0')
+    // The gap stays until the slide is over.
+    expect(sidebar.className.split(' ')).toContain('pr-(--spacing-stage-gap)')
   })
 
   it('re-clamps the resize bounds when the window shrinks, not only on the next unrelated render', async () => {
@@ -41,23 +43,25 @@ describe('Sidebar workspace trust flow', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 })
       await renderSidebarWithProps({ desktopCollapsed: false, dockOpen: true })
       const separator = screen.getByRole('separator', { name: 'Resize sidebar' })
-      expect(separator.getAttribute('aria-valuemax')).toBe('440')
+      // The column's numbers carry the 8px stage gap it holds.
+      expect(separator.getAttribute('aria-valuemax')).toBe('368')
 
-      // 1100 - 400 (chat) - 340 (open Review panel) leaves 360px for the sidebar.
+      // 1250 less the stage edges (16), the gaps (8 + 8), the chat (520) and
+      // the open canvas (360) leaves 338px for the sidebar.
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1250 })
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(separator.getAttribute('aria-valuemax')).toBe('346')
+      expect(separator.getAttribute('aria-valuenow')).toBe(String(Math.min(useLayoutStore.getState().sidebarWidth, 338) + 8))
+
+      // 1100 leaves less than the minimum: 220px.
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1100 })
       act(() => {
         window.dispatchEvent(new Event('resize'))
       })
-      expect(separator.getAttribute('aria-valuemax')).toBe('360')
-      expect(separator.getAttribute('aria-valuenow')).toBe('264')
-
-      // 960 leaves the minimum for the chat and the panel: 220px.
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 960 })
-      act(() => {
-        window.dispatchEvent(new Event('resize'))
-      })
-      expect(separator.getAttribute('aria-valuemax')).toBe('220')
-      expect(separator.getAttribute('aria-valuenow')).toBe('220')
+      expect(separator.getAttribute('aria-valuemax')).toBe('228')
+      expect(separator.getAttribute('aria-valuenow')).toBe('228')
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth })
     }

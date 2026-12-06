@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
-import { DOCK_DEFAULT_RATIO } from '@/lib/workbench-layout'
+import { DOCK_DEFAULT_WIDTH } from '@/lib/workbench-layout'
 
 const WORKSPACE = '/repo/project'
 
@@ -54,7 +54,9 @@ mock.module('framer-motion', () => ({
 
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })
-  useLayoutStore.setState({ dockRatio: DOCK_DEFAULT_RATIO, dockMaximized: false })
+  useLayoutStore.setState({ dockWidth: DOCK_DEFAULT_WIDTH, dockMaximized: false })
+  // A 1440px window: the canvas may take up to 60% of it (864px).
+  window.innerWidth = 1440
   globalThis.fetch = mock(async (input: unknown) => {
     const url = String(input)
     if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WORKSPACE, truncated: false, files: [] }))
@@ -84,21 +86,23 @@ describe('Review dock layout', () => {
 
     expect(dock.className).toContain('md:relative')
     const separator = screen.getByRole('separator', { name: 'Resize Review panel' })
-    // 45% of a 1000px center, capped so the chat keeps 400px.
-    expect(separator.getAttribute('aria-valuenow')).toBe('450')
-    expect(separator.getAttribute('aria-valuemax')).toBe('600')
+    // 470px and the 8px stage gap the column holds before the panel,
+    // capped so the chat keeps 520px and its own gap.
+    expect(separator.getAttribute('aria-valuenow')).toBe('478')
+    expect(separator.getAttribute('aria-valuemax')).toBe('480')
     // Showing it is a straight cut, not a tween: the aside takes its width
     // as a style at once (no animation frame needed), and the body fills it,
     // so a later resize moves it with the edge.
-    expect(dock.style.width).toBe('450px')
+    expect(dock.style.width).toBe('478px')
     const body = dock.querySelector<HTMLElement>('[data-review-dock]')!
     expect(body.parentElement!.style.width).toBe('100%')
 
-    fireEvent.keyDown(separator, { key: 'ArrowLeft' })
-    expect(useLayoutStore.getState().dockRatio).toBeCloseTo(0.466, 3)
+    // The stored width is the panel's, without the gap.
+    fireEvent.keyDown(separator, { key: 'ArrowRight' })
+    expect(useLayoutStore.getState().dockWidth).toBe(454)
 
     fireEvent.keyDown(separator, { key: 'Enter' })
-    expect(useLayoutStore.getState().dockRatio).toBe(DOCK_DEFAULT_RATIO)
+    expect(useLayoutStore.getState().dockWidth).toBe(DOCK_DEFAULT_WIDTH)
   })
 
   it('maximizes into an overlay over the chat and restores', async () => {
@@ -162,7 +166,7 @@ describe('Review dock layout', () => {
       )
     })
     const dock = screen.getByRole('complementary', { name: 'Review panel' })
-    expect(dock.style.width).toBe('450px')
+    expect(dock.style.width).toBe('478px')
     expect(dock.style.transition).toContain('width')
   })
 
@@ -183,12 +187,12 @@ describe('Review dock layout', () => {
 
     expect(dock.style.width).toBe('0px')
     expect(dock.style.transition).toContain('width')
-    // Clipped, not reflowed: the body rides the moving edge at 450px.
-    expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('450px')
+    // Clipped, not reflowed: the body rides the moving edge at its open width.
+    expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('478px')
   })
 
   // Closing frees room the sidebar takes at once (its clamp leaves an open
-  // dock 340px), so a 740px center can drop to 736 mid-slide. Switching to
+  // canvas 360px), so a 900px center can drop to 880 mid-slide. Switching to
   // the overlay then pulled the dock out of the row: the chat snapped to
   // full width and the dock slid over it.
   it('closes beside the chat when closing drops the center under the side-by-side minimum', async () => {
@@ -200,19 +204,19 @@ describe('Review dock layout', () => {
       </QueryClientProvider>
     )
     let view: ReturnType<typeof render> | undefined
-    await act(async () => { view = render(panel(true, 740)) })
+    await act(async () => { view = render(panel(true, 900)) })
     const dock = screen.getByRole('complementary', { name: 'Review panel' })
     expect(dock.className).toContain('md:relative')
 
-    await act(async () => { view!.rerender(panel(false, 736)) })
+    await act(async () => { view!.rerender(panel(false, 880)) })
 
     expect(dock.className).toContain('md:relative')
     expect(dock.style.width).toBe('0px')
     expect(dock.style.transition).toContain('width')
-    expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('340px')
+    expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('368px')
 
     // Opened again at that width, it covers the chat as before.
-    await act(async () => { view!.rerender(panel(true, 736)) })
+    await act(async () => { view!.rerender(panel(true, 880)) })
     expect(dock.className).toContain('md:absolute')
   })
 
@@ -224,26 +228,18 @@ describe('Review dock layout', () => {
     expect(dock.querySelector('[data-review-dock]')!.hasAttribute('data-dock-maximized')).toBe(false)
   })
 
-  // A desktop window keeps the chat beside the panel down to 740px of center;
-  // a touch tablet covers the transcript below 860px (layout.html, 820px).
-  it('sits beside the chat in an 856px desktop window but covers it on an 820px touch tablet', async () => {
-    const realMatchMedia = window.matchMedia
-    try {
-      const { dock } = await renderPanel({ centerWidth: 856 })
-      expect(dock.className).toContain('md:relative')
-      cleanup()
-
-      window.matchMedia = ((query: string) => ({
-        matches: query === '(pointer: coarse)',
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      })) as unknown as typeof window.matchMedia
-      const tablet = await renderPanel({ centerWidth: 820 })
-      expect(tablet.dock.className).toContain('md:absolute')
-    } finally {
-      window.matchMedia = realMatchMedia
-    }
+  // The chat keeps 520px and the canvas 360px with the gap between them
+  // (888px of center); below 1024px of window one panel shows at a time.
+  it('sits beside the chat from 888px of center, and covers it below that or in a window under 1024px', async () => {
+    const wide = await renderPanel({ centerWidth: 888 })
+    expect(wide.dock.className).toContain('md:relative')
+    cleanup()
+    const narrow = await renderPanel({ centerWidth: 887 })
+    expect(narrow.dock.className).toContain('md:absolute')
+    cleanup()
+    window.innerWidth = 1000
+    const onePanel = await renderPanel({ centerWidth: 984 })
+    expect(onePanel.dock.className).toContain('md:absolute')
   })
 
   it('measures the center element it is given so the shell need not re-render on resize', async () => {
@@ -270,6 +266,8 @@ describe('Review dock layout', () => {
   // Sized from the mid-tween center, the dock chased the sidebar a frame
   // behind and the chat between them overshot, then snapped back.
   it('sizes for where a tweening sidebar beside the center ends', async () => {
+    // Wider than the center allows, so the room it leaves decides the width.
+    useLayoutStore.setState({ dockWidth: 900 })
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const centerRef: { current: HTMLDivElement | null } = { current: null }
@@ -294,14 +292,17 @@ describe('Review dock layout', () => {
       )
     })
 
-    // 45% of the 1100px center the sidebar leaves, not of the 1000px now.
-    expect(screen.getByRole('separator', { name: 'Resize Review panel' }).getAttribute('aria-valuenow')).toBe('495')
+    // As wide as the 1100px center the sidebar leaves allows (it keeps the
+    // chat 520px), not the 1000px now.
+    expect(screen.getByRole('separator', { name: 'Resize Review panel' }).getAttribute('aria-valuenow')).toBe('580')
   })
 
   // Re-sized only once the center had grown (a ResizeObserver callback and
   // a frame later), the panel jumped a few frames into the sidebar's slide,
   // and the chat between them overshot, then snapped back.
   it('slides with a sidebar showing or hiding beside the center, from the same commit', async () => {
+    // Wider than the center allows, so the room it leaves decides the width.
+    useLayoutStore.setState({ dockWidth: 900 })
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const { ResizableAside } = await import('@/components/ResizableAside')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -333,13 +334,13 @@ describe('Review dock layout', () => {
     let view: ReturnType<typeof render> | undefined
     await act(async () => { view = render(row(100, false)) })
     const dock = screen.getByRole('complementary', { name: 'Review panel' })
-    expect(dock.style.width).toBe('450px')
+    expect(dock.style.width).toBe('480px')
     expect(dock.style.transition).toBe('')
 
     act(() => view!.rerender(row(0, true)))
 
-    // 45% of the 1100px center the sidebar leaves, on the sidebar's curve.
-    expect(dock.style.width).toBe('495px')
+    // As wide as the 1100px center the sidebar leaves allows, on the sidebar's curve.
+    expect(dock.style.width).toBe('580px')
     expect(dock.style.transition).toContain('width')
     // The body fills the panel, so it moves with the edge rather than clipping.
     expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('100%')

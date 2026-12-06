@@ -45,11 +45,7 @@ describe('keyboard focus ring', () => {
     expect(base).toMatch(/:where\(button, select, a\[href\], \[tabindex\]\)\s*\{\s*scroll-margin-block: 6px;\s*\}/)
   })
 
-  it('insets the status bar items, which sit on the window edge in a clipping row', () => {
-    const footer = read('components/AppFooter.tsx')
-    for (const name of ['ITEM', 'ICON_ITEM']) {
-      expect(footer).toMatch(new RegExp(`const ${name} =\\s*'[^']*focus-visible:ring-inset`))
-    }
+  it('insets the health dot, which sits on an edge in a clipping row', () => {
     expect(read('components/HealthDot.tsx')).toMatch(/'relative flex h-6 items-center[^']*focus-visible:ring-inset/)
   })
 

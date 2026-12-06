@@ -1,4 +1,6 @@
+import type { HTMLAttributes } from 'react'
 import { useHealthQuery } from '@/queries'
+import { StageLayout } from '@/components/stage/StageLayout'
 import { PhoneStack } from '@/components/phone/PhoneStack'
 import { ServersScreen } from '@/components/phone/LazyServersScreen'
 
@@ -19,23 +21,33 @@ interface ChatFrameProps {
   backEnabled: boolean
   header: React.ReactNode
   sidebar: React.ReactNode
-  footer: React.ReactNode
+  /**
+   * The desktop stage (``StageLayout``): the header is inside the chat
+   * panel (the caller puts it there), so the frame draws none.
+   */
+  stage?: boolean
+  /** ``useTauriDrag``'s handlers, for the bare stage. */
+  dragHandlers?: HTMLAttributes<HTMLElement>
   /** The chat column and the Review panel. */
   children: React.ReactNode
 }
 
 /**
- * The workbench around the chat. Desktop: the header, the sidebar beside
- * the chat, the status bar. A phone: a navigation stack, the sidebar as the
+ * The workbench around the chat. Desktop: the stage, with the sidebar, the
+ * chat and the canvas as floating panels. A narrow mouse window: the header
+ * over the sidebar drawer and the chat. A phone: a navigation stack, the sidebar as the
  * Sessions screen with the chat, header and all, pushed over it; and that
  * stack is itself the page of a second one, over the Servers screen. Only
  * one of the two takes the edge swipe and Back at a time: the inner one
  * while a chat is pushed, the outer one while Sessions is on top.
  */
-export function ChatFrame({ phoneStack, backEnabled, header, sidebar, footer, children }: ChatFrameProps) {
+export function ChatFrame({ phoneStack, backEnabled, header, sidebar, stage = false, dragHandlers, children }: ChatFrameProps) {
   // Swiping left on Servers opens Sessions only while a server answers.
   const connected = useHealthQuery().isSuccess
   const body = <div className="relative flex min-h-0 flex-1 overflow-hidden">{children}</div>
+  if (!phoneStack && stage) {
+    return <StageLayout sidebar={sidebar} dragHandlers={dragHandlers}>{children}</StageLayout>
+  }
   if (!phoneStack) {
     return (
       <>
@@ -44,7 +56,6 @@ export function ChatFrame({ phoneStack, backEnabled, header, sidebar, footer, ch
           {sidebar}
           {children}
         </div>
-        {footer}
       </>
     )
   }

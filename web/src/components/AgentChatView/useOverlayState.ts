@@ -55,10 +55,10 @@
  *
  * ── Desktop layout ──────────────────────────────────────────────────────
  *
- * The sidebar pushes the chat while it fits beside the chat (and the open
- * Review panel); otherwise, and below ``SIDEBAR_DRAWER_MAX_VIEWPORT`` on a
- * touch tablet, it is a drawer over the content, open only until a click
- * outside, Escape or a pick (``sidebarIsDrawer``). Whether
+ * The sidebar is a panel beside the chat on the stage; below 1024px, and
+ * below 1280px while the canvas is open, it is a drawer over the chat, open
+ * only until a click outside, Escape or a pick (``sidebarIsDrawer``,
+ * design/redesign.md → Narrow windows). Whether
  * the Review panel is open is remembered per window. Splitting the Review panel
  * and opening a terminal reach the dock as keyed requests, like views.
  */
@@ -78,7 +78,6 @@ import { useToastStore } from '@/stores/useToastStore'
 import { parseMentionRef, resolveWorkspaceRef, workspaceRelativePath, type FileRef } from '@/utils/file-refs'
 import { resolveSidebarCollapsed, sidebarIsDrawer, SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT } from '@/lib/workbench-layout'
 import { useViewportAtLeast, useViewportMatches } from '@/hooks/use-viewport-width'
-import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useEdgeSwipe, type EdgeSwipeHandlers } from '@/hooks/use-edge-swipe'
 import { APP_EVENTS } from '@/lib/app-events'
 import { registerTerminalRunner } from '@/lib/terminal-run'
@@ -280,11 +279,10 @@ export function useOverlayState({
   // Too narrow to push (or a touch tablet in portrait): the sidebar covers
   // the content as a drawer, open only until it is dismissed; the collapsed
   // choice above is left alone and comes back once there is room again.
-  const touch = useTouchFirst()
   const dockBesideChat = dockViewsEnabled && workspacePanel !== null
   const isDrawerWidth = useCallback(
-    (width: number) => sidebarIsDrawer(width, { dockOpen: dockBesideChat, touch }),
-    [dockBesideChat, touch],
+    (width: number) => sidebarIsDrawer(width, { dockOpen: dockBesideChat }),
+    [dockBesideChat],
   )
   // Called on every render: ``isMobile`` flips live when the window crosses
   // the phone breakpoint, and a skipped hook would change the hook order.

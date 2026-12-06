@@ -168,11 +168,11 @@ describe('AgentChatHeader application menu', () => {
 })
 
 describe('AgentChatHeader as the Windows title bar', () => {
-  // The room sits inside the Review panel's cap, so the cap's left edge
-  // still lines up with the panel's.
+  // While the canvas is closed the chat panel's header ends at the window's
+  // top right, under the caption buttons.
   it('leaves the three caption buttons room at its right end in the Windows app', () => {
     const { container } = renderHeader()
-    expect(container.querySelector('[data-header-cap="dock"]')).toHaveClass('pr-34.5')
+    expect(container.querySelector('[data-header-actions]')).toHaveClass('pr-34.5')
     expect(container.querySelector('header')).not.toHaveClass('pr-34.5')
   })
 
@@ -185,6 +185,6 @@ describe('AgentChatHeader as the Windows title bar', () => {
     platform = value
     const { container } = renderHeader()
     expect(container.querySelector('header')).not.toHaveClass('pr-34.5')
-    expect(container.querySelector('[data-header-cap="dock"]')).not.toHaveClass('pr-34.5')
+    expect(container.querySelector('[data-header-actions]')).not.toHaveClass('pr-34.5')
   })
 })

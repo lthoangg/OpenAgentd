@@ -1,6 +1,4 @@
 import type { ComponentProps } from 'react'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it, mock } from 'bun:test'
 import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
@@ -72,54 +70,40 @@ describe('AgentChatHeader', () => {
     expect(main.children[0]).toHaveTextContent('Fix updater restart')
   })
 
-  describe('full-height columns on desktop', () => {
-    // The header splits where the columns below it do, so the sidebar and
-    // the Review panel read as columns from the top of the window down, as
-    // in a native app, instead of starting under a full-width bar.
-    const cap = (name: 'sidebar' | 'dock') => document.querySelector(`[data-header-cap="${name}"]`) as HTMLElement
-    const css = readFileSync(fileURLToPath(new URL('../../../index.css', import.meta.url)), 'utf8')
-    const rule = (selector: string) => css.match(new RegExp(`\\${selector} \\{([^}]*)\\}`))?.[1] ?? ''
-
-    it('puts the sidebar toggle in a cap that does not follow the sidebar width, with no line beside it', () => {
-      renderHeader({ isMobile: false })
-      const lead = cap('sidebar')
-      expect(lead.contains(screen.getByRole('button', { name: 'Toggle sidebar' }))).toBe(true)
-      // The title sits right after the toggle whatever the sidebar does.
-      expect(css).not.toContain('--oa-sidebar-w')
-      expect(rule('.oa-header-cap-sidebar')).toBe('')
-      expect(lead.className).not.toContain('min-w')
-      // The column edges start under the header: no "|" between the caps.
-      expect(lead.className.split(' ').some((c) => c.startsWith('border'))).toBe(false)
+  describe('inside the chat panel on the desktop stage', () => {
+    it('leaves the sidebar button to the sidebar while it shows', () => {
+      renderHeader({ isMobile: false, sidebarShown: true })
+      expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull()
+      expect(document.querySelector('[data-header-lead]')).toBeNull()
     })
 
-    it('puts the Tasks and Review panel buttons in a cap as wide as the Review panel', () => {
+    it('leads with the sidebar button while the sidebar is hidden', () => {
+      renderHeader({ isMobile: false, sidebarShown: false })
+      const lead = document.querySelector('[data-header-lead]') as HTMLElement
+      expect(lead.contains(screen.getByRole('button', { name: 'Toggle sidebar' }))).toBe(true)
+    })
+
+    it('puts the Tasks and canvas buttons at its end, no wider than they are', () => {
       renderHeader({ isMobile: false })
-      const trail = cap('dock')
+      const trail = document.querySelector('[data-header-actions]') as HTMLElement
       expect(trail.contains(screen.getByRole('button', { name: 'Tasks' }))).toBe(true)
       expect(trail.contains(screen.getByRole('button', { name: 'Review panel' }))).toBe(true)
-      expect(trail).toHaveClass('oa-header-cap-dock')
-      const geometry = rule('.oa-header-cap-dock')
-      expect(geometry).toContain('min-width: var(--oa-dock-w, 0px);')
-      expect(geometry).not.toContain('border-left')
+      expect(document.querySelector('[data-header-cap]')).toBeNull()
     })
 
-    it("draws the header's bottom line across the whole window, over the sidebar too", () => {
-      // With no "|" between the caps, a line that stopped at the sidebar's
-      // edge left an open corner there; one full-width line makes one bar.
+    it('draws no bottom line or fill of its own: it is the top of the panel', () => {
       const { container } = renderHeader({ isMobile: false })
       const header = container.querySelector('header') as HTMLElement
-      expect(header.className.split(' ')).toContain('border-b')
-      expect((document.querySelector('[data-header-main]') as HTMLElement).className.split(' ')).not.toContain('border-b')
-      expect(cap('sidebar').className.split(' ').some((c) => c.startsWith('border'))).toBe(false)
+      expect(header.className.split(' ')).not.toContain('border-b')
+      expect(header.className).not.toContain('bg-(')
     })
 
-    it('keeps the traffic lights in the sidebar cap, with room before the sidebar toggle', () => {
-      const { container } = renderHeader({ isMobile: false, isMacOverlay: true })
+    it('keeps the traffic lights clear of the sidebar button while the sidebar is hidden', () => {
       // The buttons end near 66px; the toggle's glyph starts about 20px on,
-      // as in native Mac apps, not against the zoom button. One token
-      // (--spacing-mac-traffic-inset) plus the 8px gap sets it.
-      expect(cap('sidebar')).toHaveClass('pl-[calc(var(--spacing-mac-traffic-inset)+0.5rem)]')
-      expect(container.querySelector('header')).not.toHaveClass('pl-(--spacing-mac-traffic-inset)')
+      // as in native Mac apps. One token (--spacing-mac-traffic-inset) plus
+      // the 8px gap sets it.
+      renderHeader({ isMobile: false, isMacOverlay: true, sidebarShown: false })
+      expect(document.querySelector('[data-header-lead]')).toHaveClass('pl-[calc(var(--spacing-mac-traffic-inset)+0.5rem)]')
     })
 
     it('uses the same traffic-light token on the phone bar, with the cluster padding as the gap', () => {
@@ -141,14 +125,6 @@ describe('AgentChatHeader', () => {
   it('lets the title take the middle on phones', () => {
     const { container } = renderHeader({ isMobile: true })
     expect(container.querySelector('header')).toHaveClass('grid-cols-[auto_minmax(0,1fr)_auto]')
-  })
-
-  it('keeps the desktop header on the page tone in light mode', () => {
-    const { container } = renderHeader({ isMobile: false })
-    const header = container.querySelector('header') as HTMLElement
-    expect(header.className).toContain('bg-(--bg-page)')
-    expect(header.className).toContain('md:dark:bg-(--bg-sidebar)')
-    expect(header.className.split(' ')).not.toContain('md:bg-(--bg-sidebar)')
   })
 
   it('keeps desktop coding sessions showing workspace and session title', () => {

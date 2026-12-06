@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { LAYOUT_STORAGE_KEY, useLayoutStore, windowLayoutStorage } from '@/stores/useLayoutStore'
-import { DOCK_DEFAULT_RATIO } from '@/lib/workbench-layout'
+import { DOCK_DEFAULT_WIDTH } from '@/lib/workbench-layout'
 
 beforeEach(() => {
-  useLayoutStore.setState({ sidebarCollapsed: null, sidebarWidth: 264, dockRatio: DOCK_DEFAULT_RATIO, dockOpen: false, dockMaximized: false })
+  useLayoutStore.setState({ sidebarCollapsed: null, sidebarWidth: 264, dockWidth: DOCK_DEFAULT_WIDTH, dockOpen: false, dockMaximized: false })
   localStorage.clear()
   sessionStorage.clear()
 })
@@ -25,22 +25,23 @@ describe('useLayoutStore', () => {
   it('persists sidebar and dock geometry but never the maximized flag', () => {
     const store = useLayoutStore.getState()
     store.setSidebarWidth(300.4)
-    store.setDockRatio(0.6)
+    store.setDockWidth(512.4)
     store.setDockMaximized(true)
     const saved = persisted()
     expect(saved.sidebarWidth).toBe(300)
-    expect(saved.dockRatio).toBe(0.6)
+    expect(saved.dockWidth).toBe(512)
     expect('dockMaximized' in saved).toBe(false)
     expect(useLayoutStore.getState().dockMaximized).toBe(true)
   })
 
-  it('ignores out-of-range dock ratios and resets to the default', () => {
+  it('ignores invalid canvas widths and resets to the default', () => {
     const store = useLayoutStore.getState()
-    store.setDockRatio(1.5)
-    expect(useLayoutStore.getState().dockRatio).toBe(DOCK_DEFAULT_RATIO)
-    store.setDockRatio(0.3)
-    store.resetDockRatio()
-    expect(useLayoutStore.getState().dockRatio).toBe(DOCK_DEFAULT_RATIO)
+    store.setDockWidth(Number.NaN)
+    store.setDockWidth(-4)
+    expect(useLayoutStore.getState().dockWidth).toBe(DOCK_DEFAULT_WIDTH)
+    store.setDockWidth(400)
+    store.resetDockWidth()
+    expect(useLayoutStore.getState().dockWidth).toBe(DOCK_DEFAULT_WIDTH)
   })
 
   it('toggles maximize', () => {
@@ -70,13 +71,13 @@ describe('useLayoutStore', () => {
   it('resets the layout to its defaults', () => {
     const store = useLayoutStore.getState()
     store.setSidebarWidth(400)
-    store.setDockRatio(0.7)
+    store.setDockWidth(600)
     store.setDockMaximized(true)
     store.setSidebarCollapsed(true, false)
     store.resetLayout()
     const state = useLayoutStore.getState()
-    expect(state.sidebarWidth).toBe(264)
-    expect(state.dockRatio).toBe(DOCK_DEFAULT_RATIO)
+    expect(state.sidebarWidth).toBe(268)
+    expect(state.dockWidth).toBe(DOCK_DEFAULT_WIDTH)
     expect(state.dockMaximized).toBe(false)
     expect(state.sidebarCollapsed).toBeNull()
   })

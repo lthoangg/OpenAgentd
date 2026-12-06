@@ -586,21 +586,6 @@ html[data-window-caption] .below-window-caption {
    arbitrary classes so every platform gets the same safe-area contract. */
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * Header caps (AgentChatHeader, desktop): only the dock cap lines up with its
- * panel, so the Review panel reads as a column from the top of the window. Its
- * width arrives as --oa-dock-w, set on the cap itself (ResizableAside
- * publishWidthAs → usePanelWidthSink; unset while the panel is hidden, a
- * drawer or an overlay), so the cap follows a drag and a slide without
- * restyling the rest of the page. The sidebar cap holds no width: the title
- * sits right after the sidebar toggle whatever the sidebar does. The caps draw
- * no edge of their own: the column lines start under the header, whose bottom
- * line runs the full width, over the sidebar too, so it reads as one bar.
- * ───────────────────────────────────────────────────────────────────────────── */
-.oa-header-cap-dock {
-  min-width: var(--oa-dock-w, 0px);
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
  * AppOverlay — the one frame for every app overlay, Settings and Usage too.
  *
  * Two layout variants are set via data attributes written by <AppOverlay>:

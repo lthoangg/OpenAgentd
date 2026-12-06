@@ -9,7 +9,6 @@ import { ListTodo, Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 
 import { AgentTopbar } from '@/components/AgentTopbar'
-import { usePanelWidthSink } from '@/components/ResizableAside'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -29,6 +28,12 @@ interface AgentChatHeaderProps {
   dragHandlers: HTMLAttributes<HTMLElement>
   isMacOverlay: boolean
   isMobile: boolean
+  /**
+   * Desktop stage: the sidebar panel is on screen, holding the sidebar
+   * button and the traffic lights, so this header (inside the chat panel)
+   * leaves both to it.
+   */
+  sidebarShown?: boolean
   workspace: string | null
   /** Chat entry from the workspace tree — labels the chat root as "Chat". */
   chatWorkspace?: CodingWorkspaceTreeChat | null
@@ -137,6 +142,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   dragHandlers,
   isMacOverlay,
   isMobile,
+  sidebarShown = false,
   workspace,
   chatWorkspace = null,
   workspaceTitle = null,
@@ -159,8 +165,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   // Windows: this header is the title bar, and the page's caption buttons
   // (WindowCaptionButtons, fixed at the top right) take its last 3 × 46px.
   const captionInset = hasWindowCaption(platform)
-  // The dock cap takes the live width of the Review panel (index.css → Header caps).
-  const dockCapRef = usePanelWidthSink('--oa-dock-w')
   const activeTodoCount = todos.filter((todo) => todo.status === 'pending' || todo.status === 'in_progress').length
   const todoSummary = summarizeTodos(todos)
   // The chat workspace reads as "Chat" rather than the home directory's
@@ -209,28 +213,27 @@ export const AgentChatHeader = memo(function AgentChatHeader({
 
   if (!isMobile) {
     return (
-      // Desktop: the title sits right after the sidebar toggle whatever the
-      // sidebar does; the Review panel's cap is as wide as its panel
-      // (geometry in index.css → Header caps).
+      // Desktop: the top of the chat panel on the stage (StageLayout). The
+      // sidebar button leads it only while the sidebar is hidden, after the
+      // traffic lights (which sit over the sidebar while it shows).
       <header
         {...dragHandlers}
-        // Zoning (dark only): the header joins the sidebar and status bar on
-        // the recessed rail tone; light mode keeps one page tone. Its bottom
-        // line runs the full width, over the sidebar too: one bar.
         className={cn(
-          'mobile-safe-header flex h-(--spacing-app-header) shrink-0 items-stretch overflow-hidden border-b border-(--color-border) bg-(--bg-page) md:dark:bg-(--bg-sidebar)',
+          'flex h-(--spacing-app-header) shrink-0 items-stretch overflow-hidden',
           (isMacOverlay || captionInset) && 'select-none',
         )}
       >
-        <div
-          data-header-cap="sidebar"
-          // The traffic lights sit over the sidebar, as in a native app; the
-          // toggle keeps a native gap from them (they end near 66px). The cap
-          // is only as wide as its buttons: it does not follow the sidebar.
-          className={cn('flex shrink-0 items-center gap-1 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
-        >
-          {leadButtons}
-        </div>
+        {sidebarShown ? (
+          hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} /></div>
+        ) : (
+          <div
+            data-header-lead=""
+            // The traffic lights keep a native gap from the toggle (they end near 66px).
+            className={cn('flex shrink-0 items-center gap-1 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
+          >
+            {leadButtons}
+          </div>
+        )}
         {/* The title over the chat, then the Review panel's cap. The command
             palette has no button: ⌘K and the View menu open it. */}
         <div data-header-main="" className="flex min-w-0 flex-1 items-stretch">
@@ -266,11 +269,11 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             ) : null}
           </div>
           <div
-            ref={dockCapRef}
-            data-header-cap="dock"
-            // Windows: this header is the title bar, and the page's caption
-            // buttons (fixed at the top right) take its last 3 × 46px.
-            className={cn('oa-header-cap-dock flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset ? 'pr-34.5' : 'pr-1')}
+            data-header-actions=""
+            // Windows: the page's caption buttons (fixed at the top right)
+            // take the last 3 × 46px of the window; while the canvas is
+            // closed that is this header's end.
+            className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
             {pluginStatus}
             <AgentTopbar

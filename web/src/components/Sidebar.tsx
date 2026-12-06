@@ -30,7 +30,7 @@
  * at once. Switching the active workspace auto-expands it.
  */
 import { failureSentence, failureToast } from '@/lib/failure-toast'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type HTMLAttributes } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -92,6 +92,9 @@ import { CheckoutMenu, useCheckoutFilter } from './Sidebar/CheckoutMenu'
 import { useWorkspaceTree } from './Sidebar/useWorkspaceTree'
 import { WorkspaceTree } from './Sidebar/WorkspaceTree'
 import { MobileDrawerFooter } from './Sidebar/MobileDrawerFooter'
+import { SidebarStageHeader } from './Sidebar/SidebarStageHeader'
+import { stagePanelClass, stageSidebarGapClass } from './stage/StageLayout'
+import { STAGE_GAP } from '@/lib/workbench-layout'
 import { walkSidebarRows } from './Sidebar/rowKeys'
 import { useSidebarFrame } from './Sidebar/useSidebarFrame'
 import { useSessionSearchOpen } from './Sidebar/useSessionSearchOpen'
@@ -150,6 +153,8 @@ interface SidebarProps {
    * chip, which opens the Server dialog.
    */
   onOpenServers?: () => void
+  /** The shell's ``useTauriDrag`` handlers: the desktop header drags the window. */
+  dragHandlers?: HTMLAttributes<HTMLElement>
 }
 
 export function Sidebar({
@@ -169,6 +174,7 @@ export function Sidebar({
   page: isPage = false,
   onOpenScheduler,
   onOpenServers,
+  dragHandlers,
 }: SidebarProps) {
   // The page is a phone layout whatever the window says: sheets for row
   // actions, no desktop resize. Only the drawer's own motion (scrim, slide,
@@ -553,23 +559,30 @@ export function Sidebar({
           ? 'relative flex h-full w-full min-w-0 flex-col bg-(--bg-page)'
           : isMobile
           ? 'mobile-safe-top pl-safe fixed bottom-0 left-0 z-40 flex w-[min(272px,calc(100vw-2rem))] shrink-0 flex-col overflow-hidden border-r border-(--color-border) bg-(--bg-page) shadow-(--shadow-depth) dark:bg-(--bg-sidebar)'
+          // The desktop stage: a transparent column holding the gap at its
+          // right, the panel inside it (StageLayout). A drawer floats over
+          // the chat in the sidebar's place; closed it is 0 wide, hidden.
           : drawer
-            // Closed, the drawer is 0 wide: hide it so its edge and shadow do not show.
-            ? cn('absolute inset-y-0 left-0 z-30 flex shrink-0 flex-col overflow-hidden border-r border-(--color-border) bg-(--bg-page) shadow-(--shadow-depth) dark:bg-(--bg-sidebar)', desktopCollapsed && !sliding && 'invisible')
-            // Collapsed to 0 wide, the border alone would still draw a 1px
-            // edge down the window side (once the slide is over).
-            : cn('relative flex shrink-0 flex-col overflow-hidden border-r border-(--color-border) bg-(--bg-page) dark:bg-(--bg-sidebar)', desktopCollapsed && !sliding && 'border-r-0')
+            ? cn('absolute inset-y-(--spacing-stage-gap) left-(--spacing-stage-gap) z-30 flex shrink-0 flex-col overflow-hidden', stageSidebarGapClass, desktopCollapsed && !sliding && 'invisible')
+            // Collapsed to 0 wide, the gap would still hold 8px of stage.
+            : cn('relative flex shrink-0 flex-col overflow-hidden', !(desktopCollapsed && !sliding) && stageSidebarGapClass)
       }
       data-sidebar-drawer={drawer && !isMobile ? '' : undefined}
     >
       {!isMobile && !desktopCollapsed && <PanelResizeHandle edge="right" />}
 
+      {/* The floating panel on the desktop stage; elsewhere a plain column. */}
+      <div
+        data-sidebar-panel=""
+        className={cn('flex min-h-0 flex-1 flex-col', !isMobile && stagePanelClass, !isMobile && drawer && 'shadow-(--shadow-depth)', pinRows && 'shrink-0 self-end')}
+        style={pinRows ? { width: sidebarResize.width - STAGE_GAP } : undefined}
+      >
       {isPage && <SessionsPageBar barRef={barRef} onOpenServers={onOpenServers} />}
+      {!isMobile && <SidebarStageHeader onHide={onCollapse} dragHandlers={dragHandlers} />}
 
       <div
         data-focus-region="sidebar"
-        className={cn('flex min-h-0 flex-1 flex-col', pinRows && 'shrink-0 self-end')}
-        style={pinRows ? { width: sidebarResize.width } : undefined}
+        className="flex min-h-0 flex-1 flex-col"
         onKeyDown={walkSidebarRows}
       >
       {/* Always visible, above the scroller: the one-step way to start. The
@@ -728,6 +741,7 @@ export function Sidebar({
       ) : (
         <MobileDrawerFooter onMobileClose={onMobileClose} onOpenPalette={onOpenPalette} />
       )}
+      </div>
 
       <OpenWorkspaceDialog state={openWorkspace} error={error} isTauriMobile={isTauriMobile} />
 

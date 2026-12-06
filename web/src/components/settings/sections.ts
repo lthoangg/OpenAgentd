@@ -85,10 +85,10 @@ export interface SettingsSectionDef {
 const SECTION_DEFS = {
   // Basics
   general: { label: 'General', description: 'Theme, text size and how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'basics' },
-  models: { label: 'Models', description: 'The accounts and API keys your models come from', keywords: ['providers', 'provider'], icon: KeyRound, group: 'basics' },
+  models: { label: 'Models', description: 'The default model, and the accounts and API keys models come from', keywords: ['providers', 'provider', 'default model', 'thinking level'], icon: KeyRound, group: 'basics' },
   desktop: { label: 'Desktop', description: 'Opening at login, the notch and the desktop pet', keywords: ['startup', 'autostart'], icon: Monitor, group: 'basics', desktopOnly: true },
   // Agent
-  agents: { label: 'Agents', description: 'Prompt, model and tools', icon: Wrench, group: 'agent' },
+  tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
   skills: { label: 'Skills', description: 'Reusable instruction packs', icon: Sparkles, group: 'agent' },
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'agent' },
   plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', icon: Puzzle, group: 'agent', capability: 'api.plugins' },

@@ -323,7 +323,7 @@ fn auth_list_shows_logins_and_logout_removes_them() {
 fn doctor_reads_provider_keys_from_the_config_env() {
     let sb = Sandbox::new();
     sb.write("config/.env", "OPENAI_API_KEY=test-key\n");
-    sb.write("config/agents/code.md", "---\nname: code\nmodel: openai:gpt-5.5\n---\n\nYou write code.\n");
+    sb.write("config/settings.yaml", "agent:\n  model: openai:gpt-5.5\n");
     let o = sb.run(&["doctor"]);
     let out = stdout(&o);
     assert_eq!(code(&o), 0, "{out}");
@@ -334,7 +334,7 @@ fn doctor_reads_provider_keys_from_the_config_env() {
 #[test]
 fn doctor_fails_an_oauth_lead_provider_without_a_login() {
     let sb = Sandbox::new();
-    sb.write("config/agents/code.md", "---\nname: code\nmodel: codex:gpt-5.5\n---\n");
+    sb.write("config/settings.yaml", "agent:\n  model: codex:gpt-5.5\n");
     let o = sb.run(&["doctor"]);
     assert_eq!(code(&o), 1);
     assert!(stdout(&o).contains("run `agentd auth codex`"), "{}", stdout(&o));

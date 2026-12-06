@@ -52,7 +52,7 @@ import { revealSetting, type SettingsHit } from '@/components/settings/settings-
 import { AboutSettingsPage } from '@/components/settings/pages/settings.about'
 import { GeneralSettingsPage } from '@/components/settings/pages/settings.general'
 import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
-import { AgentEditorPage } from '@/components/settings/pages/settings.agents'
+import { ToolsSettingsPage } from '@/components/settings/pages/settings.tools'
 import { SkillsListPage } from '@/components/settings/pages/settings.skills'
 import { NewSkillPage } from '@/components/settings/pages/settings.skills.new'
 import { SkillEditorPage } from '@/components/settings/pages/settings.skills.$name'
@@ -263,8 +263,8 @@ function SectionContent({
       return <DesktopSettingsPage />
     case 'switch_computer':
       return <SwitchComputerSettingsPage />
-    case 'agents':
-      return <AgentEditorPage />
+    case 'tools':
+      return <ToolsSettingsPage />
     case 'skills':
       return (
         <SkillsListPage

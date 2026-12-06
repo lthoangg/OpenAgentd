@@ -39,8 +39,8 @@ impl McpSource for FakeSource {
 #[test]
 fn lead_gets_one_mcp_tool_with_or_without_servers() {
     let d = tempfile::tempdir().unwrap();
-    let p = d.path().join("code.md");
-    std::fs::write(&p, "---\nname: code\nmodel: openai:gpt-5\ntools:\n- read\n- mcp\n- docs_search\n---\n\nHi\n").unwrap();
+    let p = d.path().join("settings.yaml");
+    std::fs::write(&p, "agent:\n  model: openai:gpt-5\n").unwrap();
     let factory: ProviderFactory = Arc::new(|_, _| Ok(Arc::new(appv3_providers::mock::MockProvider::new(vec![])) as Arc<dyn LlmProvider>));
 
     loader::set_mcp_source(Arc::new(FakeSource(vec![])));
@@ -55,8 +55,5 @@ fn lead_gets_one_mcp_tool_with_or_without_servers() {
     assert!(!names.iter().any(|n| n.starts_with("docs_")), "{names:?}");
     assert_eq!(agent.mcp_servers, vec!["docs", "github"]);
     assert!(!loader::default_tool_registry().contains_key("mcp"));
-
-    // `mcp` listed in `tools:` is kept; an old `<server>_<tool>` name is pruned.
-    let text = std::fs::read_to_string(&p).unwrap();
-    assert!(text.contains("- mcp") && !text.contains("docs_search"), "{text}");
+    assert_eq!(names.last().map(String::as_str), Some("mcp"), "the mcp tool comes after the built-in ones: {names:?}");
 }

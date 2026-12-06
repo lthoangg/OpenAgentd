@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'bun:test'
 import {
   splitFrontmatter,
-  buildFrontmatter,
-  combine,
   contentEquals,
 } from '@/components/settings/frontmatter'
 
@@ -26,88 +24,6 @@ describe('splitFrontmatter', () => {
     const { fm, body } = splitFrontmatter(raw)
     expect(fm).toContain('name: x')
     expect(body).toContain('body')
-  })
-})
-
-describe('buildFrontmatter', () => {
-  it('emits required fields', () => {
-    const out = buildFrontmatter({ name: 'code' })
-    expect(out).toBe('name: code')
-  })
-
-  it('never emits role, even for an object read from an old file', () => {
-    const legacy = { name: 'reviewer', role: 'member' } as Parameters<typeof buildFrontmatter>[0]
-    expect(buildFrontmatter(legacy)).toBe('name: reviewer')
-  })
-
-  it('omits unset optional fields', () => {
-    const out = buildFrontmatter({
-      name: 'alpha',
-      description: null,
-      model: null,
-    })
-    expect(out).not.toContain('description')
-    expect(out).not.toContain('model')
-  })
-
-  it('emits tools as a bullet list', () => {
-    const out = buildFrontmatter({
-      name: 'a',
-      tools: ['date', 'read'],
-    })
-    expect(out).toContain('tools:\n  - date\n  - read')
-  })
-
-  it('sorts tools alphabetically — order is not semantic', () => {
-    const out = buildFrontmatter({
-      name: 'a',
-      tools: ['shell', 'date', 'read'],
-    })
-    // Sorted alphabetically regardless of input order.
-    expect(out).toContain('tools:\n  - date\n  - read\n  - shell')
-  })
-
-  it('produces identical output for reordered input', () => {
-    const a = buildFrontmatter({
-      name: 'x',
-      tools: ['shell', 'date', 'read'],
-    })
-    const b = buildFrontmatter({
-      name: 'x',
-      tools: ['read', 'shell', 'date'],
-    })
-    expect(a).toBe(b)
-  })
-
-  it('quotes descriptions with colons', () => {
-    const out = buildFrontmatter({
-      name: 'a',
-      description: 'Handles auth: logins and signups',
-    })
-    expect(out).toContain('description: "Handles auth: logins and signups"')
-  })
-
-  it('quotes reserved YAML scalars', () => {
-    const out = buildFrontmatter({
-      name: 'a',
-      description: 'true',
-    })
-    expect(out).toContain('description: "true"')
-  })
-})
-
-describe('combine', () => {
-  it('produces a full .md file', () => {
-    const file = combine({ name: 'code' }, 'You are code.')
-    expect(file.startsWith('---\n')).toBe(true)
-    expect(file).toContain('name: code')
-    expect(file).not.toContain('role:')
-    expect(file.endsWith('You are code.\n')).toBe(true)
-  })
-
-  it('trims extra whitespace in body', () => {
-    const file = combine({ name: 'a' }, '\n\n  body  \n\n')
-    expect(file).toContain('\n\nbody\n')
   })
 })
 

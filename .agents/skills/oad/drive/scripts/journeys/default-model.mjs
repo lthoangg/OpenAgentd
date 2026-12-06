@@ -1,0 +1,60 @@
+// Settings → Models → Default model: one provider·model picker and the
+// model's thinking levels, saved to settings.yaml; Settings → Tools lists the
+// built-in tools with nothing to turn on.
+// Feature notes: ../../features/default-model.md
+import { readFileSync } from "node:fs"
+
+export default async function defaultModel({ page, expect, step, open, phone, api, sandbox }) {
+  const dialog = page.getByRole("dialog", { name: "Settings" })
+  const settingsYaml = () => readFileSync(`${sandbox}/config/settings.yaml`, "utf8")
+  const openSection = async (name) => {
+    await open("/")
+    await page.getByRole("button", { name: "Settings", exact: true }).click()
+    await expect(dialog.getByRole("searchbox", { name: "Search settings" })).toBeVisible()
+    await dialog.getByRole("button", { name, exact: true }).first().click()
+    await expect(dialog.getByRole("heading", { name, level: 1 })).toBeVisible()
+  }
+
+  await step("Models opens on the default model, set to the stub", async () => {
+    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
+    await openSection("Models")
+    await expect(dialog.getByRole("heading", { name: "Default model" })).toBeVisible()
+    await expect(dialog.getByRole("combobox").first()).toHaveValue(/stub/)
+    // local:stub has no thinking levels in the drive registry.
+    await expect(dialog.getByRole("radiogroup", { name: "Thinking level" })).toHaveCount(0)
+  })
+
+  await step("pick another provider's model from the one picker", async () => {
+    const picker = dialog.getByRole("combobox").first()
+    await picker.click()
+    await picker.fill("anthropic")
+    await page.getByRole("option", { name: /stub/ }).first().click()
+    await expect.poll(async () => (await api("GET", "/agent/settings")).model).toBe("anthropic:stub")
+    expect(settingsYaml()).toContain("model: anthropic:stub")
+  })
+
+  await step("its thinking levels show, and a pick is saved", async () => {
+    const levels = dialog.getByRole("radiogroup", { name: "Thinking level" })
+    await expect(levels).toBeVisible()
+    await levels.getByRole("radio", { name: "High" }).click()
+    await expect(levels.getByRole("radio", { name: "High" })).toBeChecked()
+    await expect.poll(async () => (await api("GET", "/agent/settings")).thinking_level).toBe("high")
+    expect(settingsYaml()).toContain("thinking_level: high")
+  })
+
+  await step("Tools lists the built-in tools, with nothing to change", async () => {
+    if (phone) await page.reload({ waitUntil: "load" })
+    await openSection("Tools")
+    for (const group of ["Files", "Commands and web", "Planning and teamwork", "Extensions"]) {
+      await expect(dialog.getByRole("heading", { name: group })).toBeVisible()
+    }
+    await expect(dialog.getByText("read", { exact: true })).toBeVisible()
+    await expect(dialog.getByRole("switch")).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: "Save" })).toHaveCount(0)
+  })
+
+  await step("put the stub back as the default", async () => {
+    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
+    expect((await api("GET", "/agent/settings")).model).toBe("local:stub")
+  })
+}

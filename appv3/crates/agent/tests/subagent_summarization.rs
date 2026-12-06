@@ -21,8 +21,7 @@ use common::{wait_until, wait_until_async};
 
 fn setup_roots(root: &Path) {
     common::setup_roots(root);
-    let agents = appv3_core::settings::settings().agents_dir.clone();
-    std::fs::write(agents.join("code.md"), "---\nname: code\nmodel: mock:mock\ntools:\n  - shell\n---\nYou are the coding agent.\n").unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
 }
 
 /// The mock reports 10 prompt tokens per call.

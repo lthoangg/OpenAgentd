@@ -32,7 +32,7 @@ pub fn config(cmd: &ConfigCmd) -> Result<ExitCode> {
         ConfigCmd::Path { json } => {
             let files = [("settings", ConfigFile::Settings), ("server", ConfigFile::Server), ("mcp", ConfigFile::Mcp)];
             if *json {
-                let mut v = json!({"config_dir": s.config_dir, "data_dir": s.data_dir, "state_dir": s.state_dir, "cache_dir": s.cache_dir, "agents_dir": s.agents_dir, "skills_dir": s.skills_dir});
+                let mut v = json!({"config_dir": s.config_dir, "data_dir": s.data_dir, "state_dir": s.state_dir, "cache_dir": s.cache_dir, "skills_dir": s.skills_dir});
                 for (name, f) in files {
                     v[name] = json!(file_path(f));
                 }
@@ -45,7 +45,6 @@ pub fn config(cmd: &ConfigCmd) -> Result<ExitCode> {
             field("Data", &p(&s.data_dir));
             field("State", &p(&s.state_dir));
             field("Cache", &p(&s.cache_dir));
-            field("Agents", &p(&s.agents_dir));
             field("Skills", &p(&s.skills_dir));
             crate::ui::section("Files");
             for (name, f) in files {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test'
 import React from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { queryKeys, useRegistryQuery, useUpdateAgentMutation } from '@/queries'
+import { queryKeys, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
 import type { ProvidersListBody } from '@/api/client'
 
 function createWrapper(queryClient: QueryClient) {
@@ -16,9 +16,9 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
-describe('useUpdateAgentMutation', () => {
-  it('shows the saved file at once instead of waiting for the refetch', async () => {
-    const saved = { name: 'code', path: '/cfg/agents/code.md', content: '---\nname: code\n---\nnew' }
+describe('useUpdateAgentSettingsMutation', () => {
+  it('shows the saved model at once instead of waiting for the refetch', async () => {
+    const saved = { model: 'openai:gpt-5', thinking_level: 'high' }
     globalThis.fetch = mock(async (_input: unknown, init: unknown) =>
       (init as RequestInit | undefined)?.method === 'PUT'
         ? new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -26,12 +26,12 @@ describe('useUpdateAgentMutation', () => {
         : new Promise<Response>(() => {}),
     ) as typeof fetch
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    queryClient.setQueryData(queryKeys.agentFiles.detail('code'), { ...saved, content: 'old' })
+    queryClient.setQueryData(queryKeys.agentSettings(), { model: 'openai:gpt-4.1', thinking_level: null })
 
-    const { result } = renderHook(() => useUpdateAgentMutation(), { wrapper: createWrapper(queryClient) })
-    await act(async () => { await result.current.mutateAsync({ content: saved.content }) })
+    const { result } = renderHook(() => useUpdateAgentSettingsMutation(), { wrapper: createWrapper(queryClient) })
+    await act(async () => { await result.current.mutateAsync({ model: 'openai:gpt-5', thinking_level: 'high' }) })
 
-    expect(queryClient.getQueryData(queryKeys.agentFiles.detail('code'))).toEqual(saved)
+    expect(queryClient.getQueryData(queryKeys.agentSettings())).toEqual(saved)
   })
 })
 

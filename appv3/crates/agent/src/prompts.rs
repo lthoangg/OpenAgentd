@@ -1,9 +1,12 @@
-//! Built-in prompt strings (`data/builtin_prompts.json`).
+//! Built-in prompt strings (`data/builtin_prompts.json`) and the agent's own
+//! prompt (`data/agentd.md`), both compiled into the app.
 
 use serde_json::Value;
 use std::sync::OnceLock;
 
 const JSON: &str = include_str!("../data/builtin_prompts.json");
+/// The agent's system prompt. It is built in: there is no file to edit.
+const AGENTD_MD: &str = include_str!("../data/agentd.md");
 
 pub fn contract() -> &'static Value {
     static C: OnceLock<Value> = OnceLock::new();
@@ -19,14 +22,12 @@ pub fn s(key: &str) -> &'static str {
     text.unwrap_or("")
 }
 
+/// The agent's system prompt (`data/agentd.md`).
 pub fn coding_prompt() -> &'static str {
-    s("coding_prompt")
+    AGENTD_MD.trim_end()
 }
 pub fn coding_description() -> &'static str {
     s("coding_description")
-}
-pub fn coding_tools() -> Vec<String> {
-    contract()["coding_tools"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
 }
 /// Rules the runtime appends for every agent (v3 only; see REPORT.md §3).
 pub fn runtime_protocol() -> &'static str {
@@ -96,26 +97,40 @@ mod key_tests {
     }
 
     /// A copy of the agent forks this conversation by default, so the
-    /// Delegating rule says what its message then needs, and what to keep.
+    /// Delegating rule (runtime protocol) says what its message then needs,
+    /// and what to keep.
     #[test]
     fn the_agent_knows_a_copy_forks_this_conversation() {
-        let prompt = coding_prompt();
-        assert!(prompt.contains("`team` starts a copy of you"), "{prompt}");
-        assert!(prompt.contains("its message only needs the task and the answer format"), "{prompt}");
-        assert!(prompt.contains("With `fork=false`"), "{prompt}");
-        assert!(prompt.contains("Read files yourself when you will edit them or need their exact text"), "{prompt}");
-        assert!(!prompt.contains("explorer") && !prompt.contains("researcher"), "{prompt}");
+        let protocol = runtime_protocol();
+        assert!(protocol.contains("`team` starts a copy of you"), "{protocol}");
+        assert!(protocol.contains("its message only needs the task and the answer format"), "{protocol}");
+        assert!(protocol.contains("With `fork=false`"), "{protocol}");
+        assert!(protocol.contains("Read files yourself when you will edit them or need their exact text"), "{protocol}");
+        assert!(!protocol.contains("explorer") && !protocol.contains("researcher"), "{protocol}");
     }
 
     /// Agents started with `team` share the checkout unless given a
-    /// worktree, so the Delegating rule says which parallel work goes where;
-    /// `team`'s own description says that they share the files.
+    /// worktree, so the Parallel work rule says which parallel work goes
+    /// where; `team`'s own description says that they share the files.
     #[test]
     fn the_lead_gives_parallel_edits_files_of_their_own() {
+        let protocol = runtime_protocol();
+        assert!(protocol.contains("Run parts in parallel when none needs another's result."), "{protocol}");
+        assert!(protocol.contains("parts that edit need files of their own"), "{protocol}");
+        assert!(protocol.contains("`team(worktree='<feature>', message=...)`"), "{protocol}");
+        assert!(!protocol.contains("read from the prompt cache"), "the fork's mechanics are `team`'s to state: {protocol}");
+    }
+
+    /// The agent's own prompt says who it is and how it judges the work; how
+    /// the app's tools work is the runtime protocol's, so it is not repeated.
+    #[test]
+    fn the_agent_prompt_is_generic_and_leaves_tool_mechanics_to_the_protocol() {
         let prompt = coding_prompt();
-        assert!(prompt.contains("Run parts in parallel when none needs another's result."), "{prompt}");
-        assert!(prompt.contains("parts that edit need files of their own"), "{prompt}");
-        assert!(prompt.contains("`team(worktree='<feature>', message=...)`"), "{prompt}");
-        assert!(!prompt.contains("read from the prompt cache"), "the fork's mechanics are `team`'s to state: {prompt}");
+        assert!(prompt.starts_with("You are OpenAgentd, an agent working with the user"), "{prompt}");
+        assert!(!prompt.contains("coding agent"), "{prompt}");
+        for mechanic in ["`script`", "`team`", "`patch`", "`todo`", "AGENTS.md", "summarized automatically"] {
+            assert!(!prompt.contains(mechanic), "{mechanic} belongs in the runtime protocol: {prompt}");
+            assert!(runtime_protocol().contains(mechanic), "{mechanic} missing from the runtime protocol");
+        }
     }
 }

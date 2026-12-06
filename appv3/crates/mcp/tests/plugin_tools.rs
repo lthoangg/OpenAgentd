@@ -35,7 +35,6 @@ fn root() -> &'static Path {
         appv3_core::settings::install(appv3_core::settings::Settings::from_env());
         std::fs::create_dir_all(root.path().join("config")).unwrap();
         std::fs::write(root.path().join("config/settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-        std::fs::create_dir_all(root.path().join("agents")).unwrap();
         // Registers the manager as the agents' MCP source, so leads get `mcp`.
         appv3_mcp::mcp_manager();
         root
@@ -112,8 +111,8 @@ impl Lead {
         let mock = Arc::new(MockProvider::new(vec![]));
         let provider: Arc<dyn LlmProvider> = mock.clone();
         let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
-        let md = root.join("agents").join(format!("{name}.md"));
-        std::fs::write(&md, format!("---\nname: {name}\nmodel: mock:mock\n---\n")).unwrap();
+        let md = root.join(format!("{name}-settings.yaml"));
+        std::fs::write(&md, "agent:\n  model: mock:mock\n").unwrap();
         let agent = loader::rebuild_agent_from_disk(&md, &factory).unwrap();
         let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
         let id = uuid::Uuid::now_v7();

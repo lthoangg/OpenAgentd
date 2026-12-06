@@ -1019,7 +1019,7 @@ describe('handleGlobalEvent', () => {
       skills: queryKeys.skillFiles.list(),
       mcp: queryKeys.mcp.list(),
       registry: queryKeys.agentRegistry('/ws'),
-      agentFiles: queryKeys.agentFiles.detail('code'),
+      agentSettings: queryKeys.agentSettings(),
       plugins: queryKeys.plugins(),
       providers: queryKeys.settings.providers(),
       commands: queryKeys.commands.list('/ws'),
@@ -1029,10 +1029,10 @@ describe('handleGlobalEvent', () => {
 
     expect(await handleGlobalEvent(client, 'config_changed', { resources: ['skills', 'mcp'] }, 1, () => 1)).toBe(true)
     expect([invalidated(keys.skills), invalidated(keys.mcp)]).toEqual([true, true])
-    expect([keys.registry, keys.agentFiles, keys.plugins, keys.providers, keys.commands].map(invalidated)).toEqual([false, false, false, false, false])
+    expect([keys.registry, keys.agentSettings, keys.plugins, keys.providers, keys.commands].map(invalidated)).toEqual([false, false, false, false, false])
 
     await handleGlobalEvent(client, 'config_changed', { resources: ['agents', 'plugins'] }, 1, () => 1)
-    expect([keys.registry, keys.agentFiles, keys.plugins, keys.providers].map(invalidated)).toEqual([true, true, true, true])
+    expect([keys.registry, keys.agentSettings, keys.plugins, keys.providers].map(invalidated)).toEqual([true, true, true, true])
     expect(invalidated(keys.commands)).toBe(false)
 
     expect(await handleGlobalEvent(client, 'config_changed', { resources: ['unknown'] }, 1, () => 1)).toBe(false)

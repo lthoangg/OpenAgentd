@@ -139,7 +139,7 @@ async fn an_existing_session_is_told_on_its_next_turn() {
     let mock = Arc::new(MockProvider::new(vec![MockProvider::text("Done.")]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
-    let md = appv3_core::settings::settings().agents_dir.join("code.md");
+    let md = appv3_core::settings::settings().runtime_settings_path();
     let agent = loader::rebuild_agent_from_disk(&md, &factory).unwrap();
     let live = AgentSession::new(agent, None, Some(root.clone()), pool.clone(), factory, None);
     live.handle_user_message(UserMessage { content: "next".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
@@ -172,7 +172,7 @@ async fn every_request_extends_the_one_before_even_after_a_move() {
     let mock = Arc::new(MockProvider::new(vec![MockProvider::text("A1."), MockProvider::text("A2."), MockProvider::text("A3.")]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
-    let md = appv3_core::settings::settings().agents_dir.join("code.md");
+    let md = appv3_core::settings::settings().runtime_settings_path();
     let agent = loader::rebuild_agent_from_disk(&md, &factory).unwrap();
     let live = AgentSession::new(agent, None, Some(first.clone()), pool.clone(), factory, None);
     for (content, workspace) in [("one", None), ("two", None), ("three", Some(second.clone()))] {

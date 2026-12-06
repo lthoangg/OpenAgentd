@@ -9,7 +9,7 @@ import { useId, useMemo, useState, type FormEvent } from 'react'
 
 import type { WebSearchService, WebSearchSettings, WebSearchSource, WebSearchTestResult } from '@/api/client'
 import { testWebSearch } from '@/api/client'
-import { ModelCombobox } from '@/components/settings/AgentForm'
+import { ModelCombobox } from '@/components/settings/ModelCombobox'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'

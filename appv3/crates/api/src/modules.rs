@@ -132,20 +132,19 @@ const BUILTIN: &[Spec] = &[
         }),
         stop: Some(|| Box::pin(async { appv3_agent::snapshot::stop_maintenance() })),
     },
-    // v2 re-raises an invalid agents dir and the server never starts.
     Spec {
         id: "agents",
         deps: &["workspace"],
         critical: true,
         start: Some(|_| {
             Box::pin(async {
-                match manager::validate_agents_dir(None) {
-                    Ok(false) => tracing::warn!("agents_dir_empty_or_missing path={}", settings().agents_dir.display()),
+                // The agent is built in; only its model can be missing. An
+                // unreadable settings.yaml is reported, and each session
+                // start reports it again until it is fixed.
+                match manager::agent_model_configured() {
                     Ok(true) => {}
-                    Err(e) => {
-                        tracing::error!("agents_dir_invalid path={} error={}", settings().agents_dir.display(), e);
-                        anyhow::bail!(e);
-                    }
+                    Ok(false) => tracing::warn!("agent_model_unconfigured path={}", settings().runtime_settings_path().display()),
+                    Err(e) => tracing::error!("agent_settings_unreadable path={} error={}", settings().runtime_settings_path().display(), e),
                 }
                 Ok(())
             })

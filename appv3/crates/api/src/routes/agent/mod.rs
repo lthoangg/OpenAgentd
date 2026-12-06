@@ -21,4 +21,5 @@ pub fn router() -> Router<AppState> {
         .merge(questions::router())
         .merge(worktrees::router())
         .merge(workspace_groups::router())
+        .merge(super::agents::settings_router())
 }

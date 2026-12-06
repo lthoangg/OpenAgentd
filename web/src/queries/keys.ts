@@ -14,6 +14,8 @@ export const queryKeys = {
   },
   backendStatus: () => ['app-backend-status'] as const,
   agents: () => ['agents'] as const,
+  /** Under ``agents``: a `config_changed` for `agents` (settings.yaml) refetches it. */
+  agentSettings: () => ['agents', 'settings'] as const,
   plugins: () => ['plugins'] as const,
   /** Under ``plugins``, so whatever refreshes the plugin list refreshes this too. */
   pluginContributions: () => ['plugins', 'contributions'] as const,
@@ -95,7 +97,6 @@ export const queryKeys = {
   },
   agentFiles: {
     all: () => ['agentFiles'] as const,
-    detail: (name: string) => ['agentFiles', 'detail', name] as const,
     registry: () => ['agentFiles', 'registry'] as const,
   },
   skillFiles: {

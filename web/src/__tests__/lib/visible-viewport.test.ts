@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test'
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 import { getVisibleViewport } from '@/lib/visible-viewport'
-import { listPlacement } from '@/components/settings/AgentForm/ModelCombobox'
+import { listPlacement } from '@/components/settings/ModelCombobox'
 
 const realVV = Object.getOwnPropertyDescriptor(window, 'visualViewport')
 

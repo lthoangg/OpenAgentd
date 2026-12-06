@@ -1,12 +1,15 @@
-//! Agent configuration loader and config-drift detection.
+//! The agent: built from the built-in prompt, every built-in tool, and the
+//! model and thinking level in `settings.yaml` (`agent:`); plus drift
+//! detection for that file and the one-time move from `agents/code.md`.
 
 use crate::agent::Agent;
 use crate::prompts;
+use appv3_core::runtime_settings as rs;
 use appv3_core::settings::settings;
 use appv3_providers::factory::{build_provider, RetryingProvider, UNCONFIGURED_TOKEN};
 use appv3_providers::{Kwargs, LlmProvider, ProviderError};
 use appv3_tools::ToolRef;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
@@ -43,197 +46,88 @@ pub fn mcp_source() -> Option<Arc<dyn McpSource>> {
     mcp_slot().read().unwrap().clone()
 }
 
-// ── AgentConfig ──────────────────────────────────────────────────────────────
+// ── Agent settings ───────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct AgentConfig {
-    pub name: String,
-    pub description: Option<String>,
-    pub system_prompt: String,
-    pub tools: Vec<String>,
-    pub model: Option<String>,
-    pub thinking_level: Option<String>,
-}
+/// The one agent's name in events, sessions and the database. A `team` call
+/// starts a copy of it.
+pub const AGENT_NAME: &str = "code";
 
 fn fm_regex() -> &'static regex::Regex {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
-    // v2's frontmatter regex without its always-matching `(.*)` body group; the
-    // body is the rest of the text (see `skills::split_frontmatter`).
     RE.get_or_init(|| regex::Regex::new(r"(?s)\A\s*---\r?\n(.*?)\r?\n---\r?\n?").unwrap())
 }
 
-/// Split `(frontmatter, body)` the way v2 did.
+/// Split `(frontmatter, body, frontmatter range)`.
 pub fn split_frontmatter(text: &str) -> Option<(String, String, std::ops::Range<usize>)> {
     let c = fm_regex().captures(text)?;
     let m1 = c.get(1).unwrap();
     Some((m1.as_str().to_string(), text[c.get(0).unwrap().end()..].to_string(), m1.range()))
 }
 
-type Errs = Vec<(String, String)>;
-
-fn str_list(v: Option<&Value>, field: &str, errs: &mut Errs) -> Vec<String> {
-    match v {
-        None => vec![],
-        Some(Value::Array(a)) => a
-            .iter()
-            .enumerate()
-            .filter_map(|(i, x)| match x {
-                Value::String(s) => Some(s.clone()),
-                _ => {
-                    errs.push((format!("{field}.{i}"), "Input should be a valid string".into()));
-                    None
-                }
-            })
-            .collect(),
-        _ => {
-            errs.push((field.into(), "Input should be a valid list".into()));
-            vec![]
-        }
-    }
-}
-
-fn opt_string(v: Option<&Value>, field: &str, errs: &mut Errs) -> Option<String> {
-    match v {
-        None | Some(Value::Null) => None,
-        Some(Value::String(s)) => Some(s.clone()),
-        Some(_) => {
-            errs.push((field.into(), "Input should be a valid string".into()));
-            None
-        }
-    }
-}
-
-/// `AgentConfig.model_validate(raw_meta)`.
-pub fn config_from_meta(meta: &Map<String, Value>) -> Result<AgentConfig, String> {
-    config_from_meta_errors(meta).map_err(|errs| {
-        let body: Vec<String> = errs.iter().map(|(l, m)| if l.is_empty() { format!("  {m}") } else { format!("{l}\n  {m}") }).collect();
-        format!("{} validation error{} for AgentConfig\n{}", errs.len(), if errs.len() == 1 { "" } else { "s" }, body.join("\n"))
-    })
-}
-
-/// `AgentConfig.model_validate` returning pydantic `(loc, msg)` error pairs
-/// (the error detail joins the msgs with `"; "`).
-pub fn config_from_meta_errors(meta: &Map<String, Value>) -> Result<AgentConfig, Vec<(String, String)>> {
-    let mut errs = Vec::new();
-    let name = match meta.get("name") {
-        Some(Value::String(s)) => s.clone(),
-        Some(v) => {
-            errs.push(("name".into(), "Input should be a valid string".into()));
-            crate::pystr::py_str(v)
-        }
-        None => {
-            errs.push(("name".into(), "Field required".into()));
-            String::new()
-        }
-    };
-    // `role:` from earlier releases is ignored.
-    let system_prompt = match meta.get("system_prompt") {
-        None => String::new(),
-        Some(Value::String(s)) => s.clone(),
-        Some(_) => {
-            errs.push(("system_prompt".into(), "Input should be a valid string".into()));
-            String::new()
-        }
-    };
-    let cfg = AgentConfig {
-        name,
-        description: opt_string(meta.get("description"), "description", &mut errs),
-        system_prompt,
-        tools: str_list(meta.get("tools"), "tools", &mut errs),
-        model: opt_string(meta.get("model"), "model", &mut errs),
-        thinking_level: opt_string(meta.get("thinking_level"), "thinking_level", &mut errs),
-    };
-    if !errs.is_empty() {
-        return Err(errs);
-    }
-    if let Some(m) = &cfg.model {
-        if !m.is_empty() && m != UNCONFIGURED_TOKEN && !m.contains(':') {
-            return Err(vec![(
-                String::new(),
-                format!("Value error, Agent '{}': invalid model '{}' (expected format: 'provider:model', e.g. 'googlegenai:gemini-3.1-flash')", cfg.name, m),
-            )]);
-        }
-    }
-    Ok(cfg)
-}
-
-impl AgentConfig {
-    /// `model_dump(exclude_none=True)` (field order of the pydantic model).
-    pub fn dump_exclude_none(&self) -> Value {
-        let mut m = Map::new();
-        m.insert("name".into(), json!(self.name));
-        if let Some(d) = &self.description {
-            m.insert("description".into(), json!(d));
-        }
-        m.insert("system_prompt".into(), json!(self.system_prompt));
-        m.insert("tools".into(), json!(self.tools));
-        if let Some(v) = &self.model {
-            m.insert("model".into(), json!(v));
-        }
-        if let Some(v) = &self.thinking_level {
-            m.insert("thinking_level".into(), json!(v));
-        }
-        Value::Object(m)
-    }
-}
-
-fn file_name(path: &Path) -> String {
-    path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
-}
-
-/// Parse raw frontmatter as a mapping (errors use v2 texts).
-pub fn parse_meta(path: &Path, text: &str) -> Result<(Map<String, Value>, String), String> {
-    let Some((block, body, _)) = split_frontmatter(text) else {
-        return Err(format!("Agent file '{}' is missing frontmatter block (---\\n...\\n---)", file_name(path)));
-    };
-    match appv3_core::pyyaml::safe_load(&block).map_err(|e| e.to_string())? {
-        Value::Object(m) => Ok((m, body)),
-        _ => Err(format!("Agent file '{}' frontmatter must be a YAML mapping", file_name(path))),
-    }
-}
-
-/// `parse_agent_md`.
-pub fn parse_agent_md(path: &Path) -> Result<AgentConfig, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let (mut meta, body) = parse_meta(path, &text)?;
-    let blank = match meta.get("name") {
-        None => true,
-        Some(v) => crate::pystr::py_str(v).trim().is_empty(),
-    };
-    if blank {
-        let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        meta.insert("name".into(), json!(stem));
-    }
-    let mut cfg = config_from_meta(&meta)?;
-    cfg.system_prompt = body.trim().to_string();
-    Ok(cfg)
-}
-
-/// `validate_canonical_code_profile`.
-pub fn validate_canonical_code_profile(path: &Path) -> Result<AgentConfig, String> {
-    let cfg = parse_agent_md(path)?;
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let explicit = parse_meta(path, &text).ok().and_then(|(m, _)| m.get("name").cloned());
-    if explicit != Some(json!("code")) || cfg.name != "code" {
-        return Err("Canonical agent profile 'code.md' must declare name 'code'".into());
-    }
-    Ok(cfg)
-}
-
-/// `ensure_builtin_code_agent` — restore `code.md` only when missing.
-pub fn ensure_builtin_code_agent(agents_dir: &Path) -> std::io::Result<bool> {
-    let target = agents_dir.join("code.md");
-    if target.exists() {
-        return Ok(false);
-    }
-    appv3_core::secret_files::write_atomic(&target, prompts::s("code_md"))?;
-    tracing::info!("builtin_code_agent_materialized mode=coding path={}", target.display());
-    Ok(true)
-}
-
 /// Models that mean "not chosen yet": the placeholder and the free OpenCode
 /// models older installs seeded. Only these are ever replaced automatically.
 const UNCONFIGURED_MODELS: [&str; 4] = [DEFAULT_NEW_USER_MODEL, "__PROVIDER_MODEL__", "opencode:big-pickle", "opencode:deepseek-v4-flash-free"];
+
+/// Whether `model` still waits to be chosen (unset or a placeholder).
+pub fn is_unconfigured_model(model: Option<&str>) -> bool {
+    model.is_none_or(|m| m.trim().is_empty() || UNCONFIGURED_MODELS.contains(&m.trim()))
+}
+
+/// Whether the agent still waits for a model (see [`UNCONFIGURED_MODELS`]).
+pub fn has_unconfigured_agent_model(settings_path: &Path) -> bool {
+    rs::agent_settings_from(settings_path).map(|a| is_unconfigured_model(a.model.as_deref())).unwrap_or(false)
+}
+
+/// Set `provider_model` as the agent's model when it has none chosen yet.
+/// A model the user picked is never touched. Returns whether it changed.
+pub fn configure_unconfigured_agent_model(settings_path: &Path, provider_model: &str) -> bool {
+    let Ok(mut agent) = rs::agent_settings_from(settings_path) else { return false };
+    if !is_unconfigured_model(agent.model.as_deref()) || agent.model.as_deref() == Some(provider_model) {
+        return false;
+    }
+    agent.model = Some(provider_model.to_string());
+    match rs::save_agent_settings_to(settings_path, &agent) {
+        Ok(()) => true,
+        Err(e) => {
+            tracing::warn!("agent_model_save_failed error={}", e);
+            false
+        }
+    }
+}
+
+/// Move the model and thinking level of the former agent file
+/// (`<agents_dir>/code.md`) into `settings.yaml`, once: only while the file
+/// has no `agent:` block. The old file stays where it is. A custom prompt or
+/// `tools:` list in it no longer applies, which is logged. Returns whether
+/// an `agent:` block was written.
+pub fn migrate_legacy_agent_file(agents_dir: &Path, settings_path: &Path) -> anyhow::Result<bool> {
+    let file = agents_dir.join("code.md");
+    if !file.is_file() || rs::load_runtime_settings_from(settings_path)?.agent.is_some() {
+        return Ok(false);
+    }
+    let text = std::fs::read_to_string(&file)?;
+    let Some((block, body, _)) = split_frontmatter(&text) else {
+        tracing::warn!("legacy_agent_file_unreadable path={} error=no frontmatter", file.display());
+        return Ok(false);
+    };
+    let meta = match appv3_core::pyyaml::safe_load(&block) {
+        Ok(Value::Object(m)) => m,
+        _ => {
+            tracing::warn!("legacy_agent_file_unreadable path={} error=frontmatter is not a mapping", file.display());
+            return Ok(false);
+        }
+    };
+    let text_of = |k: &str| meta.get(k).and_then(Value::as_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let model = text_of("model").filter(|m| !is_unconfigured_model(Some(m)));
+    let agent = rs::AgentSettings { thinking_level: model.as_ref().and(text_of("thinking_level")), model };
+    rs::save_agent_settings_to(settings_path, &agent)?;
+    let listed_tools = meta.get("tools").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+    if !body.trim().is_empty() || listed_tools {
+        tracing::warn!("agent_file_overrides_dropped path={} prompt={} tools={}", file.display(), !body.trim().is_empty(), listed_tools);
+    }
+    tracing::info!("legacy_agent_file_migrated path={} model={:?} thinking_level={:?}", file.display(), agent.model, agent.thinking_level);
+    Ok(true)
+}
 
 fn mtime_ns(path: &Path) -> Option<i128> {
     let m = std::fs::metadata(path).ok()?.modified().ok()?;
@@ -241,51 +135,12 @@ fn mtime_ns(path: &Path) -> Option<i128> {
     Some(d.as_nanos() as i128)
 }
 
-/// The agent file (`code.md`) when its model is still unconfigured, with
-/// its text and that model. Other files in `agents_dir` are former agent
-/// profiles nothing reads any more, so they are left as they are.
-fn unconfigured_agent_files(agents_dir: &Path) -> Vec<(PathBuf, String, String)> {
-    [agents_dir.join("code.md")]
-        .into_iter()
-        .filter_map(|path| {
-            let text = std::fs::read_to_string(&path).ok()?;
-            let model = parse_agent_md(&path).ok()?.model?;
-            UNCONFIGURED_MODELS.contains(&model.as_str()).then_some((path, text, model))
-        })
-        .collect()
-}
-
-/// Whether any agent still waits for a model (see [`UNCONFIGURED_MODELS`]).
-pub fn has_unconfigured_agent_models(agents_dir: &Path) -> bool {
-    !unconfigured_agent_files(agents_dir).is_empty()
-}
-
-/// `configure_unconfigured_agent_models`: set `provider_model` on every agent
-/// that has no model chosen yet. Models the user picked are never touched.
-pub fn configure_unconfigured_agent_models(agents_dir: &Path, provider_model: &str) -> Vec<String> {
-    let mut updated = vec![];
-    for (path, text, model) in unconfigured_agent_files(agents_dir) {
-        if model == provider_model {
-            continue;
-        }
-        let Some((_, _, range)) = split_frontmatter(&text) else {
-            continue;
-        };
-        let fm = text[range.clone()].replacen(&model, provider_model, 1);
-        let new = format!("{}{}{}", &text[..range.start], fm, &text[range.end..]);
-        if std::fs::write(&path, new).is_ok() {
-            updated.push(path.strip_prefix(agents_dir).unwrap_or(&path).display().to_string());
-        }
-    }
-    updated
-}
-
 // ── Drift ────────────────────────────────────────────────────────────────────
 
 pub type ConfigStamp = Vec<(PathBuf, Option<i128>)>;
 
-pub fn stamp_agent_files(agent_md: &Path, mcp_config: &Path) -> ConfigStamp {
-    vec![(agent_md.to_path_buf(), mtime_ns(agent_md)), (mcp_config.to_path_buf(), mtime_ns(mcp_config))]
+pub fn stamp_agent_files(settings_path: &Path, mcp_config: &Path) -> ConfigStamp {
+    vec![(settings_path.to_path_buf(), mtime_ns(settings_path)), (mcp_config.to_path_buf(), mtime_ns(mcp_config))]
 }
 
 pub fn detect_drift(stamp: &ConfigStamp) -> Vec<PathBuf> {
@@ -294,109 +149,19 @@ pub fn detect_drift(stamp: &ConfigStamp) -> Vec<PathBuf> {
 
 // ── Build ────────────────────────────────────────────────────────────────────
 
-/// Former names of injected tools, and `lsp`, `ask_lead`, `generate_image`
-/// and `generate_video` (now the `openagentd-media` plugin), which no agent
-/// gets any more.
-/// Agent files written before the renames still list them; they are skipped
-/// like the injected tools, never pruned from the user's file.
-pub(crate) const FORMER_TOOL_NAMES: &[&str] =
-    &["todo_manage", "schedule_task", "send_to_workspace", "workspace", "delegate", "submit_plan", "preview", "lsp", "ask_lead", "generate_image", "generate_video"];
-
-/// Default tool registry: the tools an agent file can name
-/// (`tool_registry::TOOLS`). MCP tools are reached through the `mcp` tool,
-/// which `build_agent` adds.
+/// Every built-in tool the agent holds, by name (`tool_registry::TOOLS`).
+/// MCP tools are reached through the `mcp` tool, which `build_agent` adds.
 pub fn default_tool_registry() -> HashMap<String, ToolRef> {
     crate::tool_registry::agent_tools().map(|(n, t)| (n.to_string(), t)).collect()
 }
 
-/// Drop tool names the registry does not
-/// know from the file's `tools:` list and rewrite it with `yaml.safe_dump`.
-/// Failures are logged, never raised.
-pub fn prune_unknown_tools_from_file(path: &Path, unknown: &[String]) {
-    use appv3_core::pyyaml::{safe_dump_py, safe_load_py, Py};
-    let run = || -> Result<(), String> {
-        // `Path.read_text` applies universal newlines.
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?.replace("\r\n", "\n").replace('\r', "\n");
-        let Some((block, body, _)) = split_frontmatter(&text) else { return Ok(()) };
-        let meta = safe_load_py(&block).map_err(|e| e.to_string())?;
-        let meta = if meta.truthy() { meta } else { Py::Dict(vec![]) };
-        let Py::Dict(mut items) = meta else { return Err(format!("'{}' object has no attribute 'get'", meta.type_name())) };
-        let Some(idx) = items.iter().position(|(k, _)| matches!(k, Py::Str(s) if s == "tools")) else { return Ok(()) };
-        let Py::List(listed) = &items[idx].1 else { return Ok(()) };
-        let mut kept = vec![];
-        for t in listed {
-            match t {
-                Py::List(_) | Py::Dict(_) | Py::Set(_) => return Err(format!("unhashable type: '{}'", t.type_name())),
-                Py::Str(s) if unknown.contains(s) => {}
-                other => kept.push(other.clone()),
-            }
-        }
-        if kept == *listed {
-            return Ok(());
-        }
-        if kept.is_empty() {
-            items.remove(idx);
-        } else {
-            items[idx].1 = Py::List(kept);
-        }
-        appv3_core::secret_files::write_atomic(path, &format!("---\n{}---\n\n{body}", safe_dump_py(&Py::Dict(items)))).map_err(|e| e.to_string())
-    };
-    if let Err(e) = run() {
-        tracing::warn!("agent_tools_prune_failed file={} error={}", path.display(), e);
-    }
-}
-
-/// What `code` brings beyond its file: the coding agent's tools before the
-/// ones the file lists (once each), and its prompt and description when the
-/// file has none. A lead and a delegated `code` get the same.
-fn apply_code_defaults(cfg: &mut AgentConfig) {
-    if cfg.description.as_deref().map(|d| d.is_empty()).unwrap_or(true) {
-        cfg.description = Some(prompts::coding_description().to_string());
-    }
-    let mut tools = prompts::coding_tools();
-    for t in std::mem::take(&mut cfg.tools) {
-        if !tools.contains(&t) {
-            tools.push(t);
-        }
-    }
-    cfg.tools = tools;
-    if cfg.system_prompt.trim().is_empty() {
-        cfg.system_prompt = prompts::coding_prompt().to_string();
-    }
-}
-
-/// Build an `Agent` from its config.
-pub fn build_agent(mut cfg: AgentConfig, registry: &HashMap<String, ToolRef>, factory: &ProviderFactory, source_path: Option<&Path>) -> Agent {
-    if cfg.name == "code" {
-        apply_code_defaults(&mut cfg);
-    }
-    let system_prompt = if cfg.system_prompt.trim().is_empty() { prompts::coding_prompt().to_string() } else { cfg.system_prompt.trim().to_string() };
-    let pick = |n: &str| -> ToolRef { registry.get(n).cloned().unwrap_or_else(|| default_tool_registry()[n].clone()) };
-    let mut tools: Vec<ToolRef> = crate::tool_registry::base_tools().map(pick).collect();
-    let mut seen: std::collections::HashSet<String> = tools.iter().map(|t| t.name().to_string()).collect();
-    let mut dedup = vec![];
-    for t in &cfg.tools {
-        if !dedup.contains(t) {
-            dedup.push(t.clone());
-        }
-    }
-    cfg.tools = dedup;
-    let mut unknown_tools: Vec<String> = vec![];
-    for name in &cfg.tools {
-        if crate::tool_registry::given_without_listing(name) || FORMER_TOOL_NAMES.contains(&name.as_str()) {
-            continue;
-        }
-        let Some(t) = registry.get(name) else {
-            unknown_tools.push(name.clone());
-            continue;
-        };
-        if seen.insert(name.clone()) {
-            tools.push(t.clone());
-        }
-    }
-    if let (false, Some(path)) = (unknown_tools.is_empty(), source_path) {
-        prune_unknown_tools_from_file(path, &unknown_tools);
-    }
+/// Build the agent: the built-in prompt (`data/agentd.md`), every built-in
+/// tool, and the model and thinking level from `settings.yaml`.
+/// `settings_path` is the file it reloads from when that changes.
+pub fn build_agent(agent_settings: &rs::AgentSettings, factory: &ProviderFactory, settings_path: Option<&Path>) -> Agent {
+    let mut tools: Vec<ToolRef> = crate::tool_registry::agent_tools().map(|(_, t)| t).collect();
+    let order = crate::tool_registry::own_tool_names();
+    tools.sort_by_key(|t| order.iter().position(|n| *n == t.name()));
     let mut mcp_names = vec![];
     if let Some(mcp) = mcp_source() {
         for s in mcp.server_names() {
@@ -406,65 +171,65 @@ pub fn build_agent(mut cfg: AgentConfig, registry: &HashMap<String, ToolRef>, fa
         }
         // One `mcp` tool for every server: it resolves the live servers on
         // each call, so a server still starting now is usable once ready.
-        // Listed even with no server, so the lead can add one from chat and
+        // Listed even with no server, so the agent can add one from chat and
         // the tools block does not change when the first server is added.
-        let hub = mcp.hub_tool();
-        if seen.insert(hub.name().to_string()) {
-            tools.push(hub);
-        }
+        tools.push(mcp.hub_tool());
     }
+    let model = Some(agent_settings.model.clone().unwrap_or_else(|| UNCONFIGURED_TOKEN.to_string()));
+    let thinking_level = agent_settings.thinking_level.clone().filter(|s| !s.is_empty());
     let mut kw = Kwargs::new();
-    if let Some(tl) = cfg.thinking_level.as_deref().filter(|s| !s.is_empty()) {
+    if let Some(tl) = &thinking_level {
         kw.insert("thinking_level".into(), json!(tl));
     }
-    let provider: Arc<dyn LlmProvider> = match factory(cfg.model.as_deref(), kw.clone()) {
+    let provider: Arc<dyn LlmProvider> = match factory(model.as_deref(), kw.clone()) {
         Ok(p) => p,
         Err(e) => {
-            tracing::warn!("agent_provider_unavailable agent={} model={:?} error={}", cfg.name, cfg.model, e);
+            tracing::warn!("agent_provider_unavailable agent={} model={:?} error={}", AGENT_NAME, model, e);
             // Retry on each call so a re-login or a new key works without a restart.
-            let (factory, model) = (factory.clone(), cfg.model.clone());
-            let builder = Arc::new(move || factory(model.as_deref(), kw.clone()));
-            Arc::new(RetryingProvider::new(builder, appv3_providers::factory::unconfigured_message(Some(&cfg.name))))
+            let (factory, retry_model) = (factory.clone(), model.clone());
+            let builder = Arc::new(move || factory(retry_model.as_deref(), kw.clone()));
+            Arc::new(RetryingProvider::new(builder, appv3_providers::factory::unconfigured_message(Some(AGENT_NAME))))
         }
     };
-    let mut agent = Agent::new(provider, &cfg.name, &system_prompt, tools, cfg.model.clone());
-    agent.description = cfg.description.clone();
-    agent.thinking_level = cfg.thinking_level.clone().filter(|s| !s.is_empty());
+    let mut agent = Agent::new(provider, AGENT_NAME, prompts::coding_prompt(), tools, model);
+    agent.description = Some(prompts::coding_description().to_string());
+    agent.thinking_level = thinking_level;
     agent.mcp_servers = mcp_names;
-    if let Some(sp) = source_path {
+    if let Some(sp) = settings_path {
         agent.source_path = Some(sp.to_path_buf());
         agent.config_stamp = stamp_agent_files(sp, &settings().mcp_config_path());
     }
     agent
 }
 
-/// Load the canonical `code.md` agent (without a session wrapper).
-/// `Ok(None)` when the dir or `code.md` is missing.
-pub fn load_code_agent(agents_dir: &Path, factory: &ProviderFactory) -> Result<Option<Agent>, String> {
-    let dir = appv3_tools::denied::resolve(agents_dir);
-    if !dir.exists() {
-        return Ok(None);
-    }
-    let target = dir.join("code.md");
-    if !target.is_file() {
-        return Ok(None);
-    }
-    let cfg = validate_canonical_code_profile(&target)?;
-    let registry = default_tool_registry();
-    let agent = build_agent(cfg, &registry, factory, Some(&target));
-    tracing::info!("agent_loaded name={} model={:?}", agent.name, agent.model_id);
-    Ok(Some(agent))
+/// Load the agent from `settings_path` (`settings.yaml`); an unreadable file
+/// is an error.
+pub fn rebuild_agent_from_disk(settings_path: &Path, factory: &ProviderFactory) -> Result<Agent, String> {
+    let agent_settings = rs::agent_settings_from(settings_path).map_err(|e| e.to_string())?;
+    let agent = build_agent(&agent_settings, factory, Some(settings_path));
+    Ok(agent)
 }
 
-/// `rebuild_agent_from_disk`.
-pub fn rebuild_agent_from_disk(source: &Path, factory: &ProviderFactory) -> Result<Agent, String> {
-    let cfg = parse_agent_md(source)?;
-    Ok(build_agent(cfg, &default_tool_registry(), factory, Some(source)))
+/// [`rebuild_agent_from_disk`] from the process's `settings.yaml`.
+pub fn load_agent(factory: &ProviderFactory) -> Result<Agent, String> {
+    let agent = rebuild_agent_from_disk(&settings().runtime_settings_path(), factory)?;
+    tracing::info!("agent_loaded name={} model={:?}", agent.name, agent.model_id);
+    Ok(agent)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn mock_factory() -> ProviderFactory {
+        Arc::new(|_, _| Ok(Arc::new(appv3_providers::mock::MockProvider::new(vec![])) as Arc<dyn LlmProvider>))
+    }
+
+    fn settings_file(dir: &Path, text: &str) -> PathBuf {
+        let p = dir.join("settings.yaml");
+        std::fs::write(&p, text).unwrap();
+        p
+    }
 
     #[test]
     fn split_frontmatter_matches_v2_regex() {
@@ -476,121 +241,85 @@ mod tests {
         }
     }
 
+    /// The agent runs on the built-in prompt with every built-in tool; the
+    /// settings file gives only its model and thinking level.
     #[test]
-    fn parse_and_validate() {
+    fn the_agent_is_built_from_the_built_in_prompt_and_every_tool() {
         let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("code.md");
-        std::fs::write(&p, "---\nname: code\nmodel: openai:gpt-5\ntools: [read, read, shell]\n---\n\nHello\n").unwrap();
-        let c = validate_canonical_code_profile(&p).unwrap();
-        assert_eq!(c.system_prompt, "Hello");
-        assert_eq!(c.tools, vec!["read", "read", "shell"]);
-        std::fs::write(&p, "---\nmodel: gpt\n---\n").unwrap();
-        let e = parse_agent_md(&p).unwrap_err();
-        assert!(e.contains("invalid model 'gpt'"), "{e}");
-        std::fs::write(&p, "no fm").unwrap();
-        assert_eq!(parse_agent_md(&p).unwrap_err(), "Agent file 'code.md' is missing frontmatter block (---\\n...\\n---)");
-        std::fs::write(&p, "---\nmodel: openai:x\n---\n").unwrap();
-        assert!(validate_canonical_code_profile(&p).is_err());
-    }
-
-    /// The seeded `code.md` lists no tools and has no body: `code` gets the
-    /// coding agent's tools and prompt, as a delegate exactly as a lead.
-    #[test]
-    fn the_code_profile_comes_with_the_coding_tools_and_prompt() {
-        fn code_config(dir: &Path) -> AgentConfig {
-            let mut cfg = validate_canonical_code_profile(&dir.join("code.md")).unwrap();
-            apply_code_defaults(&mut cfg);
-            cfg
-        }
-        let d = tempfile::tempdir().unwrap();
-        std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: openai:gpt-5\n---\n").unwrap();
-        let cfg = code_config(d.path());
-        for want in ["read", "shell", "patch"] {
-            assert!(cfg.tools.iter().any(|t| t == want), "{want} missing from {:?}", cfg.tools);
-        }
-        assert_eq!(cfg.system_prompt, prompts::coding_prompt());
-        assert_eq!(cfg.description.as_deref(), Some(prompts::coding_description()));
-        // Tools the file adds come on top, once.
-        std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: openai:gpt-5\ntools: [read, browser]\n---\n\nMine.\n").unwrap();
-        let cfg = code_config(d.path());
-        assert_eq!(cfg.tools.iter().filter(|t| *t == "read").count(), 1, "{:?}", cfg.tools);
-        assert!(cfg.tools.iter().any(|t| t == "browser") && cfg.system_prompt == "Mine.", "{cfg:?}");
-    }
-
-    #[test]
-    fn built_agent_knows_its_thinking_level() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("code.md");
-        let factory: ProviderFactory = Arc::new(|_, _| Ok(Arc::new(appv3_providers::mock::MockProvider::new(vec![])) as Arc<dyn LlmProvider>));
-        std::fs::write(&p, "---\nname: code\nmodel: openai:gpt-5\nthinking_level: high\n---\n\nHi\n").unwrap();
-        assert_eq!(rebuild_agent_from_disk(&p, &factory).unwrap().thinking_level.as_deref(), Some("high"));
-        std::fs::write(&p, "---\nname: code\nmodel: openai:gpt-5\n---\n\nHi\n").unwrap();
-        assert_eq!(rebuild_agent_from_disk(&p, &factory).unwrap().thinking_level, None);
-    }
-
-    /// `script` needs no `tools:` entry: every lead gets it, whatever it lists.
-    #[test]
-    fn every_lead_gets_script_without_listing_it() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("writer.md");
-        let factory: ProviderFactory = Arc::new(|_, _| Ok(Arc::new(appv3_providers::mock::MockProvider::new(vec![])) as Arc<dyn LlmProvider>));
-        std::fs::write(&p, "---\nname: writer\nmodel: openai:gpt-5\ntools: [read]\n---\n\nHi\n").unwrap();
-        let agent = rebuild_agent_from_disk(&p, &factory).unwrap();
-        assert!(agent.tools.get("script").is_some(), "{:?}", agent.tools.names());
-    }
-
-    /// An agent file written before the renames lists the former names. They
-    /// are ignored, not pruned: the file is the user's, and the tools they
-    /// named are given to every lead under their new names anyway.
-    #[test]
-    fn former_tool_names_in_an_agent_file_are_left_alone() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("code.md");
-        let factory: ProviderFactory = Arc::new(|_, _| Ok(Arc::new(appv3_providers::mock::MockProvider::new(vec![])) as Arc<dyn LlmProvider>));
-        let text = "---\nname: code\nmodel: openai:gpt-5\ntools:\n- read\n- todo_manage\n- schedule_task\n- send_to_workspace\n- delegate\n---\n\nHi\n";
-        std::fs::write(&p, text).unwrap();
-
-        let agent = rebuild_agent_from_disk(&p, &factory).unwrap();
-
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), text, "the agent file was rewritten");
-        let names: Vec<String> = agent.tools.names();
-        for want in ["read", "todo", "schedule"] {
+        let p = settings_file(d.path(), "agent:\n  model: openai:gpt-5\n  thinking_level: high\n");
+        let agent = rebuild_agent_from_disk(&p, &mock_factory()).unwrap();
+        assert_eq!(agent.name, "code");
+        assert_eq!(agent.system_prompt, prompts::coding_prompt());
+        assert_eq!(agent.description.as_deref(), Some(prompts::coding_description()));
+        assert_eq!(agent.model_id.as_deref(), Some("openai:gpt-5"));
+        assert_eq!(agent.thinking_level.as_deref(), Some("high"));
+        let names = agent.tools.names();
+        for want in crate::tool_registry::own_tool_names() {
             assert!(names.iter().any(|n| n == want), "{want} missing from {names:?}");
         }
-        for gone in ["todo_manage", "schedule_task", "send_to_workspace", "delegate"] {
-            assert!(!names.iter().any(|n| n == gone), "{gone} in {names:?}");
-        }
+    }
+
+    /// With no model chosen the agent still loads, on the placeholder that
+    /// makes a turn report "no model configured".
+    #[test]
+    fn a_fresh_settings_file_loads_an_agent_waiting_for_a_model() {
+        let d = tempfile::tempdir().unwrap();
+        let p = settings_file(d.path(), "title_generation:\n  enabled: true\n");
+        let agent = rebuild_agent_from_disk(&p, &mock_factory()).unwrap();
+        assert_eq!(agent.model_id.as_deref(), Some(UNCONFIGURED_TOKEN));
+        assert_eq!(agent.thinking_level, None);
+        assert!(has_unconfigured_agent_model(&p));
     }
 
     #[test]
-    fn materialize_builtins() {
+    fn choosing_a_model_fills_only_an_unset_one() {
         let d = tempfile::tempdir().unwrap();
-        assert!(ensure_builtin_code_agent(d.path()).unwrap());
-        assert!(!ensure_builtin_code_agent(d.path()).unwrap());
-        let c = validate_canonical_code_profile(&d.path().join("code.md")).unwrap();
-        assert_eq!(c.model.as_deref(), Some("__PROVIDER_MODEL__"));
-        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1, "only code.md is written");
+        let p = settings_file(d.path(), "goals:\n  max_turns: 20\n");
+        assert!(configure_unconfigured_agent_model(&p, "openai:gpt-5"));
+        assert!(!has_unconfigured_agent_model(&p));
+        assert!(!configure_unconfigured_agent_model(&p, "anthropic:claude"), "a chosen model is kept");
+        assert_eq!(rs::agent_settings_from(&p).unwrap().model.as_deref(), Some("openai:gpt-5"));
+        assert_eq!(rs::load_runtime_settings_from(&p).unwrap().goals.max_turns(), 20, "the rest of the file is kept");
+        std::fs::write(&p, "agent:\n  model: opencode:big-pickle\n").unwrap();
+        assert!(configure_unconfigured_agent_model(&p, "openai:gpt-5"), "an old free placeholder counts as unset");
     }
 
-    /// Files left from agent profiles are not the agent's: choosing a model
-    /// configures `code.md` only.
+    /// An older install keeps its model and thinking level; the file stays.
     #[test]
-    fn choosing_a_model_configures_only_the_agent_file() {
+    fn the_former_agent_file_moves_its_model_into_settings_once() {
         let d = tempfile::tempdir().unwrap();
-        ensure_builtin_code_agent(d.path()).unwrap();
-        let old = "---\nname: explorer\nmodel: __PROVIDER_MODEL__\n---\n";
-        std::fs::write(d.path().join("explorer.md"), old).unwrap();
-        assert_eq!(configure_unconfigured_agent_models(d.path(), "openai:gpt-5"), vec!["code.md"]);
-        assert_eq!(std::fs::read_to_string(d.path().join("explorer.md")).unwrap(), old);
-        assert!(!has_unconfigured_agent_models(d.path()));
+        let agents = d.path().join("agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        let old = "---\nname: code\nmodel: openai:gpt-5\nthinking_level: high\ntools: [read, browser]\n---\n\nMy prompt.\n";
+        std::fs::write(agents.join("code.md"), old).unwrap();
+        let p = settings_file(d.path(), "goals:\n  max_turns: 20\n");
+
+        assert!(migrate_legacy_agent_file(&agents, &p).unwrap());
+
+        let a = rs::agent_settings_from(&p).unwrap();
+        assert_eq!((a.model.as_deref(), a.thinking_level.as_deref()), (Some("openai:gpt-5"), Some("high")));
+        assert_eq!(std::fs::read_to_string(agents.join("code.md")).unwrap(), old, "the old file is left alone");
+        rs::save_agent_settings_to(&p, &rs::AgentSettings { model: Some("anthropic:claude".into()), thinking_level: None }).unwrap();
+        assert!(!migrate_legacy_agent_file(&agents, &p).unwrap(), "runs only while settings.yaml has no agent block");
+        assert_eq!(rs::agent_settings_from(&p).unwrap().model.as_deref(), Some("anthropic:claude"));
+    }
+
+    #[test]
+    fn a_placeholder_model_in_the_former_file_is_not_carried_over() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("code.md"), "---\nname: code\nmodel: __PROVIDER_MODEL__\nthinking_level: high\n---\n").unwrap();
+        let p = settings_file(d.path(), "");
+        assert!(migrate_legacy_agent_file(d.path(), &p).unwrap());
+        assert_eq!(rs::agent_settings_from(&p).unwrap(), rs::AgentSettings::default());
+        assert!(rs::load_runtime_settings_from(&p).unwrap().agent.is_some(), "the block is written, so it runs once");
+        assert!(!migrate_legacy_agent_file(&d.path().join("missing"), &p).unwrap(), "no former file, nothing to move");
     }
 
     #[tokio::test]
     async fn provider_that_failed_to_build_recovers_after_login() {
         use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
         let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("code.md");
-        std::fs::write(&p, "---\nname: code\nmodel: oauth-plugin:some-model\n---\n\nHi\n").unwrap();
+        let p = settings_file(d.path(), "agent:\n  model: oauth-plugin:some-model\n");
         let logged_in = Arc::new(AtomicBool::new(false));
         let builds = Arc::new(AtomicUsize::new(0));
         let factory: ProviderFactory = {

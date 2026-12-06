@@ -36,15 +36,16 @@ fn key_source(provider: &str, var: &str) -> Option<&'static str> {
     appv3_core::credentials::stored(Some(provider), var).map(|_| "credentials.yaml")
 }
 
-/// Provider prefix of the agent's `model:` (`code.md`).
-fn read_lead_provider(agents_dir: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(agents_dir.join("code.md")).ok()?;
-    let mut lines = text.lines().map(str::trim);
-    if lines.next()? != "---" {
-        return None;
-    }
-    let model = lines.take_while(|l| *l != "---").find_map(|l| l.strip_prefix("model:"))?;
-    let (provider, _) = model.trim().trim_matches(['"', '\'']).split_once(':')?;
+/// The agent's default model (`agent.model` in `settings.yaml`), when one
+/// is chosen.
+fn read_default_model(settings_path: &Path) -> Option<String> {
+    let model = appv3_core::runtime_settings::agent_settings_from(settings_path).ok()?.model;
+    model.filter(|m| !appv3_agent::loader::is_unconfigured_model(Some(m)))
+}
+
+/// Provider prefix of a `<provider>:<model>` id.
+fn provider_of(model: &str) -> Option<String> {
+    let (provider, _) = model.split_once(':')?;
     Some(provider.trim().to_string()).filter(|p| !p.is_empty())
 }
 
@@ -261,16 +262,16 @@ pub fn doctor() -> Result<ExitCode> {
     } else {
         checks.warn(&format!("Database not found: {}  (created on first start)", tilde(&s.database_path)));
     }
-    // Agents.
-    if s.agents_dir.join("code.md").is_file() {
-        checks.ok(&format!("Agents: {}", tilde(&s.agents_dir)));
-    } else {
-        checks.fail(&format!("Agents not found: {}  (start the server to restore the defaults)", tilde(&s.agents_dir)));
+    // The agent's default model.
+    let default_model = read_default_model(&s.runtime_settings_path());
+    match &default_model {
+        Some(m) => checks.ok(&format!("Default model: {m}")),
+        None => checks.fail("No default model  (choose one in Settings → Models)"),
     }
 
     ui::section("Providers");
     let key_vars = provider_key_vars();
-    let lead = read_lead_provider(&s.agents_dir);
+    let lead = default_model.as_deref().and_then(provider_of);
     let mut found: Vec<&str> = vec![];
     for (id, var) in key_vars.iter().map(|(p, v)| (p.as_str(), v.as_str())).chain([("vertexai", "VERTEXAI_API_KEY")]) {
         if let Some(src) = key_source(id, var) {
@@ -284,7 +285,7 @@ pub fn doctor() -> Result<ExitCode> {
     let lead_keyless = lead.as_deref().is_some_and(|p| KEYLESS_PROVIDERS.contains(&p));
     if found.is_empty() && lead_oauth.is_none() && !lead_keyless {
         if lead.is_none() {
-            checks.warn("No agents configured — cannot verify provider credentials");
+            checks.warn("No default model — cannot verify provider credentials");
         } else {
             checks.fail("No LLM provider API key configured");
             let names: Vec<&str> = key_vars.iter().map(|(_, v)| v.as_str()).collect();
@@ -344,22 +345,20 @@ pub fn doctor() -> Result<ExitCode> {
 
 #[cfg(test)]
 mod tests {
-    use super::{collapsed, module_lines, modules_section, read_lead_provider, Mark, ModulesSection};
+    use super::{collapsed, module_lines, modules_section, provider_of, read_default_model, Mark, ModulesSection};
     use serde_json::{json, Value};
 
     #[test]
-    fn lead_provider_comes_from_code_md_frontmatter() {
+    fn the_default_model_comes_from_settings_yaml() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(read_lead_provider(dir.path()), None);
-        // Only `code.md` counts: another agent file is not the agent.
-        std::fs::write(dir.path().join("a.md"), "---\nname: a\nmodel: \"anthropic:claude\"\n---\nbody\n").unwrap();
-        assert_eq!(read_lead_provider(dir.path()), None);
-        std::fs::write(dir.path().join("code.md"), "---\nname: code\nmodel: \"anthropic:claude\"\n---\nbody\n").unwrap();
-        assert_eq!(read_lead_provider(dir.path()).as_deref(), Some("anthropic"));
-        std::fs::write(dir.path().join("code.md"), "---\r\nname: code\r\nmodel: openai:gpt-5.5\r\n---\r\nbody model: x:y\r\n").unwrap();
-        assert_eq!(read_lead_provider(dir.path()).as_deref(), Some("openai"));
-        std::fs::write(dir.path().join("code.md"), "no frontmatter\nmodel: openai:gpt\n").unwrap();
-        assert_eq!(read_lead_provider(dir.path()), None);
+        let p = dir.path().join("settings.yaml");
+        assert_eq!(read_default_model(&p), None, "no file");
+        std::fs::write(&p, "agent:\n  model: __PROVIDER_MODEL__\n").unwrap();
+        assert_eq!(read_default_model(&p), None, "the placeholder is no model");
+        std::fs::write(&p, "agent:\n  model: anthropic:claude\n").unwrap();
+        assert_eq!(read_default_model(&p).as_deref(), Some("anthropic:claude"));
+        assert_eq!(provider_of("anthropic:claude").as_deref(), Some("anthropic"));
+        assert_eq!(provider_of(":x"), None);
     }
 
     fn module(id: &str, state: &str, error: Option<&str>) -> Value {

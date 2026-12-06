@@ -1,19 +1,12 @@
 /**
- * The Agents page is the editor of the one agent, called Default agent (not
- * its file, "code"); it has no list and nothing to delete. The skill editor
- * deletes from one "Delete <thing>" row at its bottom.
+ * The Tools page is a top-level section with nothing to edit or delete. The
+ * skill editor deletes from one "Delete <thing>" row at its bottom.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 
-mock.module('@/components/settings/AgentForm', () => ({ AgentForm: () => <div>form</div> }))
-mock.module('@/components/SessionTools', () => ({ SessionTools: () => null }))
-mock.module('@/queries/useAgentsQuery', () => ({ useAgentsQuery: () => ({ data: undefined }) }))
-
-const AGENT = (name: string) => ({ name, path: `/cfg/agents/${name}.md`, content: `---\nname: ${name}\n---\nHi\n`, config: { tools: [] } })
 mock.module('@/queries', () => ({
-  useCodeAgentQuery: () => ({ data: AGENT('code'), isLoading: false, isError: false, error: null, refetch: () => {} }),
-  useUpdateAgentMutation: () => ({ mutateAsync: async () => ({}), isPending: false }),
+  useRegistryQuery: () => ({ data: { tools: [{ name: 'read', description: 'Read a file.' }], skills: [], providers: [], models: [] }, isLoading: false, isError: false, isPlaceholderData: false, refetch: () => {} }),
   useSkillFileQuery: () => ({
     data: { name: 'mine', path: '/cfg/skills/mine/SKILL.md', content: '---\nname: mine\ndescription: x\n---\nDo.\n', editable: true, built_in: false },
     isLoading: false, isError: false, error: null, refetch: () => {},
@@ -22,26 +15,24 @@ mock.module('@/queries', () => ({
   useDeleteSkillMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
 }))
 
-const { AgentEditorPage } = await import('@/components/settings/pages/settings.agents')
+const { ToolsSettingsPage } = await import('@/components/settings/pages/settings.tools')
 const { SkillEditorPage } = await import('@/components/settings/pages/settings.skills.$name')
 const { mobileBackTarget, parentSection } = await import('@/components/settings/sections')
 
 afterEach(cleanup)
 
-describe('the default agent', () => {
-  it('is the page itself, titled Default agent, with no list, no Back and no Delete', () => {
-    render(<AgentEditorPage />)
-    expect(screen.getByText('Default agent')).toBeTruthy()
-    expect(screen.queryByText('code')).toBeNull()
+describe('the Tools page', () => {
+  it('has no list to pick from, no Back and no Delete', () => {
+    render(<ToolsSettingsPage />)
+    expect(screen.getByText('read')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Back to list' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull()
     expect(document.querySelector('[data-editor-delete]')).toBeNull()
-    expect(screen.queryByText(/profile/i)).toBeNull()
   })
 
   it('is a top-level section: the phone Back button returns to the section list', () => {
-    expect(parentSection('agents')).toBe('agents')
-    expect(mobileBackTarget('agents')).toBe('index')
+    expect(parentSection('tools')).toBe('tools')
+    expect(mobileBackTarget('tools')).toBe('index')
   })
 })
 

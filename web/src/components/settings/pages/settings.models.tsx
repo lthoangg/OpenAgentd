@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
+import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
 
 // ─── Filter types ───────────────────────────────────────────────────────────
 
@@ -79,7 +80,7 @@ export function ModelsSettingsPage() {
   return (
     <SettingsPage
       title="Models"
-      description="Connect the accounts your models come from. Keys stay on this computer."
+      description="Pick the default model, and connect the accounts models come from. Keys stay on this computer."
       actions={
         providers.length > 0 ? (
           <span className="text-xs text-(--color-text-muted) tabular-nums">
@@ -89,6 +90,7 @@ export function ModelsSettingsPage() {
       }
     >
         <div className="space-y-4">
+          <DefaultModelCard />
           {showFilterBar && (
             <SearchBar
               placeholder="Filter…"

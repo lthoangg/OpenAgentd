@@ -697,15 +697,15 @@ async fn save_provider_named(id: String, raw: Bytes) -> ApiResult<Response> {
     Ok(json(json!({"saved": true, "credential_id": cid, "default_model": default_model, "agents_updated": agents_updated})))
 }
 
-/// After a provider gains a credential: when agents still wait for a model,
-/// give them the provider's suggested one (`appv3_providers::suggest`), read
-/// from its live model list. Models the user chose are never replaced.
+/// After a provider gains a credential: when the agent still waits for a
+/// model, give it the provider's suggested one (`appv3_providers::suggest`),
+/// read from its live model list. A model the user chose is never replaced.
 /// Returns the model set (`None` when nothing changed) and the agents updated.
 async fn configure_default_model_for(id: &str) -> (Option<String>, Vec<String>) {
-    let dir = settings().agents_dir.clone();
+    let path = settings().runtime_settings_path();
     let waiting = {
-        let dir = dir.clone();
-        blocking(move || appv3_agent::loader::has_unconfigured_agent_models(&dir)).await
+        let path = path.clone();
+        blocking(move || appv3_agent::loader::has_unconfigured_agent_model(&path)).await
     };
     if !waiting {
         return (None, vec![]);
@@ -717,7 +717,7 @@ async fn configure_default_model_for(id: &str) -> (Option<String>, Vec<String>) 
         return (None, vec![]);
     };
     let model = pm.clone();
-    let updated = blocking(move || appv3_agent::loader::configure_unconfigured_agent_models(&dir, &model)).await;
+    let updated = configured_agents(blocking(move || appv3_agent::loader::configure_unconfigured_agent_model(&path, &model)).await);
     tracing::info!("default_model_set provider_model={} agents={:?}", pm, updated);
     if updated.is_empty() {
         return (None, updated);
@@ -946,7 +946,17 @@ async fn order_credentials(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<
     Ok(json(json!({"provider": id, "credentials": credentials_json(entry)})))
 }
 
-/// `POST /settings/default-model`: set a model on every agent that has none
+/// The `agents_updated` list a model change reports: the one agent, when
+/// its model was set.
+fn configured_agents(changed: bool) -> Vec<String> {
+    if changed {
+        vec![appv3_agent::loader::AGENT_NAME.to_string()]
+    } else {
+        vec![]
+    }
+}
+
+/// `POST /settings/default-model`: set the agent's model when it has none
 /// yet. Takes `provider_model` (`<provider>:<model>`), or `provider` to use
 /// that provider's suggested model from its live list.
 async fn default_model(raw: Bytes) -> ApiResult<Response> {
@@ -971,8 +981,8 @@ async fn default_model(raw: Bytes) -> ApiResult<Response> {
             appv3_providers::suggest::suggested_model(&id, &live).ok_or_else(|| ApiError::unprocessable(format!("{} lists no models to use.", s(entry, "label"))))?
         }
     };
-    let dir = settings().agents_dir.clone();
+    let path = settings().runtime_settings_path();
     let model = pm.clone();
-    let updated = blocking(move || appv3_agent::loader::configure_unconfigured_agent_models(&dir, &model)).await;
+    let updated = configured_agents(blocking(move || appv3_agent::loader::configure_unconfigured_agent_model(&path, &model)).await);
     Ok(json(json!({"agents_updated": updated, "provider_model": pm})))
 }

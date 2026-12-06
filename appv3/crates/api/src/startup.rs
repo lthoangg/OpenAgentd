@@ -4,12 +4,9 @@ use appv3_agent::loader;
 use appv3_core::settings;
 use appv3_db::DbPool;
 
-const DEFAULT_NEW_USER_MODEL: &str = "__PROVIDER_MODEL__";
-
 /// `ensure_workspace_initialized`.
 pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
     let s = settings();
-    let is_new_user = !s.runtime_settings_path().exists() && !s.agents_dir.exists();
     s.ensure_dirs()?;
     for d in &s.plugins_dirs {
         std::fs::create_dir_all(d)?;
@@ -20,23 +17,24 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
     if !pref.exists() {
         std::fs::write(&pref, appv3_memory::PREFERENCES_TEMPLATE)?;
     }
-    appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), DEFAULT_NEW_USER_MODEL)?;
-    let mut written = 0;
-    std::fs::create_dir_all(&s.agents_dir)?;
-    if loader::ensure_builtin_code_agent(&s.agents_dir)? {
-        written += 1;
+    appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), appv3_core::runtime_settings::PROVIDER_MODEL_PLACEHOLDER)?;
+    // The agent's prompt is built in; an older install's `agents/code.md`
+    // gives its model and thinking level to `settings.yaml` once.
+    match loader::migrate_legacy_agent_file(&s.legacy_agents_dir, &s.runtime_settings_path()) {
+        Ok(true) => tracing::info!("workspace_agent_settings_migrated from={}", s.legacy_agents_dir.display()),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("workspace_agent_settings_migration_failed error={}", e),
     }
-    if is_new_user {
-        loader::configure_unconfigured_agent_models(&s.agents_dir, DEFAULT_NEW_USER_MODEL);
+    if appv3_core::settings::env_var("OPENAGENTD_AGENTS_DIR").is_some() {
+        tracing::warn!("agents_dir_setting_ignored: OPENAGENTD_AGENTS_DIR is only read to move an old code.md; the agent's model lives in settings.yaml");
     }
-    tracing::info!("workspace_builtin_agents_installed agents={}", written);
     Ok(())
 }
 
 /// Lifespan startup: starts the built-in modules (`crate::modules`) on the
 /// global kernel, then one module per plugin folder (`crate::plugins`).
 /// Returns the error of a critical module that cannot start, e.g. an
-/// invalid agents dir (v2 re-raises and the server never starts).
+/// unreadable `settings.yaml`.
 pub async fn startup(pool: &DbPool) -> anyhow::Result<()> {
     tracing::info!("server_starting version={} app_env={}", appv3_core::VERSION, settings().app_env);
     let k = appv3_kernel::global();

@@ -241,13 +241,15 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// Raised by 121 for `script` to say images from inner calls (`read`, MCP
 /// screenshots) are attached to the script result (up to 10, keeping the
 /// latest).
-const LEAD_ALWAYS_ON_CHARS: usize = 42_242;
+/// Raised by 204 when the agent's prompt (`data/agentd.md`) became generic
+/// and its tool mechanics moved to the runtime protocol under a heading of
+/// their own, each rule with a bold label.
+const LEAD_ALWAYS_ON_CHARS: usize = 42_446;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
     let registry = default_tool_registry();
-    let mut names = prompts::coding_tools();
-    names.extend(appv3_agent::tool_registry::base_tools().map(String::from));
+    let names: Vec<String> = appv3_agent::tool_registry::own_tool_names().into_iter().map(String::from).collect();
     let (system, mut tools) = first_call_with("budget", false, names.iter().map(|n| registry[n].clone()).collect()).await;
     // Leave out what differs by machine: the temp root and the shell's OS line.
     // The prompt shows the root canonicalized (`/private/var/...` on macOS, the

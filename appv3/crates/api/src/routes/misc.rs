@@ -432,7 +432,7 @@ async fn diagnostics(q: Qs) -> ApiResult<Response> {
     let body = blocking(move || {
         let s = settings();
         let providers: Map<String, Value> = SECRET_FIELDS.iter().map(|k| (k.to_string(), json!(secret_present(k)))).collect();
-        let loadable = match std::panic::catch_unwind(|| manager::validate_agents_dir(None)) {
+        let loadable = match std::panic::catch_unwind(manager::agent_model_configured) {
             Ok(Ok(b)) => json!(b),
             _ => Value::Null,
         };
@@ -452,7 +452,7 @@ async fn diagnostics(q: Qs) -> ApiResult<Response> {
             },
             "dirs": {
                 "data": dirs(&s.data_dir), "config": dirs(&s.config_dir), "state": dirs(&s.state_dir), "cache": dirs(&s.cache_dir),
-                "workspace": dirs(&s.workspace_dir), "agents": dirs(&s.agents_dir), "skills": dirs(&s.skills_dir),
+                "workspace": dirs(&s.workspace_dir), "skills": dirs(&s.skills_dir),
             },
             "providers": providers,
             "env": safe_env(),

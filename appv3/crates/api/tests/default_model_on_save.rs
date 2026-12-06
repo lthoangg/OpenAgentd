@@ -1,6 +1,8 @@
-//! Connecting the first provider gives agents that have no model yet the
-//! provider's suggested one, so a saved key alone is enough to chat. Models
-//! the user chose are never replaced.
+//! Connecting the first provider gives the agent, when it has no model yet,
+//! the provider's suggested one, so a saved key alone is enough to chat. A
+//! model the user chose is never replaced. The model lives in
+//! `settings.yaml` (`agent.model`), read and written by
+//! `GET|PUT /api/agent/settings`.
 //!
 //! Settings and the plugin registry are process-global, so this file is its
 //! own test binary with one test and a fixture plugin written to a temp dir.
@@ -47,17 +49,12 @@ impl Client {
     }
 }
 
-fn agent(name: &str, model: &str) -> String {
-    format!("---\nname: {name}\ndescription: {name} agent\nmodel: {model}\n---\nYou are {name}.\n")
-}
-
-fn model_of(path: &std::path::Path) -> String {
-    let text = std::fs::read_to_string(path).unwrap();
-    text.lines().find_map(|l| l.strip_prefix("model: ")).unwrap_or_default().to_string()
+fn model_of(path: &std::path::Path) -> Option<String> {
+    appv3_core::runtime_settings::agent_settings_from(path).unwrap().model
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() {
+async fn saving_the_first_key_sets_the_suggested_model_when_none_is_chosen() {
     let root = tempfile::tempdir().unwrap();
     let r = root.path();
     for (k, d) in [
@@ -73,7 +70,7 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     std::env::set_var("OPENAGENTD_ENV", "production");
     std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
     std::env::set_var("OPENAGENTD_PLUGINS_DIRS", r.join("plugins"));
-    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "AGENTS_DIR", "KEYONLY_KEY"] {
+    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_AGENTS_DIR", "AGENTS_DIR", "KEYONLY_KEY"] {
         std::env::remove_var(k);
     }
     std::fs::create_dir_all(r.join("plugins")).unwrap();
@@ -81,13 +78,8 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
-    std::fs::create_dir_all(&s.agents_dir).unwrap();
-    let code = s.agents_dir.join("code.md");
-    let explorer = s.agents_dir.join("explorer.md");
-    let mine = s.agents_dir.join("mine.md");
-    std::fs::write(&code, agent("code", "__PROVIDER_MODEL__")).unwrap();
-    std::fs::write(&explorer, agent("explorer", "__PROVIDER_MODEL__")).unwrap();
-    std::fs::write(&mine, agent("mine", "openai:gpt-5.5")).unwrap();
+    // A fresh install: no settings.yaml, so no model is chosen.
+    let settings_yaml = s.runtime_settings_path();
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
     appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_agent::manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
@@ -105,11 +97,10 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     let (st, v) = c.json("PUT", "/api/settings/providers/keyonly", json!({"api_key": FIRST_KEY})).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["default_model"], json!("keyonly:model-a"), "{v}");
-    assert_eq!(v["agents_updated"], json!(["code.md"]), "{v}");
-    assert_eq!(model_of(&code), "keyonly:model-a");
-    // Only `code.md` is an agent: other files in the folder are left alone.
-    assert_eq!(model_of(&explorer), "__PROVIDER_MODEL__");
-    assert_eq!(model_of(&mine), "openai:gpt-5.5", "a model the user chose is kept");
+    assert_eq!(v["agents_updated"], json!(["code"]), "{v}");
+    assert_eq!(model_of(&settings_yaml).as_deref(), Some("keyonly:model-a"));
+    let (st, v) = c.json("GET", "/api/agent/settings", Value::Null).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"model": "keyonly:model-a", "thinking_level": null})));
     // The idle session picks the change up without waiting for a turn.
     let (_, v) = c.json("GET", &registry, Value::Null).await;
     assert_eq!(lead_model(&v), json!("keyonly:model-a"), "{v}");
@@ -118,14 +109,25 @@ async fn saving_the_first_key_sets_the_suggested_model_on_unconfigured_agents() 
     let (st, v) = c.json("PUT", "/api/settings/providers/keyonly", json!({"api_key": SECOND_KEY})).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!((v["default_model"].clone(), v["agents_updated"].clone()), (Value::Null, json!([])), "{v}");
-    assert_eq!(model_of(&code), "keyonly:model-a");
+    assert_eq!(model_of(&settings_yaml).as_deref(), Some("keyonly:model-a"));
+
+    // ── the Default model card: pick another model, then clear it ────────
+    let (st, v) = c.json("PUT", "/api/agent/settings", json!({"model": "keyonly:model-b"})).await;
+    assert_eq!((st, v["model"].clone()), (StatusCode::OK, json!("keyonly:model-b")), "{v}");
+    let (_, v) = c.json("GET", &registry, Value::Null).await;
+    assert_eq!(lead_model(&v), json!("keyonly:model-b"), "the idle session follows the new default: {v}");
+    let (st, v) = c.json("PUT", "/api/agent/settings", json!({"model": "no-colon"})).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (st, v) = c.json("PUT", "/api/agent/settings", json!({"tools": ["read"]})).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "tools are not a setting: {v}");
+    let (st, _) = c.json("PUT", "/api/agent/settings", json!({"model": null})).await;
+    assert_eq!(st, StatusCode::OK);
 
     // ── "Use" for a detected provider: the server picks the model ────────
-    std::fs::write(&code, agent("code", "__PROVIDER_MODEL__")).unwrap();
     let (st, v) = c.json("POST", "/api/settings/default-model", json!({"provider": "keyonly"})).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!((v["provider_model"].clone(), v["agents_updated"].clone()), (json!("keyonly:model-a"), json!(["code.md"])), "{v}");
-    assert_eq!(model_of(&code), "keyonly:model-a");
+    assert_eq!((v["provider_model"].clone(), v["agents_updated"].clone()), (json!("keyonly:model-a"), json!(["code"])), "{v}");
+    assert_eq!(model_of(&settings_yaml).as_deref(), Some("keyonly:model-a"));
 
     // An explicit model still works, and bad bodies are refused.
     let (st, v) = c.json("POST", "/api/settings/default-model", json!({"provider_model": "keyonly:model-b"})).await;

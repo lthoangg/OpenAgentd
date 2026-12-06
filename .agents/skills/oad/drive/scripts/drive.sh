@@ -124,15 +124,9 @@ cmd_up() {
   echo $! >"$DRIVE_DIR/api.pid"
   wait_for "backend" "$API/health/ready" api
 
-  # Point every seeded agent at the stub.
-  for f in "$DRIVE_DIR"/config/agents/*.md; do
-    python3 - "$f" <<'PY'
-import re, sys
-path = sys.argv[1]
-text = open(path).read()
-open(path, "w").write(re.sub(r"^model: .*$", "model: local:stub", text, count=1, flags=re.M))
-PY
-  done
+  # Point the agent's default model at the stub (settings.yaml → agent:).
+  curl -sf -X PUT "$API/agent/settings" -H 'Content-Type: application/json' -d '{"model": "local:stub"}' >/dev/null \
+    || fail "the backend did not take the stub as the default model"
 
   # Have the backend read each provider's model list from the stub, as the
   # Settings page does when a provider is connected.

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import {
-  cancelQueuedMessage, createWorktree, getCodeAgent, getRegistry,
+  cancelQueuedMessage, createWorktree, getAgentSettings, getRegistry,
   listTeam, listWaiting, postAgentChat,
-  resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateCodeAgent,
+  resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateAgentSettings,
   submitOAuthCallback, updateSessionTitle, workspaceMediaUrl,
 } from '@/api/client'
 import * as api from '@/api/client'
@@ -403,28 +403,27 @@ describe('team API', () => {
     expect(await stopCommand('session-123', 3)).toBe(false)
   })
 
-  it('reads and saves the one agent, `code`, and reads the registry', async () => {
-    const calls: { url: string; method?: string }[] = []
+  it('reads and saves the default model, and reads the registry', async () => {
+    const calls: { url: string; method?: string; body?: unknown }[] = []
     globalThis.fetch = mock((input: unknown, init?: unknown) => {
-      calls.push({ url: String(input), method: (init as RequestInit | undefined)?.method })
+      const req = init as RequestInit | undefined
+      calls.push({ url: String(input), method: req?.method, body: req?.body })
       return Promise.resolve(new Response(JSON.stringify({
-        name: 'code',
-        path: '/tmp/code.md',
-        content: '---\nname: code\n---\nPrompt',
+        model: 'openai:gpt-5', thinking_level: null,
         tools: [], skills: [], providers: [], models: [],
       })))
     }) as typeof fetch
 
-    await getCodeAgent()
-    expect(calls[0]).toEqual({ url: '/api/agents/code', method: undefined })
-    await updateCodeAgent('updated content')
-    expect(calls[1]).toEqual({ url: '/api/agents/code', method: 'PUT' })
+    expect(await getAgentSettings()).toMatchObject({ model: 'openai:gpt-5' })
+    expect(calls[0]).toEqual({ url: '/api/agent/settings', method: undefined, body: undefined })
+    await updateAgentSettings({ thinking_level: 'high' })
+    expect(calls[1]).toEqual({ url: '/api/agent/settings', method: 'PUT', body: '{"thinking_level":"high"}' })
     await getRegistry()
-    expect(calls[2]).toEqual({ url: '/api/agents/registry', method: undefined })
+    expect(calls[2]).toMatchObject({ url: '/api/agents/registry', method: undefined })
   })
 
   it('has no client for agent profiles: the server has only the one agent', () => {
-    for (const removed of ['listAgentFiles', 'getAgent', 'createAgent', 'updateAgent', 'deleteAgent']) {
+    for (const removed of ['listAgentFiles', 'getAgent', 'createAgent', 'updateAgent', 'deleteAgent', 'getCodeAgent', 'updateCodeAgent']) {
       expect(removed in api).toBe(false)
     }
   })

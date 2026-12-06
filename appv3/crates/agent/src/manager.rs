@@ -2,10 +2,9 @@
 
 use crate::loader::{self, ProviderFactory};
 use crate::session::AgentSession;
-use appv3_core::settings::settings;
 use appv3_db::DbPool;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -78,27 +77,11 @@ pub fn validate_workspace(workspace: &str, require_exists: bool) -> Result<Strin
     Ok(resolved.display().to_string())
 }
 
-pub fn resolve_agents_dir() -> PathBuf {
-    let p = &settings().agents_dir;
-    if p.is_absolute() {
-        p.clone()
-    } else {
-        std::env::current_dir().unwrap_or_default().join(p)
-    }
-}
-
-/// `validate_agents_dir` (no cache: the check is cheap).
-pub fn validate_agents_dir(dir: Option<&Path>) -> Result<bool, String> {
-    let resolved = appv3_tools::denied::resolve(&dir.map(Path::to_path_buf).unwrap_or_else(resolve_agents_dir));
-    if !resolved.is_dir() {
-        return Ok(false);
-    }
-    let canonical = resolved.join("code.md");
-    if !canonical.is_file() {
-        return Ok(false);
-    }
-    loader::validate_canonical_code_profile(&canonical)?;
-    Ok(true)
+/// Whether the agent can load: `Ok(true)` with a model chosen, `Ok(false)`
+/// while it waits for one, `Err` when `settings.yaml` cannot be read.
+pub fn agent_model_configured() -> Result<bool, String> {
+    let a = appv3_core::runtime_settings::agent_settings().map_err(|e| e.to_string())?;
+    Ok(!loader::is_unconfigured_model(a.model.as_deref()))
 }
 
 /// `is_active` covers working, waiting on a question and waiting for a
@@ -215,9 +198,7 @@ pub async fn get_or_start_agent_session(workspace: &str, session_id: Option<&str
     // prompt; only its parent link differs.
     let parent = row.as_ref().and_then(|r| r.parent_session_id.clone());
     let session = {
-        let Some(agent) = loader::load_code_agent(&resolve_agents_dir(), &m.factory).map_err(ManagerError::Profile)? else {
-            return Ok(None);
-        };
+        let agent = loader::load_agent(&m.factory).map_err(ManagerError::Profile)?;
         AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), parent)
     };
     if let Some(sid) = session_id.filter(|s| !s.is_empty()) {

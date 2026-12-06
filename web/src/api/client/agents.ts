@@ -1,11 +1,12 @@
 /**
- * OpenAgentd API client — config group: /agents, /skills, /commands, /snippets.
+ * OpenAgentd API client — config group: /agent/settings, /agents/registry,
+ * /skills, /commands, /snippets.
  */
 
 import { apiBaseUrl } from '../base-url'
 import { parseDetailOrThrow } from './_shared'
 import type {
-  AgentDetail,
+  AgentSettings,
   RegistryResponse,
   SkillListResponse,
   SkillDetail,
@@ -16,19 +17,21 @@ import type {
   SnippetRenderResponse,
 } from '../types'
 
-export async function getCodeAgent(): Promise<AgentDetail> {
-  const res = await fetch(`${apiBaseUrl()}/agents/code`)
-  if (!res.ok) await parseDetailOrThrow(res, 'GET /agents/code')
+/** The agent's default model and thinking level (`settings.yaml` → `agent:`). */
+export async function getAgentSettings(): Promise<AgentSettings> {
+  const res = await fetch(`${apiBaseUrl()}/agent/settings`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /agent/settings')
   return res.json()
 }
 
-export async function updateCodeAgent(content: string): Promise<AgentDetail> {
-  const res = await fetch(`${apiBaseUrl()}/agents/code`, {
+/** Change either field; `null` clears it. A new model drops a level it does not offer. */
+export async function updateAgentSettings(patch: Partial<AgentSettings>): Promise<AgentSettings> {
+  const res = await fetch(`${apiBaseUrl()}/agent/settings`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'code', content }),
+    body: JSON.stringify(patch),
   })
-  if (!res.ok) await parseDetailOrThrow(res, 'PUT /agents/code')
+  if (!res.ok) await parseDetailOrThrow(res, 'PUT /agent/settings')
   return res.json()
 }
 

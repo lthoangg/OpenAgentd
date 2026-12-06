@@ -152,11 +152,12 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::OK);
     assert!(plugins["plugins"].is_array() && plugins["unported"].is_array(), "{plugins}");
 
-    // ── first-run workspace: the one builtin agent ───────────────────────
-    let (st, v) = c.json("GET", "/api/agents", None).await;
-    assert_eq!(st, StatusCode::OK);
-    let names: Vec<&str> = v["agents"].as_array().unwrap().iter().map(|a| a["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["code"], "agent profiles are gone: only `code` is listed");
+    // ── first-run workspace: the built-in agent waits for a model ─────────
+    let (st, v) = c.json("GET", "/api/agent/settings", None).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"model": null, "thinking_level": null})));
+    assert!(!appv3_core::settings().legacy_agents_dir.exists(), "no agents folder is created");
+    let (st, _) = c.json("GET", "/api/agents", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "the agent file API is gone");
 
     // ── validation envelopes (pydantic shape) ────────────────────────────
     let (st, v) = c.json("PUT", "/api/settings/denied-paths", Some(json!({"x": 1}))).await;
@@ -584,19 +585,27 @@ async fn http_api_end_to_end() {
 
     // ── desktop token middleware ─────────────────────────────────────────
     let authed = Client::new(create_app(AppState { pool: pool.clone() }, Policy { token: Arc::new("tok".into()), ..Policy::from_env() }));
-    let (st, v) = authed.json("GET", "/api/agents", None).await;
+    let (st, v) = authed.json("GET", "/api/agent/settings", None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     assert_eq!(v, json!({"detail": "Unauthorized — OpenAgentd access key required."}));
     let (st, _) = authed.json("GET", "/api/health/live", None).await;
     assert_eq!(st, StatusCode::OK);
-    let (st, _) = authed.json("GET", "/api/agents?_token=tok", None).await;
+    let (st, _) = authed.json("GET", "/api/agent/settings?_token=tok", None).await;
     assert_eq!(st, StatusCode::OK);
-    let (st, _, _) = authed.send(Request::get("/api/agents").header("authorization", "Bearer tok").body(Body::empty()).unwrap()).await;
+    let (st, _, _) = authed.send(Request::get("/api/agent/settings").header("authorization", "Bearer tok").body(Body::empty()).unwrap()).await;
     assert_eq!(st, StatusCode::OK);
 
     // ── CORS preflight (Starlette semantics) with an access key ──────────
     let (st, h, body) = authed
-        .send(Request::builder().method("OPTIONS").uri("/api/agents").header("origin", "http://x").header("access-control-request-method", "GET").body(Body::empty()).unwrap())
+        .send(
+            Request::builder()
+                .method("OPTIONS")
+                .uri("/api/agent/settings")
+                .header("origin", "http://x")
+                .header("access-control-request-method", "GET")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await;
     assert_eq!((st, body.as_slice()), (StatusCode::OK, b"OK".as_slice()));
     assert_eq!(h.get("access-control-allow-origin").unwrap(), "http://x");
@@ -656,11 +665,11 @@ async fn http_api_end_to_end() {
     // `<img>` or a link from another port or site is refused; a client that
     // is not a browser sends neither header and passes.
     for site in ["cross-site", "same-site"] {
-        let (st, _, _) = c.send(Request::get("/api/agents").header("host", "localhost:8000").header("sec-fetch-site", site).body(Body::empty()).unwrap()).await;
+        let (st, _, _) = c.send(Request::get("/api/agent/settings").header("host", "localhost:8000").header("sec-fetch-site", site).body(Body::empty()).unwrap()).await;
         assert_eq!(st, StatusCode::FORBIDDEN, "{site}");
     }
     for site in ["same-origin", "none"] {
-        let (st, _, _) = c.send(Request::get("/api/agents").header("host", "localhost:8000").header("sec-fetch-site", site).body(Body::empty()).unwrap()).await;
+        let (st, _, _) = c.send(Request::get("/api/agent/settings").header("host", "localhost:8000").header("sec-fetch-site", site).body(Body::empty()).unwrap()).await;
         assert_eq!(st, StatusCode::OK, "{site}");
     }
     let upgrade = Request::get("/api/terminal/ws?ticket=x")
@@ -674,10 +683,10 @@ async fn http_api_end_to_end() {
     let (st, _, _) = c.send(upgrade).await;
     assert_eq!(st, StatusCode::FORBIDDEN);
     // DNS rebinding: a same-origin GET carries no Origin, only a foreign Host.
-    let (st, _, _) = c.send(Request::get("/api/agents").header("host", "attacker.example:8000").body(Body::empty()).unwrap()).await;
+    let (st, _, _) = c.send(Request::get("/api/agent/settings").header("host", "attacker.example:8000").body(Body::empty()).unwrap()).await;
     assert_eq!(st, StatusCode::FORBIDDEN);
     for host in ["localhost:8000", "127.0.0.1:8000", "[::1]:8000"] {
-        let (st, _, _) = c.send(Request::get("/api/agents").header("host", host).body(Body::empty()).unwrap()).await;
+        let (st, _, _) = c.send(Request::get("/api/agent/settings").header("host", host).body(Body::empty()).unwrap()).await;
         assert_eq!(st, StatusCode::OK, "{host}");
     }
 
@@ -686,7 +695,7 @@ async fn http_api_end_to_end() {
     let lan =
         Client { app: create_app(AppState { pool: pool.clone() }, Policy { token: Arc::new("tok".into()), ..Policy::from_env() }), local: "192.168.1.100:4082".parse().unwrap() };
     let lan_get = |origin: &str, auth: Option<&str>| {
-        let mut b = Request::get("/api/agents").header("host", "192.168.1.100:4082").header("origin", origin);
+        let mut b = Request::get("/api/agent/settings").header("host", "192.168.1.100:4082").header("origin", origin);
         if let Some(a) = auth {
             b = b.header("authorization", a);
         }
@@ -1533,7 +1542,7 @@ async fn mcp_app_panel_flow(pool: &appv3_db::DbPool, ws: &std::path::Path) {
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     let (st, _, _) = c.send(Request::post("/api/mcp/app-frames/x").body(Body::empty()).unwrap()).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
-    let (st, h, _) = c.send(Request::get("/api/agents").header("authorization", "Bearer tok").body(Body::empty()).unwrap()).await;
+    let (st, h, _) = c.send(Request::get("/api/agent/settings").header("authorization", "Bearer tok").body(Body::empty()).unwrap()).await;
     assert_eq!((st, h.get("x-frame-options").unwrap().to_str().unwrap()), (StatusCode::OK, "DENY"), "every other response stays unframeable");
 
     // The panel's report for the model is bound to the same stored result.

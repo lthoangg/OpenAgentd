@@ -18,10 +18,8 @@ fn setup_roots(root: &Path) {
     }
     std::env::set_var("HOME", root.join("home"));
     std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("AGENTS_DIR");
     std::fs::create_dir_all(root.join("home")).unwrap();
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    std::fs::create_dir_all(&appv3_core::settings::settings().agents_dir).unwrap();
 }
 
 async fn session(pool: &appv3_db::DbPool, ws: &str, parent: Option<&str>) -> String {
@@ -37,7 +35,7 @@ async fn working(pool: &appv3_db::DbPool, ws: &str, sender: &str) -> String {
     sid
 }
 
-/// Send a delegated request in a process with no agent manager: the cap is
+/// Send a delegated request in a process whose agent cannot load: the cap is
 /// checked first, so the error says which check stopped it, and a request
 /// under the cap fails later, at starting the agent.
 async fn try_start(pool: &appv3_db::DbPool, ws: &str, from: &str) -> String {
@@ -52,7 +50,10 @@ async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
     setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     // A request under the cap creates its session, then cannot start the
-    // agent: the factory has no provider, so none is configured.
+    // agent: `settings.yaml` does not parse, so the agent cannot load.
+    let settings_yaml = appv3_core::settings::settings().runtime_settings_path();
+    std::fs::create_dir_all(settings_yaml.parent().unwrap()).unwrap();
+    std::fs::write(&settings_yaml, "agent: [\n").unwrap();
     appv3_agent::manager::init(pool.clone(), std::sync::Arc::new(|_, _| Err(appv3_providers::ProviderError::Unconfigured("no provider".into()))));
     let dir = root.join("project");
     std::fs::create_dir_all(&dir).unwrap();
@@ -73,7 +74,7 @@ async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
         last = working(&pool, &ws, &lead).await;
     }
     let e = try_start(&pool, &ws, &b).await;
-    assert!(e.contains("No agent is configured"), "19 working agents leave room for one more: {e}");
+    assert!(e.contains("settings.yaml"), "19 working agents leave room for one more: {e}");
 
     // The 20th, started deep in the chain (its session is linked before the
     // agent starts, so it holds the slot), fills the conversation for all.
@@ -85,5 +86,5 @@ async fn twenty_working_agents_cap_a_whole_conversation_at_any_depth() {
     // A stopped agent no longer counts.
     assert!(delegation::stop_link(&pool, &lead, &last).await);
     let e = try_start(&pool, &ws, &lead).await;
-    assert!(e.contains("No agent is configured"), "{e}");
+    assert!(e.contains("settings.yaml"), "{e}");
 }

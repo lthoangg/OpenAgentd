@@ -10,16 +10,37 @@ Part of the [feature catalogue](../features.md), under *2. Agent runtime*. The i
 OpenAgentd runs as a single-agent runtime cockpit. The agent drives the conversation,
 executes tools, manages its task list, and inspects workspace repositories.
 
-- **Single-agent cockpit** `[since v1.0, updated v2.1.0]` — exactly one primary agent
-  configuration (`agents/code.md`) drives every conversation.
+- **Single-agent cockpit** `[since v1.0, updated v2.1.0, v3.68.0]` — exactly one agent
+  drives every conversation. Its prompt (`data/agentd.md`) and tools are built
+  into the app; only its default model and thinking level are settings.
+- **One built-in agent, no agent file** `[v3.68.0]` — the agent is
+  "OpenAgentd", described generically rather than as a coding agent (Code and
+  Plan modes set what it may change). How the app's tools work (`script`,
+  `todo`, `patch`, `AGENTS.md` scope, `team` and worktrees, long sessions) is
+  in the runtime protocol every agent gets, under *Working in OpenAgentd*.
+  - Every built-in tool is always on; there is no `tools:` list.
+  - The default model and thinking level live under `agent:` in
+    `settings.yaml`, set in Settings → Models → **Default model** (one
+    provider·model picker and the model's thinking levels) or with
+    `GET|PUT /api/agent/settings`. Connecting the first provider still fills in
+    its suggested model.
+  - Settings → Agents is now Settings → **Tools**, a read-only list of the
+    built-in tools by group. `/api/agents` and `/api/agents/code` are gone;
+    `/api/agents/registry` stays.
+  - An older install's `agents/code.md` gives its model and thinking level to
+    `settings.yaml` once, on the first start (while there is no `agent:`
+    block). The file is left where it is and nothing reads it after that; a
+    custom prompt or `tools:` list in it no longer applies, which is logged
+    (`agent_file_overrides_dropped`). No agents folder is created.
+    `OPENAGENTD_AGENTS_DIR` only says where that old file is.
 - **One `team` tool hands out every job** `[v3.67.0]` — the agent hands work to
   another agent with one tool, whether the job stays in this checkout, goes to a
   worktree of its own, or goes to another workspace. `workspace` and `ask_lead`
   are gone; a session that calls `workspace`, `send_to_workspace` or `delegate`
   is told to use `team`.
   - `team(message=…)` starts a copy of the agent that calls it: the same
-    system prompt, tools, skills, model and thinking level. There is one agent
-    (`agents/code.md`), so the call takes no `profile` and no `model`; an old
+    system prompt, tools, skills, model and thinking level. There is one agent,
+    so the call takes no `profile` and no `model`; an old
     call that passes them still works and the fields are ignored. The copy
     runs here, in a worktree (`worktree='auth'` creates branch `oad/auth` when
     it does not exist), or in a workspace that shares a group
@@ -70,10 +91,10 @@ executes tools, manages its task list, and inspects workspace repositories.
     "here" are dropped; the result says what was dropped.
   - Settings → Agents is one editor for the default agent; creating and
     deleting agent profiles is gone *(deprecated in v3.67.0: there is one
-    agent)*. `/api/agents` lists only `code`, and the endpoints that created,
-    changed and deleted member agents are gone. Files left in the agents
-    folder from earlier profiles are ignored: not deleted, not reconfigured.
-    `agentd doctor` checks only `code.md`.
+    agent)*. *(Deprecated in v3.68.0: the agent has no file and Settings →
+    Agents became Settings → Tools; see **One built-in agent, no agent
+    file**.)* Files left in the agents folder are ignored: not deleted, not
+    reconfigured.
   - Messages between workspaces are always on: workspace groups alone decide
     which workspaces reach each other. The **Let agents message other
     workspaces** switch is gone, and `workspace_messages` left in
@@ -523,15 +544,16 @@ executes tools, manages its task list, and inspects workspace repositories.
   Since `[v3.40.0]` the choice is made in the run picker under the composer,
   saved on the session as soon as it is picked (not on the next send), and
   can include the account to run on.
-- **Coding agent file** `[since v1.0, updated v2.1.0, v3.67.0]` — `agents/code.md` is the
- one agent file, tuned for workspace-aware coding sessions; other files in the
- agents folder are ignored.
+- **Coding agent file** `[since v1.0, updated v2.1.0, v3.67.0]` *(deprecated in
+ v3.68.0: the prompt is built in and the model is in `settings.yaml`)* —
+ `agents/code.md` was the one agent file, tuned for workspace-aware coding
+ sessions; other files in the agents folder are ignored.
 - **Built-in first-party agent** `[v1.23.0, v1.118.0, v2.14.0]` — the default `code`
  agent keeps its core prompts, tools, and descriptions versioned in code; generated/user
  `.md` files remain lightweight extension points for model knobs, thinking levels,
  and extra capabilities, while custom instructions are maintained in global and
  repository `AGENTS.md` files.
-- **Automatic first-run materialization** `[v1.37.0, v1.118.0]` — application
- startup creates a missing `agents/code.md` and editable runtime
- configuration directly from code. No separate initialization command or
+- **Automatic first-run materialization** `[v1.37.0, v1.118.0]` *(updated in
+ v3.68.0: no `agents/code.md` is created)* — application startup creates the
+ editable runtime configuration directly from code. No separate initialization command or
  downloaded template bundle is required, and existing user files are preserved.

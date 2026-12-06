@@ -59,7 +59,7 @@ mock.module('@/components/settings/pages/settings.general', () => ({
   GeneralSettingsPage: () => <div>general<span>Text size</span><button role="radio" aria-checked="false">Compact</button></div>,
 }))
 mock.module('@/components/settings/pages/settings.switch_computer', () => ({ SwitchComputerSettingsPage: () => <div>connection</div> }))
-mock.module('@/components/settings/pages/settings.agents', () => ({ AgentEditorPage: () => <div>agents</div> }))
+mock.module('@/components/settings/pages/settings.tools', () => ({ ToolsSettingsPage: () => <div>tools</div> }))
 mock.module('@/components/settings/pages/settings.skills', () => ({ SkillsListPage: () => <div>skills</div> }))
 mock.module('@/components/settings/pages/settings.skills.new', () => ({ NewSkillPage: () => <div>new-skill</div> }))
 mock.module('@/components/settings/pages/settings.skills.$name', () => ({ SkillEditorPage: () => <div>skill-edit</div> }))
@@ -355,7 +355,7 @@ describe('SettingsModal — icon rail below 900px with a mouse', () => {
     // The close button's own hint may be open too (it holds focus first).
     await waitFor(() => {
       const tips = [...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent ?? '')
-      expect(tips.some((t) => t.includes('Models') && t.includes('The accounts and API keys your models come from'))).toBe(true)
+      expect(tips.some((t) => t.includes('Models') && t.includes('The default model, and the accounts and API keys models come from'))).toBe(true)
     }, { timeout: 1500 })
   })
 

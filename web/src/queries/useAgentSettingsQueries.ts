@@ -1,19 +1,18 @@
 /**
- * TanStack Query hooks for the coding-agent file API (`GET/PUT /agents/code`)
- * and the registry catalogue.
+ * TanStack Query hooks for the agent's default model and thinking level
+ * (`GET/PUT /agent/settings`) and the registry catalogue.
  *
- * On mutation success, invalidates both the agent file cache (settings UI)
- * and the live /agent/agents cache so the agent chat header refreshes its
- * badges after a reload.
+ * On mutation success, invalidates the live /agent/agents cache so the chat
+ * header and the new-session screen show the new default.
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  getCodeAgent,
-  updateCodeAgent,
+  getAgentSettings,
+  updateAgentSettings,
   getRegistry,
   type ProvidersListBody,
 } from '@/api/client'
-import type { ModelCatalogEntry, RegistryResponse } from '@/api/types'
+import type { AgentSettings, ModelCatalogEntry, RegistryResponse } from '@/api/types'
 import { queryKeys } from './keys'
 
 function placeholderRegistryFromProviders(data: ProvidersListBody | undefined): RegistryResponse | undefined {
@@ -55,11 +54,11 @@ function placeholderRegistryFromProviders(data: ProvidersListBody | undefined): 
   }
 }
 
-/** Settings query for the canonical coding agent. */
-export function useCodeAgentQuery() {
+/** The agent's default model and thinking level. */
+export function useAgentSettingsQuery() {
   return useQuery({
-    queryKey: queryKeys.agentFiles.detail('code'),
-    queryFn: getCodeAgent,
+    queryKey: queryKeys.agentSettings(),
+    queryFn: getAgentSettings,
     staleTime: 10_000,
   })
 }
@@ -80,24 +79,16 @@ export function useRegistryQuery() {
   })
 }
 
-function invalidateAgentFiles(client: ReturnType<typeof useQueryClient>) {
-  client.invalidateQueries({ queryKey: queryKeys.agentFiles.all() })
-  client.invalidateQueries({ queryKey: queryKeys.agentFiles.registry() })
-  // ``agents()`` is a prefix of ``agentRegistry(workspace)``, which is the single
-  // shared /agent/agents entry (home-page probe + chat header) — no separate
-  // status key to invalidate.
-  client.invalidateQueries({ queryKey: queryKeys.agents() })
-}
-
-export function useUpdateAgentMutation() {
+export function useUpdateAgentSettingsMutation() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ content }: { content: string }) => updateCodeAgent(content),
+    mutationFn: (patch: Partial<AgentSettings>) => updateAgentSettings(patch),
     onSuccess: (saved) => {
-      // The editor compares its draft against this; writing the answer now
-      // keeps a just-saved form from reading as dirty until the refetch.
-      client.setQueryData(queryKeys.agentFiles.detail('code'), saved)
-      invalidateAgentFiles(client)
+      // Show the saved value at once, so a picker does not flick back.
+      client.setQueryData(queryKeys.agentSettings(), saved)
+      // ``agents()`` is a prefix of ``agentRegistry(workspace)``, the shared
+      // /agent/agents entry (home-page probe + chat header): its lead model.
+      client.invalidateQueries({ queryKey: queryKeys.agents(), predicate: (q) => q.queryKey[1] !== 'settings' })
     },
   })
 }

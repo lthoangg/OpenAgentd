@@ -9,9 +9,9 @@ export {
 export { useWorkspaceFilesQuery } from './useWorkspaceFilesQuery'
 export { useChatWorkspace, isChatWorkspacePath } from './useChatWorkspace'
 export {
-  useCodeAgentQuery,
+  useAgentSettingsQuery,
   useRegistryQuery,
-  useUpdateAgentMutation,
+  useUpdateAgentSettingsMutation,
 } from './useAgentSettingsQueries'
 export {
   useSkillFilesQuery,

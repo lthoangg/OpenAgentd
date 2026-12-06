@@ -198,7 +198,7 @@ fn doctor_lists_the_modules_of_a_running_server() {
     assert_all_running(&out);
     // The existing checks stay, ahead of the section.
     assert!(out.contains("Database:"), "{out}");
-    assert!(out.find("Agents").unwrap() < out.find("Modules").unwrap(), "{out}");
+    assert!(out.find("default model").or_else(|| out.find("Default model")).unwrap() < out.find("Modules").unwrap(), "{out}");
 }
 
 #[test]

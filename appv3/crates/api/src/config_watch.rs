@@ -1,7 +1,7 @@
 //! `config_changed` global events for the settings UI (v3-only).
 //!
-//! Agents, skills, commands, snippets, plugins, `mcp.json` and the other
-//! config files can be edited outside the UI (an editor, `git pull` of a
+//! The agent settings, skills, commands, snippets, plugins, `mcp.json` and
+//! the other config files can be edited outside the UI (an editor, `git pull` of a
 //! dotfiles repo, the agent itself). The UI otherwise refetches them on a
 //! timer or on focus. This watches the config roots and publishes a debounced
 //! `config_changed` event naming the affected resources. Like the workspace
@@ -22,7 +22,8 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 
 /// Where each resource lives; the first matching rule wins.
 pub struct Layout {
-    pub agents: PathBuf,
+    /// `settings.yaml`: holds the agent's model, so a change is `agents` too.
+    pub settings_file: PathBuf,
     pub skills: Vec<PathBuf>,
     pub commands: PathBuf,
     pub snippets: PathBuf,
@@ -49,7 +50,7 @@ impl Layout {
         let s = appv3_core::settings();
         let home = appv3_core::home::home_dir();
         Layout {
-            agents: s.agents_dir.clone(),
+            settings_file: s.runtime_settings_path(),
             skills: vec![s.skills_dir.clone(), home.join(".agents/skills"), appv3_agent::skills::universal_skills_dir()],
             commands: s.commands_dir(),
             snippets: s.snippets_dir(),
@@ -62,7 +63,7 @@ impl Layout {
 
     fn resolved(self) -> Self {
         Layout {
-            agents: resolved(&self.agents),
+            settings_file: resolved(&self.settings_file),
             skills: self.skills.iter().map(|p| resolved(p)).collect(),
             commands: resolved(&self.commands),
             snippets: resolved(&self.snippets),
@@ -74,8 +75,7 @@ impl Layout {
 
     /// Directories to watch: existing roots not already covered by another root.
     fn roots(&self) -> Vec<PathBuf> {
-        let mut all: Vec<PathBuf> =
-            [&self.config, &self.agents].into_iter().cloned().chain(self.skills.iter().cloned()).chain(self.plugins.iter().cloned()).filter(|p| p.is_dir()).collect();
+        let mut all: Vec<PathBuf> = [&self.config].into_iter().cloned().chain(self.skills.iter().cloned()).chain(self.plugins.iter().cloned()).filter(|p| p.is_dir()).collect();
         all.sort();
         all.dedup();
         let mut out: Vec<PathBuf> = vec![];
@@ -83,6 +83,16 @@ impl Layout {
             if !out.iter().any(|r| p.starts_with(r)) {
                 out.push(p);
             }
+        }
+        out
+    }
+
+    /// Every resource a changed path belongs to: [`Self::classify`], and
+    /// `agents` as well for `settings.yaml`.
+    pub fn resources(&self, path: &Path) -> Vec<&'static str> {
+        let mut out: Vec<&'static str> = self.classify(path).into_iter().collect();
+        if !out.is_empty() && path == self.settings_file {
+            out.push("agents");
         }
         out
     }
@@ -106,8 +116,6 @@ impl Layout {
         } else if path.parent() == Some(self.config.as_path()) && name == appv3_plugins::STATE_FILE {
             // Which plugins are off: a reload starts or stops them.
             Some("plugins")
-        } else if under(&self.agents) {
-            Some("agents")
         } else if self.skills.iter().any(|r| under(r)) {
             Some("skills")
         } else if under(&self.commands) {
@@ -186,7 +194,7 @@ fn run(layout: &Layout, rx: std::sync::mpsc::Receiver<Event>, publish: impl Fn(&
         if ev.need_rescan() {
             out.extend(["agents", "skills", "commands", "snippets", "mcp", "plugins", "settings"]);
         }
-        out.extend(ev.paths.iter().filter_map(|p| layout.classify(p)));
+        out.extend(ev.paths.iter().flat_map(|p| layout.resources(p)));
     };
     loop {
         let Ok(first) = rx.recv() else { return };
@@ -215,7 +223,7 @@ mod tests {
 
     fn layout(root: &Path) -> Layout {
         Layout {
-            agents: root.join("agents"),
+            settings_file: root.join("settings.yaml"),
             skills: vec![root.join("skills"), root.join("home/.agents/skills")],
             commands: root.join("commands"),
             snippets: root.join("snippets"),
@@ -229,14 +237,14 @@ mod tests {
     fn classify_maps_paths_to_resources() {
         let l = layout(Path::new("/cfg"));
         assert_eq!(l.classify(Path::new("/cfg/mcp.json")), Some("mcp"));
-        assert_eq!(l.classify(Path::new("/cfg/agents/code.md")), Some("agents"));
         assert_eq!(l.classify(Path::new("/cfg/skills/x/SKILL.md")), Some("skills"));
         assert_eq!(l.classify(Path::new("/cfg/home/.agents/skills/y/SKILL.md")), Some("skills"));
         assert_eq!(l.classify(Path::new("/cfg/commands/review.md")), Some("commands"));
         assert_eq!(l.classify(Path::new("/cfg/plugins/scrub.ts")), Some("plugins"));
         assert_eq!(l.classify(Path::new("/cfg/plugins.json")), Some("plugins"), "turning a plugin on or off reloads the plugins");
         assert_eq!(l.classify(Path::new("/cfg/config.toml")), Some("settings"));
-        assert_eq!(l.classify(Path::new("/cfg/agents/.code.md.swp")), None);
+        assert_eq!(l.classify(Path::new("/cfg/.settings.yaml.swp")), None);
+        assert_eq!(l.resources(Path::new("/cfg/settings.yaml")), vec!["settings", "agents"], "the agent's model lives there");
         assert_eq!(l.classify(Path::new("/cfg/plugins/__pycache__/x.pyc")), None);
         assert_eq!(l.classify(Path::new("/elsewhere/file")), None);
     }
@@ -244,7 +252,7 @@ mod tests {
     #[test]
     fn roots_skip_nested_and_missing() {
         let d = tempfile::tempdir().unwrap();
-        for sub in ["agents", "skills", "plugins"] {
+        for sub in ["skills", "plugins"] {
             std::fs::create_dir_all(d.path().join(sub)).unwrap();
         }
         let ext = tempfile::tempdir().unwrap();

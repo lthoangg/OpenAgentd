@@ -30,7 +30,7 @@ fn setup_env(root: &Path) {
 /// Write the agent file with `model`, stamped `age_secs` in the past so a
 /// rewrite always reads as a change.
 fn write_agent(path: &Path, model: &str, age_secs: u64) {
-    std::fs::write(path, format!("---\nname: tester\nmodel: {model}\n---\n\nYou are a test agent.\n")).unwrap();
+    std::fs::write(path, format!("agent:\n  model: {model}\n")).unwrap();
     let f = std::fs::File::options().write(true).open(path).unwrap();
     f.set_modified(SystemTime::now() - Duration::from_secs(age_secs)).unwrap();
 }
@@ -56,13 +56,12 @@ async fn changing_the_default_model_mid_run_keeps_the_run_on_its_model() {
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();
-    let agent_md = root.path().join("tester.md");
+    let agent_md = root.path().join("tester-settings.yaml");
     write_agent(&agent_md, "mock:a", 60);
 
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![]));
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
-    let cfg = loader::parse_agent_md(&agent_md).unwrap();
-    let agent = loader::build_agent(cfg, &loader::default_tool_registry(), &factory, Some(&agent_md));
+    let agent = loader::rebuild_agent_from_disk(&agent_md, &factory).unwrap();
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     let sid = uuid::Uuid::now_v7().to_string();
     // As the web sends it for a session that follows the agent's default.

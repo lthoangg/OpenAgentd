@@ -1,21 +1,9 @@
 /**
- * Tiny frontmatter helpers for the agent editor.
- *
- * We intentionally hand-roll a minimal YAML serialiser instead of shipping a
- * JS yaml library, because the agent frontmatter we produce is a strict
- * subset: scalars + lists of strings. Anything more exotic (nested blocks,
- * arbitrary keys) is preserved verbatim in the raw body when the user drops
- * to the raw editor.
+ * Tiny frontmatter helpers for the skill editor: split a `.md` file and
+ * compare two drafts. A minimal hand-rolled parser instead of a JS yaml
+ * library, because the frontmatter compared is a strict subset: scalars and
+ * lists of strings.
  */
-
-export interface AgentFrontmatter {
-  /** The settings editor only edits the canonical code agent. */
-  name: 'code' | string
-  description?: string | null
-  model?: string | null
-  thinking_level?: string | null
-  tools?: string[]
-}
 
 const FRONTMATTER_RE = /^\s*---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/
 
@@ -24,31 +12,6 @@ export function splitFrontmatter(raw: string): { fm: string; body: string } {
   const m = FRONTMATTER_RE.exec(raw)
   if (!m) return { fm: '', body: raw }
   return { fm: m[1], body: m[2].replace(/^\r?\n/, '') }
-}
-
-/**
- * Serialise form fields into a canonical YAML frontmatter block. Skips
- * ``null`` / empty values so we don't emit ``description: null`` noise.
- */
-export function buildFrontmatter(fm: AgentFrontmatter): string {
-  const lines: string[] = []
-  lines.push(`name: ${fm.name || 'code'}`)
-  if (fm.description) lines.push(`description: ${escapeScalar(fm.description)}`)
-  if (fm.model) lines.push(`model: ${fm.model}`)
-  if (fm.thinking_level) lines.push(`thinking_level: ${fm.thinking_level}`)
-  // tools/skills are sets conceptually — order has no semantic meaning.
-  // Emit them in sorted order so that reorders in the editor don't flip the
-  // `dirty` flag and so saved files produce stable diffs.
-  if (fm.tools && fm.tools.length > 0) {
-    lines.push('tools:')
-    for (const t of [...fm.tools].sort()) lines.push(`  - ${t}`)
-  }
-  return lines.join('\n')
-}
-
-/** Combine frontmatter + body into a full .md file. */
-export function combine(fm: AgentFrontmatter, body: string): string {
-  return `---\n${buildFrontmatter(fm)}\n---\n\n${body.trim()}\n`
 }
 
 // ── Semantic equality ──────────────────────────────────────────────────────
@@ -162,21 +125,4 @@ function coerceScalar(v: string): unknown {
   const n = Number(v)
   if (!Number.isNaN(n) && v.trim() !== '') return n
   return v
-}
-
-/**
- * Quote a YAML scalar only when the raw text contains characters that
- * would confuse the parser (`:`, `#`, leading `-`, leading/trailing
- * whitespace). Unquoted form stays readable for common descriptions.
- */
-function escapeScalar(v: string): string {
-  const needsQuote =
-    /[:#\n]/.test(v) ||
-    /^[\s-!&*?|<>=%@`]/.test(v) ||
-    /^\s|\s$/.test(v) ||
-    v === '' ||
-    ['true', 'false', 'null', 'yes', 'no', 'on', 'off'].includes(v.toLowerCase())
-  if (!needsQuote) return v
-  // Use double quotes — escape backslashes and double quotes.
-  return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 }

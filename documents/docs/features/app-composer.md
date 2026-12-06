@@ -31,7 +31,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     opens on the running model's page, and a model with no levels and one
     account is picked at once. **Reset to default** and **Make default** are
     gone: picking the agent's own model and level saves no override, and an
-    agent's default is set in Settings → Agents.
+    agent's default is set in Settings → Models → Default model.
     Every pick is saved on the session at once and survives a reload; if the
     save fails, a toast says so and offers **Retry**. Open it
     with `⌘.`/`Ctrl+.` (it was `⌘⇧A`/`Ctrl+Shift+A`), `/model`, `/think`, or
@@ -57,7 +57,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     servers (state in words, Sign in, on/off); `/mcp` opens it there.
   - A model reads `provider:model` in mono wherever it appears: the run
     chip, each answer's and prompt's details, the waiting and retry notes,
-    Usage, the first-run card and Settings → Agents. When space runs out the
+    Usage, the first-run card and Settings → Models. When space runs out the
     `provider:` part gives way first; the full ID is in the tooltip.
   - The context ring opens the token numbers and **Summarize now**. The
     header and status bar no longer show the context meter or the model.

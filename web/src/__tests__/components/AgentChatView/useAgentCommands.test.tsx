@@ -75,7 +75,7 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "agent-info").description).toBe("Model, thinking level and account for the next message")
     expect(byId(result.current, "scheduled-tasks").description).toBe("Create, pause and run scheduled agent tasks")
     expect(byId(result.current, "open-preview").description).toBe("Show a website, local dev server or HTML file in the Review panel")
-    expect(byId(result.current, "go-settings").description).toBe("Models, appearance, agents and more")
+    expect(byId(result.current, "go-settings").description).toBe("Models, appearance, tools and more")
   })
 
   it("lists Maximize Review Panel only when a dock handler is provided", () => {
@@ -269,13 +269,13 @@ describe("useAgentCommands — navigation", () => {
     expect(cmd.shortcut).toBeUndefined()
   })
 
-  it("go-settings opens the Settings modal at the agents section", () => {
+  it("go-settings opens the Settings modal at Models, where the default model is", () => {
     const openSettings = mock(() => {})
     useSettingsStore.setState({ openSettings })
 
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     byId(result.current, "go-settings").action()
-    expect(openSettings).toHaveBeenCalledWith("agents")
+    expect(openSettings).toHaveBeenCalledWith("models")
   })
 
   it("offers Open Devices, Remote control's one home, and starts no sign-in", () => {

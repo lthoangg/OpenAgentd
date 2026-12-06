@@ -23,7 +23,7 @@ export const SETTINGS_SECTION_IDS = [
   'general',
   'models',
   'desktop',
-  'agents',
+  'tools',
   'skills',
   'skills-new',
   'skills-edit',

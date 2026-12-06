@@ -181,9 +181,9 @@ Desktop is primary. CLI / server is the developer path.
   `.env` `[v3.30.0]`.
 - **CLI doctor** `[since v0.1.0, v3.1.0]` — `agentd doctor` checks provider credentials
   (including keys saved in Settings → Models and the lead agent's OAuth
-  login), the database, the configured server port, and the agent file
-  `agents/code.md` (other files left in the agents folder are not checked
-  `[v3.67.0]`), and exits 1 when a check fails. With the server running it also lists the
+  login), the database, the configured server port, and the agent's default
+  model (`agent.model` in `settings.yaml`, which fails the check while none is
+  chosen `[v3.68.0]`), and exits 1 when a check fails. With the server running it also lists the
   server's modules and their state, with the reason a module failed or is
   blocked `[v3.44.0]`.
 - **CLI plugin management** `[v3.44.0]` — `agentd plugin add <git URL or

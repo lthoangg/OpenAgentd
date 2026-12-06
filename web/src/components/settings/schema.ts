@@ -1,5 +1,5 @@
 /**
- * Zod schemas for the settings editor.
+ * Zod schemas for the settings editors (skills, model ids).
  *
  * Mirrors the backend rules (``app/services/agent_fs.py`` +
  * ``app/agent/loader.py``) so the UI surfaces errors immediately, without a
@@ -19,19 +19,6 @@ z.config({ jitless: true })
 // ── Primitive field schemas ──────────────────────────────────────────────────
 
 /**
- * Agent / skill filename stem.  Matches
- * ``app/services/agent_fs.py::_NAME_RE`` byte-for-byte.
- */
-export const agentNameSchema = z
-  .string()
-  .min(1, 'Required')
-  .max(64, 'Max 64 characters')
-  .regex(
-    /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/,
-    "Letters, digits, '.', '_', '-' only (1-64 chars, starts with letter/digit)"
-  )
-
-/**
  * ``provider:model`` identifier.  Both halves must be non-empty; we do NOT
  * enforce a known-provider list here because the backend accepts custom
  * models (e.g. ``nvidia:custom-model``) and we don't want to block them.
@@ -42,14 +29,6 @@ export const modelSchema = z
     /^[a-zA-Z0-9_-]+:[^\s]+$/,
     "Expected 'provider:model' (e.g. 'openai:gpt-5.4')"
   )
-
-/** Thinking level — empty string means "unset". */
-export const thinkingLevelSchema = z.string()
-
-/** Short one-line description; empty string is allowed. */
-export const descriptionSchema = z
-  .string()
-  .max(500, 'Max 500 characters')
 
 // ── Skill field schemas ─────────────────────────────────────────────────────
 
@@ -93,40 +72,6 @@ export function validateSkillForm(
 
 // ── Composite schema (whole frontmatter) ─────────────────────────────────────
 
-/**
- * Shape of the agent form — keep in sync with
- * ``frontmatter.ts::AgentFrontmatter``.
- *
- * ``model`` is required (every agent needs one). Everything else is
- * optional/nullable to accommodate the "unset" UI state.
- */
-export const agentFrontmatterSchema = z.object({
-  name: agentNameSchema,
-  description: descriptionSchema.nullable().optional(),
-  model: modelSchema,
-  thinking_level: thinkingLevelSchema.nullable().optional(),
-  tools: z.array(z.string()).optional(),
-})
-
-/**
- * Full-form validation — returns a map of ``{ field → error message }``
- * for the fields that fail, or ``null`` if every field is valid.
- * Called by editor pages right before Save.
- */
-export function validateAgentForm(
-  fm: unknown
-): Record<string, string> | null {
-  const result = agentFrontmatterSchema.safeParse(fm)
-  if (result.success) return null
-  const errors: Record<string, string> = {}
-  for (const issue of result.error.issues) {
-    const path = issue.path.join('.') || '_root'
-    // Keep the first error per field.
-    if (!(path in errors)) errors[path] = issue.message
-  }
-  return errors
-}
-
 // ── Single-field helpers (UX-friendly) ───────────────────────────────────────
 
 /**
@@ -137,10 +82,6 @@ export function validateAgentForm(
 export function firstError<T>(schema: z.ZodType<T>, raw: unknown): string | null {
   const r = schema.safeParse(raw)
   return r.success ? null : (r.error.issues[0]?.message ?? 'Invalid')
-}
-
-export function validateAgentName(raw: string): string | null {
-  return firstError(agentNameSchema, raw)
 }
 
 export function validateModel(
@@ -159,35 +100,9 @@ export function validateModel(
   return null
 }
 
-export function validateDescription(raw: string): string | null {
-  if (!raw) return null // empty is fine
-  return firstError(descriptionSchema, raw)
-}
-
 // ── Whole-draft validators ──────────────────────────────────────────────────
 
-/**
- * Validate a raw ``.md`` draft (frontmatter + body) against the agent schema.
- * Returns ``null`` if valid, or a ``{ field → message }`` map for the first
- * error encountered per field.  A missing / malformed frontmatter returns
- * ``{ _root: '<parser message>' }``.
- */
-export function validateAgentDraft(raw: string): Record<string, string> | null {
-  const { fm: fmText } = splitFrontmatter(raw)
-  if (!fmText.trim()) {
-    return { _root: 'Missing YAML frontmatter (needs --- … --- header).' }
-  }
-  let fm: Record<string, unknown>
-  try {
-    fm = parseLooseYaml(fmText)
-  } catch (err) {
-    return { _root: (err as Error).message }
-  }
-  // The schema is strict about ``name`` and ``model`` being present.
-  return validateAgentForm(fm)
-}
-
-/** Same for skills. */
+/** Validate a raw skill draft (frontmatter + body). */
 export function validateSkillDraft(raw: string): Record<string, string> | null {
   const { fm: fmText } = splitFrontmatter(raw)
   if (!fmText.trim()) {
@@ -204,8 +119,7 @@ export function validateSkillDraft(raw: string): Record<string, string> | null {
 
 /**
  * Minimal YAML parser — handles scalars, string lists, and the ``name:``
- * / ``description:`` header we care about.  Mirrors the parser in
- * ``AgentForm.parseSimpleYaml`` but without the form-specific type coercion.
+ * / ``description:`` header we care about.
  */
 function parseLooseYaml(text: string): Record<string, unknown> {
   const out: Record<string, unknown> = {}

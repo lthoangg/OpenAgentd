@@ -28,9 +28,9 @@ async fn ready(State(st): State<AppState>) -> Result<Response, ApiError> {
     if !db_ok {
         tracing::warn!("health_ready_db_failed");
     }
-    let agent = match appv3_agent::manager::validate_agents_dir(None) {
+    let agent = match appv3_agent::manager::agent_model_configured() {
         Ok(true) => "ok",
-        Ok(false) => "missing",
+        Ok(false) => "unconfigured",
         Err(e) => {
             tracing::warn!("health_ready_agent_invalid error={}", e);
             "invalid"

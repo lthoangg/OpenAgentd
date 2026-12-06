@@ -17,13 +17,14 @@ use std::sync::{Arc, Weak};
 
 /// Who gets a tool.
 pub enum Offer {
-    /// Every agent, ahead of the tools its file lists.
+    /// Every agent, first, in entry order.
     Base(fn() -> ToolRef),
-    /// Like `Base`; an agent file cannot remove it.
+    /// Like `Base`.
     Always(fn() -> ToolRef),
-    /// An agent whose file lists it under `tools:`.
+    /// Every agent, after the `Base` tools, in name order (the order agent
+    /// files listed them in, kept so the cached tools block is unchanged).
     Listed(fn() -> ToolRef),
-    /// Every agent while MCP is available, after its listed tools
+    /// Every agent while MCP is available, after its other tools
     /// (the MCP source builds it).
     Mcp,
     /// Built for each turn of a session; `None` where it does not get it.
@@ -111,23 +112,25 @@ fn entry(name: &str) -> Option<&'static ToolEntry> {
     TOOLS.iter().find(|e| e.name == name)
 }
 
-/// The tools every agent gets ahead of its listed ones, in order.
+/// The tools every agent gets first, in order.
 pub fn base_tools() -> impl Iterator<Item = &'static str> {
     TOOLS.iter().filter(|e| matches!(e.offer, Offer::Base(_) | Offer::Always(_))).map(|e| e.name)
 }
 
-/// Base and listed tools by name (what an agent file's `tools:` can name).
+/// Every built-in tool the agent itself holds (all but MCP and the
+/// session-built ones), in the order of its tools block.
+pub fn own_tool_names() -> Vec<&'static str> {
+    let mut listed: Vec<&'static str> = TOOLS.iter().filter(|e| matches!(e.offer, Offer::Listed(_))).map(|e| e.name).collect();
+    listed.sort_unstable();
+    base_tools().chain(listed).collect()
+}
+
+/// The agent's own tools by name (see [`own_tool_names`]).
 pub fn agent_tools() -> impl Iterator<Item = (&'static str, ToolRef)> {
     TOOLS.iter().filter_map(|e| match e.offer {
         Offer::Base(make) | Offer::Always(make) | Offer::Listed(make) => Some((e.name, make())),
         _ => None,
     })
-}
-
-/// A tool the runtime gives agents itself: an agent file listing it is
-/// left as it is, not pruned.
-pub fn given_without_listing(name: &str) -> bool {
-    entry(name).is_some_and(|e| !matches!(e.offer, Offer::Listed(_)))
 }
 
 /// The tools a turn of this session adds to the agent's own, in order.
@@ -165,15 +168,9 @@ mod tests {
         let names: Vec<&str> = TOOLS.iter().map(|e| e.name).collect();
         assert_eq!(listed, names, "appv3/crates/agent/data/tools.json must list the tools of TOOLS in tool_registry.rs, in order; then run the web test it names");
 
-        let mut former: Vec<&str> = contract["former_names"].as_object().unwrap().keys().map(String::as_str).collect();
         for (old, new) in contract["former_names"].as_object().unwrap() {
             assert!(names.contains(&new.as_str().unwrap()), "tools.json: former name {old} points at {new}, which is not a tool");
         }
-        former.extend(contract["retired"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()));
-        former.sort_unstable();
-        let mut skipped = crate::loader::FORMER_TOOL_NAMES.to_vec();
-        skipped.sort_unstable();
-        assert_eq!(former, skipped, "FORMER_TOOL_NAMES in loader.rs and former_names + retired in data/tools.json must name the same tools");
     }
 
     #[test]
@@ -201,12 +198,10 @@ mod tests {
         assert_eq!(base_tools().collect::<Vec<_>>(), ["skill", "todo", "schedule", "script"]);
     }
 
+    /// Every built-in tool is always on, in the order agent files used to
+    /// list them, so the cached tools block is the one older releases sent.
     #[test]
-    fn an_agent_file_may_name_the_tools_the_runtime_gives_without_pruning() {
-        for name in ["skill", "todo", "schedule", "script", "mcp", "ask_user", "plan", "team"] {
-            assert!(given_without_listing(name), "{name}");
-        }
-        assert!(!given_without_listing("read"));
-        assert!(!given_without_listing("not_a_tool"));
+    fn the_agent_holds_every_built_in_tool_in_a_fixed_order() {
+        assert_eq!(own_tool_names(), ["skill", "todo", "schedule", "script", "glob", "grep", "patch", "read", "shell", "web_fetch", "web_search"]);
     }
 }

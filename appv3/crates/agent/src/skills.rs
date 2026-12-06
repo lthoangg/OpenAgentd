@@ -18,7 +18,7 @@ use std::sync::{Arc, OnceLock};
 /// `appv3_tools::denied`.
 const BUNDLED: &[(&str, &str)] = &[
     ("self-healing/SKILL.md", include_str!("../data/builtin_skills/self-healing/SKILL.md")),
-    ("self-healing/references/agents.md", include_str!("../data/builtin_skills/self-healing/references/agents.md")),
+    ("self-healing/references/agent-settings.md", include_str!("../data/builtin_skills/self-healing/references/agent-settings.md")),
     ("self-healing/references/commands.md", include_str!("../data/builtin_skills/self-healing/references/commands.md")),
     ("self-healing/references/mcp.md", include_str!("../data/builtin_skills/self-healing/references/mcp.md")),
     ("self-healing/references/plugins.md", include_str!("../data/builtin_skills/self-healing/references/plugins.md")),
@@ -217,8 +217,7 @@ pub fn render_tokens(text: &str, skill_dir: Option<&Path>, workspace: Option<&Pa
         return String::new();
     }
     let s = settings();
-    let mut tokens: Vec<(&str, String)> =
-        vec![("OPENAGENTD_CONFIG_DIR", s.config_dir.display().to_string()), ("AGENTS_DIR", s.agents_dir.display().to_string()), ("SKILLS_DIR", s.skills_dir.display().to_string())];
+    let mut tokens: Vec<(&str, String)> = vec![("OPENAGENTD_CONFIG_DIR", s.config_dir.display().to_string()), ("SKILLS_DIR", s.skills_dir.display().to_string())];
     if let Some(dir) = skill_dir {
         let rdir = resolve(dir);
         let mut value = rdir.display().to_string();
@@ -682,7 +681,7 @@ mod tests {
         // `read`, so path tokens would stay literal. (`{SKILL_DIR}` is allowed:
         // the skills reference documents it for skill authors.)
         for (rel, body) in BUNDLED.iter().filter(|(p, _)| p.ends_with(".md") && !p.ends_with("/SKILL.md")) {
-            for t in ["OPENAGENTD_CONFIG_DIR", "AGENTS_DIR", "SKILLS_DIR"] {
+            for t in ["OPENAGENTD_CONFIG_DIR", "SKILLS_DIR"] {
                 assert!(!body.contains(&format!("{{{t}}}")), "{rel}: `{{{t}}}` is not rendered in references");
             }
         }

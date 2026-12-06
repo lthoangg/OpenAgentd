@@ -19,9 +19,9 @@ const P = 'components/settings/pages'
 /** The source files that render each section. */
 const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   general: [`${P}/settings.general.tsx`],
-  models: [`${P}/settings.models.tsx`],
+  models: [`${P}/settings.models.tsx`, 'components/settings/DefaultModelCard.tsx'],
   desktop: [`${P}/settings.desktop.tsx`, 'components/settings/PetSettingsSection.tsx', 'components/settings/StartupSection.tsx'],
-  agents: [`${P}/settings.agents.tsx`, 'components/settings/AgentForm/FormFields.tsx'],
+  tools: [`${P}/settings.tools.tsx`],
   skills: [`${P}/settings.skills.tsx`],
   connectors: [`${P}/settings.connectors.tsx`],
   plugins: [`${P}/settings.plugins.tsx`],

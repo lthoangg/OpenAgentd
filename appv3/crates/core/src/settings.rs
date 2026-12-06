@@ -23,7 +23,10 @@ pub struct Settings {
     pub workspace_dir: PathBuf,
     /// Where new managed git worktrees go (see [`worktrees_dir_for`]).
     pub worktrees_dir: PathBuf,
-    pub agents_dir: PathBuf,
+    /// The former agents folder (`OPENAGENTD_AGENTS_DIR`, else
+    /// `config_dir/agents`). Nothing reads it except the one-time move of
+    /// `code.md`'s model into `settings.yaml`; the app never creates it.
+    pub legacy_agents_dir: PathBuf,
     pub skills_dir: PathBuf,
     pub plugins_dirs: Vec<PathBuf>,
     pub chat_workspace_dir: Option<PathBuf>,
@@ -220,7 +223,7 @@ impl Settings {
                 .or(server_yaml.allow_insecure_lan)
                 .unwrap_or(false),
             cors_origins,
-            agents_dir: env_var("OPENAGENTD_AGENTS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("agents")),
+            legacy_agents_dir: env_var("OPENAGENTD_AGENTS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("agents")),
             skills_dir: env_var("OPENAGENTD_SKILLS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("skills")),
             plugins_dirs,
             chat_workspace_dir: env_var("OPENAGENTD_CHAT_WORKSPACE_DIR").map(|p| abs(&p)),
@@ -321,7 +324,7 @@ impl Settings {
     }
 
     pub fn ensure_dirs(&self) -> std::io::Result<()> {
-        for d in [&self.data_dir, &self.config_dir, &self.state_dir, &self.cache_dir, &self.workspace_dir, &self.agents_dir, &self.skills_dir] {
+        for d in [&self.data_dir, &self.config_dir, &self.state_dir, &self.cache_dir, &self.workspace_dir, &self.skills_dir] {
             std::fs::create_dir_all(d)?;
         }
         if let Some(parent) = self.database_path.parent() {

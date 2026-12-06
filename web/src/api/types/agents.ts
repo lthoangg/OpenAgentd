@@ -171,31 +171,16 @@ export interface AgentUsage {
   turnTotalTokens?: number
   turnCachedTokens?: number
 }
-
-/** Parsed frontmatter config — matches backend AgentConfig. */
-export interface AgentConfig {
-  name: 'code'
-  description?: string | null
-  system_prompt?: string
-  tools?: string[]
-  model?: string | null
-  thinking_level?: string | null
+/** The agent's default model and thinking level (`settings.yaml` → `agent:`). */
+export interface AgentSettings {
+  model: string | null
+  thinking_level: string | null
 }
 
-/** Full view of one agent — raw file + parsed config. */
-export interface AgentDetail {
-  name: string
-  path: string
-  content: string
-  config: AgentConfig | null
-  error: string | null
-}
-
+/** A built-in tool: every one is always on (Settings → Tools lists them). */
 export interface ToolCatalogEntry {
   name: string
   description: string
-  /** A lead agent's file can list it (false: every lead has it already). */
-  lead?: boolean
 }
 
 export interface SkillCatalogEntry {

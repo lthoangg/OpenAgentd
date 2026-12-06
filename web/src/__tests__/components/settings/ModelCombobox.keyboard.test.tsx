@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-import { ModelCombobox } from '@/components/settings/AgentForm/ModelCombobox'
+import { ModelCombobox } from '@/components/settings/ModelCombobox'
 import { queryKeys } from '@/queries/keys'
 
 const OPTIONS = [

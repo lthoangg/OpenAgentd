@@ -119,8 +119,8 @@ fn sigterm_right_after_the_handshake_still_runs_the_shutdown_hooks() {
 fn the_desktop_token_still_guards_the_api_after_leaving_the_environment() {
     let root = tempfile::tempdir().unwrap();
     let (mut child, _stdout, port) = spawn_server(root.path(), Some("desk-tok"));
-    assert_eq!(http_get(port, "/api/agents", None).0, 401);
-    assert_eq!(http_get(port, "/api/agents", Some("desk-tok")).0, 200);
+    assert_eq!(http_get(port, "/api/agent/settings", None).0, 401);
+    assert_eq!(http_get(port, "/api/agent/settings", Some("desk-tok")).0, 200);
     let (st, body) = http_get(port, "/api/diagnostics", Some("desk-tok"));
     assert_eq!(st, 200, "{body}");
     assert!(body.contains(r#""desktop_session":true"#), "{body}");
@@ -170,9 +170,9 @@ fn the_desktop_opens_a_key_protected_lan_listener_and_closes_it() {
 
     // The LAN listener: health is open, the API needs the key (or the desktop token).
     assert_eq!(http(lan, "GET", "/api/health/live", None, None).0, 200);
-    assert_eq!(http(lan, "GET", "/api/agents", None, None).0, 401);
-    assert_eq!(http(lan, "GET", "/api/agents", Some(LAN_KEY), None).0, 200);
-    assert_eq!(http(lan, "GET", "/api/agents", Some("desk-tok"), None).0, 200);
+    assert_eq!(http(lan, "GET", "/api/agent/settings", None, None).0, 401);
+    assert_eq!(http(lan, "GET", "/api/agent/settings", Some(LAN_KEY), None).0, 200);
+    assert_eq!(http(lan, "GET", "/api/agent/settings", Some("desk-tok"), None).0, 200);
 
     // Only the desktop, on the private listener, with the desktop token may drive it.
     assert_eq!(http(port, "GET", "/api/desktop/network-access", Some(LAN_KEY), None).0, 404);
@@ -190,8 +190,8 @@ fn the_desktop_opens_a_key_protected_lan_listener_and_closes_it() {
     // A new key revokes the old one.
     let new_key = "another-lan-key-0123456789";
     assert_eq!(http(port, "PUT", "/api/desktop/network-access", Some("desk-tok"), Some(&enable_body(lan, new_key))).0, 200);
-    assert_eq!(http(lan, "GET", "/api/agents", Some(LAN_KEY), None).0, 401);
-    assert_eq!(http(lan, "GET", "/api/agents", Some(new_key), None).0, 200);
+    assert_eq!(http(lan, "GET", "/api/agent/settings", Some(LAN_KEY), None).0, 401);
+    assert_eq!(http(lan, "GET", "/api/agent/settings", Some(new_key), None).0, 200);
 
     // An open event stream on the LAN listener ends when access is turned off.
     let mut stream = TcpStream::connect(("127.0.0.1", lan)).unwrap();
@@ -210,7 +210,7 @@ fn the_desktop_opens_a_key_protected_lan_listener_and_closes_it() {
     assert!(started.elapsed() < Duration::from_secs(5), "the stream was not cut off");
     assert!(TcpStream::connect(("127.0.0.1", lan)).is_err(), "the LAN port is closed");
     // The desktop's own listener is untouched.
-    assert_eq!(http(port, "GET", "/api/agents", Some("desk-tok"), None).0, 200);
+    assert_eq!(http(port, "GET", "/api/agent/settings", Some("desk-tok"), None).0, 200);
     terminate(&mut child);
 }
 

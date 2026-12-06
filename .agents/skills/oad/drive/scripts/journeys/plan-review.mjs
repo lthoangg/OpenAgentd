@@ -4,7 +4,7 @@
 // from the plan's Approach steps.
 // Feature notes: ../../features/plan-review.md
 
-export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone }) {
+export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone, openInReviewPanel }) {
   const passage = `Write the migration ${run}`
   const planArgs = (rev) => JSON.stringify({
     action: "write",
@@ -12,9 +12,16 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     submit: true,
   })
   const review = page.getByText("Needs you · a plan to review").first()
+  // Every Approve on screen (the composer's and the Plan tab's) waits while comments are pending.
+  const approvesDisabled = async () => {
+    const approves = page.getByRole("button", { name: /^Approve/ })
+    await expect(approves.first()).toBeVisible()
+    for (const button of await approves.all()) await expect(button).toBeDisabled()
+  }
   // The plan's line, not the prompt that carried it.
   const planLine = page.getByText(passage, { exact: true })
-  const replyButton = (label) => page.getByRole("button", { name: label, exact: true })
+  // The composer holds the review too (Approve, Reply in chat), beside the Plan tab's footer: the first is enough.
+  const replyButton = (label) => page.getByRole("button", { name: label, exact: true }).first()
   // The phone opens the plan from the bar pinned over the composer; the desktop dock opens it by itself.
   const openPlan = async () => {
     if (phone) await page.getByRole("button", { name: "View plan" }).click()
@@ -41,7 +48,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await page.getByRole("button", { name: "Add comment" }).click()
     await expect(page.getByRole("list", { name: "Comments on the plan" })).toContainText(`Make it reversible ${run}`)
     await expect(replyButton("Reply in chat (1)")).toBeVisible()
-    await expect(page.getByRole("button", { name: /^Approve/ })).toBeDisabled()
+    await approvesDisabled()
   })
 
   await step("Reply in chat moves the comment into the chat box", async () => {
@@ -49,8 +56,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(page.getByText("Plan comments · 1 comment")).toBeVisible()
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
     if (phone) {
-      // The sheet closed on the chat; the plan waits behind the pinned bar.
-      await expect(page.getByRole("button", { name: "View plan" })).toBeVisible()
+      // The sheet closed on the chat; the plan waits in the thread's review card.
+      await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" }).last()).toBeVisible()
       // The plan's page parks beside the screen a moment after it closes, and
       // showing its open tab then slid the whole chat off the left edge until
       // the next keystroke. Nothing on screen marks that moment, hence the wait.
@@ -59,7 +66,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     } else {
       await expect(page.getByRole("list", { name: "Comments on the plan" })).toHaveCount(0)
       await expect(page.getByText("Send or remove your plan comments first")).toBeVisible()
-      await expect(page.getByRole("button", { name: /^Approve/ })).toBeDisabled()
+      await approvesDisabled()
     }
   })
 
@@ -72,7 +79,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(card).toContainText(passage)
     await expect(card).toContainText(`Make it reversible ${run}`)
     await expect(page.getByText(`Also keep the old path ${run}`, { exact: true })).toBeVisible()
-    await expect(page.getByText(/^Stub reply \(chat\): Also keep the old path/)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(/^Stub reply \(chat\): Also keep the old path/)).toBeVisible()
     // The chip left the chat box with the message, and the review closed.
     await expect(page.getByText("Plan comments · 1 comment")).toHaveCount(1)
     await expect(review).toHaveCount(0)
@@ -101,7 +108,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(toggle).toBeEnabled()
     if (!(phone ? (await toggle.getAttribute("aria-pressed")) === "true" : await toggle.isChecked())) await toggle.click()
     await page.getByLabel("Turns for this goal").fill("1")
-    await page.getByRole("button", { name: "Approve and keep going (1 turn)" }).click()
+    // On a phone the plan sheet covers the composer's copy: the one on screen.
+    await page.getByRole("button", { name: "Approve and keep going (1 turn)" }).filter({ visible: true }).last().click()
     await expect(review).toHaveCount(0)
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)
     expect(goal?.max_turns).toBe(1)
@@ -109,24 +117,19 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
   })
 
   await step("the Tasks view already lists the plan's steps, the first in progress", async () => {
-    // The phone's plan sheet covers the chat; go back to reach its header.
-    if (phone) await page.getByRole("button", { name: "Back to Chat" }).click()
-    // The phone header counts open tasks; the desktop topbar shows done/total.
-    const tasksButton = phone
-      ? page.getByRole("button", { name: "Tasks, 2 open", exact: true })
-      : page.getByRole("button", { name: "Tasks", exact: true })
-    await expect(tasksButton).toContainText(phone ? "2" : "0/2")
-    await tasksButton.click()
-    const list = page.getByRole("list", { name: "Tasks" }).last()
-    const items = list.getByRole("listitem")
-    await expect(items).toHaveCount(2)
-    // In-progress tasks sort first.
-    await expect(items.first()).toContainText(passage)
-    await expect(items.nth(1)).toContainText(`Wire the endpoint ${run}`)
     // The server seeded the board, and the model was told not to create the tasks again.
     const { todos } = await api("GET", `/agent/sessions/${sessionId()}/todos`)
     expect(todos.map((t) => [t.content, t.status])).toEqual([[passage, "in_progress"], [`Wire the endpoint ${run}`, "pending"]])
     const resumed = JSON.stringify(modelRequests().filter((r) => r.stream).map((r) => r.request))
     expect(resumed).toContain("Do not create these tasks again")
+    // A phone has no Tasks view of its own (the list stays in the thread).
+    if (phone) return
+    // The header's Tasks button is gone: the canvas's Tasks tab opens from "+".
+    const panel = await openInReviewPanel("Tasks", (p) => p.getByRole("list", { name: "Tasks" }))
+    const items = panel.getByRole("list", { name: "Tasks" }).last().getByRole("listitem")
+    await expect(items).toHaveCount(2)
+    // In-progress tasks sort first.
+    await expect(items.first()).toContainText(passage)
+    await expect(items.nth(1)).toContainText(`Wire the endpoint ${run}`)
   })
 }

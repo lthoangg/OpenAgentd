@@ -15,7 +15,8 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
 
   await step("the agent opens a page and the Browser tab shows it", async () => {
     await send(`drive:browser {"action": "open", "path": "${file}"}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    // The answer's paragraph, not the turn headline that repeats it.
+    await expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toBeVisible()
     first = sessionId()
     if (phone) return // a phone opens it only from the tool row (see the feature's Gotchas)
     await expect(frame.getByRole("button", { name: `Ping ${run}` })).toBeVisible()
@@ -30,13 +31,13 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
 
   await step("the user starts another session and the app reloads on it", async () => {
     if (phone) await newSessionInDemo()
-    else await page.getByRole("button", { name: "New session", exact: true }).click()
+    else await page.getByRole("button", { name: "New chat", exact: true }).click()
     await send(`hello ${run}`)
-    await expect(page.getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
     expect(sessionId() ?? first).not.toBe(first)
     // A reload forgets everything this window saw the agent open.
     await page.reload({ waitUntil: "load" })
-    await expect(page.getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
   })
 
   await step("the first session's agent, not on screen, clicks the page and reads it", async () => {

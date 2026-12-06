@@ -219,7 +219,7 @@ describe('TelemetryView overview', () => {
     expect(labels).toEqual(['Turns', 'Turn duration', 'First token (TTFT)', 'Output speed', 'Tokens', 'Cache hit'])
     const spend = screen.getByRole('region', { name: 'Spend' })
     expect(within(spend).getByText('$0.42')).toBeTruthy()
-    expect(within(spend).getByText('per turn')).toBeTruthy()
+    expect(within(spend).getByText(/ per turn$/)).toBeTruthy()
     expect(within(overview).getByText(/^1 failed · /)).toBeTruthy()
     // The chart is titled by what it plots, with its peak spelled out
     expect(screen.getByText('Spend per day', { selector: 'span' })).toBeTruthy()

@@ -96,9 +96,12 @@ export function SpendTile({ data, days, spend24h, chart }: { data: Headline; day
           <Term definition={TERMS.spendEstimate}>{`Spend (est.), ${RANGE_NAMES[days] ?? `${days} days`}`}</Term>
         </p>
         <p className="font-mono text-lg font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>
-        <p className="flex flex-wrap gap-x-2 text-meta leading-snug text-(--color-text-subtle)">
-          {days > 1 && spend24h !== undefined && <span>{`${formatSpend(spend24h)} in the last 24 hours`}</span>}
-          {data.turns > 0 ? <Pair k="per turn">{formatSpend(data.spendPerTurn)}</Pair> : <span>No turns in this range</span>}
+        {/* One fact per line: side by side the two amounts read as one. */}
+        {days > 1 && spend24h !== undefined && (
+          <p className="text-meta leading-snug text-(--color-text-subtle)">{`${formatSpend(spend24h)} in the last 24 hours`}</p>
+        )}
+        <p className="text-meta leading-snug text-(--color-text-subtle)">
+          {data.turns > 0 ? `${formatSpend(data.spendPerTurn)} per turn` : 'No turns in this range'}
         </p>
       </div>
       {chart}

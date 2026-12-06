@@ -427,6 +427,15 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     not from runtime notes the summary may have quoted `[v3.31.1]`. A session
     another workspace's agent started is titled from its request, without the
     routing header in front of it `[v3.31.1]`.
+  - **Generated titles that name the session** `[v3.68.0]` — the title model
+    no longer answers your first message instead of naming it, and a reply
+    with a "Title:" label or markdown around it is cleaned up; a reply too
+    long to be a title is not used. After a compaction, the next message no
+    longer renames the session: it keeps its title, or the one made from the
+    summary when **Update title after compaction** is on. A session is not
+    renamed twice from the same first message. A title
+    call that hits a short rate limit or a dropped connection is tried once
+    more, so the session is not left named after the raw message.
 - **Mode-scoped recent-session lists** `[v1.66.1]` — session sidebars now fetch
   their own coding session pages instead of
   sharing one mixed cache, preventing intermittent empty recent-session lists

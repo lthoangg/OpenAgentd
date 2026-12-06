@@ -11,14 +11,14 @@ Journey: [`cli.mjs`](../scripts/journeys/cli.mjs).
   another turn") and nothing is queued.
 - `agentd mcp add` / `remove` change the list in Settings → Connectors
   (region "MCP servers").
-- `agentd schedule pause` / `resume` / `rm`: a paused task leaves the
-  desktop sidebar's Scheduled list and comes back when resumed.
+- `agentd schedule pause` / `resume` / `rm`: a paused task's row in the
+  Automations tab reads paused, and its next run again when resumed.
 
 ## How to get to it (user POV)
 
 - A terminal with this install's server running (`agentd server start`).
-- The app: any session; Settings → Connectors; the sidebar's Scheduled
-  section (desktop).
+- The app: any session; Settings → Connectors; the canvas "+" →
+  Automations.
 
 ## Driving it with Playwright
 
@@ -30,5 +30,5 @@ Journey: [`cli.mjs`](../scripts/journeys/cli.mjs).
 
 ## Gotchas
 
-- A phone's Sessions page has no Scheduled section: the schedule steps check
-  the server there, and the sidebar only on a desktop.
+- The Automations steps close and reopen the tab before each check: it reads
+  its list when it opens, not when the CLI changes a task.

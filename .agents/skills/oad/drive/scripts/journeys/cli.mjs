@@ -1,6 +1,6 @@
 // The `agentd` CLI next to the app's server: a run sent from a terminal shows
 // up live in a session open in the app, a busy session is refused instead of
-// being driven by two processes, and MCP servers and scheduled tasks changed
+// being driven by two processes, and MCP servers and automations changed
 // from the CLI are what the app shows.
 // Feature notes: ../../features/cli.md
 import { spawn } from "node:child_process"
@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 const ROOT = new URL("../../../../../../", import.meta.url).pathname
 const AGENTD = [`${ROOT}appv3/target/debug/agentd`, `${ROOT}appv3/target/release/agentd`].find(existsSync)
 
-export default async function cli({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open, phone, demo }) {
+export default async function cli({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open, phone, demo, openInReviewPanel }) {
   const port = new URL(process.env.API).port
   const modelPort = process.env.MODEL_PORT ?? "8792"
 
@@ -51,7 +51,7 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
   await step("a session open in the app shows a run sent from the CLI, live", async () => {
     await newSessionInDemo()
     await send(`From the app ${run}`)
-    await expect(page.getByText(`Stub reply (chat): From the app ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): From the app ${run}`)).toBeVisible()
     const ran = await agentd(["run", "--session", sessionId(), "--output", "result", `From the CLI ${run}`])
     expect(ran.code, ran.stderr).toBe(0)
     const result = JSON.parse(ran.stdout)
@@ -59,7 +59,7 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
     expect(result.reply).toContain(`From the CLI ${run}`)
     // No reload: the app's live stream shows the CLI's prompt and reply.
     await expect(page.getByText(`From the CLI ${run}`, { exact: true })).toBeVisible()
-    await expect(page.getByText(`Stub reply (chat): From the CLI ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): From the CLI ${run}`)).toBeVisible()
     // The server ran it, unattended.
     const lead = await history(sessionId())
     const prompt = lead.messages.find((m) => m.role === "user" && m.content === `From the CLI ${run}`)
@@ -72,7 +72,7 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
     const ran = await agentd(["run", "--session", sessionId(), `Too soon ${run}`])
     expect(ran.code).toBe(1)
     expect(ran.stderr).toContain("busy with another turn")
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
     const lead = await history(sessionId())
     expect(lead.messages.some((m) => m.content === `Too soon ${run}`)).toBe(false)
   })
@@ -106,32 +106,30 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
 
   const task = `Task ${run}`
   const slug = `task-${run}`
-  const scheduled = page.getByRole("region", { name: "Scheduled" }).or(page.locator('section[aria-label="Scheduled"]'))
+  /** The task's row line in the Automations tab, read fresh: the tab reads its list when it opens, so close it first. */
+  const automationLine = async () => {
+    const close = page.getByRole("button", { name: "Close Automations", exact: true })
+    if (await close.isVisible()) await close.click()
+    const panel = await openInReviewPanel("Automations", (p) => p.getByText(/They run while it is awake/))
+    return panel.getByRole("button", { name: new RegExp(`^${task}`) }).locator("[data-schedule-label]")
+  }
 
-  await step("a task paused with `agentd schedule pause` leaves the app's upcoming list", async () => {
+  await step("a task paused with `agentd schedule pause` reads paused in Automations", async () => {
     await api("POST", "/scheduler/tasks", { name: task, slug, workspace: demo, schedule_type: "every", every_seconds: 86400, prompt: `scheduled ${run}` })
     const listed = await agentd(["schedule", "list"])
     expect(listed.stdout).toContain(slug)
-    if (!phone) {
-      await open("/")
-      await expect(scheduled.getByText(task)).toBeVisible()
-    }
+    await newSessionInDemo()
+    await expect(await automationLine()).toHaveText(/^Every .+ · demo · next /)
     const paused = await agentd(["schedule", "pause", slug])
     expect(paused.code, paused.stderr).toBe(0)
     const { tasks } = await api("GET", "/scheduler/tasks")
     expect(tasks.find((t) => t.slug === slug).status).toBe("paused")
-    if (!phone) {
-      await open("/")
-      await expect(scheduled.getByText(task)).toHaveCount(0)
-    }
+    await expect(await automationLine()).toHaveText(/ · paused$/)
   })
 
   await step("`agentd schedule resume` brings it back, and `rm --yes` deletes it", async () => {
     expect((await agentd(["schedule", "resume", slug])).code).toBe(0)
-    if (!phone) {
-      await open("/")
-      await expect(scheduled.getByText(task)).toBeVisible()
-    }
+    await expect(await automationLine()).toHaveText(/ · next /)
     expect((await agentd(["schedule", "rm", "--yes", slug])).code).toBe(0)
     const { tasks } = await api("GET", "/scheduler/tasks")
     expect(tasks.some((t) => t.slug === slug)).toBe(false)

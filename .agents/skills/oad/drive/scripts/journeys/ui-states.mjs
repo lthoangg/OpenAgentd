@@ -1,7 +1,7 @@
 // What a screen says when something fails or is still loading, and the
 // shared confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 10): a folder
 // list that failed, a workspace whose sessions could not be read, the flat
-// session list and the Scheduled section when their lists failed, the
+// session list when it failed (Automations' error is in automations.mjs), the
 // TypeScript tools line, a title loading in Usage and in a Read row, deleting a workspace
 // group, the QR scanner's focus, and ✎'s sheet on a phone.
 // Feature notes: ../../features/ui-states.md
@@ -86,23 +86,6 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await expect(list.getByText("Couldn't load sessions.")).toHaveCount(0)
     await groupSessionsBy("Workspace")
   })
-
-  // A phone's Sessions page has no Scheduled section; its toolbar opens the tasks.
-  if (!phone) {
-    await step("scheduled tasks that cannot be read say so, not an absent section", async () => {
-      await page.route("**/scheduler/tasks*", down)
-      await open("/")
-      const section = page.getByRole("region", { name: "Scheduled" })
-      await expect(section.getByText("Couldn't load scheduled tasks.")).toBeVisible({ timeout: 20_000 })
-      await expect(section.getByRole("button", { name: "Retry", exact: true })).toBeVisible()
-    })
-
-    await step("Retry finds no task, and the section takes no room again", async () => {
-      await page.unroute("**/scheduler/tasks*")
-      await page.getByRole("region", { name: "Scheduled" }).getByRole("button", { name: "Retry", exact: true }).click()
-      await expect(page.getByRole("region", { name: "Scheduled" })).toHaveCount(0)
-    })
-  }
 
   await step("a folder missing TypeScript tools gets one status line, not a dialog", async () => {
     // The server says so on the app's event feed when an edit needs the

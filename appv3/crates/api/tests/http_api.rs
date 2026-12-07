@@ -1054,7 +1054,7 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     let ws = root.join("skill-slash-ws");
     let skill = ws.join(".agents/skills/polishy");
     std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(skill.join("SKILL.md"), "---\nname: polishy\ndescription: Polish a UI\nargument-hint: \"[target]\"\n---\nNo argument: show the menu.\n").unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: polishy\ndescription: Polish a UI\nargument-hint: \"[target]\"\n---\n## Commands\n\n| Command | Category | Description |\n|---|---|---|\n| `polish [target]` | Refine | Final pass |\n\nNo argument: show the menu.\n").unwrap();
     std::fs::create_dir_all(ws.join(".agents/commands")).unwrap();
     std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body").unwrap();
     let shadowed = ws.join(".agents/skills/shadowed");
@@ -1066,6 +1066,7 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     assert_eq!(st, StatusCode::OK, "{list}");
     let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "polishy").cloned().unwrap_or_else(|| panic!("{list}"));
     assert_eq!((row["source"].as_str(), row["argument_hint"].as_str()), (Some("skill"), Some("[target]")), "{row}");
+    assert_eq!(row["actions"], json!([{"name": "polish", "args": "[target]", "description": "Final pass", "group": "Refine"}]), "the Commands table: {row}");
 
     let (st, v) = c.form("/api/agent/chat", &[("message", "/polishy fix the header"), ("workspace", &wss)]).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");

@@ -112,6 +112,8 @@ pub struct MdItem {
     pub source: String,
     /// A skill's `argument-hint`, shown after its name in the `/` menu.
     pub argument_hint: Option<String>,
+    /// A skill's actions, offered after `/name ` in the `/` menu.
+    pub actions: Vec<skills::actions::SkillAction>,
 }
 
 fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiError> {
@@ -123,7 +125,7 @@ fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiErro
             }
             let Ok(text) = std::fs::read_to_string(&path) else { continue };
             let (meta, body) = parse_frontmatter(&text).map_err(|e| ApiError::internal(format!("{}: {e}", e.kind)))?;
-            out.push(MdItem { name, description: description_of(&meta), body, source: source.into(), argument_hint: None });
+            out.push(MdItem { name, description: description_of(&meta), body, source: source.into(), argument_hint: None, actions: vec![] });
         }
     }
     Ok(out)
@@ -142,6 +144,9 @@ fn summaries(mut items: Vec<MdItem>) -> Vec<Value> {
             let mut v = json!({"name": i.name, "description": i.description, "source": i.source});
             if let Some(hint) = i.argument_hint {
                 v["argument_hint"] = json!(hint);
+            }
+            if !i.actions.is_empty() {
+                v["actions"] = json!(i.actions);
             }
             v
         })
@@ -166,7 +171,14 @@ fn skill_commands(workspace: Option<&Path>, commands: &[MdItem]) -> Vec<MdItem> 
     skills::discover_skills(workspace)
         .into_iter()
         .filter(|s| s.user_invocable && !s.description.trim().is_empty() && builtin_commands().get(&s.name).is_none() && !commands.iter().any(|c| c.name == s.name))
-        .map(|s| MdItem { body: skill_command_body(&s.name), name: s.name, description: py_strip(&s.description), source: "skill".into(), argument_hint: s.argument_hint })
+        .map(|s| MdItem {
+            body: skill_command_body(&s.name),
+            name: s.name,
+            description: py_strip(&s.description),
+            source: "skill".into(),
+            argument_hint: s.argument_hint,
+            actions: s.actions,
+        })
         .collect()
 }
 

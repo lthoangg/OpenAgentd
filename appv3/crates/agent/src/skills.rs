@@ -1,5 +1,6 @@
 //! Skill discovery + the `skill` tool.
 
+pub mod actions;
 pub mod frontmatter;
 pub mod invocation;
 
@@ -260,6 +261,8 @@ pub struct SkillInfo {
     pub user_invocable: bool,
     /// `argument-hint`, shown after the name in the composer's `/` menu.
     pub argument_hint: Option<String>,
+    /// What `/name ` offers next, from the skill's "Commands" table ([`actions`]).
+    pub actions: Vec<actions::SkillAction>,
 }
 
 impl SkillInfo {
@@ -312,23 +315,24 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
     let mut seen = std::collections::HashSet::new();
     for c in candidates(roots, plugins) {
         let path = &c.path;
-        let (name, description, model_invocable, user_invocable, argument_hint) = match std::fs::read_to_string(path) {
+        let (name, description, model_invocable, user_invocable, argument_hint, actions) = match std::fs::read_to_string(path) {
             Ok(text) => match try_parse_frontmatter_at(&text, path) {
-                Ok((meta, _)) => (
+                Ok((meta, body)) => (
                     c.name(&meta),
                     c.render(&meta_str(&meta, "description").unwrap_or_default(), workspace),
                     !disables_model_invocation(&meta),
                     self::user_invocable(&meta),
                     self::argument_hint(&meta),
+                    actions::parse_actions(&body),
                 ),
                 Err(e) => {
                     tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), e);
-                    (c.stem.clone(), String::new(), true, true, None)
+                    (c.stem.clone(), String::new(), true, true, None, vec![])
                 }
             },
             Err(e) => {
                 tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), e);
-                (c.stem.clone(), String::new(), true, true, None)
+                (c.stem.clone(), String::new(), true, true, None, vec![])
             }
         };
         if !seen.insert(name.clone()) {
@@ -343,6 +347,7 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
             model_invocable,
             user_invocable,
             argument_hint,
+            actions,
         });
     }
     skills

@@ -1,57 +1,12 @@
-import { useState, type MouseEvent, type ReactNode, type Ref } from 'react'
+import { useState, type Ref } from 'react'
 import { ListFilter, Search } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
 import type { WorkspaceGroup } from '@/api/types'
 import type { SidebarGroupBy } from '@/stores/useSidebarViewStore'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { SidebarViewMenu } from './SidebarViewMenu'
 import { SidebarHeading } from './SidebarHeading'
-
-const ACTION_CLASS =
-  'flex h-8 w-8 items-center justify-center rounded-xs transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-6 md:w-6 pointer-coarse:size-9 phone:size-(--phone-control)'
-
-function HeaderAction({
-  label,
-  tooltip = label,
-  active = false,
-  onClick,
-  buttonRef,
-  pressed,
-  hasPopup,
-  children,
-}: {
-  label: string
-  tooltip?: string
-  active?: boolean
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void
-  buttonRef?: Ref<HTMLButtonElement>
-  pressed?: boolean
-  hasPopup?: boolean
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            ref={buttonRef}
-            type="button"
-            onClick={onClick}
-            className={`${ACTION_CLASS} ${active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted)'}`}
-            aria-label={label}
-            aria-pressed={pressed}
-            aria-haspopup={hasPopup ? 'menu' : undefined}
-            aria-expanded={hasPopup ? active : undefined}
-          >
-            {children}
-          </button>
-        }
-      />
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
-  )
-}
 
 /**
  * The sessions section header: its name with Search and View options.
@@ -97,32 +52,32 @@ export function SidebarSectionHeader({
   return (
     <div className="sticky top-0 z-10 shrink-0 bg-(--bg-page)">
       <SidebarHeading
-        label={project ? 'Projects' : 'Chats'}
+        label={project ? 'Workspaces' : 'Chats'}
         actions={(
           <>
           {!page && (searchOpen || !searchInHeader) && (
-            <HeaderAction
+            <IconButton
               label="Search chats"
               tooltip={`Search chats (${shortcutLabel(APP_SHORTCUTS.searchSessions, os)})`}
-              active={searchOpen}
               pressed={searchOpen}
-              buttonRef={searchButtonRef}
+              ref={searchButtonRef}
               onClick={onToggleSearch}
             >
-              <Search size={13} aria-hidden="true" />
-            </HeaderAction>
+              <Search aria-hidden="true" />
+            </IconButton>
           )}
-          <HeaderAction
+          <IconButton
             label="View options"
-            active={viewMenuAt !== null}
-            hasPopup
+            aria-haspopup="menu"
+            aria-expanded={viewMenuAt !== null}
+            className={viewMenuAt !== null ? 'bg-(--bg-key) text-(--color-text)' : undefined}
             onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect()
               setViewMenuAt({ x: rect.left, y: rect.bottom + 4 })
             }}
           >
-            <ListFilter size={13} aria-hidden="true" />
-          </HeaderAction>
+            <ListFilter aria-hidden="true" />
+          </IconButton>
           </>
         )}
       />

@@ -285,7 +285,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(screen.getByText('Release notes')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open workspace project' })).toBeTruthy()
     expect(screen.getByText('Fix login redirect loop')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'View options' })).toBeTruthy()
     // The search field replaces the header's own Search icon.
     expect(screen.getAllByRole('button', { name: 'Search chats' })).toHaveLength(1)
@@ -359,7 +359,8 @@ describe('Sidebar page mode: the Sessions screen', () => {
     // Under the title: whether it answers; a tap goes to Computers too.
     const line = view.container.querySelector('[data-sessions-server]') as HTMLElement
     expect(line.closest('[data-sessions-page-header]')).not.toBeNull()
-    expect(line.getAttribute('aria-label')).toMatch(/^This server, (connected|connecting…|not reachable)\. Show computers$/)
+    // The shared words, as the sidebar foot and the server chip say it.
+    expect(line.getAttribute('aria-label')).toMatch(/^This server, (Connected|Connecting|Can't reach)\. Show computers$/)
     fireEvent.click(line)
     expect(onOpenServers).toHaveBeenCalledTimes(2)
   })
@@ -638,7 +639,7 @@ describe('Sidebar page mode: section order', () => {
     const header = view.container.querySelector('[data-sessions-page-header]') as HTMLElement
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
-    const workspaces = screen.getByRole('heading', { name: 'Projects' })
+    const workspaces = screen.getByRole('heading', { name: 'Workspaces' })
 
     // Under the large title and search field, above everything else.
     expect(before(header, needsYou)).toBe(true)
@@ -654,7 +655,7 @@ describe('Sidebar page mode: section order', () => {
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
     expect(before(needsYou, pinned)).toBe(true)
-    expect(before(pinned, screen.getByRole('heading', { name: 'Projects' }))).toBe(true)
+    expect(before(pinned, screen.getByRole('heading', { name: 'Workspaces' }))).toBe(true)
   })
 
   it('lists the waiting sessions once in Status grouping, as the sidebar does', async () => {

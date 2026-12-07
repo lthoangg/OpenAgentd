@@ -10,17 +10,45 @@
  * label and the title beside it, left-aligned, as Material's top app bar
  * does. The back control is a bare glyph whose accessible name says where it goes.
  *
- * Back is in the accent (iOS's tint), regular weight, its chevron 20px as the
- * phone header's icons are (DESIGN.md → Rulebook 4).
+ * Every bar button (‹, Settings, ✎) is a `PhoneBarButton`: the accent tint
+ * (iOS's), no fill, a 20px glyph as the phone header's icons are (DESIGN.md
+ * → Rulebook 4), sinking slightly under a finger as every touch control does.
+ *
+ * `largeTitle`: the screen's big title (`PhoneLargeTitle`) scrolls with its
+ * content, and the bar's small title and hairline show only once it has
+ * scrolled away (`data-title-visible`, from `useLargeTitleCollapse`), as on
+ * Chats and Computers.
  */
 import { ArrowLeft, ChevronLeft } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode, Ref } from 'react'
 
-import { Button } from '@/components/ui/button'
 import { usePlatform } from '@/hooks/use-platform'
 import { cn } from '@/lib/utils'
 
-export interface PhoneNavBarProps {
+/** A phone bar's button: the tint, no fill, a 44px target, sinking under a finger (design/motion.md → Controls answer the press). */
+export const PHONE_BAR_BUTTON_CLASS =
+  'relative touch-hit inline-flex h-(--phone-control) min-w-(--phone-control) shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-accent) transition-transform duration-(--motion-instant) pointer-coarse:active:scale-90 focus-visible:outline-none disabled:opacity-50 [&_svg]:size-5'
+
+export function PhoneBarButton({ label, className, type = 'button', ...props }: Omit<ComponentPropsWithRef<'button'>, 'aria-label'> & { label: string }) {
+  return <button type={type} aria-label={label} data-phone-bar-button="" className={cn(PHONE_BAR_BUTTON_CLASS, className)} {...props} />
+}
+
+/** The big title of a large-title screen, at the top of its scroller. */
+export function PhoneLargeTitle({ titleRef, wrap = false, children, className }: {
+  titleRef?: Ref<HTMLHeadingElement>
+  /** A sentence that wraps (a welcome), not a name cut with an ellipsis. */
+  wrap?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <h1 ref={titleRef} className={cn(wrap ? 'text-pretty' : 'truncate', 'px-4 pb-1 pt-0.5 text-large-title font-bold text-(--color-text)', className)}>
+      {children}
+    </h1>
+  )
+}
+
+export interface PhoneNavBarProps extends Omit<ComponentPropsWithRef<'header'>, 'title'> {
   title: ReactNode
   /** A second line under the title (a session's workspace). */
   subtitle?: ReactNode
@@ -36,14 +64,10 @@ export interface PhoneNavBarProps {
   separator?: 'always' | 'scrolled'
   /** ``start`` left-aligns the title on iOS too (the chat bar). */
   titleAlign?: 'center' | 'start'
+  /** A large-title screen: the bar's title only echoes `PhoneLargeTitle` once it has scrolled away. */
+  largeTitle?: boolean
   className?: string
 }
-
-/**
- * A bare tint, no fill: iOS dims a pressed bar button instead. Drawn at the
- * phone's control step; ``touch-hit`` keeps a 44px target.
- */
-const BACK_CLASS = 'relative touch-hit h-(--phone-control) min-w-(--phone-control) bg-transparent! font-normal text-(--color-accent)! active:opacity-50'
 
 /**
  * A bare ‹ (iOS) or ← (Android), named for the parent: the back control of
@@ -52,27 +76,24 @@ const BACK_CLASS = 'relative touch-hit h-(--phone-control) min-w-(--phone-contro
 export function PhoneBackButton({ label, onBack }: { label: string; onBack: () => void }) {
   const android = usePlatform().os === 'android'
   return (
-    <Button
-      type="button"
-      variant="quiet"
-      size="trigger"
+    <PhoneBarButton
       onClick={onBack}
-      aria-label={`Back to ${label}`}
+      label={`Back to ${label}`}
       data-phone-back=""
       // A bare glyph on both (user request): the bar stays clear for the
       // title; the button's name still says where it goes.
-      className={cn(BACK_CLASS, android ? 'px-0' : 'justify-start pl-0')}
+      className={android ? undefined : 'justify-start'}
     >
       {android ? (
-        <ArrowLeft size={20} aria-hidden="true" className="size-5" />
+        <ArrowLeft aria-hidden="true" />
       ) : (
-        <ChevronLeft size={20} strokeWidth={2.25} aria-hidden="true" className="-ml-1 size-5" />
+        <ChevronLeft strokeWidth={2.25} aria-hidden="true" className="-ml-1" />
       )}
-    </Button>
+    </PhoneBarButton>
   )
 }
 
-export function PhoneNavBar({ title, subtitle, back, leading, trailing, separator = 'always', titleAlign = 'center', className }: PhoneNavBarProps) {
+export function PhoneNavBar({ title, subtitle, back, leading, trailing, separator = 'always', titleAlign = 'center', largeTitle = false, className, ...props }: PhoneNavBarProps) {
   const android = usePlatform().os === 'android'
   const start = android || titleAlign === 'start'
 
@@ -82,7 +103,14 @@ export function PhoneNavBar({ title, subtitle, back, leading, trailing, separato
     <div data-phone-nav-title="" className={cn('relative flex min-w-0 flex-col justify-center self-stretch', start ? 'flex-1 text-left' : 'shrink text-center')}>
       {/* With a second line, both sit tight as an iOS two-line title: the
           pair centres in the bar instead of crowding its edges. */}
-      <h1 className={cn('truncate text-base font-semibold text-(--color-text)', subtitle != null && 'leading-tight')}>{title}</h1>
+      {largeTitle ? (
+        // The large title is the heading; this one only echoes it.
+        <span aria-hidden="true" className="truncate text-base font-semibold text-(--color-text) opacity-0 transition-opacity duration-(--motion-fast) group-data-title-visible/bar:opacity-100">
+          {title}
+        </span>
+      ) : (
+        <h1 className={cn('truncate text-base font-semibold text-(--color-text)', subtitle != null && 'leading-tight')}>{title}</h1>
+      )}
       {subtitle != null && <div className="truncate text-meta leading-tight text-(--color-text-muted)">{subtitle}</div>}
     </div>
   )
@@ -92,11 +120,14 @@ export function PhoneNavBar({ title, subtitle, back, leading, trailing, separato
   return (
     <header
       data-phone-nav-bar=""
+      {...props}
       className={cn(
         'mobile-safe-header shrink-0 select-none border-b bg-(--bg-page) px-2',
-        separator === 'always'
-          ? 'border-(--color-border)'
-          : 'border-transparent transition-colors duration-(--motion-fast) in-data-[transcript-scrolled]:border-(--color-border)',
+        largeTitle
+          ? 'group/bar border-transparent transition-colors duration-(--motion-fast) data-title-visible:border-(--color-border)'
+          : separator === 'always'
+            ? 'border-(--color-border)'
+            : 'border-transparent transition-colors duration-(--motion-fast) in-data-[transcript-scrolled]:border-(--color-border)',
         android
           ? 'flex items-center gap-2'
           : 'flex items-center gap-1',

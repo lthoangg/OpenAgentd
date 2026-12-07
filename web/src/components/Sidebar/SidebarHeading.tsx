@@ -3,8 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 
 /**
- * The one header every sidebar section uses (Pinned, Needs you, Workspaces,
- * Scheduled): its name in sentence case, a count, a chevron that is always
+ * The one header every sidebar section uses (Pinned, Needs you, Workspaces): its name in sentence case, a count, a chevron that is always
  * visible when the section folds, and trailing actions. 32px; the count is
  * a warning chip with a word for sessions waiting on you, so colour is never
  * the only signal.
@@ -51,7 +50,7 @@ export function SidebarHeading({
           onClick={onToggle}
           aria-expanded={!collapsed}
           aria-controls={controls}
-          className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-sm pl-3 pr-1.5 text-left text-xs font-medium text-(--color-text-muted) transition-colors hover:text-(--color-text-2)"
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-control pl-3 pr-1.5 text-left text-xs font-semibold text-(--color-text-muted) transition-colors hover:text-(--color-text-2)"
         >
           {title}
           <span className="flex-1" />
@@ -62,7 +61,7 @@ export function SidebarHeading({
           />
         </button>
       ) : (
-        <h2 className="flex min-w-0 flex-1 items-center gap-1.5 pl-3 text-xs font-medium text-(--color-text-muted)">{title}</h2>
+        <h2 className="flex min-w-0 flex-1 items-center gap-1.5 pl-3 text-xs font-semibold text-(--color-text-muted)">{title}</h2>
       )}
       {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
     </div>

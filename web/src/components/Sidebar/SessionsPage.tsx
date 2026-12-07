@@ -3,21 +3,20 @@
  * redesign 6.1, gallery page 5: a 44px top bar (‹ Computers, Settings and ✎
  * New chat top right), a large title naming the computer and a search field
  * that scroll with the list, and the list's end: Automations and Usage. No
- * bottom toolbar. The list itself (Needs you, Pinned, the projects) is the
+ * bottom toolbar. The list itself (Needs you, Pinned, the workspaces) is the
  * sidebar's own. It is the middle level of the phone's stack: Computers ›
  * Chats › Chat › Canvas.
  */
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { ChevronRight, Search, Settings, SquarePen } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/action-sheet'
-import { Button } from '@/components/ui/button'
+import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui/status-dot'
 import { HealthDot } from '@/components/HealthDot'
-import { PhoneBackButton } from '@/components/phone/PhoneNavBar'
+import { PhoneBarButton, PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { usePressSlide } from '@/hooks/use-press-slide'
 import { apiBaseUrl } from '@/api/base-url'
 import { computerMidSentence, connectionDisplayName, formatBackendConnectionLabel } from '@/lib/app-backend'
 import { mediumHapticFeedback } from '@/lib/haptics'
-import { cn } from '@/lib/utils'
 import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
 import { useObservabilitySummaryQuery } from '@/queries/useObservabilitySummaryQuery'
 import { useScheduledTasksQuery } from '@/queries/useSchedulerQuery'
@@ -25,7 +24,7 @@ import type { ScheduledTaskResponse } from '@/api/types'
 import { formatSpend } from '@/utils/telemetryFormat'
 
 /** The computer the list belongs to, as the Chats screen names it. */
-function useComputerTitle(): { name: string; state: 'connected' | 'not reachable' | 'connecting…'; health: ReturnType<typeof useHealthQuery> } {
+function useComputerTitle(): { name: string; state: Reachability } {
   const health = useHealthQuery()
   const backendStatus = useBackendStatusQuery()
   const label = formatBackendConnectionLabel(backendStatus.data ?? null, apiBaseUrl())
@@ -33,17 +32,15 @@ function useComputerTitle(): { name: string; state: 'connected' | 'not reachable
   // screen calls the page's own server "This server"; say the same here.
   const inBrowser = backendStatus.isSuccess && backendStatus.data === null
   const name = connectionDisplayName(label, inBrowser)
-  const state = health.isSuccess ? 'connected' : health.isError ? 'not reachable' : 'connecting…'
-  return { name, state, health }
+  const state: Reachability = health.isSuccess ? 'connected' : health.isError ? 'unreachable' : 'connecting'
+  return { name, state }
 }
 
 /**
  * The top bar: ‹ Computers on the left (the server chip when there is no
- * Computers screen to go back to), a small centred title that fades in once
- * the large one has scrolled away (``data-title-visible``, written by
- * ``useLargeTitleCollapse``), and Settings and ✎ on the right. The title
- * has its own column, like ``PhoneNavBar``'s, so a long name truncates
- * instead of running under it.
+ * Computers screen to go back to), Settings and ✎ on the right, and a small
+ * centred title that shows once the large one has scrolled away (a
+ * `PhoneNavBar` with `largeTitle`, as Computers has).
  */
 export function SessionsPageBar({
   barRef,
@@ -57,51 +54,33 @@ export function SessionsPageBar({
 }) {
   const { name } = useComputerTitle()
   return (
-    <header
+    <PhoneNavBar
       ref={barRef}
       data-sessions-page-bar=""
-      className={cn(
-        'group/bar mobile-safe-header grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-transparent pr-2 transition-colors duration-(--motion-fast) data-title-visible:border-(--color-border)',
-        onOpenServers ? 'pl-2' : 'pl-3',
-      )}
-    >
-      <div className="flex min-w-0 justify-start">
-        {onOpenServers ? <PhoneBackButton label="Computers" onBack={onOpenServers} /> : <HealthDot />}
-      </div>
-      {/* The large title is the heading; this one only echoes it. */}
-      <span
-        aria-hidden="true"
-        className="max-w-[40vw] truncate text-base font-semibold text-(--color-text) opacity-0 transition-opacity duration-(--motion-fast) group-data-title-visible/bar:opacity-100"
-      >
-        {name}
-      </span>
-      <div className="flex min-w-0 items-center justify-end gap-1">{actions}</div>
-    </header>
+      largeTitle
+      title={name}
+      back={onOpenServers ? { label: 'Computers', onBack: onOpenServers } : undefined}
+      leading={onOpenServers ? undefined : <HealthDot />}
+      trailing={<div className="flex items-center gap-1">{actions}</div>}
+    />
   )
 }
 
 /**
- * Under the large title: whether the computer answers (green connected,
- * red not reachable, grey connecting). A tap goes down to Computers.
+ * Under the large title: whether the computer answers, as the status dot and
+ * the shared word. A tap goes down to Computers.
  */
 function SessionsServerLine({ onOpenServers }: { onOpenServers: () => void }) {
-  const { name, state, health } = useComputerTitle()
+  const { name, state } = useComputerTitle()
   return (
     <button
       type="button"
       onClick={onOpenServers}
       data-sessions-server=""
-      aria-label={`${name}, ${state}. Show computers`}
-      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center gap-1.5 rounded-sm text-left text-subhead text-(--color-text-muted) transition-opacity active:opacity-50 focus-visible:outline-none"
+      aria-label={`${name}, ${reachabilityLabel(state).replace(/…$/, '')}. Show computers`}
+      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center rounded-control px-4 text-left text-subhead text-(--color-text-muted) transition-opacity active:opacity-50 focus-visible:outline-none"
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'size-1.5 shrink-0 rounded-full',
-          health.isSuccess ? 'bg-(--accent-green-text)' : health.isError ? 'bg-(--color-error)' : 'bg-(--color-text-muted)',
-        )}
-      />
-      <span className="first-letter:uppercase">{state}</span>
+      <StatusDot state={state} showLabel />
     </button>
   )
 }
@@ -126,20 +105,20 @@ export function SessionsPageHeader({
 }) {
   const { name } = useComputerTitle()
   return (
-    <div data-sessions-page-header="" className="px-3 pb-2">
-      <h1 ref={titleRef} className="truncate pb-1 pt-0.5 text-large-title font-bold text-(--color-text)">
-        {name}
-      </h1>
+    <div data-sessions-page-header="" className="pb-2">
+      <PhoneLargeTitle titleRef={titleRef}>{name}</PhoneLargeTitle>
       {onOpenServers && <SessionsServerLine onOpenServers={onOpenServers} />}
+      <div className="px-4">
       <button
         ref={searchRef}
         type="button"
         onClick={onSearch}
-        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-md bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
+        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
       >
         <Search size={16} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 truncate">Search chats</span>
       </button>
+      </div>
     </div>
   )
 }
@@ -151,10 +130,10 @@ function EndRow({ label, line, onClick }: { label: string; line: string; onClick
       type="button"
       onClick={onClick}
       aria-label={`${label}. ${line}`}
-      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key)/60 focus-visible:outline-none focus-visible:ring-inset"
+      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key) focus-visible:outline-none focus-visible:ring-inset"
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-(--color-text)">{label}</span>
+        <span className="block truncate text-sm text-(--color-text)">{label}</span>
         <span className="block truncate text-meta text-(--color-text-muted)">{line}</span>
       </span>
       <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
@@ -172,7 +151,7 @@ function automationsLine(tasks: readonly ScheduledTaskResponse[] | undefined): s
     const at = new Date(next.next_fire_at!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     return `Next: ${next.name} at ${at}`
   }
-  return tasks.length === 0 ? 'None yet. Ask in any chat to set one up' : 'Nothing scheduled to run'
+  return tasks.length === 0 ? 'None yet; ask in any chat to set one up' : 'Nothing scheduled to run'
 }
 
 /**
@@ -187,8 +166,9 @@ export function SessionsPageEnd({ onOpenScheduler, onOpenUsage }: { onOpenSchedu
   const usageLine = week ? `${formatSpend(week.totals.estimated_cost_usd ?? 0)} this week` : 'Spend, turns and speed'
   return (
     <section aria-label={`On ${computerMidSentence(name)}`} data-sessions-page-end="" className="mx-1.5 mt-4 mb-6">
-      <h2 className="truncate px-3 pb-1 text-meta font-medium text-(--color-text-muted)">On {computerMidSentence(name)}</h2>
-      <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-(--radius-surface) bg-(--bg-card)">
+      {/* The label lines up with the list's headings above it (Workspaces). */}
+      <h2 className="truncate pl-1.5 pb-1 text-xs font-semibold text-(--color-text-muted)">On {computerMidSentence(name)}</h2>
+      <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-surface bg-(--bg-card)">
         <EndRow label="Automations" line={automationsLine(tasks?.tasks)} onClick={onOpenScheduler} />
         <EndRow label="Usage" line={usageLine} onClick={onOpenUsage} />
       </div>
@@ -196,7 +176,7 @@ export function SessionsPageEnd({ onOpenScheduler, onOpenUsage }: { onOpenSchedu
   )
 }
 
-/** A row of ✎'s hold sheet: a project to start a new chat in. */
+/** A row of ✎'s hold sheet: a workspace to start a new chat in. */
 export interface NewSessionChoice {
   path: string
   label: string
@@ -206,7 +186,7 @@ export interface NewSessionChoice {
 
 /**
  * ✎ New chat, top right. Holding it opens "New chat in…", an action sheet
- * of the projects (DESIGN.md → Menus are action sheets): tap one to start
+ * of the workspaces (DESIGN.md → Menus are action sheets): tap one to start
  * there, or Cancel. A tap, a mouse and a keyboard work as a plain button.
  */
 export function SessionsNewChatButton({
@@ -215,7 +195,7 @@ export function SessionsNewChatButton({
   newSessionChoices = [],
 }: {
   onNewSession: () => void
-  /** Start a new chat in a project picked from ✎'s hold menu. */
+  /** Start a new chat in a workspace picked from ✎'s hold menu. */
   onNewSessionIn?: (path: string) => void
   newSessionChoices?: readonly NewSessionChoice[]
 }) {
@@ -241,22 +221,18 @@ export function SessionsNewChatButton({
   })
   return (
     <div {...newSlide.handlers} data-sessions-new-area="" className="relative touch-none select-none [-webkit-touch-callout:none]">
-      <Button
-        type="button"
-        variant="quiet"
-        size="icon"
+      <PhoneBarButton
         onClick={onNewSession}
-        aria-label="New chat"
+        label="New chat"
         aria-haspopup={canPickWorkspace ? 'dialog' : undefined}
         aria-expanded={canPickWorkspace ? pickerOpen : undefined}
         data-sessions-new=""
         data-slide-id="new"
-        // A finger on ✎ presses it in; the hold that opens the sheet lets it spring back.
+        // A finger on ✎ dims it, as every bar button; the hold that opens the sheet lets it go.
         data-pressed={!pickerOpen && newSlide.active === 'new' ? '' : undefined}
-        className="relative touch-hit rounded-full! text-(--color-text) transition-[scale] duration-(--motion-base) ease-(--ease-spring-snappy) data-pressed:scale-[0.88] data-pressed:duration-(--motion-fast) data-pressed:ease-(--ease-out)"
       >
-        <SquarePen className="size-5" aria-hidden="true" />
-      </Button>
+        <SquarePen aria-hidden="true" />
+      </PhoneBarButton>
       <ActionSheet
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -276,8 +252,8 @@ export function SessionsNewChatButton({
 /** Settings, top right beside ✎. */
 export function SessionsSettingsButton({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
-    <Button type="button" variant="quiet" size="icon" onClick={onOpenSettings} aria-label="Settings" className="relative touch-hit rounded-full! text-(--color-text-2)">
-      <Settings className="size-5" aria-hidden="true" />
-    </Button>
+    <PhoneBarButton onClick={onOpenSettings} label="Settings">
+      <Settings aria-hidden="true" />
+    </PhoneBarButton>
   )
 }

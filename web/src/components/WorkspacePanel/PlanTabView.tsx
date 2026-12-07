@@ -729,8 +729,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 decision={decision}
                 blocked={approveHint !== null}
                 onApprove={mobile ? dismissKeyboard : undefined}
-                compact={mobile}
-                fitWidth={!mobile}
+                layout={mobile ? 'deck' : 'footer'}
                 buttonClassName={REVIEW_DECK_BUTTON_CLASS}
               />
             </ReviewDeck>

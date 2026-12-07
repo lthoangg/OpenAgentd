@@ -25,7 +25,7 @@ import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { usePlanReviewDraft } from './plan-comments'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from './plan-comments-in-chat'
 import { PlanApproveButtons, planApprovalKeysHint } from './PlanApproveButtons'
-import { usePlanCardHost, usePlanSurface } from './plan-surface'
+import { planAnswerPlace, usePlanCardHost, usePlanSurface } from './plan-surface'
 import { usePlanDecision } from './usePlanDecision'
 
 /** The plan's first heading, its name. */
@@ -45,7 +45,7 @@ export function ComposerPlanReview({ onReply }: { onReply: () => void }) {
   usePlanCardHost()
   const isPhone = useIsPhone()
   const { os } = usePlatform()
-  const tabAnswers = usePlanSurface((s) => s.tabShown)
+  const tabAnswers = usePlanSurface((s) => planAnswerPlace(s) === 'tab')
   const sessionId = useAgentStore((s) => s.sessionId)
   const pending = useAgentStore(openQuestion)
   const review = pending?.kind === 'plan_review' && pending.sessionId === sessionId ? pending : null
@@ -63,7 +63,7 @@ export function ComposerPlanReview({ onReply }: { onReply: () => void }) {
     ? () => { if (!blocked && decision.keepGoingTurnsProblem === null) decision.approveAs(true) }
     : undefined
   const caption = planReviewLabel(review.planRevision)
-  if (tabAnswers && !isPhone) {
+  if (tabAnswers) {
     // The Plan tab beside the chat answers; this only says so, and keeps the keys.
     const line = unsent > 0 ? UNSENT_COMMENTS_HINT : decision.error ?? planInCanvasLine(review.planRevision, os, decision.canKeepGoing)
     return (
@@ -92,7 +92,7 @@ export function ComposerPlanReview({ onReply }: { onReply: () => void }) {
           <Button type="button" size="sm" variant="quiet" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>Open plan</Button>
           <Button type="button" size="sm" variant="quiet" onClick={onReply}>Reply in chat</Button>
           {/* The Plan tab's two answers, in its words and order. */}
-          <PlanApproveButtons decision={decision} blocked={blocked} turnsMenu={!isPhone} />
+          <PlanApproveButtons decision={decision} blocked={blocked} layout={isPhone ? 'card-phone' : 'card'} />
         </>
       )}
     />

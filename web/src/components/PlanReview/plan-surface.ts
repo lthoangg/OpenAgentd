@@ -7,7 +7,8 @@
  * record: it links to the plan only while neither place shows it.
  *
  * ``tabShown`` is set by the chat shell (the dock is open on the Plan tab,
- * on a desktop window); ``cards`` counts the composer cards mounted.
+ * on a window wider than a phone's); ``cards`` counts the composer cards
+ * mounted. ``planAnswerPlace`` reads the one answer from both.
  */
 import { useEffect } from 'react'
 import { create } from 'zustand'
@@ -35,8 +36,17 @@ export function usePlanCardHost(): void {
   }, [])
 }
 
-/** Whether the plan or a way to it is already on screen (the transcript's link is then not needed). */
-export const planOnScreen = (s: PlanSurface): boolean => s.tabShown || s.cards > 0
+/**
+ * Where the review answers: the Plan tab while it is on screen (a mounted
+ * composer card then shrinks to one line), else a composer card, else
+ * nowhere on screen, so the transcript's row links to the plan.
+ */
+export type PlanAnswerPlace = 'tab' | 'composer' | 'none'
+
+export function planAnswerPlace(s: PlanSurface): PlanAnswerPlace {
+  if (s.tabShown) return 'tab'
+  return s.cards > 0 ? 'composer' : 'none'
+}
 
 /** Test seam. */
 export function resetPlanSurface(): void {

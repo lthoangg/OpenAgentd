@@ -29,7 +29,7 @@ import { openQuestion } from '@/stores/useAgentStore/question-state'
 import type { AgentStoreState, ResolvedQuestion } from '@/stores/useAgentStore'
 import type { PendingQuestion } from '@/api/question-types'
 import { parsePlanReview } from './plan-comments'
-import { planOnScreen, usePlanSurface } from './plan-surface'
+import { planAnswerPlace, usePlanSurface } from './plan-surface'
 
 /** Mirrors the pending-question placeholder the server writes as the result. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -208,7 +208,7 @@ export function PlanReviewCard({
 }) {
   const openReview = useAgentStore(selectOpenReview)
   const resolved = useAgentStore((state) => (toolCallId ? state.resolvedQuestions[toolCallId] : undefined))
-  const shownElsewhere = usePlanSurface(planOnScreen)
+  const shownElsewhere = usePlanSurface((s) => planAnswerPlace(s) !== 'none')
 
   const open = openReview !== null && openReview.toolCallId === toolCallId
   const state = planReviewState({ open, resolved, result, done })

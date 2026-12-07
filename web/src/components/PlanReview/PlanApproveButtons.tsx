@@ -24,13 +24,34 @@ export function planApprovalKeysHint(os: OS, canKeepGoing: boolean): string {
   return canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes
 }
 
+/**
+ * Where the answers are drawn:
+ * - ``card``: the composer's card on a desktop window;
+ * - ``card-phone``: the composer's card on a phone, which changes the turns
+ *   on the Plan tab;
+ * - ``footer``: the Plan tab's footer, inside an ``@container``;
+ * - ``deck``: a phone's Plan tab, whose turns have a row of their own.
+ */
+export type PlanAnswersLayout = 'card' | 'card-phone' | 'footer' | 'deck'
+
+/**
+ * Per layout: the keep-going button's words (its name always keeps the whole
+ * answer) and whether its ⌄ changes the turns. ``fit`` reads "Keep going (N
+ * turns)" below 28rem of its container, so the footer's answers keep to one
+ * row in a narrow canvas; ``short`` reads "Keep going".
+ */
+const LAYOUTS: Record<PlanAnswersLayout, { label: 'whole' | 'fit' | 'short'; turnsMenu: boolean }> = {
+  card: { label: 'whole', turnsMenu: true },
+  'card-phone': { label: 'whole', turnsMenu: false },
+  footer: { label: 'fit', turnsMenu: true },
+  deck: { label: 'short', turnsMenu: false },
+}
+
 export function PlanApproveButtons({
   decision,
   blocked,
   onApprove,
-  compact = false,
-  fitWidth = false,
-  turnsMenu = true,
+  layout,
   buttonClassName,
 }: {
   decision: PlanDecision
@@ -38,18 +59,10 @@ export function PlanApproveButtons({
   blocked: boolean
   /** Before answering (a phone drops its keyboard). */
   onApprove?: () => void
-  /** A phone deck: "Keep going" on the button; its name keeps the whole answer. */
-  compact?: boolean
-  /**
-   * Inside an ``@container`` (the Plan tab's footer): below 28rem the
-   * button reads "Keep going (N turns)", so the answers keep to one row in a
-   * narrow canvas. Its name keeps the whole answer.
-   */
-  fitWidth?: boolean
-  /** The ⌄ that changes the turns; a phone changes them on the Plan tab's own row. */
-  turnsMenu?: boolean
+  layout: PlanAnswersLayout
   buttonClassName?: string
 }) {
+  const { label, turnsMenu } = LAYOUTS[layout]
   const keepGoingMain = decision.canKeepGoing && decision.keepGoing
   const keepGoingVariant = keepGoingMain ? 'primary' : 'secondary'
   const answer = (andKeepGoing: boolean) => {
@@ -75,21 +88,20 @@ export function PlanApproveButtons({
             type="button"
             size="sm"
             variant={keepGoingVariant}
-            className={cn('shrink-0', !compact && turnsMenu && 'rounded-r-none', buttonClassName)}
+            className={cn('shrink-0', turnsMenu && 'rounded-r-none', buttonClassName)}
             aria-label={decision.keepGoingLabel}
             aria-description={decision.keepGoingHint}
             disabled={blocked || decision.submitting || decision.keepGoingTurnsProblem !== null}
             onClick={() => answer(true)}
           >
-            {compact ? 'Keep going' : fitWidth ? (
+            {label === 'short' ? 'Keep going' : label === 'fit' ? (
               <>
                 <span className="@md:hidden">{decision.keepGoingLabel.replace(/^Approve and keep going/, 'Keep going')}</span>
                 <span className="hidden @md:inline">{decision.keepGoingLabel}</span>
               </>
             ) : decision.keepGoingLabel}
           </Button>
-          {/* A phone's Plan tab has the turns on a row of their own. */}
-          {!compact && turnsMenu && (
+          {turnsMenu && (
             <Popover>
               <PopoverTrigger
                 render={

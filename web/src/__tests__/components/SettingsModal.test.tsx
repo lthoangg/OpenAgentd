@@ -267,6 +267,14 @@ describe('SettingsModal — nav search and groups', () => {
     expect(useSettingsStore.getState().section).toBe('agent')
   })
 
+  it('shows Plugins under Extensions, with Back to Extensions', () => {
+    useSettingsStore.setState({ open: true, section: 'plugins', selectedName: null })
+    renderModal()
+
+    act(() => within(screen.getByRole('main')).getByRole('button', { name: 'Back to Extensions' }).click())
+    expect(useSettingsStore.getState().section).toBe('extensions')
+  })
+
   /** The sidebar's own search: the phone section list has one too, hidden by CSS from 768px up. */
   const sidebar = () => within(screen.getByRole('navigation', { name: 'Settings categories' }))
   // The modal focuses its start field on the next animation frame.

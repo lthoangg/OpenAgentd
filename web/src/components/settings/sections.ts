@@ -106,6 +106,11 @@ export function sectionDef(section: SettingsSection): SettingsSectionDef | undef
   return BY_ID.get(parentSection(section))
 }
 
+/** Whether a section is one of the six pages in the sidebar. */
+export function isTopLevel(section: SettingsSection): section is TopLevelSection {
+  return BY_ID.has(section as TopLevelSection)
+}
+
 /** Which of the six pages a section belongs to. */
 export function parentSection(section: SettingsSection): TopLevelSection {
   const list = listOfEditor(section)
@@ -118,14 +123,18 @@ export function pageLabel(section: SettingsSection): string {
   return PAGE_BY_ID.get(list)?.label ?? BY_ID.get(list as TopLevelSection)?.label ?? 'Settings'
 }
 
+/** Pages that are their parent's own list, filtered (Extensions of one kind), not a page under it. */
+const FILTERED_VIEWS: ReadonlySet<SettingsSection> = new Set(['skills', 'connectors'])
+
 /**
- * Where Back goes: an editor to its list, a row of Agent to Agent, and a
- * page (Extensions of one kind included, which is the Extensions list) to
- * the list of six.
+ * Where Back goes: an editor to its list, a page under one of the six to that
+ * page (a row of Agent to Agent, Plugins to Extensions), and a page
+ * (Extensions of one kind included, which is the Extensions list) to the list
+ * of six.
  */
 export function mobileBackTarget(section: SettingsSection): SettingsSection | 'index' {
   const list = listOfEditor(section)
   if (section !== list) return list
   const page = PAGE_BY_ID.get(section)
-  return page && page.parent === 'agent' ? page.parent : 'index'
+  return page && !FILTERED_VIEWS.has(section) ? page.parent : 'index'
 }

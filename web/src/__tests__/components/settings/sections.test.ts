@@ -30,8 +30,10 @@ describe('settings sections', () => {
     expect(pageLabel('models')).toBe('Models & keys')
   })
 
-  it('goes back one level: an Agent row to Agent, an editor to its list, a page to the list of six', () => {
+  it('goes back one level: a page under one of the six to it, an editor to its list, a page to the list of six', () => {
     expect(mobileBackTarget('tools')).toBe('agent')
+    // Plugins opens from Extensions; Back once went to the list of six.
+    expect(mobileBackTarget('plugins')).toBe('extensions')
     expect(mobileBackTarget('skills-edit')).toBe('skills')
     expect(mobileBackTarget('connectors-new')).toBe('connectors')
     expect(mobileBackTarget('skills')).toBe('index')

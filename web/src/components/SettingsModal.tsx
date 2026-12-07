@@ -36,6 +36,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import {
   SETTINGS_GROUPS,
+  isTopLevel,
   mobileBackTarget,
   pageLabel,
   parentSection,
@@ -382,13 +383,14 @@ export function SettingsModal() {
     >
       {/* Keyed by the page, so a new section fades in (``fast``). */}
       <div key={`${section}:${selectedName ?? ''}`} className="oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col">
-        {/* A row of Agent is its own page: on a desktop, a way back to Agent
-            (the sidebar shows Agent; a phone has the header's Back). */}
-        {!phone && backTarget === 'agent' && (
+        {/* A page under one of the six (a row of Agent, Plugins under
+            Extensions): on a desktop, a way back to it (the sidebar shows
+            the parent; a phone has the header's Back). Editors draw their own. */}
+        {!phone && backTarget !== 'index' && isTopLevel(backTarget) && (
           <div className="max-md:hidden mx-auto w-full max-w-3xl px-8 pt-4">
-            <Button type="button" variant="ghost" size="sm" className="-ml-2" aria-label="Back to Agent" onClick={goBack}>
+            <Button type="button" variant="ghost" size="sm" className="-ml-2" aria-label={`Back to ${pageLabel(backTarget)}`} onClick={goBack}>
               <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
-              Agent
+              {pageLabel(backTarget)}
             </Button>
           </div>
         )}

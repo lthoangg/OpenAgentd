@@ -52,10 +52,13 @@ a question has only **Back** and **Next**, with **Send** in Next's place on
 the last (or only) question (unanswered questions go out as skipped, the
 caption says how many) and keys 1–9 for its options. A plan review is the
 exception: its card shows the outcome and **Open plan**; while the review is
-open it is one line (title, revision, **Needs you · a plan to review**, **Open
-plan**), because the chat box below holds the decision. The decision is in
-the chat box and the Plan tab: **Approve** (or **Approve and keep going (N turns)** while a
-goal would start) and **Reply in chat**, which moves the comments to the chat
+open it is one line (**Needs you · plan rev N**, and **Open plan** only while
+nothing else shows the plan), because the decision is elsewhere. It sits in
+one place at a time: the Plan tab's footer while the tab is on screen beside
+the chat (the chat box then keeps one line, "· open in the canvas ·", with
+the keys), the chat box's card otherwise (with **Open plan**). The answers
+are **Approve** (or **Approve and keep going (N turns)** while a goal would
+start, its turns behind its ⌄) and **Reply in chat**, which moves the comments to the chat
 box as a chip, sent as a normal message with a **Plan comments** card. A waiting or
 stopped turn says why and since when, lists its ways forward and has
 **Copy details**. Content text in cards is at least 12px (`text-xs`);

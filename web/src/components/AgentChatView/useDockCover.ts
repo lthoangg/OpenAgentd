@@ -1,9 +1,10 @@
 /**
  * How the Review dock sits over the chat on desktop: beside it while the
- * center region fits both, over the transcript (the composer stays usable)
- * when it is too narrow, over the whole chat when maximized. Also whether
- * the dock stays mounted after a close and whether its first mount slides
- * in, and focus handed back when it stops covering the chat.
+ * center region fits both, over the whole chat (header, transcript and
+ * composer) when it is too narrow or maximized: one panel at a time. Also
+ * whether the dock stays mounted after a close and whether its first mount
+ * slides in, focus handed back when it stops covering the chat, and the way
+ * back to the chat from a covering canvas.
  */
 import { useCallback, useRef, useState } from 'react'
 import { onPanelSlideBeside, settledWidthBesidePanels } from '@/components/ResizableAside'
@@ -15,12 +16,14 @@ import { useLayoutStore } from '@/stores/useLayoutStore'
 
 const isInReviewDock = (element: Element) => element.closest('[data-review-dock]') !== null
 
-export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer }: {
+export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer, closeDock }: {
   workspace: string | null
   /** The dock's open view; ``null`` while it is closed. */
   workspacePanel: string | null
   isMobile: boolean
   returnFocusToComposer: () => void
+  /** Hides the canvas. */
+  closeDock: () => void
 }) {
   // Review dock geometry: a ratio of the center region (chat + dock), with a
   // maximized / narrow-window overlay that covers the chat instead of
@@ -49,12 +52,17 @@ export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusT
   // Closed when this view mounted: the dock's first mount is the show
   // toggle (or the agent opening a view), so it slides in like a later open.
   const [dockSlidesIn] = useState(!dockOpen)
-  // Over a narrow chat the dock covers the transcript but stops above the
-  // composer, so a message can be written beside the diff; maximized, it
-  // covers both. Whatever it covers stays mounted, inert.
-  const dockOverChat = !isMobile && Boolean(workspace) && workspacePanel !== null && (dockMaximized || centerTooNarrow)
-  const chatCoveredByDock = dockOverChat && dockMaximized
-  const transcriptCoveredByDock = dockOverChat && !dockMaximized
+  // Over a narrow chat or maximized, the canvas covers the whole chat panel,
+  // composer included: one panel answers at a time, and the chat comes back
+  // from the canvas's "‹ chat title". What it covers stays mounted, inert.
+  const chatCoveredByDock = !isMobile && Boolean(workspace) && workspacePanel !== null && (dockMaximized || centerTooNarrow)
+  // Back to the chat: a maximized canvas over a chat with room for both is
+  // restored beside it; one that covers because the window is narrow hides.
+  const backToChat = useCallback(() => {
+    const layout = useLayoutStore.getState()
+    if (layout.dockMaximized) layout.setDockMaximized(false)
+    if (centerTooNarrow) closeDock()
+  }, [centerTooNarrow, closeDock])
   // The dock claims focus while it covers the chat; give it back when it
   // closes or uncovers the chat so it is never left on <body>.
   useReturnFocusFromDock({
@@ -65,5 +73,5 @@ export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusT
     onReturn: returnFocusToComposer,
   })
 
-  return { centerRef, dockOpen, dockKept, dockSlidesIn, chatCoveredByDock, transcriptCoveredByDock }
+  return { centerRef, dockOpen, dockKept, dockSlidesIn, chatCoveredByDock, backToChat }
 }

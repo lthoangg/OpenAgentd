@@ -11,8 +11,9 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     content: `# Ship it ${run}\n\n**Outcome:** the endpoint ships (${rev}).\n\n## Approach\n\n1. ${passage}\n2. **Wire the endpoint ${run}.** Route it. *Checkpoint:* it answers.\n\n**Done when:** the endpoint answers ${run}.`,
     submit: true,
   })
-  const review = page.getByText("Needs you · a plan to review").first()
-  // Every Approve on screen (the composer's and the Plan tab's) waits while comments are pending.
+  // The same words on the transcript row and the composer's card or line.
+  const review = page.getByText(/^Needs you · plan rev \d+/).first()
+  // Every Approve on screen waits while comments are pending.
   const approvesDisabled = async () => {
     const approves = page.getByRole("button", { name: /^Approve/ })
     await expect(approves.first()).toBeVisible()
@@ -20,11 +21,11 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
   }
   // The plan's line, not the prompt that carried it.
   const planLine = page.getByText(passage, { exact: true })
-  // The composer holds the review too (Approve, Reply in chat), beside the Plan tab's footer: the first is enough.
+  // One place answers: the Plan tab's footer while it is on screen, the composer's card otherwise.
   const replyButton = (label) => page.getByRole("button", { name: label, exact: true }).first()
-  // The phone opens the plan from the bar pinned over the composer; the desktop dock opens it by itself.
+  // The phone opens the plan from the composer's card; the desktop dock opens it by itself.
   const openPlan = async () => {
-    if (phone) await page.getByRole("button", { name: "View plan" }).click()
+    if (phone) await page.getByRole("button", { name: "Open plan" }).filter({ visible: true }).last().click()
     await expect(replyButton("Reply in chat")).toBeVisible()
   }
 
@@ -39,6 +40,12 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(planLine).toBeVisible()
     await expect(page.getByLabel("Feedback on the plan")).toHaveCount(0)
     await expect(page.getByText("Select plan text to comment, or reply in chat")).toBeVisible()
+    if (!phone) {
+      // The Plan tab answers, so the composer keeps one line and no buttons of its own.
+      await expect(page.getByText(/· open in the canvas ·/)).toBeVisible()
+      await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1)
+      await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
+    }
   })
 
   await step("the user comments on a passage", async () => {
@@ -65,8 +72,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       expect((await review.boundingBox()).x).toBeGreaterThanOrEqual(0)
     } else {
       await expect(page.getByRole("list", { name: "Comments on the plan" })).toHaveCount(0)
-      // The composer's card and the Plan tab's footer both say it: the first is enough.
-      await expect(page.getByText("Send or remove your plan comments first").first()).toBeVisible()
+      // The Plan tab answers, and says why Approve waits.
+      await expect(page.getByRole("complementary", { name: "Canvas" }).getByText("Send or remove your plan comments first")).toBeVisible()
       await approvesDisabled()
     }
   })
@@ -103,7 +110,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await send(`drive:plan ${planArgs("second")}`)
     await expect(review).toBeVisible()
     await openPlan()
-    // The Plan tab answers as the composer card does: Approve, or Approve and keep going with its turns.
+    // Approve and keep going carries its turns, changed from its own ⌄ (a phone's Plan tab has a row for them).
+    if (!phone) await page.getByRole("button", { name: "Change turns" }).click()
     await expect(page.getByLabel("Turns for this goal")).toBeEnabled()
     await page.getByLabel("Turns for this goal").fill("1")
     // On a phone the plan sheet covers the composer's copy: the one on screen.

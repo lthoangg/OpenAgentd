@@ -21,6 +21,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     refreshed as each turn ends.
   - The canvas is a closable panel on the right with one tab strip. The Plan
     tab is there only while the chat has a plan.
+  - When the canvas covers the chat (a window under 1024px, a chat too
+    narrow for both, or maximized) it covers the composer too, so nothing
+    under it can be clicked or answered by mistake. Its strip then starts
+    with **‹** and the chat's title, with Running or Needs you beside it;
+    that button brings the chat back. On a phone the canvas page is titled
+    with the chat's name, with "Canvas · Plan" (the open tab) under it.
 - **Build and Plan** `[v3.68.0]` — the two modes are called Build and Plan
   (Code mode before). Plan's chip is amber, and the change of colour is
   instant. Each workspace remembers the last mode, per computer.
@@ -31,6 +37,17 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     (`⌘↵` approves, `⌘⇧↵` approves and keeps going). It waits for the plan to
     load, so it arrives with the plan's name and its answers at once.
     Meanwhile the plan review in the thread is one line with **Open plan**.
+  - One place answers a plan at a time: while the Plan tab is on screen
+    beside the chat, its footer has the answers and the composer keeps one
+    line ("Needs you · plan rev 2 · open in the canvas · ⌘↵ Approve · ⌘⇧↵
+    Keep going"), so two Approve buttons are never on screen. Otherwise
+    the composer's card answers, with **Open plan** (it was **View plan**,
+    on a phone only). The thread's line, the card, the Plan tab and screen
+    readers all say **Needs you · plan rev N**, and the thread offers Open
+    plan only while nothing else shows the plan. Approve and keep going
+    shows its turns once, on the button; its ⌄ opens them to change, with
+    what keeping going means, instead of a field beside the buttons and a
+    hint over them. Reply in chat looks the same in both places.
   - `esc` `esc` stops a run: the first press says "esc again to stop".
   - A message sent while a question waits asks before it replaces the
     question.
@@ -59,6 +76,14 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   Changes, **Open History** in `⌘K` opens History, and the launcher and
   **+** list both. A tab's menu has **Show in Changes** (was Reveal in
   Git), and a Git tab a chat remembered opens as Changes.
+- **A tab strip that says what it holds** `[v3.68.0]` — the Changes tab
+  carries its count (**Changes 3**). When the tabs do not fit, the cut edge
+  of the strip fades instead of ending a tab mid-word, and the tab list
+  button says how many tabs are out of sight (**+2**). Refresh sits at the
+  end of the Changes, History, diff and file toolbars at every width; the
+  strip's ⋯ menu, which held only Refresh, is gone. Terminal tabs are named
+  in the same type as the other views; only file names and commits are
+  set in mono.
 - **Settings in six pages** `[v3.68.0]` — General, Models & keys (with the
   keys the agent uses), Extensions, Agent, Devices and About.
   - Extensions is one list of skills, connectors and plugins with a filter;

@@ -95,7 +95,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     turn after turn without a "continue" from you. The checkbox is disabled
     while the plan has no Done when. Since `[v3.68.0]` the Plan tab answers
     as the composer card does: **Approve** and **Approve and keep going
-    (N turns)** side by side, the turns editable beside them, and the same
+    (N turns)** side by side, the turns editable from the button's ⌄, and the same
     ⌘↵ / ⌘⇧↵ hint; the checkbox is gone, and Settings' keep-going default
     makes **Approve and keep going** the main button. With no Done when
     only **Approve** shows. Each goal turn names the plan file and

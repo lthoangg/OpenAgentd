@@ -126,8 +126,11 @@ drawer and full-screen sheet.
   covers the panel too, even maximized. A touch tablet
   follows iPadOS instead: the sidebar is a drawer below 1180px and the panel
   covers the transcript below 860px of center (an 820px tablet in portrait).
-  Covering, the panel stops above the composer (`--composer-h`), so a message
-  can be written beside the diff; maximized (`Mod+Shift+D`) it covers both.
+  Covering (a center too narrow for both, or maximized with `Mod+Shift+D`),
+  the panel covers the whole chat, composer included: one panel at a time,
+  so a plan or a question answers in one place. Its strip then leads with
+  "‹ <chat title>" and the chat's state (Running, Needs you); that button
+  restores a maximized panel, or hides one that covers a narrow window.
   What it covers stays mounted, `inert`. Maximize lasts until toggled or Escape.
   Covering, the panel covers the chat header as well, so one header row
   shows: its tab strip takes the header's lead (the traffic lights' room and,

@@ -162,7 +162,7 @@ describe('ResultTabView', () => {
     useAgentStore.setState({ questionCard: questionCardOf({ kind: 'plan_review', id: 'q1' } as never) })
     renderTab(makeGoal())
     expect(now()?.dataset.goalNow).toBe('wait')
-    expect(now()?.textContent).toContain('Needs you · a plan to review')
+    expect(now()?.textContent).toContain('Needs you · plan to review')
   })
 
   it('shows the plan the goal runs as one line, with its status and a link, and the next task', async () => {

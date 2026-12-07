@@ -570,7 +570,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - **Fewer Refresh buttons.** An open text file re-reads itself when the
     file changes on disk. On desktop the Refresh buttons on Changes, a diff
     and a file are one **Refresh** row in the pane's "⋯" menu; a phone
-    keeps the buttons.
+    keeps the buttons. (Since v3.68.0 each of those toolbars ends with its
+    own Refresh again at every width, and the strip has no ⋯ menu.)
   - **Create worktree asks for a name.** The branch follows it
     (`openagentd/{name}`) and is shown as a line with **Change** for when
     it should differ. The dialog no longer repeats the list of existing

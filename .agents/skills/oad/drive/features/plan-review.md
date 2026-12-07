@@ -8,6 +8,12 @@ and replies in the chat.
 
 - The Plan tab shows the plan with a review footer: comments, **Reply in
   chat** and **Approve**. There is no feedback box.
+- One place answers at a time. While the Plan tab is on screen beside the
+  chat, its footer has the answers and the composer keeps one line
+  ("Needs you · plan rev N · open in the canvas · ⌘↵ Approve · ⌘⇧↵ Keep
+  going") with no buttons; ⌘↵ and ⌘⇧↵ still answer. Otherwise the composer's
+  card answers and offers **Open plan**. The transcript row links to the
+  plan only while neither shows it.
 - Selecting plan text offers **Comment on selection**; the comment is listed
   in the footer and Approve waits until it is sent or removed.
 - **Reply in chat (N)** moves the comments into the chat box as one
@@ -16,7 +22,7 @@ and replies in the chat.
   **Plan comments** card; the server stores a `<plan-comments>` block; the
   review closes as superseded and the model reads the block.
 - **Approve and keep going (N turns)** starts a goal from the plan's Done
-  when with that many turns.
+  when with that many turns; its **⌄** (**Change turns**) opens the turns.
 - Approving fills the task board from the numbered steps under the plan's
   `## Approach` (bold lead text or first sentence as the title; the first
   step in progress). The **Tasks** button shows `0/N` and the Tasks view
@@ -26,8 +32,8 @@ and replies in the chat.
 ## How to get to it (user POV)
 
 - Ask for a plan (Plan mode). Desktop: the Plan tab opens in the canvas
-  by itself, once the plan has loaded. Phone: tap **View** on the "Needs you · a plan to review" bar
-  over the chat box.
+  by itself, once the plan has loaded. Phone: tap **Open plan** on the
+  "Needs you · plan rev N" card in the chat box's place.
 
 ## Driving it with Playwright
 
@@ -36,8 +42,9 @@ and replies in the chat.
   content).
 - Comment with `locator.selectText()` on a plan line, then the **Comment on
   selection** button and the **Comment** field.
-- The phone's Keep going is a toggle button (`aria-pressed`); the desktop's
-  is a checkbox. Both show the **Turns for this goal** field once on.
+- The desktop's **Turns for this goal** field is in the popover of
+  **Change turns** (the keep-going button's ⌄); a phone's Plan tab shows it
+  on a row above its deck.
 - Cross-checks: the stored user message (`/agent/<id>/history`), the last
   model request (`modelRequests()`), `/agent/sessions/<id>/goal`, and
   `/agent/sessions/<id>/todos`.
@@ -50,9 +57,9 @@ and replies in the chat.
   card right after the `plan` call must wait for it, not for "A plan to
   review".
 
-- The text "Needs you · a plan to review" shows on the transcript card,
-  one line while the review is open, and in the Result tab; take the first
-  match.
+- The text "Needs you · plan rev N" shows on the transcript row and the
+  composer's card or line ("Needs you · plan to review" in the Result tab);
+  take the first match.
 - On a phone the closed plan page parks beside the screen. Anything that
   calls `scrollIntoView` on an element in it scrolls `<body>` and slides the
   chat sideways; the journey waits 400 ms after **Reply in chat** and checks

@@ -25,7 +25,7 @@ describe('ChangesToolbar', () => {
     expect(screen.queryByText(/Graph view|All branches/)).toBeNull()
   })
 
-  it('ends with Refresh where the caller gives one (a phone, which has no pane menu)', () => {
+  it('ends with Refresh where the caller gives one', () => {
     const onRefresh = mock(() => {})
     render(<ChangesToolbar changedCount={3} allExpanded={false} onToggleExpandAll={() => {}} onRefresh={onRefresh} />)
     const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))

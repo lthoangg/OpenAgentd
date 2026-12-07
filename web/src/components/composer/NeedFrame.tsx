@@ -22,10 +22,12 @@ const EDGE: Record<NeedTone, string> = {
   error: 'border-(--color-error)',
 }
 
-export function NeedFrame({ tone, caption, title, children, hint, actions, onYes, onKeepGoing, bleed = false, className }: {
+export function NeedFrame({ tone, caption, label, title, children, hint, actions, onYes, onKeepGoing, bleed = false, className }: {
   tone: NeedTone
   /** Small line above the title: what kind of need it is. */
   caption?: ReactNode
+  /** The group's name when no caption names it (a frame of one line). */
+  label?: string
   title?: ReactNode
   children?: ReactNode
   /** Under the body, left: the keys, or a reassurance. */
@@ -42,7 +44,7 @@ export function NeedFrame({ tone, caption, title, children, hint, actions, onYes
   return (
     <div
       role="group"
-      aria-label={typeof caption === 'string' ? caption : undefined}
+      aria-label={label ?? (typeof caption === 'string' ? caption : undefined)}
       data-composer-need={tone}
       className={cn(
         'flex flex-col gap-2.5 rounded-(--radius-composer) border bg-(--bg-input) pt-3.5 dark:bg-(--bg-card)',

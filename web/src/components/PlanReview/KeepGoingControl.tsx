@@ -1,8 +1,8 @@
 /**
  * The turns a plan's goal gets when it is approved with Approve and keep
- * going: "Keep going for [50] turns", on the Plan tab beside its two
- * answers (the composer card names the count on its button). The count is
- * the review's, so a change here is what the composer's ⌘⇧↵ sends too.
+ * going: "Keep going for [50] turns", in the keep-going button's ⌄ popover
+ * (and on a phone's Plan tab, a row of its own above its compact deck). The
+ * count is the review's, so a change here is what ⌘⇧↵ sends too.
  */
 import { cn } from '@/lib/utils'
 import { MAX_GOAL_TURNS, type PlanDecision } from './usePlanDecision'
@@ -19,7 +19,7 @@ export function KeepGoingTurns({
 }) {
   const { keepGoingTurnsProblem, turnsText } = decision
   return (
-    <label className={cn('flex min-w-0 items-center gap-1 text-meta text-(--color-text-muted)', className)} title={decision.keepGoingHint}>
+    <label className={cn('flex min-w-0 items-center gap-1 text-meta text-(--color-text-muted)', className)}>
       Keep going for
       <input
         type="number"

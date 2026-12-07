@@ -214,8 +214,10 @@ describe('PlanTabView', () => {
   it('shows the review footer while a plan review is open', () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
-    expect(screen.getByText('Awaiting review')).toBeTruthy()
+    // The same words as the composer card and the transcript: Needs you.
+    expect(screen.getByText('Needs you')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in chat' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reply in chat' }).getAttribute('data-variant')).toBe('quiet')
     // How to comment, at every width: selecting text is the only way in, and
     // the composer card beside the plan already says which keys answer.
     expect(screen.getByText('Select plan text to comment, or reply in chat')).toBeTruthy()
@@ -530,13 +532,16 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
     expect(screen.queryByRole('checkbox', { name: 'Keep going until done' })).toBeNull()
   })
 
-  it('reads as the composer card: Approve, then Approve and keep going with the turns', async () => {
+  it('reads as the composer card: Approve, then Approve and keep going with the turns behind its ⌄, once', async () => {
     goalSettings = { ...goalSettings, max_turns: 30 }
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
     await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
-    expect(deckNames()).toEqual(['Reply in chat', 'Approve', 'Approve and keep going (30 turns)'])
-    expect((screen.getByLabelText('Turns for this goal') as HTMLInputElement).value).toBe('30')
+    expect(deckNames()).toEqual(['Reply in chat', 'Approve', 'Approve and keep going (30 turns)', 'Change turns'])
+    // No turns field beside the button: the count shows once, on it.
+    expect(screen.queryByLabelText('Turns for this goal')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change turns' }))
+    expect(((await screen.findByLabelText('Turns for this goal')) as HTMLInputElement).value).toBe('30')
   })
 
   it('makes the keep-going answer the main one when Settings say to keep going', async () => {
@@ -564,6 +569,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   it('sends turns changed right before Approve and keep going', async () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change turns' }))
     fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '20' } })
     fireEvent.click(screen.getByRole('button', { name: 'Approve and keep going (20 turns)' }))
 
@@ -574,6 +580,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   it('blocks only Approve and keep going on turns out of range', async () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change turns' }))
     fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '0' } })
     expect((screen.getByRole('button', { name: /^Approve and keep going/ }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false)

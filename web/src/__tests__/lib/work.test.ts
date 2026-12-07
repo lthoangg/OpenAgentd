@@ -46,7 +46,7 @@ describe('workStatusLabel', () => {
   it("is the plan's own status without a goal on it", () => {
     expect(workStatusLabel(PLAN, false, { todos: OPEN })).toBe('Approved')
     expect(workStatusLabel(PLAN, false, { todos: DONE })).toBe('Done')
-    expect(workStatusLabel(PLAN, true)).toBe('Awaiting review')
+    expect(workStatusLabel(PLAN, true)).toBe('Needs you')
     expect(workStatusLabel({ ...PLAN, approved_revision: null }, false)).toBe('Draft')
     // A goal for some other objective does not run this plan.
     expect(workStatusLabel(PLAN, false, { todos: OPEN, goal: goal({ objective: 'Something else' }) })).toBe('Approved')

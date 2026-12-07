@@ -9,7 +9,8 @@ import type { ChipTone } from '@/components/ui/chip'
 export type PlanStatus = 'review' | 'approved' | 'changed' | 'draft' | 'done'
 
 export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = {
-  review: 'Awaiting review',
+  // The same words as every other place a waiting plan shows (``planReviewLabel``).
+  review: 'Needs you',
   approved: 'Approved',
   changed: 'Changed since approval',
   draft: 'Draft',

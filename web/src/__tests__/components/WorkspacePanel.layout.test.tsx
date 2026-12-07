@@ -433,7 +433,7 @@ describe('Review dock layout', () => {
 
     await user.click(screen.getByRole('button', { name: /^Maximize canvas/ }))
 
-    expect(dock.className).toContain('md:top-0')
+    expect(dock.className).toContain('md:inset-y-0')
     expect(dock.className).not.toContain('md:top-(--spacing-app-header)')
     expect(lead.inert).toBe(false)
     expect(lead.className).toContain('grid-cols-[minmax(0,1fr)]')
@@ -441,10 +441,12 @@ describe('Review dock layout', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('covers the chat header in a narrow window too', async () => {
+  it('covers the whole chat in a narrow window too, header and composer', async () => {
     const { dock } = await renderPanel({ centerWidth: 600, coverLead: <span>lead</span>, onRequestClose: () => {} })
 
-    expect(dock.className).toContain('md:top-0')
+    // Top to bottom: one panel at a time, so no composer shows under it.
+    expect(dock.className).toContain('md:inset-y-0')
+    expect(dock.className).not.toContain('--composer-h')
     expect(dock.querySelector<HTMLElement>('[data-dock-strip-lead]')!.inert).toBe(false)
     expect(screen.getByRole('button', { name: /^Hide canvas/ })).toBeTruthy()
   })

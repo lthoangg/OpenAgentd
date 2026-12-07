@@ -95,7 +95,8 @@ const HTML_FILE = /\.html?$/i
 const FOOTER_BAND_MOBILE = 'shrink-0 bg-(--bg-page) px-2 pt-1.5 pb-safe'
 /** The review's own band: a hairline over it, as there is no framed box to set it off. */
 const REVIEW_BAND_MOBILE = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-2 pt-2 pb-safe'
-const REVIEW_BAND_DESKTOP = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-3 pt-2 pb-3'
+/** Desktop: the plan's own side padding (its body is ``px-4``), so the hint and the actions line up with its text. */
+const REVIEW_BAND_DESKTOP = 'shrink-0 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2 pb-3'
 
 export { UNSENT_COMMENTS_HINT }
 /** The footer's hint while nothing waits. */
@@ -668,7 +669,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         // (``oa-review-column``, index.css), so a wide or maximized dock does
         // not stretch it across the screen.
         <div data-plan-review-footer="" className={mobile ? REVIEW_BAND_MOBILE : REVIEW_BAND_DESKTOP}>
-          <div className="oa-review-column space-y-1.5">
+          <div className="oa-review-column @container space-y-1.5">
             {comments.length > 0 && (!compactFooter || showComments) && (
               <CommentList
                 comments={comments}
@@ -709,14 +710,12 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 <ErrorDetails of="the plan answer" error={decision.errorDetail} />
               </div>
             )}
-            <ReviewDeck className={cn('mt-0', mobile ? undefined : 'flex-wrap')}>
-              {!mobile && decision.canKeepGoing && (
-                <KeepGoingTurns decision={decision} onTurnsFocusChange={setTurnsFocused} />
-              )}
-              <span className="min-w-0 flex-1" aria-hidden="true" />
+            {/* One row at the end, as the composer card's: Reply in chat,
+                Approve, Approve and keep going (its turns behind its ⌄). */}
+            <ReviewDeck className={cn('mt-0 justify-end', mobile ? undefined : 'flex-wrap')}>
               <Button
                 type="button"
-                variant="secondary"
+                variant="quiet"
                 size="sm"
                 className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
                 title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
@@ -731,6 +730,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 blocked={approveHint !== null}
                 onApprove={mobile ? dismissKeyboard : undefined}
                 compact={mobile}
+                fitWidth={!mobile}
                 buttonClassName={REVIEW_DECK_BUTTON_CLASS}
               />
             </ReviewDeck>

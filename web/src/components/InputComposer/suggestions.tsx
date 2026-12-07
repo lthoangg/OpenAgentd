@@ -7,10 +7,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
-import { MenuShortcut } from '@/components/ui/kbd'
-
-/** A key in the menu's key line, drawn as the command palette draws its keys. */
-const MENU_KEY_CLASS = 'rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text-muted)'
+import { KeyHints, MenuShortcut } from '@/components/ui/kbd'
 
 /**
  * Render half of the InputComposer suggestion system. The engine
@@ -389,11 +386,15 @@ export function InputComposerSuggestions({
           <div
             aria-hidden="true"
             data-menu-keys=""
-            className="sticky -bottom-1 -mx-1 -mb-1 mt-1 flex items-center gap-3 border-t border-(--color-border-subtle) bg-(--bg-card) px-3 py-1.5 text-meta text-(--color-text-muted) pointer-coarse:hidden"
+            className="sticky -bottom-1 -mx-1 -mb-1 mt-1 border-t border-(--color-border-subtle) bg-(--bg-card) px-3 py-1.5 pointer-coarse:hidden"
           >
-            <span><kbd className={MENU_KEY_CLASS}>↑↓</kbd> navigate</span>
-            <span><kbd className={MENU_KEY_CLASS}>↵</kbd> {menu.kind === 'slash' ? 'run' : menu.kind === 'action' ? 'fill in' : 'insert'}</span>
-            <span><kbd className={MENU_KEY_CLASS}>Esc</kbd> close</span>
+            <KeyHints
+              hints={[
+                { keys: ['↑↓'], label: 'navigate' },
+                { keys: ['↵'], label: menu.kind === 'slash' ? 'run' : menu.kind === 'action' ? 'fill in' : 'insert' },
+                { keys: ['Esc'], label: 'close' },
+              ]}
+            />
           </div>
         )}
       </div>

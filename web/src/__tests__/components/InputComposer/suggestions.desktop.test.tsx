@@ -72,13 +72,13 @@ describe('InputComposer menus on desktop', () => {
     const keys = screen.getByRole('listbox', { name: 'Slash commands' }).querySelector<HTMLElement>('[data-menu-keys]')!
 
     expect(keys.getAttribute('aria-hidden')).toBe('true')
-    expect(keys.textContent).toBe('↑↓ navigate↵ runEsc close')
+    expect(keys.textContent).toBe('↑↓navigate↵runEscclose')
   })
 
   it('says a file pick inserts it', async () => {
     await open('@')
     const keys = screen.getByRole('listbox', { name: 'Reference workspace file' }).querySelector<HTMLElement>('[data-menu-keys]')!
 
-    expect(keys.textContent).toBe('↑↓ navigate↵ insertEsc close')
+    expect(keys.textContent).toBe('↑↓navigate↵insertEscclose')
   })
 })

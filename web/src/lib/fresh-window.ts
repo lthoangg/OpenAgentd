@@ -12,7 +12,7 @@
  * the last workspace as usual.
  */
 
-import { isPageReload } from './page-reload'
+import { isPageReload } from '@/lib/page/reload'
 
 declare global {
   interface Window {

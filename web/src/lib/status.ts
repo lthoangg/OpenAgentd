@@ -7,7 +7,8 @@
  * and green means healthy (Ready, Connected). A finished state (Done,
  * Stopped, Paused) is quiet text, and a live one (Running, Starting…) spins.
  */
-import type { ChipTone } from '@/components/ui/chip'
+/** A chip's meaning tone; `components/ui/chip` draws it. */
+export type ChipTone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 
 export interface StatusView {
   label: string

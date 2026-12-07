@@ -35,6 +35,14 @@ const ALL = '__all__'
 const FOLD_BELOW = 640
 const isNarrow = (width: number) => width < FOLD_BELOW
 
+/** Where the filters other than the range go: in the bar, behind a "Filters" popover, or in a phone's sheet. */
+export type FilterFold = 'inline' | 'popover' | 'sheet'
+
+export function filterFold({ phone, narrow }: { phone: boolean; narrow: boolean }): FilterFold {
+  if (phone) return 'sheet'
+  return narrow ? 'popover' : 'inline'
+}
+
 const RANGE_LABEL: Record<TelemetryRange, string> = { 1: '24h', 7: '7d', 30: '30d', 90: '90d' }
 const RANGE_TITLE: Record<TelemetryRange, string> = {
   1: 'Last 24 hours',
@@ -91,9 +99,10 @@ export function FilterBar({
   const models = facets ? withSelection(facets.models, model) : []
   const filtered = workspace !== null || model !== null || session !== null || errorsOnly
   const activeCount = [workspace, model, session].filter((value) => value !== null).length + (errorsOnly ? 1 : 0)
-  const isPhone = useIsPhone()
   const barRef = useRef<HTMLDivElement>(null)
+  const phone = useIsPhone()
   const narrow = useElementWidthSelect(barRef, isNarrow)
+  const fold = filterFold({ phone, narrow })
   const [sheetOpen, setSheetOpen] = useState(false)
   const filtersLabel = activeCount > 0 ? `Filters · ${activeCount}` : 'Filters'
 
@@ -198,7 +207,7 @@ export function FilterBar({
         }))}
       />
 
-      {isPhone ? (
+      {fold === 'sheet' ? (
         // A phone keeps the range in the bar and gathers the rest in a sheet (mockup J9).
         <>
           <Button
@@ -216,7 +225,7 @@ export function FilterBar({
             </div>
           </BottomSheet>
         </>
-      ) : narrow ? (
+      ) : fold === 'popover' ? (
         <Popover>
           <PopoverTrigger
             render={(

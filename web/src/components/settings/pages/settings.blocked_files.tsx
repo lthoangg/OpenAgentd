@@ -92,7 +92,7 @@ export function BlockedFilesSettingsPage() {
   }
 
   const blockFolderButton = (
-    <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => { void blockFolder() }}>
+    <Button size="sm" variant="secondary" onClick={() => { void blockFolder() }}>
       <FolderPlus size={12} aria-hidden="true" />
       Block a folder…
     </Button>
@@ -169,14 +169,14 @@ export function BlockedFilesSettingsPage() {
       >
         {offered.map((example) => (
           <PanelRow key={example} inline label={describePattern(example)} description={<code className="font-mono">{example}</code>}>
-            <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => add(example)} aria-label={`Add “${example}”`}>
+            <Button size="sm" variant="secondary" onClick={() => add(example)} aria-label={`Add “${example}”`}>
               <Plus size={12} aria-hidden="true" />
               Add
             </Button>
           </PanelRow>
         ))}
         <PanelRow inline label="A pattern of your own">
-          <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => add('')}>
+          <Button size="sm" variant="secondary" onClick={() => add('')}>
             Write your own
           </Button>
         </PanelRow>

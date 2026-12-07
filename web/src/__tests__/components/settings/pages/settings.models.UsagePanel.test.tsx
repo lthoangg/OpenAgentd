@@ -474,7 +474,8 @@ describe('UsagePanel', () => {
     const balance = screen.getByText('$12.50 of included credits this month')
     expect(balance.parentElement?.className).toContain('flex-wrap')
     const redeem = screen.getByRole('button', { name: 'Redeem reset' })
-    expect(redeem.className).toContain('pointer-coarse:min-h-9')
+    // Touch size comes from the one floor every Button gets on a coarse pointer (index.css).
+    expect(redeem.getAttribute('data-slot')).toBe('button')
     expect(redeem.closest('div.flex')?.className).toContain('flex-wrap')
     expect(screen.getByText('A very long plan name that would otherwise push the footer wide').closest('[data-slot="chip"]')?.className).toContain('max-w-full')
   })

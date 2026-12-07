@@ -135,9 +135,8 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         <div className="flex shrink-0 items-center gap-2 md:gap-3">
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="quiet"
-            className="min-h-9 md:min-h-0"
             disabled={test.running || (source.kind === 'provider' && !source.model && !model)}
             onClick={() => void test.run({ source: source.id, model: source.kind === 'provider' && model ? model : undefined })}
           >
@@ -172,7 +171,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
         <div className={cn('-mt-1', INDENT)}>
-          <Button type="button" size="xs" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
+          <Button type="button" size="sm" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>

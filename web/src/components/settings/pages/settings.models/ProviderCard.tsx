@@ -1,7 +1,7 @@
 import { failureToast } from '@/lib/failure-toast'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
+import { ExternalLink, ShieldCheck } from 'lucide-react'
 
 import type { ProviderInfo, ProvidersListBody } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -39,8 +39,8 @@ function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message: string
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-sm bg-(--color-error-subtle) px-3 py-2">
       <p className="min-w-0 flex-1 basis-48 text-xs text-(--color-error)">{message}</p>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="xs" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
-        <Button type="button" size="xs" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
+        <Button type="button" size="sm" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
+        <Button type="button" size="sm" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
       </div>
     </div>
   )
@@ -370,27 +370,25 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">{provider.description}</p>
         <div className="flex shrink-0 items-center gap-1">
           {canTestStored && (
-            <Button type="button" size="xs" variant="quiet" onClick={handleListModels} disabled={listing}>
-              {listing && <Loader2 size={12} className="mr-1 animate-spin" aria-hidden="true" />}
+            <Button type="button" size="sm" variant="quiet" onClick={handleListModels} pending={listing}>
               Test
             </Button>
           )}
           {(isConnected || isConfiguredButUnreachable) && (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="quiet"
               onClick={() => void handleDisconnect(!provider.is_disconnected)}
-              disabled={disconnectMutation.isPending}
+              pending={disconnectMutation.isPending}
             >
-              {disconnectMutation.isPending && <Loader2 size={12} className="mr-1 animate-spin" aria-hidden="true" />}
               {provider.is_disconnected ? 'Show in pickers' : 'Hide from pickers'}
             </Button>
           )}
           {provider.docs_url && (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="quiet"
               onClick={() => void openExternalUrl(provider.docs_url)}
             >
@@ -448,8 +446,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               className="col-span-2 w-full sm:col-span-1 sm:w-auto"
               onClick={() => { void handleSaveChecked() }}
               disabled={!canSave || saveBusy}
+              pending={saving || saveCheck.phase === 'checking'}
             >
-              {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
             </Button>
           </div>
@@ -535,11 +533,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                 variant="quiet"
                 className="w-full sm:w-auto text-(--color-error) hover:text-(--color-error)"
                 onClick={() => setConfirmSignOut(true)}
-                disabled={disconnectOauthMutation.isPending}
+                pending={disconnectOauthMutation.isPending}
               >
-                {disconnectOauthMutation.isPending ? (
-                  <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />
-                ) : null}
                 Sign out…
               </Button>
               <ConfirmDialog
@@ -612,8 +607,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               variant="primary"
               onClick={() => { void handleSaveChecked() }}
               disabled={saveBusy || !canSave}
+              pending={saving || saveCheck.phase === 'checking'}
             >
-              {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
             </Button>
           </div>
@@ -683,8 +678,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               className="w-full sm:w-auto"
               onClick={() => { void handleSaveChecked() }}
               disabled={!canSave || saveBusy}
+              pending={saving || saveCheck.phase === 'checking'}
             >
-              {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
             </Button>
           </div>

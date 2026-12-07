@@ -75,8 +75,8 @@ describe('BlockedFilesSettingsPage', () => {
     expect(await screen.findByText('Nothing is blocked')).toBeTruthy()
     expect(screen.getByText('Agents can read and change the files in the workspace they work in.')).toBeTruthy()
     const folder = screen.getByRole('button', { name: 'Block a folder…' })
-    expect(folder.className).toContain('min-h-9')
-    expect(folder.className).toContain('md:min-h-0')
+    // Touch size comes from the one floor every Button gets on a coarse pointer (index.css).
+    expect(folder.getAttribute('data-slot')).toBe('button')
     // The examples are on the page, not behind a popover.
     expect(screen.queryByRole('button', { name: /See examples/i })).toBeNull()
     expect(screen.getByText('Add a pattern')).toBeTruthy()
@@ -102,7 +102,7 @@ describe('BlockedFilesSettingsPage', () => {
     // The save bar only mounts once there are unsaved edits.
     expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
     fireEvent.change(pattern, { target: { value: '**/.env.local' } })
-    expect((await screen.findByRole('button', { name: /^Save$/i })).className).toContain('min-h-9')
+    expect((await screen.findByRole('button', { name: /^Save$/i })).getAttribute('data-slot')).toBe('button')
 
     const remove = screen.getByRole('button', { name: 'Remove “**/.env.local”' })
     expect(remove.className).toContain('h-9')

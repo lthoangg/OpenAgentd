@@ -178,11 +178,11 @@ describe('ModelsSettingsPage', () => {
     expect(await screen.findByText('ABCD-1234')).toBeTruthy()
     expect(screen.getByText('Enter it on GitHub to let Copilot in. Keep this window open until you have signed in.')).toBeTruthy()
     const copyCode = screen.getByLabelText('Copy code')
-    expect(copyCode.className).toContain('h-9')
-    expect(copyCode.className).toContain('w-9')
+    // Touch size comes from the one floor every Button gets on a coarse pointer (index.css).
+    expect(copyCode.getAttribute('data-slot')).toBe('button')
     fireEvent.click(copyCode)
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('ABCD-1234'))
-    expect(screen.getByRole('button', { name: 'Open the sign-in page' }).className).toContain('min-h-9')
+    expect(screen.getByRole('button', { name: 'Open the sign-in page' }).getAttribute('data-slot')).toBe('button')
     expect(screen.queryByText(/personal ChatGPT account/)).toBeNull()
   })
 

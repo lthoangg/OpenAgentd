@@ -216,8 +216,8 @@ function RenameForm({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
         }}
         className="h-7 max-w-56 text-xs pointer-coarse:h-9"
       />
-      <Button type="submit" size="xs">Save</Button>
-      <Button type="button" size="xs" variant="quiet" onClick={() => setRenaming(null)}>Cancel</Button>
+      <Button type="submit" size="sm">Save</Button>
+      <Button type="button" size="sm" variant="quiet" onClick={() => setRenaming(null)}>Cancel</Button>
     </form>
   )
 }
@@ -346,10 +346,10 @@ function CredentialRow({
         <>
           {refresh}
           {needsReconnect && ctx.onReconnect && (
-            <Button type="button" size="xs" variant="primary" className="pointer-coarse:min-h-9" onClick={() => ctx.onReconnect?.(c.id)}>Reconnect</Button>
+            <Button type="button" size="sm" variant="primary" onClick={() => ctx.onReconnect?.(c.id)}>Reconnect</Button>
           )}
           {c.disabled && (
-            <Button type="button" size="xs" variant="quiet" className="pointer-coarse:min-h-9" onClick={() => ctx.toggle(c)}>Show</Button>
+            <Button type="button" size="sm" variant="quiet" onClick={() => ctx.toggle(c)}>Show</Button>
           )}
           <ManageMenu c={c} index={index} ctx={ctx} />
         </>

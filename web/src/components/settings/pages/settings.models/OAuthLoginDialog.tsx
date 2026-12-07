@@ -196,7 +196,6 @@ export function OAuthLoginDialog({
                           onClick={() => { void copyDeviceCode() }}
                           variant="secondary"
                           size="icon-sm"
-                          className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0"
                           aria-label="Copy code"
                         >
                           {codeCopied ? <Check size={14} className="text-(--accent-green-text)" /> : <Copy size={14} />}
@@ -210,7 +209,7 @@ export function OAuthLoginDialog({
                   {deviceCodeHelp(provider.id)}
                 </p>
                 {deviceEvent.verification_uri && (
-                  <Button className="mt-4 min-h-9 sm:min-h-0" size="sm" onClick={() => void openExternalUrl(deviceEvent.verification_uri!)}>
+                  <Button className="mt-4" size="sm" onClick={() => void openExternalUrl(deviceEvent.verification_uri!)}>
                     Open the sign-in page
                   </Button>
                 )}
@@ -222,7 +221,7 @@ export function OAuthLoginDialog({
                     If the page says your admin must turn this kind of sign-in on, use browser sign-in instead.
                   </p>
                   <Button
-                    className="mt-3 min-h-9 w-full sm:min-h-0"
+                    className="mt-3 w-full"
                     size="sm"
                     variant="secondary"
                     onClick={() => {
@@ -261,8 +260,7 @@ export function OAuthLoginDialog({
                 Paste the address or code your browser ended on
                 <Input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 min-h-9" autoComplete="off" />
               </label>
-              <Button type="submit" size="sm" className="min-h-9 w-full sm:min-h-0 sm:w-auto" disabled={!code.trim() || submittingCode}>
-                {submittingCode && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={!code.trim()} pending={submittingCode}>
                 Finish signing in
               </Button>
             </form>

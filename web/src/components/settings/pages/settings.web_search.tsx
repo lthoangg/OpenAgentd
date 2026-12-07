@@ -81,13 +81,12 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
             spellCheck={false}
             className="h-9 min-w-0 flex-1 basis-48 font-mono text-xs"
           />
-          <Button type="submit" size="sm" variant="primary" className="min-h-9 md:min-h-0" disabled={save.isPending || !draft.trim()}>
+          <Button type="submit" size="sm" variant="primary" disabled={save.isPending || !draft.trim()}>
             Save
           </Button>
           <Button
             type="button"
             size="sm"
-            className="min-h-9 md:min-h-0"
             disabled={test.running || !canTest}
             onClick={() => void test.run({ source: service, api_key: draft.trim() || undefined })}
           >

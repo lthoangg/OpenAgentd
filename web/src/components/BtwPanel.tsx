@@ -17,7 +17,7 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, MessageCircleQuestion, Square, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MessageCircleQuestion, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -26,13 +26,15 @@ import { formatChord } from '@/lib/keyboard/chord'
 import { cn } from '@/lib/utils'
 import { CloseButton } from '@/components/ui/close-button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { CopyButton } from '@/components/ui/copy-button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { copyText } from '@/lib/copy-text'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { useSideQuestions, type BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { ExchangeView } from './BtwExchangeView'
+import { ExchangeView, SIDE_QUESTIONS_COPY as COPY } from './BtwExchangeView'
 
 interface BtwPanelProps {
   sessionId: string | null
@@ -42,28 +44,6 @@ interface BtwPanelProps {
   chipOnly?: boolean
   /** What the chip does; defaults to reopening this panel. */
   onReopen?: () => void
-}
-
-/** An icon action with its name in a tooltip. */
-function HeaderAction({ label, tooltip, children, ...props }: {
-  label: string
-  tooltip: string
-  children: React.ReactNode
-  disabled?: boolean
-  onClick: () => void
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button size="icon-xs" variant="quiet" aria-label={label} {...props}>
-            {children}
-          </Button>
-        }
-      />
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
-  )
 }
 
 export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }: BtwPanelProps) {
@@ -90,7 +70,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
       aria-expanded={open}
       data-btw-pill=""
       className={cn(
-        'relative touch-hit ml-auto flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-meta font-medium transition-transform duration-(--motion-instant) active:scale-95 motion-reduce:active:scale-100 animate-in fade-in-0 animation-duration-(--motion-base)',
+        'relative touch-hit ml-auto flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-meta transition-transform duration-(--motion-instant) pointer-coarse:active:scale-95 motion-reduce:active:scale-100 animate-in fade-in-0 animation-duration-(--motion-base)',
         open ? 'bg-(--color-fill-key-hover) text-(--color-text)' : 'bg-(--bg-key) text-(--color-text-2)',
       )}
     >
@@ -114,10 +94,10 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
                 aria-label={`Show side questions (${btw.total})`}
                 // Floats over the transcript like the jump-to-latest chip, so the
                 // composer never moves for it.
-                className="flex h-7 min-w-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-xs text-(--color-text-2) shadow-(--shadow-depth) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) hover:text-(--color-text) active:scale-95 motion-reduce:active:scale-100 pointer-coarse:h-9 pointer-coarse:px-3"
+                className="flex h-7 min-w-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-xs text-(--color-text-2) shadow-(--shadow-depth) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:active:scale-95 motion-reduce:active:scale-100 pointer-coarse:h-9 pointer-coarse:px-3"
               >
                 <MessageCircleQuestion size={13} aria-hidden="true" className="shrink-0" />
-                <span className="min-w-0 truncate font-medium">Side questions</span>
+                <span className="min-w-0 truncate">{COPY.title}</span>
                 <span className="shrink-0 tabular-nums text-(--color-text-muted)">{btw.total}</span>
               </button>
             }
@@ -165,32 +145,32 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
       // Rises out of the composer it sits on (DESIGN.md → Motion: ``base``).
       className={isPhone
         ? 'flex flex-col text-sm'
-        : 'pointer-events-auto mb-2 flex flex-col overflow-hidden rounded-sm border border-(--color-border-subtle) bg-(--bg-card) text-xs shadow-(--shadow-depth) animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-(--motion-base) ease-(--ease-out)'}
+        : 'pointer-events-auto mb-2 flex flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card) text-xs shadow-(--shadow-depth) animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-(--motion-base) ease-(--ease-out)'}
     >
       <header className="flex h-8 shrink-0 items-center gap-0.5 pl-2.5 pr-1">
-        <span className="font-medium text-(--color-text)">Side questions</span>
-        <span className="ml-1.5 hidden truncate text-(--color-text-muted) sm:inline">Not added to the chat</span>
+        <span className="text-(--color-text)">{COPY.title}</span>
+        <span className="ml-1.5 hidden truncate text-(--color-text-muted) sm:inline">{COPY.note}</span>
         <span className="flex-1" />
         {count > 1 && (
           <>
-            <HeaderAction label="Earlier side question" tooltip={`Earlier (${formatChord({ key: 'ArrowLeft', shift: true }, os)})`} disabled={index <= 0} onClick={() => step(-1)}>
-              <ChevronLeft />
-            </HeaderAction>
+            {/* The tooltip names the key, so the label goes in it, not the plain one. */}
+            <Tooltip>
+              <TooltipTrigger render={<IconButton size="xs" tip="none" label="Earlier side question" disabled={index <= 0} onClick={() => step(-1)}><ChevronLeft aria-hidden="true" /></IconButton>} />
+              <TooltipContent>{`Earlier (${formatChord({ key: 'ArrowLeft', shift: true }, os)})`}</TooltipContent>
+            </Tooltip>
             <span className="px-0.5 tabular-nums text-(--color-text-muted)" aria-live="polite">
               {index + 1}/{count}
             </span>
-            <HeaderAction label="Later side question" tooltip={`Later (${formatChord({ key: 'ArrowRight', shift: true }, os)})`} disabled={index >= count - 1} onClick={() => step(1)}>
-              <ChevronRight />
-            </HeaderAction>
+            <Tooltip>
+              <TooltipTrigger render={<IconButton size="xs" tip="none" label="Later side question" disabled={index >= count - 1} onClick={() => step(1)}><ChevronRight aria-hidden="true" /></IconButton>} />
+              <TooltipContent>{`Later (${formatChord({ key: 'ArrowRight', shift: true }, os)})`}</TooltipContent>
+            </Tooltip>
           </>
         )}
-        <HeaderAction label="Copy response" tooltip="Copy response" disabled={!current?.answer} onClick={() => { if (current) void copyText(current.answer) }}>
-          <Copy />
-        </HeaderAction>
-        {/* "…": it opens a confirmation. */}
-        <HeaderAction label="Delete side questions…" tooltip={count === 0 ? 'No side questions yet' : 'Delete all side questions of this chat'} disabled={count === 0} onClick={() => setConfirmClear(true)}>
-          <Trash2 />
-        </HeaderAction>
+        <CopyButton label="Copy response" size="toolbar" text={current?.answer ?? ''} disabled={!current?.answer} />
+        <IconButton size="xs" label={COPY.clearLabel} disabled={count === 0} disabledReason={COPY.emptyTitle} onClick={() => setConfirmClear(true)}>
+          <Trash2 aria-hidden="true" />
+        </IconButton>
         <CloseButton size="icon-xs" label="Close side questions" onClick={() => store.dismiss(sessionId)} />
       </header>
       <div className={cn('min-h-0 scroll-y overscroll-contain touch-pan-y px-3 py-2', !isPhone && 'max-h-[calc(var(--app-vh,100vh)*0.4)]')}>
@@ -199,17 +179,12 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
         ) : btw.isLoading ? (
           <DockLinesSkeleton label="Loading side questions" lines={3} className="oa-fade-in-late py-1" />
         ) : (
-          <p className="text-(--color-text-muted)">
-            No side questions yet. Type <code className="font-mono">/btw</code> and a question to ask one without adding it to the chat.
-          </p>
+          <EmptyState compact icon={MessageCircleQuestion} title={COPY.emptyTitle} body={COPY.emptyBody} className="py-1" />
         )}
       </div>
       {current?.status === 'streaming' && (
         <footer className="flex shrink-0 justify-end px-1.5 py-1">
-          <Button size="xs" variant="quiet" onClick={onStop}>
-            <Square className="size-3" />
-            Stop
-          </Button>
+          <Button size="xs" variant="quiet" onClick={onStop}>Stop</Button>
         </footer>
       )}
     </section>
@@ -226,9 +201,9 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
     <ConfirmDialog
       open={confirmClear}
       onOpenChange={setConfirmClear}
-      title="Delete all side questions?"
-      description="Every side question and answer of this chat is deleted. They were never part of the chat, and this can't be undone."
-      confirmLabel="Delete side questions"
+      title={COPY.confirmTitle}
+      description={COPY.confirmBody}
+      confirmLabel={COPY.confirmLabel}
       onConfirm={onClear}
     />
     </>

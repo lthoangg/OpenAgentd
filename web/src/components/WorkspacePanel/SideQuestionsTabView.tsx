@@ -11,13 +11,14 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useRef, useState } from 'react'
-import { Copy, MessageCircleQuestion, Square, Trash2 } from 'lucide-react'
+import { MessageCircleQuestion, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { CopyButton } from '@/components/ui/copy-button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { copyText } from '@/lib/copy-text'
-import { ExchangeView } from '@/components/BtwExchangeView'
+import { IconButton } from '@/components/ui/icon-button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
+import { ExchangeView, SIDE_QUESTIONS_COPY as COPY } from '@/components/BtwExchangeView'
 import { useSideQuestions, type BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -62,44 +63,33 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) pl-3 pr-1.5">
-        <span className="text-xs font-medium text-(--color-text)">Side questions</span>
-        <span className="truncate text-meta text-(--color-text-subtle)">Not added to the chat</span>
-        <span className="min-w-0 flex-1" aria-hidden="true" />
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                size="icon-xs"
-                variant="quiet"
-                aria-label="Delete side questions…"
-                disabled={exchanges.length === 0}
-                onClick={() => setConfirmClear(true)}
-              >
-                <Trash2 />
-              </Button>
-            }
-          />
-          <TooltipContent side="bottom">{exchanges.length === 0 ? 'No side questions yet' : 'Delete all side questions of this chat'}</TooltipContent>
-        </Tooltip>
-        <ConfirmDialog
-          open={confirmClear}
-          onOpenChange={setConfirmClear}
-          title="Delete all side questions?"
-          description="Every side question and answer of this chat is deleted. They were never part of the chat, and this can't be undone."
-          confirmLabel="Delete side questions"
-          onConfirm={onClear}
-        />
-      </div>
+      <CanvasToolbar
+        title={COPY.title}
+        meta={<span className="truncate text-meta text-(--color-text-muted)">{COPY.note}</span>}
+        actions={
+          <IconButton
+            label={COPY.clearLabel}
+            disabled={exchanges.length === 0}
+            disabledReason={COPY.emptyTitle}
+            onClick={() => setConfirmClear(true)}
+          >
+            <Trash2 aria-hidden="true" />
+          </IconButton>
+        }
+      />
+      <ConfirmDialog
+        open={confirmClear}
+        onOpenChange={setConfirmClear}
+        title={COPY.confirmTitle}
+        description={COPY.confirmBody}
+        confirmLabel={COPY.confirmLabel}
+        onConfirm={onClear}
+      />
       {exchanges.length === 0 ? (
         btw.isLoading ? (
           <DockLinesSkeleton label="Loading side questions" className="px-4 py-4" />
         ) : (
-          <EmptyState
-            icon={MessageCircleQuestion}
-            title="No side questions yet"
-            body="Type /btw and a question to ask one without adding it to the chat."
-          />
+          <EmptyState icon={MessageCircleQuestion} title={COPY.emptyTitle} body={COPY.emptyBody} />
         )
       ) : (
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
@@ -116,27 +106,9 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
                   <ExchangeView exchange={exchange} sessionId={sessionId} />
                   <div className="flex justify-end gap-0.5">
                     {exchange.status === 'streaming' && (
-                      <Button size="xs" variant="quiet" onClick={() => onStop(exchange)}>
-                        <Square className="size-3" />
-                        Stop
-                      </Button>
+                      <Button size="xs" variant="quiet" onClick={() => onStop(exchange)}>Stop</Button>
                     )}
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            size="icon-xs"
-                            variant="quiet"
-                            aria-label="Copy response"
-                            disabled={!exchange.answer}
-                            onClick={() => { void copyText(exchange.answer) }}
-                          >
-                            <Copy />
-                          </Button>
-                        }
-                      />
-                      <TooltipContent>Copy response</TooltipContent>
-                    </Tooltip>
+                    <CopyButton label="Copy response" size="toolbar" text={exchange.answer} disabled={!exchange.answer} />
                   </div>
                 </article>
               </li>

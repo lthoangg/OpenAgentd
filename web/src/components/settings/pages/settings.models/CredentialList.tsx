@@ -579,7 +579,7 @@ export function CredentialList({
               description={isOauth
                 ? 'OpenAgentd signs out of this account. Sign in again to use it.'
                 : 'The key is deleted from this computer. Add it again to use it.'}
-              confirmLabel={isOauth ? 'Sign out' : 'Remove'}
+              confirmLabel={isOauth ? 'Sign out' : 'Remove key'}
               onConfirm={() => (target ? doRemove(target) : undefined)}
             />
           )

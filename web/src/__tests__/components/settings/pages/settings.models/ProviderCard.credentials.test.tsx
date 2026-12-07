@@ -283,7 +283,7 @@ describe('ProviderCard — several API keys', () => {
     openMore('Work')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }))
     expect(mockDelete).not.toHaveBeenCalled()
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove key' }))
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith('openai', 'cred_b'))
   })
 

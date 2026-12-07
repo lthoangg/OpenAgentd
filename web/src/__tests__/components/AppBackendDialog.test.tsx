@@ -253,7 +253,7 @@ describe('AppBackendDialog', () => {
     const details = await openDetails(user, 'This computer')
     await user.click(within(details).getByRole('button', { name: 'Stop…' }))
     expect(await screen.findByText('Stop OpenAgentd on this computer?')).toBeTruthy()
-    await user.click(await screen.findByRole('button', { name: 'Stop' }))
+    await user.click(await screen.findByRole('button', { name: 'Stop server' }))
 
     await waitFor(() => {
       expect(invokeCalls).toContainEqual({
@@ -278,7 +278,7 @@ describe('AppBackendDialog', () => {
     expect(screen.queryByRole('button', { name: 'Start and use' })).toBeNull()
     const details = await openDetails(user, 'This computer')
     await user.click(within(details).getByRole('button', { name: 'Stop…' }))
-    await user.click(await screen.findByRole('button', { name: 'Stop' }))
+    await user.click(await screen.findByRole('button', { name: 'Stop server' }))
 
     await waitFor(() => {
       expect(invokeCalls).toContainEqual({
@@ -492,7 +492,7 @@ describe('AppBackendDialog', () => {
     await user.click(within(details).getByRole('button', { name: 'Remove…' }))
     expect(await screen.findByText('Remove Local CLI?')).toBeTruthy()
     expect(invokeCalls.some((call) => call.command === 'app_remove_backend_server')).toBe(false)
-    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove computer' }))
 
     await waitFor(() => {
       expect(invokeCalls).toContainEqual({

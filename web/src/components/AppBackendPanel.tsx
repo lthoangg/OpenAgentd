@@ -814,7 +814,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
         description={confirm?.kind === 'stop'
           ? 'Running agents stop, and this app disconnects until you start it again or use another computer.'
           : 'It leaves this list. The computer itself keeps running.'}
-        confirmLabel={confirm?.kind === 'stop' ? 'Stop' : 'Remove'}
+        confirmLabel={confirm?.kind === 'stop' ? 'Stop server' : 'Remove computer'}
         onConfirm={async () => {
           if (confirm?.kind === 'stop') await stopBundled()
           else if (confirm?.kind === 'remove') await removeServer(confirm.baseUrl)

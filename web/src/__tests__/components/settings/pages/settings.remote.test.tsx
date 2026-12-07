@@ -1001,7 +1001,7 @@ describe('a computer that creates the account or approves devices', () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Linux · C1C1 0000' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove device' }))
     await waitFor(() => expect(removed).toEqual({ body: { device_id: 'ci' }, proof: 'app-proof' }))
     expect(proofCalls).toEqual([{ action: 'remove', id: 'ci', signer: false, server: false, client: false, reason: 'remove a device from your account' }])
   })

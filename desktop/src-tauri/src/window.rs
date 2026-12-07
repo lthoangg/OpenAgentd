@@ -411,7 +411,7 @@ pub fn next_window_label(app: &AppHandle) -> String {
 pub fn window_background(theme: tauri::Theme) -> tauri::window::Color {
     match theme {
         tauri::Theme::Dark => tauri::window::Color(0x15, 0x11, 0x0d, 0xff),
-        _ => tauri::window::Color(0xfa, 0xf6, 0xec, 0xff),
+        _ => tauri::window::Color(0xfb, 0xf9, 0xf5, 0xff),
     }
 }
 

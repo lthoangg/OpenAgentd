@@ -413,7 +413,8 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         >
           {todoCount ? (
             // The task list stays in the thread as one row; it opens to the board.
-            <span className="shrink-0 text-(--color-text-2)" data-todo-progress="">Tasks {todoCount.done} of {todoCount.total}</span>
+            // A new element per count, so a change fades in at fast.
+            <span key={`${todoCount.done}/${todoCount.total}`} className="oa-stage-fade shrink-0 text-(--color-text-2)" data-todo-progress="">Tasks {todoCount.done} of {todoCount.total}</span>
           ) : (
             <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           )}

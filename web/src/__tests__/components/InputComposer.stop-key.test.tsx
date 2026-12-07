@@ -38,6 +38,8 @@ describe('InputComposer — esc esc stops', () => {
     esc()
     expect(onStop).not.toHaveBeenCalled()
     expect(screen.getByText('esc again to stop')).toBeTruthy()
+    // It fades in at fast (index.css → .oa-stage-fade).
+    expect(screen.getByText('esc again to stop').className).toContain('oa-stage-fade')
     esc()
     expect(onStop).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('esc again to stop')).toBeNull()

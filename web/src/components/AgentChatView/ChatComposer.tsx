@@ -256,7 +256,7 @@ export function ChatComposer({
     <Composer
       ref={composerRef}
       placement={placement}
-      need={need ? <ComposerNeedSlot need={need} onReply={replyInChat} onRetry={onRetry} onSwitchModel={onSwitchModel} /> : null}
+      need={need ? <ComposerNeedSlot key={need.id} need={need} onReply={replyInChat} onRetry={onRetry} onSwitchModel={onSwitchModel} /> : null}
       onHandoffCapture={draftHandoff.capture}
       enterFrom={draftHandoff.active ? draftHandoff.snapshot : null}
       onSubmit={async (content, files, mentions, delivery) => {

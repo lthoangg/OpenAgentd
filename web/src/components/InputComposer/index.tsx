@@ -677,7 +677,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         <div className="min-w-0 flex-1" />
         {!isPhone && deckEnd}
         {!isPhone && deck}
-        {escStop.hint && <span role="status" className="shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
+        {escStop.hint && <span role="status" className="oa-stage-fade shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
         <SendButton
           hasMessage={hasMessage}
           isStreaming={isStreaming}

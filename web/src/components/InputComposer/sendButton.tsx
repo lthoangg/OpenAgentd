@@ -10,6 +10,7 @@
 import { useState, useRef } from 'react'
 import { ArrowUp, Loader2, Square } from 'lucide-react'
 import { useHasSwapped } from '@/components/ui/swap'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { usePlatform } from '@/hooks/use-platform'
 import { useLongPress } from '@/hooks/use-long-press'
@@ -87,10 +88,13 @@ export function SendButton({
     setDeliverySheetOpen(true)
   })
 
-  // Send ↔ Stop: the new icon springs up in the slot (not on first render).
+  // Send ↔ Stop: the new icon springs up in the slot (not on first render),
+  // IconSwap's entrance for a control that re-renders as a new element;
+  // under reduced motion it only fades in at fast.
+  const reduced = useReducedMotion() ?? false
   const stopping = stopPhase === 'interrupting'
   const sendState = canStop && !hasMessage ? (stopping ? 'stopping' : 'stop') : splitSend ? 'steer' : disabled ? 'busy' : 'send'
-  const iconIn = useHasSwapped(sendState) ? 'oa-icon-in' : undefined
+  const iconIn = useHasSwapped(sendState) ? (reduced ? 'oa-stage-fade' : 'oa-icon-in') : undefined
 
   return canStop && !hasMessage ? (
     <button

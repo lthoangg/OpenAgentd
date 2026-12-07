@@ -33,6 +33,21 @@ describe('Composer with a need', () => {
     expect(screen.getByLabelText('Message input')).toBe(box)
   })
 
+  // Step 6.6: the need and the box crossfade into each other's place at fast
+  // (index.css → [data-stage-swap]); the box does not fade on first show.
+  it('fades the need in, and the box when it comes back, but not the box at first', () => {
+    const { rerender, container } = render(<Composer onSubmit={() => {}} need={null} />)
+    const boxWrapper = () => screen.getByLabelText('Message input').closest('[data-composer-box]')!
+    expect(boxWrapper().hasAttribute('data-stage-swap')).toBe(false)
+
+    rerender(<Composer onSubmit={() => {}} need={<div>Which toggle style?</div>} />)
+    expect(screen.getByText('Which toggle style?').closest('[data-stage-swap]')).not.toBeNull()
+
+    rerender(<Composer onSubmit={() => {}} need={null} />)
+    expect(boxWrapper().hasAttribute('data-stage-swap')).toBe(true)
+    expect(container.querySelectorAll('[data-stage-swap]')).toHaveLength(1)
+  })
+
   it('retries a stopped run with ⌘↵, and Reply in chat gives the box back', () => {
     const onRetry = mock(() => {})
     const onReply = mock(() => {})

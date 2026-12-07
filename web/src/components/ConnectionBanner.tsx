@@ -15,9 +15,10 @@
  * says that instead, with no actions. Other problems (a key that stopped
  * working, an update ready) are published to ``useProblemStripStore``.
  */
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 
 import { ProblemStrip } from '@/components/ProblemStrip'
+import { Collapsible } from '@/components/ui/collapsible'
 import { apiBaseUrl } from '@/api/base-url'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { formatBackendConnectionLabel, type AppBackendStatus } from '@/lib/app-backend'
@@ -81,10 +82,17 @@ export function ConnectionBanner({ retry = true }: {
           : `${label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Lost the connection to ${label}`}. Trying again…`, actions }
   }
   const strip = stripOf([...(connection ? [connection] : []), ...Object.values(published)])
+  // The strip slides down and, once fixed, back up with its last words
+  // (a stage fold: a fast fade under reduced motion).
+  const lastStrip = useRef(strip)
+  if (strip) lastStrip.current = strip
+  const shownStrip = strip ?? lastStrip.current
 
   return (
     <>
-      {strip && <ProblemStrip strip={strip} />}
+      <Collapsible open={strip !== null} keepMounted stage>
+        {shownStrip && <ProblemStrip strip={shownStrip} />}
+      </Collapsible>
       {dialogOpen && (
         <Suspense fallback={null}>
           <AppBackendDialog open onOpenChange={setDialogOpen} />

@@ -99,6 +99,27 @@ describe('ConnectionBanner', () => {
     expect(screen.getByRole('dialog', { name: 'Backend connection' })).toBeTruthy()
   })
 
+  // Step 6.6: the strip slides down at base and back up when fixed (a
+  // stage fold: a fast fade under reduced motion).
+  it('slides the strip down, and back up once the problem is fixed', () => {
+    const { rerender, container } = render(<ConnectionBanner />)
+    const fold = () => container.querySelector('[data-slot="collapsible"]')
+    expect(fold()?.getAttribute('data-state')).toBe('closed')
+    expect(fold()?.hasAttribute('data-stage-fold')).toBe(true)
+
+    health = { isSuccess: false, isError: true, isPending: false }
+    rerender(<ConnectionBanner />)
+    expect(fold()?.getAttribute('data-state')).toBe('open')
+    expect(fold()?.contains(screen.getByRole('alert'))).toBe(true)
+
+    health = { isSuccess: true, isError: false, isPending: false }
+    rerender(<ConnectionBanner />)
+    // It keeps its words while it folds away.
+    expect(fold()?.getAttribute('data-state')).toBe('closed')
+    expect(fold()?.textContent).toContain('stopped on this computer')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('shows two problems as one strip, the worse first', () => {
     health = { isSuccess: false, isError: true, isPending: false }
     external = true

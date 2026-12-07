@@ -13,7 +13,7 @@
  * first message hands off to the docked composer with a short glide from
  * where it sat (skipped under reduced motion).
  */
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import {
   InputComposer,
@@ -238,10 +238,15 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   // One tree either way: the box stays the same element while a need comes
   // and goes, so its draft and plan comments survive (``display: contents``
   // keeps the wrapper out of the layout while the box shows).
+  // The need and the box crossfade into each other's place at fast
+  // (``data-stage-swap``): the need as it comes, the box as it comes back,
+  // never the box on first show.
+  const [needSeen, setNeedSeen] = useState(false)
+  if (need && !needSeen) setNeedSeen(true)
   const composer = (
     <>
-      {need}
-      <div hidden={need ? true : undefined} className={need ? undefined : 'contents'}>{input}</div>
+      {need && <div data-stage-swap="" className="contents">{need}</div>}
+      <div data-composer-box="" data-stage-swap={!need && needSeen ? '' : undefined} hidden={need ? true : undefined} className={need ? undefined : 'contents'}>{input}</div>
     </>
   )
 

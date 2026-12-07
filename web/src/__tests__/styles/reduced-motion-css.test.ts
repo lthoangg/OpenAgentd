@@ -66,6 +66,7 @@ describe('stage motion (index.css)', () => {
 
   it('fades a surface that takes another\'s place in at fast', () => {
     expect(ruleBody(css, '.oa-stage-fade')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
+    expect(ruleBody(css, '[data-stage-swap] > *')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
   })
 
   it('keeps only a fast opacity fade under reduced motion, next to the global reset', () => {
@@ -74,7 +75,7 @@ describe('stage motion (index.css)', () => {
     expect(slide).toContain('transition-property: opacity !important;')
     expect(slide).toContain('transition-duration: var(--motion-fast) !important;')
     expect(slide).toContain('translate: none !important;')
-    expect(ruleBody(block, '.oa-stage-fade')).toContain('animation-duration: var(--motion-fast) !important;')
+    expect(ruleBody(block, '[data-stage-swap] > *')).toContain('animation-duration: var(--motion-fast) !important;')
     const fold = ruleBody(block, '[data-stage-fold]')
     expect(fold).toContain('transition-property: opacity !important;')
     expect(fold).toContain('transition-duration: var(--motion-fast) !important;')

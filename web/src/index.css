@@ -1178,6 +1178,11 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 .oa-stage-fade {
   animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
 }
+/* The same for what a ``display: contents`` wrapper holds: the composer's
+ * need and its box, which crossfade into each other's place. */
+[data-stage-swap] > * {
+  animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
+}
 
 /* ─────────────────────────────────────────────────────────────
  * prefers-reduced-motion — honor system-wide.
@@ -1217,7 +1222,8 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
     transition-property: opacity !important;
     transition-duration: var(--motion-fast) !important;
   }
-  .oa-stage-fade {
+  .oa-stage-fade,
+  [data-stage-swap] > * {
     animation-duration: var(--motion-fast) !important;
   }
 }

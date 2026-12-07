@@ -26,6 +26,14 @@ describe('SessionModeToggle', () => {
     expect(onChange).toHaveBeenLastCalledWith('code')
   })
 
+  // Step 6.6: the amber is a colour change at instant, not a fade or a slide.
+  test('changes to amber as a colour change at instant', () => {
+    render(<SessionModeToggle mode="plan" onChange={() => {}} />)
+    const chip = classes(screen.getByRole('button'))
+    expect(chip).toContain('transition-colors')
+    expect(chip).toContain('duration-(--motion-instant)')
+  })
+
   test('tints Plan amber (the warn pair) and leaves Build on the keycap wash', () => {
     const { rerender } = render(<SessionModeToggle mode="code" onChange={() => {}} />)
     expect(classes(screen.getByRole('button'))).toContain('bg-(--bg-key)')

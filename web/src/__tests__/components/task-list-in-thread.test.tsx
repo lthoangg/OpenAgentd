@@ -44,6 +44,17 @@ describe('the task list in the thread', () => {
     expect(screen.getByText('Apply the discount')).toBeTruthy()
   })
 
+  // Step 6.6: the count fades at fast when it changes (a new element per count).
+  it('fades the count in when it changes', () => {
+    const { rerender } = render(<ToolCall name="todo" args="{}" done result={BOARD} />)
+    const count = screen.getByText('Tasks 1 of 2')
+    expect(count.className).toContain('oa-stage-fade')
+    rerender(<ToolCall name="todo" args="{}" done result={BOARD.replace('[in_progress]', '[completed]')} />)
+    const next = screen.getByText('Tasks 2 of 2')
+    expect(next).not.toBe(count)
+    expect(next.className).toContain('oa-stage-fade')
+  })
+
   it('has no Tasks popover any more', () => {
     expect(existsSync(fileURLToPath(new URL('../../components/TodosPopover.tsx', import.meta.url)))).toBe(false)
   })

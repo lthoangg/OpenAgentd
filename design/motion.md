@@ -140,6 +140,13 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   before a panel enters and after it has left, so the chat beside it reflows
   once and never per frame. Maximizing the canvas still slides its width.
   Phone screens push and pop as before.
+- **The composer's place crossfades.** A question, a plan to approve or a
+  stopped run takes the composer's place by fading in at `fast`, and the box
+  fades back the same way when it returns (`data-stage-swap`; never on its
+  first show). The problem strip slides down at `base` and back up once the
+  problem is fixed (`Collapsible` with `stage`). "esc again to stop" and the
+  thread's "Tasks N of M" fade in at `fast` (`.oa-stage-fade`, a new element
+  per count). The Build/Plan chip's amber is a colour change at `instant`.
 - **Reduced motion snaps.** Every animation drops to ~0ms and transitions are
   off (`0s`, not a tiny duration: an element that declares no transition has
   `transition-property: all`, so any duration turned every change, inherited

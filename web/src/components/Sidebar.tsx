@@ -721,6 +721,7 @@ export function Sidebar({
         setMobileWorkspaceActions={setMobileWorkspaceActions}
         setDesktopWorkspaceActions={setDesktopWorkspaceActions}
         isMobile={isMobile}
+        noChats={sessions.isSuccess && !sessions.hasNextPage && workspaceSessions.length === 0}
         mobileLongPressActions={mobileLongPressActions}
         currentSessionId={currentSessionId}
         showDetails={showDetails}

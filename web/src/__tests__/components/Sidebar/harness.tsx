@@ -268,6 +268,8 @@ mock.module('@/queries/useSessionsQuery', () => ({
   },
   useSessionsQuery: () => ({
     data: { pages: [{ data: fx.sessionsData }] },
+    isSuccess: true,
+    hasNextPage: false,
     isFetching: false,
     refetch: mock(() => {}),
   }),

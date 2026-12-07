@@ -8,7 +8,7 @@
  * tree's load error, empty state, loading rows and workspace-group filter.
  */
 import type { Dispatch, SetStateAction } from 'react'
-import { ChevronRight, FolderPlus, GitBranch, Loader2, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { cn } from '@/lib/utils'
@@ -61,6 +61,7 @@ export function WorkspaceTree({
   setMobileWorkspaceActions,
   setDesktopWorkspaceActions,
   isMobile,
+  noChats,
   mobileLongPressActions,
   currentSessionId,
   showDetails,
@@ -92,6 +93,8 @@ export function WorkspaceTree({
   setMobileWorkspaceActions: Dispatch<SetStateAction<(WorkspaceMenuTarget & { kind: 'main' | 'chat' }) | null>>
   setDesktopWorkspaceActions: Dispatch<SetStateAction<(WorkspaceMenuTarget & { x: number; y: number }) | null>>
   isMobile: boolean
+  /** The server has no chats at all (its whole session list loaded empty). */
+  noChats: boolean
   mobileLongPressActions: boolean
   currentSessionId?: string
   showDetails: boolean
@@ -128,6 +131,9 @@ export function WorkspaceTree({
       sessionsByWorkspace,
     ),
   ]
+  // The phone's Chats lists projects that have chats (gallery page 5). With
+  // none anywhere, it says what to do instead of a bare heading.
+  const noChatsOnPhone = isMobile && noChats && sourceWorkspaces.length > 0
 
   return (
     <div className="flex flex-1 flex-col pb-2">
@@ -174,7 +180,7 @@ export function WorkspaceTree({
         </div>
       )}
 
-      {sourceWorkspaces.map((path) => {
+      {!noChatsOnPhone && sourceWorkspaces.map((path) => {
         // Chat is pinned and not a repository: no worktrees, no rename, no
         // removal — only the expand toggle and "New session" apply.
         const sourceIsChat = isChatPath(path)
@@ -405,6 +411,22 @@ export function WorkspaceTree({
           </div>
         )
       })}
+
+      {noChatsOnPhone && (
+        <EmptyState
+          compact
+          icon={MessageCircle}
+          title="No chats yet"
+          body="Start one and it shows here."
+          className="px-3 py-3"
+          action={(
+            <Button type="button" size="sm" onClick={() => { newSessionIn(chatWorkspace?.path ?? sourceWorkspaces[0]) }}>
+              <Plus size={13} aria-hidden="true" />
+              Start a chat
+            </Button>
+          )}
+        />
+      )}
 
       {workspaceTreePending && (
         // First load: what the tree will be (a workspace's row, its sessions

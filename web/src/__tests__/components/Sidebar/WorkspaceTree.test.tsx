@@ -8,6 +8,7 @@ import {
   cleanupSidebarHarness,
   fetchWorkspaceNextPage,
   fx,
+  navigate,
   renderSidebarForSessions,
   renderSidebarWithProps,
   resetSidebarHarness,
@@ -385,7 +386,11 @@ describe('Sidebar workspace trust flow', () => {
   // still offers every project.
   it('marks an empty project to hide on the phone, and only there', async () => {
     fx.chatWorkspaceEntry = { path: '/home/user', name: 'Chat' }
-    fx.sessionsData = []
+    // A chat elsewhere, so the server is not empty.
+    fx.sessionsData = [{
+      id: 'elsewhere', title: 'Elsewhere', agent_name: 'lead', mode: 'coding', workspace: '/repo/project',
+      created_at: '2026-05-12T00:00:00Z', updated_at: '2026-05-12T00:00:00Z',
+    }]
     fx.workspaceSessionsData = []
     fx.isMobile = true
     await renderSidebarForSessions()
@@ -402,6 +407,21 @@ describe('Sidebar workspace trust flow', () => {
     await renderSidebarForSessions()
     const group = screen.getByRole('button', { name: 'Open workspace Chat' }).closest('[data-sidebar-workspace-group]')!
     expect(group.hasAttribute('data-hide-when-empty')).toBe(false)
+    expect(screen.queryByText('No chats yet')).toBeNull()
+  })
+
+  // When every project is empty the rule above hides them all; the phone's
+  // Chats then says what to do instead of showing a bare heading.
+  it('says to start a chat when every project on the phone is empty', async () => {
+    fx.chatWorkspaceEntry = { path: '/home/user', name: 'Chat' }
+    fx.sessionsData = []
+    fx.workspaceSessionsData = []
+    fx.isMobile = true
+    await renderSidebarForSessions()
+    expect(await screen.findByText('No chats yet')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open workspace Chat' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a chat' }))
+    await waitFor(() => { expect(navigate).toHaveBeenCalled() })
   })
 
   it('keeps repository rows and their action menu unchanged', async () => {

@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
 
-export default async function phoneNav({ page, expect, step, open, phone, newSessionInDemo, send, run }) {
+export default async function phoneNav({ page, expect, step, open, phone, newSessionInDemo, send, run, api }) {
   const width = phone ? 390 : 1440
   if (phone) await page.setViewportSize({ width: 390, height: 844 })
   const shot = async (name) => {
@@ -29,6 +29,16 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
       await expect(page.locator("[data-sessions-page-end]")).toHaveCount(0)
     })
     return
+  }
+
+  // Only on a fresh server: once any journey has made a chat, the list has one.
+  if ((await api("GET", "/agent/sessions?limit=1")).data.length === 0) {
+    await step("with no chats anywhere, Chats says to start one instead of a bare heading", async () => {
+      await open("/")
+      await expect(page.getByText("No chats yet")).toBeVisible()
+      await expect(page.getByRole("button", { name: "Start a chat" })).toBeVisible()
+      await shot("chats-empty")
+    })
   }
 
   await step("a chat in demo, so the list has a project", async () => {

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'bun:test'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, spyOn } from 'bun:test'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import { Collapsible } from '@/components/ui/collapsible'
 import { useFakeTimers } from '../../fake-timers'
@@ -11,9 +11,9 @@ afterEach(() => {
   timers = null
 })
 
-function fold(open: boolean, keepMounted = false) {
+function fold(open: boolean, keepMounted = false, motion?: 'always' | 'input') {
   return (
-    <Collapsible open={open} keepMounted={keepMounted} data-testid="fold">
+    <Collapsible open={open} keepMounted={keepMounted} motion={motion} data-testid="fold">
       <button type="button">Inside</button>
     </Collapsible>
   )
@@ -108,5 +108,26 @@ describe('Collapsible', () => {
     expect(el.className).toContain('transition-[grid-template-rows,opacity]')
     act(() => timers!.tick(300))
     expect(el.className).not.toContain('transition-')
+  })
+
+  // Step 7.1: the active workspace's fold eased open on every page load,
+  // because the chat's workspace arrives after the tree. A fold that only
+  // moves for the person opens at once when data opens it.
+  it('with input motion, opens at once when nobody asked', () => {
+    // Well past any tap or key press an earlier test made.
+    const now = spyOn(performance, 'now').mockReturnValue(performance.now() + 60_000)
+    const view = render(fold(false, true, 'input'))
+    act(() => view.rerender(fold(true, true, 'input')))
+    now.mockRestore()
+    const el = screen.getByTestId('fold')
+    expect(el.className).toContain('grid-rows-[1fr]')
+    expect(el.className).not.toContain('transition-')
+  })
+
+  it('with input motion, eases when it follows a key press or a tap', () => {
+    const view = render(fold(false, true, 'input'))
+    fireEvent.pointerDown(window)
+    act(() => view.rerender(fold(true, true, 'input')))
+    expect(screen.getByTestId('fold').className).toContain('transition-[grid-template-rows,opacity]')
   })
 })

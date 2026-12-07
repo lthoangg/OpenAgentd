@@ -10,7 +10,9 @@
  * finished closing, so a closed fold costs what ``{open && …}`` cost.
  *
  * A fold that mounts open shows open, with no animation: only a change of
- * ``open`` moves. Reduced motion snaps (the global CSS rule zeroes the
+ * ``open`` moves. With ``motion="input"`` only a change that follows the
+ * person's tap or key press moves; one that data causes opens or closes at
+ * once. Reduced motion snaps (the global CSS rule zeroes the
  * transition, and the unmount follows at once).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
@@ -18,6 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithRe
 import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S } from '@/lib/motion'
+import { useRecentInput } from '@/hooks/useRecentInput'
 import { useDeferredUnmount } from './_use-deferred-unmount'
 
 const BASE_MS = DURATIONS_S.base * 1000
@@ -29,10 +32,14 @@ interface CollapsibleProps extends Omit<ComponentPropsWithRef<'div'>, 'children'
   keepMounted?: boolean
   /** Classes for the clipping inner box (padding, borders, layout of the content). */
   innerClassName?: string
+  /** ``input``: move only for a change the person caused (default ``always``). */
+  motion?: 'always' | 'input'
 }
 
-export function Collapsible({ open, children, keepMounted = false, className, innerClassName, ...props }: CollapsibleProps) {
+export function Collapsible({ open, children, keepMounted = false, className, innerClassName, motion = 'always', ...props }: CollapsibleProps) {
   const reduced = useReducedMotion() ?? false
+  // A change data causes (no tap or key press just before) settles at once.
+  const still = !useRecentInput() && motion === 'input'
   const settleMs = reduced ? 0 : BASE_MS
   const { mounted } = useDeferredUnmount(open, settleMs)
   const [expanded, setExpanded] = useState(open)
@@ -46,10 +53,11 @@ export function Collapsible({ open, children, keepMounted = false, className, in
   // so the closed frame is never seen.
   useLayoutEffect(() => {
     if (open === expanded) return
-    if (open) ref.current?.getBoundingClientRect()
     setExpanded(open)
+    if (still) return
+    if (open) ref.current?.getBoundingClientRect()
     setMoving(true)
-  }, [open, expanded])
+  }, [open, expanded, still])
   useEffect(() => {
     if (!moving) return
     const timer = setTimeout(() => setMoving(false), settleMs)
@@ -60,7 +68,7 @@ export function Collapsible({ open, children, keepMounted = false, className, in
   const shown = open && expanded
   // Rows ease only while ``open`` changes. At rest a content height change
   // (rows wrapping as a panel slides in) must not ease the rows per frame.
-  const animating = moving || open !== expanded
+  const animating = moving || (open !== expanded && !still)
   return (
     <div
       ref={ref}

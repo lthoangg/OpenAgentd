@@ -12,6 +12,7 @@ import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizo
 import type { SessionResponse } from '@/api/types'
 import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { cn } from '@/lib/utils'
+import { useRecentInput } from '@/hooks/useRecentInput'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { workspaceLabel } from '@/utils/workspace'
 import { Button } from '@/components/ui/button'
@@ -225,7 +226,7 @@ export function WorkspaceTree({
                 aria-expanded={sourceIsExpanded}
                 aria-label={`${sourceIsExpanded ? 'Collapse' : 'Expand'} workspace ${sourceLabel}`}
               >
-                <ChevronRight size={12} className={`shrink-0 transition-transform duration-(--motion-fast) ${sourceIsExpanded ? 'rotate-90' : ''}`} aria-hidden="true" />
+                <FoldChevron open={sourceIsExpanded} />
               </button>
               <Tooltip className="h-full min-w-0 flex-1">
                 <TooltipTrigger
@@ -369,7 +370,7 @@ export function WorkspaceTree({
               )}
             </div>
 
-            <Collapsible open={sourceIsExpanded || sourceHasRunningSession}>
+            <Collapsible open={sourceIsExpanded || sourceHasRunningSession} motion="input">
               {/* One level: every checkout's sessions hang off a single
                   guide under the chevron (the tree's one indent, which a
                   session's subagent rows use too), status marks under the
@@ -452,4 +453,11 @@ export function WorkspaceTree({
       )}
     </div>
   )
+}
+
+/** A workspace's chevron: it turns when the person folds the row, and simply
+ * points the new way when data does (the chat's workspace opening on load). */
+function FoldChevron({ open }: { open: boolean }) {
+  const moves = useRecentInput()
+  return <ChevronRight size={12} className={cn('shrink-0', moves && 'transition-transform duration-(--motion-fast)', open && 'rotate-90')} aria-hidden="true" />
 }

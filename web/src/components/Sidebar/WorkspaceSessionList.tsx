@@ -154,7 +154,7 @@ export function WorkspaceSessionList({
           </Collapsible>
         )
       })}
-      <Collapsible open={!collapsed && hasNextPage === true}>
+      <Collapsible open={!collapsed && hasNextPage === true} motion="input">
         <ShowMoreRow loading={isFetchingNextPage} count={nextPageCount(sessions.data, WORKSPACE_SESSION_PAGE_SIZE)} onLoadMore={() => { void fetchNextPage() }} />
       </Collapsible>
     </div>

@@ -425,6 +425,19 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
   },
+  'pet frame': {
+    file: 'pet/pet-frame-state.ts',
+    // A ref in ``useFrameFit``, so the shell's answers and the timers read it as it is now; ``frameShift`` mirrors it.
+    fields: ['petFrame.current'],
+    initial: [],
+    heldIn: {
+      file: 'pet/useFrameFit.ts',
+      siblings: {
+        frameView: "the window's frame and work area, as the shell last told: data from the shell",
+        frameShift: 'the mirror of petFrame.current for drawing, set only by move',
+      },
+    },
+  },
   // canvas
   'preview page': {
     file: 'components/Preview/preview-page-state.ts',

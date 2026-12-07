@@ -18,6 +18,7 @@ import {
   type PetFrameView,
 } from './frame'
 import { isDragged, isJumping, liftOf, type PetMotion } from './pet-motion-state'
+import { PET_UNPLACED, petFrameMachine, petPlaced, petShifting, type PetFrame, type PetFrameEvent } from './pet-frame-state'
 import type { Box } from './state'
 
 const FIT_COMMAND = 'pet_fit'
@@ -49,19 +50,26 @@ interface FrameFitDeps {
  * keeps is in area pixels; only the drawing is offset by the window's origin.
  * A bigger lane than needed is kept until the pet has been still for a while,
  * and a move that needs more room waits for it.
+ * Hiding the pet while the window's corner moves is one machine
+ * (``pet-frame-state``).
  */
 export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef, geomRef, walkingRef }: FrameFitDeps) {
   const [frameView, setFrameView] = useState<PetFrameView | null>(null)
-  /** The lane is moving: the pet is hidden until the webview has redrawn at the new size. */
-  const [shifting, setShifting] = useState(false)
+  // Whether the window is placed and its corner moving (pet-frame-state).
+  // A ref, so the shell's answers and the timers read it as it is now;
+  // ``frameShift`` mirrors it for drawing.
+  const petFrame = useRef<PetFrame>(PET_UNPLACED)
+  const [frameShift, setFrameShift] = useState<PetFrame>(PET_UNPLACED)
+  const move = useCallback((event: PetFrameEvent) => {
+    petFrame.current = petFrameMachine.transition(petFrame.current, event)
+    setFrameShift(petFrame.current)
+  }, [])
   /** The window's box in the area, as last told by the shell: the offset the page draws at. */
   const frameRef = useRef<Box>({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight })
   /** The frame last asked for (a bigger one is kept a while before it shrinks). */
   const wantRef = useRef<Box | null>(null)
   /** The pet's whole path in a move under way, or null: the window must hold all of it. */
   const reachRef = useRef<Box | null>(null)
-  const managedRef = useRef(false)
-  const shiftingRef = useRef(false)
   const shiftTimerRef = useRef(0)
   const shrinkTimerRef = useRef(0)
   const waitTimerRef = useRef(0)
@@ -69,17 +77,22 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef
   const pendingRef = useRef<(() => void) | null>(null)
   const flushPendingRef = useRef<() => void>(() => {})
   const lastAreaRef = useRef<{ width: number; height: number } | null>(null)
-  /** The frame the pet was last hidden for: a shell that never answers does not hide it again and again. */
-  const hiddenForRef = useRef('')
   const lastFitRef = useRef('')
+
+  /** Show the pet again after ``ms``, and start the move that waits for the room. */
+  const settleAfter = useCallback((ms: number) => {
+    window.clearTimeout(shiftTimerRef.current)
+    shiftTimerRef.current = window.setTimeout(() => {
+      move({ type: 'settled' })
+      flushPendingRef.current()
+    }, ms)
+  }, [move])
 
   /** The shell placed or moved the window: draw at its offset, and show the pet again once it has settled. */
   const adoptFrame = useCallback((next: PetFrameView) => {
     const sameArea = lastAreaRef.current?.width === next.area.width && lastAreaRef.current.height === next.area.height
     lastAreaRef.current = next.area
     frameRef.current = next.frame
-    hiddenForRef.current = ''
-    managedRef.current = true
     // Another display: the frame asked for was in the old one's pixels.
     if (!sameArea) wantRef.current = null
     setFrameView((current) => {
@@ -91,20 +104,17 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef
       return same ? current : next
     })
     const want = wantRef.current
-    if (!shiftingRef.current) {
+    const wasShifting = petShifting(petFrame.current)
+    // The shell's answer to an older request (or none of ours) keeps the wait.
+    const answers = !want || !originMoves(next.frame, want)
+    move({ type: 'framed', answers })
+    if (!wasShifting) {
       // The room a move waits for came without the corner moving.
       if (pendingRef.current && (!want || frameCovers(next.frame, want))) flushPendingRef.current()
       return
     }
-    // The shell's answer to an older request (or none of ours): keep waiting.
-    if (want && originMoves(next.frame, want)) return
-    window.clearTimeout(shiftTimerRef.current)
-    shiftTimerRef.current = window.setTimeout(() => {
-      shiftingRef.current = false
-      setShifting(false)
-      flushPendingRef.current()
-    }, FRAME_SETTLE_MS)
-  }, [])
+    if (answers) settleAfter(FRAME_SETTLE_MS)
+  }, [move, settleAfter])
 
   const tryShrinkRef = useRef<() => void>(() => {})
 
@@ -152,23 +162,17 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef
           return index === 0 && el === petRef.current ? leadRect(margin, lead) : margin
         })
       let want: Box | undefined
-      if (managedRef.current) {
+      if (petPlaced(petFrame.current)) {
         const need = currentNeed(capture)
         let next = wantRef.current ?? frameRef.current
         if (!frameCovers(next, need)) next = growFrame(next, need)
         else if (shrinkable(next, need)) scheduleShrink()
         wantRef.current = want = next
         // Its top-left corner moves: hide the pet until the webview has redrawn there.
-        if (!shiftingRef.current && originMoves(frameRef.current, next) && hiddenForRef.current !== JSON.stringify(next)) {
-          hiddenForRef.current = JSON.stringify(next)
-          shiftingRef.current = true
-          setShifting(true)
-          window.clearTimeout(shiftTimerRef.current)
-          shiftTimerRef.current = window.setTimeout(() => {
-            shiftingRef.current = false
-            setShifting(false)
-            flushPendingRef.current()
-          }, FRAME_WAIT_MS)
+        if (petFrame.current.kind === 'placed' && originMoves(frameRef.current, next)) {
+          move({ type: 'shift', key: JSON.stringify(next) })
+          // Or not, for a frame it was hidden for already.
+          if (petShifting(petFrame.current)) settleAfter(FRAME_WAIT_MS)
         }
       }
       const round = (b: Box) => [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]
@@ -177,7 +181,7 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef
       lastFitRef.current = key
       void invoke(FIT_COMMAND, { rects, capture, frame: want }).catch(() => {})
     },
-    [currentNeed, scheduleShrink],
+    [currentNeed, scheduleShrink, move, settleAfter],
   )
 
   // Still for a while: the lane shrinks to what the pet needs now.
@@ -211,12 +215,12 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef
   const needFrame = useCallback(
     (reach: Box, go: () => void) => {
       reachRef.current = reach
-      if (!managedRef.current) {
+      if (!petPlaced(petFrame.current)) {
         go()
         return
       }
       reportFit(isDragged(motionRef.current))
-      if (!shiftingRef.current && frameCovers(frameRef.current, wantRef.current ?? frameRef.current)) {
+      if (!petShifting(petFrame.current) && frameCovers(frameRef.current, wantRef.current ?? frameRef.current)) {
         go()
         return
       }
@@ -235,5 +239,5 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef
     [],
   )
 
-  return { frameView, shifting, frameRef, reachRef, adoptFrame, reportFit, needFrame }
+  return { frameView, shifting: petShifting(frameShift), frameRef, reachRef, adoptFrame, reportFit, needFrame }
 }

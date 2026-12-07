@@ -99,8 +99,6 @@ function moveBetweenRows(event: KeyboardEvent<HTMLDivElement>) {
  * hairline then tools, so nothing needs the menu while there is room to list it.
  * Opened empty, the panel puts focus on its first row (see ``WorkspacePanel``).
  */
-/** A phone names the rows by what they hold (mockup J7 7.1). */
-export const PHONE_LABELS: Record<string, string> = {}
 
 export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; phone?: boolean }) {
   if (phone) {
@@ -120,7 +118,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
                 onClick={row.run}
                 className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-(--color-text) transition-colors duration-(--motion-instant) active:bg-(--bg-key)"
               >
-                <span className="flex-1">{PHONE_LABELS[row.id] ?? row.label.replace(/…$/, '')}</span>
+                <span className="flex-1">{row.label.replace(/…$/, '')}</span>
                 {row.count !== undefined && row.count > 0 && (
                   <span className="text-sm tabular-nums text-(--color-text-muted)">{row.count}</span>
                 )}

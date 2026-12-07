@@ -19,6 +19,9 @@ export const DURATIONS_S = {
   slow: 0.4,
   glacial: 0.8,
   linger: 2,
+  keyboard: 0.28,
+  loop: 1.4,
+  shimmer: 1.8,
 } as const
 
 /** Cubic-bezier easings, framer-motion compatible `number[]` form. */
@@ -28,6 +31,7 @@ export const EASINGS = {
   springSoft: [0.34, 1.2, 0.64, 1],
   springSnappy: [0.22, 1.4, 0.36, 1],
   sheet: [0.32, 0.72, 0, 1],
+  keyboard: [0.38, 0.7, 0.125, 1],
   linear: [0, 0, 1, 1],
 } as const satisfies Record<string, [number, number, number, number]>
 

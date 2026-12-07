@@ -15,7 +15,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-import { PlanTabView, REPLY_HINT, UNSENT_COMMENTS_HINT } from '@/components/WorkspacePanel/PlanTabView'
+import { PlanTabView, UNSENT_COMMENTS_HINT } from '@/components/WorkspacePanel/PlanTabView'
+import { planApprovalKeysHint } from '@/components/PlanReview/PlanApproveButtons'
+import { getPlatform } from '@/hooks/use-platform'
 import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { clearPlanReviewDrafts, readPlanReviewDraft, writePlanReviewDraft } from '@/components/PlanReview/plan-comments'
 import type { PlanCommentsHandoff } from '@/components/PlanReview/plan-comments-block'
@@ -214,7 +216,8 @@ describe('PlanTabView', () => {
     renderTab()
     expect(screen.getByText('Awaiting review')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in chat' })).toBeTruthy()
-    expect(screen.getByText(REPLY_HINT)).toBeTruthy()
+    // The composer card's hint: the keys that answer (a phone says how to reply instead).
+    expect(screen.getByText(planApprovalKeysHint(getPlatform().os, false))).toBeTruthy()
     // Feedback is written in the chat composer: no box of its own.
     expect(screen.queryByLabelText('Feedback on the plan')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -509,82 +512,70 @@ describe('PlanTabView — Run as goal', () => {
   })
 })
 
-describe('PlanTabView — Keep going until done', () => {
+describe('PlanTabView — Approve and Approve and keep going', () => {
   const WITH_DONE_WHEN: SessionPlan = { ...PLAN, done_when: 'The endpoint answers and its tests pass.' }
+  const deckNames = () => Array.from(
+    (screen.getByRole('button', { name: 'Approve' }).closest('[data-review-deck]') as HTMLElement).querySelectorAll('button'),
+    (button) => button.getAttribute('aria-label') ?? button.textContent,
+  )
 
-  function keepGoingBox() {
-    return screen.getByRole('checkbox', { name: 'Keep going until done' }) as HTMLInputElement
-  }
-
-  it('is disabled with a hint when the plan has no Done when', () => {
+  it('offers Approve alone, and says so, when the plan has no Done when', async () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
-    expect(keepGoingBox().hasAttribute('disabled')).toBe(true)
-    // The reason is a tooltip on the control (a native title does not show on touch or by keyboard).
-    expect(document.querySelector('[data-keep-going] [title]')).toBeNull()
+    await waitFor(() => expect(calls.some((call) => call.url.includes('/settings/goals'))).toBe(true))
+    expect(deckNames()).toEqual(['Reply in chat', 'Approve'])
+    expect(screen.queryByLabelText('Turns for this goal')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Keep going until done' })).toBeNull()
   })
 
-  it('explains why it is disabled when the control is hovered', async () => {
+  it('reads as the composer card: Approve, then Approve and keep going with the turns, and the keys under them', async () => {
+    goalSettings = { ...goalSettings, max_turns: 30 }
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    renderTab()
-    fireEvent.mouseOver(screen.getByText('Keep going until done'))
-
-    expect((await screen.findByRole('tooltip')).textContent).toContain('Add a Done when to the plan to keep going')
+    renderTab({ plan: WITH_DONE_WHEN })
+    await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
+    expect(deckNames()).toEqual(['Reply in chat', 'Approve', 'Approve and keep going (30 turns)'])
+    expect((screen.getByLabelText('Turns for this goal') as HTMLInputElement).value).toBe('30')
+    expect(screen.getByText(planApprovalKeysHint(getPlatform().os, true))).toBeTruthy()
   })
 
-  it('starts ticked when Settings say so, with the default turns, and approves with them', async () => {
+  it('makes the keep-going answer the main one when Settings say to keep going', async () => {
     goalSettings = { ...goalSettings, keep_going_default: true, max_turns: 30 }
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
-    await waitFor(() => expect(keepGoingBox().checked).toBe(true))
-    expect((screen.getByLabelText('Turns for this goal') as HTMLInputElement).value).toBe('30')
+    const keepGoing = await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
+    await waitFor(() => expect(keepGoing.getAttribute('data-variant')).toBe('primary'))
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('data-variant')).toBe('secondary')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve and keep going (30 turns)' }))
+    fireEvent.click(keepGoing)
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
     expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']], keep_going: {} })
   })
 
-  it('starts unticked by default, and plain Approve starts no goal', async () => {
+  it('starts no goal with plain Approve', async () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
-    await waitFor(() => expect(calls.some((call) => call.url.includes('/settings/goals'))).toBe(true))
-    expect(keepGoingBox().checked).toBe(false)
-    expect(screen.queryByLabelText('Turns for this goal')).toBeNull()
-
+    await screen.findByRole('button', { name: /^Approve and keep going/ })
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
     expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']] })
   })
 
-  it('sends turns changed right before Approve', async () => {
+  it('sends turns changed right before Approve and keep going', async () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
-    fireEvent.click(keepGoingBox())
-    fireEvent.change(screen.getByLabelText('Turns for this goal'), { target: { value: '20' } })
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+    fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '20' } })
     fireEvent.click(screen.getByRole('button', { name: 'Approve and keep going (20 turns)' }))
 
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
     expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']], keep_going: { max_turns: 20 } })
   })
 
-  it('blocks Approve on turns out of range', () => {
+  it('blocks only Approve and keep going on turns out of range', async () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
-    fireEvent.click(keepGoingBox())
-    fireEvent.change(screen.getByLabelText('Turns for this goal'), { target: { value: '0' } })
-    expect((screen.getByRole('button', { name: 'Approve and keep going' }) as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('never reads a bare "Approve" while a goal would start', async () => {
-    goalSettings = { ...goalSettings, keep_going_default: true, max_turns: 30 }
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    renderTab({ plan: WITH_DONE_WHEN })
-
-    await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
-    fireEvent.click(keepGoingBox())
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+    fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '0' } })
+    expect((screen.getByRole('button', { name: /^Approve and keep going/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
 

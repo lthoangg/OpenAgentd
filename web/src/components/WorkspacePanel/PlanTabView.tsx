@@ -64,7 +64,9 @@ import { formatCompactRelative, formatRelativeDate } from '@/utils/format'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
-import { KeepGoingControl, KeepGoingToggle } from '../PlanReview/KeepGoingControl'
+import { KeepGoingTurns } from '../PlanReview/KeepGoingControl'
+import { PlanApproveButtons, planApprovalKeysHint } from '../PlanReview/PlanApproveButtons'
+import { usePlatform } from '@/hooks/use-platform'
 import { PlanCommentsSendRow, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
 import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
@@ -175,6 +177,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // Mobile reviews dock the Comment action and the composer in the footer,
   // where they sit on the soft keyboard; the footer compacts while it is up.
   const mobile = useIsMobile()
+  const { os } = usePlatform()
   const keyboardOpen = useKeyboardOpen()
   const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, onOpenFile, onOpenPreview), [workspace, onOpenFile, onOpenPreview])
@@ -334,13 +337,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       ? 'Add or cancel your comment first'
       : comments.length || commentsInChat
         ? UNSENT_COMMENTS_HINT
-        : decision.turnsProblem
-  const footerHint = approveHint ?? REPLY_HINT
-
-  const approve = () => {
-    if (mobile) dismissKeyboard()
-    decision.approve()
-  }
+        : null
+  // The composer card's hint (the keys) on a keyboard; a phone says how to answer instead.
+  const footerHint = approveHint ?? decision.keepGoingTurnsProblem ?? (mobile ? REPLY_HINT : planApprovalKeysHint(os, decision.canKeepGoing))
 
   const startEditing = () => {
     moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })
@@ -698,8 +697,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 />
               </button>
             )}
-            {mobile && decision.keepGoing && showKeepGoing && (
-              <KeepGoingControl turnsOnly decision={decision} onTurnsFocusChange={setTurnsFocused} />
+            {mobile && decision.canKeepGoing && showKeepGoing && (
+              <KeepGoingTurns decision={decision} onTurnsFocusChange={setTurnsFocused} />
             )}
             {/* Its own line, so the actions keep to one row in a narrow dock. */}
             {(!compactFooter || turnsFocused) && (
@@ -712,10 +711,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               </div>
             )}
             <ReviewDeck className={cn('mt-0', mobile ? undefined : 'flex-wrap')}>
-              {mobile ? (
-                <KeepGoingToggle decision={decision} />
-              ) : (
-                <KeepGoingControl decision={decision} onTurnsFocusChange={setTurnsFocused} />
+              {!mobile && decision.canKeepGoing && (
+                <KeepGoingTurns decision={decision} onTurnsFocusChange={setTurnsFocused} />
               )}
               <span className="min-w-0 flex-1" aria-hidden="true" />
               <Button
@@ -729,20 +726,14 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               >
                 <span className="truncate">{unsentHere > 0 ? `Reply in chat (${unsentHere})` : 'Reply in chat'}</span>
               </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                className={cn('shrink-0', REVIEW_DECK_BUTTON_CLASS)}
-                // A phone's deck has no room for "and keep going (N turns)":
-                // the toggle beside it says so, the name still does.
-                aria-label={decision.approveLabel}
-                title={approveHint ?? undefined}
-                disabled={decision.submitting || approveHint !== null}
-                onClick={approve}
-              >
-                {mobile ? 'Approve' : decision.approveLabel}
-              </Button>
+              {/* The composer card's two answers, in its words and order. */}
+              <PlanApproveButtons
+                decision={decision}
+                blocked={approveHint !== null}
+                onApprove={mobile ? dismissKeyboard : undefined}
+                compact={mobile}
+                buttonClassName={REVIEW_DECK_BUTTON_CLASS}
+              />
             </ReviewDeck>
           </div>
         </div>

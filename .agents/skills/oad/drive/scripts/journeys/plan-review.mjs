@@ -103,11 +103,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await send(`drive:plan ${planArgs("second")}`)
     await expect(review).toBeVisible()
     await openPlan()
-    const toggle = phone
-      ? page.getByRole("button", { name: "Keep going until done" })
-      : page.getByRole("checkbox", { name: "Keep going until done" })
-    await expect(toggle).toBeEnabled()
-    if (!(phone ? (await toggle.getAttribute("aria-pressed")) === "true" : await toggle.isChecked())) await toggle.click()
+    // The Plan tab answers as the composer card does: Approve, or Approve and keep going with its turns.
+    await expect(page.getByLabel("Turns for this goal")).toBeEnabled()
     await page.getByLabel("Turns for this goal").fill("1")
     // On a phone the plan sheet covers the composer's copy: the one on screen.
     await page.getByRole("button", { name: "Approve and keep going (1 turn)" }).filter({ visible: true }).last().click()

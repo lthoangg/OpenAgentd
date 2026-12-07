@@ -102,6 +102,8 @@ export function usePlanDecision({
     turnsText,
     setTurnsText: (next: string) => choose({ turns: next }),
     turnsProblem,
+    /** Why Approve and keep going cannot be sent with the turns typed, if it cannot. */
+    keepGoingTurnsProblem: canKeepGoing ? turnsError(turnsText) : null,
     approveLabel: approveLabel(keepGoing, turnsText),
     /** The keep-going button's words, with the real turn count. */
     keepGoingLabel: approveLabel(true, turnsError(turnsText) ? String(defaultTurns) : turnsText),

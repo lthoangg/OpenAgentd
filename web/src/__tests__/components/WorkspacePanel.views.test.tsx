@@ -300,7 +300,7 @@ describe('Review dock Automations tab', () => {
 
     const tab = await screen.findByRole('button', { name: 'Automations' })
     expect(tab.getAttribute('aria-current')).toBe('true')
-    expect(await screen.findByText(/^On .+. They run while it is awake/)).toBeTruthy()
+    expect(await screen.findByText('They run while it is awake, with or without a window.')).toBeTruthy()
     await waitFor(() => expect(screen.getByText('Nightly report')).toBeTruthy())
 
     await user.click(screen.getByText('Nightly report'))
@@ -308,7 +308,7 @@ describe('Review dock Automations tab', () => {
     // Stacked host: the back arrow replaces the overlay's close control.
     expect(screen.queryByRole('button', { name: 'Close detail' })).toBeNull()
     await user.click(back)
-    expect(await screen.findByText(/^On .+. They run while it is awake/)).toBeTruthy()
+    expect(await screen.findByText('They run while it is awake, with or without a window.')).toBeTruthy()
   })
 
   it('opens the create form from New and returns with the back arrow', async () => {

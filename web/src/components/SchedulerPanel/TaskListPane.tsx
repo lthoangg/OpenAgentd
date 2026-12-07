@@ -60,6 +60,8 @@ export function TaskListPane({
     key: searchKey,
   })
 
+  // A query left from before the list emptied searches nothing.
+  const searching = tasks.length > 0 && searchQuery !== ''
   const q = debouncedSearchQuery.toLowerCase()
   const filteredTasks = q
     ? tasks.filter((task) => task.name.toLowerCase().includes(q) || (task.workspace ?? '').toLowerCase().includes(q))
@@ -67,23 +69,26 @@ export function TaskListPane({
 
   return (
     <>
-      <div
-        className={
-          chrome === 'dock'
-            ? 'border-b border-(--color-border-subtle) px-3 py-2'
-            : 'border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-3'
-        }
-      >
-        <SearchBar
-          placeholder="Search automations…"
-          value={searchQuery}
-          onChange={(event) => {
-            const nextQuery = event.target.value
-            setSearchQuery(nextQuery)
-            updateDebouncedSearchQuery(nextQuery)
-          }}
-        />
-      </div>
+      {/* Nothing to find in an empty list: the search takes no room until there is. */}
+      {tasks.length > 0 && (
+        <div
+          className={
+            chrome === 'dock'
+              ? 'border-b border-(--color-border-subtle) px-3 py-2'
+              : 'border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-3'
+          }
+        >
+          <SearchBar
+            placeholder="Search automations…"
+            value={searchQuery}
+            onChange={(event) => {
+              const nextQuery = event.target.value
+              setSearchQuery(nextQuery)
+              updateDebouncedSearchQuery(nextQuery)
+            }}
+          />
+        </div>
+      )}
 
       <div className="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
         {isLoading ? (
@@ -100,9 +105,9 @@ export function TaskListPane({
             fill={false}
             className="px-6 py-12"
             icon={Clock}
-            title={searchQuery ? 'No automations match your search' : 'No automations yet'}
-            body={searchQuery ? undefined : ASK_IN_CHAT_HINT}
-            action={!searchQuery && onCreate ? <Button size="sm" onClick={onCreate}>New</Button> : undefined}
+            title={searching ? 'No automations match your search' : 'No automations yet'}
+            body={searching ? undefined : ASK_IN_CHAT_HINT}
+            action={!searching && onCreate ? <Button size="sm" onClick={onCreate}>New</Button> : undefined}
           />
         ) : (
           <div className="divide-y divide-(--color-border-subtle) border-b border-(--color-border-subtle)">

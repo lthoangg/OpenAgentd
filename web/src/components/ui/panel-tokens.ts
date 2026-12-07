@@ -36,14 +36,14 @@ export const TEXT = {
   title: 'text-xs font-semibold text-(--color-text)',
   /** Form control label. */
   label: 'text-xs text-(--color-text)',
-  /** Explanatory paragraph copy. */
-  body: 'text-xs leading-relaxed text-(--color-text-muted)',
+  /** Explanatory paragraph copy; `text-pretty` keeps a last word from sitting alone on its line. */
+  body: 'text-xs leading-relaxed text-pretty text-(--color-text-muted)',
   /** Body copy without the relaxed leading, for tight containers. */
   bodyTight: 'text-xs leading-snug',
   /** Helper text below a control. */
-  hint: 'text-meta leading-relaxed text-(--color-text-muted)',
+  hint: 'text-meta leading-relaxed text-pretty text-(--color-text-muted)',
   /** Lowest-emphasis metadata. */
-  subtle: 'text-meta leading-relaxed text-(--color-text-subtle)',
+  subtle: 'text-meta leading-relaxed text-pretty text-(--color-text-subtle)',
 } as const
 
 /** Padding for a row inside a panel card. */

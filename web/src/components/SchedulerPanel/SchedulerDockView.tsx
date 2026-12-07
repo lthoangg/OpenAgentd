@@ -78,9 +78,11 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
           </div>
         ) : (
           <div key="list" data-pane="list" className="oa-fade-in-fast flex min-h-0 flex-1 flex-col">
-            {/* The toolbar's New is the one way to a new automation: the empty list offers none of its own. */}
+            {/* The toolbar's New is the one way to a new automation: the empty list offers none of its own.
+                Where they run is the title line, with New on it; when they run is the line under it,
+                so a narrow canvas wraps the sentence, not the button's row. */}
             <CanvasToolbar
-              className="py-1.5"
+              className="items-start py-1.5 pr-2"
               actions={
                 <Button
                   type="button"
@@ -95,9 +97,10 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
                 </Button>
               }
             >
-              <p className="min-w-0 flex-1 text-xs text-(--color-text-muted)">
-                On {computerMidSentence(computer)}. They run while it is awake, with or without a window.
-              </p>
+              <div className="min-w-0 flex-1">
+                <p className="flex min-h-6 items-center text-xs text-(--color-text)">On {computerMidSentence(computer)}</p>
+                <p className="text-meta text-pretty text-(--color-text-muted)">They run while it is awake, with or without a window.</p>
+              </div>
             </CanvasToolbar>
             <div className="flex min-h-0 flex-1 flex-col">
               <TaskListPane

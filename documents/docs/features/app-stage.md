@@ -12,15 +12,15 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   background. A quick fix, a question, a planned feature and a hands-on
   review all use the same screen.
   - The sidebar holds Needs you, then Pinned (only when something is
-    pinned), then Projects. Its header has Hide, Search and New chat; its
+    pinned), then Workspaces. Its header has Hide, Search and New chat; its
     foot the computer and Settings. `⌘B` hides it and puts its buttons in
     the chat header.
-  - The chat header reads project · chat title · repo.
+  - The chat header reads workspace · chat title · repo.
   - The canvas is a closable panel on the right with one tab strip. The Plan
     tab is there only while the chat has a plan.
 - **Build and Plan** `[v3.68.0]` — the two modes are called Build and Plan
   (Code mode before). Plan's chip is amber, and the change of colour is
-  instant. Each project remembers the last mode, per computer.
+  instant. Each workspace remembers the last mode, per computer.
 - **The composer answers** `[v3.68.0]` — a question, a plan to approve or a
   run that stopped on an error takes the composer's place instead of a card
   in the thread; **Reply in chat** gives the box back with its draft.
@@ -59,8 +59,29 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   in one line; the raw text (a server's message, a service's JSON) is
   behind **Details**.
 - **The words** `[v3.68.0]` — chat (not session), canvas (not Review panel),
-  Build and Plan, Automations (not Scheduled tasks), Usage, and Projects for
-  the sidebar's tree. No dashes in UI text.
+  Build and Plan, Automations (not Scheduled tasks), Usage, and workspace
+  (not project) everywhere, the sidebar's heading included. A button that
+  confirms names its action and its thing (**Delete chat**, **Remove key**,
+  **Discard changes**), and a computer is Connected, Connecting… or
+  "Can't reach". No dashes in UI text; "…" is one character. `⌘K` commands
+  are in sentence case, as in the keyboard map.
+- **One look for each job** `[v3.68.0]` — the same part does the same job in
+  the sidebar, the canvas, Settings, dialogs and phone screens:
+  - Every action that can't be undone asks in one confirm: Cancel is
+    focused, so Enter cancels; the confirm is busy after the first press;
+    on a phone it is the system-style alert. Removing a web search key now
+    asks too.
+  - A list that fails to load says "Couldn't load …" with **Retry** and the
+    server's text behind **Details**; an empty list has one empty state.
+  - Copying shows a check in place and says "Copied" to a screen reader; a
+    refused clipboard shows a toast.
+  - Menus and phone action sheets are words only, with checks, red for
+    danger and key hints kept.
+  - Keyboard focus is one 2px outline on every control.
+  - Controls and rows have 10px corners, menus 14px and dialogs 16px;
+    chips are pills. Titles are semibold and everything else regular.
+  - Back in Settings goes to the page you came from (**‹ Extensions** from
+    Plugins).
 - **Text and icons** `[v3.68.0]` — text that does a job is at least 11px
   (the phone's meta text went from 10 to 11px). Icons sit only on buttons
   with no words; tabs, menus, tool steps, file headers and the mode chip
@@ -71,10 +92,11 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   crossfade; the problem strip drops in and lifts out; "esc again to stop"
   and the Tasks count fade; Send and Stop swap in place. A replaced Browser
   page crossfades and the Result tab fades in. With reduced motion these
-  keep only a short fade.
+  keep only a short fade. Toasts ease in and leave the way they came, and
+  the right-click menu opens like the other menus.
 - **On a phone** `[v3.68.0]`:
   - Chats is titled by the computer, with Settings and New chat top right,
-    and Automations and Usage at the end of the list. Empty projects are
+    and Automations and Usage at the end of the list. Empty workspaces are
     hidden; with no chats at all it says "No chats yet" with **Start a
     chat**.
   - One canvas button in the chat bar, and no bottom toolbar.

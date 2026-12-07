@@ -438,6 +438,20 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/SchedulerPanel/useTaskActions.ts', siblings: {} },
   },
+  'command output': {
+    file: 'components/WorkspacePanel/command-output-state.ts',
+    // A ref in ``useCommandOutput``, so the read loop folds each answer into
+    // the state as it is now; ``shown`` mirrors it for drawing.
+    fields: ['commandOutput.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/useCommandOutput.ts',
+      siblings: {
+        shown: 'the mirror of commandOutput.current for drawing, set only by move',
+        wake: 'a counter refresh bumps to read again now: a trigger for the read loop',
+      },
+    },
+  },
   'file text': {
     file: 'components/viewers/file-text-state.ts',
     // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file

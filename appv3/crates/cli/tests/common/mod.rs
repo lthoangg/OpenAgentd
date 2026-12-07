@@ -46,6 +46,13 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
     }
 }
 
+/// `sandbox`, plus Windows' home and no release lookups (a closed port
+/// answers at once), for commands run the way a person runs them.
+pub fn sandbox_cli(cmd: &mut Command, root: &Path) {
+    sandbox(cmd, root);
+    cmd.env("USERPROFILE", root.join("home")).env("OPENAGENTD_RELEASES_URL", "http://127.0.0.1:9");
+}
+
 /// A port nothing listens on right now.
 pub fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()

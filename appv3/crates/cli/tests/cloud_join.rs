@@ -8,10 +8,10 @@
 //! CLI's captured stdout pipe, so `wait_with_output()` never returns.
 #![cfg(unix)]
 
+mod common;
 #[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
 mod fake_cloud;
 
-use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
@@ -29,41 +29,14 @@ struct Sandbox {
 
 impl Sandbox {
     fn new() -> Self {
-        let root = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(root.path().join("home")).unwrap();
-        Sandbox { root }
-    }
-
-    fn path(&self, rel: &str) -> PathBuf {
-        self.root.path().join(rel)
+        Sandbox { root: tempfile::tempdir().unwrap() }
     }
 
     fn command(&self, args: &[&str], cloud: &str) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
         cmd.args(args).current_dir(self.root.path()).stdin(Stdio::null());
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-            ("HOME", "home"),
-            ("USERPROFILE", "home"),
-        ] {
-            cmd.env(k, self.path(d));
-        }
-        cmd.env("OPENAGENTD_ENV", "production")
-            .env("NO_COLOR", "1")
-            .env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
-            .env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false")
-            .env("OPENAGENTD_RELEASES_URL", "http://127.0.0.1:9")
-            .env("OPENAGENTD_CLOUD_API", cloud)
-            .env("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES);
-        for k in
-            ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "OPENAGENTD_HANDSHAKE_FILE", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "RUST_LOG", "LOG_LEVEL", "AGENTD_AGENT"]
-        {
-            cmd.env_remove(k);
-        }
+        common::sandbox_cli(&mut cmd, self.root.path());
+        cmd.env("OPENAGENTD_CLOUD_API", cloud).env("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES);
         cmd
     }
 

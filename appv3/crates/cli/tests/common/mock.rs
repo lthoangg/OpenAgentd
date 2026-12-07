@@ -3,6 +3,7 @@
 
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -31,6 +32,22 @@ pub fn calls(tool: &str, arguments: Value) -> String {
     stream(&[(call, Value::Null), (json!({}), json!("tool_calls"))])
 }
 
+/// One HTTP request read from `stream`: its request line and its body.
+pub fn read_request(stream: &TcpStream) -> (String, Vec<u8>) {
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let (mut request_line, mut line, mut len) = (String::new(), String::new(), 0usize);
+    let _ = reader.read_line(&mut request_line);
+    while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
+        if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+            len = v.trim().parse().unwrap_or(0);
+        }
+        line.clear();
+    }
+    let mut body = vec![0; len];
+    let _ = reader.read_exact(&mut body);
+    (request_line, body)
+}
+
 /// An OpenAI-compatible endpoint. `chat(n)` is the whole HTTP response to
 /// chat request `n` (from 0), and `GET /models` lists `mock-1`. Returns its
 /// base URL and the body of every chat request.
@@ -42,17 +59,7 @@ pub fn provider(chat: impl Fn(usize) -> String + Send + 'static) -> (String, Arc
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
-            let mut reader = BufReader::new(stream.try_clone().unwrap());
-            let (mut request_line, mut line, mut len) = (String::new(), String::new(), 0usize);
-            let _ = reader.read_line(&mut request_line);
-            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
-                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    len = v.trim().parse().unwrap_or(0);
-                }
-                line.clear();
-            }
-            let mut body = vec![0; len];
-            let _ = reader.read_exact(&mut body);
+            let (request_line, body) = read_request(&stream);
             let response = if request_line.contains("/chat/completions") {
                 let n = {
                     let mut all = seen.lock().unwrap();

@@ -1,6 +1,8 @@
 //! `agentd` commands against the real binary in throw-away `HOME`/XDG
 //! roots. Nothing here touches real user data.
 
+mod common;
+
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
@@ -41,41 +43,7 @@ impl Sandbox {
     fn run_bin_with(&self, bin: &str, args: &[&str], env: &[(&str, &str)]) -> Output {
         let mut cmd = Command::new(bin);
         cmd.args(args).current_dir(self.root.path()).stdin(Stdio::null());
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-            ("HOME", "home"),
-            ("USERPROFILE", "home"),
-        ] {
-            cmd.env(k, self.path(d));
-        }
-        cmd.env("OPENAGENTD_ENV", "production")
-            .env("NO_COLOR", "1")
-            .env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
-            .env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false")
-            // No release lookups from tests: a closed port answers at once.
-            .env("OPENAGENTD_RELEASES_URL", "http://127.0.0.1:9");
-        for k in [
-            "OPENAGENTD_DESKTOP_TOKEN",
-            "OPENAGENTD_ACCESS_KEY",
-            "OPENAGENTD_HANDSHAKE_FILE",
-            "DATABASE_URL",
-            "OPENAGENTD_DATABASE_URL",
-            "AGENTS_DIR",
-            "OPENAGENTD_AGENTS_DIR",
-            "SKILLS_DIR",
-            "OPENAGENTD_SKILLS_DIR",
-            "RUST_LOG",
-            "LOG_LEVEL",
-            "OPENAGENTD_LOG_LEVEL",
-            "OPENAI_API_KEY",
-            "AGENTD_AGENT",
-        ] {
-            cmd.env_remove(k);
-        }
+        common::sandbox_cli(&mut cmd, self.root.path());
         for (k, v) in env {
             cmd.env(k, v);
         }

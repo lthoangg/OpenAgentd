@@ -452,6 +452,16 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'html frame': {
+    file: 'components/WorkspacePanel/html-frame-state.ts',
+    // Held by ``useReducer(htmlFrameStep)`` in ``HtmlFileFrame``.
+    fields: ['htmlFrame'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/HtmlFileFrame.tsx',
+      siblings: { attempt: 'a counter Retry bumps to open again: a trigger for the open effect' },
+    },
+  },
   'file text': {
     file: 'components/viewers/file-text-state.ts',
     // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file

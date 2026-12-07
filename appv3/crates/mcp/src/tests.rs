@@ -34,6 +34,32 @@ for line in sys.stdin:
     assert!(c.list_tools().await.is_err());
 }
 
+/// The `mcp` tool over `m`, and a Plan-mode context that denies paths
+/// outside `dir`.
+fn plan_hub(m: &Arc<McpManager>, dir: &std::path::Path) -> (hub::McpHubTool, appv3_tools::ToolContext) {
+    let mut meta = serde_json::Map::new();
+    meta.insert("interaction_mode".into(), json!("plan"));
+    let ctx = appv3_tools::ToolContext {
+        session_id: None,
+        agent_name: "t".into(),
+        tool_call_id: "c".into(),
+        denied: Arc::new(appv3_tools::DeniedPaths::new(dir, None)),
+        workspace: None,
+        output: None,
+        metadata: Arc::new(Mutex::new(meta)),
+        messages: None,
+    };
+    (hub::McpHubTool::new(m.clone()), ctx)
+}
+
+/// The text a tool answered; anything else fails the test.
+fn text(r: appv3_tools::ToolResult) -> String {
+    match r {
+        Ok(appv3_tools::ToolOutput::Text(t)) => t,
+        other => panic!("{other:?}"),
+    }
+}
+
 /// The `mcp` tool searches and calls a live stdio server end to end.
 #[tokio::test]
 async fn hub_searches_and_calls_a_live_server() {
@@ -65,23 +91,7 @@ for line in sys.stdin:
     m.wait_until_ready(Duration::from_secs(20)).await;
     assert_eq!(m.get_status("echoes").unwrap().state, "ready");
 
-    let hub = hub::McpHubTool::new(m.clone());
-    let text = |r: appv3_tools::ToolResult| match r {
-        Ok(appv3_tools::ToolOutput::Text(t)) => t,
-        other => panic!("{other:?}"),
-    };
-    let mut meta = serde_json::Map::new();
-    meta.insert("interaction_mode".into(), json!("plan"));
-    let ctx = appv3_tools::ToolContext {
-        session_id: None,
-        agent_name: "t".into(),
-        tool_call_id: "c".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(d.path(), None)),
-        workspace: None,
-        output: None,
-        metadata: Arc::new(Mutex::new(meta)),
-        messages: None,
-    };
+    let (hub, ctx) = plan_hub(&m, d.path());
     use appv3_tools::Tool;
     let found = text(hub.run(&ctx, json!({"action": "search", "query": "echo"})).await);
     assert!(found.contains(r#""server":"echoes","tool":"echo","read_only":true"#), "{found}");
@@ -251,23 +261,7 @@ async fn a_plugin_server_runs_live_and_the_mcp_tool_reaches_it_by_its_full_name(
     assert_eq!((st.state.as_str(), st.plugin.as_deref()), ("ready", Some("changelog-tools")), "{st:?}");
     assert_eq!(st.tool_names, ["changelog-tools/github_where"]);
 
-    let hub = hub::McpHubTool::new(m.clone());
-    let text = |r: appv3_tools::ToolResult| match r {
-        Ok(appv3_tools::ToolOutput::Text(t)) => t,
-        other => panic!("{other:?}"),
-    };
-    let mut meta = serde_json::Map::new();
-    meta.insert("interaction_mode".into(), json!("plan"));
-    let ctx = appv3_tools::ToolContext {
-        session_id: None,
-        agent_name: "t".into(),
-        tool_call_id: "c".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(d.path(), None)),
-        workspace: None,
-        output: None,
-        metadata: Arc::new(Mutex::new(meta)),
-        messages: None,
-    };
+    let (hub, ctx) = plan_hub(&m, d.path());
     use appv3_tools::Tool;
     let found = text(hub.run(&ctx, json!({"action": "search", "server": "changelog-tools/github"})).await);
     assert!(found.contains(r#""server":"changelog-tools/github","tool":"where","read_only":true"#), "{found}");

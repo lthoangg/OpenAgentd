@@ -4,12 +4,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ProviderInfo } from '@/api/client'
 import { useProvidersQuery } from '@/queries'
 import { eagerlyWarmProviderModels } from './settings.models/eagerModels'
+import { Search } from 'lucide-react'
 import { SearchBar } from '@/components/ui/search-bar'
-import { Callout } from '@/components/ui/callout'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Skeleton } from '@/components/ui/skeleton'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
+import { TEXT } from '@/components/settings/tokens'
+import { cn } from '@/lib/utils'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
 import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
@@ -45,7 +48,6 @@ export function ModelsSettingsPage() {
   const isPhone = useIsPhone()
 
   const providers = useMemo(() => providersQ.data?.providers ?? [], [providersQ.data?.providers])
-  const connectedCount = providers.filter((p) => providerStatus(p) === 'connected').length
 
   // Eagerly warm every uncached configured provider in parallel. The registry
   // only needs one refresh after every request has settled.
@@ -81,106 +83,81 @@ export function ModelsSettingsPage() {
   return (
     <SettingsPage
       title="Models & keys"
-      description="The default model, the accounts and API keys models come from, and the keys the agent uses for your projects. Keys stay on this computer."
-      actions={
-        providers.length > 0 ? (
-          <span className="text-xs text-(--color-text-muted) tabular-nums">
-            {connectedCount} connected
-          </span>
-        ) : null
-      }
+      description="The default model, the accounts and API keys models come from, and the keys the agent uses for your workspaces. Keys stay on this computer."
     >
-        <div className="space-y-4">
-          <DefaultModelCard />
-          {showFilterBar && (
-            <SearchBar
-              placeholder="Filter…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              count={providers.length}
-            />
-          )}
+      <DefaultModelCard />
 
+      <section aria-labelledby="providers-title" className="space-y-2 md:space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 id="providers-title" className={cn('min-w-0 flex-1 select-none', TEXT.title)}>Providers</h2>
           {/* One filter on every width: All, or what is connected. Hidden ones
               are a link under the list, and a third segment only while chosen. */}
           {showFilterBar && (
-            <div data-provider-filter="" className={isPhone ? 'sticky top-0 z-10 -mx-1 bg-(--bg-page) px-1 py-1' : 'flex'}>
+            <div data-provider-filter="" className={isPhone ? 'sticky top-0 z-10 -mx-1 w-full bg-(--bg-page) px-1 py-1' : 'flex'}>
               <SegmentedControl
                 label="Filter by status"
                 value={statusFilter}
                 onChange={setStatusFilter}
                 fill={isPhone}
                 options={[
-                  { value: 'all' as const, label: 'All' },
-                  { value: 'connected' as const, label: `Connected · ${statusCounts.connected}` },
-                  ...(statusFilter === 'hidden' ? [{ value: 'hidden' as const, label: `Hidden · ${statusCounts.hidden}` }] : []),
+                  { value: 'all' as const, label: `All ${providers.filter((p) => matchesQuery(p, query)).length}` },
+                  { value: 'connected' as const, label: `Connected ${statusCounts.connected}` },
+                  ...(statusFilter === 'hidden' ? [{ value: 'hidden' as const, label: `Hidden ${statusCounts.hidden}` }] : []),
                 ]}
               />
             </div>
           )}
+        </div>
+        {showFilterBar && (
+          <SearchBar placeholder="Filter providers…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        )}
 
-          {/* ── Body ────────────────────────────────────────────────── */}
-          {providersQ.isLoading ? (
-            <div role="status" aria-label="Loading models" className="divide-y divide-(--color-border-subtle) rounded-sm border border-(--color-border-subtle)">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex min-h-14 items-center gap-3 px-4">
-                  <div className="flex-1 space-y-1.5">
-                    <Skeleton className="h-3.5 w-36" />
-                    <Skeleton className="h-3 w-24" />
-                  </div>
-                  <Skeleton className="h-4.5 w-20" />
-                </div>
-              ))}
-            </div>
-          ) : providersQ.error ? (
-            <Callout
-              tone="error"
-              role="alert"
-              title="Couldn't load your models"
-              action={<Button type="button" size="xs" onClick={() => void providersQ.refetch()}>Retry</Button>}
-            >
-              {providersQ.error instanceof Error
-                ? providersQ.error.message
-                : String(providersQ.error)}
-            </Callout>
-          ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <p className="text-xs text-(--color-text-muted)">
-                Nothing matches.
-              </p>
-              {hasFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="rounded-xs text-xs font-medium text-(--color-text) underline-offset-2 hover:underline focus-visible:outline-none"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-sm border border-(--color-border-subtle) bg-(--bg-card)">
+        {providersQ.isLoading ? (
+          <SettingsListSkeleton label="Loading models" rows={4} />
+        ) : providersQ.error ? (
+          <SettingsLoadError
+            message="Couldn't load your models."
+            error={providersQ.error}
+            onRetry={() => void providersQ.refetch()}
+            retrying={providersQ.isFetching}
+          />
+        ) : filtered.length === 0 ? (
+          <SectionCard>
+            <EmptyState
+              fill={false}
+              className="py-6"
+              icon={Search}
+              title="Nothing matches"
+              body={hasFilters ? 'No provider has that name or that state.' : undefined}
+              action={hasFilters ? <Button size="sm" variant="secondary" onClick={clearFilters}>Clear filters</Button> : undefined}
+            />
+          </SectionCard>
+        ) : (
+          <>
+            <SectionCard>
+              <div className="divide-y divide-(--color-border-subtle)">
                 {filtered.map((provider) => (
                   <ProviderCard key={`${provider.id}:${filtered.length === 1}`} provider={provider} defaultExpanded={filtered.length === 1} />
                 ))}
               </div>
-              <p className="text-xs text-(--color-text-subtle)">
-                Open one to manage its keys, hide it from pickers, or choose which models show.
-                {statusCounts.hidden > 0 && statusFilter !== 'hidden' && (
-                  <>
-                    {' '}
-                    <button type="button" onClick={() => setStatusFilter('hidden')} className="font-medium text-(--color-text) underline-offset-2 hover:underline">
-                      {`${statusCounts.hidden} hidden`}
-                    </button>
-                  </>
-                )}
-              </p>
-            </>
-          )}
-        </div>
-        {/* Today's Secrets page, as the last group (Models & keys). */}
-        <SecretsSection />
+            </SectionCard>
+            <p className={TEXT.hint}>
+              Open one to manage its keys, hide it from pickers, or choose which models show.
+              {statusCounts.hidden > 0 && statusFilter !== 'hidden' && (
+                <>
+                  {' '}
+                  <Button variant="link" size="xs" className="h-auto px-0 align-baseline" onClick={() => setStatusFilter('hidden')}>
+                    {`${statusCounts.hidden} hidden`}
+                  </Button>
+                </>
+              )}
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* Today's Secrets page, as the last group (Models & keys). */}
+      <SecretsSection />
     </SettingsPage>
   )
 }

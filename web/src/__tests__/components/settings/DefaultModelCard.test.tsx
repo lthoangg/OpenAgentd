@@ -40,10 +40,12 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('DefaultModelCard', () => {
-  it('says the model did not load and what to do, with the server text behind Details', () => {
+  // It once said to reopen Settings; it offers Retry like every other failed load.
+  it('says the model did not load, with Retry and the server text behind Details', () => {
     loadError = new Error('GET /api/settings/agent failed: 502 {"detail":"upstream"}')
     render(<DefaultModelCard />)
-    expect(screen.getByText("Couldn't load the default model. Check that the server is running, then reopen Settings.")).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't load the default model.")
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     expect(screen.queryByText(/upstream/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the default model' }))
     expect(screen.getByText(/upstream/)).toBeTruthy()

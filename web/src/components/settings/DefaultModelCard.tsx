@@ -16,8 +16,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { useToastStore } from '@/stores/useToastStore'
 import { failureToast } from '@/lib/failure-toast'
 import { isUnconfiguredModel } from '@/lib/model-readiness'
-import { errorMessage } from '@/utils/errors'
-import { ErrorDetails } from '@/components/ui/error-details'
+import { SettingsLoadError } from '@/components/settings/SettingsPage'
 
 /** `high` → `High`. */
 function levelLabel(level: string): string {
@@ -70,15 +69,14 @@ export function DefaultModelCard() {
           <Skeleton className="h-4 w-32" />
         </div>
       ) : settings.isError ? (
-        <PanelRow
-          label="Model"
-          description={(
-            <>
-              <p className="text-(--color-error)">Couldn't load the default model. Check that the server is running, then reopen Settings.</p>
-              <ErrorDetails of="the default model" error={errorMessage(settings.error)} />
-            </>
-          )}
-        />
+        <div className="p-3">
+          <SettingsLoadError
+            message="Couldn't load the default model."
+            error={settings.error}
+            onRetry={() => { void settings.refetch() }}
+            retrying={settings.isFetching}
+          />
+        </div>
       ) : (
         <>
           <PanelRow

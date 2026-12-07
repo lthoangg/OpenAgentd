@@ -82,6 +82,18 @@ function spyFetch(): {
   return { fn, calls }
 }
 
+/**
+ * A fresh auth module installed with the desktop token ``tok-abc``, over a
+ * fetch spy: the setup most interceptor tests share.
+ */
+async function installedWithToken() {
+  window.__OAD_TOKEN__ = "tok-abc"
+  const { calls } = spyFetch()
+  const auth = await freshAuth()
+  auth.installDesktopAuth()
+  return { calls, auth }
+}
+
 // The test setup (``__tests__/setup.ts``) configures happy-dom with
 // ``url: "http://localhost:5173/"`` so ``window.location.origin`` is a
 // real string and same-origin URL parsing works inside the patched
@@ -333,10 +345,7 @@ describe("installDesktopAuth — no token", () => {
 // ════════════════════════════════════════════════════════════════════════════
 describe("installDesktopAuth — fetch with string URL", () => {
   it("attaches Bearer header to relative /api/* paths", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("/api/agent/status")
 
@@ -345,10 +354,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("attaches header to absolute same-origin /api/* URL", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch(`${window.location.origin}/api/agent/status`)
 
@@ -357,10 +363,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("does NOT attach to /static/, /assets/, or other non-/api/ paths", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("/assets/app.js")
     await window.fetch("/favicon.ico")
@@ -372,10 +375,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("does NOT attach to cross-origin URLs (token-leak prevention)", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("https://evil.example.com/api/exfiltrate")
 
@@ -384,10 +384,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("does not overwrite a pre-existing Authorization header on init", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("/api/agent/status", {
       headers: { Authorization: "Bearer custom" },
@@ -398,10 +395,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("merges with caller-supplied non-Authorization headers", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("/api/agent/status", {
       headers: { "X-Trace-Id": "abc123" },
@@ -413,10 +407,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("matches the bare /api path (no trailing slash)", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("/api")
 
@@ -427,10 +418,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   it("treats a path /api-fake as cross-origin-like (NO token)", async () => {
     // ``startsWith('/api/')`` requires the trailing slash — a clever
     // ``/api-fake`` path must not get auth.
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     await window.fetch("/api-fake")
 
@@ -439,10 +427,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
   })
 
   it("accepts URL objects pointing at /api/*", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const url = new URL("/api/agent/status", window.location.origin)
     await window.fetch(url)
@@ -457,10 +442,7 @@ describe("installDesktopAuth — fetch with string URL", () => {
 // ════════════════════════════════════════════════════════════════════════════
 describe("installDesktopAuth — fetch with Request input", () => {
   it("preserves method (POST) when reconstructing the Request", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const req = new Request("/api/foo", { method: "POST", body: "hello" })
     await window.fetch(req)
@@ -471,10 +453,7 @@ describe("installDesktopAuth — fetch with Request input", () => {
   })
 
   it("preserves Authorization on the Request's own headers", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const req = new Request("/api/foo", {
       method: "POST",
@@ -487,10 +466,7 @@ describe("installDesktopAuth — fetch with Request input", () => {
   })
 
   it("injects Authorization when Request has no auth header", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const req = new Request("/api/foo", { method: "GET" })
     await window.fetch(req)
@@ -500,10 +476,7 @@ describe("installDesktopAuth — fetch with Request input", () => {
   })
 
   it("init.headers override wins over Request.headers (Headers merge order)", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const req = new Request("/api/foo", {
       method: "POST",
@@ -518,10 +491,7 @@ describe("installDesktopAuth — fetch with Request input", () => {
   })
 
   it("does not double-set headers (strips init.headers after merging)", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const req = new Request("/api/foo", { method: "GET" })
     await window.fetch(req, { headers: { "X-Test": "1" } })
@@ -532,10 +502,7 @@ describe("installDesktopAuth — fetch with Request input", () => {
   })
 
   it("does NOT inject Bearer for a cross-origin Request", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    const { calls } = spyFetch()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { calls } = await installedWithToken()
 
     const req = new Request("https://evil.example.com/api/exfiltrate", { method: "POST" })
     await window.fetch(req)
@@ -591,14 +558,20 @@ function stubXhrSend(): void {
   XMLHttpRequest.prototype.send = function () {}
 }
 
+/** As ``installedWithToken``, with the XHR header spy in place and ``send`` stubbed. */
+async function installedForXhr() {
+  window.__OAD_TOKEN__ = "tok-abc"
+  spyFetch()
+  const { headers } = preInstallXhrHeaderSpy()
+  stubXhrSend()
+  const auth = await freshAuth()
+  auth.installDesktopAuth()
+  return { headers, auth }
+}
+
 describe("installDesktopAuth — XHR interceptor", () => {
   it("injects Authorization on /api/* XHR requests", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    spyFetch()
-    const { headers } = preInstallXhrHeaderSpy()
-    stubXhrSend()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { headers } = await installedForXhr()
 
     const xhr = new XMLHttpRequest()
     xhr.open("GET", "/api/agent/status")
@@ -610,12 +583,7 @@ describe("installDesktopAuth — XHR interceptor", () => {
   })
 
   it("does NOT inject when caller already set Authorization manually", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    spyFetch()
-    const { headers } = preInstallXhrHeaderSpy()
-    stubXhrSend()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { headers } = await installedForXhr()
 
     const xhr = new XMLHttpRequest()
     xhr.open("GET", "/api/agent/status")
@@ -628,12 +596,7 @@ describe("installDesktopAuth — XHR interceptor", () => {
   })
 
   it("does NOT inject for cross-origin XHR", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    spyFetch()
-    const { headers } = preInstallXhrHeaderSpy()
-    stubXhrSend()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { headers } = await installedForXhr()
 
     const xhr = new XMLHttpRequest()
     xhr.open("GET", "https://evil.example.com/api/exfil")
@@ -644,12 +607,7 @@ describe("installDesktopAuth — XHR interceptor", () => {
   })
 
   it("does NOT inject on non-/api/ XHR paths", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    spyFetch()
-    const { headers } = preInstallXhrHeaderSpy()
-    stubXhrSend()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { headers } = await installedForXhr()
 
     const xhr = new XMLHttpRequest()
     xhr.open("GET", "/assets/app.js")
@@ -660,12 +618,7 @@ describe("installDesktopAuth — XHR interceptor", () => {
   })
 
   it("accepts URL objects passed to open()", async () => {
-    window.__OAD_TOKEN__ = "tok-abc"
-    spyFetch()
-    const { headers } = preInstallXhrHeaderSpy()
-    stubXhrSend()
-    const auth = await freshAuth()
-    auth.installDesktopAuth()
+    const { headers } = await installedForXhr()
 
     const xhr = new XMLHttpRequest()
     xhr.open("GET", new URL("/api/x", window.location.origin))

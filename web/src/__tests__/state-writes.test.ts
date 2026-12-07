@@ -383,6 +383,13 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'release notes': {
+    file: 'components/release-notes-state.ts',
+    // Held by ``useReducer(releaseNotesStep)``.
+    fields: ['releaseNotes'],
+    initial: [],
+    heldIn: { file: 'components/ReleaseNotesDialog.tsx', siblings: { open: 'whether the dialog is up: a toggle' } },
+  },
 }
 
 /**

@@ -4,6 +4,7 @@
  * stopped on. One at a time, in that order. ``id`` changes with each new
  * need, so a "Reply in chat" for one does not hide the next.
  */
+import { useEffect, useState } from 'react'
 import type { ContentBlock } from '@/api/types'
 import { endingProviderError } from '@/components/AgentView/provider-status'
 import { useAgentStore, type AgentStoreState } from '@/stores/useAgentStore'
@@ -55,12 +56,32 @@ function needOf(state: AgentStoreState): ComposerNeed | null {
   return error ? { kind: 'error', ...error } : null
 }
 
+/**
+ * Whether the plan for the plan review ``reviewId`` has loaded, so what shows
+ * it (the composer's card, the canvas's Plan tab) arrives whole instead of
+ * swapping its words and growing a frame later. The review can come before
+ * the cache knows of the plan (it held "no plan" from when the chat opened):
+ * then it fetches the plan once and waits, and shows anyway if there is still
+ * none. ``null`` (no review) is ready.
+ */
+export function usePlanLoadedFor(reviewId: string | null): boolean {
+  const sessionId = useAgentStore((s) => s.sessionId)
+  const query = useSessionPlanQuery(reviewId ? sessionId : null)
+  const hasPlan = Boolean(query.data?.plan)
+  const settled = !query.isPending
+  const [checked, setChecked] = useState<string | null>(null)
+  const { refetch } = query
+  useEffect(() => {
+    if (!reviewId || !settled || hasPlan || checked === reviewId) return
+    let live = true
+    void refetch().finally(() => { if (live) setChecked(reviewId) })
+    return () => { live = false }
+  }, [reviewId, settled, hasPlan, checked, refetch])
+  return reviewId === null || hasPlan || checked === reviewId
+}
+
 export function useComposerNeed(): ComposerNeed | null {
   const need = useAgentStore(useShallow(needOf))
-  const sessionId = useAgentStore((s) => s.sessionId)
-  // A plan waits for the plan itself, so its card arrives whole (name,
-  // answers, the keep-going turn count) and only fades in, rather than
-  // swapping its words and growing a row a frame later.
-  const planPending = useSessionPlanQuery(need?.kind === 'plan' ? sessionId : null).isPending
-  return need?.kind === 'plan' && planPending ? null : need
+  const planLoaded = usePlanLoadedFor(need?.kind === 'plan' ? need.id : null)
+  return need?.kind === 'plan' && !planLoaded ? null : need
 }

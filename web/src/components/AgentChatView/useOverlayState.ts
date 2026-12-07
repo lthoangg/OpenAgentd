@@ -61,6 +61,7 @@
  * the Review panel is open is remembered per window. Splitting the Review panel
  * and opening a terminal reach the dock as keyed requests, like views.
  */
+import { usePlanLoadedFor } from '@/components/composer/useComposerNeed'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -629,13 +630,15 @@ export function useOverlayState({
   }, [closeOtherMobileOverlays, isMobile, workspace])
 
   // A new plan review brings the plan forward on desktop, once per review; on phones the transcript card opens it.
+  // It waits for the plan, so the canvas opens on the Plan tab, never the launcher first.
   const planReviewId = useAgentStore((s) => openPlanReview(s)?.id ?? null)
+  const planLoaded = usePlanLoadedFor(planReviewId)
   const autoOpenedReviewRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!dockViewsEnabled || !planReviewId || autoOpenedReviewRef.current === planReviewId) return
+    if (!dockViewsEnabled || !planReviewId || !planLoaded || autoOpenedReviewRef.current === planReviewId) return
     autoOpenedReviewRef.current = planReviewId
     handleOpenPlan()
-  }, [dockViewsEnabled, handleOpenPlan, planReviewId])
+  }, [dockViewsEnabled, handleOpenPlan, planReviewId, planLoaded])
 
   const handleToggleFilesPanel = handleWorkspaceFiles
 

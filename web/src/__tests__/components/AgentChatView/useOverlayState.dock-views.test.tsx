@@ -12,7 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import type React from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useOverlayState, type UseOverlayStateArgs } from '@/components/AgentChatView/useOverlayState'
+
+// The session plan, as the plan review's auto-open sees it.
+let planQuery: { isPending: boolean; data?: unknown; refetch: () => Promise<unknown> } = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+mock.module('@/queries/useSessionPlanQuery', () => ({ useSessionPlanQuery: () => planQuery }))
+const { useOverlayState } = await import('@/components/AgentChatView/useOverlayState')
+import type { UseOverlayStateArgs } from '@/components/AgentChatView/useOverlayState'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useUIStore } from '@/stores/useUIStore'
@@ -176,6 +181,24 @@ describe('useOverlayState Plan view', () => {
 
     act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-2')) }))
     expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 2 })
+  })
+
+  // Step 6.6 (motion review): the canvas opened on its launcher, then
+  // switched to the Plan tab a frame later, once the plan had loaded.
+  it('waits for the plan before it brings the plan forward', () => {
+    planQuery = { isPending: true, refetch: async () => {} }
+    try {
+      const { result, rerender } = renderOverlay()
+      act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-1')) }))
+      expect(result.current.workspacePanel).toBeNull()
+      expect(result.current.dockViewRequest).toBeNull()
+
+      planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+      rerender()
+      expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 1 })
+    } finally {
+      planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+    }
   })
 
   it('leaves the chat on screen for a plan review on mobile', () => {

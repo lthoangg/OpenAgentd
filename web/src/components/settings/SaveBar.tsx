@@ -2,9 +2,10 @@
  * SaveBar — the one way a Settings form is saved.
  *
  * A sticky bar that appears only while the draft is dirty: "Unsaved changes"
- * (or why Save is blocked), Discard…, and Save. Settings pages get it from
- * `SettingsPage`; the agent, skill, connector and memory editors render it
- * under their form.
+ * (or why Save is blocked), Discard…, and Save. The bar spans the pane; its
+ * words and buttons sit in the page column, so Save lines up with the page's
+ * right edge. Settings pages (Memory included) get it from `SettingsPage`;
+ * the skill and connector editors render it under their form.
  *
  * The rule, one page one model: a page made only of switches and choices
  * applies each change at once and has no bar (General, Desktop, Workspaces,
@@ -20,7 +21,7 @@ import { RotateCcw, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { TEXT } from '@/components/settings/tokens'
+import { PAGE_BODY, PAGE_BODY_WIDE, TEXT } from '@/components/settings/tokens'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { settingsRoot } from '@/components/settings/settings-root'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -39,6 +40,8 @@ export interface SaveBarProps {
   saveLabel?: string
   /** What Discard… goes back to, in its confirmation. */
   discardDescription?: string
+  /** The page's column is the wide one (Memory), so the buttons line up with its right edge. */
+  wide?: boolean
 }
 
 /** Save-bar enter/exit. Module scope so framer sees a stable target
@@ -61,6 +64,7 @@ export function SaveBar({
   saveBlockedReason,
   saveLabel = 'Save',
   discardDescription = 'The edits on this page go back to the last saved values.',
+  wide = false,
 }: SaveBarProps) {
   const prefersReducedMotion = useReducedMotion()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -82,20 +86,17 @@ export function SaveBar({
           animate={slide.animate}
           exit={slide.exit}
           transition={{ duration: prefersReducedMotion ? 0 : DURATIONS_S.fast, ease: EASINGS.out }}
-          className={cn(
-            'sticky bottom-0 z-20 flex shrink-0 items-center gap-3',
-            'border-t border-(--color-border-subtle) bg-(--bg-sidebar) px-4 py-2.5 md:px-8',
-          )}
+          className="sticky bottom-0 z-20 shrink-0 border-t border-(--color-border-subtle) bg-(--bg-sidebar) py-2.5"
           role="region"
           aria-label="Unsaved changes"
         >
+          <div data-save-bar-column="" className={cn(wide ? PAGE_BODY_WIDE : PAGE_BODY, 'flex items-center gap-3')}>
           <span className={cn('flex-1', TEXT.hint, blocked && 'text-(--color-error)')} aria-live="polite">
             {blocked || 'Unsaved changes'}
           </span>
           <Button
             size="sm"
             variant="quiet"
-            className="min-h-9 md:min-h-0"
             onClick={() => setConfirmDiscard(true)}
             disabled={draft.isSaving}
           >
@@ -108,11 +109,11 @@ export function SaveBar({
                 <Button
                   size="sm"
                   variant="primary"
-                  className="min-h-9 md:min-h-0"
                   onClick={onSave}
                   disabled={!draft.canSave}
+                  pending={draft.isSaving}
                 >
-                  <Save size={12} aria-hidden="true" />
+                  {!draft.isSaving && <Save size={12} aria-hidden="true" />}
                   {draft.isSaving ? 'Saving…' : saveLabel}
                 </Button>
               }
@@ -122,11 +123,12 @@ export function SaveBar({
           <ConfirmDialog
             open={confirmDiscard}
             onOpenChange={setConfirmDiscard}
-            title="Discard your changes?"
+            title="Discard changes?"
             description={discardDescription}
             confirmLabel="Discard changes"
             onConfirm={draft.reset}
           />
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

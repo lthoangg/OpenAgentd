@@ -84,7 +84,7 @@ export function SettingsPage({
   const saveBar = draft && (
     <>
       {/* The bar owns ⌘S / Ctrl+S, as on every other settings form. */}
-      <SaveBar draft={draft} onSave={requestSave} saveBlockedReason={saveBlockedReason} />
+      <SaveBar draft={draft} onSave={requestSave} saveBlockedReason={saveBlockedReason} wide={layout === 'fill'} />
       {confirmSave && (
         <ConfirmDialog
           open={confirmingSave}

@@ -8,21 +8,12 @@ import { SaveBar } from '@/components/settings/SaveBar'
 import { contentEquals } from '@/components/settings/frontmatter'
 import { validateSkillDraft } from '@/components/settings/schema'
 import { PanelSection } from '@/components/ui/panel-section'
-import { Button } from '@/components/ui/button'
-import { ErrorDetails } from '@/components/ui/error-details'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { InlineCode } from '@/components/ui/inline-code'
 import { Textarea } from '@/components/ui/textarea'
 import { EDITOR_BODY } from '@/components/settings/tokens'
-import { SettingsSkeleton } from '@/components/settings/SettingsPage'
+import { SettingsLoadError, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import { errorMessage } from '@/utils/errors'
 import { failureToast } from '@/lib/failure-toast'
 
@@ -33,7 +24,7 @@ interface SkillEditorPageProps {
 
 export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
   const push = useToastStore((s) => s.push)
-  const { data, isLoading, isError, error, refetch } = useSkillFileQuery(name)
+  const { data, isLoading, isError, isFetching, error, refetch } = useSkillFileQuery(name)
   const updateMut = useUpdateSkillMutation()
   const deleteMut = useDeleteSkillMutation()
   const [draft, setDraft] = useState<string>(() => data?.content ?? '')
@@ -104,15 +95,7 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
         <div className={EDITOR_BODY}>
           {isLoading && <SettingsSkeleton label="Loading skill" />}
           {isError && (
-            <Callout
-              tone="error"
-              role="alert"
-              title={`Couldn't load ${name}`}
-              action={<Button size="sm" onClick={() => { void refetch() }}>Retry</Button>}
-            >
-              Check that the server is running, then Retry.
-              <ErrorDetails of={name} error={errorMessage(error)} />
-            </Callout>
+            <SettingsLoadError message={`Couldn't load ${name}.`} error={error} retrying={isFetching} onRetry={() => { void refetch() }} />
           )}
           {data && readOnly && (
             <Callout className="mb-4" title={data.built_in ? 'Built-in skills are read-only' : 'This skill is read-only'}>
@@ -127,9 +110,9 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
           {data && (
             <PanelSection title="Skill file" description="SKILL.md, loaded by an agent when a task needs it.">
               <p className="mb-2.5 text-meta leading-relaxed text-(--color-text-muted)">
-                The lines between the <span className="font-mono">---</span> marks at the top need <span className="font-mono">name</span> and{' '}
-                <span className="font-mono">description</span>. Name a sub-skill{' '}
-                <span className="font-mono">parent/sub</span>. The text below is what the agent reads.
+                The lines between the <InlineCode>---</InlineCode> marks at the top need <InlineCode>name</InlineCode> and{' '}
+                <InlineCode>description</InlineCode>. Name a sub-skill{' '}
+                <InlineCode>parent/sub</InlineCode>. The text below is what the agent reads.
               </p>
               <Textarea
                 value={draft}
@@ -173,25 +156,21 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
         discardDescription={`Your edits to ${name} go back to the last saved version.`}
       />
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Delete &ldquo;{name}&rdquo;?</DialogTitle>
-            <DialogDescription>Its folder is removed from your skills folder. This can&apos;t be undone.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button type="button" variant="danger" onClick={handleDelete} disabled={deleteMut.isPending}>Delete skill</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={<>Delete &ldquo;{name}&rdquo;?</>}
+        description="Its folder is removed from your skills folder. This can't be undone."
+        confirmLabel="Delete skill"
+        onConfirm={handleDelete}
+      />
 
       <ConfirmDialog
         open={confirmLeave}
         onOpenChange={setConfirmLeave}
-        title="Leave without saving?"
-        description={`Your edits to ${name} go back to the last saved version.`}
-        confirmLabel="Leave without saving"
+        title="Discard changes?"
+        description={`Your edits to ${name} will be lost.`}
+        confirmLabel="Discard changes"
         onConfirm={onBack}
       />
     </div>

@@ -1,34 +1,40 @@
 /**
- * EditorSubHeader — sticky top bar for the agent / skill editor pane.
+ * EditorSubHeader — the sticky header of the skill and connector editors.
  *
- * Layout (left → right):
+ * It reads as every other Settings page does, in the same page column:
  *
- *   ◀ Back │ <name>                                     [Form/Source]
- *            <path>
+ *   ‹ Skills
+ *   <name>                                             [Form/Source]
+ *   <path>
  *
- * There is no Save here: an editor saves with the same `SaveBar` as every
- * other Settings page, under its form. This header keeps the unsaved-changes
- * guard, the save/validation error, and the Form/Source toggle (optional; the
- * skill editor, which has only a source mode, hides it by passing
- * ``mode={undefined}``).
+ * Back is the pages' own "‹ {parent}" (quiet, small), and the name is the
+ * page's one `h1` at the page-title step. There is no Save here: an editor
+ * saves with the same `SaveBar` as every other Settings page, under its form.
+ * This header keeps the unsaved-changes guard, the save/validation error,
+ * and the Form/Source toggle (optional; the skill editor, which has only a
+ * source mode, hides it by passing ``mode={undefined}``).
  */
-import { ArrowLeft } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-
+import { pageLabel } from '@/components/settings/sections'
+import { ICON_SIZE, PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
+import { cn } from '@/lib/utils'
+
+/** The list each kind of editor goes back to. */
+const LIST = { skill: 'skills', mcp: 'connectors' } as const
 
 interface EditorSubHeaderProps {
-  /** What the user sees: agent / skill / server name, or "New agent". */
+  /** What the user sees: skill or server name, or "New skill". */
   name: string
   /** On-disk path for the source file (shown small under the name). */
   path?: string
-  /** Used for the icon in the title block. */
-  kind: 'agent' | 'skill' | 'mcp'
+  /** Which editor: names the list Back returns to. */
+  kind: keyof typeof LIST
   /** A mark before the name (a connector's logo). */
   leading?: ReactNode
   /** Whether the editor's working copy differs from the persisted one. */
@@ -44,7 +50,7 @@ interface EditorSubHeaderProps {
   /** Form/Raw toggle. Hide by leaving both ``mode`` and ``onModeChange`` unset. */
   mode?: 'form' | 'raw'
   onModeChange?: (next: 'form' | 'raw') => void
-  /** Called when the back arrow is clicked. */
+  /** Called when Back is pressed. */
   onBack?: () => void
 }
 
@@ -64,65 +70,45 @@ export function EditorSubHeader({
 }: EditorSubHeaderProps) {
   useUnsavedSettings(dirty || saving)
   const showToggle = mode != null && onModeChange != null
+  const parent = pageLabel(LIST[kind])
 
   return (
-    <div className="sticky top-0 z-10 shrink-0 border-b border-(--color-border) bg-(--bg-page)" data-editor-kind={kind}>
-    {/* Phones: the switch drops to a second row, so the name and path keep
-        the width instead of a few characters. */}
-    <header className="flex min-h-14 items-center gap-2 px-2 max-sm:flex-wrap max-sm:py-2 sm:h-14 sm:gap-3 sm:px-4 md:px-6">
-      {/* Title block ─────────────────────────────────────────────── */}
+    <div className="sticky top-0 z-10 shrink-0 border-b border-(--color-border-subtle) bg-(--bg-page)" data-editor-kind={kind}>
       {onBack && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                size="icon-sm"
-                variant="quiet"
-                className="md:size-7"
-                onClick={onBack}
-                aria-label="Back to list"
-              >
-                <ArrowLeft size={14} />
-              </Button>
-            }
-          />
-          <TooltipContent>Back</TooltipContent>
-        </Tooltip>
-      )}
-
-      {leading}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold leading-tight text-(--color-text)">{name}</p>
-        {path && (
-          <p className="truncate font-mono text-xs md:text-meta text-(--color-text-muted)">
-            {path}
-          </p>
-        )}
-      </div>
-
-      {/* Form / Raw toggle ──────────────────────────────────────── */}
-      {showToggle && (
-        <div data-editor-mode="" className="max-sm:order-last max-sm:w-full">
-        <Tabs value={mode} onValueChange={(v) => onModeChange(v as 'form' | 'raw')}>
-          <TabsList className="h-7 max-sm:w-full">
-            <TabsTrigger value="form" className="px-2 text-xs max-sm:flex-1">
-              Form
-            </TabsTrigger>
-            <TabsTrigger value="raw" className="px-2 text-xs max-sm:flex-1">
-              Source
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className={cn(PAGE_BODY, 'pt-4')}>
+          <Button type="button" variant="quiet" size="sm" className="-ml-2" aria-label={`Back to ${parent}`} onClick={onBack}>
+            <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
+            {parent}
+          </Button>
         </div>
       )}
-    </header>
-    {(error || (invalid && validationHint)) && (
-      <div className="px-2 pb-2 sm:px-4 md:px-6">
-        <Callout tone="error" role="alert" title={error ? "Couldn't save" : 'Fix this to save'}>
-          {error ?? validationHint}
-        </Callout>
-      </div>
-    )}
+      {/* Phones: the switch drops to a second row, so the name and path keep
+          the width instead of a few characters. */}
+      <header className={cn(PAGE_BODY, 'flex items-center gap-3 pt-2 pb-4 max-sm:flex-wrap', !onBack && 'pt-5 md:pt-8')}>
+        {leading}
+        <div className="min-w-0 flex-1">
+          <h1 className={cn('truncate', TEXT.pageTitle)}>{name}</h1>
+          {path && <p className={cn('truncate font-mono', TEXT.hint)}>{path}</p>}
+        </div>
+
+        {showToggle && (
+          <div data-editor-mode="" className="max-sm:order-last max-sm:w-full">
+            <Tabs value={mode} onValueChange={(v) => onModeChange(v as 'form' | 'raw')}>
+              <TabsList className="h-7 max-sm:w-full">
+                <TabsTrigger value="form" className="px-2 text-xs max-sm:flex-1">Form</TabsTrigger>
+                <TabsTrigger value="raw" className="px-2 text-xs max-sm:flex-1">Source</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+        )}
+      </header>
+      {(error || (invalid && validationHint)) && (
+        <div className={cn(PAGE_BODY, 'pb-3')}>
+          <Callout tone="error" role="alert" title={error ? "Couldn't save" : 'Fix this to save'}>
+            {error ?? validationHint}
+          </Callout>
+        </div>
+      )}
     </div>
   )
 }

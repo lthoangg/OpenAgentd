@@ -30,7 +30,7 @@ describe('Back from a new editor', () => {
     withClient(<NewSkillPage onBack={back('skills')} onCreated={() => {}} />)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '---\nname: mine\ndescription: x\n---\nDo it.' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Skills' }))
 
     expect(useSettingsStore.getState().section).toBe('skills-new')
     expect(useSettingsStore.getState().pendingNavigation).toEqual({ section: 'skills', name: null })
@@ -41,7 +41,7 @@ describe('Back from a new editor', () => {
     withClient(<NewConnectorPage onBack={back('connectors')} onCreated={() => {}} />)
     fireEvent.change(screen.getByRole('textbox', { name: /^Address/ }), { target: { value: 'https://mcp.example.com' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Connectors' }))
 
     expect(useSettingsStore.getState().section).toBe('connectors-new')
     expect(useSettingsStore.getState().pendingNavigation).toEqual({ section: 'connectors', name: null })
@@ -51,7 +51,7 @@ describe('Back from a new editor', () => {
     useSettingsStore.setState({ open: true, section: 'connectors-new' })
     withClient(<NewConnectorPage onBack={back('connectors')} onCreated={() => {}} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Connectors' }))
 
     expect(useSettingsStore.getState().section).toBe('connectors')
     expect(useSettingsStore.getState().pendingNavigation).toBeNull()

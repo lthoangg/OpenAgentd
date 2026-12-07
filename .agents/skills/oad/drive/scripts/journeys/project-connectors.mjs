@@ -83,7 +83,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
     await page.keyboard.press("Escape")
   })
 
-  await step("Settings → Extensions lists it, and its editor says it is from this project", async () => {
+  await step("Settings → Extensions lists it, and its editor says it is from this workspace", async () => {
     // A phone keeps Settings in the Sessions toolbar.
     if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
     await page.getByRole("button", { name: "Settings", exact: true }).click()
@@ -93,7 +93,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
     await entry.scrollIntoViewIfNeeded()
     await expect(entry).toBeVisible({ timeout: 15_000 })
     await entry.click()
-    await expect(dialog.getByText("from this project", { exact: true })).toBeVisible()
+    await expect(dialog.getByText("from this workspace", { exact: true })).toBeVisible()
   })
 
   await step("deleting the file stops it", async () => {

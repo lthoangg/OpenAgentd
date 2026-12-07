@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 
 import { EditorSubHeader } from '@/components/settings/EditorSubHeader'
+import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 
 afterEach(cleanup)
 
@@ -9,8 +10,8 @@ function renderHeader(props: Partial<Parameters<typeof EditorSubHeader>[0]> = {}
   return render(
     <EditorSubHeader
       name="code-reviewer"
-      path="~/.openagentd/agents/code-reviewer.md"
-      kind="agent"
+      path="~/.openagentd/skills/code-reviewer/SKILL.md"
+      kind="skill"
       dirty
       invalid={false}
       saving={false}
@@ -34,11 +35,27 @@ describe('EditorSubHeader — phone layout', () => {
 
 })
 
+describe('EditorSubHeader — a page header like the others', () => {
+  it('names the item in the page title, in the page column', () => {
+    const { container } = renderHeader()
+    const title = screen.getByRole('heading', { level: 1, name: 'code-reviewer' })
+    for (const token of TEXT.pageTitle.split(' ')) expect(title.className).toContain(token)
+    expect((container.querySelector('header') as HTMLElement).className).toContain(PAGE_BODY)
+  })
+
+  it("goes back with the pages' own Back: the parent's name, quiet and small", () => {
+    renderHeader({ kind: 'mcp' })
+    const back = screen.getByRole('button', { name: 'Back to Connectors' })
+    expect(back.textContent).toBe('Connectors')
+    expect(back.getAttribute('data-variant')).toBe('quiet')
+  })
+})
+
 describe('EditorSubHeader — one way to save', () => {
   it('has no Save of its own: the editor saves with the SaveBar under its form', () => {
     renderHeader()
     expect(screen.queryByRole('button', { name: /save|create/i })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Back to list' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back to Skills' })).toBeTruthy()
   })
 
   it('still says why a save failed, or what to fix', () => {

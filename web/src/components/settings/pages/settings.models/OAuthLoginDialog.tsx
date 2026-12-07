@@ -177,7 +177,7 @@ export function OAuthLoginDialog({
                 {isWorking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
               </div>
               <div>
-                <p className="text-sm font-medium text-(--color-text)">{latest ? eventLabel(latest) : 'Starting…'}</p>
+                <p className="text-sm text-(--color-text)">{latest ? eventLabel(latest) : 'Starting…'}</p>
                 <p className="text-xs text-(--color-text-muted)">Keep this window open until it is done.</p>
               </div>
             </div>
@@ -216,7 +216,7 @@ export function OAuthLoginDialog({
               </div>
               {provider.id === 'codex' && authMode !== 'browser' && !isSuccess && (
                 <div className="border-t border-(--color-border-subtle) bg-(--bg-page)/70 p-3 text-left sm:p-4">
-                  <p className="text-xs font-medium text-(--color-text)">Work or school account?</p>
+                  <p className="text-xs text-(--color-text)">Work or school account?</p>
                   <p className="mt-1 text-xs leading-relaxed text-(--color-text-muted)">
                     If the page says your admin must turn this kind of sign-in on, use browser sign-in instead.
                   </p>
@@ -256,7 +256,7 @@ export function OAuthLoginDialog({
                   .finally(() => setSubmittingCode(false))
               }}
             >
-              <label className="block text-xs font-medium text-(--color-text-muted)">
+              <label className="block text-xs text-(--color-text-muted)">
                 Paste the address or code your browser ended on
                 <Input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 min-h-9" autoComplete="off" />
               </label>
@@ -271,7 +271,7 @@ export function OAuthLoginDialog({
           {error && <p className="text-sm text-(--color-error)">{error}</p>}
           {events.length > 0 && (
             <details className="rounded-sm border border-(--color-border) bg-(--bg-page) p-3">
-              <summary className="flex cursor-pointer items-center gap-2 text-xs font-medium text-(--color-text-muted)">
+              <summary className="flex cursor-pointer items-center gap-2 text-xs text-(--color-text-muted)">
                 <TerminalSquare size={13} aria-hidden="true" />
                 Technical details
               </summary>

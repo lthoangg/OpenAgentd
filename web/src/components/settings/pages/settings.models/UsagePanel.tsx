@@ -145,7 +145,7 @@ function UsageRow({
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
-        <span className="truncate font-medium text-(--color-text)">{label}</span>
+        <span className="truncate text-(--color-text)">{label}</span>
         <span className="shrink-0 text-meta text-(--color-text-muted) tabular-nums"><Percent raw={percent} suffix=" used" /></span>
       </div>
       <div className="relative h-1 rounded-full bg-(--bg-key)">
@@ -198,7 +198,7 @@ function SpendRow({
     return (
       <div className="min-w-0 space-y-1 @md:col-span-2">
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <span className="truncate text-xs font-medium text-(--color-text)">{label}</span>
+          <span className="truncate text-xs text-(--color-text)">{label}</span>
           <span className="shrink-0 tabular-nums">
             <span className="text-sm font-semibold text-(--color-text)">{fmt(spend.used)}</span>
             {' '}
@@ -239,7 +239,7 @@ function SpendRow({
   return (
     <div className="min-w-0 space-y-1 @md:col-span-2">
       <div className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
-        <span className="truncate font-medium text-(--color-text)">{label}</span>
+        <span className="truncate text-(--color-text)">{label}</span>
         {/* Unclamped — an overage is the whole point of this row. */}
         <span className="shrink-0 text-meta text-(--color-text-muted) tabular-nums"><Percent raw={rawPercent} suffix=" used" /></span>
       </div>
@@ -281,7 +281,7 @@ function CreditsRow({
   return (
     <div className="min-w-0 space-y-1 @md:col-span-2">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
-        <span className="truncate font-medium text-(--color-text)">{label}</span>
+        <span className="truncate text-(--color-text)">{label}</span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 text-meta text-(--color-text-muted) tabular-nums">
           <span>{text}</span>
           {showBalance && (
@@ -302,7 +302,7 @@ function PeriodRow({ label, periodEndAt, now }: { label: string; periodEndAt?: n
   return (
     <div className="min-w-0 space-y-1 @md:col-span-2">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
-        <span className="truncate font-medium text-(--color-text)">{label}</span>
+        <span className="truncate text-(--color-text)">{label}</span>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 text-meta text-(--color-text-muted) tabular-nums">
           <span>Usage period available</span>
           {periodEnd && (
@@ -437,7 +437,7 @@ export function UsagePanel({
     // A plain section inside the profile, not a card in a card. `@container`:
     // columns follow the panel's own width, not the viewport's.
     <section aria-label={ariaLabel ?? title ?? 'Usage'} className="@container space-y-2.5">
-      {title && <p className="text-xs font-medium leading-none text-(--color-text)">{title}</p>}
+      {title && <p className="text-xs leading-none text-(--color-text)">{title}</p>}
 
       <div data-slot="usage-grid" className="grid grid-cols-1 gap-x-6 gap-y-3 @md:grid-cols-2">
         {limits.map((limit, index) => (
@@ -462,7 +462,7 @@ export function UsagePanel({
           {hasResets && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className="text-meta font-medium text-(--accent-green-text)"
+                className="text-meta text-(--accent-green-text)"
                 title="A reset clears this usage limit right away. Redeem one once you reach the limit."
               >
                 {resetCredits} {resetCredits === 1 ? 'reset' : 'resets'} available

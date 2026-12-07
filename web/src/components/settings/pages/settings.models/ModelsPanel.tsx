@@ -141,7 +141,7 @@ export function ModelsPanel({
         )}
       >
         <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block truncate text-xs font-medium text-(--color-text)">
+          <span className="block truncate text-xs text-(--color-text)">
             Models <span className="font-normal text-(--color-text-muted) tabular-nums">· {indexed.length} available</span>
           </span>
           <span className="block truncate text-xs md:text-meta text-(--color-text-muted) tabular-nums">
@@ -307,7 +307,7 @@ function ModelRow({
                   className={cn(
                     'inline-flex items-center rounded-xs px-1.5 py-0.5 font-mono text-meta tabular-nums select-none',
                     priceBadge.isFree
-                      ? 'bg-(--color-success-subtle) text-(--accent-green-text) font-medium'
+                      ? 'bg-(--color-success-subtle) text-(--accent-green-text)'
                       : 'bg-(--bg-key) text-(--color-text-muted)',
                   )}
                 >
@@ -331,7 +331,7 @@ function ModelRow({
           // 24px, 36px on touch. Borderless: the word (Shown / Hidden) and the fill carry the state.
           className={cn(
             'flex h-6 min-w-16 shrink-0 items-center justify-center gap-1 rounded-xs px-1.5 pointer-coarse:h-9',
-            'text-xs font-medium transition-colors',
+            'text-xs transition-colors',
             selected
               ? 'bg-(--color-success-subtle) text-(--accent-green-text)'
               : 'bg-(--bg-key) text-(--color-text-muted) hover:bg-(--color-fill-key-hover) hover:text-(--color-text)',

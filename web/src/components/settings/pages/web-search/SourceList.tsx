@@ -127,7 +127,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         <RankBadge rank={rank} />
         <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-(--color-text)">{source.label}</span>
+            <span className="text-xs text-(--color-text)">{source.label}</span>
             {source.cooling && on && <Chip tone="warning">{coolingText(source.cooling)}</Chip>}
           </div>
           <p className="mt-0.5 line-clamp-2 text-meta leading-snug text-(--color-text-muted) md:truncate">{describe(source)}</p>
@@ -196,7 +196,7 @@ function RankBadge({ rank }: { rank: number | null }) {
     <span
       aria-hidden
       className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded-full text-meta font-semibold tabular-nums transition-colors',
+        'flex size-5 shrink-0 items-center justify-center rounded-full text-meta tabular-nums transition-colors',
         rank === 1
           ? 'bg-(--color-fill-selected) text-(--color-text)'
           : rank
@@ -269,7 +269,7 @@ export function SourceList({
       </ul>
       {off.length > 0 && (
         <div>
-          <p aria-hidden className="bg-(--bg-key)/40 px-3 py-1.5 text-meta font-medium text-(--color-text-muted) md:px-4">Off · not tried</p>
+          <p aria-hidden className="bg-(--bg-key)/40 px-3 py-1.5 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
           <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
             {off.map((s) => rowFor(s, null, false))}
           </ul>

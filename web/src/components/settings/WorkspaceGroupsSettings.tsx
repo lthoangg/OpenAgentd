@@ -345,7 +345,7 @@ export function WorkspaceGroupsSettings() {
           type="button"
           onClick={startCreating}
           className={cn(
-            'flex h-9 w-full cursor-pointer items-center gap-2 border-t border-(--color-border-subtle) px-4 text-left text-xs font-medium text-(--color-text-muted) md:h-10',
+            'flex h-9 w-full cursor-pointer items-center gap-2 border-t border-(--color-border-subtle) px-4 text-left text-xs text-(--color-text-muted) md:h-10',
             'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
             'focus-visible:outline-none focus-visible:ring-inset',
           )}

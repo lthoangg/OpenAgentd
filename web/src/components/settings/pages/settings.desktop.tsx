@@ -126,10 +126,15 @@ function thisComputer(): string {
   return os === 'macos' ? 'This Mac' : os === 'windows' ? 'This PC' : 'This computer'
 }
 
+/**
+ * The desktop app's own settings on General. The group is named for
+ * assistive tech only: its sections are headings at the page's one level
+ * (h2), and a visible "This Mac" over them would be a second, bigger h2 that
+ * names nothing their own titles do not.
+ */
 export function DesktopSettingsSections() {
   return (
     <section aria-label={thisComputer()} className="space-y-6 md:space-y-8">
-      <h2 className="text-sm font-semibold text-(--color-text)">{thisComputer()}</h2>
       <StartupSection />
       {supportsIsland() && <NotchStatusSection />}
       {supportsPet() && <PetSettingsSection />}

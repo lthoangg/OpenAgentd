@@ -39,7 +39,7 @@ export function SettingsMobileIndex({
   return (
     <nav aria-label="Settings sections" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-(--bg-page)">
       <div className={cn(PAGE_BODY, 'space-y-6 pt-4 pb-12')}>
-        {phone && <h1 className="text-large-title font-bold text-(--color-text)">Settings</h1>}
+        {phone && <h1 className="text-large-title font-semibold text-(--color-text)">Settings</h1>}
         <SettingsSearchField search={search} onOpen={openHit} />
         {search.searching && <SettingsSearchResults search={search} onOpen={openHit} className="pt-0" />}
         {!search.searching && SETTINGS_GROUPS.map((group) => {

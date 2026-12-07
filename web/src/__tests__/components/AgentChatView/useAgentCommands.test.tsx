@@ -292,7 +292,7 @@ describe("useAgentCommands — navigation", () => {
   it("go-telemetry asks for Usage (a canvas tab, or the overlay without a workspace)", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     expect(byId(result.current, "go-telemetry").label).toBe("Open Usage")
-    expect(byId(result.current, "go-telemetry").description).toBe("Spend, turns and traces by project and model")
+    expect(byId(result.current, "go-telemetry").description).toBe("Spend, turns and traces by workspace and model")
     byId(result.current, "go-telemetry").action()
     expect(useUIStore.getState().usageOpenPending).toBe(true)
     useUIStore.getState().takeUsageOpenRequest()

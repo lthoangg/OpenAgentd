@@ -421,6 +421,21 @@ describe('ProviderCard — Save checks the key first', () => {
     expect(mockAdd).not.toHaveBeenCalled()
     await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Connection verified'))
   })
+
+  it('stores a key Test verified without asking again, and asks again once it is edited', async () => {
+    renderCard(openai)
+    type('sk-test-third')
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+    await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Connection verified'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mockAdd).toHaveBeenCalledTimes(1))
+    expect(mockListModels).toHaveBeenCalledTimes(1)
+
+    type('sk-test-fourth')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mockAdd).toHaveBeenCalledTimes(2))
+    expect(mockListModels).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('ProviderCard — several OAuth accounts', () => {

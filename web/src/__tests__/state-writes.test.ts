@@ -462,6 +462,48 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'provider check': {
+    file: 'components/settings/pages/settings.models/provider-check-state.ts',
+    // Held by ``useReducer(providerCheckStep)``.
+    fields: ['providerCheck'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.models/ProviderCard.tsx',
+      siblings: {
+        expanded: 'whether the row is open: a toggle',
+        apiKey: 'the key typed: form input',
+        keyLabel: "the new key's name: form input",
+        baseUrl: "the server's address: form input",
+        cloudValues: 'the cloud credential fields typed: form input',
+        saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
+        oauthTarget: 'the account the sign-in dialog is for, or none: a target',
+        modelsExpanded: 'whether the models list is open: a toggle',
+        modelSearch: 'the models filter: form input',
+        confirmSignOut: 'whether the sign-out question is open: a toggle',
+      },
+    },
+  },
+  'provider save': {
+    file: 'components/settings/pages/settings.models/provider-save-state.ts',
+    // A ref, so a second Save in one frame finds the first running; ``saveView`` mirrors it.
+    fields: ['providerSave.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.models/ProviderCard.tsx',
+      siblings: {
+        expanded: 'whether the row is open: a toggle',
+        apiKey: 'the key typed: form input',
+        keyLabel: "the new key's name: form input",
+        baseUrl: "the server's address: form input",
+        cloudValues: 'the cloud credential fields typed: form input',
+        saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
+        oauthTarget: 'the account the sign-in dialog is for, or none: a target',
+        modelsExpanded: 'whether the models list is open: a toggle',
+        modelSearch: 'the models filter: form input',
+        confirmSignOut: 'whether the sign-out question is open: a toggle',
+      },
+    },
+  },
 }
 
 /**

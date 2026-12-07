@@ -1,5 +1,5 @@
 import { failureToast } from '@/lib/failure-toast'
-import { useMemo, useState } from 'react'
+import { useMemo, useReducer, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, ShieldCheck } from 'lucide-react'
 
@@ -23,6 +23,8 @@ import { ModelsPanel } from './ModelsPanel'
 import { OAuthLoginDialog } from './OAuthLoginDialog'
 import { CredentialList, ProviderSignInRow } from './CredentialList'
 import { plural } from '@/lib/plural'
+import { NOT_CHECKED, providerCheckStep, verifiedCloudOf, verifiedKeyOf } from './provider-check-state'
+import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } from './provider-save-state'
 
 /** Kind as a person reads it in the row's subline. */
 function kindSubline(kind: ProviderInfo['kind']): string {
@@ -33,9 +35,6 @@ function kindSubline(kind: ProviderInfo['kind']): string {
 
 /** What a check of the credentials found; Test and the form's one button both ask for one. */
 type CheckResult = { ok: true; count: number } | { ok: false; title: string; message: string }
-
-/** Where Connect (Save, once something is stored) is: it checks the key first, then stores it. */
-type SaveCheck = { phase: 'idle' | 'checking' | 'verified' } | { phase: 'failed'; message: string }
 
 /** A failed check, inline under the form: why, with Retry and Save anyway. */
 function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message: string; onRetry: () => void; onSaveAnyway: () => void; busy: boolean }) {
@@ -90,10 +89,26 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   const [baseUrl, setBaseUrl] = useState(() => (daemonVar ? provider.saved_credentials?.[daemonVar] : '') ?? '')
 
   const [cloudValues, setCloudValues] = useState<Record<string, string>>({})
-  const [verifiedKey, setVerifiedKey] = useState('')
-  const [verifiedCloudSignature, setVerifiedCloudSignature] = useState('')
-  const [hasReachabilityFailure, setHasReachabilityFailure] = useState(false)
-  const [saveCheck, setSaveCheck] = useState<SaveCheck>({ phase: 'idle' })
+  // What the last check found (provider-check-state).
+  const [providerCheck, sendCheck] = useReducer(providerCheckStep, NOT_CHECKED)
+  const verifiedKey = verifiedKeyOf(providerCheck)
+  const verifiedCloudSignature = verifiedCloudOf(providerCheck)
+  const hasReachabilityFailure = providerCheck.kind === 'unreachable'
+  // Where Connect (Save, once something is stored) is: it checks the key
+  // first, then stores it (provider-save-state). A ref, so a second Save in
+  // the same frame finds the first running; ``saveView`` mirrors it.
+  const providerSave = useRef(SAVE_IDLE)
+  const [saveView, setSaveView] = useState(SAVE_IDLE)
+  const moveSave = (event: ProviderSaveEvent) => {
+    providerSave.current = providerSaveMachine.transition(providerSave.current, event)
+    setSaveView(providerSave.current)
+  }
+  const saveCheck = savePhase(saveView)
+  /** A field of the credentials was edited: a failure and what was verified no longer stand. */
+  const editedCredentials = () => {
+    sendCheck({ type: 'forget' })
+    moveSave({ type: 'edit' })
+  }
   // `null`: closed. `{}`: connect or add an account. `{credentialId}`: reconnect it.
   const [oauthTarget, setOauthTarget] = useState<{ credentialId?: string; label?: string } | null>(null)
   const [modelsExpanded, setModelsExpanded] = useState(false)
@@ -225,10 +240,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         })
       }
       const reachedProvider = listed.source === 'provider' && listed.models.length > 0
-      setHasReachabilityFailure(!reachedProvider)
       if (reachedProvider) {
-        setVerifiedKey(trimmedKey)
-        if (provider.kind === 'cloud_creds') setVerifiedCloudSignature(cloudSignature)
+        sendCheck({ type: 'verified', key: trimmedKey, cloud: provider.kind === 'cloud_creds' ? cloudSignature : '' })
         setModelsExpanded(true)
         if (provider.is_configured) {
           // Only the provider-wide reading: each account's usage is its own row's.
@@ -236,9 +249,10 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         }
         return { ok: true, count: listed.models.length }
       }
+      sendCheck({ type: 'unreachable' })
       return { ok: false, title: 'Unreachable', message: `${provider.label} did not answer. Check the key or the address.` }
     } catch (err) {
-      setHasReachabilityFailure(true)
+      sendCheck({ type: 'unreachable' })
       return { ok: false, title: "Couldn't test", message: err instanceof Error ? err.message : String(err) }
     }
   }
@@ -262,16 +276,21 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   const handleSaveChecked = async (options: { skipCheck?: boolean } = {}) => {
     const alreadyVerified = provider.kind === 'cloud_creds' ? hasVerifiedCloud : hasVerifiedKey
     if (!options.skipCheck && !alreadyVerified) {
-      setSaveCheck({ phase: 'checking' })
+      if (!providerSaveMachine.can(providerSave.current, { type: 'check' })) return
+      moveSave({ type: 'check' })
       const result = await runCheck()
       if (!result.ok) {
-        setSaveCheck({ phase: 'failed', message: result.message })
+        moveSave({ type: 'failed', message: result.message })
         return
       }
+      moveSave({ type: 'passed' })
+    } else {
+      const event: ProviderSaveEvent = { type: 'save', verified: !options.skipCheck }
+      if (!providerSaveMachine.can(providerSave.current, event)) return
+      moveSave(event)
     }
-    setSaveCheck({ phase: options.skipCheck ? 'idle' : 'verified' })
     await handleSave()
-    setSaveCheck({ phase: 'idle' })
+    moveSave({ type: 'saved' })
   }
 
   const handleSave = async () => {
@@ -293,7 +312,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         })
         setApiKey('')
         setKeyLabel('')
-        setVerifiedKey('')
+        sendCheck({ type: 'forget' })
         push({ tone: 'success', title: 'Key added', description: `${provider.label} tries it after your other keys.` })
         return
       }
@@ -302,9 +321,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         body: { api_key: provider.kind === 'cloud_creds' ? '' : trimmedKey, extra: extraForSave },
       })
       setApiKey('')
-      setVerifiedKey('')
       setCloudValues({})
-      setVerifiedCloudSignature('')
+      sendCheck({ type: 'forget' })
       push({ tone: 'success', title: hasSavedCredentials ? 'Saved' : 'Connected', description: provider.label })
     } catch (err) {
       push(failureToast(hasStoredKeys ? "Couldn't add key" : "Couldn't save", err))
@@ -459,8 +477,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                 value={apiKey}
                 onChange={(event) => {
                   setApiKey(event.target.value)
-                  setVerifiedKey('')
-                  setSaveCheck({ phase: 'idle' })
+                  editedCredentials()
                 }}
                 placeholder={
                   hasStoredKeys
@@ -595,7 +612,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
           <BaseUrlField
             id={`${bodyId}-base-url`}
             value={baseUrl}
-            onChange={(next) => { setBaseUrl(next); setSaveCheck({ phase: 'idle' }) }}
+            // The address is not what a check verifies, as the key is: only a failure goes.
+            onChange={(next) => { setBaseUrl(next); moveSave({ type: 'edit' }) }}
             placeholder={daemon.placeholder}
             required
             invalid={saveCheck.phase === 'failed' && !effectiveBaseUrl}
@@ -607,8 +625,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               value={apiKey}
               onChange={(event) => {
                 setApiKey(event.target.value)
-                setVerifiedKey('')
-                setSaveCheck({ phase: 'idle' })
+                editedCredentials()
               }}
               placeholder="Leave blank if the server needs no key"
               autoComplete="off"
@@ -653,8 +670,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                     value={cloudValues[credential.name] ?? provider.saved_credentials[credential.name] ?? ''}
                     onChange={(e) => {
                       setCloudValues((values) => ({ ...values, [credential.name]: e.target.value }))
-                      setVerifiedCloudSignature('')
-                      setSaveCheck({ phase: 'idle' })
+                      editedCredentials()
                     }}
                     placeholder={credential.placeholder}
                     autoComplete="off"

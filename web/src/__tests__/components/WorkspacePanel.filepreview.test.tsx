@@ -49,7 +49,7 @@ mock.module('lucide-react', () => ({
   GitCompare: Icon,
   Loader2: Icon,
   Maximize2: Icon, Columns2: Icon, Rows2: Icon,
-  Minimize2: Icon,
+  Minimize2: Icon, PanelRight: Icon,
   Plus: Icon,
   RefreshCw: Icon,
   RotateCcw: Icon,

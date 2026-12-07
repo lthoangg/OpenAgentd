@@ -129,6 +129,11 @@ drawer and full-screen sheet.
   Covering, the panel stops above the composer (`--composer-h`), so a message
   can be written beside the diff; maximized (`Mod+Shift+D`) it covers both.
   What it covers stays mounted, `inert`. Maximize lasts until toggled or Escape.
+  Covering, the panel covers the chat header as well, so one header row
+  shows: its tab strip takes the header's lead (the traffic lights' room and,
+  with the sidebar hidden, its buttons, folding in as the header's do) and a
+  Hide canvas button in the header toggle's place. Never stack the chat
+  header over the canvas's strip.
 - **Toggles slide, resizes do not.** Showing or hiding the sidebar or the
   canvas slides its width and the stage gap it holds (open at `base` on
   `ease-sheet`, shut at `fast` on `ease-in-out`) with a CSS transition

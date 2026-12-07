@@ -114,6 +114,7 @@ export function ChatHeaderLead({
   onSearch,
   onNewChat,
   needsYouCount = 0,
+  altKey = true,
 }: {
   sidebarShown: boolean
   isMacOverlay: boolean
@@ -122,6 +123,8 @@ export function ChatHeaderLead({
   onSearch?: () => void
   onNewChat?: () => void
   needsYouCount?: number
+  /** Whether its ☰ listens for the Alt tap (AppMenuButton). */
+  altKey?: boolean
 }) {
   // The sidebar's buttons fold in and out of the header as it hides and
   // shows, on its slide's timing, so the title glides with the chat panel
@@ -130,7 +133,7 @@ export function ChatHeaderLead({
   const leadFolding = useToggleTween(sidebarShown, PANEL_SLIDE_MS)
   return (
     <>
-      {sidebarShown && hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} /></div>}
+      {sidebarShown && hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} altKey={altKey} /></div>}
       {/* The fold: its one column slides between 0 and the buttons' width
           (``grid-template-columns``, a small box) and clips the buttons
           rather than squeezing them, quicker as the sidebar hides, as the
@@ -152,7 +155,7 @@ export function ChatHeaderLead({
             // traffic lights keep a native gap from them (they end 74px into the panel).
             className={cn('flex w-max items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
           >
-            {hasAppMenuButton() && <AppMenuButton hidden={false} />}
+            {hasAppMenuButton() && <AppMenuButton hidden={false} altKey={altKey} />}
             <SidebarButtons
               os={os}
               hideLabel="Show sidebar"
@@ -174,7 +177,11 @@ export function ChatHeaderLead({
  * way those platforms open a menu bar. A narrow window uses the phone layout,
  * whose ☰ is the sidebar drawer, so the button hides and Alt still works.
  */
-function AppMenuButton({ hidden }: { hidden: boolean }) {
+function AppMenuButton({ hidden, altKey = true }: {
+  hidden: boolean
+  /** Listen for the bare Alt tap; one copy listens, so the canvas's copy of the lead does not. */
+  altKey?: boolean
+}) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const opening = useRef(false)
   const open = useCallback(() => {
@@ -186,6 +193,7 @@ function AppMenuButton({ hidden }: { hidden: boolean }) {
     })
   }, [])
   useEffect(() => {
+    if (!altKey) return
     const alt = createAltTapDetector(open)
     // Capture: a handler further in that stops the event must not hide the key.
     window.addEventListener('keydown', alt.onKeyDown, true)
@@ -198,7 +206,7 @@ function AppMenuButton({ hidden }: { hidden: boolean }) {
       window.removeEventListener('pointerdown', alt.onPointerDown, true)
       window.removeEventListener('blur', alt.onBlur)
     }
-  }, [open])
+  }, [altKey, open])
   if (hidden) return null
   return (
     <Tooltip>

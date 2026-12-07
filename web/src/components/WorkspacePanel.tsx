@@ -130,6 +130,7 @@ export function WorkspacePanel({
   chatWorkspace = false,
   onRequestClose,
   slideIn = false,
+  coverLead,
 }: {
   workspace: string
   open: boolean
@@ -195,6 +196,11 @@ export function WorkspacePanel({
   chatWorkspace?: boolean
   /** Closes the dock: ⌘W on the empty launcher. */
   onRequestClose?: () => void
+  /**
+   * The chat header's lead: while the canvas covers the chat, its strip is
+   * the one header and carries it, with a Hide canvas button (DockTabBar).
+   */
+  coverLead?: React.ReactNode
 }) {
   const prefersReducedMotion = useReducedMotion()
   const platform = usePlatform()
@@ -568,9 +574,10 @@ export function WorkspacePanel({
               'h-full md:w-auto md:shadow-none',
               overlay
                 ? cn(
-                    // Below the chat panel's header, which keeps the
-                    // window's controls (and the traffic lights' room).
-                    'md:absolute md:top-(--spacing-app-header) md:right-0 md:z-20',
+                    // Over the whole chat panel, header included: the canvas's
+                    // strip takes the header's lead and toggle, so one header row
+                    // shows, not the chat's above the canvas's.
+                    'md:absolute md:top-0 md:right-0 md:z-20',
                     leavesComposer ? 'md:bottom-(--composer-h) md:h-auto' : 'md:bottom-0',
                   )
                 : 'md:relative md:inset-y-auto md:right-auto md:z-auto md:shrink-0',
@@ -587,7 +594,7 @@ export function WorkspacePanel({
         // Lets reading-column tabs (Plan, Side questions) drop their width cap.
         data-dock-maximized={maximizeState === true || undefined}
         inert={parked}
-        className={cn('relative flex h-full min-h-0 w-full flex-col', !mobile && stagePanelClass, !mobile && !overlay && captionInset && '[&_[data-dock-strip]]:pr-34.5')}
+        className={cn('relative flex h-full min-h-0 w-full flex-col', !mobile && stagePanelClass, !mobile && captionInset && '[&_[data-dock-strip]]:pr-34.5')}
         onKeyDown={(event) => {
           // Escape gives the chat back from a maximized panel, unless a shell
           // or a field inside it wants the key.
@@ -634,6 +641,9 @@ export function WorkspacePanel({
               numberKeys={isTauri}
               maximized={maximizeState}
               onToggleMaximized={() => useLayoutStore.getState().toggleDockMaximized()}
+              lead={mobile ? undefined : coverLead}
+              onHideCanvas={mobile ? undefined : onRequestClose}
+              covering={!mobile && overlay}
             />
           )}
           <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">

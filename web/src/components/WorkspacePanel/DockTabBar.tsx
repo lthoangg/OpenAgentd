@@ -10,6 +10,9 @@
  * Views (Git, Plan, Tasks…) come before a hairline and documents after it, as
  * in an editor; the preview tab is set in italics until it is kept.
  * Hiding the canvas lives on the header's toggle (and ⌘D).
+ * While the canvas covers the chat, its strip is the panel's only header: it
+ * takes the chat header's lead (``lead``, the traffic lights' room and the
+ * sidebar's buttons) and its canvas toggle (``onHideCanvas``).
  *
  * Tabs are plain buttons with ``aria-current`` rather than an ARIA
  * ``tablist`` (each has a sibling close button and a context menu, which
@@ -23,7 +26,7 @@
  * free end opens the "+" menu there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Copy, Maximize2, Minimize2, MoreHorizontal, Plus, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { TerminalTabButton } from '../Terminal/TerminalTabButton'
@@ -95,6 +98,15 @@ export interface DockTabBarProps {
   /** ``null`` hides the toggle (mobile, or a forced narrow-window overlay). */
   maximized: boolean | null
   onToggleMaximized: () => void
+  /**
+   * The chat header's lead, folded open while ``covering``: the strip is then
+   * the panel's only header. Kept mounted so it folds in and out.
+   */
+  lead?: ReactNode
+  /** Hides the canvas: the chat header's toggle, at the strip's end while ``covering``. */
+  onHideCanvas?: () => void
+  /** The canvas covers the chat panel (maximized, or a narrow window). */
+  covering?: boolean
 }
 
 function ActionButton({ label, tooltip = label, onClick, children, expanded }: {
@@ -232,6 +244,9 @@ export function DockTabBar({
   numberKeys = false,
   maximized,
   onToggleMaximized,
+  lead,
+  onHideCanvas,
+  covering = false,
 }: DockTabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null)
   const drag = useTabDrag({ enabled: !mobile && onMove !== undefined, onMove: onMove ?? (() => {}) })
@@ -304,6 +319,22 @@ export function DockTabBar({
   const hasMoreMenu = !mobile && onRefresh !== undefined
   return (
     <div ref={stripRef} data-dock-strip="" className={DOCK_TAB_STRIP_CLASS}>
+      {lead && (
+        // The same fold as the chat header's: a column sliding between 0 and
+        // the lead's width, so the tabs glide aside as the canvas covers.
+        <div
+          data-dock-strip-lead=""
+          inert={!covering}
+          className={cn(
+            'grid shrink-0 overflow-clip transition-[grid-template-columns,opacity]',
+            covering
+              ? 'grid-cols-[minmax(0,1fr)] opacity-100 duration-(--motion-base) ease-(--ease-sheet)'
+              : 'grid-cols-[minmax(0,0fr)] opacity-0 duration-(--motion-fast) ease-(--ease-in-out)',
+          )}
+        >
+          <div className="flex min-w-0">{lead}</div>
+        </div>
+      )}
       <div
         ref={scrollerRef}
         data-dock-tab-scroller=""
@@ -459,6 +490,11 @@ export function DockTabBar({
             }}
           >
             <MoreHorizontal size={STRIP_ICON} aria-hidden="true" />
+          </ActionButton>
+        )}
+        {covering && onHideCanvas && (
+          <ActionButton label={`Hide canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`} onClick={onHideCanvas}>
+            <PanelRight size={STRIP_ICON} aria-hidden="true" />
           </ActionButton>
         )}
       </div>

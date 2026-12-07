@@ -26,7 +26,7 @@ mock.module('lucide-react', () => ({
   ChevronsDownUp: Icon, ChevronsUpDown: Icon,
   Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, File: Icon, FileDiff: Icon, FileHeadphone: Icon, FileText: Icon,
   Folder: Icon, FolderOpen: Icon, GitCommitHorizontal: Icon, GitCompare: Icon, Loader2: Icon,
-  Maximize2: Icon, Columns2: Icon, Rows2: Icon, Minimize2: Icon, Plus: Icon,
+  Maximize2: Icon, Columns2: Icon, Rows2: Icon, Minimize2: Icon, PanelRight: Icon, Plus: Icon,
   Pencil: Icon, RefreshCw: Icon, RotateCcw: Icon, Search: Icon, TerminalSquare: Icon, Eraser: Icon, Undo2: Icon, X: Icon,
 }))
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
@@ -67,13 +67,19 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-async function renderPanel({ centerWidth = 1000, mobile = false, git = false } = {}) {
+async function renderPanel({ centerWidth = 1000, mobile = false, git = false, coverLead, onRequestClose }: {
+  centerWidth?: number
+  mobile?: boolean
+  git?: boolean
+  coverLead?: React.ReactNode
+  onRequestClose?: () => void
+} = {}) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open centerWidth={centerWidth} mobile={mobile} viewRequest={git ? { view: 'review', key: 1 } : null} />
+        <WorkspacePanel workspace={WORKSPACE} open centerWidth={centerWidth} mobile={mobile} viewRequest={git ? { view: 'review', key: 1 } : null} coverLead={coverLead} onRequestClose={onRequestClose} />
       </QueryClientProvider>,
     )
   })
@@ -406,6 +412,41 @@ describe('Review dock layout', () => {
     await renderPanel()
 
     expect(screen.queryByRole('button', { name: /^(Hide|Close) Review panel/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Hide canvas/ })).toBeNull()
+  })
+
+  // Covering the chat, the canvas is the panel's one header row: it sits over
+  // the chat header (not under it), and its strip carries the header's lead
+  // and a Hide canvas button in the header toggle's place.
+  it('covers the chat header too, its strip taking the lead and the canvas toggle', async () => {
+    const user = userEvent.setup()
+    const close = mock(() => {})
+    const { dock } = await renderPanel({
+      centerWidth: 1000,
+      coverLead: <button type="button">Show sidebar</button>,
+      onRequestClose: close,
+    })
+    const lead = dock.querySelector<HTMLElement>('[data-dock-strip-lead]')!
+    // Beside the chat, the lead stays folded away and the header keeps the toggle.
+    expect(lead.inert).toBe(true)
+    expect(screen.queryByRole('button', { name: /^Hide canvas/ })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /^Maximize canvas/ }))
+
+    expect(dock.className).toContain('md:top-0')
+    expect(dock.className).not.toContain('md:top-(--spacing-app-header)')
+    expect(lead.inert).toBe(false)
+    expect(lead.className).toContain('grid-cols-[minmax(0,1fr)]')
+    await user.click(screen.getByRole('button', { name: /^Hide canvas/ }))
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('covers the chat header in a narrow window too', async () => {
+    const { dock } = await renderPanel({ centerWidth: 600, coverLead: <span>lead</span>, onRequestClose: () => {} })
+
+    expect(dock.className).toContain('md:top-0')
+    expect(dock.querySelector<HTMLElement>('[data-dock-strip-lead]')!.inert).toBe(false)
+    expect(screen.getByRole('button', { name: /^Hide canvas/ })).toBeTruthy()
   })
 
   it('keeps mobile on the full-screen sheet without desktop window controls', async () => {

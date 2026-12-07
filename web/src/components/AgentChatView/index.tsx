@@ -59,7 +59,7 @@ import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { TranscriptFind } from '@/components/TranscriptFind'
-import { AgentChatHeader } from './AgentChatHeader'
+import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
@@ -108,7 +108,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const openSettings = useSettingsStore((s) => s.openSettings)
   const isMobile = useIsMobile()
   const isPhone = useIsPhone()
-  const { isMacOverlay } = usePlatform()
+  const { isMacOverlay, os } = usePlatform()
   const storeWorkspace = useAgentStore((s) => s._workspace)
   const effectiveWorkspace = workspace || storeWorkspace
   // Chat sessions run on the same screen as project workspaces but the root is
@@ -704,6 +704,23 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onFileSelect={handleFileSelect}
               onAddComment={handleAddFileComment}
               onRequestClose={() => setWorkspacePanel(null)}
+              // Covering the chat, the canvas's strip is the one header: the
+              // chat header's lead (traffic lights' room, sidebar buttons) moves
+              // onto it, and drags the window as the header did.
+              coverLead={stage ? (
+                <div {...dragHandlers} className={cn('flex items-stretch', isMacOverlay && 'select-none')}>
+                  <ChatHeaderLead
+                    sidebarShown={sidebarShown}
+                    isMacOverlay={isMacOverlay}
+                    os={os}
+                    onSidebarToggle={handleSidebarToggle}
+                    onSearch={handleTogglePalette}
+                    onNewChat={handleNewSession}
+                    needsYouCount={needsYouCount}
+                    altKey={false}
+                  />
+                </div>
+              ) : undefined}
             />
           )}
         </AnimatePresence>

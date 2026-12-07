@@ -60,6 +60,7 @@ mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
   AgentChatHeader: ({ agentNames }: { agentNames?: string[] }) => (
     <div data-testid="header-agents">{(agentNames ?? []).join(',')}</div>
   ),
+  ChatHeaderLead: () => null,
 }))
 // The context meter rides in the composer's run deck, on every layout.
 mock.module('@/components/composer/ContextMeter', () => ({

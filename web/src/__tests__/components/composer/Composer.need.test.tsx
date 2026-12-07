@@ -76,4 +76,12 @@ describe('Composer with a need', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
     expect(onReply).toHaveBeenCalledTimes(1)
   })
+
+  it('says the work is kept once, whether or not the message already says it', () => {
+    const { unmount } = render(<ComposerError message="It answered with an error 5 times in a row (HTTP 500). Your messages and the files changed so far are kept." detail={null} onReply={() => {}} />)
+    expect(screen.queryByText('Your work so far is kept')).toBeNull()
+    unmount()
+    render(<ComposerError message="Rate limit reached." detail={null} onReply={() => {}} />)
+    expect(screen.getByText('Your work so far is kept')).toBeTruthy()
+  })
 })

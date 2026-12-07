@@ -73,7 +73,8 @@ export function ComposerError({ message, detail, onRetry, onSwitchModel, onReply
       tone="error"
       caption="The run stopped"
       title={message}
-      hint="Your work so far is kept"
+      // Provider errors already end with "...so far are kept." (streaming.rs KEPT).
+      hint={/\bkept\.?\s*$/.test(message) ? undefined : 'Your work so far is kept'}
       onYes={onRetry}
       actions={(
         <>

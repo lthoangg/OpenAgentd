@@ -6,6 +6,8 @@ import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { Button } from '@/components/ui/button'
 import { Chip, StatusChip } from '@/components/ui/chip'
+import { InlineCode } from '@/components/ui/inline-code'
+import { TEXT } from '@/components/settings/tokens'
 import { STATUS } from '@/lib/status'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -157,7 +159,7 @@ export function ProviderSignInRow({
           <ProfileShell
             identity={
               <>
-                <span className="text-xs font-semibold text-(--color-text)">Provider sign-in</span>
+                <span className={TEXT.label}>Provider sign-in</span>
                 {plan && <Chip>{plan}</Chip>}
                 {accountInUse && <span className="text-meta text-(--color-text-muted)">Account in use</span>}
               </>
@@ -216,8 +218,8 @@ function RenameForm({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
         }}
         className="h-7 max-w-56 text-xs pointer-coarse:h-9"
       />
-      <Button type="submit" size="sm">Save</Button>
       <Button type="button" size="sm" variant="quiet" onClick={() => setRenaming(null)}>Cancel</Button>
+      <Button type="submit" size="sm" variant="primary">Save</Button>
     </form>
   )
 }
@@ -334,7 +336,7 @@ function CredentialRow({
         ) : (
           <>
             <span className="min-w-3 text-meta tabular-nums text-(--color-text-muted)">{index + 1}</span>
-            <span className="text-xs font-semibold text-(--color-text)">{c.label || c.id}</span>
+            <span className={TEXT.label}>{c.label || c.id}</span>
             <Chip>{kindLabel(c)}</Chip>
             {c.hint && <span className="font-mono text-meta text-(--color-text-muted)">{c.hint}</span>}
             {plan && <Chip>{plan}</Chip>}
@@ -506,7 +508,7 @@ export function CredentialList({
     <div className="space-y-2">
       {showOrder && (
         <div>
-          <h4 className="text-xs font-semibold text-(--color-text)">Tried in this order</h4>
+          <h4 className={TEXT.title}>Tried in this order</h4>
           <p className="text-meta leading-relaxed text-(--color-text-muted)">
             When one {noun} hits its limit, the next one is used.
           </p>
@@ -522,8 +524,8 @@ export function CredentialList({
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                       <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-xs font-semibold text-(--color-text)">From environment</span>
-                        {provider.env_var && <span className="font-mono text-meta text-(--color-text-muted)">{provider.env_var}</span>}
+                        <span className={TEXT.label}>From environment</span>
+                        {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
                         {plan && <Chip>{plan}</Chip>}
                         <StatusChip status={STATUS.inUse} />
                         <Chip>Read-only</Chip>
@@ -538,12 +540,12 @@ export function CredentialList({
                 )}
               </UsageScope>
             ) : (
-              <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-2.5">
-                <span className="flex h-6 items-center justify-center rounded-sm bg-(--bg-key) text-meta font-semibold text-(--color-text-muted)">env</span>
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5">
+                <Chip mono className="mt-0.5">env</Chip>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-(--color-text)">From environment</span>
-                    {provider.env_var && <span className="font-mono text-meta text-(--color-text-muted)">{provider.env_var}</span>}
+                    <span className={TEXT.label}>From environment</span>
+                    {provider.env_var && <InlineCode>{provider.env_var}</InlineCode>}
                     <StatusChip status={STATUS.inUse} />
                     <Chip>Read-only</Chip>
                   </div>

@@ -180,6 +180,8 @@ export function TimelineScrubber({ scrollRef, contentRef }: {
       ref={railRef}
       aria-hidden="true"
       data-transcript-scrubber=""
+      // Hidden from assistive tech (prompt navigation covers it); a hover hint says what the marks are.
+      title="Your prompts in this chat · drag to scroll"
       className="oa-fade-in-fast group/scrubber absolute inset-y-0 right-0 z-10 hidden w-3 touch-none select-none md:block"
       onPointerDown={onPointerDown}
       onPointerMove={(event) => scrubTo(event.clientY)}
@@ -206,7 +208,13 @@ export function TimelineScrubber({ scrollRef, contentRef }: {
         <span
           key={mark.key}
           data-scrubber-mark={mark.kind}
-          className={cn('pointer-events-none absolute right-0 rounded-full', MARK_CLASS[mark.kind])}
+          className={cn(
+            'pointer-events-none absolute right-0 rounded-full transition-opacity duration-(--motion-fast)',
+            MARK_CLASS[mark.kind],
+            // Prompt marks come and go with the thumb: unlabelled at rest they
+            // read as debris at the chat's edge. A waiting question stays.
+            mark.kind === 'prompt' && !dragging && 'opacity-0 group-hover/transcript:opacity-100',
+          )}
           style={{ top: `calc(min(${percent(mark.at)}, 100% - 0.25rem))` }}
         />
       ))}

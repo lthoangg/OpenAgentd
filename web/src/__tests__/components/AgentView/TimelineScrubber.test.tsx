@@ -117,6 +117,19 @@ describe('TimelineScrubber', () => {
     ])
   })
 
+  it('keeps prompt marks out of sight until the pointer is over the transcript, as the thumb does', () => {
+    const { container } = render(<Harness question />)
+
+    // Unlabelled at rest they read as debris at the chat's edge; with the
+    // thumb they read as its overview. A waiting question keeps its mark.
+    const prompt = container.querySelector<HTMLElement>('[data-scrubber-mark="prompt"]')!
+    expect(prompt.className.split(' ')).toContain('opacity-0')
+    expect(prompt.className).toContain('group-hover/transcript:opacity-100')
+    const question = container.querySelector<HTMLElement>('[data-scrubber-mark="question"]')!
+    expect(question.className.split(' ')).not.toContain('opacity-0')
+    expect(container.querySelector('[data-transcript-scrubber]')!.getAttribute('title')).toBe('Your prompts in this chat · drag to scroll')
+  })
+
   it('moves the thumb as the transcript scrolls', () => {
     const { container } = render(<Harness />)
 

@@ -397,6 +397,38 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/ConnectionBanner.tsx', siblings: {} },
   },
+  'account flow': {
+    file: 'components/phone/account-flow-state.ts',
+    // A ref, so the account's changes are read against the flow as it is now; ``flow`` mirrors it.
+    fields: ['accountFlow.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/ServersScreen.tsx',
+      siblings: {
+        flow: 'the mirror of accountFlow.current for drawing, set only by move',
+        addComputer: 'the scanned computer Add this computer is open on: a target',
+        addError: 'why a scanned computer was not added: a message',
+        prefill: "a connect link's address and key: form input for the add form",
+        otherWays: 'whether the first screen was set aside for the other ways: a toggle',
+      },
+    },
+  },
+  'first screen': {
+    file: 'components/phone/welcome-state.ts',
+    // Held by ``useReducer(welcomeStep)``, moved in render to follow the screen.
+    fields: ['firstScreen'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/ServersScreen.tsx',
+      siblings: {
+        flow: 'the mirror of accountFlow.current for drawing, set only by move',
+        addComputer: 'the scanned computer Add this computer is open on: a target',
+        addError: 'why a scanned computer was not added: a message',
+        prefill: "a connect link's address and key: form input for the add form",
+        otherWays: 'whether the first screen was set aside for the other ways: a toggle',
+      },
+    },
+  },
 }
 
 /**

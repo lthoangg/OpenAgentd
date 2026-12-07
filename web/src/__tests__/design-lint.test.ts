@@ -428,4 +428,37 @@ describe('design lint', () => {
     const handRolled = chrome.filter((file) => /<button\b/.test(readFileSync(join(SRC, file), 'utf8')))
     expect(handRolled).toEqual([])
   })
+
+  // Text that does a job (labels, hints, keys, errors) is never under 11px,
+  // at any text size: arbitrary sizes in classes, and every size in the CSS.
+  describe('text-floor: no text under 11px', () => {
+    it('finds a 10px label however it is written', () => {
+      expect(subFloorSizes('className="text-[0.625rem] uppercase"')).toEqual(['0.625rem'])
+      expect(subFloorSizes('text-[10px]')).toEqual(['10px'])
+      expect(subFloorSizes('  --oa-phone-meta: 0.625rem;')).toEqual(['0.625rem'])
+      expect(subFloorSizes('.kbd { font-size: 10px; }')).toEqual(['10px'])
+      expect(subFloorSizes('text-meta text-[0.6875rem] text-[0.85em] --oa-phone-meta: 0.6875rem; --text-meta: calc(0.6875rem * var(--oa-text-scale));')).toEqual([])
+    })
+
+    it('the source and the CSS hold the floor', () => {
+      const offenders: Record<string, string[]> = {}
+      const files = [...sourceFiles(SRC), ...['index.css', 'styles/tokens.css'].map((name) => join(SRC, name))]
+      for (const file of files) {
+        const sizes = readFileSync(file, 'utf8').split('\n')
+          .filter((line) => !COMMENT_LINE.test(line.trim()))
+          .flatMap(subFloorSizes)
+        if (sizes.length) offenders[relative(SRC, file)] = sizes
+      }
+      // The connector monogram is a mark drawn in letters (aria-hidden), not text that does a job.
+      expect(offenders).toEqual({ 'components/ConnectorIcon.tsx': ['0.5625rem', '0.625rem'] })
+    })
+  })
 })
+
+/** Sizes under 11px (0.6875rem) written as a text class, a font size or a text-size variable. */
+function subFloorSizes(line: string): string[] {
+  const SIZE = /(?:(?<![\w-])text-\[|font-size:\s*|--(?:text-[\w-]+|oa-phone-(?:meta|subhead|body)):\s*(?:calc\()?)(\d*\.?\d+)(rem|px)/g
+  return [...line.matchAll(SIZE)]
+    .filter(([, value, unit]) => Number(value) * (unit === 'rem' ? 16 : 1) < 11)
+    .map(([, value, unit]) => `${value}${unit}`)
+}

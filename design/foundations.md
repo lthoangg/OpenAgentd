@@ -195,6 +195,12 @@ not a "small" variant. **11px exists only as Compact meta**; content never goes
 below 12px at Default. Never write `text-[Npx]`: the lint (`px-text`) rejects it
 because a pixel size ignores the Text size setting.
 
+**The floor is 11px.** Text that does a job (labels, hints, keys, errors) is
+never smaller, at any text size or screen width, the phone's narrow Compact
+step included. `design-lint` (`text-floor`) fails on a smaller size written
+as a class, a font size or a text-size variable; only the connector monogram,
+a mark drawn in letters, sits under it.
+
 `label-caps` (11px, 600, +0.05em, uppercase) marks dense section-card headers
 and group labels. Panel section titles are not caps: they use `text-xs` semibold (13px) in
 sentence case (`TEXT.title` in `ui/panel-tokens.ts`). It is the only uppercase style in the system, and ships as the

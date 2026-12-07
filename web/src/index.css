@@ -233,7 +233,8 @@
   :root[data-text-size="compact"] {
     --oa-phone-body: 0.8125rem;
     --oa-phone-subhead: 0.6875rem;
-    --oa-phone-meta: 0.625rem;
+    /* The floor: text that does a job is never under 11px (design-lint). */
+    --oa-phone-meta: 0.6875rem;
     --oa-phone-title: 1.5rem;
     --oa-phone-row: 2.125rem;
     --oa-phone-control: 34px;

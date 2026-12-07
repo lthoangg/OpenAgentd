@@ -109,7 +109,7 @@ impl Harness {
         self.settle().await;
     }
 
-    /// Approve with "Keep going until done" the way the answer route does:
+    /// Approve with "Approve and keep going" the way the answer route does:
     /// close the review, start the goal from the plan's Done when, resume.
     async fn approve_and_keep_going(&self, max_turns: i64) {
         let row = appv3_db::get_pending_question(&self.pool, &self.sid).await.unwrap().expect("an open review");
@@ -334,7 +334,7 @@ async fn different_work_after_approval_starts_a_new_plan() {
     assert_eq!(std::fs::read_to_string(h.ws.join(&a)).unwrap(), "# Feature A\n1. a\n", "the approved plan is kept");
 }
 
-/// "Keep going until done": the approval seeds the board from the plan's
+/// "Approve and keep going": the approval seeds the board from the plan's
 /// steps and starts a goal from its Done when, the resumed turn is its
 /// first, and the next turn is pointed at the plan and the next unfinished task.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

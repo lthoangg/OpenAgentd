@@ -1,5 +1,5 @@
-//! Session goals: once the user approves a plan with "Keep going until
-//! done", the lead keeps taking turns toward the plan's Done when until the
+//! Session goals: once the user approves a plan with "Approve and
+//! keep going", the lead keeps taking turns toward the plan's Done when until the
 //! completion check confirms it, a limit pauses it, or the user stops it.
 
 use appv3_agent::goal;

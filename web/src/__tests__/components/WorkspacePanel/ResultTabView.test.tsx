@@ -232,7 +232,7 @@ describe('ResultTabView', () => {
   it('says how a result comes when there is no goal', () => {
     renderTab(makeGoal({ status: 'cleared' }))
     expect(screen.getByRole('heading', { name: 'No result yet' })).toBeTruthy()
-    expect(screen.getByText(/Approve a plan with Keep going until done/)).toBeTruthy()
+    expect(screen.getByText(/Choose Approve and keep going on a plan/)).toBeTruthy()
     cleanup()
 
     renderTab(null, null)

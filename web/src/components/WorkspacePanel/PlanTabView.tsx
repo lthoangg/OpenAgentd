@@ -13,7 +13,7 @@
  * The user can also edit the plan here (or in any editor): the server notices
  * the change by content and tells the agent once.
  *
- * Beside Approve, "Keep going until done" also starts a goal that runs the
+ * Beside Approve, "Approve and keep going" also starts a goal that runs the
  * plan turn after turn until a check confirms its Done when. Settings → Chats
  * decides whether it starts ticked and the turn count it starts with; the
  * turns can be changed here for this plan. While it is on, Approve reads

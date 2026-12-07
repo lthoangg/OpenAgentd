@@ -2,7 +2,7 @@
 //! turns, until a completion check confirms the plan's **Done when**, the
 //! agent reports a blocker, or a limit pauses it.
 //!
-//! - **Start:** the user approves a plan with "Keep going until done". The
+//! - **Start:** the user approves a plan with "Approve and keep going". The
 //!   review route stores the goal with the plan's Done when as its objective
 //!   ([`AgentSession::start_goal_from_plan`]) and saves the rules in a pinned
 //!   note kept out of compaction ([`note_text`]); the goal's work is what
@@ -535,7 +535,7 @@ impl AgentSession {
         Ok(goal)
     }
 
-    /// The user approved a plan with "Keep going until done": start a goal
+    /// The user approved a plan with "Approve and keep going": start a goal
     /// whose objective is the plan's Done when, and save its pinned rules
     /// note. Call between turns or while the turn waits on the review, before
     /// it resumes, so the resumed turn is the goal's first. A goal this one

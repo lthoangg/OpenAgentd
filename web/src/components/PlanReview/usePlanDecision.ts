@@ -3,7 +3,7 @@
  * Changes are not an answer here: the tab's Reply in chat moves the comments
  * to the chat composer, and the message the user sends closes the review.
  *
- * "Keep going until done" starts a goal that runs the plan turn after turn.
+ * "Approve and keep going" starts a goal that runs the plan turn after turn.
  * Whenever it is on, the approve label says so and how many turns
  * (``Approve and keep going (10 turns)``): a multi-turn run is never behind
  * a bare "Approve". The tick and the turns last for the review's lifetime

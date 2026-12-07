@@ -110,7 +110,7 @@ export type GoalSettings = {
   default_max_turns: number
   /** Goal turns may ask the user questions; off runs them unattended. */
   allow_questions: boolean
-  /** The plan review starts with "Keep going until done" ticked. */
+  /** "Approve and keep going" is the main button on a plan review. */
   keep_going_default: boolean
 }
 

@@ -61,7 +61,7 @@ const NOW_CLASS: Record<GoalTone, string> = {
   blocked: 'border-(--color-error)/30 bg-(--color-error-subtle) text-(--color-error)',
 }
 
-const NO_GOAL_BODY = 'Approve a plan with Keep going until done and the agent works through it turn after turn until a check confirms its Done when. The result shows here.'
+const NO_GOAL_BODY = 'Choose Approve and keep going on a plan and the agent works through it turn after turn until a check confirms its Done when. The result shows here.'
 /** Files named in What changed before the rest fold into "+N more". */
 const SHOWN_FILES = 3
 

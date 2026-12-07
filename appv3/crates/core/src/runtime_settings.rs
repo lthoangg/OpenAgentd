@@ -64,9 +64,9 @@ impl SummarizationSettings {
     }
 }
 
-/// `goals` — limits of the goal an approved plan runs ("Keep going until
-/// done"), whether goal turns may ask questions, and whether the review
-/// starts with Keep going ticked (v3 only). Written only when it differs
+/// `goals` — limits of the goal an approved plan runs ("Approve and
+/// keep going"), whether goal turns may ask questions, and whether that
+/// is the main button on a plan review (v3 only). Written only when it differs
 /// from the default, so files stay unchanged. The completion check always
 /// runs on the session's own model, so it reuses the turn's prompt cache.
 /// A goal has no token budget; a `token_budget` left in an older file is
@@ -81,7 +81,7 @@ pub struct GoalSettings {
     /// run unattended: `ask_user` refuses, and `plan` saves without a review.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_questions: bool,
-    /// The plan review starts with "Keep going until done" ticked.
+    /// "Approve and keep going" is the main button on a plan review.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub keep_going_default: bool,
 }

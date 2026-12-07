@@ -622,7 +622,7 @@ impl AgentSession {
     }
 }
 
-const NO_GOAL: &str = "There is no goal. update_goal only works while a goal runs a plan the user approved with \"Keep going until done\".";
+const NO_GOAL: &str = "There is no goal. update_goal only works while a goal runs a plan the user approved with \"Approve and keep going\".";
 const PAUSED_GOAL: &str = "The goal is paused, so no completion check runs until the user resumes it. Stop goal work and summarize what is done and what remains.";
 const PAUSED_DURING_CHECK: &str = "The user paused the goal while the check ran, so it stays paused. Stop goal work and summarize what is done and what remains.";
 const CHECK_RUNNING: &str = "A completion check is already running for this goal. Wait for its verdict instead of claiming again.";

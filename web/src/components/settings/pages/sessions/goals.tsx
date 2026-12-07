@@ -1,6 +1,6 @@
 /**
- * Settings → Chats → Goals: defaults for the goal an approved plan runs ("Keep going
- * until done"): whether the plan review starts with Keep going ticked, how
+ * Settings → Chats → Goals: defaults for the goal an approved plan runs ("Approve and
+ * keep going"): whether that is the main button on a plan review, how
  * many turns a goal may take (the review can change them for one plan), and
  * whether goal turns may ask the user questions. A goal has no token budget. The
  * completion check always runs on the session's own model, so it keeps the
@@ -65,7 +65,7 @@ export function useGoalsPart(): SettingsPart {
     error: goalsQ.error,
     body: (
       <PanelSection key="goals" title="Goals" flush>
-        <PanelRow label="Keep going after approval" htmlFor="goals-keep-going-default" description="Starts each plan review with it ticked.">
+        <PanelRow label="Keep going after approval" htmlFor="goals-keep-going-default" description="Makes Approve and keep going the main button on each plan.">
           <Switch
             id="goals-keep-going-default"
             checked={draft.value.keep_going_default}

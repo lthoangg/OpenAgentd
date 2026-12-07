@@ -199,10 +199,10 @@ describe('AppBackendDialog', () => {
     expect(screen.getByText('http://127.0.0.1:4999')).toBeTruthy()
 
     const rowOf = (text: string) => screen.getByText(text).closest('[data-server-row]') as HTMLElement
-    await waitFor(() => expect(within(rowOf('Local CLI')).getByLabelText('Online')).toBeTruthy())
+    await waitFor(() => expect(within(rowOf('Local CLI')).getByText('Connected')).toBeTruthy())
     // The line also says where the row comes from.
-    expect(within(rowOf('Local CLI')).getByText('Online · added by address')).toBeTruthy()
-    await waitFor(() => expect(within(rowOf('http://127.0.0.1:4999')).getByLabelText("Can't reach")).toBeTruthy())
+    expect(within(rowOf('Local CLI')).getByText('Connected · added by address')).toBeTruthy()
+    await waitFor(() => expect(within(rowOf('http://127.0.0.1:4999')).getByText("Can't reach", { selector: '[data-status-dot] span' })).toBeTruthy())
     expect(within(rowOf('http://127.0.0.1:4999')).getByText("Can't reach · added by address")).toBeTruthy()
   })
 
@@ -767,7 +767,7 @@ describe('the list of computers: use, in use, one close', () => {
     expect(within(row).getByText('Not saved in this list')).toBeTruthy()
     expect(within(row).queryByRole('button', { name: /^Use / })).toBeNull()
     // Its health is checked like any other row's (the test server answers only on 4082).
-    await waitFor(() => expect(within(row).getByLabelText("Can't reach")).toBeTruthy())
+    await waitFor(() => expect(within(row).getByText("Can't reach", { selector: '[data-status-dot] span' })).toBeTruthy())
     expect(screen.queryByText(/^Current:/)).toBeNull()
     expect(screen.getAllByText('In use')).toHaveLength(1)
   })

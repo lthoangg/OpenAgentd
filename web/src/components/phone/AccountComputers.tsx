@@ -76,12 +76,12 @@ export {
 
 /**
  * The row's line in the one list of computers: what the account knows
- * (online, can't reach), and that the row is from the account. The route of
+ * (connected, can't reach), and that the row is from the account. The route of
  * the computer in use ("On your network", "Through your account") stands alone.
  */
 function fromAccount(line: string): string {
   if (line === 'Your account') return 'From your account'
-  if (line === 'Online' || line === "Can't reach") return `${line} \u00b7 from your account`
+  if (line === 'Connected' || line === "Can't reach") return `${line} \u00b7 from your account`
   return line
 }
 

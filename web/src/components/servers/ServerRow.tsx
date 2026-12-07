@@ -1,8 +1,8 @@
 import { MoreHorizontal } from 'lucide-react'
 import { useRef } from 'react'
-import { Button } from '@/components/ui/button'
 import { StatusChip } from '@/components/ui/chip'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
+import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui/status-dot'
 import { ROW_PAD, TEXT } from '@/components/settings/tokens'
 import { useLongPress } from '@/hooks/use-long-press'
 import { mediumHapticFeedback } from '@/lib/haptics'
@@ -11,11 +11,16 @@ import { cn } from '@/lib/utils'
 
 export type Health = 'checking' | 'online' | 'offline'
 
-/** A saved server's one status line: what its dot says. */
+/** A server's health in the app's one status vocabulary (lib/status). */
+export function healthReachability(health: Health | undefined): Reachability {
+  if (health === 'online') return 'connected'
+  if (health === 'offline') return 'unreachable'
+  return 'connecting'
+}
+
+/** A saved server's one status line: what its dot says (Connected, Connecting…, Can't reach). */
 export function healthWord(health: Health | undefined): string {
-  if (health === 'online') return 'Online'
-  if (health === 'offline') return "Can't reach"
-  return 'Checking…'
+  return reachabilityLabel(healthReachability(health))
 }
 
 export function ServerRow({
@@ -87,7 +92,7 @@ export function ServerRow({
           },
         } : {})}
       >
-        {health === null ? null : <ServerStatusDot status={health} />}
+        {health === null ? null : <StatusDot state={healthReachability(health)} className="shrink-0" />}
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className={cn('truncate', TEXT.label, mono && 'font-mono')}>{title}</span>
@@ -117,26 +122,11 @@ export function ServerRow({
       <div className={cn('flex shrink-0 flex-wrap items-center gap-1.5', onMore ? 'pl-0' : 'pl-5 sm:pl-0')}>
         {children}
         {onMore ? (
-          <Button type="button" variant="quiet" size="icon-sm" aria-label={`More actions for ${title}`} onClick={onMore} className="text-(--color-text-muted)">
-            <MoreHorizontal size={16} aria-hidden="true" />
-          </Button>
+          <IconButton label={`More actions for ${title}`} size="md" tip="none" onClick={onMore} className="text-(--color-text-muted)">
+            <MoreHorizontal aria-hidden="true" />
+          </IconButton>
         ) : null}
       </div>
     </div>
-  )
-}
-
-function ServerStatusDot({ status }: { status: Health | undefined }) {
-  const className = status === 'online'
-    ? 'bg-(--accent-green-text)'
-    : status === 'offline'
-      ? 'bg-(--color-error)'
-      : 'oa-breathe bg-(--color-text-muted)'
-  const label = status === 'online' ? 'Online' : status === 'offline' ? "Can't reach" : 'Checking'
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className={`size-2 shrink-0 rounded-full ${className}`} aria-label={label} />} />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   )
 }

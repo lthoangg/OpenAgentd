@@ -194,11 +194,11 @@ describe('the account’s computers on the desktop', () => {
     expect(fetched.some((url) => url.includes('/api/cloud/'))).toBe(false)
   })
 
-  it('says Online, and that it is from the account, for a computer not in use', async () => {
+  it('says Connected, and that it is from the account, for a computer not in use', async () => {
     shell()
     page()
     const linux = await screen.findByText('Linux · 9C02 E1B7')
-    expect(within(linux.closest('[data-server-row]') as HTMLElement).getByText('Online · from your account')).toBeTruthy()
+    expect(within(linux.closest('[data-server-row]') as HTMLElement).getByText('Connected · from your account')).toBeTruthy()
   })
 
   it('says On your network while the link to the computer in use is direct', async () => {

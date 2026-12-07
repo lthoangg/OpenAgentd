@@ -53,7 +53,7 @@ describe('Switch Computer…', () => {
     expect(rows[0].description?.startsWith('Current')).toBe(true)
     expect(rows[1].label).toBe('Work laptop')
     // A name and one status line; the address still finds the row when typed.
-    expect(rows[1].description).toBe('Online')
+    expect(rows[1].description).toBe('Connected')
     expect(rows[1].keywords).toContain(REMOTE)
     expect(rows[2].label).toBe(LAB)
     expect(rows[2].description).toBe("Can't reach")
@@ -66,7 +66,7 @@ describe('Switch Computer…', () => {
   it('names an unnamed saved server by its computer', () => {
     const { rows } = build({ status: status({ computer_names: { [LAB]: 'lab-mini' } }), health: { [LAB]: 'online' } })
     expect(rows[2].label).toBe('lab-mini')
-    expect(rows[2].description).toBe('Online')
+    expect(rows[2].description).toBe('Connected')
   })
 
   it('marks the connected remote server as current and offers the builtin', () => {
@@ -100,7 +100,7 @@ describe('Switch Computer…', () => {
 describe('Switch Computer…: the account’s computers', () => {
   const computers = [
     { device_id: 'dev-mac', label: 'macOS · 3F9A 21C4', line: 'Current · through your account', current: true },
-    { device_id: 'dev-linux', label: 'Linux · 9C02 E1B7', line: 'Online · through your account', current: false },
+    { device_id: 'dev-linux', label: 'Linux · 9C02 E1B7', line: 'Connected · through your account', current: false },
     { device_id: 'dev-win', label: 'Windows · 1111 2222', line: "Can't reach", current: false },
   ]
 
@@ -117,7 +117,7 @@ describe('Switch Computer…: the account’s computers', () => {
     ])
     expect(rows.slice(1, 4).map((r) => [r.label, r.description])).toEqual([
       ['macOS · 3F9A 21C4', 'Current · through your account'],
-      ['Linux · 9C02 E1B7', 'Online · through your account'],
+      ['Linux · 9C02 E1B7', 'Connected · through your account'],
       ['Windows · 1111 2222', "Can't reach"],
     ])
   })

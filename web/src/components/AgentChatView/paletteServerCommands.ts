@@ -9,6 +9,7 @@
  */
 import { savedServerTitle, type AppBackendStatus, type SavedAppServer } from '@/lib/app-backend'
 import { normalizeServerBaseUrl } from '@/lib/backend-switch'
+import { STATUS } from '@/lib/status'
 import type { Command } from '../CommandPalette'
 
 export const SERVER_COMMAND_ID = 'switch-server'
@@ -19,7 +20,7 @@ export type ServerHealth = 'checking' | 'online' | 'offline'
 export interface PaletteComputer {
   device_id: string
   label: string
-  /** Its row's line: "Online", "Offline", "Current · on your network", … */
+  /** Its row's line: "Connected", "Can't reach", "Current · on your network", … */
   line: string
   /** The window is on it now. */
   current: boolean
@@ -46,9 +47,9 @@ export interface ServerCommandHandlers {
 }
 
 const HEALTH_LABEL: Record<ServerHealth, string> = {
-  checking: 'Checking…',
-  online: 'Online',
-  offline: "Can't reach",
+  checking: STATUS.connecting.label,
+  online: STATUS.connected.label,
+  offline: STATUS.unreachable.label,
 }
 
 export function buildServerCommands(input: ServerCommandsInput, handlers: ServerCommandHandlers): Command[] {

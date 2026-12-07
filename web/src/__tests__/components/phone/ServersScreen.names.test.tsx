@@ -114,10 +114,10 @@ describe('names on the Computers screen', () => {
     await screen.findByText('Work')
     await screen.findByText('Office NAS')
     expect(within(rowOf('Work')).getByText('In use')).toBeTruthy()
-    expect(within(rowOf('Personal')).getByText('Online · from your account')).toBeTruthy()
+    expect(within(rowOf('Personal')).getByText('Connected · from your account')).toBeTruthy()
     expect(within(rowOf('build-box')).getByText("Can't reach · from your account")).toBeTruthy()
     // The one added by address: its name and one status line, not its address.
-    await waitFor(() => expect(within(rowOf('Office NAS')).getByText('Online · added by address')).toBeTruthy())
+    await waitFor(() => expect(within(rowOf('Office NAS')).getByText('Connected · added by address')).toBeTruthy())
     for (const row of rows()) {
       expect(row.textContent).not.toMatch(/3F9A|81BC|C2D0/)
       expect(row.textContent).not.toContain('://')
@@ -168,7 +168,7 @@ describe('names on the Computers screen', () => {
     await waitFor(() => expect(remembered).toEqual([{ key: 'dev-mini', name: 'Home' }]))
     // Nothing went over the connection to the computer in use.
     expect(requests.some((request) => request.method === 'PUT')).toBe(false)
-    await waitFor(() => expect(within(rowOf('Home')).getByText('Online · from your account')).toBeTruthy())
+    await waitFor(() => expect(within(rowOf('Home')).getByText('Connected · from your account')).toBeTruthy())
     expect(within(rowOf('Work')).getByText('In use')).toBeTruthy()
   })
 

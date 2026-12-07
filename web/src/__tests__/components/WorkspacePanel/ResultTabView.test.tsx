@@ -335,7 +335,7 @@ describe('ResultTabView once the check is done', () => {
 
   it('crossfades its content in at fast', () => {
     renderTab(makeGoal())
-    expect(document.querySelector('[data-result-body]')?.classList.contains('oa-fade-in-fast')).toBe(true)
+    expect(document.querySelector('[data-result-body]')?.classList.contains('oa-stage-fade')).toBe(true)
   })
 })
 

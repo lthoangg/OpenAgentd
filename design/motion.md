@@ -147,6 +147,8 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   problem is fixed (`Collapsible` with `stage`). "esc again to stop" and the
   thread's "Tasks N of M" fade in at `fast` (`.oa-stage-fade`, a new element
   per count). The Build/Plan chip's amber is a colour change at `instant`.
+  A page that replaces the one in the Browser tab crossfades in, and the
+  Result tab's content fades in as the tab arrives, both at `fast`.
 - **Reduced motion snaps.** Every animation drops to ~0ms and transitions are
   off (`0s`, not a tiny duration: an element that declares no transition has
   `transition-property: all`, so any duration turned every change, inherited

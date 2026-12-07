@@ -123,8 +123,8 @@ describe('Review dock preview tabs', () => {
     expect(browserTabs()).toHaveLength(1)
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/a.html`))
     expect(document.querySelectorAll('iframe')).toHaveLength(1)
-    // The new page crossfades in at `fast` (DESIGN.md → Motion).
-    expect(document.querySelector('iframe')?.closest('[data-browser-page]')?.classList.contains('oa-fade-in-fast')).toBe(true)
+    // The new page crossfades in at `fast`, kept under reduced motion (DESIGN.md → Motion).
+    expect(document.querySelector('iframe')?.closest('[data-browser-page]')?.classList.contains('oa-stage-fade')).toBe(true)
     // The page it replaced no longer needs its listener.
     await waitFor(() => expect(requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/api/preview/dev?keep_agent_page=1'))).toBe(true))
   })

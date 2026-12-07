@@ -84,8 +84,8 @@ export function DockPreviewPages({
             data-dock-preview={tab.id}
             className={cn('absolute inset-x-0 top-(--spacing-tab-bar) bottom-0', !showing && 'hidden')}
           >
-            {/* Another page is a new view (its own listener and comments), crossfading in (DESIGN.md → Motion). */}
-            <div key={previewTargetKey(tab.target)} data-browser-page="" className="oa-fade-in-fast h-full">
+            {/* Another page is a new view (its own listener and comments), crossfading in at fast, kept under reduced motion (DESIGN.md → Motion). */}
+            <div key={previewTargetKey(tab.target)} data-browser-page="" className="oa-stage-fade h-full">
               <PreviewTabView
                 workspace={workspace}
                 tabId={tab.id}

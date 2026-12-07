@@ -339,7 +339,7 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
         <DockLinesSkeleton label="Loading the goal" className="px-4 py-4" />
       ) : (
         // The body replaces the loading lines in place: a crossfade at `fast` (DESIGN.md → Motion).
-        <div ref={scrollRef} data-result-body="" className="oa-fade-in-fast min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+        <div ref={scrollRef} data-result-body="" className="oa-stage-fade min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           <div className="mx-auto max-w-xl px-4 py-4 pb-safe">
             <GoalStatusPanel
               goal={goal}

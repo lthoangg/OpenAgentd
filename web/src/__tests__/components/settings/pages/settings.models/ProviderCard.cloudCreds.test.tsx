@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ProviderInfo } from '@/api/client'
-import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
+import { providerInfo, renderCard as renderProviderCard } from '@/__tests__/helpers/settings/provider-card'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 const opened: string[] = []
@@ -25,7 +24,7 @@ mock.module('@/api/client', () => ({
 }))
 
 const dash = 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai'
-const cloudflare: ProviderInfo = {
+const cloudflare: ProviderInfo = providerInfo({
   id: 'cf',
   label: 'Cloudflare',
   description: 'Workers AI models.',
@@ -34,29 +33,13 @@ const cloudflare: ProviderInfo = {
     { name: 'CLOUDFLARE_ACCOUNT_ID', label: 'Account ID', secret: false, required: true, placeholder: '32-character account ID', help: 'Copy Account ID.', help_url: dash },
     { name: 'CLOUDFLARE_API_TOKEN', label: 'API token', secret: true, required: true, placeholder: '••••', help: 'It needs Account → Workers AI → Read.' },
   ],
-  saved_credentials: {},
-  env_var: '',
   env_vars: ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
-  oauth_command: '',
-  docs_url: '',
   is_configured: false,
   is_saved: false,
   is_reachable: null,
-  cached_models: [],
-  visible_models: [],
-  is_disconnected: false,
-  supports_fast_mode: false,
-  public_access: false,
-}
+})
 
-function renderCard(provider: ProviderInfo) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <ProviderCard provider={provider} defaultExpanded />
-    </QueryClientProvider>,
-  )
-}
+const renderCard = (provider: ProviderInfo) => renderProviderCard(provider, { defaultExpanded: true })
 
 describe('ProviderCard — cloud credential fields', () => {
   afterEach(cleanup)

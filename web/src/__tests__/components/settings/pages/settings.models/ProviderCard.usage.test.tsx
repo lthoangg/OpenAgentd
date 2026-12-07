@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import type { ProviderInfo, StoredCredential } from '@/api/client'
-import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
 import { queryKeys } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
+import { renderCard as renderProviderCard } from '@/__tests__/helpers/settings/provider-card'
 
 const originalFetch = globalThis.fetch
 type Call = { path: string; credential: string | null; method: string; force: string | null }
@@ -45,15 +44,8 @@ function usageByCredential(map: Record<string, number | Response>) {
   }
 }
 
-function renderCard(provider: ProviderInfo, defaultExpanded = true) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <QueryClientProvider client={queryClient}>
-      <ProviderCard provider={provider} defaultExpanded={defaultExpanded} />
-    </QueryClientProvider>,
-  )
-  return { ...view, queryClient }
-}
+/** The card, open unless `defaultExpanded` is false. */
+const renderCard = (provider: ProviderInfo, defaultExpanded = true) => renderProviderCard(provider, { defaultExpanded })
 
 function cred(overrides: Partial<StoredCredential>): StoredCredential {
   return {

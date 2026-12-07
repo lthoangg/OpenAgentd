@@ -205,7 +205,7 @@ export function WorkspaceTree({
           : `Showing the workspace and ${checkoutCountLabel(worktrees).replace(' · ', ' and ')}`
 
         return (
-          <div key={path} className="relative" data-sidebar-workspace-group="">
+          <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile ? '' : undefined}>
             <div className="group mx-1.5 flex h-(--spacing-list-row) items-center rounded-sm hover:bg-(--bg-key)/40">
               {/* The chevron folds; the name opens. Keyboard users fold with
                   ←/→ on the name, so the chevron is not a Tab stop. Its

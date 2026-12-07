@@ -45,6 +45,9 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await expect(bar.getByRole("button", { name: "New chat" })).toBeVisible()
     await expect(page.getByRole("toolbar")).toHaveCount(0)
     await expect(page.getByRole("button", { name: /^Theme:/ })).toHaveCount(0)
+    // Only projects that have chats: demo shows, no empty project row.
+    await expect(page.getByRole("button", { name: "Open workspace demo" })).toBeVisible()
+    await expect(page.getByText("No sessions yet").filter({ visible: true })).toHaveCount(0)
     await shot("chats")
   })
 

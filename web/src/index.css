@@ -426,6 +426,12 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
   color: var(--color-text-on-selected);
 }
 
+/* The phone's Chats lists projects that have chats (gallery page 5): a
+ * project whose list loaded empty goes. ✎'s hold sheet still offers it. */
+[data-hide-when-empty]:has([data-workspace-empty]) {
+  display: none;
+}
+
 /* An autofilled field keeps the field's own fill and ink, not the engine's tint. */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,

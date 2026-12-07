@@ -130,7 +130,10 @@ export function WorkspaceSessionList({
       )}
       {workspaceSessions.length === 0 && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
-        <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
+        // ``data-workspace-empty``: the phone hides the whole project (index.css).
+        <div data-workspace-empty="" className="contents">
+          <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
+        </div>
       )}
       {rows.map((session) => {
         const isCurrent = session.id === currentSessionId

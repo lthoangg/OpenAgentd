@@ -380,6 +380,30 @@ describe('Sidebar workspace trust flow', () => {
     expect(screen.getByLabelText('New session in Chat')).toBeTruthy()
   })
 
+  // Gallery page 5: the phone's Chats lists projects that have chats. The
+  // rule (index.css) hides a group whose list loaded empty; ✎'s hold sheet
+  // still offers every project.
+  it('marks an empty project to hide on the phone, and only there', async () => {
+    fx.chatWorkspaceEntry = { path: '/home/user', name: 'Chat' }
+    fx.sessionsData = []
+    fx.workspaceSessionsData = []
+    fx.isMobile = true
+    await renderSidebarForSessions()
+    act(() => { fireEvent.click(screen.getByLabelText('Expand workspace Chat')) })
+    const group = screen.getByRole('button', { name: 'Open workspace Chat' }).closest('[data-sidebar-workspace-group]')!
+    expect(group.hasAttribute('data-hide-when-empty')).toBe(true)
+    expect(group.querySelector('[data-workspace-empty]')).not.toBeNull()
+  })
+
+  it('keeps an empty project on desktop', async () => {
+    fx.chatWorkspaceEntry = { path: '/home/user', name: 'Chat' }
+    fx.sessionsData = []
+    fx.workspaceSessionsData = []
+    await renderSidebarForSessions()
+    const group = screen.getByRole('button', { name: 'Open workspace Chat' }).closest('[data-sidebar-workspace-group]')!
+    expect(group.hasAttribute('data-hide-when-empty')).toBe(false)
+  })
+
   it('keeps repository rows and their action menu unchanged', async () => {
     fx.chatWorkspaceEntry = { path: '/home/user', name: 'Chat' }
     fx.sessionsData = [

@@ -15,6 +15,8 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { SettingsLoadError, SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
 import { cn } from '@/lib/utils'
+import { pageLabel, parentSection } from '@/components/settings/sections'
+import type { SettingsSection } from '@/stores/useSettingsStore'
 
 /** Each tool's group; a tool not named here goes under Other. */
 const GROUPS: { title: string; tools: string[] }[] = [
@@ -25,11 +27,14 @@ const GROUPS: { title: string; tools: string[] }[] = [
 ]
 
 /** Where a tool is configured, when somewhere is. */
-const CONFIGURED_IN: Record<string, string> = {
-  web_search: 'Settings → Web search',
-  skill: 'Settings → Skills',
-  mcp: 'Settings → Connectors',
+const CONFIGURED_IN: Record<string, SettingsSection> = {
+  web_search: 'web_search',
+  skill: 'skills',
+  mcp: 'connectors',
 }
+
+/** "Agent → Web search": a page under one of the six, as the sidebar names them. */
+const pagePath = (section: SettingsSection) => `${pageLabel(parentSection(section))} → ${pageLabel(section)}`
 
 export function groupTools(tools: ToolCatalogEntry[]): { title: string; tools: ToolCatalogEntry[] }[] {
   const byName = new Map(tools.map((t) => [t.name, t]))
@@ -67,7 +72,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
       <code className={cn('block font-mono text-code', TEXT.label)}>{tool.name}</code>
       <span className={cn('mt-0.5 block', TEXT.hint)}>
         {withCode(tool.description)}
-        {where && <span className="text-(--color-text-subtle)"> Set up in {where}.</span>}
+        {where && <span className="text-(--color-text-subtle)"> Set up in {pagePath(where)}.</span>}
       </span>
     </span>
   )

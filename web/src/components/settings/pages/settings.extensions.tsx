@@ -81,7 +81,7 @@ function pluginDetail(bundle: PluginBundle): { detail: string; failure?: string 
 
 /**
  * Fix: a new chat whose composer holds what failed, for the agent to sort
- * out. The user still presses Send. In the last project, else Chat.
+ * out. The user still presses Send. In the last workspace, else Chat.
  */
 function useFixInChat() {
   const navigate = useNavigate()
@@ -111,7 +111,7 @@ export function ExtensionsSettingsPage({
   const [filter, setFilter] = useState<Filter>(kind ?? 'all')
   const pluginsOn = useServerCapability(CAPABILITY.plugins)
   const skillsQ = useSkillFilesQuery()
-  // The open project's connectors (its `.agents/mcp.json`) list here too.
+  // The open workspace's connectors (its `.agents/mcp.json`) list here too.
   const workspace = useAgentStore((st) => st._workspace)
   const mcpQ = useMcpServersQuery({ workspace })
   const pluginsQ = usePluginsQuery(pluginsOn)
@@ -129,7 +129,7 @@ export function ExtensionsSettingsPage({
       title: srv.gallery?.name ?? srv.project?.name ?? srv.name,
       ...connectorDetail(srv),
       open: () => onOpen('connectors-edit', srv.name),
-      // A plugin's or a project's connector is switched where it comes from.
+      // A plugin's or a workspace's connector is switched where it comes from.
       toggle: srv.config && !srv.plugin && !srv.project ? {
         on: srv.enabled,
         pending: setConnector.isPending,

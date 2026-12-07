@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import type { WebSearchSettings, WebSearchSource, WebSearchTestResult } from '@/api/client'
 import { testWebSearch } from '@/api/client'
 import { ModelCombobox } from '@/components/settings/ModelCombobox'
+import { SettingsPageLink } from '@/components/settings/SettingsPageLink'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Chip } from '@/components/ui/chip'
@@ -165,7 +166,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             disabled={saving}
           />
           <p className="text-meta text-(--color-text-subtle)">
-            {options.length ? 'A small, fast model is enough.' : `Add a ${source.provider_label ?? ''} model in Settings → Models first.`}
+            {options.length ? 'A small, fast model is enough.' : <>Add a {source.provider_label ?? ''} model in <SettingsPageLink to="models" /> first.</>}
           </p>
         </div>
       )}

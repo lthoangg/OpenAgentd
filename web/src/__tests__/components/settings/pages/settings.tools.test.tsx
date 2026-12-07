@@ -31,7 +31,7 @@ describe('ToolsSettingsPage', () => {
     for (const heading of ['Files', 'Commands and web', 'Planning and teamwork', 'Other']) {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
     }
-    expect(screen.getByText(/Set up in Settings → Web search\./)).toBeTruthy()
+    expect(screen.getByText(/Set up in Agent → Web search\./)).toBeTruthy()
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()

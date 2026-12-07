@@ -8,6 +8,7 @@ import type { WebSearchSettings, WebSearchSource } from '@/api/client'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { TestOutcome } from '@/components/settings/pages/web-search/SourceList'
 import { ToastStack } from '@/components/ToastStack'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 
 const server = setupServer()
@@ -126,6 +127,16 @@ const handle = (label: string) => screen.getByRole('button', { name: `Drag to re
 const EXA_KEY = { saved: true as const, hint: '…abcd', env_pinned: false }
 
 describe('WebSearchSettingsPage', () => {
+  it('names Models & keys for a model to connect, and opens it', async () => {
+    backend()
+    useSettingsStore.setState({ open: true, section: 'web_search', selectedName: null, dirtyDrafts: {}, pendingNavigation: null })
+    renderPage()
+    const row = await screen.findByText(/to search with its built-in search/)
+    const link = within(row).getByRole('button', { name: 'Models & keys' })
+    fireEvent.click(link)
+    expect(useSettingsStore.getState().section).toBe('models')
+  })
+
   it('with no setup lists only the free search, which cannot be turned off', async () => {
     backend()
     renderPage()

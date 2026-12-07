@@ -141,7 +141,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
   // A server a plugin bundle brings belongs to the bundle: it has no form, no
   // Save and no Delete here, only a way to restart it.
   const plugin = server?.plugin ?? null
-  // A server a project ships belongs to its `.agents/mcp.json` the same way,
+  // A server a workspace ships belongs to its `.agents/mcp.json` the same way,
   // and runs once the user allows it.
   const project = server?.project ?? null
   const owned = !!plugin || !!project
@@ -372,7 +372,7 @@ function PluginServerConfig({ server, plugin }: { server: ServerStatus; plugin: 
 // ── Manage ───────────────────────────────────────────────────────────────────
 
 /**
- * What a project's server runs, or connects to, as text: the project's
+ * What a workspace's server runs, or connects to, as text: the workspace's
  * `.agents/mcp.json` owns it. It runs once allowed, as its entry is now; a
  * changed entry asks again.
  */
@@ -430,7 +430,7 @@ function RestartCard({
   dirty: boolean
   /** The bundle that owns the server, if any. */
   plugin: string | null
-  /** The project's `.agents/mcp.json` owns the server. */
+  /** The workspace's `.agents/mcp.json` owns the server. */
   project?: boolean
   /** Sign out of a connector that is signed in. */
   signOut: { run: () => void; pending: boolean } | null
@@ -441,7 +441,7 @@ function RestartCard({
         label="Restart"
         description={
           !enabled
-            ? project ? 'Allow it first, or turn it on in the project\'s file.' : plugin ? 'Turn the plugin on in Plugins first.' : 'Turn it on and save first.'
+            ? project ? 'Allow it first, or turn it on in the workspace\'s file.' : plugin ? 'Turn the plugin on in Plugins first.' : 'Turn it on and save first.'
             : dirty
               ? 'Restart uses the saved settings. Save first to apply your edits.'
               : 'Reconnect to pick up changes or recover from an error.'

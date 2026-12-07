@@ -10,6 +10,7 @@ import { useId, useState, type FormEvent } from 'react'
 
 import type { WebSearchService, WebSearchSettings } from '@/api/client'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsPageLink } from '@/components/settings/SettingsPageLink'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
@@ -180,7 +181,7 @@ export function WebSearchSettingsPage() {
               {unconnected.length > 0 && (
                 <PanelRow
                   label={names(unconnected)}
-                  description="Connect one in Settings → Models to search with its built-in search, through your own key or sign-in."
+                  description={<>Connect one in <SettingsPageLink to="models" /> to search with its built-in search, through your own key or sign-in.</>}
                 />
               )}
               {data.no_search_providers.length > 0 && (

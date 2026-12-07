@@ -141,9 +141,10 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   once and never per frame. Maximizing the canvas still slides its width.
   Phone screens push and pop as before.
 - **The composer's place crossfades.** A question, a plan to approve or a
-  stopped run takes the composer's place by fading in at `fast`, and the box
-  fades back the same way when it returns (`data-stage-swap`; never on its
-  first show). The problem strip slides down at `base` and back up at `fast`
+  stopped run takes the composer's place by fading in at `fast` while the
+  box fades out over it, and the two swap back the same way when the box
+  returns (`data-stage-swap` `in` and `out`; never the box on its first
+  show). A plan waits for the plan to load, so its card arrives whole. The problem strip slides down at `base` and back up at `fast`
   once the problem is fixed (`data-stage-drop`): its row takes the strip's
   height in one step and only the strip moves inside it, so the chat moves
   once, never per frame. "esc again to stop" and the

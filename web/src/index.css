@@ -1190,10 +1190,14 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 .oa-stage-fade {
   animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
 }
-/* The same for what a ``display: contents`` wrapper holds: the composer's
- * need and its box, which crossfade into each other's place. */
-[data-stage-swap] > * {
+/* The composer's need and its box crossfade into each other's place: the
+ * one coming fades in (what its ``display: contents`` wrapper holds) while
+ * the one going fades out over it. */
+[data-stage-swap="in"] > * {
   animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
+}
+[data-stage-swap="out"] {
+  animation: oa-fade-in var(--motion-fast) var(--ease-in-out) reverse forwards;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1235,7 +1239,8 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
     animation-duration: var(--motion-fast) !important;
   }
   .oa-stage-fade,
-  [data-stage-swap] > * {
+  [data-stage-swap="in"] > *,
+  [data-stage-swap="out"] {
     animation-duration: var(--motion-fast) !important;
   }
 }

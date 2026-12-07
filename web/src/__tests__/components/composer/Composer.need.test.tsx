@@ -1,6 +1,6 @@
 /** A need (question, plan, stopped run) takes the composer's place; the draft waits, hidden. */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
@@ -18,13 +18,14 @@ afterEach(() => {
 })
 
 describe('Composer with a need', () => {
-  it('shows the need in the box\'s place and keeps the box mounted, hidden', () => {
+  it('shows the need in the box\'s place and keeps the box mounted, hidden', async () => {
     const { rerender } = render(<Composer onSubmit={() => {}} need={<div>Which toggle style?</div>} />)
     expect(screen.getByText('Which toggle style?')).toBeTruthy()
     const box = screen.getByLabelText('Message input')
     expect(box.closest('[hidden]')).not.toBeNull()
 
     rerender(<Composer onSubmit={() => {}} need={null} />)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(screen.queryByText('Which toggle style?')).toBeNull()
     expect(screen.getByLabelText('Message input').closest('[hidden]')).toBeNull()
     // The same box, not a new one: what it holds (a draft, plan comments) stays.
@@ -34,18 +35,34 @@ describe('Composer with a need', () => {
   })
 
   // Step 6.6: the need and the box crossfade into each other's place at fast
-  // (index.css → [data-stage-swap]); the box does not fade on first show.
-  it('fades the need in, and the box when it comes back, but not the box at first', () => {
+  // (index.css → [data-stage-swap]): the one coming fades in, in the flow,
+  // while the one going stays over it, fading out, then leaves. The box does
+  // not fade on first show.
+  it('crossfades the need and the box, both ways, but not the box at first', async () => {
     const { rerender, container } = render(<Composer onSubmit={() => {}} need={null} />)
-    const boxWrapper = () => screen.getByLabelText('Message input').closest('[data-composer-box]')!
-    expect(boxWrapper().hasAttribute('data-stage-swap')).toBe(false)
+    const box = () => screen.getByLabelText('Message input').closest('[data-composer-box]')!
+    expect(box().hasAttribute('data-stage-swap')).toBe(false)
 
     rerender(<Composer onSubmit={() => {}} need={<div>Which toggle style?</div>} />)
-    expect(screen.getByText('Which toggle style?').closest('[data-stage-swap]')).not.toBeNull()
+    expect(screen.getByText('Which toggle style?').closest('[data-stage-swap]')?.getAttribute('data-stage-swap')).toBe('in')
+    // The box fades out over it, out of the flow and out of reach…
+    expect(box().getAttribute('data-stage-swap')).toBe('out')
+    expect(box().hasAttribute('hidden')).toBe(false)
+    expect((box() as HTMLElement).inert).toBe(true)
+    // …then hides, still mounted (its draft survives).
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
+    expect(box().hasAttribute('hidden')).toBe(true)
+    expect(box().hasAttribute('data-stage-swap')).toBe(false)
 
     rerender(<Composer onSubmit={() => {}} need={null} />)
-    expect(boxWrapper().hasAttribute('data-stage-swap')).toBe(true)
-    expect(container.querySelectorAll('[data-stage-swap]')).toHaveLength(1)
+    expect(box().getAttribute('data-stage-swap')).toBe('in')
+    // The need stays a moment, fading out over the box, with its words.
+    const leaving = screen.getByText('Which toggle style?').closest('[data-stage-swap]')!
+    expect(leaving.getAttribute('data-stage-swap')).toBe('out')
+    expect((leaving as HTMLElement).inert).toBe(true)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
+    expect(screen.queryByText('Which toggle style?')).toBeNull()
+    expect(container.querySelectorAll('[data-stage-swap="out"]')).toHaveLength(0)
   })
 
   it('retries a stopped run with ⌘↵, and Reply in chat gives the box back', () => {

@@ -30,11 +30,18 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useComposerKeyboardSwipe } from '@/hooks/use-composer-keyboard-swipe'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
+import { useToggleTween } from '@/hooks/useToggleTween'
 import type { AgentCapabilities, SessionInteractionMode } from '@/api/types'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 
 /** Where the centered composer sat when the first message was sent. */
+
+/** How long the one leaving the composer's place stays, fading out (``fast``). */
+const STAGE_SWAP_MS = DURATIONS_S.fast * 1000
+/** The one leaving sits over the one coming, bottoms aligned, out of reach. */
+const STAGE_SWAP_OUT = 'pointer-events-none absolute inset-x-0 bottom-0'
+
 export interface ComposerHandoff {
   rect: { left: number; top: number; width: number; height: number }
   /** Its textarea had focus: the docked composer takes it back. */
@@ -239,14 +246,32 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   // and goes, so its draft and plan comments survive (``display: contents``
   // keeps the wrapper out of the layout while the box shows).
   // The need and the box crossfade into each other's place at fast
-  // (``data-stage-swap``): the need as it comes, the box as it comes back,
-  // never the box on first show.
+  // (``data-stage-swap``): the one coming fades in, in the flow; the one
+  // going stays a moment over it (out of the flow and out of reach), fading
+  // out, with its last words. Never the box on its first show.
   const [needSeen, setNeedSeen] = useState(false)
   if (need && !needSeen) setNeedSeen(true)
+  const lastNeed = useRef(need)
+  if (need) lastNeed.current = need
+  const swapping = useToggleTween(Boolean(need), STAGE_SWAP_MS)
+  const leavingNeed = !need && swapping ? lastNeed.current : null
+  const boxLeaving = Boolean(need) && swapping
   const composer = (
     <>
-      {need && <div data-stage-swap="" className="contents">{need}</div>}
-      <div data-composer-box="" data-stage-swap={!need && needSeen ? '' : undefined} hidden={need ? true : undefined} className={need ? undefined : 'contents'}>{input}</div>
+      {need
+        ? <div data-stage-swap="in" className="contents">{need}</div>
+        : leavingNeed
+          ? <div data-stage-swap="out" inert aria-hidden className={STAGE_SWAP_OUT}>{leavingNeed}</div>
+          : null}
+      <div
+        data-composer-box=""
+        data-stage-swap={boxLeaving ? 'out' : !need && needSeen ? 'in' : undefined}
+        hidden={need && !boxLeaving ? true : undefined}
+        inert={boxLeaving || undefined}
+        className={boxLeaving ? STAGE_SWAP_OUT : need ? undefined : 'contents'}
+      >
+        {input}
+      </div>
     </>
   )
 

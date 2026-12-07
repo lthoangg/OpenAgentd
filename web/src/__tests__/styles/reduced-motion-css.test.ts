@@ -72,7 +72,8 @@ describe('stage motion (index.css)', () => {
 
   it('fades a surface that takes another\'s place in at fast', () => {
     expect(ruleBody(css, '.oa-stage-fade')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
-    expect(ruleBody(css, '[data-stage-swap] > *')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
+    expect(ruleBody(css, '[data-stage-swap="in"] > *')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
+    expect(ruleBody(css, '[data-stage-swap="out"]')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-in-out) reverse forwards;')
   })
 
   it('keeps only a fast opacity fade under reduced motion, next to the global reset', () => {
@@ -81,7 +82,7 @@ describe('stage motion (index.css)', () => {
     expect(slide).toContain('transition-property: opacity !important;')
     expect(slide).toContain('transition-duration: var(--motion-fast) !important;')
     expect(slide).toContain('translate: none !important;')
-    expect(ruleBody(block, '[data-stage-swap] > *')).toContain('animation-duration: var(--motion-fast) !important;')
+    expect(ruleBody(block, '[data-stage-swap="out"]')).toContain('animation-duration: var(--motion-fast) !important;')
     const drop = ruleBody(block, '[data-stage-drop]')
     expect(drop).toContain('animation-name: oa-fade-in !important;')
     expect(drop).toContain('animation-duration: var(--motion-fast) !important;')

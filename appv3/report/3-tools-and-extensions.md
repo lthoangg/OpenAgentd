@@ -41,7 +41,8 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
     opts in to several credentials (§5) keeps its tokens in
     `credentials.yaml` instead, and disconnect is per account.
 - **Documents (`read`, `web_fetch`):** v3 uses the `anydoc` crate that v2's
-  `firecrawl-anydoc` wheel wraps, at the same version. Its PDF engine was
+  `firecrawl-anydoc` wheel wraps, then 0.2.5 (the first release on a zip
+  without the 8.x advisories). Its PDF engine was
   pinned to the wheel's (`pdf-inspector` 1.14.2) for byte-identical output,
   then moved to 1.25.2 once v2 parity stopped being a goal. PDF text now
   differs from v2: sub/superscripts render as `<sub>`/`<sup>`, words split
@@ -49,6 +50,10 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
   multi-column reading order is fixed. DOCX output, the encrypted /
   needs-OCR → vision fallback paths, and the error hints (anydoc's own
   texts, which are the Python exception strings) are unchanged.
+  Since 0.2.5 a table whose first row has type evidence of being labels (a
+  number column under a text label) keeps that row as its header even when
+  another column repeats its label in the body; 0.2.4 rendered such a row as
+  data under an empty header.
 - **`web_fetch` HTML:** v2's control flow is ported exactly, with the
   `trafilatura` crate (a port of go-trafilatura) standing in for Python
   trafilatura: main-content extraction, a fallback to `html2txt` when the

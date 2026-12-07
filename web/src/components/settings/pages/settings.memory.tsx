@@ -224,8 +224,7 @@ export function MemorySettingsPage() {
       const report = await lintMemory()
       setLintFindings(report.findings)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      push({ tone: 'error', title: "Couldn't check links", description: msg })
+      push(failureToast("Couldn't check links", err))
     } finally {
       setIsLinting(false)
     }

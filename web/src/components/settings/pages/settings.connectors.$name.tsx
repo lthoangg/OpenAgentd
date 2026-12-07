@@ -122,8 +122,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
       await restartMut.mutateAsync(name)
       push({ tone: 'success', title: `Restarted "${name}"` })
     } catch (err) {
-      const msg = errorMessage(err)
-      push({ tone: 'error', title: `Couldn't restart "${name}"`, description: msg })
+      push(failureToast(`Couldn't restart "${name}"`, err, 'Check its command and settings, then restart it.'))
     }
   }
 
@@ -132,7 +131,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
       await signOutMut.mutateAsync(name)
       push({ tone: 'success', title: `Signed out of "${name}"` })
     } catch (err) {
-      push({ tone: 'error', title: `Couldn't sign out of "${name}"`, description: errorMessage(err) })
+      push(failureToast(`Couldn't sign out of "${name}"`, err, 'Retry in a moment.'))
     }
   }
 
@@ -141,8 +140,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
       await connectOAuthMut.mutateAsync(name)
       push({ tone: 'success', title: `Signed in to "${name}"` })
     } catch (err) {
-      const msg = errorMessage(err)
-      push({ tone: 'error', title: `Couldn't sign in to "${name}"`, description: msg })
+      push(failureToast(`Couldn't sign in to "${name}"`, err, 'Check its address, then sign in again.'))
     }
   }
 
@@ -161,7 +159,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
       await (allow ? approveMut : revokeMut).mutateAsync(name)
       push({ tone: 'success', title: allow ? `Allowed "${label}"` : `Revoked "${label}"` })
     } catch (err) {
-      push({ tone: 'error', title: allow ? `Couldn't allow "${label}"` : `Couldn't revoke "${label}"`, description: errorMessage(err) })
+      push(failureToast(allow ? `Couldn't allow "${label}"` : `Couldn't revoke "${label}"`, err, 'Retry in a moment.'))
     }
   }
   // Back goes through the same unsaved-changes check as closing Settings.

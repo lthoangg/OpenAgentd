@@ -18,7 +18,7 @@ import {
 } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
-import { errorMessage } from '@/utils/errors'
+import { failureToast } from '@/lib/failure-toast'
 import { testCredential } from './credentialApi'
 import { UsageScope } from './ProfileUsage'
 import { supportsCredentialUsage, supportsUsage } from './providerUtils'
@@ -406,7 +406,7 @@ export function CredentialList({
   const signOut = useDisconnectOauthProviderMutation()
   const push = useToastStore((s) => s.push)
 
-  const fail = (title: string, err: unknown) => push({ tone: 'error', title, description: errorMessage(err) })
+  const fail = (title: string, err: unknown) => push(failureToast(title, err))
   const noun = isOauth ? 'account' : 'key'
 
   const move = (index: number, to: 'first' | 'down') => {

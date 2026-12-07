@@ -40,7 +40,7 @@ import { PluginPanelView } from '@/components/plugins/PluginPanelView'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
 import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
 import { commandLine } from '@/utils/command-line'
-import { errorMessage } from '@/utils/errors'
+import { failureToast } from '@/lib/failure-toast'
 import { cn } from '@/lib/utils'
 
 const CODE = 'rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text) [overflow-wrap:anywhere] [box-decoration-break:clone]'
@@ -394,7 +394,7 @@ export function PluginsSettingsPage() {
       await reload.mutateAsync()
       push({ tone: 'success', title: 'Plugins reloaded' })
     } catch (err) {
-      push({ tone: 'error', title: "Couldn't reload plugins", description: errorMessage(err) })
+      push(failureToast("Couldn't reload plugins", err))
     }
   }
 
@@ -403,11 +403,7 @@ export function PluginsSettingsPage() {
     try {
       await setEnabled.mutateAsync({ name: bundle.name, enabled })
     } catch (err) {
-      push({
-        tone: 'error',
-        title: `Couldn't turn ${bundle.name} ${enabled ? 'on' : 'off'}`,
-        description: errorMessage(err),
-      })
+      push(failureToast(`Couldn't turn ${bundle.name} ${enabled ? 'on' : 'off'}`, err))
     } finally {
       setToggling((names) => {
         const next = new Set(names)

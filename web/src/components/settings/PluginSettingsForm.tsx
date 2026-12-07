@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { errorMessage } from '@/utils/errors'
+import { failureToast } from '@/lib/failure-toast'
 
 type Changes = Record<string, PluginSettingValue | null>
 
@@ -96,7 +97,7 @@ export function PluginSettingsForm({ plugin }: { plugin: string }) {
       setChanges({})
       push({ tone: 'success', title: `Saved the settings of ${plugin}` })
     },
-    onError: (err) => push({ tone: 'error', title: `Couldn't save the settings of ${plugin}`, description: errorMessage(err) }),
+    onError: (err) => push(failureToast(`Couldn't save the settings of ${plugin}`, err)),
   })
 
   if (isLoading) return <Skeleton className="h-8 w-56" />

@@ -17,7 +17,7 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { useSaveWebSearchKeyMutation, useUpdateWebSearchSettingsMutation, useWebSearchSettingsQuery } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'
-import { errorMessage } from '@/utils/errors'
+import { failureToast } from '@/lib/failure-toast'
 import { SourceList, TestOutcome, useTest } from './web-search/SourceList'
 
 const SERVICES: Record<WebSearchService, { label: string; env: string; site: string; url: string; placeholder: string }> = {
@@ -43,7 +43,7 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
       setDraft('')
       push({ tone: 'success', title: `${meta.label} key saved`, description: key.saved ? undefined : `${meta.label} is now in the search order.` })
     } catch (err) {
-      push({ tone: 'error', title: `Couldn't save the ${meta.label} key`, description: errorMessage(err) })
+      push(failureToast(`Couldn't save the ${meta.label} key`, err))
     }
   }
   const remove = async () => {
@@ -52,7 +52,7 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
       test.reset()
       push({ tone: 'success', title: `${meta.label} key removed` })
     } catch (err) {
-      push({ tone: 'error', title: `Couldn't remove the ${meta.label} key`, description: errorMessage(err) })
+      push(failureToast(`Couldn't remove the ${meta.label} key`, err))
     }
   }
   const canTest = !!draft.trim() || key.saved
@@ -127,7 +127,7 @@ export function WebSearchSettingsPage() {
       await update.mutateAsync(body)
       return true
     } catch (err) {
-      push({ tone: 'error', title: "Couldn't save web search settings", description: errorMessage(err) })
+      push(failureToast("Couldn't save web search settings", err))
       return false
     }
   }

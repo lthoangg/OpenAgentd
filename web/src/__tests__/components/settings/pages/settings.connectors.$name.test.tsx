@@ -258,6 +258,22 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
     expect(await screen.findByText('Restarted "changelog-tools/github"')).toBeTruthy()
   })
 
+  it('says a restart failed and what to do, with the server text behind Copy details', async () => {
+    serveServer()
+    server.use(
+      http.post('http://localhost/api/mcp/servers/:name/restart', () =>
+        HttpResponse.json({ detail: 'spawn npx ENOENT: {"code":"ENOENT"}' }, { status: 500 })),
+    )
+    renderPage('changelog-tools/github')
+
+    fireEvent.click(await screen.findByRole('button', { name: /restart connector/i }))
+
+    expect(await screen.findByText('Couldn\'t restart "changelog-tools/github"')).toBeTruthy()
+    expect(screen.getByText('Check its command and settings, then restart it.')).toBeTruthy()
+    expect(screen.queryByText(/ENOENT/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Copy details' })).toBeTruthy()
+  })
+
   it('sends you to Plugins to turn it on or off', async () => {
     serveServer()
     renderPage('changelog-tools/github')

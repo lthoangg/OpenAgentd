@@ -1,10 +1,12 @@
 import { describe, it, expect, mock, afterEach } from 'bun:test'
-import { act, render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ComponentProps } from 'react'
+import { act, screen, cleanup, fireEvent } from '@testing-library/react'
+import type { QueryClient } from '@tanstack/react-query'
 import { WorkspaceSessionList } from '@/components/Sidebar/WorkspaceSessionList'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
 import { useFakeTimers } from '../../fake-timers'
+import { renderWithQuery, testQueryClient } from '../../helpers/settings/query'
 
 const originalFetch = globalThis.fetch
 afterEach(() => {
@@ -12,44 +14,59 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
+const noop = () => {}
+
+/** The list for `/test/workspace` with every handler a no-op unless given. */
+function renderList(props: Partial<ComponentProps<typeof WorkspaceSessionList>> = {}, client: QueryClient = testQueryClient()) {
+  return renderWithQuery(
+    <WorkspaceSessionList
+      path="/test/workspace"
+      onSessionSelect={noop}
+      onSessionDelete={noop}
+      onSessionEdit={noop}
+      onSessionLongPress={noop}
+      onSessionContextActions={noop}
+      {...props}
+    />,
+    client,
+  )
+}
+
+/** Seeds the first page of a workspace's session list. */
+function seedPage(client: QueryClient, data: SessionResponse[], page: { path?: string; has_more?: boolean; next_cursor?: string | null; remaining?: number } = {}) {
+  const { path = '/test/workspace', has_more = false, next_cursor = null, ...extra } = page
+  client.setQueryData(queryKeys.session.sessions.workspace(path, 'activity'), {
+    pages: [{ data, has_more, next_cursor, ...extra }],
+    pageParams: [null],
+  })
+}
+
+/** A top-level session in `/test/workspace`. */
+const session = (id: string, title: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
+  id,
+  title,
+  workspace: '/test/workspace',
+  interaction_mode: 'code',
+  created_at: new Date().toISOString(),
+  updated_at: null,
+  agent_name: 'code',
+  ...extra,
+})
+
 describe('WorkspaceSessionList — first load', () => {
   // An empty list while loading, then every row at once, made the sidebar
   // jump as it filled. Placeholder rows hold the space instead.
   it('holds placeholder rows while the sessions load', () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     // Never resolves: the list stays loading.
     globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/loading/workspace"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    renderList({ path: '/loading/workspace' })
     expect(screen.getByRole('status', { name: 'Loading chats' })).toBeTruthy()
     expect(screen.queryByText('No chats yet')).toBeNull()
   })
 
   it('says "No chats yet" as a compact empty state once the list loaded empty', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/empty/workspace"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    renderList({ path: '/empty/workspace' })
 
     // Sentence case, no trailing period, at row scale (no centred 48px chip).
     const title = await screen.findByText('No chats yet')
@@ -62,16 +79,9 @@ describe('WorkspaceSessionList — first load', () => {
   it('says how many sessions Show more adds: the next page, or fewer when that is all', () => {
     const row = (id: string): SessionResponse => ({ id, title: id, workspace: '/paged/workspace', agent_name: 'code', created_at: new Date().toISOString(), updated_at: null })
     const show = (remaining: number | undefined) => {
-      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-      queryClient.setQueryData(queryKeys.session.sessions.workspace('/paged/workspace', 'activity'), {
-        pages: [{ data: [row('a'), row('b')], has_more: true, next_cursor: 'c', ...(remaining === undefined ? {} : { remaining }) }],
-        pageParams: [null],
-      })
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspaceSessionList path="/paged/workspace" onSessionSelect={() => {}} onSessionDelete={() => {}} onSessionEdit={() => {}} onSessionLongPress={() => {}} onSessionContextActions={() => {}} />
-        </QueryClientProvider>,
-      )
+      const client = testQueryClient({ staleTime: Infinity })
+      seedPage(client, [row('a'), row('b')], { path: '/paged/workspace', has_more: true, next_cursor: 'c', ...(remaining === undefined ? {} : { remaining }) })
+      renderList({ path: '/paged/workspace' }, client)
     }
     show(12)
     expect(screen.getByRole('button', { name: 'Show 5 more' })).toBeTruthy()
@@ -114,52 +124,19 @@ const member = (id: string, sender: string, handle: string, status = 'answered',
   ...extra,
 })
 
+/** A lead with one `explorer#1` subagent, seeded with its roster. */
+function seedLeadWithChild(lead: { id: string; title: string }, child: { id: string; title: string }): QueryClient {
+  const client = testQueryClient()
+  seedPage(client, [session(lead.id, lead.title, { subagents: [childRow(child.id, lead.id, 'explorer#1', child.title)] })])
+  client.setQueryData(queryKeys.session.team(lead.id), { team: [member(child.id, lead.id, 'explorer#1')] })
+  return client
+}
+
 describe('WorkspaceSessionList — subagent sessions', () => {
   it('renders subagent sessions directly indented under parent session and selects them on click', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-
-    const parentSession: SessionResponse = {
-      id: 'parent-123',
-      subagents: [childRow('sub-456', 'parent-123', 'explorer#1', 'Audit authentication routes')],
-      title: 'Implement feature X',
-      workspace: '/test/workspace',
-      interaction_mode: 'code',
-      created_at: new Date().toISOString(),
-      updated_at: null,
-      agent_name: 'code',
-    }
-
-    // Pre-populate queries
-    queryClient.setQueryData(
-      queryKeys.session.sessions.workspace('/test/workspace', 'activity'),
-      {
-        pages: [{ data: [parentSession], has_more: false, next_cursor: null }],
-        pageParams: [null],
-      }
-    )
-
-    queryClient.setQueryData(
-      queryKeys.session.team('parent-123'),
-      { team: [member('sub-456', 'parent-123', 'explorer#1')] }
-    )
-
+    const client = seedLeadWithChild({ id: 'parent-123', title: 'Implement feature X' }, { id: 'sub-456', title: 'Audit authentication routes' })
     const handleSelect = mock(() => {})
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="parent-123"
-          onSessionSelect={handleSelect}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>
-    )
+    renderList({ currentSessionId: 'parent-123', onSessionSelect: handleSelect }, client)
 
     // Subagents start collapsed, even under the open session.
     expect(screen.getByText('Implement feature X')).toBeTruthy()
@@ -179,31 +156,14 @@ describe('WorkspaceSessionList — subagent sessions', () => {
   })
 
   it('opens a delegated session that runs in another workspace in that workspace, named by its handle from the roster', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const parentSession: SessionResponse = {
-      id: 'parent-far',
-      title: 'Ship the orders API',
-      workspace: '/test/workspace',
-      interaction_mode: 'code',
-      created_at: new Date().toISOString(),
-      updated_at: null,
-      agent_name: 'code',
-      // The row has no agent name yet: the roster supplies the handle.
-      subagents: [childRow('far-1', 'parent-far', '', 'Add the queue', { workspace: '/other/infra', agent_name: null })],
-    }
-    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
-      pages: [{ data: [parentSession], has_more: false, next_cursor: null }],
-      pageParams: [null],
-    })
-    queryClient.setQueryData(queryKeys.session.team('parent-far'), {
+    const client = testQueryClient()
+    // The row has no agent name yet: the roster supplies the handle.
+    seedPage(client, [session('parent-far', 'Ship the orders API', { subagents: [childRow('far-1', 'parent-far', '', 'Add the queue', { workspace: '/other/infra', agent_name: null })] })])
+    client.setQueryData(queryKeys.session.team('parent-far'), {
       team: [member('far-1', 'parent-far', 'code#1', 'working', { workspace: '/other/infra', workspace_name: 'infra' })],
     })
     const handleSelect = mock(() => {})
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList path="/test/workspace" currentSessionId="parent-far" onSessionSelect={handleSelect} onSessionDelete={() => {}} onSessionEdit={() => {}} onSessionLongPress={() => {}} onSessionContextActions={() => {}} />
-      </QueryClientProvider>
-    )
+    renderList({ currentSessionId: 'parent-far', onSessionSelect: handleSelect }, client)
 
     fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByText('code#1'))
@@ -213,47 +173,8 @@ describe('WorkspaceSessionList — subagent sessions', () => {
   })
 
   it('allows collapsing and expanding subagents via the count pill', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-
-    const parentSession: SessionResponse = {
-      id: 'parent-collapse-test',
-      subagents: [childRow('sub-789', 'parent-collapse-test', 'explorer#1', 'Trace AST nodes')],
-      title: 'Refactor parser',
-      workspace: '/test/workspace',
-      interaction_mode: 'code',
-      created_at: new Date().toISOString(),
-      updated_at: null,
-      agent_name: 'code',
-    }
-
-    queryClient.setQueryData(
-      queryKeys.session.sessions.workspace('/test/workspace', 'activity'),
-      {
-        pages: [{ data: [parentSession], has_more: false, next_cursor: null }],
-        pageParams: [null],
-      }
-    )
-
-    queryClient.setQueryData(
-      queryKeys.session.team('parent-collapse-test'),
-      { team: [member('sub-789', 'parent-collapse-test', 'explorer#1')] }
-    )
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="parent-collapse-test"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>
-    )
+    const client = seedLeadWithChild({ id: 'parent-collapse-test', title: 'Refactor parser' }, { id: 'sub-789', title: 'Trace AST nodes' })
+    renderList({ currentSessionId: 'parent-collapse-test' }, client)
 
     // Collapsed by default, even though it is currentSessionId
     expect(screen.queryByText('Trace AST nodes')).toBeNull()
@@ -283,96 +204,17 @@ describe('WorkspaceSessionList — subagent sessions', () => {
   })
 
   it('expands the lead when one of its subagents is the open session', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-
-    const parentSession: SessionResponse = {
-      id: 'parent-open-child',
-      subagents: [childRow('sub-open-1', 'parent-open-child', 'explorer#1', 'Read the routes')],
-      title: 'Port the router',
-      workspace: '/test/workspace',
-      interaction_mode: 'code',
-      created_at: new Date().toISOString(),
-      updated_at: null,
-      agent_name: 'code',
-    }
-
-    queryClient.setQueryData(
-      queryKeys.session.sessions.workspace('/test/workspace', 'activity'),
-      {
-        pages: [{ data: [parentSession], has_more: false, next_cursor: null }],
-        pageParams: [null],
-      }
-    )
-
-    queryClient.setQueryData(
-      queryKeys.session.team('parent-open-child'),
-      { team: [member('sub-open-1', 'parent-open-child', 'explorer#1')] }
-    )
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="sub-open-1"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>
-    )
+    const client = seedLeadWithChild({ id: 'parent-open-child', title: 'Port the router' }, { id: 'sub-open-1', title: 'Read the routes' })
+    renderList({ currentSessionId: 'sub-open-1' }, client)
 
     expect(screen.getByText('Read the routes')).toBeTruthy()
     expect(screen.getByLabelText('Collapse 1 agent').getAttribute('aria-expanded')).toBe('true')
   })
 
   it('opens the row actions for a subagent from its More button', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-
-    const parentSession: SessionResponse = {
-      id: 'parent-del-test',
-      subagents: [childRow('sub-del-1', 'parent-del-test', 'explorer#1', 'Check schema')],
-      title: 'Database migration',
-      workspace: '/test/workspace',
-      interaction_mode: 'code',
-      created_at: new Date().toISOString(),
-      updated_at: null,
-      agent_name: 'code',
-    }
-
-    queryClient.setQueryData(
-      queryKeys.session.sessions.workspace('/test/workspace', 'activity'),
-      {
-        pages: [{ data: [parentSession], has_more: false, next_cursor: null }],
-        pageParams: [null],
-      }
-    )
-
-    queryClient.setQueryData(
-      queryKeys.session.team('parent-del-test'),
-      { team: [member('sub-del-1', 'parent-del-test', 'explorer#1')] }
-    )
-
+    const client = seedLeadWithChild({ id: 'parent-del-test', title: 'Database migration' }, { id: 'sub-del-1', title: 'Check schema' })
     const handleActions = mock(() => {})
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="parent-del-test"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={handleActions}
-        />
-      </QueryClientProvider>
-    )
+    renderList({ currentSessionId: 'parent-del-test', onSessionContextActions: handleActions }, client)
 
     fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     const subMore = screen.getByLabelText('More actions for agent explorer#1')
@@ -389,7 +231,7 @@ describe('WorkspaceSessionList — subagent sessions', () => {
 })
 
 describe('WorkspaceSessionList — several checkouts', () => {
-  const session = (id: string, title: string, workspace: string): SessionResponse => ({
+  const checkoutRow = (id: string, title: string, workspace: string): SessionResponse => ({
     id,
     title,
     workspace,
@@ -400,33 +242,20 @@ describe('WorkspaceSessionList — several checkouts', () => {
   })
 
   function renderCheckouts(rows: SessionResponse[], onSelect = mock(() => {})) {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const client = testQueryClient()
     const paths = ['/repo/project', '/wt/task-a']
-    queryClient.setQueryData(queryKeys.session.sessions.checkouts(paths, 'activity'), {
+    client.setQueryData(queryKeys.session.sessions.checkouts(paths, 'activity'), {
       pages: [{ data: rows, has_more: false, next_cursor: null }],
       pageParams: [null],
     })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/repo/project"
-          paths={paths}
-          checkoutNames={new Map([['/wt/task-a', 'task-a']])}
-          onSessionSelect={onSelect}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    renderList({ path: '/repo/project', paths, checkoutNames: new Map([['/wt/task-a', 'task-a']]), onSessionSelect: onSelect }, client)
     return onSelect
   }
 
   it('tags sessions from a worktree with its name and leaves main-checkout rows untagged', () => {
     renderCheckouts([
-      session('w1', 'Worktree work', '/wt/task-a'),
-      session('m1', 'Main work', '/repo/project'),
+      checkoutRow('w1', 'Worktree work', '/wt/task-a'),
+      checkoutRow('m1', 'Main work', '/repo/project'),
     ])
 
     const worktreeRow = screen.getByText('Worktree work').closest('[data-session-row]') as HTMLElement
@@ -441,8 +270,8 @@ describe('WorkspaceSessionList — several checkouts', () => {
 
   it('drops rows from other workspaces when an older server ignores the filter', () => {
     renderCheckouts([
-      session('w1', 'Worktree work', '/wt/task-a'),
-      session('x1', 'Someone else', '/repo/other'),
+      checkoutRow('w1', 'Worktree work', '/wt/task-a'),
+      checkoutRow('x1', 'Someone else', '/repo/other'),
     ])
 
     expect(screen.getByText('Worktree work')).toBeTruthy()
@@ -450,7 +279,7 @@ describe('WorkspaceSessionList — several checkouts', () => {
   })
 
   it('selects a worktree session with its own workspace path', () => {
-    const onSelect = renderCheckouts([session('w1', 'Worktree work', '/wt/task-a')])
+    const onSelect = renderCheckouts([checkoutRow('w1', 'Worktree work', '/wt/task-a')])
 
     fireEvent.click(screen.getByText('Worktree work'))
 
@@ -460,125 +289,47 @@ describe('WorkspaceSessionList — several checkouts', () => {
 })
 
 describe('WorkspaceSessionList — the open session', () => {
-  const session = (id: string, title: string): SessionResponse => ({
-    id,
-    title,
-    workspace: '/test/workspace',
-    interaction_mode: 'code',
-    created_at: new Date().toISOString(),
-    updated_at: null,
-    agent_name: 'code',
-  })
-
   it('lists the open session even when it sits past the loaded page', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
-      pages: [{ data: [session('s-1', 'Recent one')], has_more: true, next_cursor: 'c1' }],
-      pageParams: [null],
-    })
-    queryClient.setQueryData(queryKeys.session.sessions.detail('s-old'), { ...session('s-old', 'Opened from a link'), messages: [] })
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="s-old"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    const client = testQueryClient()
+    seedPage(client, [session('s-1', 'Recent one')], { has_more: true, next_cursor: 'c1' })
+    client.setQueryData(queryKeys.session.sessions.detail('s-old'), { ...session('s-old', 'Opened from a link'), messages: [] })
+    renderList({ currentSessionId: 's-old' }, client)
 
     expect(await screen.findByText('Opened from a link')).toBeTruthy()
     expect(screen.getByText('Recent one')).toBeTruthy()
   })
 
   it('lists an open delegated session only under its parent, not again at the top level', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const client = testQueryClient()
     const parent: SessionResponse = { ...session('lead-1', 'Port the router'), subagents: [childRow('child-1', 'lead-1', 'explorer#1', 'Read the routes')] }
-    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
-      pages: [{ data: [parent], has_more: true, next_cursor: 'c1' }],
-      pageParams: [null],
-    })
-    queryClient.setQueryData(queryKeys.session.team('lead-1'), { team: [member('child-1', 'lead-1', 'explorer#1')] })
-    queryClient.setQueryData(queryKeys.session.sessions.detail('child-1'), {
+    seedPage(client, [parent], { has_more: true, next_cursor: 'c1' })
+    client.setQueryData(queryKeys.session.team('lead-1'), { team: [member('child-1', 'lead-1', 'explorer#1')] })
+    client.setQueryData(queryKeys.session.sessions.detail('child-1'), {
       ...session('child-1', 'explorer#1: Read the routes'),
       parent_session_id: 'lead-1',
       messages: [],
     })
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="child-1"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    renderList({ currentSessionId: 'child-1' }, client)
 
     expect(await screen.findByText('Read the routes')).toBeTruthy()
     expect(screen.queryByText('explorer#1: Read the routes')).toBeNull()
   })
 
   it('does not list a running delegated session at the top level', () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
-      pages: [{ data: [session('lead-2', 'Port the router')], has_more: false, next_cursor: null }],
-      pageParams: [null],
-    })
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          runningSessions={[{ ...session('child-2', 'explorer#1: Scan'), parent_session_id: 'lead-2', running: true }]}
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    const client = testQueryClient()
+    seedPage(client, [session('lead-2', 'Port the router')])
+    renderList({ runningSessions: [{ ...session('child-2', 'explorer#1: Scan'), parent_session_id: 'lead-2', running: true }] }, client)
 
     expect(screen.getByText('Port the router')).toBeTruthy()
     expect(screen.queryByText('explorer#1: Scan')).toBeNull()
   })
 
   it('puts an open session beyond the loaded page first when it has the newest activity', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const client = testQueryClient()
     const at = (title: string, last: string): SessionResponse => ({ ...session(title, title), last_message_at: last })
-    queryClient.setQueryData(queryKeys.session.sessions.workspace('/test/workspace', 'activity'), {
-      pages: [{
-        data: [at('Newer', '2026-01-02T00:00:00Z'), at('Older', '2026-01-01T00:00:00Z')],
-        has_more: true,
-        next_cursor: 'c1',
-      }],
-      pageParams: [null],
-    })
-    queryClient.setQueryData(queryKeys.session.sessions.detail('Used'), { ...at('Used', '2026-01-03T00:00:00Z'), messages: [] })
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/test/workspace"
-          currentSessionId="Used"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    seedPage(client, [at('Newer', '2026-01-02T00:00:00Z'), at('Older', '2026-01-01T00:00:00Z')], { has_more: true, next_cursor: 'c1' })
+    client.setQueryData(queryKeys.session.sessions.detail('Used'), { ...at('Used', '2026-01-03T00:00:00Z'), messages: [] })
+    renderList({ currentSessionId: 'Used' }, client)
 
     await screen.findByText('Used')
     const [used, newer, older] = ['Used', 'Newer', 'Older'].map((title) => screen.getByText(title))
@@ -587,21 +338,8 @@ describe('WorkspaceSessionList — the open session', () => {
   })
 
   it('offers Retry when the sessions fail to load', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     globalThis.fetch = mock(async () => new Response('boom', { status: 500 })) as unknown as typeof fetch
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspaceSessionList
-          path="/broken/workspace"
-          onSessionSelect={() => {}}
-          onSessionDelete={() => {}}
-          onSessionEdit={() => {}}
-          onSessionLongPress={() => {}}
-          onSessionContextActions={() => {}}
-        />
-      </QueryClientProvider>,
-    )
+    renderList({ path: '/broken/workspace' })
 
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load chats.")
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()

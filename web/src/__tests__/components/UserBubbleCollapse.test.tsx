@@ -15,6 +15,20 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
+/** One user message: the shape most tests here render. */
+function userBlocks(content: string, rest: Partial<ContentBlock> = {}): ContentBlock[] {
+  return [{ id: "1", type: "user", content, ...rest } as ContentBlock]
+}
+
+/** The bubble's expand/collapse buttons (the only ones with aria-expanded). */
+function expandToggles() {
+  return screen.queryAllByRole("button").filter((btn) => btn.getAttribute("aria-expanded") !== null)
+}
+
+function renderView(blocks: ContentBlock[]) {
+  return render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // AgentView UserBubble Tests
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,30 +37,18 @@ describe("AgentView — UserBubble collapse feature", () => {
   // ── Short message (≤8 lines) ────────────────────────────────────────────
 
   it("allows user bubbles to span full width on mobile and caps width from md up", () => {
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: "Full-width mobile message",
-      },
-    ]
+    const blocks = userBlocks("Full-width mobile message")
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     const wrapper = container.querySelector("div[class*='max-w-full'][class*='md:max-w-[78%]']")
     expect(wrapper).toBeTruthy()
   })
 
   it("allows long unbroken user text to wrap inside the bubble", () => {
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: "https://example.com/" + "a".repeat(180),
-      },
-    ]
+    const blocks = userBlocks("https://example.com/" + "a".repeat(180))
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     // ``overflow-clip``, not ``hidden``: a clipping scroller would stop the collapse button pinning.
     const bubble = container.querySelector("div[class*='min-w-0'][class*='max-w-full'][class*='overflow-clip']")
@@ -57,48 +59,32 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("shows full content without collapse button for short message (≤8 lines)", () => {
     const shortContent = "line1\nline2\nline3\nline4\nline5"
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: shortContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(shortContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // Full content visible
     expect(screen.getByText(/line1/)).toBeTruthy()
     expect(screen.getByText(/line5/)).toBeTruthy()
 
     // No expand/collapse button
-    const buttons = screen.queryAllByRole("button")
     // Filter out scroll-to-bottom button (if any)
-    const collapseButtons = buttons.filter((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseButtons = expandToggles()
     expect(collapseButtons.length).toBe(0)
   })
 
   it("shows full content for exactly 8 lines without collapse button", () => {
     const tenLines = Array.from({ length: 8 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: tenLines,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(tenLines, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // All 8 lines visible, unclipped
     expect(screen.getByText(/line8/)).toBeTruthy()
     expect(document.querySelector("p[data-collapsed]")).toBeNull()
 
     // No collapse button
-    const buttons = screen.queryAllByRole("button")
-    const collapseButtons = buttons.filter((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseButtons = expandToggles()
     expect(collapseButtons.length).toBe(0)
   })
 
@@ -106,16 +92,9 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("folds a message longer than 8 lines to its first 6", () => {
     const elevenLines = Array.from({ length: 9 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: elevenLines,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(elevenLines, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // The text stays in the DOM (copy, find) and is clipped to 6 lines.
     const text = document.querySelector("p[data-collapsed]") as HTMLElement
@@ -124,30 +103,21 @@ describe("AgentView — UserBubble collapse feature", () => {
     expect(text.style.maxHeight).toBe(`${6 * 1.625}em`)
 
     // Collapse button exists
-    const buttons = screen.queryAllByRole("button")
-    const collapseButtons = buttons.filter((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseButtons = expandToggles()
     expect(collapseButtons.length).toBe(1)
   })
 
   it("collapses long single-paragraph messages", async () => {
     const user = userEvent.setup()
     const longContent = `${"word ".repeat(160)}tail-marker`
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // Wrapped lines count, not newlines.
     expect(document.querySelector("p[data-collapsed]")).toBeTruthy()
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
     expect(collapseBtn).toBeTruthy()
 
     await user.click(collapseBtn!)
@@ -156,37 +126,21 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("collapse button has aria-expanded=false initially", () => {
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
     expect(collapseBtn?.getAttribute("aria-expanded")).toBe("false")
   })
 
   it("collapse button has title='Expand' when collapsed", () => {
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
     expect(collapseBtn?.getAttribute("aria-label")).toBe("Expand")
   })
 
@@ -195,23 +149,15 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("expands to show all content when collapse button is clicked", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // Initially clipped
     expect(document.querySelector("p[data-collapsed]")).toBeTruthy()
 
     // Click expand button
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
     await user.click(collapseBtn!)
 
     // Now unclipped
@@ -221,19 +167,11 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("changes aria-expanded to true when expanded", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
 
     await user.click(collapseBtn!)
 
@@ -243,19 +181,11 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("changes button title to 'Collapse' when expanded", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
 
     await user.click(collapseBtn!)
 
@@ -267,19 +197,11 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("collapses again when button is clicked a second time", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
 
     // Expand
     await user.click(collapseBtn!)
@@ -293,19 +215,11 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("returns to aria-expanded=false when collapsed again", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
 
     await user.click(collapseBtn!) // expand
     await user.click(collapseBtn!) // collapse
@@ -318,16 +232,9 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("shows copy button when timestamp is provided", () => {
     const content = "Test message"
     const timestamp = new Date()
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content,
-        timestamp,
-      },
-    ]
+    const blocks = userBlocks(content, { timestamp })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // Copy button should be present (aria-label="Copy prompt")
     const copyBtn = screen.getByLabelText("Copy prompt")
@@ -345,7 +252,7 @@ describe("AgentView — UserBubble collapse feature", () => {
       },
     ]
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     // Copy does not depend on the metadata row's contents.
     expect(screen.getByLabelText("Copy prompt")).toBeTruthy()
@@ -355,14 +262,7 @@ describe("AgentView — UserBubble collapse feature", () => {
     const user = userEvent.setup()
     const content = "Test message to copy"
     const timestamp = new Date()
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content,
-        timestamp,
-      },
-    ]
+    const blocks = userBlocks(content, { timestamp })
 
     // Mock clipboard API using defineProperty
     const clipboardWriteText = mock(() => Promise.resolve())
@@ -371,7 +271,7 @@ describe("AgentView — UserBubble collapse feature", () => {
       writable: true,
     })
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     const copyBtn = screen.getByLabelText("Copy prompt")
     await user.click(copyBtn)
@@ -385,16 +285,9 @@ describe("AgentView — UserBubble collapse feature", () => {
     const user = userEvent.setup()
     const content = "Test message"
     const timestamp = new Date("2026-04-29T12:00:00Z")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content,
-        timestamp,
-      },
-    ]
+    const blocks = userBlocks(content, { timestamp })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     // The hover region: the prompt and its row (one wrapper).
     const region = container.querySelector("[data-user-bubble] > div")
@@ -413,17 +306,9 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("shows the model from user message metadata in the prompt's hover row", async () => {
     const user = userEvent.setup()
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: "Test message",
-        timestamp: new Date("2026-04-29T12:00:00Z"),
-        extra: { model: "openrouter:anthropic/claude-sonnet-4.5" },
-      },
-    ]
+    const blocks = userBlocks("Test message", { timestamp: new Date("2026-04-29T12:00:00Z"), extra: { model: "openrouter:anthropic/claude-sonnet-4.5" } })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
     const modelLabel = container.querySelector("[data-model-name]") as HTMLElement
     expect(modelLabel.textContent).toBe("openrouter:anthropic/claude-sonnet-4.5")
     expect(modelLabel.closest("div")?.className).toContain("opacity-0")
@@ -435,16 +320,9 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("does not show a model label for legacy user messages without metadata", async () => {
     const user = userEvent.setup()
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: "Legacy message",
-        timestamp: new Date("2026-04-29T12:00:00Z"),
-      },
-    ]
+    const blocks = userBlocks("Legacy message", { timestamp: new Date("2026-04-29T12:00:00Z") })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
     await user.hover(container.querySelector("[data-user-bubble] > div")!)
 
     expect(screen.queryByText("gpt-4")).toBeNull()
@@ -455,16 +333,9 @@ describe("AgentView — UserBubble collapse feature", () => {
     const user = userEvent.setup()
     const content = "Test message"
     const timestamp = new Date("2026-04-29T12:00:00Z")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content,
-        timestamp,
-      },
-    ]
+    const blocks = userBlocks(content, { timestamp })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     const region = container.querySelector("[data-user-bubble] > div")
     const timeSpan = screen.getByText("12:00")
@@ -484,7 +355,7 @@ describe("AgentView — UserBubble collapse feature", () => {
       { id: "2", type: "user", content: "Latest", timestamp: new Date("2026-04-29T12:30:00Z") },
     ]
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     for (const time of ["12:00", "12:30"]) {
       const row = screen.getByText(time).closest("div") as HTMLElement
@@ -500,16 +371,9 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("shows gradient fade overlay when message is collapsed", () => {
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     // Find the gradient fade div (has pointer-events-none and inset-x-0 bottom-0)
     const gradientFade = container.querySelector("div[class*='pointer-events-none'][class*='inset-x-0'][class*='bottom-0']")
@@ -519,24 +383,16 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("hides gradient fade overlay when message is expanded", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     // Initially, gradient fade exists
     let gradientFade = container.querySelector("div[class*='pointer-events-none'][class*='inset-x-0'][class*='bottom-0']")
     expect(gradientFade).toBeTruthy()
 
     // Click expand
-    const buttons = screen.queryAllByRole("button")
-    const collapseBtn = buttons.find((btn) => btn.getAttribute("aria-expanded") !== null)
+    const collapseBtn = expandToggles()[0]
     await user.click(collapseBtn!)
 
     // Gradient fade should be gone (removed from DOM)
@@ -546,16 +402,9 @@ describe("AgentView — UserBubble collapse feature", () => {
 
   it("positions collapse button at the top right of the user bubble with room for text", () => {
     const longContent = Array.from({ length: 15 }, (_, i) => `line${i + 1}`).join("\n")
-    const blocks: ContentBlock[] = [
-      {
-        id: "1",
-        type: "user",
-        content: longContent,
-        timestamp: new Date(),
-      },
-    ]
+    const blocks = userBlocks(longContent, { timestamp: new Date() })
 
-    const { container } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView(blocks)
 
     const rail = container.querySelector("div[class*='absolute'][class*='top-1.5'][class*='right-1.5']")
     expect(rail?.querySelector("button[aria-expanded]")).toBeTruthy()
@@ -566,7 +415,7 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("keeps the collapse button in view while scrolling through an expanded message", async () => {
     const user = userEvent.setup()
     const longContent = Array.from({ length: 60 }, (_, i) => `line${i + 1}`).join("\n")
-    render(<AgentView blocks={[{ id: "1", type: "user", content: longContent }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "1", type: "user", content: longContent }])
 
     const toggle = screen.getByRole("button", { name: "Expand" })
     await user.click(toggle)
@@ -580,7 +429,7 @@ describe("AgentView — UserBubble collapse feature", () => {
   it("pins an opened subagent report's header, whose toggle closes it again", async () => {
     const user = userEvent.setup()
     const longReport = "Found:\n" + Array.from({ length: 8 }, (_, i) => `- Item ${i + 1}`).join("\n")
-    render(<AgentView blocks={[{ id: "r1", type: "user", content: longReport, extra: { from_agent: "explorer#1" } }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "r1", type: "user", content: longReport, extra: { from_agent: "explorer#1" } }])
     const toggle = screen.getByRole("button", { name: "Expand report from explorer#1" })
     const header = toggle.parentElement as HTMLElement
     expect(header.className).not.toContain("sticky")
@@ -604,7 +453,7 @@ describe("AgentView — UserBubble collapse feature", () => {
       },
     ]
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
     expect(screen.getByText("explorer#1")).toBeTruthy()
     expect(screen.getByText("Report from")).toBeTruthy()
     // A short report starts closed too.
@@ -626,7 +475,7 @@ describe("AgentView — UserBubble collapse feature", () => {
       },
     ]
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
 
     const toggleBtn = screen.getByRole("button", { name: "Expand report from explorer#1" })
     expect(toggleBtn.getAttribute("aria-expanded")).toBe("false")
@@ -664,7 +513,7 @@ describe("AgentView — UserBubble collapse feature", () => {
       },
     ]
 
-    render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
+    renderView(blocks)
     const copyBtn = screen.getByLabelText("Copy report")
     expect(copyBtn).toBeTruthy()
     await user.click(copyBtn)
@@ -684,7 +533,7 @@ describe("AgentView — design feedback in user messages", () => {
 
   it("shows the block as a card and only the typed text in the bubble", () => {
     const content = composeWithDesignFeedback("Please fix these", [feedback])
-    render(<AgentView blocks={[{ id: "u1", type: "user", content }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "u1", type: "user", content }])
     expect(screen.getByText("Please fix these")).toBeTruthy()
     const card = screen.getByRole("region", { name: "Browser comments · 2 comments" })
     expect(card.textContent).toContain("localhost:5173/pricing · Mobile 390×844")
@@ -697,7 +546,7 @@ describe("AgentView — design feedback in user messages", () => {
 
   it("renders a feedback-only message without an empty bubble", () => {
     const content = composeWithDesignFeedback("", [feedback])
-    const { container } = render(<AgentView blocks={[{ id: "u2", type: "user", content }]} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView([{ id: "u2", type: "user", content }])
     expect(screen.getByRole("region", { name: "Browser comments · 2 comments" })).toBeTruthy()
     expect(container.querySelector(".selectable-text")).toBeNull()
   })
@@ -715,7 +564,7 @@ describe("AgentView — plan comments in user messages", () => {
 
   it("shows the typed text in the bubble and the comments as a card under it", () => {
     const content = composeWithPlanComments("Also keep the old path", block)
-    render(<AgentView blocks={[{ id: "u1", type: "user", content }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "u1", type: "user", content }])
     expect(screen.getByText("Also keep the old path")).toBeTruthy()
     const card = screen.getByRole("region", { name: "Plan comments · 2 comments" })
     expect(card.textContent).toContain("rev 3")
@@ -729,7 +578,7 @@ describe("AgentView — plan comments in user messages", () => {
   it("renders a comments-only message without an empty bubble, beside design feedback", () => {
     const feedback: DesignFeedback = { where: "http://localhost:5173/", device: "Desktop", items: [{ n: 1, element: "<h1>", text: "", selector: "h1", source: null, html: "<h1>", styles: "", page: null, comment: "Bigger" }] }
     const content = composeWithPlanComments(composeWithDesignFeedback("", [feedback]), block)
-    const { container } = render(<AgentView blocks={[{ id: "u2", type: "user", content }]} currentBlocks={[]} isWorking={false} />)
+    const { container } = renderView([{ id: "u2", type: "user", content }])
     expect(screen.getByRole("region", { name: "Plan comments · 2 comments" })).toBeTruthy()
     expect(screen.getByRole("region", { name: "Browser comments · 1 comment" })).toBeTruthy()
     expect(container.querySelector(".selectable-text")).toBeNull()
@@ -802,7 +651,7 @@ describe("AgentView — UserBubble folds by rendered lines", () => {
     const { act } = await import("@testing-library/react")
     height = 5 * LINE
     const prompt = "a fairly long single paragraph prompt that wraps to a few lines in a wide chat and to many more once the sidebar and the dock are both open"
-    render(<AgentView blocks={[{ id: "1", type: "user", content: prompt }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "1", type: "user", content: prompt }])
     expect(document.querySelector("p[data-collapsed]")).toBeNull()
 
     height = 11 * LINE
@@ -817,7 +666,7 @@ describe("AgentView — UserBubble folds by rendered lines", () => {
   it("ignores a zero-width reading from a hidden chat column", async () => {
     const { act } = await import("@testing-library/react")
     height = 3 * LINE
-    render(<AgentView blocks={[{ id: "1", type: "user", content: "Reply with exactly: purple elephant, then list the three files you changed and say which test covers each of them" }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "1", type: "user", content: "Reply with exactly: purple elephant, then list the three files you changed and say which test covers each of them" }])
     expect(observedTexts).toBe(1)
 
     // Hidden: every character on its own line.
@@ -831,7 +680,7 @@ describe("AgentView — UserBubble folds by rendered lines", () => {
   // Measuring costs a style read, an observer and a second render per bubble;
   // a session opens with many short prompts that could never fold.
   it("does not measure a prompt too short to reach 8 lines in any bubble", () => {
-    render(<AgentView blocks={[{ id: "1", type: "user", content: "continue" }, { id: "2", type: "user", content: "yes\nand run the tests" }]} currentBlocks={[]} isWorking={false} />)
+    renderView([{ id: "1", type: "user", content: "continue" }, { id: "2", type: "user", content: "yes\nand run the tests" }])
     expect(observedTexts).toBe(0)
     expect(document.querySelector("p[data-collapsed]")).toBeNull()
   })

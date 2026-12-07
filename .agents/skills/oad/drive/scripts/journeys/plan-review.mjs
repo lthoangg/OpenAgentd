@@ -65,7 +65,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       expect((await review.boundingBox()).x).toBeGreaterThanOrEqual(0)
     } else {
       await expect(page.getByRole("list", { name: "Comments on the plan" })).toHaveCount(0)
-      await expect(page.getByText("Send or remove your plan comments first")).toBeVisible()
+      // The composer's card and the Plan tab's footer both say it: the first is enough.
+      await expect(page.getByText("Send or remove your plan comments first").first()).toBeVisible()
       await approvesDisabled()
     }
   })

@@ -93,7 +93,10 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
     await step("Test with a wrong key says Exa rejected it", async () => {
       await exaForm.getByLabel("Exa API key").fill("exa-wrong-key-9999")
       await exaForm.getByRole("button", { name: "Test" }).click()
-      await expect(dialog.getByText("✕ Exa rejected the API key (HTTP 401)")).toBeVisible()
+      // One plain line; Exa's own reason waits behind Details.
+      await expect(dialog.getByText("The test search failed. Check the key, then test again.")).toBeVisible()
+      await dialog.getByRole("button", { name: "Details of the error from the test search" }).click()
+      await expect(dialog.getByText("Exa rejected the API key (HTTP 401)")).toBeVisible()
     })
 
     await step("saving the right key puts Exa first, above the free search", async () => {

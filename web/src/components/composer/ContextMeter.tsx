@@ -49,7 +49,9 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
           {/* Thinner on a phone, with square ends: a gauge at rest, not a
               spinner beside Send (Phone system, mockup C6). */}
           <circle cx="9" cy="9" r={RADIUS} fill="none" stroke="var(--color-border-strong)" strokeWidth="2" className="phone:stroke-[1.5]" />
-          <circle
+          {/* Nothing to fill at 0%: a round cap on an empty arc draws a dot,
+              and the ring read as a spinner. */}
+          {progress > 0 && <circle
             cx="9"
             cy="9"
             r={RADIUS}
@@ -60,7 +62,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             className="phone:stroke-[1.5] phone:[stroke-linecap:butt]"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
-          />
+          />}
         </svg>
         <span>{percent}%</span>
       </PopoverTrigger>

@@ -9,9 +9,7 @@
  * review brings it forward on desktop.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
-import { act, cleanup, renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup } from '@testing-library/react'
 
 // The session plan, as the plan review's auto-open sees it.
 let planQuery: { isPending: boolean; data?: unknown; refetch: () => Promise<unknown> } = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
@@ -24,23 +22,9 @@ import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
 import type { PendingQuestion } from '@/api/question-types'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
+import { renderOverlayWith } from '@/__tests__/helpers/chatview/overlay-harness'
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-}
-
-function renderOverlay(overrides: Partial<UseOverlayStateArgs> = {}) {
-  const args: UseOverlayStateArgs = {
-    isMobile: false,
-    workspace: '/repo/project',
-    toggleScheduler: mock(() => useUIStore.getState().toggleScheduler()),
-    toggleRunPicker: mock(() => {}),
-    togglePalette: mock(() => {}),
-    toggleQuickOpen: mock(() => {}),
-    ...overrides,
-  }
-  return { args, ...renderHook(() => useOverlayState(args), { wrapper }) }
-}
+const renderOverlay = (overrides: Partial<UseOverlayStateArgs> = {}) => renderOverlayWith(useOverlayState, overrides)
 
 beforeEach(() => {
   useUIStore.setState({ uiOverlay: { kind: 'none' } })

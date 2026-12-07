@@ -7,9 +7,7 @@
  * window with no workspace, where there is no canvas.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SCHEDULER_LINK_SETTLE_MS, useOverlayState } from '@/components/AgentChatView/useOverlayState'
 import { openTelemetry, useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
@@ -17,10 +15,9 @@ import { isOverlayOpen } from '@/stores/overlay-state'
 import { USAGE_TAB, dockTabLabel, viewTab } from '@/components/WorkspacePanel/dock-tabs'
 import { dockOpenItems } from '@/components/WorkspacePanel/DockLauncher'
 import { useFakeTimers } from '../../fake-timers'
+import { queryWrapper } from '@/__tests__/helpers/chatview/overlay-harness'
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-}
+const wrapper = queryWrapper
 
 function renderOverlay(workspace: string | null, isMobile = false) {
   return renderHook(

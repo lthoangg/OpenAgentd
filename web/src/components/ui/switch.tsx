@@ -134,8 +134,8 @@ function Switch({
         // Touch: a 44px hit area around the 40×22 track (51×31 on a phone), without moving the layout.
         "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-0.5 pointer-coarse:before:-inset-y-2.75 pointer-coarse:before:content-['']",
         'phone:before:-inset-y-switch-phone-hit',
-        // Focus ring
-        'focus-visible:ring-2 focus-visible:ring-(--focus-ring) focus-visible:ring-offset-1 outline-none',
+        // Focus: the app's one outline (index.css → keyboard outline).
+        'outline-none',
         // Disabled
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
         className,

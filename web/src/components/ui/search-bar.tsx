@@ -127,7 +127,7 @@ function SearchBar({
             // tap anywhere down the frame lands in the field.
             '-my-px min-w-0 flex-1 self-stretch bg-transparent py-2 text-xs text-(--color-text) md:py-1.5',
             'placeholder:text-(--color-text-muted)',
-            'border-none outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none focus-visible:ring-0',
+            'border-none outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none',
             // Remove browser-default search cancel button — we render our own
             '[&::-webkit-search-cancel-button]:appearance-none',
             className,
@@ -145,7 +145,7 @@ function SearchBar({
               'mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm md:h-5 md:w-5',
               'text-(--color-text-subtle) transition-colors',
               'hover:bg-(--bg-key) hover:text-(--color-text)',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)',
+              'focus-visible:outline-none',
             )}
           >
             <X size={12} aria-hidden="true" />

@@ -230,6 +230,14 @@ export function connectionDisplayName(label: string, inBrowser = false): string 
   return inBrowser ? 'This server' : 'This computer'
 }
 
+/**
+ * A computer's name as it reads mid-sentence: the built-in labels "This
+ * computer" and "This server" are phrases, not names ("On this server").
+ */
+export function computerMidSentence(name: string): string {
+  return /^This (?:computer|server)$/.test(name) ? `t${name.slice(1)}` : name
+}
+
 /** What a notification calls the built-in server until its computer's name is known (the desktop shell's word). */
 const BUILT_IN_NOTIFICATION_NAME = 'This computer'
 /** The longest server name a notification title carries, in characters. */

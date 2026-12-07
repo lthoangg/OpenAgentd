@@ -28,7 +28,7 @@ function Checkbox({ className, onChange, onCheckedChange, checkClassName, ...pro
           'transition-[background-color,border-color,scale] [transition-duration:var(--motion-fast),var(--motion-fast),var(--motion-instant)] ease-(--ease-out)',
           'enabled:active:scale-90',
           'checked:border-(--color-accent) checked:bg-(--color-accent)',
-          'focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-50',
+          'disabled:cursor-not-allowed disabled:opacity-50',
           'aria-invalid:border-(--color-error) aria-invalid:ring-2 aria-invalid:ring-(--color-error)/20',
           className,
         )}

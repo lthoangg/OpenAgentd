@@ -100,7 +100,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
                       type="button"
                       data-mention-kind="file"
                       onClick={() => onMentionFileOpen(fileRef)}
-                      className="rounded-sm text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:ring-2 focus-visible:ring-(--focus-ring) focus-visible:outline-none"
+                      className="rounded-sm text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none"
                     >
                       {item.source}
                     </button>

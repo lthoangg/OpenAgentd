@@ -22,7 +22,7 @@ export function KeepGoingToggle({ decision }: { decision: PlanDecision }) {
       disabled={!canKeepGoing || decision.submitting}
       onClick={() => decision.setKeepGoing(!keepGoing)}
       className={cn(
-        'touch-hit relative flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-subhead tabular-nums transition-colors duration-(--motion-instant) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:opacity-50',
+        'touch-hit relative flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-subhead tabular-nums transition-colors duration-(--motion-instant) focus-visible:outline-none disabled:opacity-50',
         keepGoing ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)' : 'bg-(--bg-key) text-(--color-text-2)',
       )}
     >
@@ -78,7 +78,7 @@ export function KeepGoingControl({
             onChange={(event) => decision.setTurnsText(event.target.value)}
             onFocus={() => onTurnsFocusChange?.(true)}
             onBlur={() => onTurnsFocusChange?.(false)}
-            className="h-6 w-14 rounded-sm border border-(--color-border) bg-(--bg-page) px-1.5 text-right font-mono text-meta text-(--color-text) outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) aria-invalid:border-(--color-error) pointer-coarse:h-9"
+            className="h-6 w-14 rounded-sm border border-(--color-border) bg-(--bg-page) px-1.5 text-right font-mono text-meta text-(--color-text) outline-none focus:border-(--color-text-subtle) aria-invalid:border-(--color-error) pointer-coarse:h-9"
           />
           turns
         </label>

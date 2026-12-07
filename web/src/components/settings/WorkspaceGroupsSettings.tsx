@@ -297,7 +297,7 @@ export function WorkspaceGroupsSettings() {
                             type="button"
                             aria-label={`Remove ${repo.name} from ${group.name}`}
                             onClick={() => setMember(group, repo.path, false)}
-                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:ring-2 focus-visible:ring-(--focus-ring) focus-visible:outline-none disabled:cursor-default disabled:opacity-50 pointer-coarse:size-9"
+                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none disabled:cursor-default disabled:opacity-50 pointer-coarse:size-9"
                           >
                             <X size={ICON_SIZE_INLINE} aria-hidden="true" />
                           </button>
@@ -347,7 +347,7 @@ export function WorkspaceGroupsSettings() {
           className={cn(
             'flex h-9 w-full cursor-pointer items-center gap-2 border-t border-(--color-border-subtle) px-4 text-left text-xs font-medium text-(--color-text-muted) md:h-10',
             'transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/40 hover:text-(--color-text)',
-            'focus-visible:ring-2 focus-visible:ring-(--focus-ring) focus-visible:outline-none focus-visible:ring-inset',
+            'focus-visible:outline-none focus-visible:ring-inset',
           )}
         >
           <Plus size={ICON_SIZE} aria-hidden="true" />

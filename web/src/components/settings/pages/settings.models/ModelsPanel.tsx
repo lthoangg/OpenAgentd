@@ -213,7 +213,7 @@ export function ModelsPanel({
                 <button
                   type="button"
                   onClick={() => setShowAll(true)}
-                  className="w-full rounded-xs px-2 py-1.5 text-center text-xs md:text-meta text-(--color-text-muted) hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+                  className="w-full rounded-xs px-2 py-1.5 text-center text-xs md:text-meta text-(--color-text-muted) hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none"
                 >
                   Show all {visible.length} {search.trim() ? 'matches' : 'models'}
                 </button>

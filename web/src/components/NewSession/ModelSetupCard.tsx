@@ -179,7 +179,7 @@ export function ModelSetupCard({
         disabled={pending !== null}
         className={cn(
           'flex h-9 min-w-0 items-center rounded-sm px-2.5 text-left text-xs transition-colors pointer-coarse:h-9',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:opacity-50',
+          'focus-visible:outline-none disabled:opacity-50',
           active
             ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
             : 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)',

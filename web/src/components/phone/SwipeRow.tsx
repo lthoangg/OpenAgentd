@@ -348,7 +348,7 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
             }}
             className={cn(
               'flex h-full min-w-0 flex-1 items-center justify-center px-1 text-xs font-medium select-none transition-opacity duration-(--motion-instant) active:opacity-70',
-              'focus-visible:ring-2 focus-visible:ring-(--focus-ring) focus-visible:outline-none focus-visible:ring-inset',
+              'focus-visible:outline-none focus-visible:ring-inset',
               TONE[tone],
             )}
           >

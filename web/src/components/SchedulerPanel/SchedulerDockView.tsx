@@ -17,6 +17,7 @@ import { TaskDetailView } from './TaskDetailView'
 import { TaskListPane } from './TaskListPane'
 import { SchedulerChromeContext } from './chrome'
 import { useSchedulerDraftGuard } from './draftGuard'
+import { computerMidSentence } from '@/lib/app-backend'
 
 type Pane = 'list' | 'detail' | 'create'
 
@@ -79,7 +80,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
             {/* min-h, not h: on touch the 36px New button grows the bar. */}
             <div className="flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) py-1.5 pr-1 pl-3">
               <p className="min-w-0 flex-1 text-xs text-(--color-text-muted)">
-                On {computer}. They run while it is awake, with or without a window.
+                On {computerMidSentence(computer)}. They run while it is awake, with or without a window.
               </p>
               <Button
                 type="button"

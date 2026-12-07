@@ -45,9 +45,9 @@ const STATE: Record<WaitingItem['state'], StatusView> = {
 }
 
 /** The same pill as the footer's files toggle: 24px, 36px on touch, 28px on a phone. */
-const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:px-1.5'
+const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:px-1.5'
 const ROW_CLASS = 'flex min-h-9 w-full items-center gap-3 rounded-sm px-2 py-1 text-left max-md:pointer-coarse:min-h-(--phone-control)'
-const ROW_BUTTON_CLASS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--bg-key) active:bg-(--bg-key) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)'
+const ROW_BUTTON_CLASS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--bg-key) active:bg-(--bg-key) focus-visible:outline-none'
 
 /**
  * `Waiting for 3 sessions and 1 command`, and `· 1 needs you` when a session

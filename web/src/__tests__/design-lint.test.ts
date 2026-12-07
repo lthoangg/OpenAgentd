@@ -106,6 +106,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'focus-ring-class',
+    why: 'keyboard focus is the one 2px outline index.css draws on every control; a focus-visible ring on top drew a second ring in a second blue',
+    pattern: /(?<![\w-])focus-visible:ring-(?!inset(?![\w-]))[\w-]*(?:\([^)]*\))?(?:\/\d+)?/g,
+    allow: {},
+  },
+  {
     name: 'accent-selection-fill',
     why: 'a chosen segment, tab or option fills with --color-fill-selected (a raised tone on dark), not the near-white accent, which outshines the content in dark mode',
     pattern: /(?:[\w-]+:)?bg-\(--color-accent\)\s+(?:[\w-]+:)?text-\(--color-text-on-accent\)/g,
@@ -121,10 +127,7 @@ const RULES: Rule[] = [
     name: 'faint-focus-ring',
     why: 'keyboard focus is a solid 2px ring or outline in --focus-ring; a 40% one is hard to see',
     pattern: /focus-visible:(?:ring|outline)-\(--focus-ring\)\/\d+/g,
-    allow: {
-      // The composer's attachment strip: the composer stays exactly as it is.
-      'components/FilePreviewStrip.tsx': 5,
-    },
+    allow: {},
   },
   {
     name: 'blue-field-focus',
@@ -357,7 +360,6 @@ const RULES: Rule[] = [
       'tray/shortcuts.ts': 1,
       // The second line of a JSX comment (the comment filter sees only the first).
       'components/AgentChatView/AgentChatHeader.tsx': 1,
-      'components/WorkspacePanel/CloseTerminalDialog.tsx': 1,
       'components/SettingsModal.tsx': 1,
     },
   },
@@ -438,6 +440,23 @@ describe('design lint', () => {
     expect(handRolled).toEqual([])
   })
 
+  // A class or var() naming a custom property that no stylesheet or style
+  // object defines resolves to nothing: a card lost its corners
+  // (--radius-card), plugin dots their fill (--color-success-text), a frame
+  // turned to the text colour (--border-subtle).
+  it('undefined-css-var: every --token a class or var() reads is defined somewhere', () => {
+    expect(undefinedVars()).toEqual({
+      // The website's logo stylesheet, kept here as its source; the site defines --signal.
+      'lib/brand/logo.css': ['--signal'],
+    })
+  })
+
+  it('undefined-css-var finds a missing token in a class and in var(), and leaves fallbacks and templates alone', () => {
+    const defined = new Set(['--ok'])
+    expect(missingVars('rounded-(--radius-card) bg-(--ok) border-(--nope)/40', defined)).toEqual(['--radius-card', '--nope'])
+    expect(missingVars('fill: var(--gone); left: var(--tail-x, 20px); var(--motion-${step})', defined)).toEqual(['--gone'])
+  })
+
   // Text that does a job (labels, hints, keys, errors) is never under 11px,
   // at any text size: arbitrary sizes in classes, and every size in the CSS.
   describe('text-floor: no text under 11px', () => {
@@ -470,4 +489,47 @@ function subFloorSizes(line: string): string[] {
   return [...line.matchAll(SIZE)]
     .filter(([, value, unit]) => Number(value) * (unit === 'rem' ? 16 : 1) < 11)
     .map(([, value, unit]) => `${value}${unit}`)
+}
+
+/** Every source and stylesheet under src, tests excluded. */
+function styleAndSourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : styleAndSourceFiles(path)
+    return /\.(ts|tsx|css)$/.test(name) ? [path] : []
+  })
+}
+
+/** Custom properties a stylesheet declares (`--x:`) or code sets (`'--x':`, `['--x' as string]`, `setProperty('--x'`). */
+function definedVars(texts: string[]): Set<string> {
+  const defined = new Set<string>()
+  for (const text of texts) {
+    for (const [, name] of text.matchAll(/(--[\w-]+)\s*:/g)) defined.add(name)
+    for (const [, name] of text.matchAll(/['"`](--[\w-]+)['"`]\s*(?:as\s+\w+\s*)?[:,\]]/g)) defined.add(name)
+    for (const [, name] of text.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) defined.add(name)
+  }
+  return defined
+}
+
+/** Tokens read by a class (`bg-(--x)`) or a `var(--x)` with no fallback that `defined` lacks; a name built in a template (`--motion-${…}`) is skipped. */
+function missingVars(text: string, defined: Set<string>): string[] {
+  const missing: string[] = []
+  const lines = text.split('\n').filter((line) => !COMMENT_LINE.test(line.trim()))
+  for (const [, name, after] of lines.join('\n').matchAll(/(?:-\(|var\()(--[\w-]*[\w])(\s*,|\$\{|-\$\{|-\*)?/g)) {
+    if (after || defined.has(name) || missing.includes(name)) continue
+    missing.push(name)
+  }
+  return missing
+}
+
+function undefinedVars(): Record<string, string[]> {
+  const files = styleAndSourceFiles(SRC)
+  const texts = files.map((file) => readFileSync(file, 'utf8'))
+  const defined = definedVars(texts)
+  const out: Record<string, string[]> = {}
+  files.forEach((file, index) => {
+    const missing = missingVars(texts[index], defined)
+    if (missing.length) out[relative(SRC, file)] = missing
+  })
+  return out
 }

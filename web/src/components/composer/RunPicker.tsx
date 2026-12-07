@@ -284,7 +284,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
             onClick={back}
             aria-label={`Back to models (${page.model})`}
             className={cn(
-              'inline-flex min-w-0 items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)',
+              'inline-flex min-w-0 items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none',
               touch ? 'min-h-8 text-sm' : 'text-meta',
             )}
           >

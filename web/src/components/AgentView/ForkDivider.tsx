@@ -42,7 +42,7 @@ export function ForkDivider({ fork, more = false, onOpenSession }: {
           type="button"
           onClick={open}
           aria-label={`Open the chat this was forked from: ${name}`}
-          className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-xs align-bottom font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9"
+          className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-xs align-bottom font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none pointer-coarse:min-h-9"
         >
           <span className="truncate">{name}</span>
           <ArrowUpRight size={12} aria-hidden="true" className="shrink-0" />

@@ -115,7 +115,7 @@ function PluginSettingsSlot({ plugin }: { plugin: string }) {
   const contribution = data?.plugins.find((p) => p.plugin === plugin)
   if (contribution?.settings_page) {
     return (
-      <div className="h-72 overflow-hidden rounded-md border border-(--border-subtle)">
+      <div className="h-72 overflow-hidden rounded-(--radius-surface) border border-(--color-border-subtle)">
         <PluginPanelView plugin={plugin} panel="settings" title={`${plugin} settings`} mode="settings" />
       </div>
     )

@@ -624,7 +624,7 @@ export function CommandPalette({
                 type="button"
                 onClick={() => showPage(null)}
                 aria-label={trail.length > 1 ? `Back to ${trail[trail.length - 2].title}` : 'Back to all commands'}
-                className="inline-flex min-w-0 max-w-[60%] items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+                className="inline-flex min-w-0 max-w-[60%] items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
               >
                 <ChevronLeft size={12} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{trail.map((t) => t.title).join(' › ')}</span>
@@ -637,7 +637,7 @@ export function CommandPalette({
                 type="button"
                 onClick={widenScope}
                 aria-label="Files only. Search everything instead"
-                className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
               >
                 <span>Files</span>
                 <X size={12} className="shrink-0" aria-hidden="true" />
@@ -653,7 +653,7 @@ export function CommandPalette({
               spellCheck={false}
               enterKeyHint="search"
               // 16px on touch phones, or iOS zooms the page when the field takes focus.
-              className="min-w-0 flex-1 border-none bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none focus-visible:ring-0 md:text-sm max-md:pointer-coarse:text-base"
+              className="min-w-0 flex-1 border-none bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none md:text-sm max-md:pointer-coarse:text-base"
               aria-label={searchLabel}
             />
             {query && (

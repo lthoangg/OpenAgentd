@@ -122,7 +122,7 @@ function ImageCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
       <button
         type="button"
         onClick={onOpen}
-        className="overflow-hidden rounded-md focus-visible:ring-2 focus-visible:ring-(--focus-ring)/40 focus-visible:outline-none"
+        className="overflow-hidden rounded-md focus-visible:outline-none"
         aria-label={`Preview ${file.name}`}
       >
         {error
@@ -157,7 +157,7 @@ function VideoCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
       <button
         type="button"
         onClick={onOpen}
-        className="flex flex-col overflow-hidden rounded-md border border-(--color-border) bg-(--bg-card) focus-visible:ring-2 focus-visible:ring-(--focus-ring)/40 focus-visible:outline-none"
+        className="flex flex-col overflow-hidden rounded-md border border-(--color-border) bg-(--bg-card) focus-visible:outline-none"
         aria-label={`Preview ${file.name}`}
       >
         <video
@@ -190,7 +190,7 @@ function AudioCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
         <button
           type="button"
           onClick={onOpen}
-          className="flex items-center gap-1.5 rounded-xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)/40"
+          className="flex items-center gap-1.5 rounded-xs text-left focus-visible:outline-none"
           aria-label={`Preview ${file.name}`}
         >
           <FileTypeIcon name={file.name} size={12} />
@@ -221,7 +221,7 @@ function PdfCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
       <button
         type="button"
         onClick={onOpen}
-        className="flex flex-col overflow-hidden rounded-md border border-(--color-border) bg-(--bg-card) focus-visible:ring-2 focus-visible:ring-(--focus-ring)/40 focus-visible:outline-none"
+        className="flex flex-col overflow-hidden rounded-md border border-(--color-border) bg-(--bg-card) focus-visible:outline-none"
         aria-label={`Preview ${file.name}`}
       >
         <PdfThumbnail
@@ -268,7 +268,7 @@ function TextCard({ file, onRemove, onOpen }: Omit<CardProps, 'blobUrl'> & { blo
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-47.5 flex-col overflow-hidden rounded-md border border-(--color-border) bg-(--bg-card) text-left focus-visible:ring-2 focus-visible:ring-(--focus-ring)/40 focus-visible:outline-none"
+        className="flex w-47.5 flex-col overflow-hidden rounded-md border border-(--color-border) bg-(--bg-card) text-left focus-visible:outline-none"
         aria-label={`Preview ${file.name}`}
       >
         <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 py-1.5">

@@ -95,7 +95,7 @@ export function TaskListItem({
       onPointerLeave={clearLongPress}
       aria-current={isSelected || undefined}
       className={cn(
-        'group relative min-h-16 w-full px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)',
+        'group relative min-h-16 w-full px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-inset',
         listRowSurface(isSelected),
       )}
     >

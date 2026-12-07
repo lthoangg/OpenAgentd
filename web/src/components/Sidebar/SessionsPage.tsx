@@ -15,7 +15,7 @@ import { HealthDot } from '@/components/HealthDot'
 import { PhoneBackButton } from '@/components/phone/PhoneNavBar'
 import { usePressSlide } from '@/hooks/use-press-slide'
 import { apiBaseUrl } from '@/api/base-url'
-import { connectionDisplayName, formatBackendConnectionLabel } from '@/lib/app-backend'
+import { computerMidSentence, connectionDisplayName, formatBackendConnectionLabel } from '@/lib/app-backend'
 import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
@@ -92,7 +92,7 @@ function SessionsServerLine({ onOpenServers }: { onOpenServers: () => void }) {
       onClick={onOpenServers}
       data-sessions-server=""
       aria-label={`${name}, ${state}. Show computers`}
-      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center gap-1.5 rounded-sm text-left text-subhead text-(--color-text-muted) transition-opacity active:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center gap-1.5 rounded-sm text-left text-subhead text-(--color-text-muted) transition-opacity active:opacity-50 focus-visible:outline-none"
     >
       <span
         aria-hidden="true"
@@ -135,7 +135,7 @@ export function SessionsPageHeader({
         ref={searchRef}
         type="button"
         onClick={onSearch}
-        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-md bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-md bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
       >
         <Search size={16} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 truncate">Search chats</span>
@@ -151,7 +151,7 @@ function EndRow({ label, line, onClick }: { label: string; line: string; onClick
       type="button"
       onClick={onClick}
       aria-label={`${label}. ${line}`}
-      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key)/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)"
+      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key)/60 focus-visible:outline-none focus-visible:ring-inset"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-(--color-text)">{label}</span>
@@ -186,9 +186,9 @@ export function SessionsPageEnd({ onOpenScheduler, onOpenUsage }: { onOpenSchedu
   const week = useObservabilitySummaryQuery(7, {}).data
   const usageLine = week ? `${formatSpend(week.totals.estimated_cost_usd ?? 0)} this week` : 'Spend, turns and speed'
   return (
-    <section aria-label={`On ${name}`} data-sessions-page-end="" className="mx-1.5 mt-4 mb-6">
-      <h2 className="truncate px-3 pb-1 text-meta font-medium text-(--color-text-muted)">On {name}</h2>
-      <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-(--radius-card) bg-(--bg-card)">
+    <section aria-label={`On ${computerMidSentence(name)}`} data-sessions-page-end="" className="mx-1.5 mt-4 mb-6">
+      <h2 className="truncate px-3 pb-1 text-meta font-medium text-(--color-text-muted)">On {computerMidSentence(name)}</h2>
+      <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-(--radius-surface) bg-(--bg-card)">
         <EndRow label="Automations" line={automationsLine(tasks?.tasks)} onClick={onOpenScheduler} />
         <EndRow label="Usage" line={usageLine} onClick={onOpenUsage} />
       </div>

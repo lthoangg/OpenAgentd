@@ -45,7 +45,7 @@ export interface AssistantTurnFooterProps {
 const NO_FILES: readonly ChangedFileInfo[] = []
 
 /** The files toggle carries numbers, so it is a short pill, not a square. */
-const FILES_CLASS = 'relative touch-hit inline-flex h-6 shrink-0 items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text-2) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text-2) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:gap-1 max-md:pointer-coarse:px-1.5 max-md:pointer-coarse:text-meta'
+const FILES_CLASS = 'relative touch-hit inline-flex h-6 shrink-0 items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text-2) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text-2) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:gap-1 max-md:pointer-coarse:px-1.5 max-md:pointer-coarse:text-meta'
 
 /**
  * An icon action on the footer (DESIGN.md → Transcript rows): muted, shown at
@@ -248,7 +248,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             <button
               type="button"
               onClick={openInUsage}
-              className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9"
+              className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
             >
               Open chat in Usage
             </button>
@@ -261,7 +261,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           <PopoverTrigger
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
-            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text-2) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
+            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text-2) focus-visible:outline-none pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </PopoverTrigger>
@@ -288,7 +288,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             <button
               type="button"
               onClick={openInUsage}
-              className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9"
+              className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
             >
               Open chat in Usage
             </button>

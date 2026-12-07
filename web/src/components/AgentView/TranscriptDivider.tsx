@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 const MUTED = 'text-(--color-text-muted)'
 
 const TOGGLE_CLASS =
-  'inline-flex min-w-0 items-center gap-1.5 rounded-xs px-1 text-center text-xs transition-colors duration-(--motion-instant) hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9'
+  'inline-flex min-w-0 items-center gap-1.5 rounded-xs px-1 text-center text-xs transition-colors duration-(--motion-instant) hover:text-(--color-text) focus-visible:outline-none pointer-coarse:min-h-9'
 
 function Rule() {
   return <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-(--color-border)" />

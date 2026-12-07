@@ -15,7 +15,7 @@ const css = read('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The unlayered rule that insets the outline: its selector and its body. */
 function insetRule(): { selector: string; body: string } | null {
-  const match = css.match(/(:where\(button, select, a\[href\], \[tabindex\]\):focus-visible:is\([^{]*\))\s*\{([^}]*)\}/)
+  const match = css.match(/(:where\(button, select, a\[href\], \[tabindex\], input\[type="checkbox"\], input\[type="radio"\]\):focus-visible:is\([^{]*\))\s*\{([^}]*)\}/)
   return match ? { selector: match[1]!, body: match[2]! } : null
 }
 

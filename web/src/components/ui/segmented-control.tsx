@@ -71,7 +71,7 @@ export function segmentedItemClass({
   return cn(
     'inline-flex h-full items-center justify-center gap-1.5 font-medium whitespace-nowrap select-none',
     'transition-colors duration-(--motion-instant)',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)',
+    'focus-visible:outline-none focus-visible:ring-inset',
     dimDisabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : 'disabled:cursor-default',
     '[&_svg]:pointer-events-none [&_svg]:shrink-0',
     ITEM_SIZE[size],

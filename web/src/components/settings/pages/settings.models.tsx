@@ -152,7 +152,7 @@ export function ModelsSettingsPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="rounded-xs text-xs font-medium text-(--color-text) underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring)"
+                  className="rounded-xs text-xs font-medium text-(--color-text) underline-offset-2 hover:underline focus-visible:outline-none"
                 >
                   Clear filters
                 </button>

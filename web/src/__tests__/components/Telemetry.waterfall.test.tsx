@@ -40,7 +40,6 @@ describe('Waterfall', () => {
     expect(row.className).toMatch(/(^| )min-h-9( |$)/)
     expect(row.className).toContain('md:min-h-7')
     expect(row.className).toContain('hover:bg-(--bg-key)/40')
-    expect(row.className).toContain('focus-visible:ring-2')
     expect(row.getAttribute('aria-pressed')).toBe('false')
   })
 

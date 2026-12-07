@@ -25,6 +25,7 @@ import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DockLoadError } from '../WorkspacePanel/DockLoadError'
 import { WorkspacePicker } from './WorkspacePicker'
+import { computerMidSentence } from '@/lib/app-backend'
 
 const NO_REPOSITORIES: CodingWorkspaceTreeRepository[] = []
 
@@ -75,8 +76,6 @@ export function NewSessionScreen({
     : null
   const { name: computer } = useComputerName()
 
-  // "This computer" and "This server" are names that read lower case mid-sentence.
-  const midSentence = (name: string) => (/^This (?:computer|server)$/.test(name) ? `t${name.slice(1)}` : name)
   const where = (
     <div className={`flex min-w-0 max-w-full items-center gap-1 ${phone ? '' : 'justify-center'}`}>
       <WorkspacePicker
@@ -88,7 +87,7 @@ export function NewSessionScreen({
         onSelect={onSelectWorkspace}
         onOpenFolder={onOpenFolder}
       />
-      <span className="min-w-0 truncate text-sm text-(--color-text-muted)">on {midSentence(computer)}</span>
+      <span className="min-w-0 truncate text-sm text-(--color-text-muted)">on {computerMidSentence(computer)}</span>
     </div>
   )
 

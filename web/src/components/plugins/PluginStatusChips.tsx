@@ -15,9 +15,9 @@ export interface PluginStatusChipsProps {
 }
 
 function toneDotClass(tone: string | null): string | null {
-  if (tone === 'ok' || tone === 'success') return 'bg-(--color-success-text)'
-  if (tone === 'warn' || tone === 'warning') return 'bg-(--color-warning-text)'
-  if (tone === 'error') return 'bg-(--color-error-text)'
+  if (tone === 'ok' || tone === 'success') return 'bg-(--accent-green-text)'
+  if (tone === 'warn' || tone === 'warning') return 'bg-(--accent-orange-text)'
+  if (tone === 'error') return 'bg-(--color-error)'
   if (tone === 'info') return 'bg-(--color-text-2)'
   return null
 }

@@ -1686,16 +1686,11 @@ html[data-app-hidden="true"] *::after {
 .tool-desc .oa-prose em                   { color: var(--color-text-muted); }
 .tool-desc .oa-prose code                 { font-size: 0.85em; color: var(--color-text-muted); background: var(--bg-key); }
 
-/* Tooltips disabled on mobile / touch devices */
-/* A solid keyboard outline remains visible independently of translucent
- * decorative rings. Identity blue is unchanged; use its AA text tone. */
-:root {
-  --focus-outline: #174A73;
-}
-:root.dark {
-  --focus-outline: #9DD0F5;
-}
-:where(button, select, a[href], [tabindex]):focus-visible {
+/* Keyboard focus: one solid 2px outline in --focus-outline (tokens.css) on
+ * every control, the app's only focus mark. Components draw no focus ring of
+ * their own (design-lint → focus-ring-class); text fields show focus with a
+ * stronger edge instead. */
+:where(button, select, a[href], [tabindex], input[type="checkbox"], input[type="radio"]):focus-visible {
   outline: 2px solid var(--focus-outline);
   outline-offset: 2px;
 }
@@ -1705,7 +1700,7 @@ html[data-app-hidden="true"] *::after {
  * it to a stray bar on one side. The rule above overrides any offset a
  * component sets, so the utilities those controls already carry are matched
  * here to keep meaning what they say. */
-:where(button, select, a[href], [tabindex]):focus-visible:is(
+:where(button, select, a[href], [tabindex], input[type="checkbox"], input[type="radio"]):focus-visible:is(
   [data-focus-ring="inset"],
   .oa-menu-item,
   [class~="focus-visible:ring-inset"],

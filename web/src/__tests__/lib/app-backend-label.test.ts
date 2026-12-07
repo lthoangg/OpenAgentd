@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { formatBackendConnectionLabel } from '@/lib/app-backend'
+import { computerMidSentence, formatBackendConnectionLabel } from '@/lib/app-backend'
 import type { AppBackendStatus } from '@/lib/app-backend'
 
 function status(overrides: Partial<AppBackendStatus> = {}): AppBackendStatus {
@@ -73,5 +73,15 @@ describe('formatBackendConnectionLabel', () => {
     it('shows only the fingerprint for a kind outside the known set', () => {
       expect(formatBackendConnectionLabel({ ...bridge(), account_device: { device_id: 'd', fingerprint: '9C02 E1B7', kind: '<b>x</b>' } }, '/api')).toBe('9C02 E1B7')
     })
+  })
+})
+
+describe('computerMidSentence', () => {
+  // The phone's server page read "On This server" under its list.
+  it('lowers the built-in labels mid-sentence and keeps real names', () => {
+    expect(`On ${computerMidSentence('This server')}`).toBe('On this server')
+    expect(computerMidSentence('This computer')).toBe('this computer')
+    expect(computerMidSentence('Studio Mac')).toBe('Studio Mac')
+    expect(computerMidSentence('This server room')).toBe('This server room')
   })
 })

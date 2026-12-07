@@ -29,7 +29,6 @@
  *   - ``withTokenParam()`` appends ``_token=`` to URLs in desktop mode,
  *     uses ``&`` vs ``?`` based on existing query string, and is a
  *     no-op without a token.
- *   - ``isDesktopMode()`` reflects whether ``__OAD_TOKEN__`` is set.
  *
  * Each test uses a fresh module import (``?nonce=...``) so the
  * ``installed`` flag and any monkey-patched globals don't leak between
@@ -727,31 +726,5 @@ describe("withTokenParam", () => {
     window.__OAD_TOKEN__ = "abc"
     const auth = await freshAuth()
     expect(auth.withTokenParam("/api/files/x#page=2")).toBe("/api/files/x?_token=abc#page=2")
-  })
-})
-
-// ════════════════════════════════════════════════════════════════════════════
-//  isDesktopMode
-// ════════════════════════════════════════════════════════════════════════════
-describe("isDesktopMode", () => {
-  it("is false when __OAD_TOKEN__ is unset", async () => {
-    const auth = await freshAuth()
-    expect(auth.isDesktopMode()).toBe(false)
-  })
-
-  it("is true when __OAD_TOKEN__ is a non-empty string", async () => {
-    window.__OAD_TOKEN__ = "abc"
-    const auth = await freshAuth()
-    expect(auth.isDesktopMode()).toBe(true)
-  })
-
-  it("is true even for empty-string token (token is *defined*, just blank)", async () => {
-    // The current contract is: ``getToken() !== undefined`` — an empty
-    // string still counts as "desktop mode" even though the install
-    // path treats it as no-op. This test pins that semantics so a
-    // future refactor doesn't change behaviour silently.
-    window.__OAD_TOKEN__ = ""
-    const auth = await freshAuth()
-    expect(auth.isDesktopMode()).toBe(true)
   })
 })

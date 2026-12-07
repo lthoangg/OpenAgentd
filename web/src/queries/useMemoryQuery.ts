@@ -5,7 +5,6 @@ import {
   getMemoryFile,
   putMemoryFile,
   deleteMemoryFile,
-  lintMemory,
 } from '@/api/client'
 import { queryKeys } from './keys'
 
@@ -23,14 +22,6 @@ export function useMemoryFileQuery(path: string | null) {
     queryFn: () => getMemoryFile(path as string),
     enabled: !!path,
     staleTime: 5_000,
-  })
-}
-
-export function useMemoryLintQuery(enabled: boolean = false) {
-  return useQuery({
-    queryKey: queryKeys.memory.lint(),
-    queryFn: () => lintMemory(),
-    enabled,
   })
 }
 

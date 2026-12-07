@@ -44,8 +44,5 @@ export function useAccountRows(
   )
 }
 
-/** The desktop's name for it (the Server dialog). */
-export const useDesktopAccountRows = useAccountRows
-
 /** Settings closes once a computer is opened from its page. */
 export const closeSettings = () => useSettingsStore.getState().closeSettings()

@@ -24,10 +24,8 @@ export const queryKeys = {
   serverName: () => ['server-name'] as const,
   agentRegistry: (workspace?: string | null) => workspace ? ['agents', 'registry', workspace] as const : ['agents', 'registry'] as const,
   session: {
-    // NOTE: there is no separate agent-status key. The home-page "is agent mode
-    // available" probe projects the shared ``agentRegistry`` entry with `select`
-    // (see queries/useAgentStatusQuery.ts) so both surfaces share one request to
-    // the agent-globbing /agent/agents endpoint.
+    // NOTE: there is no separate agent-status key: agent status is projected
+    // from the shared ``agentRegistry`` entry, so one request serves both.
     sessions: {
       all: () => ['session', 'sessions'] as const,
       infinite: () => ['session', 'sessions', 'infinite'] as const,

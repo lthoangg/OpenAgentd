@@ -1,13 +1,9 @@
 export { useHealthQuery, useServerCapability, CAPABILITY } from './useHealthQuery'
 export { useAgentsQuery } from './useAgentsQuery'
-export { useAgentStatusQuery } from './useAgentStatusQuery'
 export {
   useSessionsQuery,
-  useDeleteSessionMutation,
-  useUpdateSessionTitleMutation,
 } from './useSessionsQuery'
-export { useWorkspaceFilesQuery } from './useWorkspaceFilesQuery'
-export { useChatWorkspace, isChatWorkspacePath } from './useChatWorkspace'
+export { useChatWorkspace } from './useChatWorkspace'
 export {
   useAgentSettingsQuery,
   useRegistryQuery,
@@ -23,14 +19,12 @@ export {
 export {
   useMemoryTreeQuery,
   useMemoryFileQuery,
-  useMemoryLintQuery,
   useSaveMemoryFileMutation,
   useDeleteMemoryFileMutation,
 } from './useMemoryQuery'
 export { useObservabilitySummaryQuery } from './useObservabilitySummaryQuery'
 export {
   useInfiniteTracesQuery,
-  useTracesQuery,
   useTraceDetailQuery,
 } from './useTracesQuery'
 export {
@@ -75,7 +69,6 @@ export {
   useResetProviderUsageMutation,
   useSaveProviderMutation,
   useSaveProviderVisibleModelsMutation,
-  useTestProviderMutation,
   useDisconnectProviderMutation,
   useDisconnectOauthProviderMutation,
   useAddProviderCredentialMutation,
@@ -92,4 +85,4 @@ export {
   useUpdateTitleGenerationSettingsMutation,
 } from './useTitleGenerationSettingsQuery'
 export { queryKeys } from './keys'
-export { forgetProviderUsage, forgetProviderUsageKey } from './providerUsageCache'
+export { forgetProviderUsage } from './providerUsageCache'

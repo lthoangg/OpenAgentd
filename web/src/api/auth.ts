@@ -422,12 +422,3 @@ export function apiAuthHeaders(url: string): Record<string, string> {
   const token = isLocalApiRequest(url) ? getToken(url) : undefined
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
-
-export function isDesktopMode(): boolean {
-  if (typeof window === 'undefined') return false
-  return (
-    window[TOKEN_KEY] !== undefined ||
-    nativeAccessKeys.size > 0 ||
-    Boolean(window.localStorage.getItem(ACCESS_KEY_STORAGE))
-  )
-}

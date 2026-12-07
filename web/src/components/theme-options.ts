@@ -14,10 +14,3 @@ export const THEME_OPTIONS: ReadonlyArray<{
   { value: 'light', label: 'Light', Icon: Sun },
   { value: 'dark', label: 'Dark', Icon: Moon },
 ]
-
-/** The preference a tap on a one-button theme control moves to. */
-export const NEXT_THEME: Record<ThemePreference, ThemePreference> = {
-  system: 'light',
-  light: 'dark',
-  dark: 'system',
-}

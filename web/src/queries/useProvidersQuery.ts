@@ -13,11 +13,9 @@ import {
   listProviders,
   saveProvider,
   saveProviderVisibleModels,
-  testProvider,
   resetProviderUsage,
   type ProviderModelsResponse,
   type ProviderSaveRequest,
-  type ProviderTestResponse,
   type ProviderUsageResponse,
   type ProvidersListBody,
 } from '@/api/client'
@@ -207,13 +205,6 @@ export function useResetProviderUsageMutation() {
       void client.invalidateQueries({ queryKey: key, exact: true })
       void client.invalidateQueries({ queryKey: queryKeys.settings.providers() })
     },
-  })
-}
-
-export function useTestProviderMutation() {
-  return useMutation<ProviderTestResponse, Error, { providerId: string; apiKey?: string; model: string; extra?: Record<string, string> }>({
-    mutationFn: ({ providerId, apiKey, model, extra }) =>
-      testProvider(providerId, { api_key: apiKey, model, extra }),
   })
 }
 

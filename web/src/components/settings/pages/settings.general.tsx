@@ -8,7 +8,7 @@
  * Each choice is the app's own segmented control on every platform, the
  * phone apps included.
  */
-import { THEME_OPTIONS } from '@/components/ThemeToggle'
+import { THEME_OPTIONS } from '@/components/theme-options'
 import { DesktopSettingsSections, hasDesktopSettings } from '@/components/settings/pages/settings.desktop'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { PanelRow } from '@/components/ui/panel-row'

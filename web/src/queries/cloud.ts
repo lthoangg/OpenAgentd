@@ -28,7 +28,7 @@ import { approvalProof, canApproveHere } from '@/lib/approval-proof'
 import { cloudPollInterval } from './cloud-light'
 import { queryKeys } from './keys'
 
-export { CLOUD_POLL_MS, cloudPollInterval, useDesktopCloudDevices, useDesktopCloudStatus } from './cloud-light'
+export { cloudPollInterval } from './cloud-light'
 /** How often a signer asks for pending requests (the desktop notifies on a new one). */
 export const CLOUD_PENDING_POLL_MS = 30_000
 

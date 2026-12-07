@@ -2,7 +2,7 @@
  * Settings layout tokens. The type and icon scale and row padding are shared
  * app-wide from `ui/panel-tokens`; only the page column is Settings-specific.
  */
-export { COMPACT_ROW, ICON_SIZE, ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
+export { ICON_SIZE, ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
 
 /**
  * Page body column: one reading width and one horizontal inset for every

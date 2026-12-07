@@ -30,7 +30,6 @@ import type {
   WorkspaceGitHistoryResponse,
   WorkspaceCommitDiffResponse,
   AgentCommandResponse,
-  WorkspaceFilesResponse,
   CodingWorkspaceFilesResponse,
   TodosResponse,
   SessionPlanResponse,
@@ -726,34 +725,6 @@ export async function answerQuestion(
   )
   if (!res.ok) await parseDetailOrThrow(res, 'answerQuestion')
   return res.json()
-}
-
-/**
- * List every file under the session's agent workspace (``.openagentd/agent/{sid}``).
- *
- * Returns an empty list for fresh sessions where the workspace hasn't been
- * created yet (the agent hasn't written anything).  File bytes are fetched
- * via the ``/media/{path}`` proxy, not this endpoint — keep payloads small.
- */
-export async function listWorkspaceFiles(
-  sessionId: string,
-  signal?: AbortSignal,
-): Promise<WorkspaceFilesResponse> {
-  return fetchJsonWithEtag(`${apiBaseUrl()}/agent/${encodeURIComponent(sessionId)}/files`, 'listWorkspaceFiles', signal)
-}
-
-/** Build the ``/media/{path}`` URL for a workspace file.
- *
- *  Each segment is encoded individually — ``encodeURIComponent`` on the whole
- *  path would escape the ``/`` separators that the ``{path:path}`` route
- *  pattern needs to see.
- */
-export function workspaceMediaUrl(sessionId: string, path: string, options?: { download?: boolean }): string {
-  const encoded = path.split('/').map(encodeURIComponent).join('/')
-  const url = apiUrl(`/agent/${encodeURIComponent(sessionId)}/media/${encoded}`)
-  if (!options?.download) return withTokenParam(url)
-  const separator = url.includes('?') ? '&' : '?'
-  return withTokenParam(`${url}${separator}download=1`)
 }
 
 /** Build the URL for serving a raw file from a *coding* workspace (not a

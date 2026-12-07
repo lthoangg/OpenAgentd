@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import {
   getDeniedPathsSettings,
-  getLspToolsStatus,
   installTypeScriptLsp,
   updateDeniedPathsSettings,
 } from '@/api/client'
@@ -72,36 +71,6 @@ describe('updateDeniedPathsSettings', () => {
 })
 
 describe('managed LSP settings API', () => {
-  it('GETs the managed LSP status', async () => {
-    const captured: { url?: string } = {}
-    const original = globalThis.fetch
-    globalThis.fetch = mock((async (url: RequestInfo | URL) => {
-      captured.url = String(url)
-      return new Response(
-        JSON.stringify({
-          downloads_enabled: false,
-          python: { ty: true, ruff: false },
-          typescript: {
-            state: 'installed',
-            detail: 'ready',
-            language_server_version: '4.1.0',
-            typescript_version: '5.9.3',
-          },
-        }),
-        { status: 200 },
-      )
-    }) as (...args: unknown[]) => unknown) as unknown as typeof fetch
-
-    try {
-      const result = await getLspToolsStatus()
-      expect(captured.url).toContain('/api/settings/lsp')
-      expect(result.typescript.state).toBe('installed')
-      expect(result.python.ty).toBe(true)
-    } finally {
-      globalThis.fetch = original
-    }
-  })
-
   it('POSTs only to the managed TypeScript installer endpoint', async () => {
     const captured: { url?: string; init?: RequestInit } = {}
     const original = globalThis.fetch

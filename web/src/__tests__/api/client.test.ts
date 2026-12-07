@@ -3,7 +3,7 @@ import {
   cancelQueuedMessage, createWorktree, getAgentSettings, getRegistry,
   listTeam, listWaiting, postAgentChat,
   resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateAgentSettings,
-  submitOAuthCallback, updateSessionTitle, workspaceMediaUrl,
+  submitOAuthCallback, updateSessionTitle,
 } from '@/api/client'
 import * as api from '@/api/client'
 
@@ -12,22 +12,6 @@ const originalFetch = globalThis.fetch
 afterEach(() => {
   globalThis.fetch = originalFetch
   delete window.__OAD_TOKEN__
-})
-
-describe('workspaceMediaUrl', () => {
-  it('returns a media proxy URL without token in browser mode', () => {
-    expect(workspaceMediaUrl('sid', 'output/chart.png')).toBe('/api/agent/sid/media/output/chart.png')
-  })
-
-  it('adds the desktop token query param in desktop mode', () => {
-    window.__OAD_TOKEN__ = 'secret'
-    expect(workspaceMediaUrl('sid', 'output/chart.png')).toBe('/api/agent/sid/media/output/chart.png?_token=secret')
-  })
-
-  it('adds download before the desktop token for forced downloads', () => {
-    window.__OAD_TOKEN__ = 'secret'
-    expect(workspaceMediaUrl('sid', 'output/chart.png', { download: true })).toBe('/api/agent/sid/media/output/chart.png?download=1&_token=secret')
-  })
 })
 
 describe('resolveApiUrl', () => {

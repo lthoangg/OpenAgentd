@@ -587,6 +587,12 @@ impl AgentSession {
         // The status the `done` payload and notifications carry: a stopped
         // turn closes as completed (its replies say "stopped").
         let status = if outcome == TurnOutcome::Failed { "error" } else { "completed" };
+        // Before `done`: a client that reloads on `done` reads the error from
+        // the session, since the stream forgets the turn once it closes.
+        let stopped_on = self.last_error().filter(|_| status == "error");
+        if let Err(e) = db::set_session_last_error(&self.pool, session_id, stopped_on.as_deref()).await {
+            tracing::warn!("set_last_error_failed session_id={} error={}", session_id, e);
+        }
         store().push_event(session_id, &events::done(Some(json!({"session_id": session_id}))), true);
         store().mark_done(session_id);
         crate::session_activity::set_housekeeping(session_id, false);

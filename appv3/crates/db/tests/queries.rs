@@ -281,6 +281,22 @@ async fn saving_a_message_bumps_session_activity() {
 }
 
 #[tokio::test]
+async fn the_last_error_shows_only_while_no_turn_runs_and_keeps_updated_at() {
+    let (_d, pool) = fresh().await;
+    let a = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    set_session_last_error(&pool, &api_uuid(&a.id), Some("HTTP 500 from the provider")).await.unwrap();
+    let failed = get_session(&pool, &a.id).await.unwrap().unwrap();
+    assert_eq!(failed.last_error.as_deref(), Some("HTTP 500 from the provider"));
+    assert_eq!(failed.updated_at, a.updated_at, "an error is not an edit to the chat");
+    assert_eq!(api::session_response(&failed, &Default::default())["last_error"], "HTTP 500 from the provider");
+    let running = api::SessionOverlay { running: true, ..Default::default() };
+    assert!(api::session_response(&failed, &running).get("last_error").is_none());
+    set_session_last_error(&pool, &a.id, None).await.unwrap();
+    let cleared = get_session(&pool, &a.id).await.unwrap().unwrap();
+    assert!(api::session_response(&cleared, &Default::default()).get("last_error").is_none());
+}
+
+#[tokio::test]
 async fn pinning_filters_lists_and_keeps_updated_at() {
     let (_d, pool) = fresh().await;
     let a = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();

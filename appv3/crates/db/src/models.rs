@@ -60,6 +60,9 @@ pub struct ChatSession {
     /// note); `None` until the first. Written only by
     /// `agent::workspace_note::transition`.
     pub announced_workspace: Option<String>,
+    /// The error the session's last turn stopped on; `None` while that turn
+    /// runs or when it ended well. Written only by [`crate::set_session_last_error`].
+    pub last_error: Option<String>,
 }
 
 impl ChatSession {

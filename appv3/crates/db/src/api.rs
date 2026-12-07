@@ -88,6 +88,9 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
         m.insert("goal_max_turns".into(), serde_json::json!(max));
     }
     put(&mut m, "sent_from", o.sent_from.clone());
+    // v3 addition, omitted unless the last turn stopped on an error and no
+    // turn runs now: what the chat shows in place of the composer.
+    put(&mut m, "last_error", s.last_error.clone().filter(|_| !o.running).map(Value::String));
     if !o.linked_sessions.is_empty() {
         m.insert("linked_sessions".into(), Value::Array(o.linked_sessions.clone()));
     }

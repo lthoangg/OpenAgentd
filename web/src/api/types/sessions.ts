@@ -143,6 +143,12 @@ export interface SessionResponse {
    */
   sent_from?: SessionSentFrom | null
   /**
+   * The error the session's last turn stopped on (v3); absent when it ended
+   * well or a turn runs now. The stream forgets a closed turn, so this is
+   * how a chat opened later still shows it.
+   */
+  last_error?: string | null
+  /**
    * Sessions in other workspaces this one's sends started, directly or down
    * a chain, oldest first (v3, list rows); absent when none.
    */

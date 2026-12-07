@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000037";
+pub const ALEMBIC_HEAD: &str = "00000038";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -108,7 +108,10 @@ pub const ALEMBIC_HEAD: &str = "00000037";
 ///   was last told it works in by a `<workspace>` note
 ///   (`agent::workspace_note`). NULL until the first note, so an existing
 ///   session gets one on its next turn.
-pub const MIGRATIONS: [(&str, &str); 37] = [
+/// - 00000038: `chat_sessions.last_error`, the error the session's last turn
+///   stopped on, so a client that opens the chat after the stream ended
+///   still shows it. NULL when that turn ended well (`agent::session::turn`).
+pub const MIGRATIONS: [(&str, &str); 38] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -146,6 +149,7 @@ pub const MIGRATIONS: [(&str, &str); 37] = [
     ("00000035", include_str!("../resources/migrations/00000035.sql")),
     ("00000036", include_str!("../resources/migrations/00000036.sql")),
     ("00000037", include_str!("../resources/migrations/00000037.sql")),
+    ("00000038", include_str!("../resources/migrations/00000038.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -472,7 +476,7 @@ CREATE TABLE "chat_sessions" (
 	model VARCHAR(255), 
 	thinking_level VARCHAR(50), 
 	history_revision INTEGER DEFAULT '0' NOT NULL, 
-	history_structure_revision INTEGER DEFAULT '0' NOT NULL, interaction_mode VARCHAR(16) DEFAULT 'code' NOT NULL, pinned_at DATETIME, last_message_at DATETIME, title_locked BOOLEAN DEFAULT 0 NOT NULL, credential_id VARCHAR(64), sent_from_session_id CHAR(32) REFERENCES chat_sessions (id) ON DELETE SET NULL, announced_workspace VARCHAR, 
+	history_structure_revision INTEGER DEFAULT '0' NOT NULL, interaction_mode VARCHAR(16) DEFAULT 'code' NOT NULL, pinned_at DATETIME, last_message_at DATETIME, title_locked BOOLEAN DEFAULT 0 NOT NULL, credential_id VARCHAR(64), sent_from_session_id CHAR(32) REFERENCES chat_sessions (id) ON DELETE SET NULL, announced_workspace VARCHAR, last_error TEXT, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(parent_session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE
 );

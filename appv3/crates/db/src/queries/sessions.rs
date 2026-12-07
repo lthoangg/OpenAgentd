@@ -389,6 +389,15 @@ pub async fn bump_history_revision<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &
     Ok(())
 }
 
+/// Record how the session's last turn ended: the error it stopped on, or
+/// `None` when it ended well. The stream forgets a turn once it closes, so a
+/// client that opens the chat later reads the error from here. Leaves
+/// `updated_at` alone: the error is not an edit to the chat.
+pub async fn set_session_last_error(pool: &DbPool, session_id: &str, error: Option<&str>) -> Result<()> {
+    sqlx::query("UPDATE chat_sessions SET last_error = ? WHERE id = ? AND last_error IS NOT ?").bind(error).bind(db_id(session_id)).bind(error).execute(pool).await?;
+    Ok(())
+}
+
 /// Move `chat_sessions.announced_workspace` from `from` to `to` and save
 /// `note` with it, in one transaction: the column never says the agent was
 /// told something its history does not hold. `false`, with nothing

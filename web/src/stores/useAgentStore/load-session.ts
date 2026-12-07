@@ -296,6 +296,12 @@ async function loadSessionImpl(
         }
         // A turn that just ended keeps its live ids, so it is not rebuilt.
         keepLiveIds(leadStream, shownBefore.get(leadName))
+        // The stream forgets a turn once it closes; the session keeps the
+        // error that turn stopped on, which takes the composer's place.
+        if (!turnStillRunning && !awaitingAnswer && history.lead.last_error) {
+          setAgentStatus(leadStream, 'error')
+          leadStream.lastError = history.lead.last_error
+        }
         // No restart bookkeeping needed here: the status assigned above is the
         // snapshot's verdict, and `isAwaitingRestartOutput` only reports a
         // pending restart for a `working` stream. A turn the server says has

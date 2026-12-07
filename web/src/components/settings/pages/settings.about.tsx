@@ -3,7 +3,7 @@
  * updates (desktop and mobile shells), and community links. The server's
  * version and its update sit on its row in Settings → Devices.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 
 import { PRIVACY_URL } from '@/components/AiDataConsent'
@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils'
 import { useHealthQuery } from '@/queries/useHealthQuery'
 import { errorMessage } from '@/utils/errors'
 import { ErrorDetails } from '@/components/ui/error-details'
+import { aboutUpdateMachine, UPDATE_IDLE, type AboutUpdateEvent, type UpdateAction } from './about-update-state'
 
 // ── Identity ──────────────────────────────────────────────────────────────
 
@@ -141,61 +142,64 @@ function PackageUpdatesSection() {
 }
 
 function UpdatesSection() {
-  const [status, setStatus] = useState<UpdateStatus | null>(null)
-  const [pending, setPending] = useState(false)
+  // One action at a time and the updater's last word (about-update-state).
+  // A ref, so a second press in the same frame finds the first running;
+  // ``update`` mirrors it for drawing.
+  const aboutUpdate = useRef(UPDATE_IDLE)
+  const [update, setUpdate] = useState(UPDATE_IDLE)
+  const move = (event: AboutUpdateEvent) => {
+    aboutUpdate.current = aboutUpdateMachine.transition(aboutUpdate.current, event)
+    setUpdate(aboutUpdate.current)
+  }
+  const { status, action } = update
+  const pending = update.kind === 'busy'
   const [confirmRestart, setConfirmRestart] = useState(false)
-  /** What the last button did, so a failure can say what failed. */
-  const [action, setAction] = useState<UpdateAction>('check')
   const mobile = isMobileApp()
 
+  /** Starts an action unless one runs; false when it did not start. */
+  const begin = (event: Extract<AboutUpdateEvent, { type: UpdateAction }>): boolean => {
+    if (!aboutUpdateMachine.can(aboutUpdate.current, event)) return false
+    move(event)
+    return true
+  }
+
   async function onCheck() {
-    setAction('check')
-    setPending(true)
-    setStatus({ status: 'checking' })
+    if (!begin({ type: 'check' })) return
     try {
       const found = await checkForUpdates(false)
       // The desktop's one decision is the restart, as in the update notice:
       // a found update downloads without a second button. Android asks first
       // (an APK, on what may be mobile data).
       if (found.status === 'available' && !mobile) {
-        setStatus({ ...found, status: 'downloading' })
-        setStatus(await downloadUpdate())
+        move({ type: 'progress', status: { ...found, status: 'downloading' } })
+        move({ type: 'settled', status: await downloadUpdate() })
       } else {
-        setStatus(found)
+        move({ type: 'settled', status: found })
       }
     } catch (error) {
-      setStatus({ status: 'error', message: errorMessage(error) })
-    } finally {
-      setPending(false)
+      move({ type: 'failed', message: errorMessage(error) })
     }
   }
 
   async function onDownload() {
-    setAction('download')
-    setPending(true)
+    if (!begin({ type: 'download' })) return
     try {
-      setStatus(await downloadUpdate())
+      move({ type: 'settled', status: await downloadUpdate() })
     } catch (error) {
-      setStatus({ status: 'error', message: errorMessage(error) })
-    } finally {
-      setPending(false)
+      move({ type: 'failed', message: errorMessage(error) })
     }
   }
 
   async function onInstall() {
-    setAction('install')
-    setPending(true)
-    setStatus((current) => current ? { ...current, status: 'installing' } : { status: 'installing' })
+    if (!begin({ type: 'install' })) return
     if (mobile) {
       // Android hands off to the system installer and returns; the system
       // replaces the app if the user confirms.
       try {
         await installUpdate()
-        setStatus((current) => current ? { ...current, status: 'downloaded' } : null)
+        move({ type: 'handed_off' })
       } catch (error) {
-        setStatus({ status: 'error', message: errorMessage(error) })
-      } finally {
-        setPending(false)
+        move({ type: 'failed', message: errorMessage(error) })
       }
       return
     }
@@ -211,8 +215,7 @@ function UpdatesSection() {
         ),
       ])
     } catch (error) {
-      setStatus({ status: 'error', message: errorMessage(error) })
-      setPending(false)
+      move({ type: 'failed', message: errorMessage(error) })
     }
   }
 
@@ -265,8 +268,6 @@ function UpdatesSection() {
     </PanelSection>
   )
 }
-
-type UpdateAction = 'check' | 'download' | 'install'
 
 /** What failed and what to do next; the updater's own words go behind Details. */
 const FAILED: Record<UpdateAction, string> = {

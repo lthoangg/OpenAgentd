@@ -519,6 +519,34 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'about update': {
+    file: 'components/settings/pages/about-update-state.ts',
+    // A ref, so a second press in one frame finds the first action running; ``update`` mirrors it.
+    fields: ['aboutUpdate.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.about.tsx',
+      siblings: {
+        update: 'the mirror of aboutUpdate.current for drawing, set only by move',
+        confirmRestart: 'whether the restart question is open: a toggle',
+      },
+    },
+  },
+  'model setup': {
+    file: 'components/NewSession/model-setup-state.ts',
+    // A ref, so a second press in one frame finds the first request running; ``setup`` mirrors it.
+    fields: ['modelSetup.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/NewSession/ModelSetupCard.tsx',
+      siblings: {
+        selectedId: 'the provider whose key form is open: a choice',
+        apiKey: 'the key typed: form input',
+        oauthProvider: 'the provider the sign-in dialog is for: a target',
+        setup: 'the mirror of modelSetup.current for drawing, set only by move',
+      },
+    },
+  },
 }
 
 /**

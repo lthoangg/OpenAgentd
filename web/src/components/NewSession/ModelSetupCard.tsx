@@ -13,7 +13,7 @@
  * The card is the first thing a newcomer reads, so it says "model", never
  * "provider"; each group is named once instead of a tag on every tile.
  */
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 
@@ -33,16 +33,14 @@ import {
 import { invalidateModelSetup } from '@/queries/model-setup'
 import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
-import { inlineFailure, type InlineFailure } from '@/lib/inline-failure'
+import { inlineFailure } from '@/lib/inline-failure'
+import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
 
 // Opened only to sign in with a subscription.
 const OAuthLoginDialog = lazySurface(
   () => import('@/components/settings/pages/settings.models/OAuthLoginDialog'),
   'OAuthLoginDialog',
 )
-
-/** `pending` while Check again looks at the providers again (no provider has this id). */
-const CHECKING = ':check'
 
 function shortLabel(provider: ProviderInfo): string {
   return QUICK_PICK_LABELS[provider.id] ?? provider.label
@@ -74,11 +72,26 @@ export function ModelSetupCard({
   const currentModel = readiness.status === 'needs-provider' ? readiness.model : null
   const [selectedId, setSelectedId] = useState<string | null>(needsProvider?.kind === 'api_key' ? needsProvider.id : null)
   const [apiKey, setApiKey] = useState('')
-  const [pending, setPending] = useState<string | null>(null)
-  const [error, setError] = useState<InlineFailure | null>(null)
   const [oauthProvider, setOauthProvider] = useState<ProviderInfo | null>(null)
+  // One request at a time and what the last one said (model-setup-state).
+  // A ref, so a second press in the same frame finds the first running;
+  // ``setup`` mirrors it for drawing.
+  const modelSetup = useRef(SETUP_IDLE)
+  const [setup, setSetup] = useState(SETUP_IDLE)
+  const move = (event: ModelSetupEvent) => {
+    modelSetup.current = modelSetupMachine.transition(modelSetup.current, event)
+    setSetup(modelSetup.current)
+  }
+  /** Starts a request unless one runs; false when it did not start. */
+  const begin = (event: Extract<ModelSetupEvent, { type: 'use' | 'connect' | 'check' }>): boolean => {
+    if (!modelSetupMachine.can(modelSetup.current, event)) return false
+    move(event)
+    return true
+  }
+  const pending = pendingOf(setup)
+  const error = setupError(setup)
   /** Check again found the model's app still not answering. */
-  const [stillOff, setStillOff] = useState(false)
+  const stillOff = setup.stillOff
 
   // "Use" only fills agents that have no model, so it is offered only then.
   const detected = useMemo(() => (needsProvider ? [] : detectedProviders(providers)), [needsProvider, providers])
@@ -100,16 +113,14 @@ export function ModelSetupCard({
   }
 
   const handleUse = async (provider: ProviderInfo) => {
-    setPending(provider.id)
-    setError(null)
+    if (!begin({ type: 'use', providerId: provider.id })) return
     try {
       const result = await configureDefaultModel({ provider: provider.id })
       await invalidateModelSetup(queryClient)
       announce(provider, result.provider_model)
+      move({ type: 'done' })
     } catch (err) {
-      setError(inlineFailure(err, `Couldn't use ${shortLabel(provider)}. Try again, or pick another model.`))
-    } finally {
-      setPending(null)
+      move({ type: 'failed', error: inlineFailure(err, `Couldn't use ${shortLabel(provider)}. Try again, or pick another model.`) })
     }
   }
 
@@ -117,44 +128,38 @@ export function ModelSetupCard({
     event.preventDefault()
     const key = apiKey.trim()
     if (!selected || !key) return
-    setPending(selected.id)
-    setError(null)
+    if (!begin({ type: 'connect', providerId: selected.id })) return
     try {
       const listed = await listProviderModels(selected.id, { api_key: key })
       if (listed.models.length === 0) {
-        setError({ sentence: `${shortLabel(selected)} did not accept this key. Check it and try again.`, raw: null })
+        move({ type: 'failed', error: { sentence: `${shortLabel(selected)} did not accept this key. Check it and try again.`, raw: null } })
         return
       }
       const saved = await saveProvider(selected.id, { api_key: key })
       setApiKey('')
       await invalidateModelSetup(queryClient)
       announce(selected, saved.default_model ?? currentModel)
+      move({ type: 'done' })
     } catch (err) {
-      setError(inlineFailure(err, `Couldn't connect ${shortLabel(selected)}. Check the key and try again.`))
-    } finally {
-      setPending(null)
+      move({ type: 'failed', error: inlineFailure(err, `Couldn't connect ${shortLabel(selected)}. Check the key and try again.`) })
     }
   }
 
   // The providers list is not polled: without this the card only noticed a
   // started app on the next refetch (a return to the window, at the earliest).
   const handleCheck = async () => {
-    setPending(CHECKING)
-    setError(null)
-    setStillOff(false)
+    if (!begin({ type: 'check' })) return
     try {
       await invalidateModelSetup(queryClient)
       // Still here: a running app would have replaced this card.
-      setStillOff(true)
+      move({ type: 'still_off' })
     } catch (err) {
-      setError(inlineFailure(err, "Couldn't check the models. Try again."))
-    } finally {
-      setPending(null)
+      move({ type: 'failed', error: inlineFailure(err, "Couldn't check the models. Try again.") })
     }
   }
 
   const handlePick = (provider: ProviderInfo) => {
-    setError(null)
+    if (modelSetupMachine.can(modelSetup.current, { type: 'pick' })) move({ type: 'pick' })
     if (provider.kind === 'oauth') {
       setOauthProvider(provider)
       return

@@ -67,15 +67,9 @@ export function useRunSettings(workspace: string | null): RunSettings {
     lastServed.current = servedLabel
     void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providers() })
   }, [queryClient, servedLabel])
-  // Any turn may have moved to another account, and its answer may name none
-  // here (the switch came before this chat's stream opened): read the
-  // accounts again when a turn ends.
-  const running = useAgentStore((s) => s.sessionRun.kind === 'running')
-  const wasRunning = useRef(running)
-  useEffect(() => {
-    if (wasRunning.current && !running) void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providers() })
-    wasRunning.current = running
-  }, [queryClient, running])
+  // A turn that ends reads the accounts again too (the run's ``turn_ended``,
+  // in the cache bridge): it may have moved to another account with no
+  // answer naming it here.
   const agents = useAgentsQuery(workspace, Boolean(workspace))
   const agent = agents.data?.agents?.[0]
   const registry = useRegistryQuery()

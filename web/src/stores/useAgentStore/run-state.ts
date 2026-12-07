@@ -168,8 +168,21 @@ export function isLeadWorking(state: Pick<AgentStore, 'sessionRun' | 'leadName' 
 
 type RunDraft = Pick<AgentStore, 'sessionRun' | 'sessionId' | 'cacheInvalidations'>
 
-export function applyRun(draft: Pick<AgentStore, 'sessionRun'>, event: RunEvent): void {
+/**
+ * Apply ``event`` to the run. A turn that ends (the run leaves ``running``
+ * for any reason but a switch away) queues ``turn_ended``, so what a turn may
+ * change that no other event names is read again in one place rather than by
+ * each hook remembering the last run.
+ */
+export function applyRun(
+  draft: Pick<AgentStore, 'sessionRun'> & Partial<Pick<AgentStore, 'cacheInvalidations' | '_workspace'>>,
+  event: RunEvent,
+): void {
+  const wasLive = isRunLive(draft.sessionRun)
   draft.sessionRun = runMachine.transition(draft.sessionRun, event)
+  if (wasLive && !isRunLive(draft.sessionRun) && event.type !== 'reset') {
+    draft.cacheInvalidations?.push({ kind: 'turn_ended', workspace: draft._workspace ?? null })
+  }
 }
 
 /** Tell the sidebar row the session runs, once per turn. Only while a turn is live. */

@@ -72,6 +72,12 @@ export type CacheInvalidation =
   | { kind: 'session_running'; sessionId: string; running: boolean }
   /** Session list membership changed outside a turn (a pin): refetch the lists. */
   | { kind: 'sessions' }
+  /**
+   * The open chat's turn ended (``applyRun``): read again what a turn may
+   * change that no other event names, the workspace's uncommitted files and
+   * the provider accounts (a turn may have failed over to another one).
+   */
+  | { kind: 'turn_ended'; workspace: string | null }
 
 /** Why a question closed without an answer (wire values plus local resolution). */
 export type QuestionClosedReason = 'dismissed' | 'superseded' | 'expired' | 'resolved_elsewhere'

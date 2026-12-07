@@ -15,7 +15,8 @@ import { queryKeys } from '@/queries'
 import { agentRegistryQueryOptions } from '@/queries/agent-registry'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { createDefaultAgentStream } from '@/stores/useAgentStore/defaults'
-import { runOf } from '@/stores/useAgentStore/run-state'
+import { applyRun, runOf } from '@/stores/useAgentStore/run-state'
+import { applyCacheInvalidations } from '@/stores/cache-invalidation-bridge'
 import { act } from '@testing-library/react'
 
 const WORKSPACE = '/repo'
@@ -76,14 +77,20 @@ describe('useRunSettings after a failover', () => {
     expect(providerReads).toBe(1)
   })
 
-  it('reads the accounts again when a turn ends, though its answer named no account yet', async () => {
+  it('reads the accounts again when a turn ends (the store says turn_ended), though its answer named no account yet', async () => {
     // The switch happened before this chat's stream was open: no label reached it.
-    useAgentStore.setState({ agentStreams: { lead: createDefaultAgentStream() }, sessionRun: runOf(true) })
-    const { result } = mountWith(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+    useAgentStore.setState({ agentStreams: { lead: createDefaultAgentStream() }, sessionRun: runOf(true), cacheInvalidations: [] })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result } = mountWith(client)
     expect(result.current.inUseAccount?.label).toBe('Limited')
     expect(providerReads).toBe(0)
 
-    act(() => { useAgentStore.setState({ sessionRun: runOf(false) }) })
+    // The turn ends through the run machine; the app's drain hands its
+    // invalidations to the cache bridge (routes/cockpit.tsx).
+    act(() => {
+      useAgentStore.setState((draft) => { applyRun(draft, { type: 'end' }) })
+      applyCacheInvalidations(client, useAgentStore.getState()._drainCacheInvalidations())
+    })
 
     await waitFor(() => expect(result.current.inUseAccount?.label).toBe('Spare'))
     expect(providerReads).toBe(1)

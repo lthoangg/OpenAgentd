@@ -68,6 +68,10 @@ export function applyCacheInvalidations(
       case 'sessions':
         invalidate(queryKeys.session.sessions.all())
         break
+      case 'turn_ended':
+        if (event.workspace) invalidate(queryKeys.coding.changes(event.workspace))
+        invalidate(queryKeys.settings.providers())
+        break
     }
   }
   for (const queryKey of keys.values()) queryClient.invalidateQueries({ queryKey })

@@ -417,7 +417,7 @@ describe("_handleSSEEvent: agent_status", () => {
   });
 
   it("queues the running patch again once the previous turn has finished", () => {
-    useAgentStore.setState({ sessionId: "team-sid" });
+    useAgentStore.setState({ sessionId: "team-sid", _workspace: "/w" });
     const state = useAgentStore.getState();
     state._handleSSEEvent("agent_status", { agent: "lead", status: "working" });
     state._handleSSEEvent("done", {});
@@ -428,6 +428,7 @@ describe("_handleSSEEvent: agent_status", () => {
     state._handleSSEEvent("agent_status", { agent: "lead", status: "working" });
     expect(useAgentStore.getState().cacheInvalidations).toEqual([
       { kind: "session_running", sessionId: "team-sid", running: true },
+      { kind: "turn_ended", workspace: "/w" },
       { kind: "session_running", sessionId: "team-sid", running: false },
       { kind: "session_running", sessionId: "team-sid", running: true },
     ]);

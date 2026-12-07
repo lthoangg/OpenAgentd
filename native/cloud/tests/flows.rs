@@ -5,6 +5,7 @@ mod fake_cloud;
 
 use std::time::Duration;
 
+use fake_cloud::accounts::{cloud, FAST};
 use fake_cloud::{CodeStatus, Fake};
 use openagentd_cloud::account_state::AccountProblem;
 use openagentd_cloud::api::Cloud;
@@ -14,12 +15,6 @@ use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::roster::{self, Body, Device};
 use openagentd_cloud::{letter, recovery};
 use serde_json::json;
-
-const FAST: Pace = Pace { every: Duration::from_millis(20), timeout: Duration::from_secs(10) };
-
-fn cloud(base: &str) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), DeviceKeys::generate(), None)
-}
 
 /// Signs in a device: the person approves its code for `account`.
 async fn sign_in(fake: &Fake, c: &Cloud, account: &str) -> flows::Session {

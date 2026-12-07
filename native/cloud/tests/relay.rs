@@ -7,56 +7,19 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use fake_cloud::accounts::{account, account_with, cloud_via};
 use fake_cloud::relay::PresenceMode;
 use fake_cloud::Fake;
 use openagentd_cloud::account_state::AccountProblem;
 use openagentd_cloud::api::Cloud;
 use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, FlowError, GenesisDraft, Member, Pace};
+use openagentd_cloud::flows::{self, FlowError, Member};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::mux::Stream;
 use openagentd_cloud::relay::{self, EndCause, HostHandler, HostOptions, Join, Keepalive, RelayError, Sessions, TunnelEnd};
 use openagentd_cloud::roster::Roster;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::oneshot;
-
-const FAST: Pace = Pace { every: Duration::from_millis(20), timeout: Duration::from_secs(10) };
-
-fn cloud(base: &str) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), DeviceKeys::generate(), None)
-}
-
-async fn sign_in(fake: &Fake, c: &Cloud, account: &str) -> flows::Session {
-    let code = c.device_code().await.unwrap();
-    fake.approve(&code.user_code, account);
-    flows::wait_for_session(c, &code).await.unwrap()
-}
-
-/// A phone (signer, client) and a server (member, server only) in one account.
-async fn account(fake: &Fake, base: &str) -> (Member, Member) {
-    account_with(fake, base, Roles::CLIENT).await
-}
-
-/// Like [`account`], with the first device's roles chosen.
-async fn account_with(fake: &Fake, base: &str, first: Roles) -> (Member, Member) {
-    let account = fake.new_account();
-    let mut phone = Member::new(cloud(base), None);
-    phone.cloud.roles = first;
-    let s = sign_in(fake, &phone.cloud, &account).await;
-    flows::genesis(&mut phone, &s, GenesisDraft::new()).await.unwrap();
-    let mut server = Member::new(cloud(base), None);
-    server.cloud.roles = Roles::SERVER;
-    let s = sign_in(fake, &server.cloud, &account).await;
-    let req = flows::request_to_join(&mut server, &s).await.unwrap();
-    let p = phone.cloud.pending_list().await.unwrap().remove(0);
-    let mut a = flows::begin_approval(&mut phone, p).await.unwrap();
-    let jc = flows::await_signer(&mut server, &req, FAST).await.unwrap();
-    flows::await_reveal(&mut phone, &mut a, FAST).await.unwrap();
-    let (r1, r2) = tokio::join!(flows::confirm_approval(&mut phone, a, flows::Grant { signer: false, roles: Roles::SERVER }), flows::await_added(&mut server, jc, &req, FAST));
-    r1.unwrap();
-    r2.unwrap();
-    (phone, server)
-}
 
 /// A host that echoes each stream back, uppercased, from its roster.
 struct Echo {
@@ -621,11 +584,6 @@ async fn a_1003_after_a_pong_is_a_real_close_not_a_downgrade() {
     let ended = tokio::time::timeout(Duration::from_secs(3), presence).await.unwrap().unwrap();
     assert_eq!(ended, RelayError::Closed(1003));
     assert!(c.text_keepalive(), "the relay had answered pong: keep the text keepalive");
-}
-
-/// A device's client for `member`'s keys that reaches the relay at `base`.
-fn cloud_via(member: &Member, base: &str) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), member.cloud.keys.clone(), member.cloud.account_id.clone())
 }
 
 #[tokio::test]

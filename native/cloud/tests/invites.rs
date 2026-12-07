@@ -6,21 +6,14 @@ mod fake_cloud;
 
 use std::time::Duration;
 
+use fake_cloud::accounts::{cloud, FAST};
 use fake_cloud::Fake;
-use openagentd_cloud::api::Cloud;
-use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, Candidates, FlowError, GenesisDraft, Member, Pace, SignIn};
+use openagentd_cloud::flows::{self, Candidates, FlowError, GenesisDraft, Member, SignIn};
 use openagentd_cloud::invite;
 use openagentd_cloud::keys::DeviceKeys;
 use serde_json::json;
 
 const BOTH: flows::Grant = flows::Grant { signer: false, roles: openagentd_cloud::keys::Roles::BOTH };
-
-const FAST: Pace = Pace { every: Duration::from_millis(20), timeout: Duration::from_secs(10) };
-
-fn cloud(base: &str) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), DeviceKeys::generate(), None)
-}
 
 /// A phone that created an account: the only signer.
 async fn phone_with_account(fake: &Fake, base: &str) -> (Member, String) {

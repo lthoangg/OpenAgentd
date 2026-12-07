@@ -4,6 +4,7 @@
 
 #![allow(dead_code, clippy::result_large_err)]
 
+pub mod accounts;
 pub mod proxy;
 pub mod relay;
 

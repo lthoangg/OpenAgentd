@@ -688,6 +688,35 @@ async fn track_cli(session_id: &str, gitdir: &Path, workspace: &Path, key: &(Str
     Some(hash)
 }
 
+/// `diff-tree -r --no-renames` between two of the session's snapshot trees,
+/// as `(--name-status -z, --numstat -z)` output. `None` without git, without
+/// the snapshot repo, or when git fails (a tree pruned away).
+pub(crate) async fn diff_trees(session_id: &str, from: &str, to: &str) -> Option<(String, String)> {
+    if !is_available() || from.is_empty() || to.is_empty() {
+        return None;
+    }
+    let gitdir = snapshot_dir(session_id);
+    if !gitdir.join("HEAD").exists() {
+        return None;
+    }
+    diff_trees_in(&gitdir, from, to).await.inspect_err(|e| tracing::warn!("snapshot_diff_failed session_id={} from={} to={} stderr={}", session_id, from, to, e)).ok()
+}
+
+async fn diff_trees_in(gitdir: &Path, from: &str, to: &str) -> Result<(String, String), String> {
+    let gd = p(gitdir);
+    let args = |flag: &'static str| -> Vec<&str> {
+        let mut v: Vec<&str> = CORE_FLAGS.to_vec();
+        v.extend(["--git-dir", gd.as_str(), "diff-tree", "-r", "-z", "--no-renames", flag, from, to]);
+        v
+    };
+    let (names, counts) = (args("--name-status"), args("--numstat"));
+    let (n, c) = tokio::join!(git(&names, None, &[], None), git(&counts, None, &[], None));
+    if n.code != 0 || c.code != 0 {
+        return Err(format!("{}{}", n.err(), c.err()));
+    }
+    Ok((n.text(), c.text()))
+}
+
 /// Restore the workspace to the given snapshot tree.
 pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_stage: bool) -> RestoreResult {
     if !usable() || snapshot.is_empty() {

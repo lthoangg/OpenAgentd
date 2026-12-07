@@ -593,7 +593,16 @@ impl AgentSession {
         if let Err(e) = db::set_session_last_error(&self.pool, session_id, stopped_on.as_deref()).await {
             tracing::warn!("set_last_error_failed session_id={} error={}", session_id, e);
         }
-        store().push_event(session_id, &events::done(Some(json!({"session_id": session_id}))), true);
+        // What the turn changed on disk, for its footer: saved on its last
+        // reply before `done`, so a client that reloads on it reads the list.
+        let mut done_meta = json!({"session_id": session_id});
+        if self.parent_session_id.is_none() && !idle_compaction {
+            let ws = session_workspace_dir(session_id, Some(&self.workspace()));
+            if let Some(files) = crate::turn_files::record(&self.pool, session_id, &ws).await {
+                done_meta["changed_files"] = files;
+            }
+        }
+        store().push_event(session_id, &events::done(Some(done_meta)), true);
         store().mark_done(session_id);
         crate::session_activity::set_housekeeping(session_id, false);
         let floor = self.turn_floor.lock().unwrap().take();

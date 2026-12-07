@@ -31,6 +31,36 @@ async fn track_restore_roundtrip() {
     assert!(!ws.join("c.txt").exists());
 }
 
+/// Two snapshot trees compare file by file, with line counts, whatever made
+/// the change (a shell command here, not a patch).
+#[tokio::test]
+async fn diff_trees_lists_what_changed_between_two_snapshots() {
+    if !is_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let ws = tmp.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    std::fs::write(ws.join("a.txt"), "one\n").unwrap();
+    std::fs::write(ws.join("gone.txt"), "bye\n").unwrap();
+    let gitdir = tmp.path().join("snap");
+    assert!(init_repo(&gitdir, &ws).await);
+    let write_tree = || async {
+        let live = list_candidate_paths(&gitdir, &ws).await;
+        stage(&gitdir, &ws, &live).await;
+        git(&wt_args(&p(&gitdir), &p(&ws), &["write-tree"]), Some(&ws), &[], None).await.text().trim().to_string()
+    };
+    let before = write_tree().await;
+    std::fs::write(ws.join("a.txt"), "one\ntwo\n").unwrap();
+    std::fs::write(ws.join("new.txt"), "x\ny\nz\n").unwrap();
+    std::fs::remove_file(ws.join("gone.txt")).unwrap();
+    let after = write_tree().await;
+    let (names, counts) = diff_trees_in(&gitdir, &before, &after).await.unwrap();
+    assert_eq!(names.replace('\0', "|"), "M|a.txt|D|gone.txt|A|new.txt|");
+    assert_eq!(counts.replace('\0', "|"), "1\t0\ta.txt|0\t1\tgone.txt|3\t0\tnew.txt|");
+    assert!(diff_trees_in(&gitdir, &before, "0000000000000000000000000000000000000000").await.is_err());
+}
+
 #[tokio::test]
 async fn repack_drops_alternates_whose_repo_was_deleted() {
     if !is_available() {

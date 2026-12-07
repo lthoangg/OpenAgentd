@@ -109,6 +109,49 @@ async fn interrupt_marks_the_last_assistant_row_by_position() {
     assert_eq!(interrupted(earlier.id.clone()).await, None);
 }
 
+/// A turn's changed files land on its newest assistant row, after its
+/// prompt (the newest `chat` user row), whose snapshot the comparison starts
+/// from; a turn with no tool row changed nothing.
+#[tokio::test]
+async fn changed_files_go_on_the_turns_last_reply() {
+    let (_d, pool) = fresh().await;
+    let s = create_session(&pool, NewSession { workspace: "/tmp/ws".into(), ..Default::default() }).await.unwrap();
+    assert_eq!(turn_prompt_snapshot(&pool, &s.id).await.unwrap(), None);
+    let prompt = |text: &str, snapshot: Option<&str>| {
+        let mut m = NewMessage::user(text);
+        if let Some(snap) = snapshot {
+            m.extra = Some(serde_json::Map::from_iter([("snapshot".to_string(), serde_json::json!(snap))]));
+        }
+        m
+    };
+    save_message(&pool, &s.id, prompt("first", Some("t1"))).await.unwrap();
+    let earlier = save_message(&pool, &s.id, NewMessage::assistant(Some("done".into()))).await.unwrap();
+    let second = save_message(&pool, &s.id, prompt("second", Some("t2"))).await.unwrap();
+    let (seq, snap) = turn_prompt_snapshot(&pool, &s.id).await.unwrap().unwrap();
+    assert_eq!((seq, snap.as_deref()), (second.seq, Some("t2")));
+    assert!(!has_tool_rows_after(&pool, &s.id, seq).await.unwrap());
+    let files = serde_json::json!([{"path": "a.txt", "status": "A", "additions": 1, "deletions": 0}]);
+    // No reply yet in this turn: nothing to put the list on.
+    assert!(!set_turn_changed_files(&pool, &s.id, seq, &files).await.unwrap());
+
+    save_message(&pool, &s.id, NewMessage::assistant(None)).await.unwrap();
+    save_message(&pool, &s.id, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
+    let last = save_message(&pool, &s.id, NewMessage::assistant(Some("edited".into()))).await.unwrap();
+    assert!(has_tool_rows_after(&pool, &s.id, seq).await.unwrap());
+    let before = get_session(&pool, &s.id).await.unwrap().unwrap().history_revision;
+    assert!(set_turn_changed_files(&pool, &s.id, seq, &files).await.unwrap());
+    let changed = |id: String| {
+        let pool = pool.clone();
+        async move { get_message(&pool, &id).await.unwrap().unwrap().extra_json().and_then(|e| e.get("changed_files").cloned()) }
+    };
+    assert_eq!(changed(last.id.clone()).await, Some(files));
+    assert_eq!(changed(earlier.id.clone()).await, None);
+    assert!(get_session(&pool, &s.id).await.unwrap().unwrap().history_revision > before);
+    // A prompt without a snapshot (a chat workspace) is still the turn's start.
+    save_message(&pool, &s.id, prompt("third", None)).await.unwrap();
+    assert_eq!(turn_prompt_snapshot(&pool, &s.id).await.unwrap().map(|(_, snap)| snap), Some(None));
+}
+
 /// The checkpointer saves through `save_message_id`; the stored row must be
 /// the one `save_message` writes.
 #[tokio::test]

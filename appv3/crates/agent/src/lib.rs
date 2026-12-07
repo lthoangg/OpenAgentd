@@ -43,6 +43,7 @@ pub mod streaming;
 mod tool_mask;
 pub mod tool_registry;
 pub mod tools;
+pub mod turn_files;
 pub mod util;
 pub mod workspace_groups;
 pub mod workspace_messages;

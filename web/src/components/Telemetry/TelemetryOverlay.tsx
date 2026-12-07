@@ -15,6 +15,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { TelemetryView } from './TelemetryView'
 import { workspaceName } from './model'
 
@@ -45,7 +46,7 @@ function UsageScope() {
 }
 
 export function TelemetryOverlay() {
-  const open = useUIStore((s) => s.telemetryOpen)
+  const open = useUIStore((s) => isOverlayOpen(s, 'telemetry'))
   const close = useUIStore((s) => s.closeTelemetry)
   const traceId = useTelemetryStore((s) => s.traceId)
   const spanId = useTelemetryStore((s) => s.spanId)

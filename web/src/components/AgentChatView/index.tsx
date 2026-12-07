@@ -31,6 +31,7 @@ import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHa
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isModeSwitching } from '@/stores/useAgentStore/mode-switch-state'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen, paletteKeyOf, palettePageOf, quickOpenQueryOf } from '@/stores/overlay-state'
 import { useMarkSessionRead } from '@/stores/useUnreadStore'
 import { useReportSessionSeen } from '@/hooks/use-report-session-seen'
 import { useReportShownSession } from '@/lib/island-setting'
@@ -170,12 +171,12 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   } = storeState
 
   // Utility modal state lives in useUIStore so only one can be open at a time.
-  const schedulerOpen = useUIStore((s) => s.schedulerOpen)
-  const paletteOpen = useUIStore((s) => s.paletteOpen)
-  const palettePage = useUIStore((s) => s.palettePage)
-  const paletteKey = useUIStore((s) => s.paletteKey)
-  const quickOpenOpen = useUIStore((s) => s.quickOpenOpen)
-  const quickOpenQuery = useUIStore((s) => s.quickOpenQuery)
+  const schedulerOpen = useUIStore((s) => isOverlayOpen(s, 'scheduler'))
+  const paletteOpen = useUIStore((s) => isOverlayOpen(s, 'palette'))
+  const palettePage = useUIStore((s) => palettePageOf(s.uiOverlay))
+  const paletteKey = useUIStore((s) => paletteKeyOf(s.uiOverlay))
+  const quickOpenOpen = useUIStore((s) => isOverlayOpen(s, 'quickOpen'))
+  const quickOpenQuery = useUIStore((s) => quickOpenQueryOf(s.uiOverlay))
   const toggleScheduler = useUIStore((s) => s.toggleScheduler)
   const toggleRunPicker = useUIStore((s) => s.toggleRunPicker)
   const togglePalette = useUIStore((s) => s.togglePalette)
@@ -441,7 +442,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
 
   const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
   const openModels = useCallback(() => openSettings('models'), [openSettings])
-  const chooseModel = useCallback(() => { if (!useUIStore.getState().runPickerOpen) handleToggleRunPicker() }, [handleToggleRunPicker])
+  const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
   useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
 
   const handleRetry = useCallback(() => {
@@ -622,7 +623,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             setupMessage={setupRequired?.message ?? null}
             hasConfiguredProvider={!needsModelSetup}
             onOpenProviders={() => openSettings('models')}
-            onChooseModel={() => { if (!useUIStore.getState().runPickerOpen) handleToggleRunPicker() }}
+            onChooseModel={() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }}
             onDismiss={dismissSetupRequired}
           />
         )}

@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { isOverlayOpen } from '@/stores/overlay-state'
 
 mock.module('@/hooks/use-mobile', () => ({
   useIsMobile: () => true,
@@ -27,7 +28,7 @@ type RunSettings = import('@/components/composer/useRunSettings').RunSettings
 
 afterEach(() => {
   cleanup()
-  useUIStore.setState({ runPickerOpen: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
 })
 
 function settings(): RunSettings {
@@ -66,7 +67,7 @@ describe('RunChip on a phone', () => {
     expect(within(mode).getByRole('radio', { name: 'Build' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(mode).getByRole('radio', { name: 'Plan' }))
     expect(picked).toEqual(['plan'])
-    expect(useUIStore.getState().runPickerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
   })
 
   it('says a mode picked mid-turn applies after it, and has no Mode without a session to set it on', () => {
@@ -75,7 +76,7 @@ describe('RunChip on a phone', () => {
     const sheet = document.querySelector<HTMLElement>('[data-bottom-sheet]')!
     expect(within(sheet).getByText('Applies when the current turn finishes')).toBeTruthy()
     cleanup()
-    useUIStore.setState({ runPickerOpen: false })
+    useUIStore.setState({ uiOverlay: { kind: 'none' } })
     renderChip()
     fireEvent.click(screen.getByRole('button', { name: /^Model / }))
     expect(within(document.querySelector<HTMLElement>('[data-bottom-sheet]')!).queryByRole('radiogroup', { name: 'Mode' })).toBeNull()

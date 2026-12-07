@@ -11,6 +11,7 @@ import { lazySurface, prefetchSurfacesWhenIdle, useSurfaceMounted } from '@/lib/
 import { SkipLink } from '@/components/motion'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { MacTitleBar } from '@/components/MacTitleBar'
 import { WindowCaptionButtons } from '@/components/WindowCaptionButtons'
 import { useDesktopCommands } from '@/lib/desktop-commands'
@@ -72,12 +73,12 @@ function SettingsSurface() {
 }
 
 function ShortcutsSurface() {
-  const open = useUIStore((s) => s.shortcutsHelpOpen)
+  const open = useUIStore((s) => isOverlayOpen(s, 'shortcutsHelp'))
   return useSurfaceMounted(open) ? <KeyboardShortcutsSheet /> : null
 }
 
 function TelemetrySurface() {
-  const open = useUIStore((s) => s.telemetryOpen)
+  const open = useUIStore((s) => isOverlayOpen(s, 'telemetry'))
   return useSurfaceMounted(open) ? <TelemetryOverlay /> : null
 }
 

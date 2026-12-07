@@ -14,6 +14,7 @@ import { APP_EVENTS } from '@/lib/app-events'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
@@ -53,9 +54,7 @@ async function renderBridge() {
 
 function resetUIStore(): void {
   useUIStore.setState({
-    schedulerOpen: false,
-    runPickerOpen: false,
-    paletteOpen: false,
+    uiOverlay: { kind: 'none' },
   })
   listener = null
   notificationListener = null
@@ -108,7 +107,7 @@ describe('useDesktopCommands', () => {
     expect(appEvents).toEqual([APP_EVENTS.toggleScheduler])
     expect(keys).toHaveLength(0)
     // The store flag is left to the shell's handler, which picks dock tab or overlay.
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
   })
 
   it.each([
@@ -139,7 +138,7 @@ describe('useDesktopCommands', () => {
     await renderBridge()
 
     listener?.({ payload: 'agent_capabilities' })
-    expect(useUIStore.getState().runPickerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
   })
 
   // The canvas is one tab strip: an older desktop shell's split items send neither an event nor a key.
@@ -279,7 +278,7 @@ describe('useDesktopCommands', () => {
       expect(events.map((e) => e.key)).toEqual(['p'])
 
       listener?.({ payload: 'agent_capabilities' })
-      expect(useUIStore.getState().runPickerOpen).toBe(true)
+      expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
     } finally {
       Date.now = originalNow
     }
@@ -337,8 +336,7 @@ describe('useDesktopCommands', () => {
       listener?.({ payload: null })
 
       expect(useUIStore.getState()).toMatchObject({
-        schedulerOpen: false,
-        runPickerOpen: false,
+        uiOverlay: { kind: 'none' },
       })
       expect(keydownCount).toBe(0)
     } finally {

@@ -7,23 +7,21 @@ import { cleanup, render } from '@testing-library/react'
 
 const navigate = mock(() => Promise.resolve())
 let search: Record<string, unknown> = {}
-let phone = false
 mock.module('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useSearch: () => search,
 }))
-mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => phone }))
 
 import { TelemetryPage } from '@/routes/telemetry'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
+import { NO_OVERLAY } from '@/stores/overlay-state'
 import { useUIStore } from '@/stores/useUIStore'
 
 afterEach(() => {
   cleanup()
   navigate.mockClear()
   search = {}
-  phone = false
-  useUIStore.setState({ telemetryOpen: false, usageOpenPending: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' }, overlayRequest: { kind: 'none' } })
   useTelemetryStore.setState({ days: 7, traceId: null, session: null })
   localStorage.removeItem('oa.telemetry.v1')
 })
@@ -33,7 +31,7 @@ describe('/telemetry', () => {
     search = { days: 30, traceId: 'trace-1', session: 'sess-1' }
     render(<TelemetryPage />)
 
-    expect(useUIStore.getState().usageOpenPending).toBe(true)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
     expect(useTelemetryStore.getState()).toMatchObject({ days: 30, traceId: 'trace-1', session: 'sess-1' })
     expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true })
   })
@@ -43,15 +41,14 @@ describe('/telemetry', () => {
     render(<TelemetryPage />)
 
     expect(useTelemetryStore.getState()).toMatchObject({ days: 7, traceId: null })
-    expect(useUIStore.getState().usageOpenPending).toBe(true)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
   })
 
-  it('on a phone opens Usage over Chats at once: no workspace is coming to wait for', () => {
-    phone = true
+  it('only asks: the chat view opens it, at once on a phone (useOverlayState)', () => {
     search = { days: 30 }
     render(<TelemetryPage />)
 
-    expect(useUIStore.getState()).toMatchObject({ telemetryOpen: true, usageOpenPending: false })
+    expect(useUIStore.getState().uiOverlay).toEqual(NO_OVERLAY)
     expect(useTelemetryStore.getState().days).toBe(30)
   })
 })

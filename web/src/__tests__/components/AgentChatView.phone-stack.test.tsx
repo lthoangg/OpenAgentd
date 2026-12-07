@@ -68,8 +68,8 @@ mock.module('@/hooks/use-tauri-drag', () => ({ useTauriDrag: () => ({}) }))
 mock.module('@/hooks/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: () => {} }))
 mock.module('@/stores/useUIStore', () => {
   const ui = {
-    schedulerOpen: false,
-    runPickerOpen: false,
+    uiOverlay: { kind: 'none' },
+    overlayRequest: { kind: 'none' },
     toggleScheduler: () => {},
     toggleRunPicker: () => {},
     closeScheduler: () => {},

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { isOverlayOpen, plusMenuSectionOf } from '@/stores/overlay-state'
 
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUERY: '(max-width: 767px), (max-height: 580px)' }))
 /** The connectors (MCP servers) the session's agent lists. */
@@ -36,7 +37,7 @@ type RunSettings = import('@/components/composer/useRunSettings').RunSettings
 afterEach(cleanup)
 beforeEach(() => {
   agentServers = ['github']
-  useUIStore.setState({ runPickerOpen: false, plusMenuOpen: false, plusMenuSection: null })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
 })
 
 function wrap(node: ReactNode) {
@@ -136,7 +137,7 @@ describe('RunChip', () => {
   it('opens the run picker in one click', async () => {
     wrap(<RunChip settings={runSettings()} />)
     fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
-    expect(useUIStore.getState().runPickerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
     expect(await screen.findByRole('dialog', { name: 'Model and thinking' })).toBeTruthy()
   })
 
@@ -145,7 +146,7 @@ describe('RunChip', () => {
     fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
     const search = await screen.findByRole('searchbox', { name: 'Search models' })
     fireEvent.keyDown(search, { key: 'Escape' })
-    expect(useUIStore.getState().runPickerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(false)
   })
 
   // ⌘. then close left focus on the chip, with its ring: Tab then moved
@@ -261,7 +262,7 @@ describe('PlusMenu — MCP attention', () => {
     const actions = { attach: () => {}, startToken: () => {}, setDraft: () => {} }
     wrap(<PlusMenu actions={actions} workspace="/repo" />)
     fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
-    expect(useUIStore.getState().plusMenuSection).toBe('mcp')
+    expect(plusMenuSectionOf(useUIStore.getState().uiOverlay)).toBe('mcp')
     expect(await screen.findByRole('region', { name: 'Connectors' })).toBeTruthy()
   })
 })

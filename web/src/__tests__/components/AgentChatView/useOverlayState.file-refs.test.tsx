@@ -10,6 +10,7 @@ import type { AgentStream } from '@/stores/useAgentStore/types'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen, quickOpenQueryOf } from '@/stores/overlay-state'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { requestOpenWorkspaceFile } from '@/lib/open-file-request'
 import type { WorkspaceFileInfo } from '@/api/types'
@@ -42,7 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   useAgentStore.setState({ leadName: null, agentStreams: {} })
-  useUIStore.setState({ quickOpenOpen: false, quickOpenQuery: '' })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
 })
 
 describe('useOverlayState — opening file references', () => {
@@ -89,7 +90,7 @@ describe('useOverlayState — opening file references', () => {
     await act(() => result.current.handleFileRefOpen({ path: 'index.ts', line: 3 }))
 
     expect(result.current.fileViewer).toBeNull()
-    expect(useUIStore.getState()).toMatchObject({ quickOpenOpen: true, quickOpenQuery: 'index.ts:3' })
+    expect(useUIStore.getState().uiOverlay).toEqual({ kind: 'quickOpen', query: 'index.ts:3' })
     expect(useToastStore.getState().toasts).toEqual([])
   })
 
@@ -98,7 +99,7 @@ describe('useOverlayState — opening file references', () => {
 
     await act(() => result.current.handleFileRefOpen({ path: 'index.ts', line: 3, endLine: 9 }))
 
-    expect(useUIStore.getState().quickOpenQuery).toBe('index.ts:3-9')
+    expect(quickOpenQueryOf(useUIStore.getState().uiOverlay)).toBe('index.ts:3-9')
   })
 
   it('says so when the file is not in the workspace', async () => {
@@ -174,7 +175,7 @@ describe('useOverlayState — opening diff references', () => {
 })
 
 describe('useOverlayState — switching model from an error', () => {
-  afterEach(() => useUIStore.setState({ runPickerOpen: false, paletteOpen: false }))
+  afterEach(() => useUIStore.setState({ uiOverlay: { kind: 'none' } }))
 
   it('opens Session Settings, where the model is picked', () => {
     const { toggleRunPicker } = useUIStore.getState()
@@ -182,16 +183,16 @@ describe('useOverlayState — switching model from an error', () => {
 
     act(() => result.current.handleSwitchModel())
 
-    expect(useUIStore.getState()).toMatchObject({ runPickerOpen: true, paletteOpen: false })
+    expect(useUIStore.getState().uiOverlay).toEqual({ kind: 'runPicker', focus: 'model' })
   })
 
   it('leaves Session Settings open when it already is', () => {
     const { toggleRunPicker } = useUIStore.getState()
-    useUIStore.setState({ runPickerOpen: true })
+    useUIStore.setState({ uiOverlay: { kind: 'runPicker', focus: 'model' } })
     const { result } = renderOverlay({ toggleRunPicker })
 
     act(() => result.current.handleSwitchModel())
 
-    expect(useUIStore.getState().runPickerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
   })
 })

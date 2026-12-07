@@ -300,8 +300,8 @@ describe("useAgentCommands — navigation", () => {
     expect(byId(result.current, "go-telemetry").label).toBe("Open Usage")
     expect(byId(result.current, "go-telemetry").description).toBe("Spend, turns and traces by workspace and model")
     byId(result.current, "go-telemetry").action()
-    expect(useUIStore.getState().usageOpenPending).toBe(true)
-    useUIStore.getState().takeUsageOpenRequest()
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
+    useUIStore.getState().takeOverlayRequest()
   })
 
   it("offers theme and text size on one Appearance… page, found by the old names", () => {

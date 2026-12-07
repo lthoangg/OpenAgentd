@@ -12,6 +12,7 @@ import { useOverlayState, type UseOverlayStateArgs } from '@/components/AgentCha
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { requestTerminalRun } from '@/lib/terminal-run'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 
 const DEFAULT_WIDTH = window.innerWidth
@@ -55,11 +56,8 @@ function renderOverlay(overrides: Partial<UseOverlayStateArgs> = {}) {
 
 beforeEach(() => {
   useUIStore.setState({
-    schedulerOpen: false,
-    runPickerOpen: false,
-    paletteOpen: false,
-    quickOpenOpen: false,
-    schedulerOpenPending: false,
+    uiOverlay: { kind: 'none' },
+    overlayRequest: { kind: 'none' },
     scheduledTaskFocus: null,
   })
 })
@@ -85,7 +83,7 @@ describe('useOverlayState app events', () => {
     act(() => dispatchAppEvent(APP_EVENTS.toggleScheduler))
 
     expect(args.toggleScheduler).toHaveBeenCalledTimes(1)
-    expect(useUIStore.getState().schedulerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
   })
 
   // A sidebar task opens the scheduler on it; asking again must not close it.
@@ -102,7 +100,7 @@ describe('useOverlayState app events', () => {
     renderOverlay({ workspace: null })
     act(() => dispatchAppEvent(APP_EVENTS.openScheduler))
     act(() => dispatchAppEvent(APP_EVENTS.openScheduler))
-    expect(useUIStore.getState().schedulerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
   })
 
   it('expands the sidebar and requests the folder picker on openWorkspace', () => {
@@ -239,9 +237,9 @@ describe('useOverlayState app events', () => {
     const { result } = renderOverlay()
 
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
     expect(useUIStore.getState().scheduledTaskFocus).toBe('task-7')
-    expect(useUIStore.getState().schedulerOpenPending).toBe(false)
+    expect(useUIStore.getState().overlayRequest.kind === 'scheduler').toBe(false)
 
     cleanup()
     const again = renderOverlay()

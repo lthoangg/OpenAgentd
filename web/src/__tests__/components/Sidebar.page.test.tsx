@@ -158,7 +158,7 @@ beforeEach(() => {
   setSessionPinnedMutate.mockClear()
   useUnreadStore.setState({ ids: [], failed: [] })
   useSidebarViewStore.setState({ groupBy: 'project', showDetails: true, pinnedCollapsed: false, collapsedGroups: [], groupFilter: null })
-  useUIStore.setState({ telemetryOpen: false, usageOpenPending: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' }, overlayRequest: { kind: 'none' } })
   useToastStore.setState({ toasts: [] })
   globalThis.fetch = mock(async (input: unknown) => {
     if (String(input).includes('/api/agent/workspace/tree')) {
@@ -483,9 +483,9 @@ describe('Sidebar page mode: Settings top right, Automations and Usage at the en
 
     fireEvent.click(within(end).getByRole('button', { name: /^Automations\./ }))
     expect(onOpenScheduler).toHaveBeenCalledTimes(1)
-    expect(useUIStore.getState().usageOpenPending).toBe(false)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(false)
     fireEvent.click(within(end).getByRole('button', { name: /^Usage\./ }))
-    expect(useUIStore.getState().usageOpenPending).toBe(true)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
   })
 
   it('steps aside while searching', async () => {

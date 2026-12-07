@@ -33,7 +33,7 @@ const renderOverlay = () =>
   )
 
 beforeEach(() => {
-  useUIStore.setState({ schedulerOpen: false, runPickerOpen: false, paletteOpen: false, quickOpenOpen: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
   useAgentStore.setState({ questionCard: questionCardOf(null) })
 })
 afterEach(cleanup)

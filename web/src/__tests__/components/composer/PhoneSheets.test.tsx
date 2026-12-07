@@ -40,7 +40,7 @@ const realInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
 beforeEach(() => {
   contentHeight = 1000
   agentServers = []
-  useUIStore.setState({ runPickerOpen: false, plusMenuOpen: false, plusMenuSection: null })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
   Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true, writable: true })
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,

@@ -33,6 +33,7 @@ import { isUnconfiguredModel } from '@/lib/model-readiness'
 import { splitModelId, thinkingLevelLabel, thinkingLevelShortLabel } from '@/lib/run-settings'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen, runPickerFocusOf } from '@/stores/overlay-state'
 import type { RunSettings } from './useRunSettings'
 
 // The picker (search, model lists, accounts) is not on the first screen: it
@@ -74,8 +75,8 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
   // the whole ID.
   const isPhone = useIsPhone()
   const { os } = usePlatform()
-  const open = useUIStore((s) => s.runPickerOpen)
-  const focus = useUIStore((s) => s.runPickerFocus)
+  const open = useUIStore((s) => isOverlayOpen(s, 'runPicker'))
+  const focus = useUIStore((s) => runPickerFocusOf(s.uiOverlay))
   // Focus goes back where it was when the picker opened: the message box
   // after ⌘. (so ⇧Tab flips Build/Plan again), the chip when the keyboard
   // reached it first. Opened by a click (focus on the page), the message box.

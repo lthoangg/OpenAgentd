@@ -71,6 +71,8 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { openPlanReview } from '@/stores/useAgentStore/question-state'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
+import { serveOverlayRequestWhen } from '@/stores/overlay-request-state'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { onOpenWorkspaceFileRequest } from '@/lib/open-file-request'
@@ -502,7 +504,7 @@ export function useOverlayState({
   // closeOtherMobileOverlays now coordinates todos/files/capabilities on both
   // desktop and mobile; the drawer guards stay mobile-only.
   const handleToggleRunPicker = useCallback(() => {
-    if (!useUIStore.getState().runPickerOpen) closeOtherMobileOverlays('capabilities')
+    if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) closeOtherMobileOverlays('capabilities')
     toggleRunPicker()
   }, [closeOtherMobileOverlays, toggleRunPicker])
 
@@ -523,7 +525,7 @@ export function useOverlayState({
       toggleDockView('schedule')
       return
     }
-    if (!useUIStore.getState().schedulerOpen) closeOtherMobileOverlays('scheduler')
+    if (!isOverlayOpen(useUIStore.getState(), 'scheduler')) closeOtherMobileOverlays('scheduler')
     toggleScheduler()
   }, [closeOtherMobileOverlays, schedulerInDock, toggleDockView, toggleScheduler])
 
@@ -534,69 +536,64 @@ export function useOverlayState({
       moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'schedule' } })
       return
     }
-    if (useUIStore.getState().schedulerOpen) return
+    if (isOverlayOpen(useUIStore.getState(), 'scheduler')) return
     closeOtherMobileOverlays('scheduler')
     toggleScheduler()
   }, [closeOtherMobileOverlays, schedulerInDock, toggleScheduler])
 
-  // A deep link (``/scheduler``, the home-screen scheduled-tasks widget) asked
-  // for the scheduler, possibly before this view mounted. Taken once, so a
-  // remount does not reopen it. With a workspace it opens the Schedule tab at
-  // once; without one it waits for the workspace to be restored before the
-  // overlay, the only surface left, takes it.
-  const schedulerOpenPending = useUIStore((s) => s.schedulerOpenPending)
-  useEffect(() => {
-    if (!schedulerOpenPending) return undefined
-    const take = () => {
-      if (useUIStore.getState().takeSchedulerOpenRequest()) handleOpenScheduler()
-    }
-    if (workspace) {
-      take()
-      return undefined
-    }
-    const timer = window.setTimeout(take, SCHEDULER_LINK_SETTLE_MS)
-    return () => window.clearTimeout(timer)
-  }, [handleOpenScheduler, schedulerOpenPending, workspace])
-
   // Usage was asked for (``openTelemetry``: the palette, a turn's usage, the
   // phone toolbar, a ``/telemetry`` link). With a workspace it opens the
-  // canvas's Usage tab, as Automations does; without one, after the same
-  // settle a restored workspace gets, the overlay is the only surface left.
-  const usageOpenPending = useUIStore((s) => s.usageOpenPending)
-  useEffect(() => {
-    if (!usageOpenPending) return undefined
-    const take = () => {
-      if (!useUIStore.getState().takeUsageOpenRequest()) return
-      if (schedulerInDock) {
-        useUIStore.getState().closeTelemetry()
-        closeOtherMobileOverlays('workspace-panel')
-        setWorkspacePanel((value) => value ?? 'changed')
-        moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'usage' } })
-      } else {
-        useUIStore.getState().openTelemetry()
-      }
+  // canvas's Usage tab, as Automations does; without one the overlay is the
+  // only surface left.
+  const handleOpenUsage = useCallback(() => {
+    if (schedulerInDock) {
+      useUIStore.getState().closeTelemetry()
+      closeOtherMobileOverlays('workspace-panel')
+      setWorkspacePanel((value) => value ?? 'changed')
+      moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'usage' } })
+    } else {
+      useUIStore.getState().openTelemetry()
     }
-    // An overlay already up (no workspace) takes a new range or trace at once.
-    if (workspace || useUIStore.getState().telemetryOpen) {
-      take()
+  }, [closeOtherMobileOverlays, schedulerInDock])
+
+  // A surface asked for (``overlayRequest``: a ``/scheduler`` or
+  // ``/telemetry`` link, the home-screen widget, Usage from anywhere),
+  // possibly before this view mounted. Taken once, so a remount does not
+  // reopen it; ``serveOverlayRequestWhen`` says whether now, or after a
+  // restored workspace has had time to arrive and give it the canvas.
+  const asked = useUIStore((s) => s.overlayRequest)
+  useEffect(() => {
+    if (asked.kind === 'none') return undefined
+    const serve = () => {
+      const taken = useUIStore.getState().takeOverlayRequest()
+      if (taken?.kind === 'scheduler') handleOpenScheduler()
+      else if (taken?.kind === 'usage') handleOpenUsage()
+    }
+    const when = serveOverlayRequestWhen(asked, {
+      workspace: Boolean(workspace),
+      phone: isMobile,
+      usageUp: isOverlayOpen(useUIStore.getState(), 'telemetry'),
+    })
+    if (when === 'now') {
+      serve()
       return undefined
     }
-    const timer = window.setTimeout(take, SCHEDULER_LINK_SETTLE_MS)
+    const timer = window.setTimeout(serve, SCHEDULER_LINK_SETTLE_MS)
     return () => window.clearTimeout(timer)
-  }, [closeOtherMobileOverlays, schedulerInDock, usageOpenPending, workspace])
+  }, [asked, handleOpenScheduler, handleOpenUsage, isMobile, workspace])
 
   const handleTogglePalette = useCallback(() => {
-    if (!useUIStore.getState().paletteOpen) closeOtherMobileOverlays('palette')
+    if (!isOverlayOpen(useUIStore.getState(), 'palette')) closeOtherMobileOverlays('palette')
     togglePalette()
   }, [closeOtherMobileOverlays, togglePalette])
 
   // Session Settings holds the model picker, focused when it opens.
   const handleSwitchModel = useCallback(() => {
-    if (!useUIStore.getState().runPickerOpen) handleToggleRunPicker()
+    if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker()
   }, [handleToggleRunPicker])
 
   const handleToggleQuickOpen = useCallback(() => {
-    if (!useUIStore.getState().quickOpenOpen) closeOtherMobileOverlays('palette')
+    if (!isOverlayOpen(useUIStore.getState(), 'quickOpen')) closeOtherMobileOverlays('palette')
     toggleQuickOpen()
   }, [closeOtherMobileOverlays, toggleQuickOpen])
 

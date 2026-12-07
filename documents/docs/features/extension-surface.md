@@ -372,5 +372,12 @@ Four orthogonal ways to add capability.
     left out of it. Running the same skill again in a session does not send
     its text a second time. A command or built-in with the same name still
     wins.
+  - **A skill's actions after `/name`** `[v3.68.0]` — when a skill's
+    `SKILL.md` has a "Commands" heading over a table whose first column is
+    a code span (`` `polish [target]` ``), typing `/<skill> ` lists those
+    actions with their descriptions, grouped by a Category column if there
+    is one. Typing narrows the list; Enter, Tab or a tap fills in
+    `/<skill> <action> `. Enter before choosing anything sends `/<skill>`
+    alone, and Escape closes the list and keeps the text.
 - **Self-healing skill** `[v1.14.0]` — agent edits its own `.md` config (model,
   tools, MCP) and the runtime picks up the change at end-of-turn.

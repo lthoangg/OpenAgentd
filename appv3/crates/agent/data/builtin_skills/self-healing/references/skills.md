@@ -62,6 +62,11 @@ Full instructions the agent reads when it calls skill("skill-name").
   `allowed-tools`) may stay in the frontmatter. OpenAgentd uses `name`,
   `description` and `disable-model-invocation`, so keep the others when
   installing a skill.
+- A skill with actions (`/<skill> polish`, `/<skill> audit`) lists them
+  under a `## Commands` heading as a table whose first column is the action
+  in a code span with its arguments (`` `polish [target]` ``) and that has a
+  `Description` column (and optionally `Category`): the `/` menu offers
+  them after `/<skill> `.
 - `disable-model-invocation: true` leaves the skill out of the model's skill
   list: the user runs it from the `/` menu (every skill is listed there), and
   the `skill` tool still loads it by name.

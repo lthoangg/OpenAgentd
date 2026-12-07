@@ -7,6 +7,8 @@ for the model's first step, with the arguments filled in or added as
 ## Sub-features
 
 - The `/` menu lists skills (badged "skill") with their `argument-hint`.
+- After `/<skill> `, a second list offers the actions from the skill's
+  "Commands" table; typing narrows it and Enter fills in `/<skill> <action> `.
 - The prompt bubble shows the message as typed, with a "Skill · name" chip.
 - The skill's text travels in a hidden message after the prompt; the
   transcript does not show it.

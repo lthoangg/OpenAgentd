@@ -10,13 +10,20 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 const saveSecret = mock(async (...args: unknown[]) => ({ name: String(args[0]), id: 'sec_new' }))
-const answerSecretRequest = mock(async () => ({ status: 'ok', resumed: true }))
+/** The next answer fails with this, once. */
+let answerFailure: Error | null = null
+const answerSecretRequest = mock(async () => {
+  const failure = answerFailure
+  answerFailure = null
+  if (failure) throw failure
+  return { status: 'ok', resumed: true }
+})
 const answerQuestion = mock(async () => ({ status: 'ok', resumed: true }))
 const agentStream = mock(() => {})
 mock.module('@/api/client', () => ({ saveSecret, answerSecretRequest, answerQuestion, agentStream }))
 mock.module('@/stores/useToastStore', () => ({ useToastStore: { getState: () => ({ push: () => {} }) } }))
 
-import { AskUser } from '@/components/AskUser'
+import { AskUser, PinnedQuestion } from '@/components/AskUser'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { toPendingQuestion } from '@/stores/useAgentStore/sse-questions'
 import { secretSummaryFromResult } from '@/components/SecretRequest/summary'
@@ -108,14 +115,14 @@ describe('SecretRequestCard', () => {
     render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
     fireEvent.change(field('AWS_ACCESS_KEY_ID'), { target: { value: 'AKIAEXAMPLE000001' } })
     fireEvent.click(screen.getByRole('radio', { name: /Use the one saved for client-a/ }))
-    fireEvent.click(screen.getByRole('radio', { name: 'All projects' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'All workspaces' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save 2' }))
     await waitFor(() => expect(answerSecretRequest).toHaveBeenCalledTimes(1))
     expect(saveSecret.mock.calls).toEqual([['AWS_ACCESS_KEY_ID', { value: 'AKIAEXAMPLE000001', projects: ['*'], source: 'chat' }]])
     expect(answerSecretRequest.mock.calls[0]).toEqual(['s-1', 'q-s', { keys: [{ name: 'AWS_ACCESS_KEY_ID', action: 'provided' }, { name: 'STRIPE_SECRET_KEY', action: 'reuse', id: 'sec_a' }] }])
   })
 
-  it('d2 replaces a shared value only in this project when asked to', async () => {
+  it('d2 replaces a shared value only in this workspace when asked to', async () => {
     const replace: SecretRequestCard = {
       ...CARD,
       replace: true,
@@ -125,7 +132,7 @@ describe('SecretRequestCard', () => {
     render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
     expect((screen.getByRole('radio', { name: /Replace it everywhere/ }) as HTMLInputElement).checked).toBe(true)
     fireEvent.change(field('OPENWEATHER_API_KEY'), { target: { value: 'owm_new_value_0002' } })
-    fireEvent.click(screen.getByRole('radio', { name: /only in this project/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /only in this workspace/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(answerSecretRequest).toHaveBeenCalledTimes(1))
     expect(saveSecret.mock.calls).toEqual([['OPENWEATHER_API_KEY', { value: 'owm_new_value_0002', projects: ['/w/client-b'], source: 'chat' }]])
@@ -144,6 +151,48 @@ describe('SecretRequestCard', () => {
     render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
     fireEvent.change(field('AWS_ACCESS_KEY_ID'), { target: { value: 'abc' } })
     expect(screen.getByText(/can't be hidden/)).toBeInTheDocument()
+  })
+
+  it('offers its choices as the question card\'s option rows, not bare radios', () => {
+    render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
+    for (const name of [/Use the one saved for client-a/, /Enter a different value/]) {
+      expect(screen.getByRole('radio', { name }).closest('[data-option-row]')).not.toBeNull()
+    }
+  })
+
+  it('shows and hides a value with a labelled button beside the field', () => {
+    render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
+    const show = screen.getAllByRole('button', { name: 'Show' })[0]
+    expect(show.getAttribute('data-slot')).toBe('button')
+    fireEvent.click(show)
+    expect(field('AWS_ACCESS_KEY_ID').type).toBe('text')
+    expect(screen.getByRole('button', { name: 'Hide' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('says "workspace", never "project"', () => {
+    render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
+    const card = document.querySelector('[data-secret-card]') as HTMLElement
+    expect(card.textContent).not.toMatch(/project/i)
+  })
+
+  it('pinned above the composer, it offers Reply in chat and keeps Save out of the scrolling body', () => {
+    const onReply = mock(() => {})
+    render(<PinnedQuestion onReply={onReply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
+    expect(onReply).toHaveBeenCalledTimes(1)
+    const save = screen.getByRole('button', { name: /Save/ })
+    expect(save.closest('.scroll-y')).toBeNull()
+    expect(screen.getByText(CARD.reason).closest('.scroll-y')).not.toBeNull()
+  })
+
+  it('a failed save says so in a sentence, the raw cause behind Details', async () => {
+    answerFailure = new Error('HTTP 500: {"detail":"boom"}')
+    render(<AskUser toolCallId="call-s" result={PLACEHOLDER} secret />)
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).not.toContain('boom')
+    fireEvent.click(screen.getByRole('button', { name: /Details of the error/ }))
+    expect(screen.getByText('HTTP 500: {"detail":"boom"}')).toBeInTheDocument()
   })
 
   it('shows a names-only summary from the persisted result after a reload', () => {

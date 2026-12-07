@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react'
 import { RouterProvider } from '@tanstack/react-router'
-import { Seal } from '@/components/brand/Logo'
 import type { AppBackendPrefill } from '@/components/AppBackendDialog'
 import { AppBackendDialog } from '@/components/LazyAppBackendDialog'
 import { BackendSwitchBack, BackendSwitchMessage, BackendSwitchScreen } from '@/components/BackendSwitchScreen'
@@ -8,6 +7,7 @@ import { PreviewKeepAlive } from '@/components/Preview/PreviewKeepAlive'
 import { ServersScreen } from '@/components/phone/LazyServersScreen'
 import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
 import { Button } from '@/components/ui/button'
+import { Splash } from '@/components/ui/splash'
 import { useConnectLink } from '@/hooks/useConnectLink'
 import { useDynamicType } from '@/hooks/use-dynamic-type'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -242,33 +242,34 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
     <Button variant="link" size="sm" onClick={onChooseServer}>Use another computer</Button>
   )
 
+  const back = switchingTo && onSwitchBack ? <BackendSwitchBack placement="inline" onBack={onSwitchBack} /> : null
   return (
-    <div className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)" role="status" aria-label="Loading OpenAgentd" aria-live="polite">
-      <div className="flex max-w-sm flex-col items-center gap-5 px-6 text-center">
-        <Seal size={88} pulse title="OpenAgentd" className="text-(--color-text)" />
-        {!unavailable ? (
-          <div className="flex flex-col items-center gap-2">
-            {switchingTo
-              ? <BackendSwitchMessage target={switchingTo} />
-              : <p role="status" className="text-sm font-medium text-(--color-text-muted)">Starting OpenAgentd…</p>}
-            {switchingTo && onSwitchBack
-              ? <div className="flex flex-wrap justify-center gap-2"><BackendSwitchBack placement="inline" onBack={onSwitchBack} />{useAnotherComputer}</div>
-              : useAnotherComputer}
-          </div>
-        ) : (
-          <>
-            <p className="text-sm text-(--color-text-muted)">{failed ? STARTUP_FAILED : STARTUP_SLOW}</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={onRetry} disabled={retrying}>{retrying ? 'Restarting…' : 'Retry'}</Button>
+    <>
+      {!unavailable ? (
+        <Splash
+          label="Loading OpenAgentd"
+          pulse
+          message={switchingTo ? <BackendSwitchMessage target={switchingTo} /> : 'Starting OpenAgentd…'}
+          actions={<>{back}{useAnotherComputer}</>}
+        />
+      ) : (
+        <Splash
+          label="Loading OpenAgentd"
+          message={failed ? STARTUP_FAILED : STARTUP_SLOW}
+          actions={(
+            <>
+              <Button variant="primary" pending={retrying} onClick={onRetry}>{retrying ? 'Restarting…' : 'Retry'}</Button>
               <Button variant="secondary" onClick={() => { void copyDetails() }}>{copyState === 'copied' ? 'Copied' : copyState === 'failed' ? "Couldn't copy" : 'Copy details'}</Button>
-            </div>
-            {useAnotherComputer}
-            {copyState === 'failed' && details && <code className="max-w-full select-text whitespace-pre-wrap break-all text-left text-xs text-(--color-text-muted)">{details}</code>}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        >
+          {useAnotherComputer}
+          {/* The clipboard refused: the report on screen, to select by hand. */}
+          {copyState === 'failed' && details && <p className="max-w-full font-mono text-xs break-words whitespace-pre-wrap text-(--color-text-2) select-text">{details}</p>}
+        </Splash>
+      )}
       <AppBackendDialog open={backendDialogOpen} onOpenChange={onBackendDialogOpenChange} prefill={backendPrefill} />
-    </div>
+    </>
   )
 }
 

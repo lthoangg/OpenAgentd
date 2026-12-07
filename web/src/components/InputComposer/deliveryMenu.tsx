@@ -3,6 +3,7 @@
  * turn runs. Loaded on demand, since it only appears mid-turn.
  */
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { MenuShortcut } from '@/components/ui/kbd'
 import type { OS } from '@/hooks/use-platform'
 import { formatChord } from '@/lib/keyboard/chord'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
@@ -46,11 +47,7 @@ export function DeliveryMenu({ className, os, showShortcuts, onPick }: {
                 <span className="text-(--color-text)">{label}</span>
                 <span className="text-meta font-normal text-(--color-text-muted)">{hint}</span>
               </span>
-              {showShortcuts && (
-                <kbd className="shrink-0 rounded-xs border border-(--color-border) bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta font-normal text-(--color-text-muted)">
-                  {shortcut.keys}
-                </kbd>
-              )}
+              {showShortcuts && <MenuShortcut>{shortcut.keys}</MenuShortcut>}
             </span>
           </DropdownItem>
         )

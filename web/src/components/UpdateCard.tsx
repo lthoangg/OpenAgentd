@@ -339,7 +339,7 @@ export function UpdateCard() {
           {line === 'available' && (
             <NoticeLine text={`OpenAgentd ${status.version} is available`}>
               <Button type="button" variant="quiet" size="xs" onClick={handleLater}>Later</Button>
-              <Button type="button" variant="primary" size="xs" onClick={() => void downloadUpdate()}>Download</Button>
+              <Button type="button" variant="primary" size="xs" onClick={() => void downloadUpdate()}>Download update</Button>
             </NoticeLine>
           )}
           {line === 'ready' && mobile && (waiting ? (
@@ -352,7 +352,7 @@ export function UpdateCard() {
               <Button type="button" variant="quiet" size="xs" onClick={handleLater}>Later</Button>
               {mobile ? (
                 // Mobile agents run on the server, so installing interrupts nothing.
-                <Button type="button" variant="primary" size="xs" onClick={() => void installUpdate()}>Install</Button>
+                <Button type="button" variant="primary" size="xs" onClick={() => void installUpdate()}>Install update</Button>
               ) : working ? (
                 <Button type="button" variant="primary" size="xs" onClick={() => moveIf({ type: 'wait' })}>Restart when agents finish</Button>
               ) : (

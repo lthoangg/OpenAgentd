@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { loadWorkspaceBrowser } from '@/components/Sidebar/browser'
 import { pathBasename } from '@/utils/workspace'
+import { FailureLine } from '@/components/ui/failure-line'
+import { inlineFailure, type InlineFailure } from '@/lib/inline-failure'
 
 export interface RelocateWorkspaceDialogProps {
   /** The missing workspace's path; null closes the dialog. */
@@ -49,7 +51,7 @@ function parentOf(path: string): string | null {
 
 export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRelocated }: RelocateWorkspaceDialogProps) {
   const [step, setStep] = useState<Step>({ kind: 'pick' })
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<InlineFailure | null>(null)
   const [moving, setMoving] = useState(false)
   const [browser, setBrowser] = useState<{ path: string; parent: string | null; directories: Array<{ name: string; path: string }> } | null>(null)
   const [browsing, setBrowsing] = useState(false)
@@ -63,7 +65,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
     try {
       setStep({ kind: 'confirm', preview: await relocateCodingWorkspace(from, to, true) })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't use that folder")
+      setError(inlineFailure(err, "Couldn't use that folder."))
       setStep({ kind: 'pick' })
     }
   }, [from])
@@ -79,7 +81,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
         try {
           setBrowser(await loadWorkspaceBrowser(null))
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Couldn't read directory")
+          setError(inlineFailure(err, "Couldn't read that folder."))
         }
       }
     } finally {
@@ -94,7 +96,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
       const picked = await pickFolder()
       if (picked) await check(picked)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't open the folder picker")
+      setError(inlineFailure(err, "Couldn't open the folder picker."))
     }
   }, [check, pickFolder])
 
@@ -115,7 +117,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
     try {
       onRelocated(await relocateCodingWorkspace(from, step.preview.workspace))
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't move the workspace")
+      setError(inlineFailure(err, "Couldn't move the workspace."))
       setMoving(false)
     }
   }
@@ -140,7 +142,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               <DialogDescription>Everything that belonged to the old folder moves to the new one.</DialogDescription>
             </DialogHeader>
             <div className="min-w-0 space-y-3 text-sm">
-              <div className="min-w-0 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">
+              <div className="min-w-0 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">
                 <p data-relocate-from="" className="text-(--color-text-muted) line-through">{from}</p>
                 <p aria-hidden="true" className="text-(--color-text-muted)">↓</p>
                 <p data-relocate-to="" className="text-(--color-text)">{preview.workspace}</p>
@@ -149,15 +151,15 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                 {moves.map((line) => <li key={line}>{line}</li>)}
               </ul>
               {preview.merge && (
-                <p data-relocate-merge="" className="border-l-2 border-(--accent-orange-text) pl-2.5 text-xs text-(--color-text-2)">
+                <p data-relocate-merge="" className="rounded-control bg-(--color-warning-subtle) px-2.5 py-2 text-xs text-(--color-text-2)">
                   {`“${pathBasename(preview.workspace)}” is already in the sidebar${preview.target_sessions > 0 ? ` with ${plural(preview.target_sessions, 'session')}` : ''}. They are merged into one workspace.`}
                 </p>
               )}
-              {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
+              <FailureLine failure={error} of="the move" />
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" disabled={moving} onClick={() => setStep({ kind: 'pick' })}>Back</Button>
-              <Button ref={confirmRef} type="button" variant="primary" disabled={moving} onClick={() => { void move() }}>
+              <Button ref={confirmRef} type="button" variant="primary" pending={moving} onClick={() => { void move() }}>
                 {moving ? 'Moving…' : 'Move workspace'}
               </Button>
             </DialogFooter>
@@ -172,20 +174,21 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
             </DialogHeader>
             {pickFolder ? (
               <div className="min-w-0 space-y-2">
-                {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
+                <FailureLine failure={error} of="the move" />
               </div>
             ) : (
               <div className="min-w-0 space-y-2">
-                <div className="min-w-0 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2">
+                <div className="min-w-0 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-2">
                   <p className="min-w-0 font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]" title={browser?.path}>
                     {browser?.path ?? 'Loading folders…'}
                   </p>
                 </div>
-                <div className="max-h-64 space-y-1 scroll-y rounded-sm border border-(--color-border) bg-(--bg-card) p-1">
+                <div className="max-h-64 space-y-1 scroll-y rounded-control border border-(--color-border) bg-(--bg-card) p-1">
                   {browser?.parent && (
                     <button
                       type="button"
-                      className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
+                      aria-label="Up one folder"
+                      className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
                       onClick={() => void browse(browser.parent)}
                     >
                       ..
@@ -204,7 +207,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                     <button
                       type="button"
                       key={dir.path}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
+                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
                       onClick={() => void browse(dir.path)}
                     >
                       <Folder size={14} className="shrink-0" />
@@ -212,20 +215,21 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                     </button>
                   ))}
                 </div>
-                {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
+                <FailureLine failure={error} of="the move" />
               </div>
             )}
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
               {pickFolder ? (
-                <Button type="button" variant="primary" disabled={step.kind === 'checking'} onClick={() => { void choose() }}>
+                <Button type="button" variant="primary" pending={step.kind === 'checking'} onClick={() => { void choose() }}>
                   {step.kind === 'checking' ? 'Checking…' : 'Choose folder…'}
                 </Button>
               ) : (
                 <Button
                   type="button"
                   variant="primary"
-                  disabled={!browser || browsing || step.kind === 'checking'}
+                  pending={step.kind === 'checking'}
+                  disabled={!browser || browsing}
                   onClick={() => { if (browser) void check(browser.path) }}
                 >
                   {step.kind === 'checking' ? 'Checking…' : 'Use this folder'}

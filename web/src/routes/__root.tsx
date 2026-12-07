@@ -4,10 +4,8 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 import { queryClient } from '@/lib/query-client'
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
 import { RunStatusAnnouncer } from '@/components/RunStatusAnnouncer'
-import { Seal } from '@/components/brand/Logo'
-import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
-import { useIsPhone } from '@/hooks/use-is-phone'
-import { Home } from 'lucide-react'
+import { LoadingSplash } from '@/components/LoadingSplash'
+import { Splash } from '@/components/ui/splash'
 import { buttonVariants } from '@/components/ui/button'
 import { lazySurface, prefetchSurfacesWhenIdle, useSurfaceMounted } from '@/lib/lazy-surface'
 import { SkipLink } from '@/components/motion'
@@ -197,32 +195,16 @@ export function Root() {
 }
 
 function RouteLoadingFallback() {
-  const isPhone = useIsPhone()
-  if (isPhone) return <PhoneShellSkeleton label="Loading OpenAgentd" />
-  return (
-    <div className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)" role="status" aria-label="Loading OpenAgentd" aria-live="polite">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <Seal size={88} pulse title="OpenAgentd" className="text-(--color-text)" />
-        <p role="status" className="text-sm font-medium text-(--color-text-muted)">Loading OpenAgentd…</p>
-      </div>
-    </div>
-  )
+  return <LoadingSplash />
 }
 
 export function NotFound() {
   return (
-    <div className="mobile-safe-shell mobile-viewport flex h-dvh flex-col items-center justify-center gap-6 bg-(--bg-page)">
-      <div className="text-center">
-        <p className="font-mono text-6xl font-bold text-(--color-text-muted)">404</p>
-        <p className="mt-3 text-sm text-(--color-text-muted)">Page not found</p>
-      </div>
-      <Link
-        to="/"
-        className={buttonVariants({ variant: 'primary', size: 'lg' })}
-      >
-        <Home size={14} />
-        Go home
-      </Link>
-    </div>
+    <Splash
+      tone="alert"
+      title="Page not found"
+      message="This address is not a page in OpenAgentd."
+      actions={<Link to="/" className={buttonVariants({ variant: 'primary', size: 'default' })}>Go to chats</Link>}
+    />
   )
 }

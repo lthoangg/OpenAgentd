@@ -147,6 +147,21 @@ describe('ModelSetupCard', () => {
     expect(calls.map((c) => c.method)).toEqual(['POST'])
   })
 
+  // A failed check once printed the server's raw reply under the field.
+  it('says a failed connect in a sentence and keeps the raw reply under Details', async () => {
+    globalThis.fetch = (async () => new Response('<html><body>502 Bad Gateway</body></html>', { status: 502 })) as unknown as typeof fetch
+    renderCard()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /OpenAI/ }))
+    await user.type(screen.getByLabelText('openai API key'), PASTED)
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't connect OpenAI. Check the key and try again.")
+    expect(screen.queryByText(/failed: 502/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Details of the error from the model setup' }))
+    expect(screen.getByText(/failed: 502/)).toBeTruthy()
+  })
+
   it('uses a detected provider with one click, letting the server pick the model', async () => {
     const calls = mockApi({ 'POST /settings/default-model': { agents_updated: ['code.md'], provider_model: 'openai:gpt-6-sol' } })
     const providers = [
@@ -188,10 +203,10 @@ describe('ModelSetupCard', () => {
     expect(ready.queryByRole('button', { name: 'Use' })).toBeNull()
   })
 
-  it('points to Settings → Models when it asks for one missing sign-in or key', () => {
+  it('points to Settings → Models & keys when it asks for one missing sign-in or key', () => {
     const { onOpenProviders } = renderCard({ readiness: { status: 'needs-provider', model: 'anthropic:claude-sonnet-5-5', provider: provider('anthropic') } })
     const card = screen.getByTestId('model-setup-card')
-    expect(card.textContent).toContain('Or use a different model in Settings → Models.')
+    expect(card.textContent).toContain('Or use a different model in Settings → Models & keys.')
     expect(card.textContent).not.toContain('Settings → Agents')
     screen.getByRole('button', { name: 'More models' }).click()
     expect(onOpenProviders).toHaveBeenCalledTimes(1)
@@ -207,7 +222,7 @@ describe('ModelSetupCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
 
     await waitFor(() => expect(invalidated).toContainEqual(queryKeys.settings.providers()))
-    expect((await screen.findByRole('status')).textContent).toBe('Local is not answering yet.')
+    expect((await screen.findByRole('status')).textContent).toBe("Can't reach Local yet.")
   })
 
   it('draws no border around anything inside the card, and keeps green text on the green wash', () => {

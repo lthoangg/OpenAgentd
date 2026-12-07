@@ -8,9 +8,10 @@ agent learns only the names. It then uses a key through the `shell` tool's
 ## Sub-features
 
 - The card: "Needs you · secrets", the agent's reason, one masked field per
-  key (Show / Hide), optional keys, the "New values are for" switch, Save and
-  Decline. A key saved for another project offers "Use the one saved for …"
-  or "Enter a different value", neither picked.
+  key (Show / Hide), optional keys, the "New values are for" switch ("This
+  workspace" / "All workspaces"), Save, Decline, and Reply in chat when it is
+  pinned above the composer. A key saved for another workspace offers "Use
+  the one saved for …" or "Enter a different value", neither picked.
 - The transcript summary after Save: "Provided: …", "Using saved: …",
   "Skipped: …".
 - A `shell` call with `secrets` runs with the variable set; its output shows

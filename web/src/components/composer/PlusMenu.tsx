@@ -8,7 +8,7 @@
  * opens this menu at its MCP section (as does ``/mcp``).
  */
 import { useEffect, useId, useRef, useState } from 'react'
-import { AtSign, ChevronLeft, ChevronRight, Hash, Image, MessageCircleQuestion, Paperclip, Plug, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
@@ -208,35 +208,29 @@ function PlusMenuItems({
       {touch && onAttachPhotos && onAttachFiles ? (
         <>
           <button type="button" className={row} onClick={onAttachPhotos}>
-            <Image size={14} aria-hidden="true" />
             Photos
           </button>
           <button type="button" className={row} onClick={onAttachFiles}>
-            <Paperclip size={14} aria-hidden="true" />
             Files
           </button>
         </>
       ) : (
         <button type="button" className={row} onClick={onAttach}>
-          <Paperclip size={14} aria-hidden="true" />
           Attach files…
         </button>
       )}
       <button type="button" className={row} onClick={onMention}>
-        <AtSign size={14} aria-hidden="true" />
         Mention a file
         <span className={hint}>@</span>
       </button>
       {onSnippet && (
         <button type="button" className={row} onClick={onSnippet}>
-          <Hash size={14} aria-hidden="true" />
           Insert a snippet
           <span className={hint}>#</span>
         </button>
       )}
       {onSideQuestion && (
         <button type="button" className={row} onClick={onSideQuestion}>
-          <MessageCircleQuestion size={14} aria-hidden="true" />
           {touch ? 'Ask aside' : 'Ask a side question'}
           <span className={hint}>/btw</span>
         </button>
@@ -244,7 +238,6 @@ function PlusMenuItems({
       {showConnectors && <div className={MENU_SEPARATOR_CLASS} role="separator" />}
       {!showConnectors ? null : touch ? (
         <button type="button" className={row} onClick={() => setPage('tools')}>
-          <Plug size={14} aria-hidden="true" />
           Connectors
           {connectorsHint && (
             <span className="ml-auto min-w-0 truncate text-meta text-(--accent-orange-text)">{connectorsHint}</span>

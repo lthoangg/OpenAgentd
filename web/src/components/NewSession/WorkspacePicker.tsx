@@ -1,10 +1,19 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Check } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/api/types'
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu-styles'
 import { sameWorkspacePath } from '@/utils/workspace'
 import { hasFinePointer } from '@/lib/pointer'
 import { hoverIntent } from '@/hooks/use-hover-intent'
+import { cn } from '@/lib/utils'
+
+/**
+ * A keyed list, as in the command palette: only the active row is lit
+ * (``data-highlighted``), whether the keys or a moving pointer put it there,
+ * so a parked pointer never lights a second row (``oa-menu-item-keyed``).
+ */
+const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed text-(--color-text-2)')
 
 interface PickerOption {
   path: string
@@ -28,10 +37,11 @@ export function pickerOptions(chat: CodingWorkspaceTreeChat | null, repositories
 }
 
 /**
- * The new chat's project name, a picker (gallery page 2: "<project> on
+ * The new chat's workspace name, a picker (gallery page 2: "<workspace> on
  * <computer>"), and its listbox: Chat, then each repository with its
- * worktrees indented, then Open workspace…. Text only. Type to filter;
- * arrows, Enter and Escape work from the filter field.
+ * worktrees indented, then Open workspace…. Text only, the current one
+ * checked. Type to filter; arrows, Enter and Escape work from the filter
+ * field.
  */
 export function WorkspacePicker({
   workspace,
@@ -113,8 +123,8 @@ export function WorkspacePicker({
       <PopoverTrigger
         ref={triggerRef}
         aria-haspopup="listbox"
-        aria-label={`Project: ${label}. Change project`}
-        className="h-7 max-w-full items-center rounded-lg px-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-fill-hover) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)"
+        aria-label={`Workspace: ${label}. Change workspace`}
+        className="h-7 max-w-full items-center rounded-control px-2 text-sm font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)"
       >
         <span className="min-w-0 truncate">{label}</span>
       </PopoverTrigger>
@@ -128,8 +138,8 @@ export function WorkspacePicker({
               setActiveIndex(0)
             }}
             onKeyDown={onKeyDown}
-            placeholder="Filter projects…"
-            aria-label="Filter projects"
+            placeholder="Filter workspaces…"
+            aria-label="Filter workspaces"
             role="combobox"
             aria-expanded
             aria-controls={listId}
@@ -141,9 +151,9 @@ export function WorkspacePicker({
             className="h-7 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control) max-md:pointer-coarse:text-base"
           />
         </div>
-        <div id={listId} role="listbox" aria-label="Projects" className="max-h-72 scroll-y pt-1">
+        <div id={listId} role="listbox" aria-label="Workspaces" className="max-h-72 scroll-y pt-1">
           {options.length === 0 && (
-            <p className="px-2 py-1.5 text-xs text-(--color-text-muted)">No project matches</p>
+            <p className="px-2 py-1.5 text-xs text-(--color-text-muted)">No workspace matches</p>
           )}
           {options.map((option, index) => {
             const selected = sameWorkspacePath(option.path, workspace)
@@ -157,9 +167,11 @@ export function WorkspacePicker({
                 {...hoverIntent(() => setActiveIndex(index))}
                 onClick={() => choose(index)}
                 data-picker-kind={option.kind}
-                className={`${MENU_ITEM_CLASS} ${index === activeIndex ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2)'} ${selected ? 'font-medium text-(--color-text)' : ''} ${option.kind === 'worktree' || option.kind === 'folder' ? 'pl-5' : ''}`}
+                data-highlighted={index === activeIndex ? '' : undefined}
+                className={cn(ROW_CLASS, selected && 'text-(--color-text)', (option.kind === 'worktree' || option.kind === 'folder') && 'pl-5')}
               >
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {selected && <Check size={13} aria-hidden="true" className="shrink-0" />}
               </div>
             )
           })}
@@ -170,7 +182,8 @@ export function WorkspacePicker({
             aria-selected={false}
             {...hoverIntent(() => setActiveIndex(openFolderIndex))}
             onClick={() => choose(openFolderIndex)}
-            className={`${MENU_ITEM_CLASS} ${activeIndex === openFolderIndex ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-2)'}`}
+            data-highlighted={activeIndex === openFolderIndex ? '' : undefined}
+            className={ROW_CLASS}
           >
             Open workspace…
           </div>

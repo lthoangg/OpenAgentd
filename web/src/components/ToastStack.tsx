@@ -5,7 +5,9 @@
  * nearest the top edge. Handles its own mount/unmount animations; each item
  * owns its auto-dismiss timer (see ToastItem) so it can pause on hover/focus.
  *
- * Swipe right or up to dismiss.
+ * Motion: it drops in from above on the app's ease-out (--motion-base) and
+ * leaves the way it came, back up. A swipe right or up dismisses it too;
+ * the toast then leaves from wherever the finger let go of it.
  */
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
@@ -36,6 +38,9 @@ const TONE_STYLES: Record<
 
 // Threshold (px) past which a drag is treated as a dismiss gesture
 const SWIPE_THRESHOLD = 60
+
+const ENTER = { type: 'tween', duration: DURATIONS_S.base, ease: EASINGS.out } as const
+const LEAVE = { type: 'tween', duration: DURATIONS_S.fast, ease: EASINGS.inOut } as const
 
 interface ToastItemProps {
   t: Toast
@@ -91,9 +96,10 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
       ref={ref}
       layout
       variants={{
-        enter: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.96, transition: { type: 'spring', damping: 26, stiffness: 320 } },
-        visible: prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', damping: 26, stiffness: 320 } },
-        exit: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 40, scale: 0.96, transition: { type: 'tween', duration: DURATIONS_S.fast, ease: EASINGS.inOut } },
+        enter: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.96, transition: ENTER },
+        visible: prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, transition: ENTER },
+        // The entrance in reverse.
+        exit: prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.96, transition: LEAVE },
       }}
       initial="enter"
       animate="visible"
@@ -113,7 +119,7 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
       data-swipe-ignore
-      className="pointer-events-auto flex cursor-grab items-start gap-3 rounded-menu border border-(--color-border) bg-(--bg-card) p-3 shadow-(--shadow-depth) select-none"
+      className="pointer-events-auto flex cursor-grab items-start gap-3 rounded-menu border border-(--color-border-subtle) bg-(--bg-card) p-3 shadow-(--shadow-depth) select-none"
       // Errors must interrupt assistive tech (WCAG 4.1.3 Status Messages);
       // success/info stay polite so they don't preempt the user.
       role={t.tone === 'error' ? 'alert' : 'status'}
@@ -121,7 +127,7 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
     >
       <Icon size={16} className={`mt-0.5 shrink-0 ${iconClass}`} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-(--color-text)">{t.title}</p>
+        <p className="text-sm text-(--color-text)">{t.title}</p>
         {t.description && (
           <p className="mt-0.5 text-xs text-(--color-text-muted)">{t.description}</p>
         )}
@@ -140,7 +146,7 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
         </Button>
       )}
       {/* No Esc tooltip: Esc does not dismiss a toast, and swipe does. */}
-      <CloseButton size="icon-xs" label="Dismiss" tooltip={null} className="-my-1" onClick={() => dismiss(t.id)} />
+      <CloseButton size="icon-xs" label="Close" tooltip={null} className="-my-1" onClick={() => dismiss(t.id)} />
     </motion.div>
     </motion.div>
   )

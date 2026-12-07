@@ -101,7 +101,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     const line = page.getByRole("status", { name: "Install TypeScript language tools" })
     await expect(line).toBeVisible()
     await expect(line.getByText("Install TypeScript tools for demo?")).toBeVisible()
-    await expect(line.getByRole("button", { name: "Install", exact: true })).toBeVisible()
+    await expect(line.getByRole("button", { name: "Install tools", exact: true })).toBeVisible()
     await expect(page.getByRole("dialog", { name: /TypeScript/ })).toHaveCount(0)
     await page.unroute("**/events/stream*")
     await settled()

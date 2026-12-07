@@ -506,7 +506,9 @@ describe('Island', () => {
     openList()
     const row = within(list()).getByText('NAS').closest('li')!
     expect(within(row).getByText("Can't reach")).toBeInTheDocument()
-    expect(within(row).getByText('Not answering')).toBeInTheDocument()
+    // One word for it ("Can't reach"), then what a click does.
+    expect(within(row).getByText('Retry')).toBeInTheDocument()
+    expect(within(row).queryByText('Not answering')).toBeNull()
 
     expect(within(row).queryByRole('button', { name: 'Retry' })).toBeNull()
     fireEvent.click(within(row).getByRole('button', { name: /^Can't reach NAS/ }))

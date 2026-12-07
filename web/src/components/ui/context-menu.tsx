@@ -9,9 +9,10 @@
  * Escape, Tab, a backdrop click or another right-click, returns focus to
  * whatever opened it, and keeps itself inside the viewport.
  *
- * Motion matches Dropdown (DESIGN.md → Motion): it grows out of the pointer
- * at ``base``. Dismissed with the pointer (a click or right-click outside),
- * it fades back at ``fast``, out of reach (``inert``) meanwhile, and the
+ * Motion is Dropdown's and Popover's presence motion (``usePresenceMotion``,
+ * DESIGN.md → Motion): it grows out of the pointer at ``base``. Dismissed
+ * with the pointer (a click or right-click outside), it fades back at
+ * ``fast`` from wherever it is drawn, out of reach (``inert``) meanwhile, and the
  * caller's ``onDismiss`` runs when the fade ends. Dismissed from the keyboard
  * (Escape, Tab) it closes at once, so the next key lands where it should; an
  * item that closes the menu itself unmounts it straight away too.
@@ -39,6 +40,7 @@ import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { DURATIONS_S } from '@/lib/motion'
 import { MENU_ITEM_CLASS, MENU_ITEM_DANGER, MENU_PANEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu-styles'
 import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/_menu-blink'
+import { usePresenceMotion } from '@/components/ui/_use-presence-motion'
 
 /** Gap kept between the menu and the viewport edge. */
 const VIEWPORT_MARGIN = 8
@@ -47,7 +49,7 @@ const EXIT_MS = DURATIONS_S.fast * 1000
 /** Menus, dropdowns and popovers: above the notices (z-60), below tooltips. */
 export const MENU_LAYER_CLASS = 'z-70'
 
-const MENU_CLASS = `fixed text-xs text-(--color-text) ease-(--ease-out) ${MENU_PANEL_CLASS}`
+const MENU_CLASS = `fixed text-xs text-(--color-text) ${MENU_PANEL_CLASS}`
 
 export const CONTEXT_MENU_ITEM_CLASS =
   `${MENU_ITEM_CLASS} text-(--color-text) focus-visible:outline-none disabled:cursor-default disabled:opacity-50`
@@ -84,6 +86,7 @@ export function ContextMenu({ at, label, onDismiss, className = 'min-w-40', chil
   const openerRef = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion() ?? false
   const [closing, setClosing] = useState(false)
+  usePresenceMotion(menuRef, true, closing)
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onDismissRef = useRef(onDismiss)
   useEffect(() => {
@@ -226,13 +229,7 @@ export function ContextMenu({ at, label, onDismiss, className = 'min-w-40', chil
         aria-orientation="vertical"
         inert={closing}
         aria-hidden={closing || undefined}
-        className={cn(
-          MENU_CLASS,
-          closing
-            ? 'animate-out fade-out-0 zoom-out-95 fill-mode-forwards animation-duration-(--motion-fast)'
-            : 'animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-base)',
-          className,
-        )}
+        className={cn(MENU_CLASS, className)}
         style={{ left: at.x, top: at.y }}
         onClickCapture={handleClickCapture}
         onClick={(event) => event.stopPropagation()}

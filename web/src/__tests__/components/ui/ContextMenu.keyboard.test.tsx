@@ -96,27 +96,40 @@ describe('ContextMenu', () => {
     expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'New worktree' }))
   })
 
-  // DESIGN.md → Motion: menus grow in at ``base`` and fade out at ``fast``.
+  // DESIGN.md → Motion: menus grow in at ``base`` and fade out at ``fast``,
+  // through the same presence motion (Web Animations) as Dropdown and Popover.
   it('grows in, and on an outside click fades out of reach before the caller unmounts it', () => {
+    const calls: { el: Element; frames: Keyframe[]; options: KeyframeAnimationOptions }[] = []
+    const original = HTMLElement.prototype.animate
+    HTMLElement.prototype.animate = function (this: HTMLElement, frames, options) {
+      calls.push({ el: this, frames: frames as Keyframe[], options: options as KeyframeAnimationOptions })
+      return original.call(this, frames, options)
+    }
     const onDismiss = mock(() => {})
-    render(
-      <ContextMenu at={{ x: 10, y: 10 }} label="Fade" onDismiss={onDismiss}>
-        <button type="button" role="menuitem">One</button>
-      </ContextMenu>,
-    )
-    const menu = screen.getByRole('menu', { name: 'Fade' })
-    expect(menu.className).toContain('animate-in')
-
     const timers = useFakeTimers()
     try {
+      render(
+        <ContextMenu at={{ x: 10, y: 10 }} label="Fade" onDismiss={onDismiss}>
+          <button type="button" role="menuitem">One</button>
+        </ContextMenu>,
+      )
+      const menu = screen.getByRole('menu', { name: 'Fade' })
+      const enter = calls.filter((c) => c.el === menu).at(-1)!
+      expect(enter.options.duration).toBe(240)
+      expect(enter.options.easing).toBe('cubic-bezier(0.16, 1, 0.3, 1)')
+      expect(enter.frames[0]).toEqual({ opacity: 0, transform: 'scale(0.95)' })
+
       fireEvent.click(menu.parentElement!)
-      expect(menu.className).toContain('animate-out')
+      const exit = calls.filter((c) => c.el === menu).at(-1)!
+      expect(exit.options.duration).toBe(150)
+      expect(exit.options.fill).toBe('forwards')
       expect(menu.inert).toBe(true)
       expect(onDismiss).not.toHaveBeenCalled()
       act(() => timers.tick(200))
       expect(onDismiss).toHaveBeenCalledTimes(1)
     } finally {
       timers.restore()
+      HTMLElement.prototype.animate = original
     }
   })
 

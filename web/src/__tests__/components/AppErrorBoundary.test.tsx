@@ -5,7 +5,7 @@
  *  - Children render untouched when nothing throws
  *  - A throwing child is caught: fallback with role="alert" appears
  *  - Reload button triggers the injected reload callback
- *  - Copy Error Details writes message + stack to the clipboard and
+ *  - Copy details writes message + stack to the clipboard and
  *    flips its label to confirm
  */
 
@@ -39,8 +39,9 @@ describe('AppErrorBoundary', () => {
     )
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /reload/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /copy error details/i })).toBeInTheDocument()
-    // The raw error message is surfaced so users can report it.
+    expect(screen.getByRole('button', { name: /^copy details$/i })).toBeInTheDocument()
+    // The raw error message is one press away, under Details, for a report.
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the app' }))
     expect(screen.getByText(/kaboom: render failed/)).toBeInTheDocument()
   })
 
@@ -66,7 +67,7 @@ describe('AppErrorBoundary', () => {
         <Bomb />
       </AppErrorBoundary>,
     )
-    fireEvent.click(screen.getByRole('button', { name: /copy error details/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^copy details$/i }))
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /copied/i })).toBeInTheDocument()
     })
@@ -83,7 +84,7 @@ describe('AppErrorBoundary', () => {
           <Bomb />
         </AppErrorBoundary>,
       )
-      fireEvent.click(screen.getByRole('button', { name: /copy error details/i }))
+      fireEvent.click(screen.getByRole('button', { name: /^copy details$/i }))
       await waitFor(() => {
         expect(screen.getByRole('button', { name: "Couldn't copy" })).toBeInTheDocument()
       })

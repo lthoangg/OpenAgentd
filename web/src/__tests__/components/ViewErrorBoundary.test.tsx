@@ -35,6 +35,8 @@ describe('ViewErrorBoundary', () => {
     render(<Shell session="s1" />)
 
     expect(screen.getByRole('alert').textContent).toContain("Couldn't show this view")
+    // The raw message waits under Details, for a report.
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from this view' }))
     expect(screen.getByText('Cannot read properties of undefined (reading "blocks")')).toBeTruthy()
     expect(screen.getByText('sidebar')).toBeTruthy()
     quiet.mockRestore()
@@ -77,6 +79,7 @@ describe('RouteErrorPage', () => {
     render(<RouteErrorPage error={new Error('boom')} reset={reset} />)
 
     expect(screen.getByRole('alert').textContent).toContain('Something went wrong')
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from this screen' }))
     expect(screen.getByText('boom')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(reset).toHaveBeenCalledTimes(1)
@@ -86,7 +89,7 @@ describe('RouteErrorPage', () => {
     for (const clipboard of [{ writeText: () => Promise.reject(new Error('denied')) }, undefined]) {
       Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true })
       const { unmount } = render(<RouteErrorPage error={new Error('boom')} reset={() => {}} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Copy error details' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Copy details' }))
       await waitFor(() => expect(screen.getByRole('button', { name: "Couldn't copy" })).toBeTruthy())
       unmount()
     }

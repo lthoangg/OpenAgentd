@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { Seal } from '@/components/brand/Logo'
+import { LoadingSplash } from '@/components/LoadingSplash'
 import { SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 
@@ -24,9 +24,5 @@ export function SettingsPage() {
     void navigate({ to: '/', replace: true })
   }, [section, navigate])
 
-  return (
-    <main className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)" role="status" aria-label="Loading OpenAgentd" aria-live="polite">
-      <Seal size={88} className="text-(--color-text)" />
-    </main>
-  )
+  return <LoadingSplash label="Opening Settings" message="Opening Settings…" />
 }

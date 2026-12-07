@@ -181,7 +181,9 @@ function ServerRow({ server, hit, onRetry, onFixKey, onLater }: {
   const retry = `retry:${server.id}`
   const later = `later:server:${server.id}`
   const rejected = server.reason === 'key_rejected'
-  const reason = rejected ? 'Access key rejected' : 'Not answering'
+  // The chip says "Can't reach" (the one word for it, lib/status); the meta
+  // says why when it is known, otherwise what a click does.
+  const reason = rejected ? 'Access key rejected' : 'Retry'
   return (
     <li className="island-row-item island-row-item--server" data-state="offline">
       <button
@@ -189,7 +191,7 @@ function ServerRow({ server, hit, onRetry, onFixKey, onLater }: {
         className="island-row"
         data-hit={retry}
         data-hover={hit === retry ? '' : undefined}
-        aria-label={`Can't reach ${server.name}: ${reason}. ${rejected ? 'Fix in Settings' : 'Try again'}`}
+        aria-label={rejected ? `Can't reach ${server.name}: ${reason}. Fix in Settings` : `Can't reach ${server.name}. Retry`}
         onClick={rejected ? onFixKey : onRetry}
       >
         <span className="island-chip" data-state="offline">Can't reach</span>

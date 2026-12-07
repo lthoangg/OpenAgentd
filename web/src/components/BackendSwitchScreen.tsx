@@ -12,9 +12,9 @@
  */
 import { ChevronLeft } from 'lucide-react'
 
-import { Seal } from '@/components/brand/Logo'
 import { PhoneShellSkeleton } from '@/components/phone/PhoneShellSkeleton'
 import { Button } from '@/components/ui/button'
+import { Splash } from '@/components/ui/splash'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
 import { cancelBackendSwitch, useBackendSwitchStore, type BackendSwitchTarget } from '@/stores/useBackendSwitchStore'
@@ -23,7 +23,8 @@ import { cancelBackendSwitch, useBackendSwitchStore, type BackendSwitchTarget } 
 export function BackendSwitchMessage({ target }: { target: BackendSwitchTarget }) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <p role="status" className="text-sm font-medium text-(--color-text-muted)">
+      {/* No role of its own: the screen around it is the live region. */}
+      <p className="text-sm text-(--color-text-muted)">
         Switching to <span className="text-(--color-text)">{target.name}</span>…
       </p>
       {target.detail && <p className="max-w-full break-all text-xs text-(--color-text-subtle)">{target.detail}</p>}
@@ -82,17 +83,8 @@ export function BackendSwitchScreen() {
     )
   }
   return (
-    <div
-      className="oa-fade-in-late mobile-safe-shell fixed inset-0 z-70 flex items-center justify-center bg-(--bg-page)"
-      data-backend-switch
-    >
-      <div className="flex max-w-sm flex-col items-center gap-5 px-6 text-center">
-        <div role="status" aria-live="polite" aria-label={`Switching to ${target.name}`} className="flex flex-col items-center gap-5">
-          <Seal size={88} pulse title="OpenAgentd" className="text-(--color-text)" />
-          <BackendSwitchMessage target={target} />
-        </div>
-        {back}
-      </div>
+    <div className="oa-fade-in-late fixed inset-0 z-70" data-backend-switch>
+      <Splash label={`Switching to ${target.name}`} pulse message={<BackendSwitchMessage target={target} />} actions={back || undefined} />
     </div>
   )
 }

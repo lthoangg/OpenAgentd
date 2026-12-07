@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 
@@ -513,7 +513,8 @@ describe('UsagePanel', () => {
     expect(screen.queryByText(/available/)).toBeNull()
   })
 
-  it('shows alert dialog when reset button clicked on usage below 99%', () => {
+  // An info dialog with both a × and a "Got it" once said why; the reason is now beside the button.
+  it('keeps Redeem off below 99% and says when it can be used', () => {
     renderWithQuery(
       <UsagePanel
         limits={[
@@ -525,15 +526,14 @@ describe('UsagePanel', () => {
       />,
     )
 
-    const resetBtn = screen.getByText('Redeem reset')
+    const resetBtn = screen.getByRole('button', { name: 'Redeem reset' }) as HTMLButtonElement
+    expect(resetBtn.disabled).toBe(true)
+    expect(screen.getByText('Redeem once usage reaches 99%')).toBeTruthy()
     fireEvent.click(resetBtn)
-
-    expect(screen.getByText("Can't redeem a reset yet")).toBeTruthy()
-    expect(screen.getByText(/Your current usage is 50%/)).toBeTruthy()
-    expect(screen.getByText('Got it')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('shows confirm dialog when reset button clicked on usage >= 99%', () => {
+  it('shows confirm dialog when reset button clicked on usage >= 99%', async () => {
     renderWithQuery(
       <UsagePanel
         limits={[
@@ -550,7 +550,9 @@ describe('UsagePanel', () => {
 
     expect(screen.getByText('Redeem a usage reset?')).toBeTruthy()
     expect(screen.getByText('Cancel')).toBeTruthy()
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Redeem reset' })).toBeTruthy()
+    // Not destructive: the confirm takes focus, so Enter redeems (it once pressed Cancel).
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Redeem reset' })
+    await waitFor(() => expect(document.activeElement === confirm).toBe(true))
   })
 
   it('shows confirm dialog when rate limit is reached even if usage percent < 99', () => {

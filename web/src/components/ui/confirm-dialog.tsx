@@ -43,6 +43,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   tone?: 'danger' | 'default'
   onConfirm: () => void | Promise<unknown>
+  /** More to read before deciding (a status line), between the words and the buttons. */
+  children?: ReactNode
 }
 
 export function ConfirmDialog({
@@ -54,6 +56,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   tone = 'danger',
   onConfirm,
+  children,
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false)
   const confirmRef = useRef<HTMLButtonElement>(null)
@@ -81,6 +84,7 @@ export function ConfirmDialog({
           <DialogTitle>{shown.title}</DialogTitle>
           {shown.description && <DialogDescription>{shown.description}</DialogDescription>}
         </DialogHeader>
+        {children}
         <DialogFooter>
           <Button ref={cancelRef} type="button" variant="default" onClick={() => onOpenChange(false)} disabled={pending}>
             {cancelLabel}

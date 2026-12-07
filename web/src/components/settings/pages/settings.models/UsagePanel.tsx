@@ -4,14 +4,7 @@ import type { ProviderUsageLimit } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Chip } from '@/components/ui/chip'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { cn } from '@/lib/utils'
 import { formatUsageAmount, moneyFormatter } from '@/lib/usage-format'
 import { useResetProviderUsageMutation } from '@/queries/useProvidersQuery'
@@ -390,7 +383,6 @@ export function UsagePanel({
   showPlan?: boolean
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [alertOpen, setAlertOpen] = useState(false)
   const resetMutation = useResetProviderUsageMutation()
   // Relative times are computed from this, so they keep moving between fetches.
   const now = useNowMs(true, 30_000)
@@ -417,20 +409,11 @@ export function UsagePanel({
     Boolean(primary?.rate_limit_reached_type) ||
     Boolean(primary?.spend?.reached)
 
-  const handleResetClick = () => {
-    if (!isEligibleToReset) {
-      setAlertOpen(true)
-    } else {
-      setConfirmOpen(true)
-    }
-  }
-
-  const handleConfirmReset = () => {
-    resetMutation.mutate(
+  const handleConfirmReset = () =>
+    resetMutation.mutateAsync(
       { providerId: targetProviderId, credentialId },
       {
         onSuccess: () => {
-          setConfirmOpen(false)
           useToastStore.getState().push({
             tone: 'success',
             title: 'Rate limit reset redeemed',
@@ -446,8 +429,9 @@ export function UsagePanel({
           })
         },
       },
-    )
-  }
+    ).catch(() => {
+      // Told by the toast above; the dialog stays open to try again.
+    })
 
   return (
     // A plain section inside the profile, not a card in a card. `@container`:
@@ -483,7 +467,8 @@ export function UsagePanel({
               >
                 {resetCredits} {resetCredits === 1 ? 'reset' : 'resets'} available
               </span>
-              <Button variant="default" size="xs" className="pointer-coarse:min-h-9" onClick={handleResetClick}>
+              {!isEligibleToReset && <span className="text-meta text-(--color-text-muted)">Redeem once usage reaches 99%</span>}
+              <Button variant="default" size="xs" className="pointer-coarse:min-h-9" disabled={!isEligibleToReset} onClick={() => setConfirmOpen(true)}>
                 Redeem reset
               </Button>
             </div>
@@ -491,42 +476,15 @@ export function UsagePanel({
         </div>
       )}
 
-      {/* Alert Dialog when usage is below 99% */}
-      <Dialog open={alertOpen} onOpenChange={setAlertOpen}>
-        <DialogContent className="gap-3">
-          <DialogHeader className="gap-1.5">
-            <DialogTitle>Can&apos;t redeem a reset yet</DialogTitle>
-            <DialogDescription className="text-xs text-(--color-text-muted)">
-              Your current usage is {Math.round(maxUsedPercent)}%. A reset can be redeemed once usage reaches 99% or the limit is hit, so a credit is not spent early.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="primary" onClick={() => setAlertOpen(false)}>
-              Got it
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Confirmation Dialog when usage is 99-100% */}
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="gap-3" showCloseButton={false}>
-          <DialogHeader className="gap-1.5">
-            <DialogTitle>Redeem a usage reset?</DialogTitle>
-            <DialogDescription className="text-xs text-(--color-text-muted)">
-              Uses 1 of your {resetCredits} reset credit{resetCredits === 1 ? '' : 's'} to clear the usage limit now. This can't be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="default" onClick={() => setConfirmOpen(false)} disabled={resetMutation.isPending}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleConfirmReset} disabled={resetMutation.isPending}>
-              {resetMutation.isPending ? 'Redeeming…' : 'Redeem reset'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        tone="default"
+        title="Redeem a usage reset?"
+        description={`Uses 1 of your ${resetCredits} reset credit${resetCredits === 1 ? '' : 's'} to clear the usage limit now. This can't be undone.`}
+        confirmLabel="Redeem reset"
+        onConfirm={handleConfirmReset}
+      />
     </section>
   )
 }

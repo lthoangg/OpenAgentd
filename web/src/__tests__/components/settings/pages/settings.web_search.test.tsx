@@ -272,10 +272,15 @@ describe('WebSearchSettingsPage', () => {
     expect(screen.getByText('OpenAI Codex or Anthropic')).toBeTruthy()
   })
 
-  it('removes a saved key, which takes its service out of the order', async () => {
+  it('removes a saved key after asking, which takes its service out of the order', async () => {
     backend({ order: ['firecrawl', 'free'], keys: { exa: NO_KEY, firecrawl: { saved: true, hint: '…abcd', env_pinned: false } } })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove key' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove key…' }))
+    // Removing a provider key asks first; a search key once went at once.
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Remove the Firecrawl key?')).toBeTruthy()
+    expect(sent.some((request) => request.path === 'keys/firecrawl')).toBe(false)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove key' }))
     await waitFor(() => expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/firecrawl', body: { api_key: '' } }))
     await waitFor(() => expect(orderShown()).toEqual(['free']))
   })

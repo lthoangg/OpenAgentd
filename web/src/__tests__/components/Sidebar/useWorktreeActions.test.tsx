@@ -177,7 +177,7 @@ describe('Sidebar workspace trust flow', () => {
       const { deletes } = await openDeleteDialog({ branch: 'feature/login', branch_deleted: false, unmerged_commits: 0 })
 
       await waitFor(() => expect(deletes).toHaveLength(1))
-      expect(screen.getByText(/will be deleted from disk/)).toBeTruthy()
+      expect(screen.getByText(/is deleted from disk/)).toBeTruthy()
       expect(screen.queryByText(/feature\/login/)).toBeNull()
     })
   })

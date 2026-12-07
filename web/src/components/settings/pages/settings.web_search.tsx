@@ -11,6 +11,7 @@ import { useId, useState, type FormEvent } from 'react'
 import type { WebSearchService, WebSearchSettings } from '@/api/client'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PanelRow } from '@/components/ui/panel-row'
@@ -30,6 +31,7 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
   const key = settings.keys[service]
   const inputId = useId()
   const [draft, setDraft] = useState('')
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const save = useSaveWebSearchKeyMutation()
   const test = useTest()
   const push = useToastStore((s) => s.push)
@@ -103,11 +105,19 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
       </p>
       {key.saved && !key.env_pinned && (
         <div>
-          <Button type="button" size="xs" variant="subtle" disabled={save.isPending} onClick={() => void remove()}>
-            Remove key
+          <Button type="button" size="sm" variant="danger-subtle" disabled={save.isPending} onClick={() => setConfirmRemove(true)}>
+            Remove key…
           </Button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title={`Remove the ${meta.label} key?`}
+        description={`${meta.label} leaves the search order. You can paste a key again at any time.`}
+        confirmLabel="Remove key"
+        onConfirm={remove}
+      />
     </form>
   )
 }

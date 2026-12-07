@@ -22,7 +22,7 @@ import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
 import { InlineCodeText } from '@/components/InlineCodeText'
 import { Button } from '@/components/ui/button'
 import { Chip, type ChipTone } from '@/components/ui/chip'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   formatGoalDuration,
@@ -354,20 +354,14 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
           </div>
         </div>
       )}
-      <Dialog open={confirmingClear} onOpenChange={setConfirmingClear}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Clear this goal?</DialogTitle>
-            <DialogDescription>
-              The agent stops working toward it and no new goal turn starts. This can't be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setConfirmingClear(false)}>Cancel</Button>
-            <Button type="button" variant="danger" disabled={mutation.isPending} onClick={() => { setConfirmingClear(false); runAction('clear') }}>Clear goal</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={confirmingClear}
+        onOpenChange={setConfirmingClear}
+        title="Clear this goal?"
+        description="The agent stops working toward it and no new goal turn starts. This can't be undone."
+        confirmLabel="Clear goal"
+        onConfirm={() => runAction('clear')}
+      />
     </div>
   )
 }

@@ -1,22 +1,15 @@
 /**
- * SidebarConfirmDialogs — the three destructive-action confirmation
- * dialogs for the sidebar (delete session · remove worktree).
- * Extracted from Sidebar.tsx as a purely
- * presentational component driven by props, so the main component stays
- * focused on state/orchestration (house pattern — see Sidebar.*.ts).
+ * SidebarConfirmDialogs — the sidebar's destructive-action confirmations
+ * (delete a running chat · delete a worktree), on the shared ConfirmDialog
+ * so each one is busy after the first press and closes when the work is done.
+ * Extracted from Sidebar.tsx as a purely presentational component driven by
+ * props, so the main component stays focused on state/orchestration (house
+ * pattern — see Sidebar.*.ts).
  *
  * Each dialog is a portal, so rendering them together here (rather than
- * inline at three call sites) has no visual/layout effect.
+ * inline at each call site) has no visual/layout effect.
  */
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Callout } from '@/components/ui/callout'
 import { workspaceLabel } from '@/utils/workspace'
 import type { SessionResponse, WorktreeInfo, WorktreeRemoveResponse } from '@/api/types'
@@ -24,12 +17,12 @@ import type { SessionResponse, WorktreeInfo, WorktreeRemoveResponse } from '@/ap
 interface SidebarConfirmDialogsProps {
   deleteTarget: SessionResponse | null
   setDeleteTarget: (value: SessionResponse | null) => void
-  onConfirmSessionDelete: () => void
+  onConfirmSessionDelete: () => void | Promise<unknown>
   removeWorktreeTarget: WorktreeInfo | null
   /** What deleting it does to its branch, once the server has said. */
   removeWorktreePreview: WorktreeRemoveResponse | null
   setRemoveWorktreeTarget: (value: WorktreeInfo | null) => void
-  onConfirmRemoveWorktree: () => void
+  onConfirmRemoveWorktree: () => void | Promise<unknown>
 }
 
 /** The branch line of the Delete worktree dialog; null when the branch is left alone. */
@@ -53,44 +46,25 @@ export function SidebarConfirmDialogs({
   const note = branchNote(removeWorktreePreview)
   return (
     <>
-      <Dialog
+      <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
-      >
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Delete this chat?</DialogTitle>
-            <DialogDescription>
-              The agent in &quot;{deleteTarget?.title || 'Untitled'}&quot; is still working. Deleting stops it
-              and deletes the session&apos;s messages.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button type="button" variant="danger" onClick={onConfirmSessionDelete}>Delete chat</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete this chat?"
+        description={`The agent in "${deleteTarget?.title || 'Untitled'}" is still working. Deleting stops it and deletes the chat's messages.`}
+        confirmLabel="Delete chat"
+        onConfirm={onConfirmSessionDelete}
+      />
 
-      <Dialog
+      <ConfirmDialog
         open={removeWorktreeTarget !== null}
         onOpenChange={(open) => { if (!open) setRemoveWorktreeTarget(null) }}
+        title="Delete this worktree?"
+        description={`"${removeWorktreeTarget ? workspaceLabel(removeWorktreeTarget.directory) : ''}" is deleted from disk, with any uncommitted changes in it. This can't be undone.`}
+        confirmLabel="Delete worktree"
+        onConfirm={onConfirmRemoveWorktree}
       >
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Delete this worktree?</DialogTitle>
-            <DialogDescription>
-              &quot;{removeWorktreeTarget ? workspaceLabel(removeWorktreeTarget.directory) : ''}&quot; will be
-              deleted from disk. Any uncommitted changes in this worktree will be lost. This can't be undone.
-            </DialogDescription>
-          </DialogHeader>
-          {note && <Callout tone="info" role="status">{note}</Callout>}
-          <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setRemoveWorktreeTarget(null)}>Cancel</Button>
-            <Button type="button" variant="danger" onClick={onConfirmRemoveWorktree}>Delete worktree</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {note && <Callout tone="info" role="status">{note}</Callout>}
+      </ConfirmDialog>
     </>
   )
 }

@@ -211,7 +211,7 @@ export function AskUser({
   return (
     <QuestionShell waiting open secret={secret}>
       {pendingQuestion.kind === 'secret_request' ? (
-        <SecretRequestCard key={pendingQuestion.id} question={pendingQuestion} submitting={submitting} error={error} onSave={answerSecret} />
+        <SecretRequestCard key={pendingQuestion.id} question={pendingQuestion} submitting={submitting} error={error} errorDetail={errorDetail} onSave={answerSecret} />
       ) : (
         <QuestionCard
           key={pendingQuestion.id}
@@ -285,11 +285,21 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
         caption={secret ? 'Secrets' : 'Question'}
         onYes={focusIn}
         bleed
-        // A desktop window keeps more of the transcript above it.
-        className={cn('scroll-y overscroll-contain', isPhone ? 'max-h-[55dvh]' : 'max-h-[45vh]')}
+        // A desktop window keeps more of the transcript above it. Only the
+        // card's body scrolls, so its footer (Send, Save) stays in view.
+        className={cn('overflow-hidden', isPhone ? 'max-h-[55dvh]' : 'max-h-[45vh]')}
       >
         {secret ? (
-          <SecretRequestCard key={pendingQuestion.id} question={pendingQuestion} submitting={submitting} error={error} onSave={answerSecret} />
+          <SecretRequestCard
+            key={pendingQuestion.id}
+            question={pendingQuestion}
+            submitting={submitting}
+            error={error}
+            errorDetail={errorDetail}
+            onSave={answerSecret}
+            extraAction={reply}
+            className="flex-1"
+          />
         ) : (
           <QuestionCard
             key={pendingQuestion.id}
@@ -299,6 +309,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
             errorDetail={errorDetail}
             onSubmit={answer}
             extraAction={reply}
+            className="flex-1"
           />
         )}
       </NeedFrame>

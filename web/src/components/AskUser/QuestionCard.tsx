@@ -31,6 +31,7 @@ import { Check } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
+import { KBD_CLASS } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import { hasFinePointer } from '@/lib/pointer'
 import { cn } from '@/lib/utils'
@@ -42,6 +43,7 @@ import {
   writeQuestionDraft,
   type QuestionDraft,
 } from './draft-cache'
+import { NeedFooter } from './NeedFooter'
 
 const CUSTOM_LABEL = 'Type your own answer'
 
@@ -263,9 +265,9 @@ export function QuestionCard({
                 aria-current={index === step ? 'step' : undefined}
                 onClick={() => update({ step: index })}
                 className={cn(
-                  'flex min-h-6 items-center gap-1.5 rounded-sm px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3',
+                  'flex min-h-6 items-center gap-1.5 rounded-md px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3 phone:min-h-(--phone-control)',
                   index === step
-                    ? 'bg-(--bg-key) font-medium text-(--color-text)'
+                    ? 'bg-(--bg-key) text-(--color-text)'
                     : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
                 )}
               >
@@ -278,7 +280,7 @@ export function QuestionCard({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 scroll-y px-3 pt-1 pb-3">
+      <div className="min-h-0 flex-1 scroll-y overscroll-contain px-3 pt-1 pb-3">
         <fieldset className="min-w-0 border-0 p-0" aria-labelledby={`${question.id}-q${step}`}>
           {/* Full markdown (tables, lists, code): a div, since a legend only
               takes phrasing content. */}
@@ -348,39 +350,31 @@ export function QuestionCard({
         </div>
       )}
 
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 pb-3">
-        {/* 12rem at least: on a phone the buttons wrap under the caption
-            rather than squeezing it to one word a line. */}
-        {caption && (
-          <span id={captionId} className="flex-1 basis-48 text-xs text-(--color-text-muted)">
-            {caption}
-          </span>
-        )}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {extraAction}
-          {!isFirstStep && (
-            <Button type="button" variant="quiet" size="sm" onClick={() => update({ step: step - 1 })} disabled={submitting}>
-              Back
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={advance}
-            disabled={submitting}
-            aria-describedby={caption ? captionId : undefined}
-          >
-            {isLastStep ? (submitting ? 'Sending…' : 'Send') : 'Next'}
+      <NeedFooter hint={caption} hintId={captionId}>
+        {extraAction}
+        {!isFirstStep && (
+          <Button type="button" variant="quiet" size="sm" onClick={() => update({ step: step - 1 })} disabled={submitting}>
+            Back
           </Button>
-        </div>
-      </div>
+        )}
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={advance}
+          pending={submitting && isLastStep}
+          disabled={submitting}
+          aria-describedby={caption ? captionId : undefined}
+        >
+          {isLastStep ? (submitting ? 'Sending…' : 'Send') : 'Next'}
+        </Button>
+      </NeedFooter>
     </div>
   )
 }
 
 /**
- * One selectable option.
+ * One selectable option (the secret card's choices use it too).
  *
  * A real ``input`` carries the role, checked state and keyboard behaviour, so
  * radio/checkbox semantics come from the platform rather than ARIA guesswork;
@@ -392,7 +386,7 @@ export function QuestionCard({
  * assistive tech). Multi-choice rows show the checkbox instead of a keycap;
  * the digit keys still pick them.
  */
-function OptionRow({
+export function OptionRow({
   multiple,
   checked,
   onToggle,
@@ -410,16 +404,18 @@ function OptionRow({
   onChooseAndContinue?: () => void
   label: string
   description?: string | null
-  recommended: boolean
+  recommended?: boolean
   plainLabel?: boolean
   /** The digit that picks this row, or ``null`` past the ninth. */
-  shortcut: number | null
+  shortcut?: number | null
 }) {
+  shortcut ??= null
   return (
     <label
+      data-option-row=""
       onDoubleClick={onChooseAndContinue}
       className={cn(
-        'flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--focus-ring) pointer-coarse:min-h-9 phone:min-h-12 phone:items-center',
+        'flex cursor-pointer items-start gap-2.5 rounded-control px-2.5 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--focus-ring) pointer-coarse:min-h-9 phone:min-h-12 phone:items-center',
         checked
           ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
           : 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)',
@@ -436,7 +432,8 @@ function OptionRow({
         <kbd
           aria-hidden="true"
           className={cn(
-            'mt-px inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-xs px-1 font-mono text-meta leading-none pointer-coarse:hidden',
+            KBD_CLASS,
+            'mt-px pointer-coarse:hidden',
             checked ? 'bg-(--color-text-on-selected)/20 text-(--color-text-on-selected)' : 'bg-(--bg-card) text-(--color-text-muted)',
           )}
         >
@@ -464,7 +461,7 @@ function OptionRow({
             // keycap-filled row, so it takes the card fill (or a lighter Bark).
             <span
               className={cn(
-                'ml-1.5 inline-flex h-4.5 items-center rounded-xs px-1.5 align-middle text-meta leading-none font-medium whitespace-nowrap',
+                'ml-1.5 inline-flex h-4.5 items-center rounded-full px-1.5 align-middle text-meta leading-none whitespace-nowrap',
                 checked ? 'bg-(--color-text-on-selected)/20 text-(--color-text-on-selected)' : 'bg-(--bg-card) text-(--color-text-muted)',
               )}
             >

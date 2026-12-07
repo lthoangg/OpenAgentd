@@ -40,6 +40,13 @@ describe('PinnedQuestion on a phone', () => {
     expect(screen.getByText('Where should I save the results?')).toBeTruthy()
   })
 
+  it('scrolls only the question, so Send stays in view', () => {
+    render(<PinnedQuestion />)
+    const send = screen.getByRole('button', { name: 'Send' })
+    expect(send.closest('.scroll-y')).toBeNull()
+    expect(screen.getByText('Where should I save the results?').closest('.scroll-y')).not.toBeNull()
+  })
+
   it('leaves a note in the transcript instead of a second form', () => {
     render(<><AskUser toolCallId="call-1" /><PinnedQuestion /></>)
     expect(screen.getByText('Answer below')).toBeTruthy()

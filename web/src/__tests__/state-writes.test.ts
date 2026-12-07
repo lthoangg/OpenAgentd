@@ -598,6 +598,19 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Sidebar/OpenWorkspaceDialog.tsx', siblings: { view: 'the mirror of openWorkspace.current for drawing, set only by move' } },
   },
+  'settings draft save': {
+    file: 'components/settings/draft-save-state.ts',
+    // A ref, so ⌘S twice in one frame saves once; ``saveView`` mirrors it.
+    fields: ['draftSave.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/useSettingsDraft.ts',
+      siblings: {
+        saveView: 'the mirror of draftSave.current for drawing, set only by moveSave',
+        state: 'the server snapshot the draft is based on and the draft itself: data',
+      },
+    },
+  },
 }
 
 /**

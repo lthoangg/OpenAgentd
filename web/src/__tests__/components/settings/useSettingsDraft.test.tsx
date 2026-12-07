@@ -33,4 +33,25 @@ describe('settings draft preservation', () => {
     expect(result.current.value.name).toBe('second edit')
     expect(result.current.dirty).toBe(true)
   })
+
+  it('saves once when Save is pressed twice in one frame, and saves again after', async () => {
+    let finish!: (value: { name: string }) => void
+    const onSave = mock(() => new Promise<{ name: string }>((resolve) => { finish = resolve }))
+    const { result } = renderHook(() => useSettingsDraft({
+      data: { name: 'initial' }, initial: { name: '' }, onSave, successTitle: 'Saved',
+    }))
+    act(() => result.current.patch({ name: 'edit' }))
+    let saving!: Promise<void>
+    act(() => {
+      saving = result.current.save()
+      void result.current.save()
+    })
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(result.current.isSaving).toBe(true)
+    await act(async () => { finish({ name: 'edit' }); await saving })
+    expect(result.current.isSaving).toBe(false)
+    act(() => result.current.patch({ name: 'again' }))
+    act(() => { void result.current.save() })
+    expect(onSave).toHaveBeenCalledTimes(2)
+  })
 })

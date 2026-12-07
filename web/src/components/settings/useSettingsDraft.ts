@@ -22,9 +22,10 @@
  *   <SettingsPage draft={draft}>…</SettingsPage>
  */
 import { failureToast } from '@/lib/failure-toast'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { useToastStore } from '@/stores/useToastStore'
+import { DRAFT_IDLE, draftSaveMachine, type DraftSaveEvent } from './draft-save-state'
 
 interface UseSettingsDraftOptions<T> {
   /** Latest server snapshot. `undefined` while the query is loading. */
@@ -81,7 +82,15 @@ export function useSettingsDraft<T>({
   successTitle,
 }: UseSettingsDraftOptions<T>): SettingsDraft<T> {
   const push = useToastStore((s) => s.push)
-  const [isSaving, setIsSaving] = useState(false)
+  // Save on its way (draft-save-state). A ref, so ⌘S twice in one frame saves
+  // once; ``saveView`` mirrors it for drawing and for the rebase below.
+  const draftSave = useRef(DRAFT_IDLE)
+  const [saveView, setSaveView] = useState(DRAFT_IDLE)
+  const moveSave = useCallback((event: DraftSaveEvent) => {
+    draftSave.current = draftSaveMachine.transition(draftSave.current, event)
+    setSaveView(draftSave.current)
+  }, [])
+  const isSaving = saveView.kind === 'saving'
 
   // `source` is the snapshot the draft is based on. Keeping it in the same
   // state object as `value` makes the rebase a single atomic update. `sourceKey`
@@ -145,7 +154,8 @@ export function useSettingsDraft<T>({
   }, [initial, hydrate])
 
   const save = useCallback(async () => {
-    setIsSaving(true)
+    if (!draftSaveMachine.can(draftSave.current, { type: 'save' })) return
+    moveSave({ type: 'save' })
     try {
       const saved = await onSave(canon(state.value))
       // Adopt the server's echo as the new baseline so the page reflects any
@@ -158,12 +168,12 @@ export function useSettingsDraft<T>({
         value: current.value === state.value ? hydrate ? hydrate(saved) : saved : current.value,
       }))
       push({ tone: 'success', title: successTitle })
+      moveSave({ type: 'saved' })
     } catch (err) {
       push(failureToast("Couldn't save", err))
-    } finally {
-      setIsSaving(false)
+      moveSave({ type: 'failed' })
     }
-  }, [onSave, canon, state.value, hydrate, push, successTitle])
+  }, [onSave, canon, state.value, hydrate, push, successTitle, moveSave])
 
   return {
     value: state.value,

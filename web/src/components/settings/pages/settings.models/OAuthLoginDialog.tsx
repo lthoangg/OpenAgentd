@@ -12,6 +12,7 @@ import { queryKeys } from '@/queries'
 import { forgetProviderUsageKey } from '@/queries/providerUsageCache'
 import { invalidateModelSetup } from '@/queries/model-setup'
 import { openExternalUrl } from '@/lib/open-external'
+import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { useToastStore } from '@/stores/useToastStore'
 import { deviceCodeHelp, eventLabel, isBenignOAuthStreamClose, supportsMultipleCredentials } from './providerUtils'
 
@@ -39,7 +40,8 @@ export function OAuthLoginDialog({
   const [events, setEvents] = useState<OAuthLoginEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [code, setCode] = useState('')
-  const [codeCopied, setCodeCopied] = useState(false)
+  // The shared copy feedback: "Copied" for a moment, its timer stopped with the dialog.
+  const { copied: codeCopied, copy } = useCopyFeedback()
   const [authMode, setAuthMode] = useState<'device' | 'browser'>('device')
   const [submittingCode, setSubmittingCode] = useState(false)
   const openedUrlRef = useRef<string | null>(null)
@@ -69,13 +71,8 @@ export function OAuthLoginDialog({
 
   const copyDeviceCode = async () => {
     if (!deviceEvent?.user_code) return
-    try {
-      await navigator.clipboard.writeText(deviceEvent.user_code)
-      setCodeCopied(true)
-      window.setTimeout(() => setCodeCopied(false), 1500)
-    } catch {
-      // Copy is best-effort; the code remains visible for manual entry.
-    }
+    // Copy is best-effort; the code remains visible for manual entry.
+    await copy(deviceEvent.user_code)
   }
 
   useEffect(() => {

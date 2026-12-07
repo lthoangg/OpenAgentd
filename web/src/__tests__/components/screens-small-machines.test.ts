@@ -12,6 +12,7 @@ import { AUTOSTART_READING, autostartMachine, autostartValue } from '@/component
 import { folderBrowserMachine, FOLDERS_UNREAD } from '@/components/settings/pages/folder-browser-state'
 import { searchTestMachine, TEST_IDLE } from '@/components/settings/pages/web-search/search-test-state'
 import { openWorkspaceMachine, pendingRead, workspaceDialogClosed } from '@/components/Sidebar/open-workspace-state'
+import { DRAFT_IDLE, draftSaveMachine } from '@/components/settings/draft-save-state'
 import type { WorkspaceBrowserState } from '@/components/Sidebar/browser'
 import type { WebSearchTestResult } from '@/api/client'
 
@@ -101,6 +102,10 @@ describe('search test', () => {
 })
 
 describe('open workspace', () => {
+  it('is closed, choosing or trusting', () => {
+    rejectsUnlisted(openWorkspaceMachine, [workspaceDialogClosed('native')], [{ type: 'back' }, { type: 'opened' }, { type: 'browse' }])
+  })
+
   it('opens a folder only from the trust question, and Back returns to the choice', () => {
     const closed = workspaceDialogClosed('native')
     const picking = openWorkspaceMachine.transition(closed, { type: 'open_native' })
@@ -121,5 +126,12 @@ describe('open workspace', () => {
     // An earlier click's answer is dropped.
     const clicked = openWorkspaceMachine.transition(openWorkspaceMachine.transition(reopened, { type: 'browse' }), { type: 'browse' })
     expect(openWorkspaceMachine.transition(clicked, { type: 'listed', n: clicked.n - 1, listing: listing('/old') })).toBe(clicked)
+  })
+})
+
+describe('settings draft save', () => {
+  it('saves one at a time, and comes back to idle either way', () => {
+    rejectsUnlisted(draftSaveMachine, [DRAFT_IDLE, { kind: 'saving' }], [{ type: 'save' }, { type: 'saved' }, { type: 'failed' }])
+    expect(draftSaveMachine.can({ kind: 'saving' }, { type: 'save' })).toBe(false)
   })
 })

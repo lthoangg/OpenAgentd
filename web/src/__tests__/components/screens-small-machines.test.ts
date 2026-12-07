@@ -13,6 +13,8 @@ import { folderBrowserMachine, FOLDERS_UNREAD } from '@/components/settings/page
 import { searchTestMachine, TEST_IDLE } from '@/components/settings/pages/web-search/search-test-state'
 import { openWorkspaceMachine, pendingRead, workspaceDialogClosed } from '@/components/Sidebar/open-workspace-state'
 import { DRAFT_IDLE, draftSaveMachine } from '@/components/settings/draft-save-state'
+import { groupFormMachine, NO_GROUP_FORM } from '@/components/settings/group-form-state'
+import { HANDOVER_IDLE, handoverMachine } from '@/components/account/handover-state'
 import type { WorkspaceBrowserState } from '@/components/Sidebar/browser'
 import type { WebSearchTestResult } from '@/api/client'
 
@@ -133,5 +135,27 @@ describe('settings draft save', () => {
   it('saves one at a time, and comes back to idle either way', () => {
     rejectsUnlisted(draftSaveMachine, [DRAFT_IDLE, { kind: 'saving' }], [{ type: 'save' }, { type: 'saved' }, { type: 'failed' }])
     expect(draftSaveMachine.can({ kind: 'saving' }, { type: 'save' })).toBe(false)
+  })
+})
+
+describe('group form', () => {
+  it('opens one form at a time, and a save closes only the form it came from', () => {
+    rejectsUnlisted(groupFormMachine, [NO_GROUP_FORM, { kind: 'editing', id: 'a' }, { kind: 'creating' }], [
+      { type: 'edit', id: 'a' }, { type: 'create' }, { type: 'cancel' }, { type: 'saved', id: 'a' },
+    ])
+    const editingB = groupFormMachine.transition({ kind: 'editing', id: 'a' }, { type: 'edit', id: 'b' })
+    expect(groupFormMachine.transition(editingB, { type: 'saved', id: 'a' })).toBe(editingB)
+    expect(groupFormMachine.transition(editingB, { type: 'saved', id: 'b' })).toEqual(NO_GROUP_FORM)
+    expect(groupFormMachine.transition({ kind: 'creating' }, { type: 'saved', id: null })).toEqual(NO_GROUP_FORM)
+  })
+})
+
+describe('approver handover', () => {
+  it('hands over once at a time, and closing forgets a failure', () => {
+    rejectsUnlisted(handoverMachine, [HANDOVER_IDLE, { kind: 'promoting' }, { kind: 'failed', error: 'x' }], [
+      { type: 'promote' }, { type: 'promoted' }, { type: 'failed', error: 'x' }, { type: 'close' },
+    ])
+    expect(handoverMachine.can({ kind: 'promoting' }, { type: 'close' })).toBe(false)
+    expect(handoverMachine.transition({ kind: 'failed', error: 'x' }, { type: 'close' })).toEqual(HANDOVER_IDLE)
   })
 })

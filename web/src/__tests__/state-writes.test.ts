@@ -611,6 +611,31 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'group form': {
+    file: 'components/settings/group-form-state.ts',
+    // Held by ``useReducer(groupFormStep)``.
+    fields: ['groupForm'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/WorkspaceGroupsSettings.tsx',
+      siblings: {
+        confirmDelete: 'the group the delete question is about: a target',
+        error: "the last failed request's words: a message",
+      },
+    },
+  },
+  'approver handover': {
+    file: 'components/account/handover-state.ts',
+    fields: ['handover.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/account/SignOutDialog.tsx',
+      siblings: {
+        kept: 'the box that says the recovery code is kept: form input',
+        view: 'the mirror of handover.current for drawing, set only by move',
+      },
+    },
+  },
 }
 
 /**

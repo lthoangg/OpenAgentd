@@ -10,8 +10,9 @@
  * sidebar's group toggles. Rendered in the flush body of a SettingsSection,
  * which carries the explanation.
  */
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useReducer, useState, type FormEvent } from 'react'
 import { Pencil, Plus, Tags, Trash2, X } from 'lucide-react'
+import { groupFormStep, NO_GROUP_FORM } from './group-form-state'
 
 import type { WorkspaceGroup } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -192,9 +193,11 @@ export function WorkspaceGroupsSettings() {
   const createGroup = useCreateWorkspaceGroupMutation()
   const updateGroup = useUpdateWorkspaceGroupMutation()
   const deleteGroup = useDeleteWorkspaceGroupMutation()
-  const [editing, setEditing] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
+  // One form at a time (group-form-state).
+  const [groupForm, sendForm] = useReducer(groupFormStep, NO_GROUP_FORM)
+  const editing = groupForm.kind === 'editing' ? groupForm.id : null
+  const creating = groupForm.kind === 'creating'
   const [error, setError] = useState<string | null>(null)
 
   const run = async (action: () => Promise<unknown>) => {
@@ -216,13 +219,11 @@ export function WorkspaceGroupsSettings() {
   }
   const startEditing = (id: string) => {
     setConfirmDelete(null)
-    setCreating(false)
-    setEditing(id)
+    sendForm({ type: 'edit', id })
   }
   const startCreating = () => {
     setConfirmDelete(null)
-    setEditing(null)
-    setCreating(true)
+    sendForm({ type: 'create' })
   }
 
   const deleting = groups.find((group) => group.id === confirmDelete)
@@ -254,12 +255,12 @@ export function WorkspaceGroupsSettings() {
                     initial={{ name: group.name, brief: group.brief ?? '', color: groupColorHex(group) }}
                     submitLabel="Save"
                     busy={updateGroup.isPending}
-                    onCancel={() => setEditing(null)}
+                    onCancel={() => sendForm({ type: 'cancel' })}
                     onSubmit={({ name, brief, color, colorChanged }) => {
                       // An untouched colour stays as it is, so a derived
                       // colour keeps following the theme.
                       const update = { id: group.id, name, brief: brief || null, ...(colorChanged ? { color } : {}) }
-                      void run(() => updateGroup.mutateAsync(update)).then((ok) => { if (ok) setEditing(null) })
+                      void run(() => updateGroup.mutateAsync(update)).then((ok) => { if (ok) sendForm({ type: 'saved', id: group.id }) })
                     }}
                   />
                 </li>
@@ -334,9 +335,9 @@ export function WorkspaceGroupsSettings() {
             initial={{ name: '', brief: '', color: suggestedGroupColor(groups.length) }}
             submitLabel="Create group"
             busy={createGroup.isPending}
-            onCancel={() => setCreating(false)}
+            onCancel={() => sendForm({ type: 'cancel' })}
             onSubmit={({ name, brief, color }) => {
-              void run(() => createGroup.mutateAsync({ name, brief: brief || null, color })).then((ok) => { if (ok) setCreating(false) })
+              void run(() => createGroup.mutateAsync({ name, brief: brief || null, color })).then((ok) => { if (ok) sendForm({ type: 'saved', id: null }) })
             }}
           />
         </div>

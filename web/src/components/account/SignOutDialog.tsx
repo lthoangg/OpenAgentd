@@ -5,7 +5,7 @@
  * devices, and signs out only once the person says they keep the recovery
  * code ("Sign out anyway").
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { nextApprover, onlyApproverIsMe, type ListedDevice } from '@/components/account/DeviceRows'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { Callout } from '@/components/ui/callout'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { deviceLabel, deviceTitles, type ComputerNames } from '@/lib/app-backend'
+import { HANDOVER_IDLE, handoverMachine, type HandoverEvent } from './handover-state'
 
 export const SIGN_OUT_BODY = 'This device stops being reachable through your account. Local chats and settings stay.'
 
@@ -28,8 +29,16 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
   onSignOut: () => Promise<unknown>
 }) {
   const [kept, setKept] = useState(false)
-  const [promoting, setPromoting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Let it add devices (handover-state). A ref, so a second press in the
+  // same frame finds it running; ``view`` mirrors it.
+  const handover = useRef(HANDOVER_IDLE)
+  const [view, setView] = useState(HANDOVER_IDLE)
+  const move = (event: HandoverEvent) => {
+    handover.current = handoverMachine.transition(handover.current, event)
+    setView(handover.current)
+  }
+  const promoting = view.kind === 'promoting'
+  const error = view.kind === 'failed' ? view.error : null
 
   if (!onlyApproverIsMe(devices)) {
     return (
@@ -47,23 +56,21 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
   const next = nextApprover(devices ?? [])
   const nextName = next ? deviceTitles(devices ?? [], names).get(next.device_id) ?? deviceLabel(next) : null
   const close = (value: boolean) => {
-    if (promoting) return
+    if (handover.current.kind === 'promoting') return
     if (!value) {
       setKept(false)
-      setError(null)
+      move({ type: 'close' })
     }
     onOpenChange(value)
   }
   const promote = async () => {
-    if (!next || !onMakeApprover) return
-    setPromoting(true)
-    setError(null)
+    if (!next || !onMakeApprover || !handoverMachine.can(handover.current, { type: 'promote' })) return
+    move({ type: 'promote' })
     try {
       await onMakeApprover(next.device_id)
+      move({ type: 'promoted' })
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setPromoting(false)
+      move({ type: 'failed', error: e instanceof Error ? e.message : String(e) })
     }
   }
   return (

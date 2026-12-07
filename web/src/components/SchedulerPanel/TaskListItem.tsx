@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Loader2, MoreHorizontal } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { useTouchFirst } from '@/hooks/use-touch-first'
@@ -15,6 +15,7 @@ import { TEXT } from '@/components/ui/panel-tokens'
 import { automationSummary, TASK_LONG_PRESS_MOVE_TOLERANCE, TASK_LONG_PRESS_MS } from './utils'
 import { Switch } from '@/components/ui/switch'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
+import { useTaskActions } from './useTaskActions'
 import { TaskActionsMenu, taskActionsMenuPoint } from './TaskActionsMenu'
 
 export function TaskListItem({
@@ -33,17 +34,18 @@ export function TaskListItem({
   const triggerMutation = useTriggerScheduledTaskMutation()
   const isMobile = useIsMobile()
   const isTauriMobile = isMobileApp(usePlatform())
-  const [actionsPoint, setActionsPoint] = useState<{ x: number; y: number } | null>(null)
+  // The ⋯ menu or the delete confirmation, one at a time (task-actions-state).
+  const actions = useTaskActions()
+  const actionsPoint = actions.menuAt
   // A phone's menu is an action sheet, from ⋯ or a long press alike.
   const phoneSheet = useTouchFirst() && isMobile
-  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false)
-  const longPressTimerRef = useRef<number | null>(null)
-  const longPressStartRef = useRef<{ x: number; y: number } | null>(null)
+  // A finger held on the row: where it went down and the timer that opens
+  // the menu; ``null`` when no press is held.
+  const pressRef = useRef<{ start: { x: number; y: number }; timer: number } | null>(null)
 
   const clearLongPress = () => {
-    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current)
-    longPressTimerRef.current = null
-    longPressStartRef.current = null
+    if (pressRef.current) window.clearTimeout(pressRef.current.timer)
+    pressRef.current = null
   }
 
   const triggerTask = () => triggerMutation.mutate(task.slug)
@@ -68,20 +70,20 @@ export function TaskListItem({
       onContextMenu={(event) => {
         if (isTauriMobile) return
         event.preventDefault()
-        setActionsPoint({ x: event.clientX, y: event.clientY })
+        actions.openMenu({ x: event.clientX, y: event.clientY })
       }}
       onPointerDown={(event) => {
         if (!isMobile || !isTauriMobile || event.pointerType === 'mouse') return
-        longPressStartRef.current = { x: event.clientX, y: event.clientY }
-        longPressTimerRef.current = window.setTimeout(() => {
-          longPressTimerRef.current = null
-          longPressStartRef.current = null
+        clearLongPress()
+        const start = { x: event.clientX, y: event.clientY }
+        pressRef.current = { start, timer: window.setTimeout(() => {
+          pressRef.current = null
           mediumHapticFeedback()
-          setActionsPoint({ x: event.clientX, y: event.clientY })
-        }, TASK_LONG_PRESS_MS)
+          actions.openMenu({ x: event.clientX, y: event.clientY })
+        }, TASK_LONG_PRESS_MS) }
       }}
       onPointerMove={(event) => {
-        const start = longPressStartRef.current
+        const start = pressRef.current?.start
         if (!start) return
         if (
           Math.abs(event.clientX - start.x) > TASK_LONG_PRESS_MOVE_TOLERANCE ||
@@ -135,7 +137,7 @@ export function TaskListItem({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation()
-                    setActionsPoint(taskActionsMenuPoint(e.currentTarget))
+                    actions.openMenu(taskActionsMenuPoint(e.currentTarget))
                   }}
                   // Enter and Space here must not reach the row, which would open the task.
                   onKeyDown={(e) => e.stopPropagation()}
@@ -157,32 +159,32 @@ export function TaskListItem({
     {phoneSheet ? (
       <ActionSheet
         open={actionsPoint !== null}
-        onClose={() => setActionsPoint(null)}
+        onClose={actions.closeMenu}
         title={task.name}
         items={[
           { id: 'run', label: 'Run now', disabled: triggerMutation.isPending, run: triggerTask },
           task.status === 'paused'
             ? { id: 'resume', label: 'Resume', run: togglePaused }
             : { id: 'pause', label: 'Pause', run: togglePaused },
-          { id: 'delete', label: 'Delete…', danger: true, separatorBefore: true, run: () => setDeleteConfirmationOpen(true) },
+          { id: 'delete', label: 'Delete…', danger: true, separatorBefore: true, run: actions.askDelete },
         ]}
       />
     ) : actionsPoint && (
       <TaskActionsMenu
         task={task}
         at={actionsPoint}
-        onDismiss={() => setActionsPoint(null)}
+        onDismiss={actions.closeMenu}
         onRun={triggerTask}
         runPending={triggerMutation.isPending}
         onTogglePause={togglePaused}
         pausePending={pauseMutation.isPending || resumeMutation.isPending}
-        onDelete={() => setDeleteConfirmationOpen(true)}
+        onDelete={actions.askDelete}
       />
     )}
     <DeleteTaskDialog
       task={task}
-      open={deleteConfirmationOpen}
-      onOpenChange={setDeleteConfirmationOpen}
+      open={actions.confirmingDelete}
+      onOpenChange={actions.setConfirmingDelete}
       onDeleted={onDeleted}
     />
     </>

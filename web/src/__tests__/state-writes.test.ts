@@ -430,6 +430,14 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/SchedulerPanel/useSchedulerView.ts', siblings: {} },
   },
+  'task actions': {
+    file: 'components/SchedulerPanel/task-actions-state.ts',
+    // Held by ``useReducer(taskActionsStep)`` in ``useTaskActions``, for an
+    // automation's list row and its detail.
+    fields: ['taskActions'],
+    initial: [],
+    heldIn: { file: 'components/SchedulerPanel/useTaskActions.ts', siblings: {} },
+  },
   'file text': {
     file: 'components/viewers/file-text-state.ts',
     // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file

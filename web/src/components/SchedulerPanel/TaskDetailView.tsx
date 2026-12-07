@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Loader2, MoreHorizontal } from 'lucide-react'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { formatRelativeDate, isoToWallClock } from '@/utils/format'
@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { usePauseScheduledTaskMutation, useResumeScheduledTaskMutation, useTriggerScheduledTaskMutation } from '@/queries'
 import { SchedulerBackButton, useSchedulerFooterSafeArea, useSchedulerPaneHeaderClass } from './chrome'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
+import { useTaskActions } from './useTaskActions'
 import { TaskActionsMenu, taskActionsMenuPoint } from './TaskActionsMenu'
 import { Callout } from '@/components/ui/callout'
 import { PanelSection } from '@/components/ui/panel-section'
@@ -44,9 +45,9 @@ export function TaskDetailView({
    */
   hostTitled?: boolean
 }) {
-  const [editing, setEditing] = useState(false)
-  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false)
-  const [actionsPoint, setActionsPoint] = useState<{ x: number; y: number } | null>(null)
+  // The ⋯ menu, the delete confirmation or the edit form, one at a time (task-actions-state).
+  const actions = useTaskActions()
+  const actionsPoint = actions.menuAt
   const currentSessionId = useAgentStore((state) => state.sessionId)
   const headerClass = useSchedulerPaneHeaderClass()
   const footerSafeArea = useSchedulerFooterSafeArea()
@@ -66,12 +67,12 @@ export function TaskDetailView({
     else pauseMutation.mutate(task.slug)
   }
 
-  if (editing) {
+  if (actions.editing) {
     return (
       <EditTaskForm
         task={task}
-        onSuccess={() => setEditing(false)}
-        onCancel={() => setEditing(false)}
+        onSuccess={actions.doneEditing}
+        onCancel={actions.doneEditing}
         hostTitled={hostTitled}
       />
     )
@@ -129,14 +130,14 @@ export function TaskDetailView({
                 Run now
               </Button>
             )}
-            <Button type="button" size="sm" onClick={() => setEditing(true)}>
+            <Button type="button" size="sm" onClick={actions.edit}>
               Edit
             </Button>
             <IconButton
               label="More actions"
               size="md"
               aria-haspopup="menu"
-              onClick={(event) => setActionsPoint(taskActionsMenuPoint(event.currentTarget))}
+              onClick={(event) => actions.openMenu(taskActionsMenuPoint(event.currentTarget))}
             >
               {pausePending
                 ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" />
@@ -258,17 +259,17 @@ export function TaskDetailView({
         <TaskActionsMenu
           task={task}
           at={actionsPoint}
-          onDismiss={() => setActionsPoint(null)}
+          onDismiss={actions.closeMenu}
           // Phones keep Run now and Pause in the bottom bar.
           onTogglePause={isMobile ? undefined : togglePaused}
           pausePending={pausePending}
-          onDelete={() => setDeleteConfirmationOpen(true)}
+          onDelete={actions.askDelete}
         />
       )}
       <DeleteTaskDialog
         task={task}
-        open={deleteConfirmationOpen}
-        onOpenChange={setDeleteConfirmationOpen}
+        open={actions.confirmingDelete}
+        onOpenChange={actions.setConfirmingDelete}
         onDeleted={onClose}
       />
     </div>

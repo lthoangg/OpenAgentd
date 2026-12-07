@@ -60,7 +60,7 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
       await page.getByRole("button", { name: "Canvas", exact: true }).click()
       await expect(panel).toBeVisible()
     }
-    const git = await openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))
+    const git = await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
     await git.getByRole("button", { name: `More actions for ${name}` }).click()
     const menu = page.getByRole("menu").getByRole("menuitem", { name: "Open diff in tab" })
     const sheet = page.getByRole("dialog").getByRole("button", { name: "Open diff in tab" })

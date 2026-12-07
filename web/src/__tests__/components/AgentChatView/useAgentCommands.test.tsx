@@ -128,19 +128,23 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "open-plan").description).toMatch(/^Needs you/)
   })
 
-  it("names Ctrl+D Show or hide the canvas and lists Open Git only for project workspaces", () => {
+  it("names Ctrl+D Show or hide the canvas and lists Open Changes and Open History only for project workspaces", () => {
     const noGit = renderHook(() => useAgentCommands(makeArgs()))
     expect(byId(noGit.result.current, "workspace-files").label).toBe("Show or hide the canvas")
     expect(byId(noGit.result.current, "workspace-files").description).toBe("The canvas and its open tabs")
     expect(noGit.result.current.find((c) => c.id === "open-git")).toBeUndefined()
+    expect(noGit.result.current.find((c) => c.id === "open-history")).toBeUndefined()
 
     const handleOpenGit = mock(() => {})
-    const withGit = renderHook(() => useAgentCommands(makeArgs({ handleOpenGit })))
+    const handleOpenHistory = mock(() => {})
+    const withGit = renderHook(() => useAgentCommands(makeArgs({ handleOpenGit, handleOpenHistory })))
     const cmd = byId(withGit.result.current, "open-git")
-    expect(cmd.label).toBe("Open Git")
+    expect(cmd.label).toBe("Open Changes")
     expect(cmd.shortcut).toBe("Ctrl+Shift+G")
     cmd.action()
     expect(handleOpenGit).toHaveBeenCalledTimes(1)
+    byId(withGit.result.current, "open-history").action()
+    expect(handleOpenHistory).toHaveBeenCalledTimes(1)
   })
 
   // Step 6.4: there is no Goal tab; the goal's check shows in the Result tab.

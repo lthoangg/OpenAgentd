@@ -14,7 +14,7 @@ export default async function review({ page, expect, step, newSessionInDemo, sen
 
   let panel
   await step("the Review panel lists the changed file", async () => {
-    panel = await openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))
+    panel = await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
     await expect(panel.getByRole("list", { name: "Changed files" }).getByRole("button", { name: /diff for greeting\.ts/ })).toBeVisible()
   })
 
@@ -29,5 +29,13 @@ export default async function review({ page, expect, step, newSessionInDemo, sen
     const diff = execFileSync("git", ["-C", demo, "diff", "--", "greeting.ts"]).toString()
     expect(diff).toContain(`+${line}`)
     expect(diff).toContain('-export const greeting = "hello"')
+  })
+
+  await step("History, a tab of its own, lists the branch's commits", async () => {
+    const history = await openInReviewPanel("History", (p) => p.getByRole("region", { name: "History" }))
+    const subject = execFileSync("git", ["-C", demo, "log", "-1", "--format=%s"]).toString().trim()
+    await expect(history.getByRole("list", { name: "Commits" }).getByText(subject, { exact: true }).first()).toBeVisible()
+    // Changes stays open beside it.
+    await expect(history.getByRole("button", { name: "Changes", exact: true })).toBeVisible()
   })
 }

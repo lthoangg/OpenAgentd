@@ -2,8 +2,8 @@
  * The Review panel's server state: the queries its tabs and menus share,
  * each paused while the dock is closed, and Git's while the workspace is
  * not a known repository. The workspace listing and the changed paths feed
- * every tab; the status and the history feed the Git tab and the commit
- * menus, the history only while the Git tab is on screen on Commits. Each
+ * every tab; the status and the history feed the History tab and the commit
+ * menus, the history only while the History tab is on screen. Each
  * file's diff body loads in the view that shows it.
  */
 // Not compiled, as when this code was part of WorkspacePanel, which the React
@@ -23,7 +23,7 @@ export function useDockQueries({
   open,
   gitKnown,
   noGit,
-  reviewShown,
+  historyShown,
 }: {
   workspace: string
   open: boolean
@@ -31,8 +31,8 @@ export function useDockQueries({
   gitKnown: boolean
   /** Chat or a folder without Git: no Changes view. */
   noGit: boolean
-  /** The Git tab shows in a pane on screen. */
-  reviewShown: boolean
+  /** The History tab is on screen. */
+  historyShown: boolean
 }) {
   const files = useQuery({
     ...workspaceFileListQueryOptions(workspace),
@@ -64,14 +64,13 @@ export function useDockQueries({
   const filesByPath = useMemo(() => new Map((files.data?.files ?? []).map((file) => [file.path, file])), [files.data?.files])
 
   const gitState = useGitPanelStore((s) => s.workspaces[workspace] || DEFAULT_WORKSPACE_STATE)
-  const subTab = gitState.subTab
   const historyLimit = 50
   const gitHistory = useInfiniteQuery({
     queryKey: queryKeys.coding.history(workspace, historyLimit),
     queryFn: ({ pageParam, signal }) => getCodingWorkspaceGitHistory(workspace, historyLimit, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? null,
-    enabled: open && gitKnown && reviewShown && subTab === 'commits',
+    enabled: open && gitKnown && historyShown,
     staleTime: 10_000,
   })
 
@@ -82,10 +81,8 @@ export function useDockQueries({
     if (noGit) return
     refreshChanges()
     void workspaceStatus.refetch()
-    if (subTab === 'commits') {
-      void gitHistory.refetch()
-    }
-  }, [files, refreshChanges, workspaceStatus, gitHistory, subTab, noGit])
+    if (historyShown) void gitHistory.refetch()
+  }, [files, refreshChanges, workspaceStatus, gitHistory, historyShown, noGit])
 
   // Expansions persist per workspace; forget files that are no longer
   // changed so a later edit to them does not reopen as a stale peek and the

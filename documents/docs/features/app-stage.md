@@ -47,6 +47,15 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
 - **Automations and Usage are canvas tabs** `[v3.68.0]` — opened from the
   canvas's **+** or `⌘K`. Automations keeps its list, detail and form; Usage
   shows spend first, with the breakdowns behind one switch.
+- **Changes and History are two tabs** `[v3.68.0]` — the one Git tab with
+  a Changes / History switch is now two canvas tabs, so the changed files
+  and the branch's commits can be open side by side in the strip. Changes
+  heads its list with how many files changed and keeps expand-all; History
+  heads its list with the branch and how far it is ahead of or behind its
+  upstream. `⌘⇧G` / `Ctrl+Shift+G` and **Open Changes** in `⌘K` open
+  Changes, **Open History** in `⌘K` opens History, and the launcher and
+  **+** list both. A tab's menu has **Show in Changes** (was Reveal in
+  Git), and a Git tab a chat remembered opens as Changes.
 - **Settings in six pages** `[v3.68.0]` — General, Models & keys (with the
   keys the agent uses), Extensions, Agent, Devices and About.
   - Extensions is one list of skills, connectors and plugins with a filter;

@@ -5,30 +5,33 @@ See what the agent changed: the files it touched and each file's diff.
 ## Sub-features
 
 - The agent's tool call in the transcript (a `shell` row).
-- The canvas and its Git view: Changes, with a count, and History.
+- The canvas's two Git tabs: Changes (the changed files, with a count) and
+  History (the branch's commits).
 - A file's diff, expanded in place.
 
 ## How to get to it (user POV)
 
 - "canvas" in the header opens the panel: docked on the right on
   desktop, a full screen with "Back to Chat" on a phone.
-- An empty panel shows a launcher (Git, Terminal, Preview, …). With a tool
+- An empty panel shows a launcher (Changes, History, Terminal, Browser, …). With a tool
   already open, "Open in canvas" lists the others: a menu on desktop, a
   sheet on a phone.
-- In Git, "Expand diff for <file>" shows the diff.
+- In Changes, "Expand diff for <file>" shows the diff.
 
 ## Driving it with Playwright
 
-- `ctx.openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))`
+- `ctx.openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))`
   handles the three panel states and returns the panel.
+- History the same way: `ctx.openInReviewPanel("History", (p) => p.getByRole("region", { name: "History" }))`;
+  its commits are the list "Commits".
 - The changed files are the list "Changed files".
 - The prompt `drive:shell printf '…' > greeting.ts` makes the change.
 - Cross-check: `git -C <demo> diff -- greeting.ts`.
 
 ## Gotchas
 
-- The Git button's name differs by width and state: "Git (⌘⇧G)" on desktop,
-  "Git 3" on a phone with three changed files.
+- The Changes button's name differs by width and state: "Changes (⌘⇧G)" on desktop,
+  "Changes 3" on a phone with three changed files.
 - A terminal opened in the workspace is remembered by the server, so a new
   session's panel can open on "Terminal 1" instead of the launcher.
 - `code/demo` keeps earlier runs' changes until the next `up`; the journey

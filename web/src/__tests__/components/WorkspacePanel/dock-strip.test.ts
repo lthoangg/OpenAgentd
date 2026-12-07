@@ -163,7 +163,7 @@ describe('memory', () => {
 
   it("gives a remembered review tab today's name, not the one it was saved with", () => {
     const saved = { v: 3, tabs: [{ ...REVIEW_TAB, title: 'Review' }], active: '', preview: null }
-    expect(restoreDockStrip(saved)!.tabs[0].title).toBe('Git')
+    expect(restoreDockStrip(saved)!.tabs[0].title).toBe('Changes')
   })
 
   it('keeps one Browser tab from a save with a tab per page: the one on show, else the last', () => {
@@ -181,9 +181,9 @@ describe('memory', () => {
     expect(last.active).toBe('file:x.ts')
   })
 
-  it('gives a remembered review tab its name again', () => {
+  it('opens the one Git tab of before as Changes', () => {
     const saved = JSON.parse(JSON.stringify(serializeDockStrip(withTabs(REVIEW_TAB))))
-    saved.tabs[0].title = 'Changes'
-    expect(restoreDockStrip(saved)!.tabs[0].title).toBe('Git')
+    saved.tabs[0].title = 'Git'
+    expect(restoreDockStrip(saved)!.tabs[0]).toEqual(REVIEW_TAB)
   })
 })

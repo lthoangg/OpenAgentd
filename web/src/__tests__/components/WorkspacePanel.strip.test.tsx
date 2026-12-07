@@ -146,14 +146,14 @@ describe('one tab strip', () => {
   it('maximizes the whole panel, with one Restore button', async () => {
     await renderPanel({ viewRequest: GIT })
     await act(async () => { useLayoutStore.setState({ dockMaximized: true }) })
-    expect(screen.getByRole('button', { name: 'Git' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Changes' })).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /^Restore canvas/ })).toHaveLength(1)
   })
 
   it('closing the last tab shows the launcher in the same strip', async () => {
     await renderPanel({ viewRequest: GIT })
-    await act(async () => { screen.getByRole('button', { name: 'Close Git' }).click() })
-    expect(screen.queryByRole('button', { name: 'Git' })).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: 'Close Changes' }).click() })
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
     expect(screen.getByRole('group', { name: 'Open in canvas' })).toBeTruthy()
     expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
   })
@@ -170,7 +170,7 @@ describe('terminals', () => {
     await waitFor(() => expect(terminalTab()).toBeTruthy())
     expect(panes()).toHaveLength(0)
     expect(terminalTab()!.getAttribute('aria-current')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Git' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Changes' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Hide terminals/ })).toBeNull()
   })
 
@@ -178,7 +178,7 @@ describe('terminals', () => {
     const { update } = await renderPanel({ viewRequest: GIT })
     await update({ terminalOpenKey: 1 })
     await waitFor(() => expect(terminalTab()).toBeTruthy())
-    await act(async () => { screen.getByRole('button', { name: 'Git' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Changes' }).click() })
 
     await update({ terminalOpenKey: 2 })
 

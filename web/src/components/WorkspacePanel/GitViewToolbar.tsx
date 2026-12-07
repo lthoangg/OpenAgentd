@@ -1,99 +1,83 @@
 /**
- * GitViewToolbar — the single 32px toolbar under the Git review tab. On a
- * phone it grows around its tabs, which take the phone's control step.
- *
- * One segmented control on every platform — Changes and History — plus
- * the Changes view's expand-all on the right, and on a phone (which has no
- * pane menu to hold it) Refresh. History is the commit list
- * (stored as ``commits``). The segments are real ARIA tabs; the caller
- * renders the matching ``tabpanel`` using ``gitViewPanelId`` /
- * ``gitViewTabId`` so the ids line up.
+ * The toolbars over the two Git tabs, Changes and History: the shared
+ * 32px CanvasToolbar with what the list below holds on the left and its
+ * actions on the right. A phone, which has no pane menu, also gets Refresh.
  */
+import type { ReactNode } from 'react'
 import { ChevronsDownUp, ChevronsUpDown, RefreshCw } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CanvasToolbar } from '@/components/ui/toolbar'
-import { cn } from '@/lib/utils'
 import { CommitSyncBadge } from './CommitDetail'
 
-export type GitSubTab = 'changes' | 'commits'
+/** Reloads the changes, the status and the history. */
+function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
+  return (
+    <IconButton label="Refresh Git status" onClick={onRefresh}>
+      <RefreshCw aria-hidden="true" />
+    </IconButton>
+  )
+}
 
-export const gitViewTabId = (idBase: string, tab: GitSubTab) => `${idBase}-${tab}-tab`
-export const gitViewPanelId = (idBase: string) => `${idBase}-panel`
+/** The actions at the end. On a phone 16px sits between the 28px icons, so each keeps its 44px target. */
+function ToolbarActions({ children }: { children: ReactNode }) {
+  return <div className="ml-auto flex shrink-0 items-center gap-0.5 select-none phone:gap-4">{children}</div>
+}
 
-export interface GitViewToolbarProps {
-  idBase: string
-  subTab: GitSubTab
-  onSubTabChange: (tab: GitSubTab) => void
+export interface ChangesToolbarProps {
   changedCount: number
-  commitsAhead: number | null
-  commitsBehind: number | null
-  upstream: string | null
-  mobile: boolean
   /** ``null`` when there is nothing to expand. */
   allExpanded: boolean | null
   onToggleExpandAll: () => void
-  /** Reloads the changes, the status and the history; omitted, no button. */
+  /** Omitted, no button (the desktop's pane menu has Refresh). */
   onRefresh?: () => void
 }
 
-export function GitViewToolbar({
-  idBase,
-  subTab,
-  onSubTabChange,
-  changedCount,
-  commitsAhead,
-  commitsBehind,
-  upstream,
-  mobile,
-  allExpanded,
-  onToggleExpandAll,
-  onRefresh,
-}: GitViewToolbarProps) {
-  const trigger = (tab: GitSubTab) => ({
-    value: tab,
-    id: gitViewTabId(idBase, tab),
-    'aria-controls': gitViewPanelId(idBase),
-  })
-  const expandLabel = allExpanded ? 'Collapse all diffs' : 'Expand all diffs'
-
+export function ChangesToolbar({ changedCount, allExpanded, onToggleExpandAll, onRefresh }: ChangesToolbarProps) {
+  // With none, the list below says so.
+  const title = changedCount === 0 ? 'Changes' : `${changedCount} changed ${changedCount === 1 ? 'file' : 'files'}`
   return (
-    <CanvasToolbar className="pl-2 phone:py-1">
-      <Tabs
-        value={subTab}
-        onValueChange={(value) => {
-          if (value === 'changes' || value === 'commits') onSubTabChange(value)
-        }}
-        className={cn('min-w-0', mobile && 'flex-1')}
-      >
-        <TabsList size="sm" aria-label="Git view" className={mobile ? 'w-full' : undefined}>
-          <TabsTrigger {...trigger('changes')}>Changes ({changedCount})</TabsTrigger>
-          <TabsTrigger {...trigger('commits')}>
-            <span className="inline-flex items-center gap-1">
-              History
-              {commitsAhead != null && commitsAhead > 0 && (
-                <CommitSyncBadge count={commitsAhead} direction="ahead" upstream={upstream} />
-              )}
-              {commitsBehind != null && commitsBehind > 0 && (
-                <CommitSyncBadge count={commitsBehind} direction="behind" upstream={upstream} />
-              )}
-            </span>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {/* A phone: 16px between the 28px icons, so each keeps its 44px target. */}
-      <div className="ml-auto flex shrink-0 items-center gap-0.5 select-none phone:gap-4">
-        {subTab === 'changes' && allExpanded !== null && (
-          <IconButton label={expandLabel} onClick={onToggleExpandAll}>
+    <CanvasToolbar title={title}>
+      <ToolbarActions>
+        {allExpanded !== null && (
+          <IconButton label={allExpanded ? 'Collapse all diffs' : 'Expand all diffs'} onClick={onToggleExpandAll}>
             {allExpanded ? <ChevronsDownUp aria-hidden="true" /> : <ChevronsUpDown aria-hidden="true" />}
           </IconButton>
         )}
-        {onRefresh && (
-          <IconButton label="Refresh Git status" onClick={onRefresh}>
-            <RefreshCw aria-hidden="true" />
-          </IconButton>
-        )}
-      </div>
+        {onRefresh && <RefreshButton onRefresh={onRefresh} />}
+      </ToolbarActions>
+    </CanvasToolbar>
+  )
+}
+
+export interface HistoryToolbarProps {
+  /** The checked-out branch; ``null`` on a detached HEAD or before the status loads. */
+  branch: string | null
+  commitsAhead: number | null
+  commitsBehind: number | null
+  upstream: string | null
+  /** Omitted, no button (the desktop's pane menu has Refresh). */
+  onRefresh?: () => void
+}
+
+export function HistoryToolbar({ branch, commitsAhead, commitsBehind, upstream, onRefresh }: HistoryToolbarProps) {
+  const ahead = commitsAhead != null && commitsAhead > 0
+  const behind = commitsBehind != null && commitsBehind > 0
+  return (
+    <CanvasToolbar
+      title={branch ?? 'Commits'}
+      mono={branch !== null}
+      meta={ahead || behind ? (
+        <>
+          {ahead && <CommitSyncBadge count={commitsAhead} direction="ahead" upstream={upstream} />}
+          {behind && <CommitSyncBadge count={commitsBehind} direction="behind" upstream={upstream} />}
+        </>
+      ) : undefined}
+    >
+      {onRefresh && (
+        <ToolbarActions>
+          <RefreshButton onRefresh={onRefresh} />
+        </ToolbarActions>
+      )}
     </CanvasToolbar>
   )
 }

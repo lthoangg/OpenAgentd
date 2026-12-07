@@ -42,8 +42,10 @@ export interface UseCommandPaletteArgs {
 
   handleNewSession: () => void
   handleWorkspaceFiles: () => void
-  /** Project workspaces only: opens or shows the dock's Git tab. */
+  /** Project workspaces only: opens or shows the dock's Changes tab. */
   handleOpenGit?: () => void
+  /** Project workspaces only: opens or shows the dock's History tab. */
+  handleOpenHistory?: () => void
   handleSidebarToggle: () => void
   handleToggleRunPicker: () => void
   /** Desktop + workspace: the dock's Tasks tab; otherwise the popover. */
@@ -92,6 +94,7 @@ export function useCommandPalette({
   handleNewSession,
   handleWorkspaceFiles,
   handleOpenGit,
+  handleOpenHistory,
   handleSidebarToggle,
   handleToggleRunPicker,
   handleToggleTasks,
@@ -136,6 +139,7 @@ export function useCommandPalette({
     toggleScheduler: handleToggleScheduler,
     handleWorkspaceFiles,
     handleOpenGit,
+    handleOpenHistory,
     handleSidebarToggle,
     handleNewSession,
     handleOpenTerminal,

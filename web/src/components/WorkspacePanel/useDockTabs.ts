@@ -33,6 +33,8 @@ import {
   type DockViewRequest,
   type PreviewTabRequest,
   type TerminalRunRequest,
+  GIT_VIEWS,
+  HISTORY_TAB,
   REVIEW_TAB,
   attachmentTab,
   basename,
@@ -67,7 +69,7 @@ interface DockTabsOptions {
   sessionId?: string | null
   /** False while the dock is closed (kept mounted, hidden): its keys are off. */
   open?: boolean
-  /** Chat, or a folder without Git: there is no Changes view to open or show. */
+  /** Chat, or a folder without Git: there is no Changes or History tab to open or show. */
   noGit: boolean
   /** The session has a plan: only then is a Plan tab in the strip. */
   hasPlan?: boolean
@@ -210,11 +212,11 @@ export function useDockTabs({
     useTerminalStore.getState().noteTerminalOrder(workspace, terminalTabOrder)
   }, [workspace, terminalTabOrder, terminalMetas])
 
-  // A chat workspace is not a repository: no Git tab in its strip. Plan and
+  // A chat workspace is not a repository: no Git tabs in its strip. Plan and
   // Result show only once the session has a plan or a goal (a remembered or
   // requested tab waits, hidden, until then).
   const hidden = useCallback(
-    (tab: DockTab) => (noGit && tab.type === 'review') || (!hasPlan && tab.type === 'plan') || (!hasResult && tab.type === 'result'),
+    (tab: DockTab) => (noGit && GIT_VIEWS.has(tab.type)) || (!hasPlan && tab.type === 'plan') || (!hasResult && tab.type === 'result'),
     [noGit, hasPlan, hasResult],
   )
   const visibleTabs = useMemo(() => stripTabs(state).filter((tab) => !hidden(tab)), [state, hidden])
@@ -259,9 +261,14 @@ export function useDockTabs({
     })
   }, [])
 
-  /** Open the Git tab, or show the open one. Never in a chat workspace. */
+  /** Open the Changes tab, or show the open one. Never in a chat workspace. */
   const openGitTab = useCallback(() => {
     if (!noGit) openTab(REVIEW_TAB)
+  }, [noGit, openTab])
+
+  /** Open the History tab, or show the open one. Never in a chat workspace. */
+  const openHistoryTab = useCallback(() => {
+    if (!noGit) openTab(HISTORY_TAB)
   }, [noGit, openTab])
 
   /** A new shell, in a tab of its own. */
@@ -335,7 +342,7 @@ export function useDockTabs({
   useKeyedRequest({ key: terminalOpenKey }, undefined, focusOrOpenTerminal, handled('terminalOpen'))
   useKeyedRequest(terminalRunRequest, undefined, (request) => runInTerminal(request.command), handled('terminalRun'))
   useKeyedRequest(viewRequest, undefined, (request) => {
-    if (noGit && request.view === 'review') return
+    if (noGit && GIT_VIEWS.has(request.view)) return
     openTab(viewTab(request.view))
   }, handled('view'))
   // Files and diffs opened from the transcript or a list are previews.
@@ -524,6 +531,7 @@ export function useDockTabs({
     openCommitTab,
     openPreviewTab,
     openGitTab,
+    openHistoryTab,
     openTerminal,
     activate,
     setActiveTabId: activate,

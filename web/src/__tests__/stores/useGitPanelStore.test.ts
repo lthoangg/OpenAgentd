@@ -14,16 +14,9 @@ describe('useGitPanelStore', () => {
     expect(state).toEqual(DEFAULT_WORKSPACE_STATE)
   })
 
-  it('sets subTab correctly', () => {
-    const path = '/repo/project-a'
-    useGitPanelStore.getState().setSubTab(path, 'commits')
-
-    const state = useGitPanelStore.getState().getWorkspaceState(path)
-    expect(state.subTab).toBe('commits')
-  })
-
-  it('opens a stored Graph view as the commit list and forgets All branches', async () => {
-    // Builds before v3.40.0 stored the graph as `tree`, with its toggle.
+  it('drops the stored Changes / History choice and the old All branches toggle, keeping the open rows', async () => {
+    // Builds before v3.68.0 stored which view the one Git tab showed; before
+    // v3.40.0 that could be the graph (`tree`), with its toggle.
     localStorage.setItem('oa.gitPanelStore', JSON.stringify({
       state: {
         workspaces: {
@@ -37,8 +30,8 @@ describe('useGitPanelStore', () => {
     await useGitPanelStore.persist.rehydrate()
 
     const graph = useGitPanelStore.getState().getWorkspaceState('/repo/graph')
-    expect(graph).toEqual({ subTab: 'commits', expandedCommitSha: 'abc', expandedDiffs: ['a.ts'], expandedCommitFiles: [] })
-    expect(useGitPanelStore.getState().getWorkspaceState('/repo/changes').subTab).toBe('changes')
+    expect(graph).toEqual({ expandedCommitSha: 'abc', expandedDiffs: ['a.ts'], expandedCommitFiles: [] })
+    expect(useGitPanelStore.getState().getWorkspaceState('/repo/changes')).toEqual(DEFAULT_WORKSPACE_STATE)
   })
 
   it('sets and toggles expandedDiffs correctly', () => {
@@ -92,10 +85,10 @@ describe('useGitPanelStore', () => {
     const pathA = '/repo/project-a'
     const pathB = '/repo/project-b'
 
-    useGitPanelStore.getState().setSubTab(pathA, 'changes')
-    useGitPanelStore.getState().setSubTab(pathB, 'commits')
+    useGitPanelStore.getState().setExpandedDiffs(pathA, ['a.ts'])
+    useGitPanelStore.getState().setExpandedCommitSha(pathB, 'abc')
 
-    expect(useGitPanelStore.getState().getWorkspaceState(pathA).subTab).toBe('changes')
-    expect(useGitPanelStore.getState().getWorkspaceState(pathB).subTab).toBe('commits')
+    expect(useGitPanelStore.getState().getWorkspaceState(pathA)).toEqual({ ...DEFAULT_WORKSPACE_STATE, expandedDiffs: ['a.ts'] })
+    expect(useGitPanelStore.getState().getWorkspaceState(pathB)).toEqual({ ...DEFAULT_WORKSPACE_STATE, expandedCommitSha: 'abc' })
   })
 })

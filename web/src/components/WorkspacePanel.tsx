@@ -1,7 +1,7 @@
 /**
  * WorkspacePanel — the review dock.
  *
- * One editor-style tab strip (Git review, file previews, full-height diffs,
+ * One editor-style tab strip (Git's Changes and History, file previews, full-height diffs,
  * commits, web previews, terminals, the session's Plan and Goal, and on
  * desktop the agent Tasks, `/btw` side questions, and Schedule views) over
  * its content; a terminal is a tab like any other. Desktop geometry is the remembered width (StageLayout) beside the shell's center
@@ -64,7 +64,8 @@ import { revealTab } from './WorkspacePanel/reveal-tab'
 import { useDockOpenFocus } from './WorkspacePanel/useDockOpenFocus'
 import { useDockQueries } from './WorkspacePanel/useDockQueries'
 import { DockPreviewPages, usePreviewListeners } from './WorkspacePanel/DockPreviewPages'
-import { ReviewTabView } from './WorkspacePanel/ReviewTabView'
+import { ChangesTabView } from './WorkspacePanel/ChangesTabView'
+import { HistoryTabView } from './WorkspacePanel/HistoryTabView'
 import { DockLauncher, dockOpenItems } from './WorkspacePanel/DockLauncher'
 import { DockActionMenus, type CommitActionTarget } from './WorkspacePanel/DockActionMenus'
 import { CloseTerminalDialog } from './WorkspacePanel/CloseTerminalDialog'
@@ -81,7 +82,7 @@ import {
   BTW_TAB,
   RESULT_TAB,
   PLAN_TAB,
-  REVIEW_TAB_ID,
+  HISTORY_TAB_ID,
   SCHEDULE_TAB,
   USAGE_TAB,
   TASKS_TAB,
@@ -95,7 +96,7 @@ import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTa
 
 const EMPTY_TODOS: TodoItem[] = []
 /** Tabs the strip's More actions Refresh reloads: the ones read from the workspace's files and Git. */
-const REFRESHABLE_TABS: ReadonlySet<DockTab['type']> = new Set(['review', 'file', 'diff'])
+const REFRESHABLE_TABS: ReadonlySet<DockTab['type']> = new Set(['review', 'history', 'file', 'diff'])
 /** Dev server a new preview tab opens when the workspace has no last URL. */
 const DEFAULT_PREVIEW_URL = 'http://localhost:5173'
 /** Stable empty ref: with no center element the width falls back to the viewport. */
@@ -189,7 +190,7 @@ export function WorkspacePanel({
   onPostPlanComments?: (block: PlanCommentsBlock) => Promise<boolean>
   /**
    * True when ``workspace`` is the chat root (see ``useChatWorkspace``).
-   * Chat workspaces are not repositories: the Git review tab is hidden and its
+   * Chat workspaces are not repositories: the Git tabs are hidden and their
    * git queries stay disabled so opening the dock on ``~`` neither probes a
    * home-sized repo nor offers whole-home discard/revert actions.
    */
@@ -237,6 +238,7 @@ export function WorkspacePanel({
     openCommitTab,
     openPreviewTab,
     openGitTab,
+    openHistoryTab,
     openTerminal,
     activate,
     keep,
@@ -302,8 +304,8 @@ export function WorkspacePanel({
   })
 
   // ── Server state ──────────────────────────────────────────────────────────
-  // Git's own queries run only while its tab is on show.
-  const reviewShown = activeTabId === REVIEW_TAB_ID
+  // The commit history loads only while its tab is on show.
+  const historyShown = activeTabId === HISTORY_TAB_ID
   const {
     files,
     changes,
@@ -316,7 +318,7 @@ export function WorkspacePanel({
     gitHistory,
     commits,
     handleRefresh,
-  } = useDockQueries({ workspace, open, gitKnown, noGit, reviewShown })
+  } = useDockQueries({ workspace, open, gitKnown, noGit, historyShown })
 
   const isLatestCommit = useMemo(() => {
     const activeSha = mobileCommitActions?.sha ?? desktopCommitActions?.sha
@@ -363,7 +365,8 @@ export function WorkspacePanel({
   const openIds = new Set(visibleTabs.map((tab) => tab.id))
   const pluginDock = usePluginDockPanels(Boolean(workspace), openTab)
   const openItems = dockOpenItems(os, {
-    onOpenGit: noGit ? undefined : () => openGitTab(),
+    onOpenChanges: noGit ? undefined : () => openGitTab(),
+    onOpenHistory: noGit ? undefined : () => openHistoryTab(),
     onOpenResult: openResult && hasGoal ? openResult : undefined,
     onOpenPlan: plan ? () => openTab(PLAN_TAB) : undefined,
     onOpenTasks: mobile ? undefined : () => openTab(TASKS_TAB),
@@ -414,33 +417,42 @@ export function WorkspacePanel({
     },
   })
 
-  // The Git tab: its toolbar and the Changes or Commits list (ReviewTabView.tsx).
-  const reviewView = (
-    <ReviewTabView
+  // The Git tabs: the working tree's changes, and the branch's commits.
+  const changesView = (
+    <ChangesTabView
       workspace={workspace}
       gitState={gitState}
-      queriesEnabled={open && gitKnown && reviewShown}
       mobile={mobile}
       changes={changes}
       files={files}
-      gitHistory={gitHistory}
-      commits={commits}
       changedFiles={changedFiles}
-      status={workspaceStatus.data}
       selectedFilePath={selectedFilePath}
       onRefresh={handleRefresh}
-      openCommitTab={openCommitPreview}
       setMobileFileActions={setMobileFileActions}
       setDesktopFileActions={setDesktopFileActions}
+    />
+  )
+  const historyView = (
+    <HistoryTabView
+      workspace={workspace}
+      gitState={gitState}
+      queriesEnabled={open && gitKnown && historyShown}
+      mobile={mobile}
+      gitHistory={gitHistory}
+      commits={commits}
+      status={workspaceStatus.data}
+      onRefresh={handleRefresh}
+      openCommitTab={openCommitPreview}
       setMobileCommitActions={setMobileCommitActions}
       setDesktopCommitActions={setDesktopCommitActions}
+      setMobileFileActions={setMobileFileActions}
+      setDesktopFileActions={setDesktopFileActions}
     />
   )
 
-  /** Reveal in Git: the Changes list with this file's diff open. */
+  /** Show in Changes: the Changes list with this file's diff open. */
   const revealInGit = useCallback((path: string) => {
     const store = useGitPanelStore.getState()
-    store.setSubTab(workspace, 'changes')
     const expanded = store.workspaces[workspace]?.expandedDiffs ?? []
     if (!expanded.includes(path)) store.setExpandedDiffs(workspace, [...expanded, path])
     openGitTab()
@@ -453,7 +465,8 @@ export function WorkspacePanel({
   }, [keep, onAddComment])
 
   const renderContent = (tab: DockTab | undefined) => {
-    if (!noGit && tab?.type === 'review') return reviewView
+    if (!noGit && tab?.type === 'review') return changesView
+    if (!noGit && tab?.type === 'history') return historyView
     switch (tab?.type) {
       case 'file':
         return (

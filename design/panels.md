@@ -91,8 +91,8 @@ primitives in `components/ui/`:
   "Your OpenAgentd account" stays the name of what a person signs in to. Code
   identifiers, hostnames, API paths and storage keys keep "cloud".
 - **One name per thing.** Workspace (not project or repo), Worktree,
-  Rename, Tasks, Scheduled tasks, canvas, Changes (its Git view, with
-  Uncommitted and History inside), Side questions, Find file, Session,
+  Rename, Tasks, Scheduled tasks, canvas, Changes and History (the two Git
+  tabs), Side questions, Find file, Session,
   Computer and This computer (not server; a browser page says "This
   server" of the one it was loaded from), Models, Connectors, Blocked files,
   Default agent / agent profile, Run now, Usage (the spend and trace overlay), Usage

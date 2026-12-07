@@ -14,7 +14,7 @@
  * of before (and from the two-group panel before them) comes back as one
  * strip, its panes' tabs in their order on screen.
  */
-import { BROWSER_TAB_ID, type DockTab, isViewTab, RESULT_TAB, REVIEW_TAB, terminalTabId } from './dock-tabs'
+import { BROWSER_TAB_ID, type DockTab, isViewTab, RESULT_TAB, terminalTabId, viewTab } from './dock-tabs'
 
 export interface DockStrip {
   /** Every open tab, in strip order within its kind (``stripTabs`` reads views first). */
@@ -235,9 +235,9 @@ export function restoreDockStrip(saved: unknown): DockStrip | null {
   if (typeof saved !== 'object' || saved === null) return null
   const value = saved as Record<string, unknown>
   if (!Array.isArray(value.tabs) || !value.tabs.every(isTab)) return null
-  // The review tab takes today's name, not the one saved with it; the Goal
-  // tab of before is the Result tab.
-  const tabs = (value.tabs as DockTab[]).map((tab) => (tab.type === 'review' ? REVIEW_TAB : (tab.type as string) === 'goal' ? RESULT_TAB : tab))
+  // A view tab takes today's name, not the one saved with it (the one Git
+  // tab of before is Changes); the Goal tab of before is the Result tab.
+  const tabs = (value.tabs as DockTab[]).map((tab) => (isViewTab(tab) ? viewTab(tab.type) : (tab.type as string) === 'goal' ? RESULT_TAB : tab))
   if (value.v === 3) return stripFrom(tabs, tabs.map((tab) => tab.id), value.active, value.preview)
   if (value.v === 2) {
     // Split panes: every pane's tabs in layout order; the focused pane's

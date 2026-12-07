@@ -151,7 +151,6 @@ describe('useOverlayState — opening diff references', () => {
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockDiffRequest).toEqual({ path: 'src/a.ts', status: 'M', key: 1 })
     const gitState = useGitPanelStore.getState().workspaces[WORKSPACE]
-    expect(gitState?.subTab).toBe('changes')
     expect(gitState?.expandedDiffs).toContain('src/a.ts')
   })
 

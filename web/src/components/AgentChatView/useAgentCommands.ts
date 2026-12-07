@@ -43,8 +43,10 @@ interface UseAgentCommandsArgs {
   /** Opens scheduled tasks (dock Schedule tab with a workspace, overlay otherwise). */
   toggleScheduler: () => void
   handleWorkspaceFiles: () => void
-  /** Project workspaces only: opens or shows the dock's Git tab. */
+  /** Project workspaces only: opens or shows the dock's Changes tab. */
   handleOpenGit?: () => void
+  /** Project workspaces only: opens or shows the dock's History tab. */
+  handleOpenHistory?: () => void
   handleSidebarToggle: () => void
 
   // Session
@@ -94,6 +96,7 @@ export function useAgentCommands({
   toggleScheduler,
   handleWorkspaceFiles,
   handleOpenGit,
+  handleOpenHistory,
   handleSidebarToggle,
   handleNewSession,
   handleOpenTerminal,
@@ -143,7 +146,10 @@ export function useAgentCommands({
         }]
       : []),
     ...(handleOpenGit
-      ? [{ id: 'open-git', group: 'View' as const, label: 'Open Git', description: 'Changed files and commit history in the canvas', keywords: 'changes diff history commits review', shortcut: shortcutLabel(KEYS.openGit, os), action: handleOpenGit }]
+      ? [{ id: 'open-git', group: 'View' as const, label: 'Open Changes', description: 'The changed files and their diffs in the canvas', keywords: 'git changes diff review working tree', shortcut: shortcutLabel(KEYS.openGit, os), action: handleOpenGit }]
+      : []),
+    ...(handleOpenHistory
+      ? [{ id: 'open-history', group: 'View' as const, label: 'Open History', description: 'This branch\'s commits in the canvas', keywords: 'git history commits log branch', action: handleOpenHistory }]
       : []),
     ...(handleToggleDockMaximized
       ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize the canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
@@ -216,5 +222,5 @@ export function useAgentCommands({
     ...(isTauri
       ? [{ id: 'reload-window', group: 'View', label: 'Reload window', description: 'Reload the app UI (the server and running turns are unaffected)', action: () => window.location.reload() }]
       : []),
-  ], [os, isTauri, router, toggleRunPicker, toggleTasks, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
+  ], [os, isTauri, router, toggleRunPicker, toggleTasks, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
 }

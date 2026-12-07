@@ -3,9 +3,10 @@
  *
  * The dock is an editor-style strip of file previews, full-height diffs,
  * commit views, web previews, and terminals. It starts empty, on a launcher.
- * Git, the agent task list, the scheduler, the session plan, `/btw` side
- * questions, and the session goal are singleton tabs opened on demand:
- * Git from the status-bar branch or ⌘⇧G, Tasks with ⌘T, Schedule from its
+ * Git's Changes and History, the agent task list, the scheduler, the session
+ * plan, `/btw` side questions, and the session goal are singleton tabs opened
+ * on demand: Changes from the status-bar branch or ⌘⇧G, History from the
+ * launcher or the palette, Tasks with ⌘T, Schedule from its
  * command, the plan from the Tasks view, a plan review, or the transcript,
  * side questions from `/btw`, the goal from the palette.
  * Tab ids are stable per target so re-opening a file, diff, or commit
@@ -25,7 +26,9 @@ import { type ChangedFileStatus, safeDecodeURIComponent } from './diff-helpers'
 export const MOVE_TAB_LEFT_CHORD: KeyChord = { key: 'ArrowLeft', alt: true, shift: true }
 export const MOVE_TAB_RIGHT_CHORD: KeyChord = { key: 'ArrowRight', alt: true, shift: true }
 
+/** The Changes tab. Its id and type keep the name the strip was saved with when it was the one Git tab. */
 export const REVIEW_TAB_ID = 'review'
+export const HISTORY_TAB_ID = 'history'
 export const TASKS_TAB_ID = 'tasks'
 export const SCHEDULE_TAB_ID = 'schedule'
 export const PLAN_TAB_ID = 'plan'
@@ -34,7 +37,9 @@ export const RESULT_TAB_ID = 'result'
 export const USAGE_TAB_ID = 'usage'
 
 export type DockTab =
-  | { id: typeof REVIEW_TAB_ID; type: 'review'; title: 'Git' }
+  | { id: typeof REVIEW_TAB_ID; type: 'review'; title: 'Changes' }
+  /** The current branch's commits. */
+  | { id: typeof HISTORY_TAB_ID; type: 'history'; title: 'History' }
   | { id: typeof TASKS_TAB_ID; type: 'tasks'; title: 'Tasks' }
   | { id: typeof SCHEDULE_TAB_ID; type: 'schedule'; title: 'Automations' }
   | { id: typeof PLAN_TAB_ID; type: 'plan'; title: 'Plan' }
@@ -62,8 +67,11 @@ export type DockTab =
 
 export type DockTabOf<T extends DockTab['type']> = Extract<DockTab, { type: T }>
 
-/** Singleton view tabs the shell can ask the dock to open (Git / Tasks / Automations / Plan / BTW / Result / Usage). */
-export type DockView = 'review' | 'tasks' | 'schedule' | 'plan' | 'btw' | 'result' | 'usage'
+/** Singleton view tabs the shell can ask the dock to open (Changes / History / Tasks / Automations / Plan / BTW / Result / Usage). */
+export type DockView = 'review' | 'history' | 'tasks' | 'schedule' | 'plan' | 'btw' | 'result' | 'usage'
+
+/** The two Git tabs: hidden, and never opened, where there is no repository. */
+export const GIT_VIEWS: ReadonlySet<DockTab['type']> = new Set(['review', 'history'])
 
 /**
  * A file tab's info at render time. Tabs keep the listing entry they opened
@@ -117,7 +125,8 @@ export interface TerminalRunRequest {
   key: number
 }
 
-export const REVIEW_TAB: DockTabOf<'review'> = { id: REVIEW_TAB_ID, type: 'review', title: 'Git' }
+export const REVIEW_TAB: DockTabOf<'review'> = { id: REVIEW_TAB_ID, type: 'review', title: 'Changes' }
+export const HISTORY_TAB: DockTabOf<'history'> = { id: HISTORY_TAB_ID, type: 'history', title: 'History' }
 export const TASKS_TAB: DockTabOf<'tasks'> = { id: TASKS_TAB_ID, type: 'tasks', title: 'Tasks' }
 export const SCHEDULE_TAB: DockTabOf<'schedule'> = { id: SCHEDULE_TAB_ID, type: 'schedule', title: 'Automations' }
 export const PLAN_TAB: DockTabOf<'plan'> = { id: PLAN_TAB_ID, type: 'plan', title: 'Plan' }
@@ -125,7 +134,7 @@ export const BTW_TAB: DockTabOf<'btw'> = { id: BTW_TAB_ID, type: 'btw', title: '
 export const RESULT_TAB: DockTabOf<'result'> = { id: RESULT_TAB_ID, type: 'result', title: 'Result' }
 export const USAGE_TAB: DockTabOf<'usage'> = { id: USAGE_TAB_ID, type: 'usage', title: 'Usage' }
 
-const VIEW_TABS: Record<DockView, DockTab> = { review: REVIEW_TAB, tasks: TASKS_TAB, schedule: SCHEDULE_TAB, plan: PLAN_TAB, btw: BTW_TAB, result: RESULT_TAB, usage: USAGE_TAB }
+const VIEW_TABS: Record<DockView, DockTab> = { review: REVIEW_TAB, history: HISTORY_TAB, tasks: TASKS_TAB, schedule: SCHEDULE_TAB, plan: PLAN_TAB, btw: BTW_TAB, result: RESULT_TAB, usage: USAGE_TAB }
 
 /** The singleton tab a view request opens. */
 export function viewTab(view: DockView): DockTab {

@@ -24,8 +24,8 @@ export default async function scriptEffects({ page, expect, step, phone, newSess
   let panel
   await step("open Git in the canvas before the agent works", async () => {
     await newSessionInDemo()
-    panel = await openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))
-    await expect(panel.getByRole("tab", { name: /^Changes \(\d+\)$/ })).toBeVisible()
+    panel = await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
+    await expect(panel.getByRole("region", { name: "Changes" })).toBeVisible()
     await expect(fileRow()).toHaveCount(0)
   })
 

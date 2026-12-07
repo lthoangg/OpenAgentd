@@ -93,9 +93,6 @@ async function renderCommitsTab(mobile = false) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-  // Pre-set store to commits sub-tab so the history query fires immediately.
-  useGitPanelStore.getState().setSubTab(WORKSPACE, 'commits')
-
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
@@ -103,7 +100,7 @@ async function renderCommitsTab(mobile = false) {
           workspace={WORKSPACE}
           open
           mobile={mobile}
-          viewRequest={{ view: 'review', key: 1 }}
+          viewRequest={{ view: 'history', key: 1 }}
         />
       </QueryClientProvider>,
     )
@@ -408,23 +405,22 @@ describe('WorkspacePanel – commit actions (undo/revert)', () => {
 // ── commits_ahead badge ───────────────────────────────────────────────────────
 
 describe('WorkspacePanel – git view scroll axes', () => {
-  async function scrollerFor(subTab: 'changes' | 'commits') {
+  async function scrollerFor(view: 'review' | 'history') {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    useGitPanelStore.getState().setSubTab(WORKSPACE, subTab)
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view: 'review', key: 1 }} />
+          <WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view, key: 1 }} />
         </QueryClientProvider>,
       )
     })
-    return await screen.findByRole('tabpanel')
+    return await screen.findByRole('region', { name: view === 'review' ? 'Changes' : 'History' })
   }
 
   it('scrolls Changes and History vertically only', async () => {
-    for (const subTab of ['changes', 'commits'] as const) {
-      const panel = await scrollerFor(subTab)
+    for (const view of ['review', 'history'] as const) {
+      const panel = await scrollerFor(view)
       expect(panel.className).toContain('overflow-x-hidden')
       expect(panel.className).toContain('overflow-y-auto')
       cleanup()
@@ -458,9 +454,6 @@ async function renderWithCommitsSubtab(ahead: number | null, behind: number | nu
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-  // Start on commits subtab so the trigger label shows the badge
-  useGitPanelStore.getState().setSubTab(WORKSPACE, 'commits')
-
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
@@ -468,7 +461,7 @@ async function renderWithCommitsSubtab(ahead: number | null, behind: number | nu
           workspace={WORKSPACE}
           open
           mobile={false}
-          viewRequest={{ view: 'review', key: 1 }}
+          viewRequest={{ view: 'history', key: 1 }}
         />
       </QueryClientProvider>,
     )
@@ -483,7 +476,7 @@ describe('WorkspacePanel – commits_ahead badge', () => {
     useGitPanelStore.setState({ workspaces: {} })
   })
 
-  it('shows the badge in the dropdown trigger when commits subtab is active', async () => {
+  it('shows the badge in the History toolbar', async () => {
     await renderWithCommitsSubtab(3)
 
     await waitFor(() => {
@@ -495,59 +488,45 @@ describe('WorkspacePanel – commits_ahead badge', () => {
     await renderWithCommitsSubtab(0)
 
     // Give queries time to settle then assert no badge present
-    await waitFor(() => expect(screen.getByText('History')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('main')).toBeTruthy())
     expect(screen.queryByText(/↑$/)).toBeNull()
   })
 
   it('hides the badge when commits_ahead is null (no upstream configured)', async () => {
     await renderWithCommitsSubtab(null)
 
-    await waitFor(() => expect(screen.getByText('History')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('main')).toBeTruthy())
     expect(screen.queryByText(/↑$/)).toBeNull()
   })
 
-  it('badge is sourced from /workspace/status — visible without the history query firing', async () => {
-    // Core regression: badge data comes from /workspace/status (always-enabled),
-    // not /workspace/git/history (only fetched on commits/tree subtab).
-    // Even on the changes subtab the status query fires, so the data is ready
-    // the moment the user switches to commits. We verify by staying on changes
-    // and confirming history was never called, then switch to commits and check.
-    const user = userEvent.setup()
+  it('loads the history only once the History tab shows', async () => {
+    // The ahead count comes from /workspace/status, which the panel reads on
+    // any tab; /workspace/git/history waits for the History tab.
     globalThis.fetch = makeFetch(2)
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const panel = (key: number, view: 'review' | 'history') => (
+      <QueryClientProvider client={queryClient}>
+        <WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view, key }} />
+      </QueryClientProvider>
+    )
 
-    useGitPanelStore.getState().setSubTab(WORKSPACE, 'changes')
+    let rerender!: (ui: React.ReactNode) => void
+    await act(async () => {
+      rerender = render(panel(1, 'review')).rerender
+    })
+    await waitFor(() => expect(screen.getByText('No changes')).toBeTruthy())
+    const historyCalls = () => (globalThis.fetch as ReturnType<typeof mock>).mock.calls
+      .filter((args) => String(args[0]).includes('/workspace/git/history')).length
+    expect(historyCalls()).toBe(0)
 
     await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel
-            workspace={WORKSPACE}
-            open
-            mobile={false}
-            viewRequest={{ view: 'review', key: 1 }}
-          />
-        </QueryClientProvider>,
-      )
+      rerender(panel(2, 'history'))
     })
 
-    // Wait for status query to settle (diff confirms render is stable)
-    await waitFor(() => expect(screen.getByText('Changes (0)')).toBeTruthy())
-
-    // History endpoint must NOT have been called yet (still on changes subtab)
-    const callsBefore = (globalThis.fetch as ReturnType<typeof mock>).mock.calls
-    const historyCalledBefore = callsBefore.some((args) => String(args[0]).includes('/workspace/git/history'))
-    expect(historyCalledBefore).toBe(false)
-
-    // Switch to commits via the Git view segmented control
-    await user.click(screen.getByRole('tab', { name: /history/i }))
-
-    // Badge is on the History segment immediately
-    await waitFor(() => {
-      expect(screen.getByText('2↑')).toBeTruthy()
-    })
-    expect(screen.getByRole('tab', { name: /history/i }).getAttribute('aria-selected')).toBe('true')
+    await waitFor(() => expect(screen.getByText('2↑')).toBeTruthy())
+    expect(historyCalls()).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'History' }).getAttribute('aria-current')).toBe('true')
   })
 
   it('badge title uses singular "commit" for count of 1', async () => {

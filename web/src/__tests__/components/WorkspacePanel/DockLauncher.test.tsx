@@ -11,12 +11,12 @@ import { DockOpenMenu } from '@/components/WorkspacePanel/DockOpenMenu'
 afterEach(cleanup)
 
 const run = () => {}
-const everything = { onOpenGit: run, onOpenPlan: run, onOpenResult: run, onOpenTasks: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
+const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenTasks: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
 
 describe('dockOpenItems', () => {
   it('lists views, then tools', () => {
     expect(dockOpenItems('macos', everything).map((row) => row.label)).toEqual([
-      'Git', 'Plan', 'Result', 'Tasks', 'Side questions', 'Automations', 'Terminal', 'Browser', 'Find file…',
+      'Changes', 'History', 'Plan', 'Result', 'Tasks', 'Side questions', 'Automations', 'Terminal', 'Browser', 'Find file…',
     ])
   })
 
@@ -50,7 +50,7 @@ describe('rows are words only', () => {
 
 describe('DockLauncher on a phone', () => {
   it('puts Views first in a repository', () => {
-    render(<DockLauncher phone items={dockOpenItems('ios', { onOpenGit: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
+    render(<DockLauncher phone items={dockOpenItems('ios', { onOpenChanges: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
     expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Views', 'Tools'])
   })
 

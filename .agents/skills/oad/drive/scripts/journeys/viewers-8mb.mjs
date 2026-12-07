@@ -38,7 +38,7 @@ export default async function viewers8mb({ page, expect, step, newSessionInDemo,
     expect(diff.truncated).toBe(false)
     expect(diff.diff.length).toBeGreaterThan(7.5 * 1024 * 1024)
     expect(diff.diff.length).toBeLessThan(8 * 1024 * 1024)
-    const gitView = await openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))
+    const gitView = await openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))
     await gitView.getByRole("button", { name: `More actions for ${name}` }).click()
     const menu = page.getByRole("menu").getByRole("menuitem", { name: "Open diff in tab" })
     const sheet = page.getByRole("dialog").getByRole("button", { name: "Open diff in tab" })

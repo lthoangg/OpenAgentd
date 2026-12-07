@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const tab = (id: string): DockTab => ({ id, type: 'file', title: id, file: { name: id, path: id } } as unknown as DockTab)
-const openItem: DockOpenItem = { id: 'review', label: 'Git', group: 'view', run: () => {} }
+const openItem: DockOpenItem = { id: 'review', label: 'Changes', group: 'view', run: () => {} }
 
 function renderStrip(overrides: Partial<DockTabBarProps> = {}) {
   const props: DockTabBarProps = {
@@ -230,7 +230,7 @@ describe('the tabs', () => {
   it('are text only: no glyph beside the title', () => {
     const tabs: DockTab[] = [
       tab('a'),
-      { id: 'review', type: 'review', title: 'Git' } as DockTab,
+      { id: 'review', type: 'review', title: 'Changes' } as DockTab,
       { id: 'plan', type: 'plan', title: 'Plan' } as DockTab,
     ]
     const { container } = renderStrip({ tabs })

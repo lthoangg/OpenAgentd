@@ -112,7 +112,7 @@ function press(key: string, mods: { shiftKey?: boolean } = {}, target: EventTarg
 describe('dock tab keys', () => {
   it('Ctrl+N picks the tab at that position of the strip and Ctrl+9 the last', async () => {
     await renderDock()
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
     await press('2')
     expect(isActive('Terminal 1')).toBe(true)
     await press('3')
@@ -120,10 +120,10 @@ describe('dock tab keys', () => {
     await press('9')
     expect(isActive('Terminal 3')).toBe(true)
     await press('1')
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
     // Past the last tab: nothing to pick.
     await press('6')
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
   })
 
   it('Ctrl+9 is the last tab however many there are', async () => {
@@ -137,7 +137,7 @@ describe('dock tab keys', () => {
 
   it('does nothing while the dock is closed', async () => {
     await renderDock({ open: false })
-    const git = screen.getByRole('button', { name: 'Git', hidden: true })
+    const git = screen.getByRole('button', { name: 'Changes', hidden: true })
     expect(git.getAttribute('aria-current')).toBe('true')
     await press('3')
     await press('Tab')
@@ -148,11 +148,11 @@ describe('dock tab keys', () => {
     await renderDock()
     await pick('Terminal 1')
     await press('Tab', { shiftKey: true })
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
     await press('Tab', { shiftKey: true })
     expect(isActive('Terminal 3')).toBe(true)
     await press('Tab')
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
     await press('Tab')
     expect(isActive('Terminal 1')).toBe(true)
   })
@@ -168,11 +168,11 @@ describe('dock tab keys', () => {
     await key({ key: '}', code: 'BracketRight', shiftKey: true })
     expect(isActive('Terminal 1')).toBe(true)
     await key({ key: 'PageUp', code: 'PageUp' })
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
     await key({ key: 'PageUp', code: 'PageUp' })
     expect(isActive('Terminal 3')).toBe(true)
     await key({ key: 'PageDown', code: 'PageDown' })
-    expect(isActive('Git')).toBe(true)
+    expect(isActive('Changes')).toBe(true)
   })
 
   it('⌘⇧[ / ⌘⇧] step through the tabs on macOS, Ctrl+PageUp / PageDown do not', async () => {
@@ -223,7 +223,7 @@ describe('dock tab menu', () => {
     await act(async () => { screen.getByRole('menuitem', { name: 'Close others' }).click() })
     expect(screen.queryByRole('button', { name: 'Terminal 1' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Terminal 3' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Git' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
     expect(isActive('Terminal 2')).toBe(true)
     expect(useTerminalStore.getState().sessionsForContext(WORKSPACE)).toHaveLength(1)
   })
@@ -252,7 +252,7 @@ describe('dock tab menu', () => {
 
     await act(async () => { screen.getByRole('button', { name: 'Close terminals' }).click() })
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Terminal 2' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Git' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Changes' })).toBeTruthy()
     expect(useTerminalStore.getState().sessionsForContext(WORKSPACE)).toHaveLength(1)
     // The active Terminal 3 was among them: the kept tab takes over.
     expect(isActive('Terminal 1')).toBe(true)
@@ -264,8 +264,8 @@ describe('dock tab menu', () => {
     fireEvent.contextMenu(tab('Terminal 3'))
     expect(screen.queryByRole('menuitem', { name: 'Close to the left' })).toBeNull()
     await act(async () => { screen.getByRole('menuitem', { name: 'Close all' }).click() })
-    for (const name of ['Git', 'Terminal 1', 'Terminal 2', 'Terminal 3']) expect(screen.queryByRole('button', { name })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Git \(/ })).toBeTruthy()
+    for (const name of ['Changes', 'Terminal 1', 'Terminal 2', 'Terminal 3']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Changes \(/ })).toBeTruthy()
   })
 
   it('Ctrl+Alt+arrows do nothing: there are no panes to send a tab to', async () => {
@@ -302,8 +302,8 @@ describe('closing tabs', () => {
     const onRequestClose = mock(() => {})
     await renderDock({ terminals: 0, onRequestClose })
     await press('w')
-    expect(screen.queryByRole('button', { name: 'Git' })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Git \(/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Changes \(/ })).toBeTruthy()
     expect(onRequestClose).not.toHaveBeenCalled()
 
     await press('w')

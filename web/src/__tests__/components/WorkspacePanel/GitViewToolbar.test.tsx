@@ -1,74 +1,66 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-import { GitViewToolbar, type GitViewToolbarProps } from '@/components/WorkspacePanel/GitViewToolbar'
+import { ChangesToolbar, HistoryToolbar } from '@/components/WorkspacePanel/GitViewToolbar'
 
 afterEach(cleanup)
 
-function renderToolbar(overrides: Partial<GitViewToolbarProps> = {}) {
-  const props: GitViewToolbarProps = {
-    idBase: 'git',
-    subTab: 'commits',
-    onSubTabChange: () => {},
-    changedCount: 3,
-    commitsAhead: 2,
-    commitsBehind: null,
-    upstream: 'origin/main',
-    mobile: true,
-    allExpanded: null,
-    onToggleExpandAll: () => {},
-    ...overrides,
-  }
-  return render(<GitViewToolbar {...props} />)
-}
-
-describe('GitViewToolbar', () => {
-  it('has no View menu, graph or All branches on History, on desktop or phone', () => {
-    for (const mobile of [true, false]) {
-      renderToolbar({ mobile })
-      expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
-      expect(screen.queryByRole('menuitemcheckbox')).toBeNull()
-      expect(screen.queryByText(/Graph view|All branches/)).toBeNull()
-      cleanup()
-    }
+describe('ChangesToolbar', () => {
+  it('counts the changed files, and says Changes when there are none', () => {
+    render(<ChangesToolbar changedCount={1} allExpanded={false} onToggleExpandAll={() => {}} />)
+    expect(screen.getByText('1 changed file')).toBeTruthy()
+    cleanup()
+    render(<ChangesToolbar changedCount={3} allExpanded={false} onToggleExpandAll={() => {}} />)
+    expect(screen.getByText('3 changed files')).toBeTruthy()
+    cleanup()
+    render(<ChangesToolbar changedCount={0} allExpanded={null} onToggleExpandAll={() => {}} />)
+    expect(screen.getByText('Changes')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /all diffs/ })).toBeNull()
   })
 
-  it('opens History as the commit list', () => {
-    const onSubTabChange = mock(() => {})
-    renderToolbar({ subTab: 'changes', onSubTabChange })
-
-    fireEvent.click(screen.getByRole('tab', { name: /^History/ }))
-
-    expect(onSubTabChange).toHaveBeenCalledWith('commits')
+  it('has no View menu, tabs or graph', () => {
+    render(<ChangesToolbar changedCount={3} allExpanded={false} onToggleExpandAll={() => {}} />)
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
+    expect(screen.queryByText(/Graph view|All branches/)).toBeNull()
   })
 
-  it('keeps expand-all on the Changes view', () => {
-    renderToolbar({ subTab: 'changes', allExpanded: false })
-    expect(screen.getByRole('button', { name: 'Expand all diffs' })).toBeTruthy()
-  })
-
-  it('ends with Refresh where the caller gives one (a phone, which has no pane menu), on either view', () => {
+  it('ends with Refresh where the caller gives one (a phone, which has no pane menu)', () => {
     const onRefresh = mock(() => {})
-    for (const subTab of ['changes', 'commits'] as const) {
-      renderToolbar({ subTab, allExpanded: false, onRefresh })
-      const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-      expect(names.at(-1)).toBe('Refresh Git status')
-      cleanup()
-    }
-    renderToolbar({ onRefresh })
+    render(<ChangesToolbar changedCount={3} allExpanded={false} onToggleExpandAll={() => {}} onRefresh={onRefresh} />)
+    const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+    expect(names).toEqual(['Expand all diffs', 'Refresh Git status'])
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Git status' }))
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
 
   it('shows no Refresh when the caller gives none', () => {
-    renderToolbar()
+    render(<ChangesToolbar changedCount={3} allExpanded={false} onToggleExpandAll={() => {}} />)
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
   })
+})
 
-  it('keeps the Changes / History tabs short enough for the 32px toolbar on touch', () => {
-    renderToolbar()
-    const tablist = screen.getByRole('tablist', { name: 'Git view' })
-    expect(tablist.className).toContain('pointer-coarse:data-[orientation=horizontal]:h-7')
-    expect(tablist.className).not.toContain('h-10.5')
+describe('HistoryToolbar', () => {
+  it('names the branch, with how far it is ahead of and behind its upstream', () => {
+    render(<HistoryToolbar branch="main" commitsAhead={2} commitsBehind={1} upstream="origin/main" />)
+    expect(screen.getByText('main')).toBeTruthy()
+    expect(screen.getByText('2↑')).toBeTruthy()
+    expect(screen.getByText('1↓')).toBeTruthy()
+  })
+
+  it('says Commits on a detached HEAD, and shows no badge when in step', () => {
+    render(<HistoryToolbar branch={null} commitsAhead={0} commitsBehind={null} upstream={null} />)
+    expect(screen.getByText('Commits')).toBeTruthy()
+    expect(screen.queryByText(/[↑↓]$/)).toBeNull()
+  })
+
+  it('has Refresh only where the caller gives one', () => {
+    const onRefresh = mock(() => {})
+    render(<HistoryToolbar branch="main" commitsAhead={null} commitsBehind={null} upstream={null} onRefresh={onRefresh} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh Git status' }))
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    cleanup()
+    render(<HistoryToolbar branch="main" commitsAhead={null} commitsBehind={null} upstream={null} />)
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
   })
 })

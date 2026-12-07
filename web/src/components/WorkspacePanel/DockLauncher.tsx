@@ -1,11 +1,11 @@
 /**
  * DockLauncher — what an empty review dock shows.
  *
- * The dock starts with no tabs (Git opens on demand, like any other tab),
+ * The dock starts with no tabs (Changes opens on demand, like any other tab),
  * so this lists everything it can open, each with its shortcut. The tab
  * strip's "+" menu lists the same rows (``dockOpenItems``), so a tab can be
  * opened while others are open too: on a phone it is the only way to reach
- * Git once the Plan is showing.
+ * Changes once the Plan is showing.
  */
 import { Fragment, type KeyboardEvent } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -29,7 +29,9 @@ export interface DockOpenItem {
 /** What the dock can open; omitted handlers drop their row. */
 export interface DockOpenActions {
   /** Project workspaces only: chat workspaces are not repositories. */
-  onOpenGit?: () => void
+  onOpenChanges?: () => void
+  /** Project workspaces only, as Changes. */
+  onOpenHistory?: () => void
   onOpenPlan?: () => void
   onOpenResult?: () => void
   onOpenTasks?: () => void
@@ -64,7 +66,8 @@ export function dockOpenItems(
   const tool = (id: string, label: string, run: (() => void) | undefined, shortcut?: string) => {
     if (run) tools.push({ id, label, shortcut, group: 'tool', run })
   }
-  view('review', 'Git', actions.onOpenGit, shortcutLabel(APP_SHORTCUTS.openGit, os))
+  view('review', 'Changes', actions.onOpenChanges, shortcutLabel(APP_SHORTCUTS.openGit, os))
+  view('history', 'History', actions.onOpenHistory)
   view('plan', 'Plan', actions.onOpenPlan)
   view('result', 'Result', actions.onOpenResult)
   view('tasks', 'Tasks', actions.onOpenTasks)

@@ -96,13 +96,13 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-async function renderPanel(onFileSelect = mock(() => {}), ready: RegExp | string = /diff for src\/app\.ts/) {
+async function renderPanel(onFileSelect = mock(() => {}), ready: RegExp | string = /diff for src\/app\.ts/, view: 'review' | 'history' = 'review') {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () => {
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open onFileSelect={onFileSelect} viewRequest={{ view: 'review', key: 1 }} />
+        <WorkspacePanel workspace={WORKSPACE} open onFileSelect={onFileSelect} viewRequest={{ view, key: 1 }} />
       </QueryClientProvider>,
     )
   })
@@ -115,7 +115,7 @@ async function openDiffTabFor(user: ReturnType<typeof userEvent.setup>, path: st
   await user.click(screen.getByRole('menuitem', { name: 'Open diff in tab' }))
 }
 
-const tabStrip = () => screen.getByRole('button', { name: 'Git' }).closest('.scrollbar-none') as HTMLElement
+const tabStrip = () => screen.getByRole('button', { name: 'Changes' }).closest('.scrollbar-none') as HTMLElement
 
 describe('Review dock diff tabs', () => {
   it('opens a changed file diff as a full-height tab from the row menu', async () => {
@@ -126,7 +126,7 @@ describe('Review dock diff tabs', () => {
 
     const diffTab = await screen.findByRole('button', { name: 'app.ts diff' })
     expect(diffTab.getAttribute('aria-current')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Git' }).getAttribute('aria-current')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Changes' }).getAttribute('aria-current')).toBeNull()
     expect(await screen.findByText('const before = 2')).toBeTruthy()
     expect(await screen.findByText('const after = 3')).toBeTruthy()
     // The list never loads a body; the tab fetches only its own file.
@@ -141,7 +141,7 @@ describe('Review dock diff tabs', () => {
     await renderPanel()
 
     await openDiffTabFor(user, 'src/app.ts')
-    await user.click(screen.getByRole('button', { name: 'Git' }))
+    await user.click(screen.getByRole('button', { name: 'Changes' }))
     await openDiffTabFor(user, 'src/app.ts')
 
     expect(within(tabStrip()).getAllByRole('button', { name: 'app.ts diff' })).toHaveLength(1)
@@ -241,14 +241,14 @@ describe('Review dock diff tabs', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Open file' }))
     // Opened from the list it is a preview tab; keep it, or the diff would replace it.
     await user.dblClick(screen.getByRole('button', { name: 'app.ts' }))
-    await user.click(screen.getByRole('button', { name: 'Git' }))
+    await user.click(screen.getByRole('button', { name: 'Changes' }))
     // [Git, app.ts] → the diff opens right after Git: [Git, app.ts diff, app.ts].
     await openDiffTabFor(user, 'src/app.ts')
     await user.click(screen.getByRole('button', { name: 'Close app.ts diff' }))
 
     expect(screen.queryByRole('button', { name: 'app.ts diff' })).toBeNull()
     // Git was on show before the diff, not its neighbour app.ts.
-    expect(screen.getByRole('button', { name: 'Git' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Changes' }).getAttribute('aria-current')).toBe('true')
   })
 
   it('middle-click closes a closable tab', async () => {
@@ -325,8 +325,7 @@ describe('Review dock Changes list', () => {
 describe('Review dock commit tabs', () => {
   it('opens a commit as a tab with its header and file patches', async () => {
     const user = userEvent.setup()
-    useGitPanelStore.getState().setSubTab(WORKSPACE, 'commits')
-    await renderPanel(undefined, 'Open commit aaaaaaa in tab')
+    await renderPanel(undefined, 'Open commit aaaaaaa in tab', 'history')
 
     await user.click(screen.getByRole('button', { name: 'Open commit aaaaaaa in tab' }))
 
@@ -341,8 +340,7 @@ describe('Review dock commit tabs', () => {
 
   it('offers "Open in tab" from the desktop commit context menu', async () => {
     const user = userEvent.setup()
-    useGitPanelStore.getState().setSubTab(WORKSPACE, 'commits')
-    await renderPanel(undefined, 'Open commit aaaaaaa in tab')
+    await renderPanel(undefined, 'Open commit aaaaaaa in tab', 'history')
 
     const row = (await screen.findByText('docs: refresh readme')).closest('button')!
     fireEvent.contextMenu(row)
@@ -353,26 +351,18 @@ describe('Review dock commit tabs', () => {
 })
 
 describe('Git view toolbar', () => {
-  it('is a real tablist wired to the view panel', async () => {
+  it('names what the Changes list holds; History is a tab of its own', async () => {
     await renderPanel()
 
-    const tablist = screen.getByRole('tablist', { name: 'Git view' })
-    const tabs = within(tablist).getAllByRole('tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Changes (1)', 'History'])
-    const panel = screen.getByRole('tabpanel')
-    expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id)
-    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id)
+    expect(screen.queryByRole('tablist', { name: 'Git view' })).toBeNull()
+    expect(screen.getByText('1 changed file')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Changes' }).getAttribute('aria-current')).toBe('true')
   })
 
-  it('shows the commit list under History, with no View menu or graph', async () => {
-    const user = userEvent.setup()
-    await renderPanel()
+  it('shows the commit list in the History tab, with no View menu or graph', async () => {
+    await renderPanel(undefined, /docs: refresh readme/, 'history')
 
-    await user.click(screen.getByRole('tab', { name: 'History' }))
-    await waitFor(() => expect(screen.getByText('docs: refresh readme')).toBeTruthy())
-    const history = screen.getByRole('tab', { name: 'History' })
-    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(history.id)
-    expect(useGitPanelStore.getState().workspaces[WORKSPACE]?.subTab).toBe('commits')
+    expect(screen.getByRole('button', { name: 'History' }).getAttribute('aria-current')).toBe('true')
     expect(screen.queryByRole('button', { name: 'View' })).toBeNull()
     expect(screen.queryByText(/Graph view|All branches/)).toBeNull()
   })
@@ -450,7 +440,7 @@ describe('Review dock tabs keep their scroll position', () => {
     const diffScroller = () => screen.getByText('const before = 2').closest('.overflow-y-auto') as HTMLElement
     await scrollTo(diffScroller(), 240)
 
-    await user.click(screen.getByRole('button', { name: 'Git' }))
+    await user.click(screen.getByRole('button', { name: 'Changes' }))
     expect(screen.queryByText('const before = 2')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'app.ts diff' }))
 
@@ -466,7 +456,7 @@ describe('Review dock tabs keep their scroll position', () => {
     await waitFor(() => expect(fileScroller()).toBeTruthy())
     await scrollTo(fileScroller()!, 120)
 
-    await user.click(screen.getByRole('button', { name: 'Git' }))
+    await user.click(screen.getByRole('button', { name: 'Changes' }))
     expect(fileScroller()).toBeNull()
     await user.click(screen.getByRole('button', { name: 'app.ts' }))
 

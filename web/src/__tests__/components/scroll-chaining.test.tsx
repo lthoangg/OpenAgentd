@@ -93,8 +93,8 @@ describe("scroll chaining — anchored popovers trap scroll (source)", () => {
 
 describe("scroll chaining — embedded content chains (source)", () => {
   it("WorkspacePanel inline diff viewers do not use overscroll-contain", () => {
-    // The panel and its Git tab, which holds the inline diffs' scroller.
-    for (const rel of ["../../components/WorkspacePanel.tsx", "../../components/WorkspacePanel/ReviewTabView.tsx"]) {
+    // The panel and its Git tabs, which hold the inline diffs' scrollers.
+    for (const rel of ["../../components/WorkspacePanel.tsx", "../../components/WorkspacePanel/ChangesTabView.tsx", "../../components/WorkspacePanel/HistoryTabView.tsx"]) {
       const src = readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8")
       expect(src).not.toContain("overscroll-contain")
     }

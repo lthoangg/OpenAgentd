@@ -177,8 +177,10 @@ export interface UseOverlayStateResult {
 
   closeOtherMobileOverlays: (keep: MobileOverlay) => void
   handleWorkspaceFiles: () => void
-  /** Opens the dock on its Git tab, or shows the open one (workspace only). */
+  /** Opens the dock on its Changes tab, or shows the open one (workspace only). */
   handleOpenGit: () => void
+  /** Opens the dock on its History tab, or shows the open one (workspace only). */
+  handleOpenHistory: () => void
   handleSidebarToggle: () => void
   handleOpenWorkspaceDialog: () => void
   handleFileSelect: (file: WorkspaceFileInfo | null) => void
@@ -366,13 +368,20 @@ export function useOverlayState({
     setSidebarCollapsed((value) => !value)
   }, [closeOtherMobileOverlays, isMobile, phoneStack, setSidebarCollapsed, sidebarDrawer])
 
-  const handleOpenGit = useCallback(() => {
+  // Shows the canvas (in the drawer on phones); a no-op without a workspace.
+  const revealReviewPanel = useCallback(() => {
     if (!workspace) return
     if (isMobile) setMobileSidebarOpen(false)
     closeOtherMobileOverlays('workspace-panel')
     setWorkspacePanel((value) => value ?? 'changed')
-    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'review' } })
   }, [closeOtherMobileOverlays, isMobile, workspace])
+  const openDockView = useCallback((view: DockView) => {
+    if (!workspace) return
+    revealReviewPanel()
+    moveDockRequest({ slot: 'view', type: 'post', payload: { view } })
+  }, [revealReviewPanel, workspace])
+  const handleOpenGit = useCallback(() => openDockView('review'), [openDockView])
+  const handleOpenHistory = useCallback(() => openDockView('history'), [openDockView])
 
   const handleOpenWorkspaceDialog = useCallback(() => {
     revealSidebar()
@@ -425,19 +434,14 @@ export function useOverlayState({
 
   const showDiff = useCallback((path: string, status?: ChangedFileStatus) => {
     if (!workspace) return
-    if (isMobile) {
-      setMobileSidebarOpen(false)
-    }
-    closeOtherMobileOverlays('workspace-panel')
-    setWorkspacePanel((value) => value ?? 'changed')
+    revealReviewPanel()
     const state = useGitPanelStore.getState()
-    state.setSubTab(workspace, 'changes')
     const expanded = state.workspaces[workspace]?.expandedDiffs ?? []
     if (!expanded.includes(path)) {
       state.setExpandedDiffs(workspace, [...expanded, path])
     }
     moveDockRequest({ slot: 'diff', type: 'post', payload: { path, status } })
-  }, [closeOtherMobileOverlays, isMobile, workspace])
+  }, [revealReviewPanel, workspace])
 
   const handleDiffOpen = useCallback((ref: FileRef & { status?: ChangedFileStatus }) => {
     const cited = workspace ? workspaceRelativePath(ref.path, workspace) : null
@@ -602,13 +606,7 @@ export function useOverlayState({
     if (dockViewsEnabled) toggleDockView('tasks')
   }, [dockViewsEnabled, toggleDockView])
 
-  const handleOpenPlan = useCallback(() => {
-    if (!workspace) return
-    if (isMobile) setMobileSidebarOpen(false)
-    closeOtherMobileOverlays('workspace-panel')
-    setWorkspacePanel((value) => value ?? 'changed')
-    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'plan' } })
-  }, [closeOtherMobileOverlays, isMobile, workspace])
+  const handleOpenPlan = useCallback(() => openDockView('plan'), [openDockView])
 
   const handleOpenSideQuestions = useCallback((sessionId: string) => {
     if (!dockViewsEnabled) {
@@ -621,13 +619,7 @@ export function useOverlayState({
 
   // The session's goal: the canvas's Result tab, in the drawer on phones (as
   // the plan is). Without a workspace there is no dock to show it in.
-  const handleOpenResult = useCallback(() => {
-    if (!workspace) return
-    if (isMobile) setMobileSidebarOpen(false)
-    closeOtherMobileOverlays('workspace-panel')
-    setWorkspacePanel((value) => value ?? 'changed')
-    moveDockRequest({ slot: 'view', type: 'post', payload: { view: 'result' } })
-  }, [closeOtherMobileOverlays, isMobile, workspace])
+  const handleOpenResult = useCallback(() => openDockView('result'), [openDockView])
 
   // A new plan review brings the plan forward on desktop, once per review; on phones the transcript card opens it.
   // It waits for the plan, so the canvas opens on the Plan tab, never the launcher first.
@@ -670,8 +662,6 @@ export function useOverlayState({
     })
   }, [workspace])
 
-  // A plugin's panel was asked for (``usePluginPanelStore``): the dock opens and shows it.
-  const revealReviewPanel = useCallback(() => { if (!workspace) return; if (isMobile) setMobileSidebarOpen(false); closeOtherMobileOverlays('workspace-panel'); setWorkspacePanel((value) => value ?? 'changed') }, [closeOtherMobileOverlays, isMobile, workspace])
   // Native menu items for actions without a keyboard shortcut.
   useEffect(() => {
     const routes: [string, () => void][] = [
@@ -772,6 +762,7 @@ export function useOverlayState({
     closeOtherMobileOverlays,
     handleWorkspaceFiles,
     handleOpenGit,
+    handleOpenHistory,
     handleSidebarToggle,
     handleOpenWorkspaceDialog,
     handleFileSelect,

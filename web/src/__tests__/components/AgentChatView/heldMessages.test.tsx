@@ -22,7 +22,7 @@ import {
   useReturnQueuedAfterFailure,
 } from '@/components/AgentChatView/heldMessages'
 import { useToastStore } from '@/stores/useToastStore'
-import type { InputComposerHandle } from '@/components/InputComposer'
+import { composerHandle } from '@/__tests__/helpers/chatview/composer-handle'
 import { runOf } from '@/stores/useAgentStore/run-state'
 
 const INITIAL_AGENT_STATE = useAgentStore.getState()
@@ -33,17 +33,10 @@ let goalCalls: string[] = []
 function fakeComposer() {
   const appended: Array<{ text: string; paragraph?: boolean; mentions?: readonly string[] }> = []
   const added: File[] = []
-  const handle: InputComposerHandle = {
-    focus: () => {},
-    setValue: () => {},
-    insertText: () => {},
-    setFiles: () => {},
+  const handle = composerHandle({
     appendValue: (text, options) => { appended.push({ text, paragraph: options?.paragraph, ...(options?.mentions ? { mentions: options.mentions } : {}) }) },
     addFiles: (files) => { added.push(...files) },
-    restoreLastSubmission: () => {},
-    addDesignFeedback: () => {},
-    addPlanComments: () => {},
-  }
+  })
   return { ref: { current: handle }, appended, added }
 }
 

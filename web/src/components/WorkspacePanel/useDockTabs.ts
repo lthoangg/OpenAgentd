@@ -371,17 +371,22 @@ export function useDockTabs({
   useEffect(() => () => onActiveViewChangeRef.current?.(null), [])
 
   // The active tab went away without a close (its terminal exited, or a
-  // chat workspace hides Git): show the first tab, or the launcher.
+  // chat workspace hides Git): show the first tab, or the launcher. A Plan
+  // or Result tab that waits for its plan or goal keeps its place: the submit
+  // asks for the tab before the plan arrives, and a shell restored meanwhile
+  // must not take the front from it.
   useEffect(() => {
     setState((current) => {
       const strip = stripTabs(current).filter((tab) => !hidden(tab))
-      const known = strip.some((tab) => tab.id === current.active)
+      const waiting = current.tabs.some((tab) => tab.id === current.active
+        && ((tab.type === 'plan' && !hasPlan) || (tab.type === 'result' && !hasResult)))
+      const known = waiting || strip.some((tab) => tab.id === current.active)
       const termId = terminalIdFromTabId(current.active)
       const liveTerminal = termId !== null && terminalMetas.some((m) => m.id === termId) && current.tabs.some((tab) => tab.id === current.active)
       const fallback = strip[0]?.id ?? ''
       return !known && !liveTerminal && current.active !== fallback ? { ...current, active: fallback } : current
     })
-  }, [visibleTabs, terminalMetas, hidden])
+  }, [visibleTabs, terminalMetas, hidden, hasPlan, hasResult])
 
   // ── Closing ───────────────────────────────────────────────────────────────
   /**

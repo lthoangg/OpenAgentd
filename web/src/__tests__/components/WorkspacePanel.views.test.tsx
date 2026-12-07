@@ -13,7 +13,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
-import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
+import { _resetTerminalStoreForTests, useTerminalStore } from '@/stores/useTerminalStore'
 import type { ScheduledTaskResponse, SessionPlan, TodoItem } from '@/api/types'
 import type { DockView, DockViewRequest } from '@/components/WorkspacePanel/dock-tabs'
 import { useDockHost } from './dock-request-host'
@@ -22,6 +22,10 @@ import { useDockHost } from './dock-request-host'
 const WORKSPACE = '/repo/project'
 
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
+// A shell stays 'connecting': these tests only look at which tab is shown.
+mock.module('@/api/terminal', () => ({
+  connectTerminal: mock(() => new Promise(() => {})),
+}))
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
   getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
@@ -260,6 +264,20 @@ describe('Review dock Plan tab', () => {
     await act(async () => {})
     expect(screen.queryByRole('button', { name: 'Plan' })).toBeNull()
     expect(screen.queryByText('No plan yet')).toBeNull()
+  })
+
+  // The submit asks for the Plan tab before the plan itself reaches the
+  // panel, and the workspace's shells come back from the server meanwhile.
+  it('a requested Plan tab is shown once the plan arrives, even after a shell was restored', async () => {
+    const view = await renderPanel({ request: { view: 'plan', key: 1 } })
+    await act(async () => {
+      useTerminalStore.getState().open({ workspace: WORKSPACE }, WORKSPACE)
+    })
+    await screen.findByRole('button', { name: 'Close Terminal 1' })
+
+    await act(async () => { view.rerenderWith({ plan: PLAN }) })
+    expect(screen.getByRole('button', { name: 'Plan' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Terminal 1' }).getAttribute('aria-current')).not.toBe('true')
   })
 })
 

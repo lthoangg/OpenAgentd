@@ -3,7 +3,7 @@
  * line selection and line comments, or rendered markdown. A long file draws
  * only the lines near view (``LineWindow``).
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, memo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
 import { FileText, Plus } from 'lucide-react'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { codingWorkspaceFileUrl } from '@/api/client'
@@ -25,7 +25,8 @@ import type { MarkdownView } from './file-kind'
 import { LineWindow } from './LineWindow'
 import type { LineWindowHandle } from './LineWindow'
 import { findShortcut, ViewerFind } from './ViewerFind'
-import { FILE_TEXT_LOADING, fileTextStep, shownText } from './file-text-state'
+import { shownText } from './file-text-state'
+import { useFileText } from './useFileText'
 import type { WorkspaceFileInfo } from '@/api/types'
 
 /** Fewest characters the line-number gutter is wide; it grows for longer files. */
@@ -202,14 +203,18 @@ export function TextPreview({
 }) {
   const tooLarge = file.size > MAX_TEXT_PREVIEW_BYTES
   const rendered = markdownView === 'rendered'
-  // The file's text: loading, shown, or failed (file-text-state).
-  const [fileContents, sendFileText] = useReducer(fileTextStep, FILE_TEXT_LOADING)
+  const deleted = file.deleted === true
+  // The file's text: loading, shown, or failed (``useFileText``). ``mtime``
+  // and ``size`` come from the workspace listing, which reloads when a file
+  // changes on disk or the agent edits it: the open file is read again then,
+  // the shown text staying up until the new one arrives.
+  const { fileContents, retry } = useFileText({
+    url: tooLarge || deleted ? null : codingWorkspaceFileUrl(workspace, file.path),
+    version: `${file.mtime}:${file.size}`,
+  })
   const content = shownText(fileContents)
-  // Retry on a failed load: bumping it runs the fetch again.
-  const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<{ anchor: number; focus: number } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const deleted = file.deleted === true
   const containerRef = useRef<HTMLDivElement>(null)
   const windowRef = useRef<LineWindowHandle>(null)
   const sourceScrollEl = useRef<HTMLDivElement>(null)
@@ -270,28 +275,6 @@ export function TextPreview({
       document.removeEventListener('touchend', handleMouseUp)
     }
   }, [dragging])
-
-  useEffect(() => {
-    if (tooLarge || deleted) return
-    let cancelled = false
-    fetch(codingWorkspaceFileUrl(workspace, file.path))
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.text()
-      })
-      .then((text) => {
-        if (!cancelled) sendFileText({ type: 'loaded', text })
-      })
-      .catch((e) => {
-        if (!cancelled) sendFileText({ type: 'failed', message: e instanceof Error ? e.message : String(e) })
-      })
-    return () => {
-      cancelled = true
-    }
-    // ``mtime`` and ``size`` come from the workspace listing, which reloads
-    // when a file changes on disk or the agent edits it: the open file is
-    // read again then, the shown text staying up until the new one arrives.
-  }, [workspace, file.path, file.mtime, file.size, tooLarge, deleted, attempt])
 
   // Highlight the full content, split into per-line HTML strings. Small files
   // highlight synchronously; large ones show plain lines at once and swap in
@@ -360,10 +343,7 @@ export function TextPreview({
     return (
       <LoadError
         message="Couldn't load the file."
-        onRetry={() => {
-          sendFileText({ type: 'retry' })
-          setAttempt((n) => n + 1)
-        }}
+        onRetry={retry}
         className="m-3"
       />
     )

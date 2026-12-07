@@ -417,18 +417,13 @@ export const MACHINES: Record<string, MachineEntry> = {
   },
   'file text': {
     file: 'components/viewers/file-text-state.ts',
-    // Held by ``useReducer(fileTextStep)`` in ``TextPreview``.
+    // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file
+    // tab's text and the attachment tab's text both read through.
     fields: ['fileContents'],
     initial: [],
     heldIn: {
-      file: 'components/viewers/TextPreview.tsx',
-      siblings: {
-        attempt: 'a counter Retry bumps to read the file again: a trigger for the read effect',
-        selection: 'the selected lines: a target',
-        dragging: 'whether a line-number drag is selecting: a pointer gesture',
-        findOpen: 'whether Find in file shows: a toggle',
-        asyncLines: "the worker's highlighted lines, for the text they were made from: data",
-      },
+      file: 'components/viewers/useFileText.ts',
+      siblings: { attempt: 'a counter Retry bumps to read the file again: a trigger for the read effect' },
     },
   },
 }

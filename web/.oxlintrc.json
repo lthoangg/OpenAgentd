@@ -63,12 +63,11 @@
         "src/api/**",
         "src/components/settings/pages/settings.models/credentialApi.ts",
         "src/components/FileViewerPanel.tsx",
-        "src/components/viewers/TextPreview.tsx",
+        "src/components/viewers/useFileText.ts",
         "src/hooks/useDeepLinkRouter.ts",
         "src/lib/server-probe.ts",
         "src/components/FileLightbox.tsx",
         "src/components/AgentChatView/helpers.ts",
-        "src/components/WorkspacePanel/AttachmentTabView.tsx",
         "src/lib/tauri-download.ts"
       ],
       "rules": {

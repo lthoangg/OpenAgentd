@@ -63,7 +63,7 @@ export function buildServerCommands(input: ServerCommandsInput, handlers: Server
     const current = !onExternal
     rows.push({
       id: 'server:bundled',
-      label: 'This Computer',
+      label: 'This computer',
       description: current
         ? 'Current · runs inside this app'
         : status.sidecar_running
@@ -109,7 +109,7 @@ export function buildServerCommands(input: ServerCommandsInput, handlers: Server
   return [{
     id: SERVER_COMMAND_ID,
     group: 'Navigation',
-    label: 'Switch Computer…',
+    label: 'Switch computer…',
     description: 'Use this computer or another one',
     keywords: 'server servers backend remote builtin built-in sidecar connection connect',
     page: { placeholder: 'Search computers…', commands: rows },

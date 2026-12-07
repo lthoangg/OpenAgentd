@@ -32,6 +32,7 @@ import fuzzysort from 'fuzzysort'
 import { Search, CornerDownLeft, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { PaletteLoadingRow } from '@/components/PaletteLoadingRow'
 import { AppOverlay } from '@/components/ui/app-overlay'
+import { Kbd, KeyHints } from '@/components/ui/kbd'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isImeComposing } from '@/lib/keyboard/chord'
@@ -618,13 +619,13 @@ export function CommandPalette({
       <div onKeyDown={handleKeyDown} className="flex min-h-0 flex-col">
           {/* Search input */}
           <div className="flex shrink-0 items-center gap-2.5 border-b border-(--color-border) bg-(--bg-sidebar) px-3.5 py-2.5 md:py-3">
-            <Search size={14} className="shrink-0 text-(--color-text-muted)" />
+            <Search size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
             {page && (
               <button
                 type="button"
                 onClick={() => showPage(null)}
                 aria-label={trail.length > 1 ? `Back to ${trail[trail.length - 2].title}` : 'Back to all commands'}
-                className="inline-flex min-w-0 max-w-[60%] items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-meta font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
+                className="inline-flex min-w-0 max-w-[60%] items-center gap-0.5 rounded-md bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-meta text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
               >
                 <ChevronLeft size={12} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{trail.map((t) => t.title).join(' › ')}</span>
@@ -637,7 +638,7 @@ export function CommandPalette({
                 type="button"
                 onClick={widenScope}
                 aria-label="Files only. Search everything instead"
-                className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
               >
                 <span>Files</span>
                 <X size={12} className="shrink-0" aria-hidden="true" />
@@ -669,7 +670,7 @@ export function CommandPalette({
           <div ref={listClipRef} className="flex min-h-0 flex-col overflow-hidden">
           <div ref={listRef} className="oa-slide-list relative max-h-80 min-h-0 scroll-y overscroll-contain p-1.5 md:max-h-[28rem]">
             {/* The highlight: glides between rows on ↑↓ (useSlidingHighlight). */}
-            <div ref={pillRef} hidden aria-hidden="true" className="oa-slide-pill pointer-events-none absolute rounded-sm bg-(--color-fill-highlight)" />
+            <div ref={pillRef} hidden aria-hidden="true" className="oa-slide-pill pointer-events-none absolute rounded-control bg-(--color-fill-highlight)" />
             {sections.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-1 px-4 py-8 text-center" role="status">
                 <p className="text-xs text-(--color-text-muted)">{emptyLabel}</p>
@@ -687,7 +688,7 @@ export function CommandPalette({
                   {section.heading && (
                     <p
                       id={`${headingId}-${section.key}`}
-                      className="px-2.5 pb-1 pt-2 text-meta font-medium text-(--color-text-muted) select-none"
+                      className="px-2.5 pb-1 pt-2 text-meta text-(--color-text-subtle) select-none"
                     >
                       {section.heading}
                     </p>
@@ -723,34 +724,17 @@ export function CommandPalette({
 
           {/* Keyboard hints: phones have no keys to press, and the row would
               clip at 320px. */}
-          <div data-palette-hints="" className="hidden shrink-0 items-center gap-2 border-t border-(--color-border-subtle) bg-(--bg-sidebar) px-3 py-2 md:flex">
-            <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">↑↓</kbd>
-            <span className="text-xs text-(--color-text-muted)">navigate</span>
-            <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">↵</kbd>
-            <span className="text-xs text-(--color-text-muted)">run</span>
-            {activeOpensPage && (
-              <>
-                <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">→</kbd>
-                <span className="text-xs text-(--color-text-muted)">open</span>
-              </>
-            )}
-            {page && (
-              <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">←</kbd>
-            )}
-            <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">Esc</kbd>
-            <span className="text-xs text-(--color-text-muted)">{page ? 'back' : 'close'}</span>
-            {mode === 'files' && (
-              <>
-                <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">&gt;</kbd>
-                <span className="text-xs text-(--color-text-muted)">commands</span>
-                {query === '' && (
-                  <>
-                    <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">⌫</kbd>
-                    <span className="text-xs text-(--color-text-muted)">all</span>
-                  </>
-                )}
-              </>
-            )}
+          <div data-palette-hints="" className="hidden shrink-0 items-center gap-3 border-t border-(--color-border-subtle) bg-(--bg-sidebar) px-3 py-2 md:flex">
+            <KeyHints
+              hints={[
+                { keys: ['↑↓'], label: 'navigate' },
+                { keys: ['↵'], label: 'run' },
+                ...(activeOpensPage ? [{ keys: ['→'], label: 'open' }] : []),
+                { keys: page ? ['←', 'Esc'] : ['Esc'], label: page ? 'back' : 'close' },
+                ...(mode === 'files' ? [{ keys: ['>'], label: 'commands' }] : []),
+                ...(mode === 'files' && query === '' ? [{ keys: ['⌫'], label: 'all' }] : []),
+              ]}
+            />
             {searchesFiles && filesTruncated && (
               <Tooltip className="ml-auto min-w-0">
                 <TooltipTrigger
@@ -773,7 +757,7 @@ export function CommandPalette({
  * keyed: a parked pointer does not light a second row (``oa-menu-item-keyed``).
  */
 const PALETTE_ROW_CLASS =
-  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-sm px-2.5 py-1.5 text-left text-(--color-text-2) focus:outline-none focus-visible:outline-none pointer-coarse:min-h-9'
+  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-control px-2.5 py-1.5 text-left text-(--color-text-2) focus:outline-none focus-visible:outline-none pointer-coarse:min-h-9'
 
 interface FileRowProps {
   file: WorkspaceFileInfo
@@ -794,7 +778,7 @@ function FileRow({ file, idx, isActive, onRun, onActivate }: FileRowProps) {
       className={PALETTE_ROW_CLASS}
     >
       <div className="min-w-0 flex-1 overflow-hidden">
-        <span className={`block truncate font-mono text-xs font-medium ${file.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>
+        <span className={`block truncate font-mono text-xs ${file.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>
           {file.name}
         </span>
         {file.path !== file.name && (
@@ -806,7 +790,7 @@ function FileRow({ file, idx, isActive, onRun, onActivate }: FileRowProps) {
           </span>
         )}
       </div>
-      {isActive && <CornerDownLeft size={12} className="shrink-0 text-(--color-text-muted)" />}
+      {isActive && <CornerDownLeft size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
     </button>
   )
 }
@@ -837,7 +821,7 @@ function CommandRow({ cmd, idx, isActive, onRun, onActivate, words = [] }: Comma
         </span>
       )}
       <div className="min-w-0 flex-1 overflow-hidden">
-        <span className="block truncate text-xs font-medium text-(--color-text)">
+        <span className="block truncate text-xs text-(--color-text)">
           <MatchMarks text={cmd.label} words={words} />
         </span>
         {cmd.description && (
@@ -848,14 +832,12 @@ function CommandRow({ cmd, idx, isActive, onRun, onActivate, words = [] }: Comma
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {cmd.shortcut && (
-          <kbd className="rounded-xs border border-(--color-border) bg-(--bg-card) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">
-            {cmd.shortcut}
-          </kbd>
+          <Kbd>{cmd.shortcut}</Kbd>
         )}
         {cmd.page ? (
           <ChevronRight size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
         ) : isActive && (
-          <CornerDownLeft size={12} className="shrink-0 text-(--color-text-muted)" />
+          <CornerDownLeft size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
         )}
       </div>
     </button>

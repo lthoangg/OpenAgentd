@@ -35,7 +35,7 @@ function build(overrides: Partial<ServerCommandsInput> = {}) {
   return { handlers, commands, rows: commands[0]?.page?.commands ?? [] }
 }
 
-describe('Switch Computer…', () => {
+describe('Switch computer…', () => {
   it('is absent outside the desktop shell', () => {
     expect(build({ status: null }).commands).toEqual([])
   })
@@ -43,7 +43,7 @@ describe('Switch Computer…', () => {
   it('has no keyboard shortcut and opens a page of computers', () => {
     const { commands, rows } = build()
     expect(commands).toHaveLength(1)
-    expect(commands[0].label).toBe('Switch Computer…')
+    expect(commands[0].label).toBe('Switch computer…')
     expect(commands[0].shortcut).toBeUndefined()
     expect(rows.map((r) => r.id)).toEqual(['server:bundled', `server:${REMOTE}`, `server:${LAB}`, 'server:manage'])
   })

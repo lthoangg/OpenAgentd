@@ -30,9 +30,9 @@ primitives in `components/ui/`:
   or ad-hoc notice boxes on these surfaces.
 - **Copy.** Sentence case for titles, labels and buttons. One short
   description per page and per section; long explanations belong in the
-  docs, not on the page. Command palette commands are the exception: they
-  stay Title Case ("Scheduled Tasks", "Toggle Sidebar"), like editor
-  commands.
+  docs, not on the page. Command palette commands are sentence case too,
+  in the Keyboard shortcuts sheet's words ("Toggle sidebar", "Show or hide
+  the canvas"); only the desktop app's native menus keep Title Case.
 - **Technical where the work is, plain where you set up.** The working
   surfaces (transcript, message box, canvas, Usage) are a developer's
   tools, so industry terms stay there: p50/p95, TTFT, tok/s, cache hit, PID,

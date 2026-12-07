@@ -9,8 +9,8 @@ import { CommandPalette, type Command, type PaletteSessions } from '@/components
 import { PALETTE_RECENTS_KEY } from '@/lib/palette-recents'
 
 const COMMANDS: Command[] = [
-  { id: 'new-chat', label: 'New Chat', group: 'Chat', action: () => {} },
-  { id: 'toggle-sidebar', label: 'Toggle Sidebar', group: 'View', action: () => {} },
+  { id: 'new-chat', label: 'New chat', group: 'Chat', action: () => {} },
+  { id: 'toggle-sidebar', label: 'Toggle sidebar', group: 'View', action: () => {} },
   { id: 'agent-info', label: 'Agent Info', group: 'View', action: () => {} },
 ]
 const SESSIONS: PaletteSessions = {
@@ -60,7 +60,7 @@ describe('CommandPalette — Recent', () => {
   it('drops a recent command that no longer exists', () => {
     localStorage.setItem(PALETTE_RECENTS_KEY, JSON.stringify(['gone', 'new-chat']))
     open()
-    expect(within(recent()!).getAllByRole('button').map((row) => row.querySelector('span')?.textContent)).toEqual(['New Chat'])
+    expect(within(recent()!).getAllByRole('button').map((row) => row.querySelector('span')?.textContent)).toEqual(['New chat'])
   })
 })
 
@@ -69,7 +69,7 @@ describe('CommandPalette — match marks', () => {
     open()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'tog side' } })
 
-    const row = screen.getByRole('button', { name: /Toggle Sidebar/ })
-    expect(Array.from(row.querySelectorAll('mark')).map((mark) => mark.textContent)).toEqual(['Tog', 'Side'])
+    const row = screen.getByRole('button', { name: /Toggle sidebar/ })
+    expect(Array.from(row.querySelectorAll('mark')).map((mark) => mark.textContent)).toEqual(['Tog', 'side'])
   })
 })

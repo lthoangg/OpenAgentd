@@ -415,6 +415,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/WorkspacePanel/useGitActions.ts', siblings: {} },
   },
+  'terminal tab': {
+    file: 'components/Terminal/terminal-tab-state.ts',
+    // Held by ``useReducer(terminalTabStep)`` in ``TerminalTabButton``.
+    fields: ['terminalTab'],
+    initial: [],
+    heldIn: { file: 'components/Terminal/TerminalTabButton.tsx', siblings: {} },
+  },
   'file text': {
     file: 'components/viewers/file-text-state.ts',
     // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file

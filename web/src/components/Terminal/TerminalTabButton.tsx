@@ -13,7 +13,7 @@
  * Both funnel into useTerminalStore.rename() / .clear() / .close().
  */
 
-import { useState, type ReactNode } from 'react'
+import { useReducer, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 
 import { ActionSheet } from '@/components/ui/action-sheet'
@@ -28,6 +28,7 @@ import { getPlatform, type OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { isMenuKey, isRenameKey, menuPointFor } from '@/lib/focus/item-keys'
 import { cn } from '@/lib/utils'
+import { TAB_IDLE, terminalTabStep } from './terminal-tab-state'
 import { useTerminalStore, type TerminalSessionMeta } from '@/stores/useTerminalStore'
 
 interface TerminalTabButtonProps {
@@ -59,9 +60,11 @@ export function TerminalTabButton({
   dockTabId,
   os: osProp,
 }: TerminalTabButtonProps) {
-  const [desktopMenuAt, setDesktopMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(false)
-  const [renaming, setRenaming] = useState(false)
+  // The tab's menu (pointer or phone sheet) or its rename field: one at a time (terminal-tab-state).
+  const [terminalTab, sendTab] = useReducer(terminalTabStep, TAB_IDLE)
+  const renaming = terminalTab.kind === 'renaming'
+  const desktopMenuAt = terminalTab.kind === 'menu' ? terminalTab.at : null
+  const closeMenu = () => sendTab({ type: 'closeMenu' })
   const close = onClose ?? (() => useTerminalStore.getState().close(meta.id))
   const os = osProp ?? getPlatform().os
   // A command is running (not just the prompt): the tab shows a spinner and
@@ -69,11 +72,11 @@ export function TerminalTabButton({
   // → Stage icons and words). Desktop only for now.
   const running = !mobile && meta.busy === true
 
-  const openRename = () => setRenaming(true)
+  const openRename = () => sendTab({ type: 'rename' })
   // The tab button remounts in place of the field; give it focus back so
   // the keyboard continues from the renamed tab.
   const endRename = () => {
-    setRenaming(false)
+    sendTab({ type: 'renamed' })
     requestAnimationFrame(() => {
       const active = document.activeElement
       if (active === document.body || active === null) {
@@ -115,12 +118,12 @@ export function TerminalTabButton({
                 aria-description={running ? 'Running' : undefined}
                 enabled={mobile}
                 onLongPress={() => {
-                  setMobileSheetOpen(true)
+                  sendTab({ type: 'openMenu', at: null })
                 }}
                 onContextMenu={(e) => {
                   if (mobile) return
                   e.preventDefault()
-                  setDesktopMenuAt({ x: e.clientX, y: e.clientY })
+                  sendTab({ type: 'openMenu', at: { x: e.clientX, y: e.clientY } })
                 }}
                 onKeyDown={(e) => {
                   if (mobile) return
@@ -130,7 +133,7 @@ export function TerminalTabButton({
                   } else if (isMenuKey(e)) {
                     e.preventDefault()
                     const at = menuPointFor(e.currentTarget)
-                    setDesktopMenuAt({ x: at.clientX, y: at.clientY })
+                    sendTab({ type: 'openMenu', at: { x: at.clientX, y: at.clientY } })
                   }
                 }}
                 onClick={onActivate}
@@ -168,20 +171,20 @@ export function TerminalTabButton({
 
       {/* Desktop: right-click menu, in words; Close is neutral, as in the other tabs' menu. */}
       {desktopMenuAt && (
-        <ContextMenu at={desktopMenuAt} label={`Actions for ${meta.title}`} onDismiss={() => setDesktopMenuAt(null)}>
-          <MenuAction onDismiss={() => setDesktopMenuAt(null)} onSelect={openRename} shortcut="F2">
+        <ContextMenu at={desktopMenuAt} label={`Actions for ${meta.title}`} onDismiss={closeMenu}>
+          <MenuAction onDismiss={closeMenu} onSelect={openRename} shortcut="F2">
             Rename
           </MenuAction>
-          <MenuAction onDismiss={() => setDesktopMenuAt(null)} onSelect={() => useTerminalStore.getState().clear(meta.id)}>
+          <MenuAction onDismiss={closeMenu} onSelect={() => useTerminalStore.getState().clear(meta.id)}>
             Clear
           </MenuAction>
-          <MenuAction onDismiss={() => setDesktopMenuAt(null)} onSelect={close} shortcut={shortcutLabel(APP_SHORTCUTS.closeTab, os)}>
+          <MenuAction onDismiss={closeMenu} onSelect={close} shortcut={shortcutLabel(APP_SHORTCUTS.closeTab, os)}>
             Close
           </MenuAction>
           {extraMenuItems && (
             <>
               <ContextMenuSeparator />
-              {extraMenuItems(() => setDesktopMenuAt(null))}
+              {extraMenuItems(closeMenu)}
             </>
           )}
         </ContextMenu>
@@ -189,8 +192,8 @@ export function TerminalTabButton({
 
       {/* Phone: a long press opens the app's action sheet, as the Git rows do. */}
       <ActionSheet
-        open={mobileSheetOpen}
-        onClose={() => setMobileSheetOpen(false)}
+        open={terminalTab.kind === 'menu' && terminalTab.at === null}
+        onClose={closeMenu}
         title={meta.title}
         items={[
           { id: 'rename', label: 'Rename', run: openRename },

@@ -165,10 +165,11 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
           <div className="px-3 pb-3">
             <RunPicker settings={settings} focus={focus} onDone={() => setOpen(false)} touch />
             {mode && (
-              <section aria-labelledby="run-sheet-mode" className="mt-3 flex flex-col gap-2 border-t border-(--color-border) pt-3">
-                <h3 id="run-sheet-mode" className="px-1 text-meta text-(--color-text-subtle)">Mode</h3>
+              // Headed as the picker's groups (Thinking, Account), on their inset.
+              <section aria-labelledby="run-sheet-mode" className="mt-3 flex flex-col gap-2 border-t border-(--color-border-subtle) pt-3">
+                <h3 id="run-sheet-mode" className="px-3 text-meta text-(--color-text-subtle)">Mode</h3>
                 <SegmentedControl label="Mode" value={mode.value} onChange={mode.onChange} options={MODE_OPTIONS} disabled={mode.disabled} fill />
-                {mode.pending && <p className="px-1 text-meta text-(--color-text-muted)">Applies when the current turn finishes</p>}
+                {mode.pending && <p className="px-3 text-meta text-(--color-text-muted)">Applies when the current turn finishes</p>}
               </section>
             )}
           </div>
@@ -190,7 +191,7 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
       </Tooltip>
       <PopoverContent
         side="top"
-        align="start"
+        align="end"
         sideOffset={8}
         role="dialog"
         aria-label="Model and thinking"

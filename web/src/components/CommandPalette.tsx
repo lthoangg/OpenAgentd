@@ -33,6 +33,8 @@ import { Search, CornerDownLeft, ChevronLeft, ChevronRight, X } from 'lucide-rea
 import { PaletteLoadingRow } from '@/components/PaletteLoadingRow'
 import { AppOverlay } from '@/components/ui/app-overlay'
 import { Kbd, KeyHints } from '@/components/ui/kbd'
+import { BACK_CHIP_CLASS } from '@/components/ui/menu-styles'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isImeComposing } from '@/lib/keyboard/chord'
@@ -625,7 +627,7 @@ export function CommandPalette({
                 type="button"
                 onClick={() => showPage(null)}
                 aria-label={trail.length > 1 ? `Back to ${trail[trail.length - 2].title}` : 'Back to all commands'}
-                className="inline-flex min-w-0 max-w-[60%] items-center gap-0.5 rounded-md bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-meta text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
+                className={cn(BACK_CHIP_CLASS, 'max-w-[60%] text-meta')}
               >
                 <ChevronLeft size={12} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{trail.map((t) => t.title).join(' › ')}</span>

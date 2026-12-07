@@ -4,7 +4,7 @@
  * model's levels and accounts on a second page it opens.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
@@ -201,6 +201,14 @@ describe('RunPicker', () => {
     const highlighted = screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted'))
     expect(highlighted.map((o) => o.textContent)).toEqual(['gpt-5'])
     expect(document.getElementById(search().getAttribute('aria-activedescendant') ?? '')?.textContent).toBe('gpt-5')
+  })
+
+  it('lights only the row the keys mark: a parked pointer never lights a second, on either page', () => {
+    // ``oa-menu-item-keyed`` turns off the CSS hover highlight (index.css), as in the palette.
+    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+    for (const option of screen.getAllByRole('option')) expect(option.className).toContain('oa-menu-item-keyed')
+    fireEvent.keyDown(search(), { key: 'Enter' })
+    for (const option of within(levelList()).getAllByRole('option')) expect(option.className).toContain('oa-menu-item-keyed')
   })
 
   it('saves the highlighted model with Enter and opens its levels, without closing', async () => {

@@ -1,5 +1,4 @@
 import { useRef, useState, useEffect, useCallback, type CSSProperties, type MutableRefObject } from 'react'
-import { File, Folder } from 'lucide-react'
 import type { SlashCommand } from './commands'
 import type { SuggestionMenu, SuggestionRow } from './suggestionEngine'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -330,13 +329,10 @@ export function InputComposerSuggestions({
               // Read whole, as it is inserted: the row draws the name first.
               aria-label={isPhone ? undefined : `${ref.path}${isDir ? '/' : ''}`}
               onMouseDown={(e) => { e.preventDefault(); onSelect(ref) }}
+              // Words only, as Quick Open's file rows and every menu: a folder
+              // ends in "/".
               className={`${optionClass(active)} gap-2.5`}
             >
-              {isDir ? (
-                <Folder className="size-4 shrink-0 text-(--color-accent)" aria-hidden />
-              ) : (
-                <File className="size-4 shrink-0 text-(--color-text-subtle)" aria-hidden />
-              )}
               {isPhone ? (
                 // The name first, its folder under it.
                 <span className="min-w-0 flex-1">

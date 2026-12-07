@@ -30,7 +30,7 @@ import { Check, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { StoredCredential } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
+import { BACK_CHIP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
 import { MODEL_LINE_CLASS, ModelPart } from '@/components/ui/model-name'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import { useProvidersQuery, useProviderUsageQuery } from '@/queries/useProvidersQuery'
@@ -242,7 +242,9 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
     }
   }
 
-  const rowClass = cn(MENU_ITEM_CLASS, touch && 'min-h-(--phone-control) text-sm')
+  // Keyed, as the palette: only the row the keys (or a real pointer move)
+  // mark lights, so a pointer parked over the list never lights a second.
+  const rowClass = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed', touch && 'min-h-(--phone-control) text-sm')
 
   if (page) {
     const levels = levelsOf(page.model)
@@ -278,22 +280,19 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
         style={pageHeight ? { minHeight: pageHeight } : undefined}
         onKeyDown={onPageKeyDown}
       >
-        <div className={cn('flex items-center gap-2 border-b border-(--color-border-subtle) px-2 pb-1.5', touch ? 'min-h-(--phone-control)' : 'min-h-7 pointer-coarse:min-h-9')}>
+        {/* The search row's place: the back chip names the model, as the palette's names its page. */}
+        <div className={cn('flex items-center border-b border-(--color-border-subtle) px-2 pb-1.5', touch ? 'min-h-(--phone-control)' : 'min-h-7 pointer-coarse:min-h-9')}>
           <button
             type="button"
             onClick={back}
             aria-label={`Back to models (${page.model})`}
-            className={cn(
-              'inline-flex min-w-0 items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none',
-              touch ? 'min-h-8 text-sm' : 'text-meta',
-            )}
+            className={cn(BACK_CHIP_CLASS, 'max-w-full', touch ? 'min-h-8 text-sm' : 'text-meta')}
           >
             <ChevronLeft size={touch ? 16 : 12} className="shrink-0" aria-hidden="true" />
             <span className={cn('flex', MODEL_LINE_CLASS)}>
               <ModelPart model={model} />
             </span>
           </button>
-          <span className="ml-auto shrink-0 text-xs text-(--color-text-muted)">Thinking</span>
         </div>
 
         {levels.length > 0 && (
@@ -414,7 +413,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
           if (group === null) return options
           return (
             <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)}>
-              <div aria-hidden="true" className="px-2 pb-0.5 pt-2 text-meta text-(--color-text-subtle) select-none first:pt-1">{providerLabel(group)}</div>
+              <div aria-hidden="true" className={MENU_GROUP_HEADING_CLASS}>{providerLabel(group)}</div>
               {options}
             </div>
           )
@@ -473,6 +472,7 @@ function LevelList({
       data-focus-ring="off"
       className="scroll-y overscroll-contain px-1 pt-1"
     >
+      <div aria-hidden="true" className={MENU_GROUP_HEADING_CLASS}>Thinking</div>
       {options.map((option, index) => (
         <button
           key={option.value}
@@ -537,8 +537,8 @@ function AccountList({
     onPickAndClose(id)
   }
   return (
-    <div role="radiogroup" aria-label={`${providerLabel} account`} data-account-list="" className="mt-1 border-t border-(--color-border-subtle) px-1 pt-1.5">
-      <div className="px-2 pb-0.5 text-meta text-(--color-text-subtle) select-none">Account</div>
+    <div role="radiogroup" aria-label={`${providerLabel} account`} data-account-list="" className="mt-1 border-t border-(--color-border-subtle) px-1 pt-0.5">
+      <div aria-hidden="true" className={MENU_GROUP_HEADING_CLASS}>Account</div>
       {accounts.map((account) => (
         <button
           key={account.id}

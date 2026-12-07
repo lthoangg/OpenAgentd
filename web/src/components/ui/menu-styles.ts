@@ -28,6 +28,17 @@ export const MENU_ITEM_DANGER = 'oa-menu-item-danger'
 export const MENU_SEPARATOR_CLASS = 'my-1 border-t border-(--color-border-subtle)'
 
 /**
+ * The back chip of a list with pages (the palette's nested pages, the run
+ * picker's levels): ‹ and where it goes back to, on the key fill. Callers add
+ * the text size and any width cap.
+ */
+export const BACK_CHIP_CLASS =
+  'inline-flex min-w-0 items-center gap-0.5 rounded-md bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-(--color-text-2) transition-colors hover:text-(--color-text)'
+
+/** A small heading over a group of menu rows: a provider's models, Thinking, Account. */
+export const MENU_GROUP_HEADING_CLASS = 'px-2 pb-0.5 pt-2 text-meta text-(--color-text-subtle) select-none first:pt-1'
+
+/**
  * A menu group's label ("Group by", "Groups", "Folders"): sentence case in
  * the subtle tone, regular weight, the same in every menu and sheet.
  * Callers keep it ``aria-hidden`` and name the group with ``aria-label``.

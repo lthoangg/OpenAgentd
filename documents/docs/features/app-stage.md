@@ -86,6 +86,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     refused clipboard shows a toast.
   - Menus and phone action sheets are words only, with checks, red for
     danger and key hints kept.
+  - Lists with pages (`⌘K`'s pages, the model picker's levels) go back from
+    the same ‹ chip, head their groups the same way (a provider, Thinking,
+    Account, and Mode in the phone sheet), and light only the row the keys
+    are on. The model picker opens toward the window from its chip, so a
+    long model name is never cut off at the edge. The `@` file suggestions
+    are words only, as Quick Open's are; a folder ends in "/".
   - Keyboard focus is one 2px outline on every control.
   - Controls and rows have 10px corners, menus 14px and dialogs 16px;
     chips are pills. Titles are semibold and everything else regular.

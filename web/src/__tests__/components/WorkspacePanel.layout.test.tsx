@@ -210,6 +210,30 @@ describe('Review dock layout', () => {
     expect(dock.style.transition).toBe('')
   })
 
+  it('parks a closed dock once its close is done, and unparks it in the commit it opens', async () => {
+    const { WorkspacePanel } = await import('@/components/WorkspacePanel')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const panel = (open: boolean) => (
+      <QueryClientProvider client={queryClient}>
+        <WorkspacePanel workspace={WORKSPACE} open={open} centerWidth={1000} />
+      </QueryClientProvider>
+    )
+    let view: ReturnType<typeof render> | undefined
+    await act(async () => { view = render(panel(true)) })
+    const dock = screen.getByRole('complementary', { name: 'Canvas' })
+    const parked = () => dock.querySelector('[data-dock-parked]')
+
+    await act(async () => { view!.rerender(panel(false)) })
+    // Not inert at once: the shell can still find focus inside and give it back.
+    expect(parked()).toBeNull()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)) })
+    expect(parked()?.hasAttribute('inert')).toBe(true)
+
+    await act(async () => { view!.rerender(panel(true)) })
+    expect(parked()).toBeNull()
+    expect(dock.style.transition).toContain('width')
+  })
+
   // Closing frees room the sidebar takes at once (its clamp leaves an open
   // canvas 360px), so a 900px center can drop to 880 mid-slide. Switching to
   // the overlay then pulled the dock out of the row: the chat snapped to

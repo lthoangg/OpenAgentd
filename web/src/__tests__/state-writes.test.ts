@@ -547,6 +547,16 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: { attempt: 'a counter Retry bumps to read the file again: a trigger for the read effect' },
     },
   },
+  'dock frame': {
+    file: 'components/WorkspacePanel/dock-frame-state.ts',
+    // Held by ``useReducer(dockFrameStep)``, moved in render to follow ``open``.
+    fields: ['dockFrame'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/useDockFrame.ts',
+      siblings: { openMode: 'the layout mode it opened in, kept while it closes: data from the layout' },
+    },
+  },
   // screens
   'memory dialog': {
     file: 'components/settings/pages/memory-dialog-state.ts',

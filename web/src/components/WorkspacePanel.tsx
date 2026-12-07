@@ -281,7 +281,6 @@ export function WorkspacePanel({
   // How the dock opens, closes, parks, sizes and slides (useDockFrame.ts).
   const {
     parked,
-    settleToggle,
     overlay,
     besideGap,
     dockResize,
@@ -550,7 +549,6 @@ export function WorkspacePanel({
       exit={mobile && !phone ? { opacity: 0 } : undefined}
       resize={dockResize}
       getMotion={dockMotion}
-      onAnimationComplete={settleToggle}
       pinContentWidth
       className={cn(
         // Clip, not hidden: a hidden box still scrolls to show what takes

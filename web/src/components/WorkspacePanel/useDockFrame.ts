@@ -12,12 +12,13 @@
  * reduced motion the width cuts and the panel fades (``data-stage-slide``).
  * A drag-resize is instant. The mobile sheet and the phone's page
  * follow an edge swipe through the drawer driver instead. A closed dock
- * parks, hidden and inert, once its close tween is done.
+ * parks, hidden and inert, once its close tween is done. Showing, hiding
+ * and parking are one machine (``dock-frame-state``).
  */
 // Not compiled, as when this code was part of WorkspacePanel, which the React
 // Compiler skipped; compiling it is a change of its own to verify.
 'use no memo'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useState } from 'react'
 import { useDrawerMotion } from '@/hooks/use-drawer-motion'
 import { useElementWidth } from '@/hooks/use-element-width'
 import { useToggleTween } from '@/hooks/useToggleTween'
@@ -41,6 +42,7 @@ import {
 } from '@/lib/workbench-layout'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { useLayoutStore } from '@/stores/useLayoutStore'
+import { dockFrameAt, dockFrameStep, dockOpenOf, dockParked, dockShown, dockSliding } from './dock-frame-state'
 import { usePhonePageWidth } from './usePhonePageWidth'
 
 /** A closed dock parks (hidden, inert) once its close tween (0.22 s) is done. */
@@ -72,39 +74,38 @@ export function useDockFrame({
   prefersReducedMotion: boolean | null
 }) {
   const phonePageWidth = usePhonePageWidth(phone)
-  // Closed and done animating: hidden and inert until it opens again. Not
-  // inert at once, so the shell can still see focus inside it and return it.
-  const [parked, setParked] = useState(false)
-  useEffect(() => {
-    if (open) {
-      setParked(false)
-      return
-    }
-    const timer = window.setTimeout(() => setParked(true), phone ? PHONE_PARK_AFTER_MS : PARK_AFTER_MS)
-    return () => window.clearTimeout(timer)
-  }, [open, phone])
-  // Whether the open or close tween (mounting counts as opening on a phone)
-  // is still running. Only then, and while closed, is the body pinned to the
-  // open width; any other width change moves the body with the dock's edge.
-  // The phone sheet settles on its animation's end; desktop slides its width
-  // with a CSS transition for a fixed time (``useToggleTween``).
-  const [toggle, setToggle] = useState({ open, running: mobile })
-  if (toggle.open !== open) setToggle({ open, running: mobile })
-  const settleToggle = () => setToggle((current) => (current.running ? { ...current, running: false } : current))
-  // Mounted by the toggle: lay out one frame at 0 wide, so the width has a
-  // start to slide from (layout is flushed before the second render).
-  const [entering, setEntering] = useState(slideIn && open && !mobile)
+  // Showing, hiding and parking (dock-frame-state). Mounted by the toggle
+  // on desktop, it lays out one frame at 0 wide first.
+  const [dockFrame, send] = useReducer(dockFrameStep, { open, entering: slideIn && open && !mobile }, dockFrameAt)
+  // Follows ``open`` in render, so the width and its transition land in one commit.
+  if (dockOpenOf(dockFrame) !== open) send({ type: open ? 'show' : 'hide' })
+  // Layout is flushed before the second render: the width slides from 0.
   useLayoutEffect(() => {
-    if (!entering) return
+    if (dockFrame.kind !== 'entering') return
     void document.body.getBoundingClientRect()
-    setEntering(false)
-  }, [entering])
-  const shownOpen = open && !entering
-  const sliding = useToggleTween(shownOpen, shownOpen ? PANEL_SLIDE_MS : LEAVE_MS) && !mobile
+    send({ type: 'laid_out' })
+  }, [dockFrame.kind])
+  // A slide runs for a fixed time, as the CSS transition does.
+  useEffect(() => {
+    if (dockFrame.kind !== 'opening' && dockFrame.kind !== 'closing') return
+    const timer = window.setTimeout(() => send({ type: 'settled' }), dockFrame.kind === 'opening' ? PANEL_SLIDE_MS : LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [dockFrame])
+  // Hidden: parked once the close is done, timed from the hide.
+  const hidden = dockFrame.kind === 'closing' || dockFrame.kind === 'closed'
+  useEffect(() => {
+    if (!hidden) return
+    const timer = window.setTimeout(() => send({ type: 'park' }), phone ? PHONE_PARK_AFTER_MS : PARK_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [hidden, phone])
+  const parked = dockParked(dockFrame)
+  const shownOpen = dockShown(dockFrame)
+  // Only while the width slides, and while closed, is the body pinned to the
+  // open width; any other width change moves the body with the dock's edge.
+  const sliding = dockSliding(dockFrame) && !mobile
   // Closing: the width slides shut at fast. Under reduced motion the panel
-  // fades at its open width, then the width drops in one step. Opening
-  // again meanwhile turns it back from where it is.
-  const leaving = useToggleTween(shownOpen, LEAVE_MS) && !shownOpen && !mobile
+  // fades at its open width, then the width drops in one step.
+  const leaving = dockFrame.kind === 'closing' && !mobile
   const reduced = prefersReducedMotion ?? false
 
   // ── Geometry ───────────────────────────────────────────────────────────────
@@ -179,7 +180,7 @@ export function useDockFrame({
     transition: { duration: !mobile || isResizing || prefersReducedMotion ? 0.01 : DURATIONS_S.base, ease: EASINGS.inOut },
     // The body is the panel, inside the stage gap the column holds: pinned
     // at the column's width it overhung the gap and shifted once unpinned.
-    pinWidth: !mobile && (!open || toggle.running || sliding || maximizeSliding) ? (overlay ? layout.width : width - gap) : undefined,
+    pinWidth: !mobile && (!open || sliding || maximizeSliding) ? (overlay ? layout.width : width - gap) : undefined,
     instantWidth: !mobile,
     tweenWidth: sliding && !reduced
       ? (shownOpen ? true : 'leave' as const)
@@ -190,7 +191,6 @@ export function useDockFrame({
 
   return {
     parked,
-    settleToggle,
     shownOpen,
     sliding,
     /** Desktop: the panel's ``data-stage-slide`` state. */

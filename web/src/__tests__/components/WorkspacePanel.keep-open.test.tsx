@@ -4,6 +4,7 @@
  * hidden and inert once the close tween is done, and its keys are off.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform, onePagePdfjs } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
@@ -20,23 +21,8 @@ const diffResponse = { workspace: WORKSPACE, is_git_repo: false, diff: '', untra
 
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-mock.module('@/lib/pdfjs-loader', () => ({
-  loadPdfjs: async () => ({
-    getDocument: () => ({
-      promise: Promise.resolve({
-        numPages: 1,
-        getPage: async () => ({
-          getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
-          render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
-        }),
-      }),
-    }),
-  }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
+mock.module('@/lib/pdfjs-loader', onePagePdfjs)
 
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })

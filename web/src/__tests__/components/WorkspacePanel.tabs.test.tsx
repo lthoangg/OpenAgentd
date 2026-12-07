@@ -6,6 +6,7 @@
  * commit-diff query. Both are opened from row actions in the Git review tab.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
@@ -47,10 +48,7 @@ const appFile = { path: 'src/app.ts', name: 'app.ts', size: 40, mtime: 1, mime: 
 
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise(() => {})) }))
 
 let requestedUrls: string[] = []

@@ -7,6 +7,7 @@
  * it. Refresh lives in the toolbar of the view it reloads, not in the strip.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { gitDiffResponse } from '../git-diff-mock'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -23,10 +24,7 @@ import { runOf } from '@/stores/useAgentStore/run-state'
 const WORKSPACE = '/repo/project'
 
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 const PLAN: SessionPlan = {
   content: '# Ship it\n\n1. Write the migration',

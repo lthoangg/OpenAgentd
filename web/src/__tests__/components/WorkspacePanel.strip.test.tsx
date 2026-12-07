@@ -7,6 +7,7 @@
  * ``DockTabs.keyboard.test.tsx``.)
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
@@ -27,10 +28,7 @@ const diffResponse = { workspace: WORKSPACE, is_git_repo: false, diff: '', untra
 
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 mock.module('@/api/terminal', () => ({
   connectTerminal: mock(() => new Promise(() => {})),
 }))

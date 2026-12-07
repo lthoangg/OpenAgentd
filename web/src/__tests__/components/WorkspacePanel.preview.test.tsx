@@ -4,6 +4,7 @@
  * their listener with the last tab that uses it.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -17,10 +18,7 @@ const WORKSPACE = '/repo/project'
 const ORIGIN = 'http://127.0.0.1:52011'
 
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 type Interceptor = { beforeAsyncRequest?: (args: { request: Request }) => Promise<Response | void> }
 const happyDOM = (window as unknown as { happyDOM?: { settings: { fetch: { interceptor: Interceptor | null } } } }).happyDOM

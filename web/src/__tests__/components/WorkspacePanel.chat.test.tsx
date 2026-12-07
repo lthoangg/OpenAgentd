@@ -6,6 +6,7 @@
  * keeping file tabs and terminals available.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import type React from 'react'
@@ -17,10 +18,7 @@ const filesResponse = { workspace: WORKSPACE, truncated: true, files: [] }
 
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 let requestedUrls: string[] = []
 /** What the workspace tree says of WORKSPACE: a Git repository, or a plain folder. */

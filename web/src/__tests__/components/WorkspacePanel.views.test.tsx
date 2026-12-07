@@ -7,6 +7,7 @@
  * the dock.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { gitDiffResponse } from '../git-diff-mock'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -25,10 +26,7 @@ mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }
 mock.module('@/api/terminal', () => ({
   connectTerminal: mock(() => new Promise(() => {})),
 }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 const TASK: ScheduledTaskResponse = {
   id: 'task-1',

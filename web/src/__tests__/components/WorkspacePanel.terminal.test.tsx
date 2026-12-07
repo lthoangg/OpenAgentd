@@ -9,6 +9,7 @@
  *    reopen must not kill or forget running terminals).
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import { useDockHost } from './dock-request-host'
@@ -23,10 +24,7 @@ const diffResponse = { workspace: WORKSPACE, is_git_repo: false, diff: '', untra
 
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 // Keep sessions in 'connecting' (never resolves) — these tests only assert
 // tab bookkeeping, not the transport.
 mock.module('@/api/terminal', () => ({

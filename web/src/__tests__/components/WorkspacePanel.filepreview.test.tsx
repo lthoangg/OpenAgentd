@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { onePagePdfjs } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
@@ -31,19 +32,7 @@ mock.module('@/hooks/use-platform', () => ({
 }))
 // PdfThumbnail renders via pdf.js — stub the shared loader so PDF preview
 // tests don't need real PDF bytes/worker.
-mock.module('@/lib/pdfjs-loader', () => ({
-  loadPdfjs: async () => ({
-    getDocument: () => ({
-      promise: Promise.resolve({
-        numPages: 1,
-        getPage: async () => ({
-          getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
-          render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
-        }),
-      }),
-    }),
-  }),
-}))
+mock.module('@/lib/pdfjs-loader', onePagePdfjs)
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })
   diffResponse = { workspace: WORKSPACE, is_git_repo: false, diff: '', untracked: [] }

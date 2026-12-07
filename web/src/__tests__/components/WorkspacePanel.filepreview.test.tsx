@@ -647,14 +647,18 @@ describe('Links in a rendered markdown file', () => {
   async function renderLinked() {
     const onOpenFile = mock(() => {})
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
+    // The app is always inside a query client; the toolbar's Copy reads through it.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     await act(async () => {
       render(
-        <FilePreviewSubPanel
-          workspace={WORKSPACE}
-          file={markdown}
-          onOpenFile={onOpenFile}
-          isListed={(path) => LISTED.has(path)}
-        />,
+        <QueryClientProvider client={queryClient}>
+          <FilePreviewSubPanel
+            workspace={WORKSPACE}
+            file={markdown}
+            onOpenFile={onOpenFile}
+            isListed={(path) => LISTED.has(path)}
+          />
+        </QueryClientProvider>,
       )
     })
     await waitFor(() => expect(screen.getByRole('link', { name: 'the guide' })).toBeTruthy())

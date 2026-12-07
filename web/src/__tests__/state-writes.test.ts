@@ -66,20 +66,16 @@ interface ReducerHost {
 const PET_SIBLINGS: Record<string, string> = {
   view: "the shell's settings, status and frame: data from the shell",
   reaction: 'a short reaction (hop, droop) over the pose: one value its timer clears',
-  sitting: 'between walks (pet motion takes it next)',
   lastActivity: 'when something last happened, for falling asleep: a clock value',
   now: 'the clock, ticked for falling asleep',
   windowSize: "the page's size, the world before the shell places the window: a measure",
   x: 'where it stands across: a position',
   y: 'the height it stands at: a position',
   facingLeft: 'which way it faces: drawing data',
-  dragging: 'held by the pointer (pet motion takes it next)',
   menuOpen: 'its native right-click menu is up: a hold beside any motion (a jump or a fall goes on under it)',
+  motion: 'the mirror of petMotion.current for drawing, set only by move',
   zoom: 'the mirror of petZoom.current for drawing, set only by moveZoom',
   windows: "other apps' windows it can climb: data from the shell",
-  jumpPhase: 'where a jump is (pet motion takes it next)',
-  jumpDown: 'whether a jump goes down (pet motion takes it next)',
-  lift: 'a fall or a throw under way (pet motion takes it next)',
   dust: "where a landing's puff of dust is: a timed drawing",
   say: 'its reply to a poke: one value its timer clears',
   fold: 'the laptop folding or unfolding (pet laptop takes it next)',
@@ -396,6 +392,14 @@ export const MACHINES: Record<string, MachineEntry> = {
     file: 'pet/pet-zoom-state.ts',
     // A ref in ``Pet``, so its walk loop reads the dashes left between frames; ``zoom`` mirrors it for drawing.
     fields: ['petZoom.current'],
+    initial: [],
+    heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
+  },
+  'pet motion': {
+    file: 'pet/pet-motion-state.ts',
+    // A ref in ``Pet``, so the moves' timer chains (useMoves) and the pointer
+    // read it as it is now; ``motion`` mirrors it for drawing.
+    fields: ['petMotion.current'],
     initial: [],
     heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
   },

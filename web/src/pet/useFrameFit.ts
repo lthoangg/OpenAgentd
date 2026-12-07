@@ -17,7 +17,7 @@ import {
   toArea,
   type PetFrameView,
 } from './frame'
-import type { Lift } from './lift'
+import { isDragged, isJumping, liftOf, type PetMotion } from './pet-motion-state'
 import type { Box } from './state'
 
 const FIT_COMMAND = 'pet_fit'
@@ -36,11 +36,10 @@ interface FrameFitDeps {
   badgeRef: RefObject<HTMLButtonElement | null>
   xRef: RefObject<number>
   yRef: RefObject<number>
-  liftRef: RefObject<Lift | null>
+  /** What the body is doing (pet-motion-state), read as it is now. */
+  motionRef: RefObject<PetMotion>
   geomRef: RefObject<Geom>
   walkingRef: RefObject<boolean>
-  jumpingRef: RefObject<boolean>
-  draggingRef: RefObject<boolean>
 }
 
 /**
@@ -51,7 +50,7 @@ interface FrameFitDeps {
  * A bigger lane than needed is kept until the pet has been still for a while,
  * and a move that needs more room waits for it.
  */
-export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, geomRef, walkingRef, jumpingRef, draggingRef }: FrameFitDeps) {
+export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, motionRef, geomRef, walkingRef }: FrameFitDeps) {
   const [frameView, setFrameView] = useState<PetFrameView | null>(null)
   /** The lane is moving: the pet is hidden until the webview has redrawn at the new size. */
   const [shifting, setShifting] = useState(false)
@@ -183,7 +182,8 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, 
 
   // Still for a while: the lane shrinks to what the pet needs now.
   tryShrinkRef.current = () => {
-    const quiet = !walkingRef.current && !jumpingRef.current && !draggingRef.current && liftRef.current === null
+    const motion = motionRef.current
+    const quiet = !walkingRef.current && !isJumping(motion) && !isDragged(motion) && liftOf(motion) === null
     if (!quiet) {
       scheduleShrink()
       return
@@ -215,7 +215,7 @@ export function useFrameFit({ petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, 
         go()
         return
       }
-      reportFit(draggingRef.current)
+      reportFit(isDragged(motionRef.current))
       if (!shiftingRef.current && frameCovers(frameRef.current, wantRef.current ?? frameRef.current)) {
         go()
         return

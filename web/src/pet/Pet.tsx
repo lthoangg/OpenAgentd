@@ -16,7 +16,7 @@ import {
 } from './bubbles'
 import { FIT_EVERY_MS, fitEveryMs, hitLead, type PetFrameView } from './frame'
 import { useReducedMotion, useShellEvent } from './hooks'
-import { liftPose, type JumpPhase, type Lift } from './lift'
+import { liftPose } from './lift'
 import {
   PANT_MS,
   POUNCE_AFTER_MS,
@@ -57,6 +57,20 @@ import {
   type PetView,
 } from './state'
 import { NO_ZOOM, petZoomMachine, zoomPhase, type PetZoom, type PetZoomEvent } from './pet-zoom-state'
+import {
+  PET_SITTING,
+  fallsWhenPlaced,
+  inMidMove,
+  isDragged,
+  isSitting,
+  jumpPhaseOf,
+  jumpsDown,
+  liftOf,
+  motionHolds,
+  petMotionMachine,
+  type PetMotion,
+  type PetMotionEvent,
+} from './pet-motion-state'
 import { useFrameFit } from './useFrameFit'
 import { useMoves } from './useMoves'
 
@@ -104,7 +118,6 @@ export function Pet() {
   const bubblesRef = useRef(bubbles)
   bubblesRef.current = bubbles
   const [reaction, setReaction] = useState<PetReaction | null>(null)
-  const [sitting, setSitting] = useState(true)
   const [lastActivity, setLastActivity] = useState(() => Date.now())
   const [now, setNow] = useState(() => Date.now())
   // The pet lives in the work area (the shell says how big it is), drawn
@@ -114,8 +127,26 @@ export function Pet() {
   const [x, setX] = useState<number | null>(null)
   const [y, setY] = useState(0)
   const [facingLeft, setFacingLeft] = useState(false)
-  const [dragging, setDragging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  /**
+   * What its body is doing (pet-motion-state), in a ref: the moves' timer
+   * chains and the pointer read it as it is now. ``motion`` mirrors it for
+   * drawing.
+   */
+  const petMotion = useRef<PetMotion>(PET_SITTING)
+  const [motion, setMotionView] = useState<PetMotion>(PET_SITTING)
+  const move = useCallback((event: PetMotionEvent) => {
+    petMotion.current = petMotionMachine.transition(petMotion.current, event)
+    setMotionView(petMotion.current)
+  }, [])
+  const sitting = isSitting(motion)
+  const dragging = isDragged(motion)
+  /** Where a jump is: looking, crouching, in the air or landing; null when it is not jumping. */
+  const jumpPhase = jumpPhaseOf(motion)
+  /** Whether the jump goes down (it leans forward, not up). */
+  const jumpDown = jumpsDown(motion)
+  const jumping = jumpPhase !== null
+  const lift = liftOf(motion)
   /**
    * A bout of zoomies (pet-zoom-state), in a ref: the walk loop reads the
    * dashes left between frames. ``zoom`` mirrors it for drawing.
@@ -135,12 +166,6 @@ export function Pet() {
   /** The shell only sends the pointer while it is near the pet. */
   const pointerNearRef = useRef(false)
   const [windows, setWindows] = useState<OtherWindow[]>([])
-  /** Where a jump is: looking, crouching, in the air or landing; null when it is not jumping. */
-  const [jumpPhase, setJumpPhase] = useState<JumpPhase | null>(null)
-  /** Whether the jump goes down (it leans forward, not up). */
-  const [jumpDown, setJumpDown] = useState(false)
-  const jumping = jumpPhase !== null
-  const [lift, setLiftState] = useState<Lift | null>(null)
   const [dust, setDust] = useState<{ x: number; y: number; at: number } | null>(null)
   const [say, setSay] = useState<{ text: string; at: number } | null>(null)
   const [fold, setFold] = useState<Fold | null>(null)
@@ -158,7 +183,6 @@ export function Pet() {
   const jumpTimerRef = useRef(0)
   /** The leap's animation while it runs (the Web Animations API moves the pet along the arc). */
   const jumpAnimRef = useRef<Animation | null>(null)
-  const liftRef = useRef<Lift | null>(null)
   /** Stop a jump's timers and its leap; the caller says where the pet is (or clears the phase). */
   const stopJump = useCallback(() => {
     window.clearTimeout(jumpTimerRef.current)
@@ -168,8 +192,6 @@ export function Pet() {
   /** The timer of the next step of the fall under way. */
   const liftTimerRef = useRef(0)
   const dustTimerRef = useRef(0)
-  /** A drop is waiting for the pet to be placed before it falls (dropped over another display). */
-  const fallOnPlaceRef = useRef(false)
   /** Where the page last told the shell the pet was dropped, to tell the shell's echo from a move. */
   const reportedRef = useRef<{ x: number; y: number; frame: string } | null>(null)
   const startFallRef = useRef<() => void>(() => {})
@@ -177,14 +199,16 @@ export function Pet() {
   /** What the page keeps of the pet's size and its world (read by the frame and the moves). */
   const geomRef = useRef({ petWidth: 0, petHeight: 0, width: 0, height: 0 })
   const walkingRef = useRef(false)
-  const jumpingRef = useRef(false)
-  const draggingRef = useRef(false)
   const { frameView, shifting, frameRef, reachRef, adoptFrame, reportFit, needFrame } = useFrameFit({
-    petRef, bubbleRef, badgeRef, xRef, yRef, liftRef, geomRef, walkingRef, jumpingRef, draggingRef,
+    petRef, bubbleRef, badgeRef, xRef, yRef, motionRef: petMotion, geomRef, walkingRef,
   })
   const targetRef = useRef<number | null>(null)
-  /** A press on the pet: where it started (area px, and on the screen), where the pet was, and the pointer's way since (for a throw). */
-  const dragRef = useRef<{ startX: number; startY: number; screen: { x: number; y: number }; petX: number; petY: number; moved: boolean; samples: PointerSample[] } | null>(null)
+  /**
+   * A press on the pet: where it started (area px, and on the screen), where
+   * the pet was, and the pointer's way since (for a throw). Past the drag
+   * slop the motion is ``drag``; until then the press is a poke.
+   */
+  const dragRef = useRef<{ startX: number; startY: number; screen: { x: number; y: number }; petX: number; petY: number; samples: PointerSample[] } | null>(null)
   const movementRef = useRef<PetMovement>('calm')
 
   const width = frameView?.area.width ?? windowSize.width
@@ -339,10 +363,8 @@ export function Pet() {
     if (echo && echo.frame === frame && saved && Math.abs(saved.x - echo.x / width) < 0.002 && Math.abs((saved.y ?? 1) - echo.y / height) < 0.002) return
     const start = startX(saved, width, petWidth)
     window.clearTimeout(liftTimerRef.current)
-    liftRef.current = null
-    setLiftState(null)
     stopJump()
-    setJumpPhase(null)
+    move({ type: 'placed' })
     xRef.current = start
     yRef.current = startY(saved, height, petHeight)
     groundRef.current = yRef.current
@@ -351,13 +373,13 @@ export function Pet() {
     setX(start)
     setY(yRef.current)
     // Dropped onto another display, in mid-air: it falls there too.
-    if (fallOnPlaceRef.current) {
+    if (fallsWhenPlaced(petMotion.current)) {
       groundRef.current = Math.max(0, height - petHeight)
       liftTimerRef.current = window.setTimeout(() => startFallRef.current(), 60)
     }
-  }, [ready, savedFraction, savedHeight, savedDisplay, width, height, petWidth, petHeight, stopJump])
+  }, [ready, savedFraction, savedHeight, savedDisplay, width, height, petWidth, petHeight, stopJump, move])
 
-  const held = dragging || menuOpen || jumping || lift !== null || visible !== null
+  const held = motionHolds(motion) || menuOpen || visible !== null
   const pose = petPose({
     status,
     reaction,
@@ -385,8 +407,8 @@ export function Pet() {
   const startZoom = useCallback(() => {
     moveZoom({ type: 'start' })
     targetRef.current = null
-    setSitting(false)
-  }, [moveZoom])
+    move({ type: 'wander' })
+  }, [moveZoom, move])
 
   // Now and then on its own (chaotic only, and not while an agent runs).
   const zoomKind = zoom.kind
@@ -418,16 +440,14 @@ export function Pet() {
     if (zoomKind !== 'pant') return
     const timer = window.setTimeout(() => {
       moveZoom({ type: 'rest' })
-      setSitting(true)
+      move({ type: 'settle' })
     }, PANT_MS)
     return () => window.clearTimeout(timer)
-  }, [zoomKind, moveZoom])
+  }, [zoomKind, moveZoom, move])
 
   // ── The window's frame (useFrameFit reads these) ────────────────────────
   geomRef.current = { petWidth, petHeight, width, height }
   walkingRef.current = walking
-  jumpingRef.current = jumping
-  draggingRef.current = dragging
 
   // ── Climbing on windows ─────────────────────────────────────────────────
   const allLedges = useMemo(() => ledges(windows, { width, height }, { width: petWidth, height: petHeight }), [windows, width, height, petWidth, petHeight])
@@ -443,11 +463,11 @@ export function Pet() {
   const needsInputRef = useRef(0)
   needsInputRef.current = status.needsInput
 
-  const { dropLift, visualSpot, startFall, startThrow, afterSit, walkRange } = useMoves({
-    petRef, xRef, yRef, groundRef, perchRef, targetRef, liftRef, liftTimerRef, dustTimerRef, jumpTimerRef, jumpAnimRef,
-    fallOnPlaceRef, startFallRef, frameRef, reachRef, geomRef, ledgesRef, climbRef, movementRef, reducedMotionRef,
-    heldRef, needsInputRef, stopJump, needFrame, setX, setY, setSitting, setFacingLeft, setJumpPhase, setJumpDown,
-    setLiftState, setDust, lift, jumpPhase, movement, reducedMotion, allLedges, petWidth, petHeight,
+  const { grab, visualSpot, startFall, startThrow, afterSit, walkRange } = useMoves({
+    petRef, xRef, yRef, groundRef, perchRef, targetRef, motionRef: petMotion, liftTimerRef, dustTimerRef, jumpTimerRef, jumpAnimRef,
+    startFallRef, frameRef, reachRef, geomRef, ledgesRef, climbRef, movementRef, reducedMotionRef,
+    heldRef, needsInputRef, stopJump, needFrame, move, setX, setY, setFacingLeft,
+    setDust, lift, jumpPhase, movement, reducedMotion, allLedges, petWidth, petHeight,
   })
 
   // ── The pointer ─────────────────────────────────────────────────────────
@@ -493,14 +513,14 @@ export function Pet() {
       }
       const target = targetRef.current
       const delta = target - xRef.current
-      const move = Math.sign(delta) * Math.min(Math.abs(delta), speed * dt)
+      const stride = Math.sign(delta) * Math.min(Math.abs(delta), speed * dt)
       const [lo, hi] = walkRange()
-      xRef.current = lo + clampX(xRef.current + move - lo, hi - lo, petWidth)
+      xRef.current = lo + clampX(xRef.current + stride - lo, hi - lo, petWidth)
       if (petRef.current) petRef.current.style.transform = `translate(${xRef.current}px, ${yRef.current}px)`
       if (t - lastFit > fitEveryMs(pointerNearRef.current)) {
         lastFit = t
         // Its hit area reaches ahead of it: the shell acts on a slightly old one.
-        reportFit(false, Math.sign(move) * hitLead(speed, pointerNearRef.current))
+        reportFit(false, Math.sign(stride) * hitLead(speed, pointerNearRef.current))
       }
       if (Math.abs(target - xRef.current) < 0.5) {
         targetRef.current = null
@@ -515,7 +535,7 @@ export function Pet() {
           return
         }
         setX(xRef.current)
-        setSitting(true)
+        move({ type: 'settle' })
         return
       }
       frame = requestAnimationFrame(step)
@@ -525,7 +545,7 @@ export function Pet() {
       cancelAnimationFrame(frame)
       setX(xRef.current)
     }
-  }, [walking, zooming, settings, traits, petWidth, reportFit, walkRange, moveZoom])
+  }, [walking, zooming, settings, traits, petWidth, reportFit, walkRange, moveZoom, move])
 
   // Sit a while between walks. While an agent runs it works longer, and
   // folds its laptop away before it sets off.
@@ -582,7 +602,7 @@ export function Pet() {
     if (event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     // Grabbed mid-move, it is held where it is drawn.
-    const spot = liftRef.current || jumpingRef.current ? visualSpot() : null
+    const spot = inMidMove(petMotion.current) ? visualSpot() : null
     // In area pixels: the window's frame may change under a drag.
     const start = areaPoint(event, null)
     dragRef.current = {
@@ -591,7 +611,6 @@ export function Pet() {
       screen: { x: event.screenX, y: event.screenY },
       petX: spot?.x ?? xRef.current,
       petY: spot?.y ?? yRef.current,
-      moved: false,
       samples: [{ ...start, t: performance.now() }],
     }
   }
@@ -603,12 +622,11 @@ export function Pet() {
     if (drag.samples[0].t < at.t - SAMPLE_KEEP_MS) drag.samples = drag.samples.filter((s) => s.t >= at.t - SAMPLE_KEEP_MS)
     const dx = at.x - drag.startX
     const dy = at.y - drag.startY
-    if (!drag.moved && Math.hypot(dx, dy) < DRAG_SLOP) return
-    if (!drag.moved) {
-      drag.moved = true
+    const grabbed = isDragged(petMotion.current)
+    if (!grabbed && Math.hypot(dx, dy) < DRAG_SLOP) return
+    if (!grabbed) {
       perchRef.current = null
-      dropLift()
-      setDragging(true)
+      grab()
       reportFit(true)
     }
     targetRef.current = null
@@ -622,8 +640,7 @@ export function Pet() {
     const drag = dragRef.current
     dragRef.current = null
     if (!drag) return
-    if (drag.moved) {
-      setDragging(false)
+    if (isDragged(petMotion.current)) {
       // Let go mid-fling, it is thrown: it flies on with the pointer's speed
       // and lands where that takes it (on the ground, whatever climbing says,
       // or on a window edge it comes down onto when it may climb).
@@ -631,7 +648,7 @@ export function Pet() {
       if (isThrow(velocity) && throwsAllowed({ movement: movementRef.current, reducedMotion: reducedMotionRef.current })) {
         groundRef.current = Math.max(0, height - petHeight)
         const feet = groundRef.current + petHeight
-        fallOnPlaceRef.current = true
+        move({ type: 'drop', falls: true })
         const land = startThrow(velocity)
         reportedRef.current = { x: land.x, y: feet, frame: `${width}|${height}|${petWidth}|${petHeight}` }
         void invoke(DRAG_END_COMMAND, { x: land.x, y: feet }).catch(() => {})
@@ -642,16 +659,13 @@ export function Pet() {
       // dropped at is where it stands from now on. What is saved is the
       // height it stands at once down: the ground, not a window's edge.
       const falls = dropFalls({ movement: movementRef.current, climb: climbRef.current, reducedMotion: reducedMotionRef.current })
+      // In mid-air it waits for room and falls; else it stands where it was let go, and sits.
+      move({ type: 'drop', falls })
       groundRef.current = falls ? Math.max(0, height - petHeight) : yRef.current
       const feet = groundRef.current + petHeight
       reportedRef.current = { x: xRef.current, y: feet, frame: `${width}|${height}|${petWidth}|${petHeight}` }
       void invoke(DRAG_END_COMMAND, { x: xRef.current, y: feet }).catch(() => {})
-      if (falls) {
-        fallOnPlaceRef.current = true
-        startFall()
-      } else {
-        setSitting(true)
-      }
+      if (falls) startFall()
       return
     }
     // A click on the body is only a poke: the pet answers where it is and
@@ -674,7 +688,7 @@ export function Pet() {
       .catch(() => {})
       .finally(() => {
         setMenuOpen(false)
-        setSitting(true)
+        move({ type: 'settle' })
       })
   }
 

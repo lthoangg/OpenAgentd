@@ -93,8 +93,10 @@ const ALWAYS_LISTED = () => true
  * long-press opens the same choices as a sheet.
  */
 function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: string; mobile: boolean }) {
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
+  // The one copy menu while it shows: at the pointer, or (``at`` null) a phone's sheet.
+  const [pathMenu, setPathMenu] = useState<{ at: { x: number; y: number } | null } | null>(null)
+  const menuAt = pathMenu?.at ?? null
+  const closeMenu = () => setPathMenu(null)
   const copyAbsolute = () => { void copyText(absoluteWorkspacePath(workspace, path)) }
   const copyRelative = () => { void copyText(path) }
   const sheetItems: ActionSheetItem[] = [
@@ -114,17 +116,17 @@ function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: s
               type="button"
               data-file-preview-path=""
               enabled={mobile}
-              onLongPress={() => setSheetOpen(true)}
+              onLongPress={() => setPathMenu({ at: null })}
               onContextMenu={(e) => {
                 if (mobile) return
                 e.preventDefault()
-                setMenuAt({ x: e.clientX, y: e.clientY })
+                setPathMenu({ at: { x: e.clientX, y: e.clientY } })
               }}
               onKeyDown={(e) => {
                 if (mobile || !isMenuKey(e)) return
                 e.preventDefault()
                 const at = menuPointFor(e.currentTarget)
-                setMenuAt({ x: at.clientX, y: at.clientY })
+                setPathMenu({ at: { x: at.clientX, y: at.clientY } })
               }}
               aria-keyshortcuts={mobile ? undefined : 'Shift+F10'}
               className="flex min-w-0 cursor-default items-baseline gap-1.5 rounded-sm text-left font-mono text-xs outline-none focus-key:bg-(--bg-key)/60"
@@ -138,18 +140,18 @@ function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: s
         <TooltipContent side="bottom">{path}</TooltipContent>
       </Tooltip>
       {menuAt && (
-        <ContextMenu at={menuAt} label={`Actions for ${path}`} onDismiss={() => setMenuAt(null)}>
-          <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { setMenuAt(null); copyAbsolute() }}>
+        <ContextMenu at={menuAt} label={`Actions for ${path}`} onDismiss={closeMenu}>
+          <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { closeMenu(); copyAbsolute() }}>
             <Copy size={12} aria-hidden="true" />
             Copy path
           </button>
-          <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { setMenuAt(null); copyRelative() }}>
+          <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { closeMenu(); copyRelative() }}>
             <Copy size={12} aria-hidden="true" />
             Copy relative path
           </button>
         </ContextMenu>
       )}
-      {mobile && <ActionSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={path} items={sheetItems} />}
+      {mobile && <ActionSheet open={pathMenu !== null && pathMenu.at === null} onClose={closeMenu} title={path} items={sheetItems} />}
     </>
   )
 }

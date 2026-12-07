@@ -225,6 +225,10 @@ describe('PlanTabView on a phone', () => {
 
     await setKeyboardOpen(false)
     expect(screen.getByText(UNSENT_COMMENTS_HINT)).toBeTruthy()
+
+    // The next time the keyboard comes up, the comments start folded again.
+    await setKeyboardOpen(true)
+    expect(screen.queryByRole('list', { name: 'Comments on the plan' })).toBeNull()
   })
 
   it('hands the comments to the chat box with Reply in chat, answering nothing', () => {

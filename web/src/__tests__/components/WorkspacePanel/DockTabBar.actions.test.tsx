@@ -159,6 +159,17 @@ describe('the tab menu', () => {
     ])
   })
 
+  it('shows one menu at a time: "+" replaces a tab\'s menu, and a right click moves it to another tab', async () => {
+    await openTabMenu()
+    const container = document.body
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'c' }))
+    expect(screen.getByRole('menu', { name: 'Actions for c' })).toBeTruthy()
+    expect(screen.queryByRole('menu', { name: 'Actions for b' })).toBeNull()
+    fireEvent.click(within(cluster(container)).getByRole('button', { name: 'Open in canvas' }))
+    expect(screen.queryByRole('menu', { name: /^Actions for/ })).toBeNull()
+    expect(within(cluster(container)).getByRole('button', { name: 'Open in canvas' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('shows every key a row has: ⌘W', async () => {
     const menu = await openTabMenu()
     const keys = Object.fromEntries(rows(menu))

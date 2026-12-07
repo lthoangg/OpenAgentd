@@ -262,16 +262,21 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // While typing on a phone, saved comments fold into a chip.
   const [showComments, setShowComments] = useState(false)
   const compactFooter = mobile && keyboardOpen
-  useEffect(() => {
-    if (!compactFooter) setShowComments(false)
-  }, [compactFooter])
   // Focus in the turns field keeps its row mounted: unmounting a focused input
   // closes the keyboard that just opened for it.
   const [turnsFocused, setTurnsFocused] = useState(false)
   const showKeepGoing = !compactFooter || turnsFocused
-  useEffect(() => {
-    if (!compactFooter) setTurnsFocused(false)
-  }, [compactFooter])
+  // When the keyboard goes down, the chip folds and the turns row lets go,
+  // in the same render (the field may take focus before the keyboard is up,
+  // so this follows the change, not the value).
+  const [compactSeen, setCompactSeen] = useState(compactFooter)
+  if (compactSeen !== compactFooter) {
+    setCompactSeen(compactFooter)
+    if (!compactFooter) {
+      setShowComments(false)
+      setTurnsFocused(false)
+    }
+  }
 
   const { copied, copy: copyToClipboard } = useCopyFeedback()
   const [confirmClear, setConfirmClear] = useState(false)

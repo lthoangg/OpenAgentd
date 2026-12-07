@@ -29,7 +29,7 @@
 // Not compiled: the React Compiler skipped WorkspacePanel (a ref written in
 // render) before its split; compiling it is a change of its own to verify.
 'use no memo'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useSideQuestions } from '@/queries/useSideQuestionsQuery'
@@ -67,7 +67,8 @@ import { DockPreviewPages, usePreviewListeners } from './WorkspacePanel/DockPrev
 import { ChangesTabView } from './WorkspacePanel/ChangesTabView'
 import { HistoryTabView } from './WorkspacePanel/HistoryTabView'
 import { DockLauncher, dockOpenItems } from './WorkspacePanel/DockLauncher'
-import { DockActionMenus, type CommitActionTarget } from './WorkspacePanel/DockActionMenus'
+import { DockActionMenus } from './WorkspacePanel/DockActionMenus'
+import type { CommitActionTarget, Point } from './WorkspacePanel/git-actions-state'
 import { CloseTerminalDialog } from './WorkspacePanel/CloseTerminalDialog'
 import { useGitActions } from './WorkspacePanel/useGitActions'
 import { useDockTabs } from './WorkspacePanel/useDockTabs'
@@ -275,10 +276,6 @@ export function WorkspacePanel({
     }),
     onCloseDock: onRequestClose,
   })
-  const [mobileFileActions, setMobileFileActions] = useState<ChangedFileInfo | null>(null)
-  const [mobileCommitActions, setMobileCommitActions] = useState<CommitActionTarget | null>(null)
-  const [desktopCommitActions, setDesktopCommitActions] = useState<(CommitActionTarget & { x: number; y: number }) | null>(null)
-  const [desktopFileActions, setDesktopFileActions] = useState<{ file: ChangedFileInfo; x: number; y: number } | null>(null)
   const tabButtonRefs = useRef(new Map<string, HTMLButtonElement>())
   const handledFileOpenKeyRef = useRef(-1)
   // How the dock opens, closes, parks, sizes and slides (useDockFrame.ts).
@@ -319,12 +316,6 @@ export function WorkspacePanel({
     commits,
     handleRefresh,
   } = useDockQueries({ workspace, open, gitKnown, noGit, historyShown })
-
-  const isLatestCommit = useMemo(() => {
-    const activeSha = mobileCommitActions?.sha ?? desktopCommitActions?.sha
-    if (!activeSha || commits.length === 0) return false
-    return activeSha === commits[0].sha
-  }, [mobileCommitActions, desktopCommitActions, commits])
 
   // ── Tabs ───────────────────────────────────────────────────────────────────
   // Files, diffs and commits opened from a list or a link are previews: the
@@ -396,17 +387,14 @@ export function WorkspacePanel({
 
   // ── Git actions ───────────────────────────────────────────────────────────
   const {
+    gitActions,
+    sendGitAction,
     gitActionPending,
-    handleUndoCommit,
-    handleRevertCommit,
-    discardTarget,
-    setDiscardTarget,
+    runCommitAction,
     handleConfirmDiscard,
   } = useGitActions({
     workspace,
     onCommitChanged: () => {
-      setMobileCommitActions(null)
-      setDesktopCommitActions(null)
       void gitHistory.refetch()
       refreshChanges()
       void files.refetch()
@@ -416,6 +404,13 @@ export function WorkspacePanel({
       void files.refetch()
     },
   })
+  // A row's actions: at the pointer, or (with no point) a phone's sheet.
+  // Stable, so the memoized rows that take them do not re-render.
+  const openFileActions = useCallback((file: ChangedFileInfo, at?: Point) => sendGitAction({ type: 'openFileMenu', file, at: at ?? null }), [sendGitAction])
+  const openCommitActions = useCallback((commit: CommitActionTarget, at?: Point) => sendGitAction({ type: 'openCommitMenu', commit, at: at ?? null }), [sendGitAction])
+  // Undo is offered only on the newest commit.
+  const menuSha = gitActions.kind === 'commitMenu' ? gitActions.commit.sha : null
+  const isLatestCommit = menuSha !== null && commits.length > 0 && menuSha === commits[0].sha
 
   // The Git tabs: the working tree's changes, and the branch's commits.
   const changesView = (
@@ -428,8 +423,7 @@ export function WorkspacePanel({
       changedFiles={changedFiles}
       selectedFilePath={selectedFilePath}
       onRefresh={handleRefresh}
-      setMobileFileActions={setMobileFileActions}
-      setDesktopFileActions={setDesktopFileActions}
+      onFileActions={openFileActions}
     />
   )
   const historyView = (
@@ -443,10 +437,8 @@ export function WorkspacePanel({
       status={workspaceStatus.data}
       onRefresh={handleRefresh}
       openCommitTab={openCommitPreview}
-      setMobileCommitActions={setMobileCommitActions}
-      setDesktopCommitActions={setDesktopCommitActions}
-      setMobileFileActions={setMobileFileActions}
-      setDesktopFileActions={setDesktopFileActions}
+      onCommitActions={openCommitActions}
+      onFileActions={openFileActions}
     />
   )
 
@@ -678,24 +670,15 @@ export function WorkspacePanel({
         />
         <DockActionMenus
           workspace={workspace}
-          mobileFileActions={mobileFileActions}
-          setMobileFileActions={setMobileFileActions}
-          desktopFileActions={desktopFileActions}
-          setDesktopFileActions={setDesktopFileActions}
-          mobileCommitActions={mobileCommitActions}
-          setMobileCommitActions={setMobileCommitActions}
-          desktopCommitActions={desktopCommitActions}
-          setDesktopCommitActions={setDesktopCommitActions}
+          actions={gitActions}
+          send={sendGitAction}
           isLatestCommit={isLatestCommit}
           gitActionPending={gitActionPending}
           hasWorkingDiff={(path) => changedPaths.has(path)}
           onOpenFile={openChangedFile}
           onOpenDiffTab={openDiffPreview}
           onOpenCommitTab={openCommitTabBySha}
-          onUndoCommit={handleUndoCommit}
-          onRevertCommit={handleRevertCommit}
-          discardTarget={discardTarget}
-          setDiscardTarget={setDiscardTarget}
+          onCommitAction={runCommitAction}
           onConfirmDiscard={handleConfirmDiscard}
         />
       </div>

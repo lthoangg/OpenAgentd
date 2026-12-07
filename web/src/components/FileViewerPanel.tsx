@@ -5,6 +5,7 @@
  * owns the surrounding toolbar.
  */
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { FileLightbox } from './LazyFileLightbox'
 import { Check, Copy, Download, ExternalLink, FileHeadphone, FileText, Loader2 } from 'lucide-react'
@@ -59,23 +60,18 @@ function kindOf(file: WorkspaceFileInfo): FileKind {
  */
 export function CopyFileButton({ workspace, file }: { workspace: string; file: WorkspaceFileInfo }) {
   const { copied, copy } = useCopyFeedback()
-  const [busy, setBusy] = useState(false)
   const tooLarge = file.size > MAX_TEXT_PREVIEW_BYTES
-
-  const handleCopy = async () => {
-    if (busy || tooLarge) return
-    setBusy(true)
-    let ok = false
-    try {
+  // Reading the file is the press's one request: busy while it runs.
+  const read = useMutation({
+    mutationFn: async () => {
       const res = await fetch(codingWorkspaceFileUrl(workspace, file.path))
-      if (res.ok) ok = await copy(await res.text())
-    } catch {
-      ok = false
-    } finally {
-      setBusy(false)
-    }
-    if (!ok) useToastStore.getState().push({ tone: 'error', title: "Couldn't copy the file", description: 'Download it or open it instead.' })
-  }
+      return res.ok && (await copy(await res.text()))
+    },
+    onSettled: (ok) => {
+      if (!ok) useToastStore.getState().push({ tone: 'error', title: "Couldn't copy the file", description: 'Download it or open it instead.' })
+    },
+  })
+  const busy = read.isPending
 
   return (
     <>
@@ -83,7 +79,7 @@ export function CopyFileButton({ workspace, file }: { workspace: string; file: W
         label="Copy file contents"
         disabled={busy || tooLarge}
         disabledReason={tooLarge ? 'Too large to copy' : undefined}
-        onClick={() => { void handleCopy() }}
+        onClick={() => { if (!busy && !tooLarge) read.mutate() }}
       >
         <IconSwap swapKey={copied ? 'copied' : busy ? 'busy' : 'copy'}>
           {copied ? <Check className="text-(--accent-green-text)" aria-hidden="true" /> : busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Copy aria-hidden="true" />}

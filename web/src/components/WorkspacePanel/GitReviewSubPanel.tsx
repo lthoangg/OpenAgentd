@@ -14,6 +14,7 @@ import { WORKSPACE_DIFF_STALE_MS, workspaceFileDiffQueryOptions } from '@/querie
 import type { WorkspaceChangesResponse, WorkspaceFileInfo } from '@/api/types'
 import { CHANGED_FILE_BUTTON_CLASS, ChangedFileLine, DIFF_PEEK_CLASS } from './ChangedFileLine'
 import { type ChangedFileInfo, fileDiffBody } from './diff-helpers'
+import type { Point } from './git-actions-state'
 import { LoadError } from '@/components/ui/load-error'
 import { DiffSkeleton } from './DiffSkeleton'
 import { DockRowsSkeleton } from './DockSkeleton'
@@ -39,8 +40,8 @@ export interface GitReviewSubPanelProps {
   expandedDiffs: Set<string>
   toggleDiffExpanded: (path: string) => void
   mobile?: boolean
-  setMobileFileActions: React.Dispatch<React.SetStateAction<ChangedFileInfo | null>>
-  setDesktopFileActions: React.Dispatch<React.SetStateAction<{ file: ChangedFileInfo; x: number; y: number } | null>>
+  /** Opens a changed file's actions: at the pointer, or (with no point) a phone's sheet. */
+  onFileActions: (file: ChangedFileInfo, at?: Point) => void
 }
 
 const NOTICE_CLASS = 'border-b border-(--color-border-subtle) bg-(--color-warning-subtle) px-3 py-1.5 text-xs text-(--accent-orange-text)'
@@ -72,8 +73,7 @@ interface ChangedFileRowProps {
   expanded: boolean
   mobile: boolean
   toggleDiffExpanded: (path: string) => void
-  setMobileFileActions: GitReviewSubPanelProps['setMobileFileActions']
-  setDesktopFileActions: GitReviewSubPanelProps['setDesktopFileActions']
+  onFileActions: GitReviewSubPanelProps['onFileActions']
 }
 
 /**
@@ -87,10 +87,9 @@ const ChangedFileRow = memo(function ChangedFileRow({
   expanded,
   mobile,
   toggleDiffExpanded,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onFileActions,
 }: ChangedFileRowProps) {
-  const openMenu = (x: number, y: number) => setDesktopFileActions({ file, x, y })
+  const openMenu = (x: number, y: number) => onFileActions(file, { x, y })
   return (
     <li>
       {/* Row: a click shows or hides the diff in place; ⋯ (always there, any
@@ -104,7 +103,7 @@ const ChangedFileRow = memo(function ChangedFileRow({
                 type="button"
                 onClick={() => toggleDiffExpanded(file.path)}
                 enabled={mobile}
-                onLongPress={() => setMobileFileActions(file)}
+                onLongPress={() => onFileActions(file)}
                 onContextMenu={(e) => {
                   if (mobile) return
                   e.preventDefault()
@@ -133,7 +132,7 @@ const ChangedFileRow = memo(function ChangedFileRow({
                 type="button"
                 onClick={(e) => {
                   if (mobile) {
-                    setMobileFileActions(file)
+                    onFileActions(file)
                     return
                   }
                   const rect = e.currentTarget.getBoundingClientRect()
@@ -169,8 +168,7 @@ function GitReviewSubPanelView({
   expandedDiffs,
   toggleDiffExpanded,
   mobile = false,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onFileActions,
 }: GitReviewSubPanelProps) {
   const [shownRows, setShownRows] = useState(CHANGED_ROWS_PAGE)
   if (changes.isLoading || files.isLoading) return <DockRowsSkeleton label="Loading changed files" rows={6} />
@@ -214,8 +212,7 @@ function GitReviewSubPanelView({
             expanded={expandedDiffs.has(changedFile.path)}
             mobile={mobile}
             toggleDiffExpanded={toggleDiffExpanded}
-            setMobileFileActions={setMobileFileActions}
-            setDesktopFileActions={setDesktopFileActions}
+            onFileActions={onFileActions}
           />
         ))}
       </ul>

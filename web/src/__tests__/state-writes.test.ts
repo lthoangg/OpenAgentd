@@ -313,6 +313,7 @@ export const MACHINES: Record<string, MachineEntry> = {
         heldSelection: 'the last selection, held briefly on touch so the Comment action survives the tap',
         showComments: 'whether saved comments are unfolded on a phone: a toggle',
         turnsFocused: 'focus in the turns field, which keeps its row mounted',
+        compactSeen: 'whether the phone footer was compact at the last render, to fold it when the keyboard goes down',
         confirmClear: 'whether the clear confirmation is open: a toggle',
         appendixFor: 'the session whose Appendix fold was read, to reread it on a switch',
         appendixOpen: 'whether the Appendix is unfolded: a toggle',
@@ -423,6 +424,128 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['laptop'],
     initial: [],
     heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
+  },
+  // canvas
+  'preview page': {
+    file: 'components/Preview/preview-page-state.ts',
+    // A ref in ``PreviewTabView``, so a page message or the coming-back check
+    // reads the page as it is now; ``pageView`` mirrors it for drawing.
+    fields: ['framePage.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/Preview/PreviewTabView.tsx',
+      siblings: {
+        info: 'the preview listener the tab frames: data from the server',
+        error: "the last failure to open the listener, or the relay's reason: a message",
+        addressError: 'why what was typed in the address bar cannot be shown: a message',
+        src: 'the address the frame loads',
+        frameKey: 'a counter that makes a new frame element',
+        path: 'the page path the page last reported',
+        pageView: 'the mirror of framePage.current for drawing, set only by movePage',
+        mode: 'browse or pick elements to comment on: a toggle the page mirrors',
+        deviceId: 'the chosen screen size',
+        rotated: 'whether the fixed size is on its side: a toggle',
+        consoleEntries: "the page's console lines: data",
+        consoleOpen: 'whether the console shows: a toggle',
+        comments: 'the comments collected on this page: data',
+        draft: 'the element a comment is being written for: a target',
+        agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
+        resized: "whether the Responsive page's size caption shows after a resize: a toggle a timer turns off",
+      },
+    },
+  },
+  'terminal menu': {
+    file: 'components/Terminal/terminal-menu-state.ts',
+    // Held by ``useReducer(terminalMenuStep)`` in ``TerminalView``.
+    fields: ['terminalMenu'],
+    initial: [],
+    heldIn: {
+      file: 'components/Terminal/TerminalView.tsx',
+      siblings: {
+        modifiers: 'the armed Ctrl and Alt keys, mirrored from modifiersRef for drawing',
+        focusWithin: 'whether focus is inside the terminal: a fact of the page',
+        commandFieldOn: 'whether the command field shows under the key bar: a saved toggle',
+        textSnapshot: "the text Select text shows over the terminal: a target, opened from the menu after it closed",
+        find: 'the find bar while it shows, with its first query: an inline bar beside any menu',
+        hasSelection: "whether the terminal has a selection: xterm's state, mirrored",
+      },
+    },
+  },
+  'dock strip menu': {
+    file: 'components/WorkspacePanel/dock-strip-menu-state.ts',
+    // Held by ``useReducer(dockStripMenuStep)`` in ``DockTabBar``.
+    fields: ['stripMenu'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/DockTabBar.tsx',
+      siblings: { view: 'which ends of the strip are clipped and how many tabs are out of sight: a layout measure' },
+    },
+  },
+  'git actions': {
+    file: 'components/WorkspacePanel/git-actions-state.ts',
+    // Held by ``useReducer(gitActionsStep)`` in ``useGitActions``; a commit
+    // action in flight is its mutation's.
+    fields: ['gitActions'],
+    initial: [],
+    heldIn: { file: 'components/WorkspacePanel/useGitActions.ts', siblings: {} },
+  },
+  'terminal tab': {
+    file: 'components/Terminal/terminal-tab-state.ts',
+    // Held by ``useReducer(terminalTabStep)`` in ``TerminalTabButton``.
+    fields: ['terminalTab'],
+    initial: [],
+    heldIn: { file: 'components/Terminal/TerminalTabButton.tsx', siblings: {} },
+  },
+  'scheduler view': {
+    file: 'components/SchedulerPanel/scheduler-view-state.ts',
+    // Held by ``useReducer(schedulerViewStep)`` in ``useSchedulerView``, for
+    // the Automations overlay and its canvas tab.
+    fields: ['schedulerView'],
+    initial: [],
+    heldIn: { file: 'components/SchedulerPanel/useSchedulerView.ts', siblings: {} },
+  },
+  'task actions': {
+    file: 'components/SchedulerPanel/task-actions-state.ts',
+    // Held by ``useReducer(taskActionsStep)`` in ``useTaskActions``, for an
+    // automation's list row and its detail.
+    fields: ['taskActions'],
+    initial: [],
+    heldIn: { file: 'components/SchedulerPanel/useTaskActions.ts', siblings: {} },
+  },
+  'command output': {
+    file: 'components/WorkspacePanel/command-output-state.ts',
+    // A ref in ``useCommandOutput``, so the read loop folds each answer into
+    // the state as it is now; ``shown`` mirrors it for drawing.
+    fields: ['commandOutput.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/useCommandOutput.ts',
+      siblings: {
+        shown: 'the mirror of commandOutput.current for drawing, set only by move',
+        wake: 'a counter refresh bumps to read again now: a trigger for the read loop',
+      },
+    },
+  },
+  'html frame': {
+    file: 'components/WorkspacePanel/html-frame-state.ts',
+    // Held by ``useReducer(htmlFrameStep)`` in ``HtmlFileFrame``.
+    fields: ['htmlFrame'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/HtmlFileFrame.tsx',
+      siblings: { attempt: 'a counter Retry bumps to open again: a trigger for the open effect' },
+    },
+  },
+  'file text': {
+    file: 'components/viewers/file-text-state.ts',
+    // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file
+    // tab's text and the attachment tab's text both read through.
+    fields: ['fileContents'],
+    initial: [],
+    heldIn: {
+      file: 'components/viewers/useFileText.ts',
+      siblings: { attempt: 'a counter Retry bumps to read the file again: a trigger for the read effect' },
+    },
   },
 }
 

@@ -8,6 +8,7 @@ import { listRowSurface } from '@/components/ui/list-row'
 import { cn } from '@/lib/utils'
 import { CHANGED_FILE_BUTTON_CLASS, ChangedFileLine, DIFF_PEEK_CLASS } from './ChangedFileLine'
 import type { ChangedFileInfo, DiffFileSection } from './diff-helpers'
+import type { Point } from './git-actions-state'
 import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 
@@ -31,8 +32,8 @@ export interface CommitDetailProps {
   expandedCommitFiles: Set<string>
   setExpandedCommitFiles: React.Dispatch<React.SetStateAction<Set<string>>>
   mobile?: boolean
-  setMobileFileActions: React.Dispatch<React.SetStateAction<ChangedFileInfo | null>>
-  setDesktopFileActions: React.Dispatch<React.SetStateAction<{ file: ChangedFileInfo; x: number; y: number } | null>>
+  /** Opens a changed file's actions: at the pointer, or (with no point) a phone's sheet. */
+  onFileActions: (file: ChangedFileInfo, at?: Point) => void
 }
 
 export function CommitSyncBadge({
@@ -73,8 +74,7 @@ export function CommitDetail({
   expandedCommitFiles,
   setExpandedCommitFiles,
   mobile = false,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onFileActions,
 }: CommitDetailProps) {
   const [shownCount, setShownCount] = useState(COMMIT_FILES_PAGE)
   // Stable, so toggling one file re-renders that file's row alone.
@@ -115,8 +115,7 @@ export function CommitDetail({
             fileDiff={commitDiffSections.get(changedFile.path)?.diff}
             onToggle={toggleFileExpanded}
             mobile={mobile}
-            setMobileFileActions={setMobileFileActions}
-            setDesktopFileActions={setDesktopFileActions}
+            onFileActions={onFileActions}
           />
         ))}
       </ul>
@@ -140,8 +139,7 @@ interface CommitFileRowProps {
   fileDiff: string | undefined
   onToggle: (path: string) => void
   mobile: boolean
-  setMobileFileActions: CommitDetailProps['setMobileFileActions']
-  setDesktopFileActions: CommitDetailProps['setDesktopFileActions']
+  onFileActions: CommitDetailProps['onFileActions']
 }
 
 /** One changed file; memoized so opening one file leaves the others alone. */
@@ -151,8 +149,7 @@ const CommitFileRow = memo(function CommitFileRow({
   fileDiff,
   onToggle,
   mobile,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onFileActions,
 }: CommitFileRowProps) {
   return (
     <li>
@@ -164,15 +161,11 @@ const CommitFileRow = memo(function CommitFileRow({
               type="button"
               onClick={(e) => { e.stopPropagation(); onToggle(changedFile.path) }}
               enabled={mobile}
-              onLongPress={() => setMobileFileActions(changedFile)}
+              onLongPress={() => onFileActions(changedFile)}
               onContextMenu={(e) => {
                 if (!mobile) {
                   e.preventDefault()
-                  setDesktopFileActions({
-                    file: changedFile,
-                    x: e.clientX,
-                    y: e.clientY,
-                  })
+                  onFileActions(changedFile, { x: e.clientX, y: e.clientY })
                 }
               }}
               className={cn(CHANGED_FILE_BUTTON_CLASS, 'h-(--spacing-list-row) w-full pr-2 text-(--color-text-2)', listRowSurface())}

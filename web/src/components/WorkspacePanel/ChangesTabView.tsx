@@ -26,8 +26,7 @@ export function ChangesTabView({
   changedFiles,
   selectedFilePath,
   onRefresh,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onFileActions,
 }: {
   workspace: string
   /** The workspace's Git view state (expanded rows). */
@@ -38,8 +37,7 @@ export function ChangesTabView({
   changedFiles: ChangedFileInfo[]
   selectedFilePath: string | null
   onRefresh: () => void
-  setMobileFileActions: GitReviewSubPanelProps['setMobileFileActions']
-  setDesktopFileActions: GitReviewSubPanelProps['setDesktopFileActions']
+  onFileActions: GitReviewSubPanelProps['onFileActions']
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const rememberScroll = useScrollMemory(`review:${workspace}:changes`, scrollRef)
@@ -91,8 +89,7 @@ export function ChangesTabView({
           expandedDiffs={expandedDiffs}
           toggleDiffExpanded={toggleDiffExpanded}
           mobile={mobile}
-          setMobileFileActions={setMobileFileActions}
-          setDesktopFileActions={setDesktopFileActions}
+          onFileActions={onFileActions}
         />
       </div>
     </div>

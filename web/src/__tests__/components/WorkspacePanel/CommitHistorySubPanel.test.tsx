@@ -33,10 +33,8 @@ function renderPanel(overrides: Partial<CommitHistorySubPanelProps> = {}) {
     commitsScrollRef: { current: null },
     openCommitTab: noop,
     mobile: true,
-    setMobileCommitActions: noop,
-    setDesktopCommitActions: noop,
-    setMobileFileActions: noop,
-    setDesktopFileActions: noop,
+    onCommitActions: noop,
+    onFileActions: noop,
     ...overrides,
   }
   return render(<CommitHistorySubPanel {...props} />)

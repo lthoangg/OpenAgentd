@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   useScheduledTasksQuery,
 } from '@/queries'
@@ -6,13 +6,14 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { computerMidSentence } from '@/lib/app-backend'
-import { NEW_SCHEDULED_TASK, useUIStore } from '@/stores/useUIStore'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { Button } from '@/components/ui/button'
 import { CreateTaskForm } from './SchedulerPanel/CreateTaskForm'
 import { TaskDetailView } from './SchedulerPanel/TaskDetailView'
 import { TaskListPane } from './SchedulerPanel/TaskListPane'
 import { useSchedulerDraftGuard } from './SchedulerPanel/draftGuard'
+import { viewedTaskId } from './SchedulerPanel/scheduler-view-state'
+import { useSchedulerView } from './SchedulerPanel/useSchedulerView'
 
 interface SchedulerPanelProps {
   open: boolean
@@ -32,11 +33,9 @@ export function SchedulerPanel({
   const { guard, provide } = useSchedulerDraftGuard()
   const close = () => guard(onClose)
 
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
-  const [mobilePane, setMobilePane] = useState<'list' | 'detail' | 'create'>('list')
-  // Desktop shows a task, not an empty form: the first one until the user
-  // picks another or asks for "New task".
-  const [creating, setCreating] = useState(false)
+  // The list, a task, or the New form (scheduler-view-state). A phone shows
+  // one of them; a desktop shows the list beside a task or the form.
+  const [view, sendView] = useSchedulerView({ takesRequests: open })
   // The detail / create pane, so an empty list's "New task" can reach its form.
   const detailRef = useRef<HTMLDivElement>(null)
 
@@ -52,59 +51,30 @@ export function SchedulerPanel({
 
   const tasks = tasksQuery.data?.tasks ?? []
 
-  const selectedTask = selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) : null
+  // Desktop shows a task, not an empty form: the first one until the user
+  // picks another or asks for "New task" (also when the picked one is gone).
+  const viewedTask = tasks.find((t) => t.id === viewedTaskId(view)) ?? null
+  const selectedTask = viewedTask ?? (!isMobile && view.kind !== 'create' ? tasks[0] ?? null : null)
+  const selectedTaskId = selectedTask?.id ?? null
 
-  // Desktop opens on the first task's detail rather than an empty form.
-  const firstTaskId = tasks[0]?.id ?? null
-  useEffect(() => {
-    if (!open || isMobile || creating || selectedTask || firstTaskId === null) return
-    setSelectedTaskId(firstTaskId)
-  }, [open, isMobile, creating, selectedTask, firstTaskId])
+  const handleSelectTask = (id: string) => guard(() => sendView({ type: 'select', taskId: id }))
 
-  const focusTaskId = useUIStore((s) => s.scheduledTaskFocus)
-  useEffect(() => {
-    if (!open || !focusTaskId) return
-    if (focusTaskId === NEW_SCHEDULED_TASK) {
-      setCreating(true)
-      setSelectedTaskId(null)
-      if (isMobile) setMobilePane('create')
-    } else {
-      setSelectedTaskId(focusTaskId)
-      if (isMobile) setMobilePane('detail')
-    }
-    useUIStore.getState().focusScheduledTask(null)
-  }, [focusTaskId, isMobile, open])
-
-  const handleSelectTask = (id: string) => guard(() => {
-    setCreating(false)
-    setSelectedTaskId(id)
-    if (isMobile) setMobilePane('detail')
-  })
-
-  const handleCloseDetail = () => {
-    setSelectedTaskId(null)
-    setCreating(true)
-    if (isMobile) setMobilePane('list')
-  }
+  // A closed, deleted or saved task: a phone goes back to the list, a
+  // desktop to the New form beside it.
+  const handleCloseDetail = () => sendView(isMobile ? { type: 'back' } : { type: 'create' })
 
   const handleTaskDeleted = (id: string) => {
     if (selectedTaskId === id) handleCloseDetail()
   }
 
-  const handleOpenCreate = () => guard(() => {
-    setCreating(true)
-    setSelectedTaskId(null)
-    if (isMobile) setMobilePane('create')
-  })
+  const handleOpenCreate = () => guard(() => sendView({ type: 'create' }))
 
-  const handleBackToList = () => guard(() => {
-    setMobilePane('list')
-  })
+  const handleBackToList = () => guard(() => sendView({ type: 'back' }))
 
-  const showList = !isMobile || mobilePane === 'list'
+  const showList = !isMobile || view.kind === 'list'
   // A phone's list carries a large title, as Sessions and Settings do (mockup J9).
-  const largeTitle = useIsPhone() && mobilePane === 'list'
-  const showDetail = !isMobile || mobilePane === 'detail' || mobilePane === 'create'
+  const largeTitle = useIsPhone() && view.kind === 'list'
+  const showDetail = !isMobile || view.kind !== 'list'
 
   return (
     <AppOverlay
@@ -112,7 +82,7 @@ export function SchedulerPanel({
       onClose={close}
       // A phone's Back (Escape here) leaves a task for the list before it
       // closes the sheet, as the ‹ does.
-      onEscape={isMobile && mobilePane !== 'list' ? () => guard(handleBackToList) : undefined}
+      onEscape={isMobile && view.kind !== 'list' ? handleBackToList : undefined}
       label="Automations"
       maxWidth={OVERLAY_MAX_WIDTH.split}
     >
@@ -121,30 +91,30 @@ export function SchedulerPanel({
         title={
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">
-              {isMobile && mobilePane === 'create'
+              {isMobile && view.kind === 'create'
                 ? 'New automation'
-                : isMobile && mobilePane === 'detail'
+                : isMobile && view.kind === 'detail'
                   ? (selectedTask?.name ?? 'Automation')
                   : largeTitle ? '' : 'Automations'}
             </span>
           </span>
         }
         subtitle={
-          !largeTitle && (!isMobile || mobilePane === 'list') ? computerLine : undefined
+          !largeTitle && (!isMobile || view.kind === 'list') ? computerLine : undefined
         }
         onClose={close}
         closeLabel="Close automations"
-        back={isMobile && mobilePane !== 'list'
+        back={isMobile && view.kind !== 'list'
           ? { label: 'Automations', onBack: handleBackToList, ariaLabel: 'Back to automations' }
           : undefined}
         actions={
           <>
-            {!isMobile && tasks.length > 0 && (selectedTaskId !== null || !creating) && (
+            {!isMobile && tasks.length > 0 && view.kind !== 'create' && (
               <Button size="sm" className="md:h-7" onClick={handleOpenCreate}>
                 New
               </Button>
             )}
-            {isMobile && mobilePane === 'list' && (
+            {isMobile && view.kind === 'list' && (
               <Button size="sm" onClick={handleOpenCreate}>
                 New
               </Button>
@@ -185,7 +155,7 @@ export function SchedulerPanel({
           // Container, not viewport, breakpoints: the same forms render in
           // the review dock's Schedule tab at a fraction of the window.
           <div ref={detailRef} className="@container flex flex-1 flex-col overflow-hidden">
-            {selectedTask && (!isMobile || mobilePane === 'detail') ? (
+            {selectedTask && (!isMobile || view.kind === 'detail') ? (
               <TaskDetailView
                 key={selectedTask.id}
                 task={selectedTask}

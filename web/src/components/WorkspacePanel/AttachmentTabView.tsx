@@ -3,7 +3,7 @@
  * Uploads live in the session folder, not the workspace, so this reads the
  * file by URL instead of going through the workspace file preview.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Download, ExternalLink } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -14,6 +14,7 @@ import { FileLightboxGeneric, triggerDownload, type FileLightboxItem } from '../
 import { PdfDocumentViewer } from '../PdfDocumentViewer'
 import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
+import { useFileText } from '../viewers/useFileText'
 
 function ImageView({ item }: { item: FileLightboxItem }) {
   const [error, setError] = useState(false)
@@ -34,27 +35,19 @@ function ImageView({ item }: { item: FileLightboxItem }) {
 }
 
 function TextView({ item }: { item: FileLightboxItem }) {
-  const [content, setContent] = useState<string | null>(item.textContent ?? null)
-  const [failed, setFailed] = useState(false)
-  // Bumped by Retry so the file is fetched again.
-  const [attempt, setAttempt] = useState(0)
+  // The text came with the attachment, or is read from its address (``useFileText``).
+  const { fileContents, retry } = useFileText({
+    url: item.textContent !== undefined || !item.src ? null : item.src,
+    initialText: item.textContent ?? null,
+  })
   // A data: URL can be the whole file; its name and size identify it well enough.
   const scrollRef = useScrollMemory<HTMLPreElement>(`attachment:${item.name}:${item.src.startsWith('data:') ? item.src.length : item.src}`)
-  useEffect(() => {
-    if (item.textContent !== undefined || !item.src) return
-    let cancelled = false
-    fetch(item.src)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-      .then((t) => { if (!cancelled) setContent(t) })
-      .catch(() => { if (!cancelled) setFailed(true) })
-    return () => { cancelled = true }
-  }, [item.src, item.textContent, attempt])
-  if (failed) return <LoadError message="Couldn't load the file." onRetry={() => { setFailed(false); setAttempt((n) => n + 1) }} className="m-3" />
+  if (fileContents.kind === 'failed') return <LoadError message="Couldn't load the file." onRetry={retry} className="m-3" />
   // Until the file arrives: lines where its text will be.
-  if (content === null) return <DockLinesSkeleton label="Loading attachment" lines={6} className="p-4" />
+  if (fileContents.kind === 'loading') return <DockLinesSkeleton label="Loading attachment" lines={6} className="p-4" />
   return (
     <pre ref={scrollRef} className="selectable-text h-full overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-relaxed text-(--color-text) [overflow-wrap:anywhere]">
-      {content}
+      {fileContents.text}
     </pre>
   )
 }

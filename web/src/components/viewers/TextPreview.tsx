@@ -25,6 +25,8 @@ import type { MarkdownView } from './file-kind'
 import { LineWindow } from './LineWindow'
 import type { LineWindowHandle } from './LineWindow'
 import { findShortcut, ViewerFind } from './ViewerFind'
+import { shownText } from './file-text-state'
+import { useFileText } from './useFileText'
 import type { WorkspaceFileInfo } from '@/api/types'
 
 /** Fewest characters the line-number gutter is wide; it grows for longer files. */
@@ -201,14 +203,18 @@ export function TextPreview({
 }) {
   const tooLarge = file.size > MAX_TEXT_PREVIEW_BYTES
   const rendered = markdownView === 'rendered'
-  const [content, setContent] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(!tooLarge)
-  // Retry on a failed load: bumping it runs the fetch again.
-  const [attempt, setAttempt] = useState(0)
+  const deleted = file.deleted === true
+  // The file's text: loading, shown, or failed (``useFileText``). ``mtime``
+  // and ``size`` come from the workspace listing, which reloads when a file
+  // changes on disk or the agent edits it: the open file is read again then,
+  // the shown text staying up until the new one arrives.
+  const { fileContents, retry } = useFileText({
+    url: tooLarge || deleted ? null : codingWorkspaceFileUrl(workspace, file.path),
+    version: `${file.mtime}:${file.size}`,
+  })
+  const content = shownText(fileContents)
   const [selection, setSelection] = useState<{ anchor: number; focus: number } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const deleted = file.deleted === true
   const containerRef = useRef<HTMLDivElement>(null)
   const windowRef = useRef<LineWindowHandle>(null)
   const sourceScrollEl = useRef<HTMLDivElement>(null)
@@ -269,35 +275,6 @@ export function TextPreview({
       document.removeEventListener('touchend', handleMouseUp)
     }
   }, [dragging])
-
-  useEffect(() => {
-    if (tooLarge || deleted) return
-    let cancelled = false
-    fetch(codingWorkspaceFileUrl(workspace, file.path))
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.text()
-      })
-      .then((text) => {
-        if (!cancelled) {
-          setContent(text)
-          setError(null)
-          setLoading(false)
-        }
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : String(e))
-          setLoading(false)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-    // ``mtime`` and ``size`` come from the workspace listing, which reloads
-    // when a file changes on disk or the agent edits it: the open file is
-    // read again then, the shown text staying up until the new one arrives.
-  }, [workspace, file.path, file.mtime, file.size, tooLarge, deleted, attempt])
 
   // Highlight the full content, split into per-line HTML strings. Small files
   // highlight synchronously; large ones show plain lines at once and swap in
@@ -360,17 +337,13 @@ export function TextPreview({
     )
   }
   // The file's lines on their way, where they will be (Rulebook 10).
-  if (loading) return <DockLinesSkeleton label="Loading file" lines={8} className="oa-fade-in-late px-4 py-3" />
-  if (error) {
-    if (error.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
+  if (fileContents.kind === 'loading') return <DockLinesSkeleton label="Loading file" lines={8} className="oa-fade-in-late px-4 py-3" />
+  if (fileContents.kind === 'failed') {
+    if (fileContents.message.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
     return (
       <LoadError
         message="Couldn't load the file."
-        onRetry={() => {
-          setError(null)
-          setLoading(true)
-          setAttempt((n) => n + 1)
-        }}
+        onRetry={retry}
         className="m-3"
       />
     )

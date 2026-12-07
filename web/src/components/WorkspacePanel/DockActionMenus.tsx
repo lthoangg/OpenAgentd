@@ -7,7 +7,6 @@
  * too because both surfaces open it: a confirm dialog has no ×, Cancel
  * dismisses it, and the destructive action is never the default.
  */
-import { useState } from 'react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
@@ -15,38 +14,27 @@ import { MenuAction } from '@/components/ui/menu-action'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { ChangedFileInfo } from './diff-helpers'
 import { copyText } from '@/lib/copy-text'
+import type { CommitAction, GitActions, GitActionsEvent } from './git-actions-state'
 
-export interface CommitActionTarget {
-  sha: string
-  shortSha: string
-  subject: string
-}
-
-type At<T> = T & { x: number; y: number }
+export type { CommitActionTarget } from './git-actions-state'
 
 export interface DockActionMenusProps {
   /** The workspace's absolute path: "Copy path" joins the file's path onto it. */
   workspace: string
-  mobileFileActions: ChangedFileInfo | null
-  setMobileFileActions: (value: ChangedFileInfo | null) => void
-  desktopFileActions: { file: ChangedFileInfo; x: number; y: number } | null
-  setDesktopFileActions: (value: { file: ChangedFileInfo; x: number; y: number } | null) => void
-  mobileCommitActions: CommitActionTarget | null
-  setMobileCommitActions: (value: CommitActionTarget | null) => void
-  desktopCommitActions: At<CommitActionTarget> | null
-  setDesktopCommitActions: (value: At<CommitActionTarget> | null) => void
+  /** The open menu or confirmation (``git-actions-state``). */
+  actions: GitActions
+  send: (event: GitActionsEvent) => void
   isLatestCommit: boolean
+  /** A commit action is running: its rows say so and wait. */
   gitActionPending: boolean
   /** Whether ``path`` has working-tree changes (a diff tab would be empty otherwise). */
   hasWorkingDiff: (path: string) => boolean
   onOpenFile: (path: string) => void
   onOpenDiffTab: (file: ChangedFileInfo) => void
   onOpenCommitTab: (sha: string) => void
-  onUndoCommit: () => void
-  onRevertCommit: (sha: string, shortSha: string) => void
-  discardTarget: ChangedFileInfo | null
-  setDiscardTarget: (value: ChangedFileInfo | null) => void
-  /** Discards ``discardTarget``; the confirmation shows it working until this settles. */
+  /** Runs a confirmed undo or revert. */
+  onCommitAction: (action: CommitAction) => void
+  /** Discards the file being confirmed; the confirmation shows it working until this settles. */
   onConfirmDiscard: () => void | Promise<unknown>
 }
 
@@ -58,40 +46,33 @@ function copy(text: string) {
 
 export function DockActionMenus({
   workspace,
-  mobileFileActions,
-  setMobileFileActions,
-  desktopFileActions,
-  setDesktopFileActions,
-  mobileCommitActions,
-  setMobileCommitActions,
-  desktopCommitActions,
-  setDesktopCommitActions,
+  actions,
+  send,
   isLatestCommit,
   gitActionPending,
   hasWorkingDiff,
   onOpenFile,
   onOpenDiffTab,
   onOpenCommitTab,
-  onUndoCommit,
-  onRevertCommit,
-  discardTarget,
-  setDiscardTarget,
+  onCommitAction,
   onConfirmDiscard,
 }: DockActionMenusProps) {
-  const [commitConfirm, setCommitConfirm] = useState<{ kind: 'undo' } | { kind: 'revert'; sha: string; shortSha: string } | null>(null)
+  const close = () => send({ type: 'close' })
+  const askDiscard = (file: ChangedFileInfo) => send({ type: 'askDiscard', file })
+  const askCommit = (action: CommitAction) => send({ type: 'askCommit', action })
   // The phone's sheets: the same choices as the right-click menus, as the
   // app's ActionSheet (destructive last). A row closes the sheet first.
-  const file = mobileFileActions
+  const file = actions.kind === 'fileMenu' && actions.at === null ? actions.file : null
   const fileSheetItems: ActionSheetItem[] = file
     ? [
         ...(hasWorkingDiff(file.path) ? [{ id: 'diff', label: 'Open diff in tab', run: () => onOpenDiffTab(file) }] : []),
         ...(file.status !== 'D' ? [{ id: 'open', label: 'Open file', run: () => onOpenFile(file.path) }] : []),
         { id: 'copy-path', label: 'Copy path', run: () => copy(absoluteWorkspacePath(workspace, file.path)) },
         { id: 'copy-relative-path', label: 'Copy relative path', run: () => copy(file.path) },
-        { id: 'discard', label: 'Discard changes…', danger: true, separatorBefore: true, run: () => setDiscardTarget(file) },
+        { id: 'discard', label: 'Discard changes…', danger: true, separatorBefore: true, run: () => askDiscard(file) },
       ]
     : []
-  const commit = mobileCommitActions
+  const commit = actions.kind === 'commitMenu' && actions.at === null ? actions.commit : null
   const commitSheetItems: ActionSheetItem[] = commit
     ? [
         { id: 'open', label: 'Open in tab', disabled: gitActionPending, run: () => onOpenCommitTab(commit.sha) },
@@ -102,7 +83,7 @@ export function DockActionMenus({
           label: gitActionPending ? 'Reverting…' : 'Revert commit…',
           separatorBefore: true,
           disabled: gitActionPending,
-          run: () => setCommitConfirm({ kind: 'revert', sha: commit.sha, shortSha: commit.shortSha }),
+          run: () => askCommit({ kind: 'revert', sha: commit.sha, shortSha: commit.shortSha }),
         },
         ...(isLatestCommit
           ? [{
@@ -110,46 +91,51 @@ export function DockActionMenus({
               label: gitActionPending ? 'Undoing…' : 'Undo commit…',
               danger: true,
               disabled: gitActionPending,
-              run: () => setCommitConfirm({ kind: 'undo' }),
+              run: () => askCommit({ kind: 'undo' }),
             }]
           : []),
       ]
     : []
+  // The pointer menus: the point is the event's, a new object per open, so
+  // a second right click while one fades reopens it there (ContextMenu).
+  const commitMenu = actions.kind === 'commitMenu' && actions.at !== null ? { commit: actions.commit, at: actions.at } : null
+  const fileMenu = actions.kind === 'fileMenu' && actions.at !== null ? { file: actions.file, at: actions.at } : null
+  const discarding = actions.kind === 'confirmDiscard' ? actions.file : null
+  const commitConfirm = actions.kind === 'confirmCommit' ? actions.action : null
   return (
     <>
       <ActionSheet
-        open={mobileFileActions !== null}
-        onClose={() => setMobileFileActions(null)}
-        title={mobileFileActions?.path ?? ''}
+        open={file !== null}
+        onClose={close}
+        title={file?.path ?? ''}
         items={fileSheetItems}
       />
 
       <ActionSheet
-        open={mobileCommitActions !== null}
-        onClose={() => { if (!gitActionPending) setMobileCommitActions(null) }}
-        title={mobileCommitActions?.subject ?? ''}
-        description={mobileCommitActions?.shortSha}
+        open={commit !== null}
+        onClose={() => { if (!gitActionPending) close() }}
+        title={commit?.subject ?? ''}
+        description={commit?.shortSha}
         items={commitSheetItems}
       />
 
-      {desktopCommitActions && (() => {
-        const c = desktopCommitActions
-        const dismiss = () => setDesktopCommitActions(null)
+      {commitMenu && (() => {
+        const c = commitMenu.commit
         return (
-          <ContextMenu label={`Actions for commit ${c.shortSha}`} onDismiss={dismiss} at={c}>
-            <MenuAction onDismiss={dismiss} onSelect={() => onOpenCommitTab(c.sha)}>Open in tab</MenuAction>
-            <MenuAction onDismiss={dismiss} onSelect={() => copy(c.sha)}>Copy commit ID</MenuAction>
-            <MenuAction onDismiss={dismiss} onSelect={() => copy(c.subject)}>Copy message</MenuAction>
+          <ContextMenu label={`Actions for commit ${c.shortSha}`} onDismiss={close} at={commitMenu.at}>
+            <MenuAction onDismiss={close} onSelect={() => onOpenCommitTab(c.sha)}>Open in tab</MenuAction>
+            <MenuAction onDismiss={close} onSelect={() => copy(c.sha)}>Copy commit ID</MenuAction>
+            <MenuAction onDismiss={close} onSelect={() => copy(c.subject)}>Copy message</MenuAction>
             {MENU_DIVIDER}
             <MenuAction
-              onDismiss={dismiss}
+              onDismiss={close}
               disabled={gitActionPending}
-              onSelect={() => setCommitConfirm({ kind: 'revert', sha: c.sha, shortSha: c.shortSha })}
+              onSelect={() => askCommit({ kind: 'revert', sha: c.sha, shortSha: c.shortSha })}
             >
               {gitActionPending ? 'Reverting…' : 'Revert commit…'}
             </MenuAction>
             {isLatestCommit && (
-              <MenuAction onDismiss={dismiss} disabled={gitActionPending} danger onSelect={() => setCommitConfirm({ kind: 'undo' })}>
+              <MenuAction onDismiss={close} disabled={gitActionPending} danger onSelect={() => askCommit({ kind: 'undo' })}>
                 {gitActionPending ? 'Undoing…' : 'Undo commit…'}
               </MenuAction>
             )}
@@ -157,33 +143,32 @@ export function DockActionMenus({
         )
       })()}
 
-      {desktopFileActions && (() => {
-        const f = desktopFileActions.file
-        const dismiss = () => setDesktopFileActions(null)
+      {fileMenu && (() => {
+        const f = fileMenu.file
         return (
-          <ContextMenu label={`Actions for ${f.path}`} onDismiss={dismiss} at={desktopFileActions}>
-            {hasWorkingDiff(f.path) && <MenuAction onDismiss={dismiss} onSelect={() => onOpenDiffTab(f)}>Open diff in tab</MenuAction>}
-            {f.status !== 'D' && <MenuAction onDismiss={dismiss} onSelect={() => onOpenFile(f.path)}>Open file</MenuAction>}
-            <MenuAction onDismiss={dismiss} onSelect={() => copy(absoluteWorkspacePath(workspace, f.path))}>Copy path</MenuAction>
-            <MenuAction onDismiss={dismiss} onSelect={() => copy(f.path)}>Copy relative path</MenuAction>
+          <ContextMenu label={`Actions for ${f.path}`} onDismiss={close} at={fileMenu.at}>
+            {hasWorkingDiff(f.path) && <MenuAction onDismiss={close} onSelect={() => onOpenDiffTab(f)}>Open diff in tab</MenuAction>}
+            {f.status !== 'D' && <MenuAction onDismiss={close} onSelect={() => onOpenFile(f.path)}>Open file</MenuAction>}
+            <MenuAction onDismiss={close} onSelect={() => copy(absoluteWorkspacePath(workspace, f.path))}>Copy path</MenuAction>
+            <MenuAction onDismiss={close} onSelect={() => copy(f.path)}>Copy relative path</MenuAction>
             {MENU_DIVIDER}
-            <MenuAction onDismiss={dismiss} danger onSelect={() => setDiscardTarget(f)}>Discard changes…</MenuAction>
+            <MenuAction onDismiss={close} danger onSelect={() => askDiscard(f)}>Discard changes…</MenuAction>
           </ContextMenu>
         )
       })()}
 
       <ConfirmDialog
-        open={discardTarget !== null}
-        onOpenChange={(open) => { if (!open) setDiscardTarget(null) }}
+        open={discarding !== null}
+        onOpenChange={(open) => { if (!open) close() }}
         title="Discard changes?"
-        description={<>Every change in <span className="font-mono text-(--color-text)">{discardTarget?.path}</span> goes back to the last commit. This can&apos;t be undone.</>}
+        description={<>Every change in <span className="font-mono text-(--color-text)">{discarding?.path}</span> goes back to the last commit. This can&apos;t be undone.</>}
         confirmLabel="Discard changes"
         onConfirm={onConfirmDiscard}
       />
 
       <ConfirmDialog
         open={commitConfirm !== null}
-        onOpenChange={(open) => { if (!open) setCommitConfirm(null) }}
+        onOpenChange={(open) => { if (!open) close() }}
         tone={commitConfirm?.kind === 'undo' ? 'danger' : 'default'}
         title={commitConfirm?.kind === 'undo' ? 'Undo the last commit?' : `Revert commit ${commitConfirm?.kind === 'revert' ? commitConfirm.shortSha : ''}?`}
         description={commitConfirm?.kind === 'undo'
@@ -191,8 +176,7 @@ export function DockActionMenus({
           : 'A new commit is added that undoes this commit\'s changes. History is kept.'}
         confirmLabel={commitConfirm?.kind === 'undo' ? 'Undo commit' : 'Revert commit'}
         onConfirm={() => {
-          if (commitConfirm?.kind === 'undo') onUndoCommit()
-          else if (commitConfirm?.kind === 'revert') onRevertCommit(commitConfirm.sha, commitConfirm.shortSha)
+          if (commitConfirm) onCommitAction(commitConfirm)
         }}
       />
     </>

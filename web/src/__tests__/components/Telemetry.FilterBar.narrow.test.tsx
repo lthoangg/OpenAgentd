@@ -12,7 +12,7 @@ mock.module('@/hooks/use-element-width', () => ({
   useElementWidthSelect: (_ref: unknown, select: (width: number) => unknown) => select(barWidth),
 }))
 
-const { FilterBar } = await import('@/components/Telemetry/FilterBar')
+const { FilterBar, filterFold } = await import('@/components/Telemetry/FilterBar')
 
 afterEach(() => {
   cleanup()
@@ -57,5 +57,12 @@ describe('FilterBar in a narrow canvas', () => {
     renderBar()
     expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Failed only' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('names one fold for each layout: a phone\'s sheet wins over the width', () => {
+    expect(filterFold({ phone: true, narrow: false })).toBe('sheet')
+    expect(filterFold({ phone: true, narrow: true })).toBe('sheet')
+    expect(filterFold({ phone: false, narrow: true })).toBe('popover')
+    expect(filterFold({ phone: false, narrow: false })).toBe('inline')
   })
 })

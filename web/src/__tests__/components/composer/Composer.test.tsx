@@ -71,6 +71,15 @@ describe('Composer (docked)', () => {
     expect(screen.queryByTestId('docked-composer')).toBeNull()
   })
 
+  // The new chat's box opens four lines tall: room to write a first message.
+  it('opens the new-session box four lines tall, and the docked one at one', () => {
+    wrap(<Composer onSubmit={() => {}} placement="inline" />)
+    expect(screen.getByRole('textbox').className).toContain('min-h-[4lh]')
+    cleanup()
+    wrap(<Composer onSubmit={() => {}} />)
+    expect(screen.getByRole('textbox').className).not.toContain('min-h-[4lh]')
+  })
+
   it('carries the deck it is given beside Send', () => {
     wrap(<Composer onSubmit={() => {}} deck={<span>deck-slot</span>} deckEnd={<span>ring-slot</span>} />)
     const deck = document.querySelector('[data-run-deck]') as HTMLElement

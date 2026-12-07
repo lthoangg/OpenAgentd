@@ -238,6 +238,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       floating
       filesBelow={placement === 'inline' && !isMobile}
       suggestionsBelow={placement === 'inline' && !isMobile}
+      roomy={placement === 'inline' && !isMobile}
       {...inputProps}
       onSubmit={handleSubmit}
     />

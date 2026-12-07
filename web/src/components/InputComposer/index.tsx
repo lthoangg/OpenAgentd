@@ -86,6 +86,8 @@ export interface InputComposerProps {
    */
   filesBelow?: boolean
   suggestionsBelow?: boolean
+  /** The new chat's centered composer: the box opens four lines tall, room to write a first message. */
+  roomy?: boolean
   /**
    * The run deck's "+" control, given what it may do to the draft. Without
    * it the row shows a plain Attach button.
@@ -182,6 +184,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   floating = false,
   filesBelow = false,
   suggestionsBelow,
+  roomy = false,
   renderPlus,
   deck,
   deckEnd,
@@ -599,6 +602,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
           // Shared with the mirror, so the caret stays on the painted text.
           COMPOSER_TEXT_CLASS,
           isComposing ? 'text-(--color-text)' : 'text-transparent',
+          roomy && 'min-h-[4lh]',
         )}
         // Cap matches the ``resize()`` ceiling in autosize.ts so the
         // JS-driven height and the CSS limit stay in lockstep.

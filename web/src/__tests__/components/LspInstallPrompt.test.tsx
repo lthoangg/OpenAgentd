@@ -42,8 +42,8 @@ it('asks in one line, naming the workspace, and installs after consent', async (
 
   const line = screen.getByRole('status', { name: 'Install TypeScript language tools' })
   expect(line).toHaveTextContent('Install TypeScript tools for project?')
-  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Later', 'Install'])
-  fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Later', 'Install tools'])
+  fireEvent.click(screen.getByRole('button', { name: 'Install tools' }))
 
   await waitFor(() => expect(installTypeScriptLsp).toHaveBeenCalledTimes(1))
   // Done: the line leaves and a toast says so.
@@ -65,7 +65,7 @@ it('says "Installing TypeScript tools…" with nothing to press while it install
   installGate = new Promise((resolve) => { finish = resolve })
   render(<LspInstallPrompt />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Install tools' }))
 
   expect(await screen.findByText('Installing TypeScript tools…')).toBeInTheDocument()
   expect(screen.queryByRole('button')).toBeNull()
@@ -74,7 +74,7 @@ it('says "Installing TypeScript tools…" with nothing to press while it install
 
 it('does not carry a finished install into a later request from another computer', async () => {
   render(<LspInstallPrompt />)
-  fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Install tools' }))
   await waitFor(() => expect(lspRequestOf(useLspInstallStore.getState().lspPrompt)).toBeNull())
 
   act(() => {
@@ -86,14 +86,14 @@ it('does not carry a finished install into a later request from another computer
     })
   })
 
-  expect(await screen.findByRole('button', { name: 'Install' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Install tools' })).toBeInTheDocument()
 })
 
 it('keeps the line with Retry and says why in a toast when the install fails', async () => {
   installError = new Error('The download was refused by the registry.')
   render(<LspInstallPrompt />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Install tools' }))
 
   await waitFor(() => expect(toasts().map((t) => t.title)).toEqual(["Couldn't install TypeScript tools"]))
   expect(toasts()[0].description).toBe('The download was refused by the registry.')
@@ -105,7 +105,7 @@ it('an install that finishes after another folder asks leaves that folder\'s lin
   let finish: () => void = () => {}
   installGate = new Promise((resolve) => { finish = resolve })
   render(<LspInstallPrompt />)
-  fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Install tools' }))
   await waitFor(() => expect(installTypeScriptLsp).toHaveBeenCalledTimes(1))
 
   const other = { workspace: '/other', languageServerVersion: '1.2.3', typeScriptVersion: '5.8.2' }

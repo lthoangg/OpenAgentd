@@ -232,9 +232,9 @@ describe('UpdateCard — platform lifecycle', () => {
     expect(screen.getByText('OpenAgentd 1.71.0 is available')).toBeInTheDocument()
     expect(downloads()).toHaveLength(0)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download update' }))
     await waitFor(() => expect(downloads()).toHaveLength(1))
-    expect(await screen.findByRole('button', { name: 'Install' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Install update' })).toBeInTheDocument()
   })
 
   it('installs an Android APK without a restart and stays ready to retry', async () => {
@@ -244,11 +244,11 @@ describe('UpdateCard — platform lifecycle', () => {
 
     expect(screen.getByText('OpenAgentd 1.71.0 is ready')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /restart/i })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Install update' }))
 
     await waitFor(() => expect(installs()).toHaveLength(1))
     // Android's installer took over; the line is back for another try.
-    expect(await screen.findByRole('button', { name: 'Install' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Install update' })).toBeInTheDocument()
     expect(toasts()).toHaveLength(0)
   })
 
@@ -321,7 +321,7 @@ describe('UpdateCard — one line, one decision', () => {
     await mountWith(AVAILABLE)
 
     await waitFor(() => expect(downloads()).toHaveLength(1))
-    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Download update' })).toBeNull()
 
     expect(await screen.findByText('OpenAgentd 1.71.0 is ready')).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Later', 'Restart to update'])

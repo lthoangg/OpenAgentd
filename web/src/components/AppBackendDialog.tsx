@@ -7,8 +7,7 @@
  * desktop app, and holds the rest (the account's phones, the network
  * switches): Devices… at the foot opens it. One close button, in the header.
  */
-import { Monitor } from 'lucide-react'
-import { AppOverlay, OverlayHeader } from '@/components/ui/app-overlay'
+import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { OVERLAY_BODY } from '@/components/ui/panel-tokens'
 import { AppBackendPanel, type AppBackendPrefill } from '@/components/AppBackendPanel'
 import { useDesktopAccountRows } from '@/components/DesktopAccountRows'
@@ -33,12 +32,8 @@ export function AppBackendDialog({ open, onOpenChange, prefill = null }: AppBack
   // Always mounted: AppOverlay owns the enter and exit, so closing fades out
   // like every other overlay instead of snapping shut.
   return (
-    <AppOverlay open={open} onClose={() => onOpenChange(false)} label="Computers" maxWidth="640px">
-      <OverlayHeader
-        title="Computers"
-        icon={<Monitor size={14} />}
-        onClose={() => onOpenChange(false)}
-      />
+    <AppOverlay open={open} onClose={() => onOpenChange(false)} label="Computers" maxWidth={OVERLAY_MAX_WIDTH.narrow}>
+      <OverlayHeader title="Computers" onClose={() => onOpenChange(false)} />
 
       <div className={OVERLAY_BODY}>
         <AppBackendPanel active={open} prefill={prefill} untitled accountRows={accountRows} />

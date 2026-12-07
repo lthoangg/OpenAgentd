@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
+import { renderWithQuery, renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -945,12 +945,7 @@ describe('PreviewTabView', () => {
   it('frames the native relay when the app is connected to a remote server', async () => {
     ;(window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__ = 'http://192.168.1.20:4082'
     ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} />
-      </QueryClientProvider>,
-    )
+    renderWithQuery(<PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} />)
     const iframe = await waitFor(() => {
       const el = document.querySelector('iframe')
       if (!el) throw new Error('no iframe yet')
@@ -966,12 +961,7 @@ describe('PreviewTabView', () => {
     ;(window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__ = 'http://192.168.1.20:4082'
     ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
     relayError = "Previews on this device need this server's access key."
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173' }} navKey={0} />
-      </QueryClientProvider>,
-    )
+    renderWithQuery(<PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173' }} navKey={0} />)
     expect((await screen.findByRole('alert')).textContent).toContain("need this server's access key")
     expect(document.querySelector('iframe')).toBeNull()
   })

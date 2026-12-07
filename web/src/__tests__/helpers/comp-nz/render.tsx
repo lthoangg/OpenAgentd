@@ -16,3 +16,8 @@ export async function renderWithQueryAct(ui: React.ReactElement): Promise<Render
   })
   return view!
 }
+
+/** Renders `ui` under a fresh {@link testQueryClient}. */
+export function renderWithQuery(ui: React.ReactElement): RenderResult {
+  return render(<QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>)
+}

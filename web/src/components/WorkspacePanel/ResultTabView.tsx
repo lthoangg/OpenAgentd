@@ -67,9 +67,9 @@ const SHOWN_FILES = 3
 
 function NowLine({ now }: { now: GoalNow }) {
   return (
-    <div role="status" data-goal-now={now.tone} className={cn('rounded-sm border px-3 py-2.5', NOW_CLASS[now.tone])}>
+    <div role="status" data-goal-now={now.tone} className={cn('rounded-surface border px-3 py-2.5', NOW_CLASS[now.tone])}>
       <div className="min-w-0">
-        <p className="text-sm font-medium leading-snug">{now.text}</p>
+        <p className="text-sm font-semibold leading-snug">{now.text}</p>
         {now.note && <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-2)">{now.note}</p>}
       </div>
     </div>
@@ -140,7 +140,7 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
   return (
     <section aria-label="Plan" className="flex flex-col gap-1.5" data-goal-plan={status}>
       <h3 className="text-xs text-(--color-text-muted)">Plan</h3>
-      <div className="flex items-center gap-2 rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
+      <div className="flex items-center gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-(--color-text)" title={title}>{title}</span>
         <Chip tone={planStatusTone(status)}>{label}</Chip>
         {onOpenPlan && (
@@ -261,7 +261,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       </div>
       {note && (
         <section aria-label={note.title} className="border-t border-(--color-border-subtle) pt-3 leading-relaxed text-(--color-text-2)">
-          <h3 className="mb-0.5 text-meta font-medium text-(--color-text-muted)">{note.title}</h3>
+          <h3 className="mb-0.5 text-meta text-(--color-text-muted)">{note.title}</h3>
           <p className="break-words selectable-text"><InlineCodeText text={note.text} /></p>
           {note.detail && <p className="mt-1 whitespace-pre-wrap break-words text-(--color-text) selectable-text"><InlineCodeText text={note.detail} /></p>}
         </section>

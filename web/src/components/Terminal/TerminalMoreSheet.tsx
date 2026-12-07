@@ -36,7 +36,7 @@ const KEYS = [
 
 function keyClass(armed: boolean): string {
   return cn(
-    'flex h-11 min-w-0 items-center justify-center rounded-md text-sm font-medium select-none active:bg-(--bg-key)',
+    'flex h-11 min-w-0 items-center justify-center rounded-md text-sm select-none active:bg-(--bg-key)',
     armed ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)' : 'bg-(--color-surface-2) text-(--color-text)',
   )
 }

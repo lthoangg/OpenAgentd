@@ -427,7 +427,7 @@ export function DockTabBar({
                     setListMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
                   }}
                   className={cn(
-                    'flex h-8 shrink-0 items-center gap-0.5 rounded-sm px-1.5 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-7 pointer-coarse:h-9',
+                    'flex h-8 shrink-0 items-center gap-0.5 rounded-control px-1.5 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-7 pointer-coarse:h-9',
                     listMenuAt !== null && 'bg-(--bg-key) text-(--color-text)',
                   )}
                   aria-label={`All tabs (${tabs.length})`}

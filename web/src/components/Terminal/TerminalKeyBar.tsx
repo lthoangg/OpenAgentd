@@ -72,7 +72,7 @@ const SWIPE_DOWN_PX = 24
 function keyClass(armed = false): string {
   return cn(
     'flex h-10 min-w-0 flex-1 basis-0 items-center justify-center rounded-md',
-    'text-xs font-medium active:bg-(--bg-key) select-none',
+    'text-xs active:bg-(--bg-key) select-none',
     armed ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)' : 'bg-(--color-surface-2) text-(--color-text)',
   )
 }

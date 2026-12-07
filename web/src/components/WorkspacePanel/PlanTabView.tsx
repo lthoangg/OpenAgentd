@@ -457,7 +457,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         aria-hidden="true"
         className={cn('shrink-0 text-(--color-text-muted) motion-safe:transition-transform duration-(--motion-fast) ease-(--ease-out)', appendixOpen && 'rotate-90')}
       />
-      <span className="shrink-0 font-medium text-(--color-text)">{parts.title}</span>
+      <span className="shrink-0 font-semibold text-(--color-text)">{parts.title}</span>
       {parts.sections.length > 0 && (
         <span className="min-w-0 truncate text-(--color-text-subtle)">
           · {parts.sections.length} {parts.sections.length === 1 ? 'section' : 'sections'}

@@ -6,6 +6,7 @@ import { setupServer } from '@/__tests__/msw'
 
 import type { WebSearchSettings, WebSearchSource } from '@/api/client'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
+import { TestOutcome } from '@/components/settings/pages/web-search/SourceList'
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -155,6 +156,11 @@ describe('WebSearchSettingsPage', () => {
     expect(sent.at(-1)).toEqual({ method: 'PUT', path: 'keys/exa', body: { api_key: 'exa-good-key-9f3a' } })
     await waitFor(() => expect(orderShown()).toEqual(['exa', 'free']))
     expect(await screen.findByText(/Saved key …9f3a/)).toBeTruthy()
+  })
+
+  it('a test that works says what it found, with no dash', () => {
+    render(<TestOutcome result={{ ok: true, count: 3, latency_ms: 420, error: null, results: [] }} />)
+    expect(screen.getByRole('status').textContent).toBe('✓ Works: 3 results in 0.4 s')
   })
 
   it('reorders by dragging a row with the pointer', async () => {

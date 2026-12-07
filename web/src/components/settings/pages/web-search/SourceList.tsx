@@ -34,7 +34,7 @@ export function TestOutcome({ result }: { result: WebSearchTestResult | null }) 
   const found = result.count === 0 && result.answer ? 'an answer, no sources' : `${result.count} ${result.count === 1 ? 'result' : 'results'}`
   return (
     <p role="status" className="text-meta text-(--accent-green-text)">
-      ✓ Works — {found} in {seconds} s
+      ✓ Works: {found} in {seconds} s
     </p>
   )
 }

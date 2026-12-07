@@ -3,9 +3,8 @@
  *
  * Just the composer. Above it, "<project> on <computer>": the project is a
  * picker, the computer a label (a window is on one computer; the sidebar
- * foot changes it). Nothing is saved until the first message. Before the
- * user's very first chat, three starters sit under the composer; each only
- * fills it.
+ * foot changes it). Nothing is saved until the first message. No starter
+ * prompts: the composer, four lines tall, is the call to action.
  *
  * ``setup``: until a message could run (no model, or its provider is not
  * connected), the model setup card sits above the composer.
@@ -22,30 +21,12 @@ import { useQuery } from '@tanstack/react-query'
 import { getCodingWorkspaceTree } from '@/api/client'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
-import { useAnyChatExistsQuery } from '@/queries/useSessionsQuery'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DockLoadError } from '../WorkspacePanel/DockLoadError'
 import { WorkspacePicker } from './WorkspacePicker'
 
 const NO_REPOSITORIES: CodingWorkspaceTreeRepository[] = []
-
-/** A starter fills the composer; nothing runs until the user sends. */
-export interface Starter {
-  label: string
-  /** What goes in the composer. */
-  text: string
-  /** A quiet word after the label. */
-  hint?: string
-  /** The mode it fills in with: "read only" is Plan, which changes no files. */
-  mode?: 'plan'
-}
-
-export const STARTERS: readonly Starter[] = [
-  { label: 'Explain how this project is laid out', text: 'Explain how this project is laid out', hint: 'read only', mode: 'plan' },
-  { label: 'Find and fix a failing test', text: 'Find and fix a failing test' },
-  { label: 'Set up instructions for the agent', text: '/init', hint: '/init' },
-]
 
 export function NewSessionScreen({
   workspace,
@@ -60,7 +41,6 @@ export function NewSessionScreen({
   composerPlaceholderHeight,
   onSelectWorkspace,
   onOpenFolder,
-  onStarter,
 }: {
   workspace: string
   workspaceName: string
@@ -80,8 +60,6 @@ export function NewSessionScreen({
   /** Switch the draft to another project. */
   onSelectWorkspace: (path: string) => void
   onOpenFolder: () => void
-  /** Fill the composer with a starter. */
-  onStarter?: (starter: Starter) => void
 }) {
   const reducedMotion = useReducedMotion()
   const { data: tree, isError: treeFailed, isFetching: treeFetching, refetch: refetchTree } = useQuery({
@@ -96,25 +74,6 @@ export function NewSessionScreen({
     ? <DockLoadError message="Couldn't load folders." onRetry={() => { void refetchTree() }} retrying={treeFetching} className="" />
     : null
   const { name: computer } = useComputerName()
-  // Starters only before the very first chat; waits for the answer, so
-  // they never flash for someone who has chats.
-  const { data: anyChat } = useAnyChatExistsQuery()
-  const starters = anyChat === false && onStarter && !leaving ? (
-    <ul aria-label="Starters" className="mx-auto flex w-full max-w-160 flex-col gap-0.5">
-      {STARTERS.map((starter) => (
-        <li key={starter.label}>
-          <button
-            type="button"
-            onClick={() => onStarter(starter)}
-            className="flex w-full items-baseline gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm text-(--color-text-2) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
-          >
-            <span className="min-w-0 truncate">{starter.label}</span>
-            {starter.hint && <span className="ml-auto shrink-0 text-xs text-(--color-text-muted)">{starter.hint}</span>}
-          </button>
-        </li>
-      ))}
-    </ul>
-  ) : null
 
   // "This computer" and "This server" are names that read lower case mid-sentence.
   const midSentence = (name: string) => (/^This (?:computer|server)$/.test(name) ? `t${name.slice(1)}` : name)
@@ -154,7 +113,6 @@ export function NewSessionScreen({
           {where}
           {treeError}
           {setup && <div className="w-full">{setup}</div>}
-          {starters}
         </div>
       </motion.div>
     )
@@ -174,7 +132,6 @@ export function NewSessionScreen({
           {leaving && composerPlaceholderHeight !== undefined && (
             <div data-composer-placeholder aria-hidden="true" className="w-full" style={{ height: composerPlaceholderHeight }} />
           )}
-          {starters}
         </div>
         {!isMobile && <div className="min-h-8 flex-[62]" aria-hidden="true" />}
       </div>

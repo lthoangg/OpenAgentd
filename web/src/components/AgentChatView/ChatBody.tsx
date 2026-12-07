@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { ActiveAgentView } from './ActiveAgentView'
-import { NewSessionScreen, type Starter } from '../NewSession/NewSessionScreen'
+import { NewSessionScreen } from '../NewSession/NewSessionScreen'
 import { NoWorkspace, OpeningScreen, ServerUnreachable, SessionNotFound } from './ChatPlaceholders'
 import type { useDraftHandoff } from './useDraftHandoff'
 import type { CodingWorkspaceTreeChat } from '@/api/types'
@@ -37,8 +37,6 @@ interface ChatBodyProps {
   isPhone: boolean
   onSelectWorkspace: (path: string) => void
   onOpenFolder: () => void
-  /** Fill the composer with a new chat's starter. */
-  onStarter: (starter: Starter) => void
   draftHandoff: ReturnType<typeof useDraftHandoff>
   transcriptCoveredByDock: boolean
   reducedMotion: boolean
@@ -64,7 +62,6 @@ export function ChatBody({
   isPhone,
   onSelectWorkspace,
   onOpenFolder,
-  onStarter,
   draftHandoff,
   transcriptCoveredByDock,
   reducedMotion,
@@ -92,7 +89,6 @@ export function ChatBody({
         phone={isPhone}
         onSelectWorkspace={onSelectWorkspace}
         onOpenFolder={onOpenFolder}
-        onStarter={onStarter}
       />
     )
   }

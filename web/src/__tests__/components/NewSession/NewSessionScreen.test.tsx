@@ -41,7 +41,6 @@ function renderScreen({
   here = [],
   everywhere = [],
   phone = false,
-  anyChat,
 }: {
   workspace?: string
   isChat?: boolean
@@ -52,7 +51,6 @@ function renderScreen({
   everywhere?: SessionResponse[]
   phone?: boolean
   /** Whether any chat exists (the starters); ``undefined``: not known yet. */
-  anyChat?: boolean
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.coding.tree(), tree)
@@ -60,10 +58,8 @@ function renderScreen({
   client.setQueryData(queryKeys.coding.status(workspace), { is_git_repo: true, branch: 'main' })
   client.setQueryData(queryKeys.session.sessions.workspace(workspace, 'activity'), page(here))
   client.setQueryData(queryKeys.session.sessions.everywhere('activity'), page(everywhere))
-  if (anyChat !== undefined) client.setQueryData(queryKeys.session.sessions.exists(), { data: anyChat ? [session('x', 'Any', REPO)] : [], has_more: false, next_cursor: null })
   const onSelectWorkspace = mock((..._args: unknown[]) => {})
   const onOpenFolder = mock(() => {})
-  const onStarter = mock((..._args: unknown[]) => {})
   render(
     <QueryClientProvider client={client}>
       <NewSessionScreen
@@ -79,11 +75,10 @@ function renderScreen({
         composerPlaceholderHeight={composerPlaceholderHeight}
         onSelectWorkspace={onSelectWorkspace}
         onOpenFolder={onOpenFolder}
-        onStarter={onStarter}
       />
     </QueryClientProvider>,
   )
-  return { onSelectWorkspace, onOpenFolder, onStarter }
+  return { onSelectWorkspace, onOpenFolder }
 }
 
 beforeEach(() => {
@@ -136,7 +131,8 @@ describe('NewSessionScreen', () => {
         />
       </QueryClientProvider>,
     )
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0))
+    // Let any query the mount starts send its request.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
     const urls = fetchMock.mock.calls.map((call) => String(call[0]))
     expect(urls.some((url) => url.includes('/workspace/status'))).toBe(false)
   })
@@ -165,30 +161,12 @@ describe('NewSessionScreen', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
-  it('offers three starters before the very first chat; one only fills the composer', async () => {
-    const user = userEvent.setup()
-    const { onStarter } = renderScreen({ anyChat: false })
-    const starters = screen.getByRole('list', { name: 'Starters' })
-    expect(within(starters).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Explain how this project is laid outread only',
-      'Find and fix a failing test',
-      'Set up instructions for the agent/init',
-    ])
-    await user.click(within(starters).getByRole('button', { name: /Set up instructions/ }))
-    expect(onStarter).toHaveBeenCalledWith(expect.objectContaining({ text: '/init' }))
-  })
-
-  it('hides the starters once any chat exists, and until that is known', () => {
-    renderScreen({ anyChat: true })
+  it('offers no starter prompts, on desktop or a phone', () => {
+    renderScreen()
     expect(screen.queryByRole('list', { name: 'Starters' })).toBeNull()
     cleanup()
-    renderScreen({ anyChat: undefined })
+    renderScreen({ isMobile: true, phone: true })
     expect(screen.queryByRole('list', { name: 'Starters' })).toBeNull()
-  })
-
-  it('shows the starters on a phone too, before the first chat', () => {
-    renderScreen({ isMobile: true, phone: true, anyChat: false })
-    expect(screen.getByRole('list', { name: 'Starters' })).toBeTruthy()
   })
 
   it('hosts the composer when centered, with no hint line under it', () => {
@@ -200,13 +178,12 @@ describe('NewSessionScreen', () => {
   })
 
   it('fades out as an inert copy that holds the composer’s place while leaving', () => {
-    renderScreen({ leaving: true, composerPlaceholderHeight: 96, anyChat: false })
+    renderScreen({ leaving: true, composerPlaceholderHeight: 96 })
     const leaving = screen.getByTestId('new-session-screen-leaving')
     expect(leaving.getAttribute('aria-hidden')).toBe('true')
     expect(leaving.hasAttribute('inert')).toBe(true)
     expect(screen.queryByTestId('new-session-screen')).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Composer' })).toBeNull()
-    expect(screen.queryByRole('list', { name: 'Starters' })).toBeNull()
     const placeholder = leaving.querySelector('[data-composer-placeholder]') as HTMLElement | null
     expect(placeholder?.style.height).toBe('96px')
   })

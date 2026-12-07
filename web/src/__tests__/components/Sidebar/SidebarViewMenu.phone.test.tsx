@@ -19,7 +19,7 @@ afterEach(() => {
 describe('SidebarViewMenu on a phone', () => {
   it('groups with a segmented control and has no Show details switch', () => {
     render(<SidebarViewMenu at={{ x: 0, y: 0 }} onDismiss={() => {}} />)
-    const sheet = document.querySelector<HTMLElement>('[data-view-options-sheet]')!
+    const sheet = document.querySelector<HTMLElement>('[data-action-sheet]')!
     const group = within(sheet).getByRole('radiogroup', { name: 'Group by' })
     fireEvent.click(within(group).getByRole('radio', { name: 'Date' }))
     expect(useSidebarViewStore.getState().groupBy).toBe('date')

@@ -7,9 +7,9 @@
  * area, and the areas flow into two columns on a wide window.
  */
 import { useRef, useState } from 'react'
-import { Keyboard } from 'lucide-react'
 
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
+import { Kbd } from '@/components/ui/kbd'
 import { PanelSection } from '@/components/ui/panel-section'
 import { COMPACT_ROW, OVERLAY_BODY, TEXT } from '@/components/ui/panel-tokens'
 import { SearchBar } from '@/components/ui/search-bar'
@@ -62,7 +62,6 @@ export function KeyboardShortcutsSheet() {
     >
       <OverlayHeader
         title="Keyboard shortcuts"
-        icon={<Keyboard size={14} />}
         onClose={onClose}
         closeLabel="Close keyboard shortcuts"
       />
@@ -91,14 +90,7 @@ export function KeyboardShortcutsSheet() {
                   <div key={entry.label} className={COMPACT_ROW}>
                     <span className={cn('min-w-0 flex-1', TEXT.label)}>{entry.label}</span>
                     <span className="flex shrink-0 items-center gap-1">
-                      {entry.keys.map((key) => (
-                        <kbd
-                          key={key}
-                          className="rounded-xs border border-(--color-border) bg-(--bg-key)/50 px-1.5 py-0.5 font-mono text-xs text-(--color-text-muted)"
-                        >
-                          {key}
-                        </kbd>
-                      ))}
+                      {entry.keys.map((key) => <Kbd key={key}>{key}</Kbd>)}
                     </span>
                   </div>
                 ))}

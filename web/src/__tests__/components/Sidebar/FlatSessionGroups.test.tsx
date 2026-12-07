@@ -238,7 +238,7 @@ describe('FlatSessionGroups', () => {
       expect(heading.className).toContain('pointer-coarse:h-(--spacing-list-row)')
       const button = heading.querySelector('button') as HTMLElement
       expect(button.className).toContain('text-xs')
-      expect(button.className).toContain('font-medium')
+      expect(button.className).toContain('font-semibold')
       expect(button.className).toContain('text-(--color-text-muted)')
       expect(button.querySelector('svg')).not.toBeNull()
     }

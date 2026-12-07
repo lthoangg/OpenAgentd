@@ -139,7 +139,6 @@ describe('controls that measured under the size rule', () => {
       ['Sidebar/SessionsPage.tsx', /onClick=\{onSearch\}\s*className="flex h-\(--phone-control\) /],
       ['ui/search-bar.tsx', /filled\s*\? 'flex h-\(--phone-control\) /],
       ['ui/search-bar.tsx', /md:min-h-8 pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)'/],
-      ['Sidebar/SidebarSectionHeader.tsx', /ACTION_CLASS =\s*'[^']*pointer-coarse:size-9 phone:size-\(--phone-control\)'/],
       ['NewSession/WorkspacePicker.tsx', /aria-label="Filter workspaces"[\s\S]{0,600}pointer-coarse:h-9 phone:h-\(--phone-control\)/],
       ['composer/RunPicker.tsx', /'h-7 text-sm pointer-coarse:h-9'/],
     ]
@@ -152,9 +151,8 @@ describe('controls that measured under the size rule', () => {
     expect(css).toMatch(/--phone-control: var\(--oa-phone-control\);\s*\/\*[^*]*\*\/\s*--spacing-tab-bar: calc\(var\(--phone-control\) \+ 0\.5625rem\);/)
   })
 
-  it('makes the status bar 37px on touch so its items are 36px, and carries the server to the bar edges', () => {
+  it('makes the status bar 37px on touch so its items are 36px', () => {
     expect(css).toMatch(/--spacing-tab-bar:\s*2\.8125rem;[^}]*--spacing-status-bar:\s*2\.3125rem;/)
-    expect(src('HealthDot.tsx')).toMatch(/'relative flex h-6 [^']*before:absolute before:inset-x-0 before:-inset-y-0\.5 [^']*pointer-coarse:h-9'/)
   })
 
   it('spreads the chat title over the whole title block, and a server row over its full height', () => {

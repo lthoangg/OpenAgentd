@@ -166,7 +166,6 @@ const RULES: Rule[] = [
       // Live dots and marks, not text.
       'components/AgentChatView/FileDropOverlay.tsx': 1,
       'components/AgentView/WaitingForLine.tsx': 1,
-      'components/servers/ServerRow.tsx': 1,
       'components/ui/status-dot.tsx': 1,
       'components/WorkSummary.tsx': 1,
       // The download icon while a file downloads.
@@ -318,8 +317,7 @@ const RULES: Rule[] = [
     why: 'screens, sheets and pushes move on --ease-sheet or the critically damped spring (no overshoot); the overshooting springs are for small controls only (DESIGN.md → Phone system)',
     pattern: /ease-spring-(?:soft|snappy)|EASINGS\.spring(?:Soft|Snappy)/g,
     allow: {
-      // Small controls: a switch thumb, a swapped icon, a dropped tab, the Sessions ✎ press.
-      'components/Sidebar/SessionsPage.tsx': 1,
+      // Small controls: a switch thumb, a swapped icon, a dropped tab.
       'components/ui/switch.tsx': 1,
       'components/ui/swap.tsx': 1,
       'components/WorkspacePanel/useTabDrag.ts': 1,

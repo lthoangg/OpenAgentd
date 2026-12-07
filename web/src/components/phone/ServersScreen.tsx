@@ -45,6 +45,7 @@ import { AccountComputerRows, useAccountComputers } from '@/components/phone/Acc
 import { AccountSection } from '@/components/phone/AccountSection'
 import { AccountSheet } from '@/components/phone/AccountSheet'
 import { ConnectionDiagnosticsRow } from '@/components/phone/ConnectionDiagnostics'
+import { PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { PullToRefresh } from '@/components/phone/PullToRefresh'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { useScanAnyCode } from '@/components/phone/useScanAnyCode'
@@ -175,7 +176,7 @@ export function ServersScreen({ active, onOpenSessions }: {
         <header className="mobile-safe-header shrink-0" />
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-safe">
           <div className="mx-auto max-w-md space-y-6 py-4">
-            <h1 className="text-large-title font-bold text-(--color-text)">{welcomeTitle()}</h1>
+            <PhoneLargeTitle wrap className="px-0">{welcomeTitle()}</PhoneLargeTitle>
             <PhoneAccountContent />
             <div className="flex justify-center">
               <Button variant="link" size="sm" onClick={() => setOtherWays(true)}>Other ways to connect</Button>
@@ -187,29 +188,15 @@ export function ServersScreen({ active, onOpenSessions }: {
   }
   return (
     <div data-servers-screen="" className="flex h-full w-full min-w-0 flex-col bg-(--bg-page)">
-      <header
-        ref={barRef}
-        data-servers-bar=""
-        className="group/bar mobile-safe-header flex shrink-0 items-center justify-center border-b border-transparent px-3 transition-colors duration-(--motion-fast) data-title-visible:border-(--color-border)"
-      >
-        {/* The large title is the heading; this one only echoes it. */}
-        <span
-          aria-hidden="true"
-          className="text-base font-semibold text-(--color-text) opacity-0 transition-opacity duration-(--motion-fast) group-data-title-visible/bar:opacity-100"
-        >
-          Computers
-        </span>
-      </header>
+      <PhoneNavBar ref={barRef} data-servers-bar="" largeTitle title="Computers" />
       <PullToRefresh
         data-servers-scroller=""
         className="min-h-0 flex-1 overflow-x-hidden pb-safe"
         onScroll={onScroll}
         onRefresh={async () => { await Promise.all([panel.current?.refresh(), refreshComputers()]) }}
       >
-        <div className="px-4 pb-2">
-          <h1 ref={titleRef} className="pb-1 pt-0.5 text-large-title font-bold text-(--color-text)">
-            Computers
-          </h1>
+        <div className="pb-2">
+          <PhoneLargeTitle titleRef={titleRef}>Computers</PhoneLargeTitle>
         </div>
         <div className="space-y-8 px-4 pb-6">
           {allSet && connected && <Callout tone="success" role="status">{ALL_SET}</Callout>}

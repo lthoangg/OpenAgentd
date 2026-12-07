@@ -97,7 +97,7 @@ function sessionPage(
   return [
     {
       id: `new-session:${path}`,
-      label: 'New Chat',
+      label: 'New chat',
       description: `Start a fresh conversation in ${label}`,
       browseOnly: true,
       // Not a session: an empty mark slot, so its title lines up with theirs.
@@ -166,7 +166,7 @@ export function buildSwitchCommands(input: SwitchCommandsInput, handlers: Switch
   const commands: Command[] = [{
     id: SWITCH_COMMAND_ID,
     group: 'Chat',
-    label: 'Switch Workspace/Chat…',
+    label: 'Switch workspace/chat…',
     description: 'Pick a workspace, then one of its chats or a new one',
     keywords: 'session workspace repository worktree chat',
     shortcut: input.shortcuts?.switchWorkspace,
@@ -180,7 +180,7 @@ export function buildSwitchCommands(input: SwitchCommandsInput, handlers: Switch
     commands.push({
       id: WORKSPACE_SESSIONS_COMMAND_ID,
       group: 'Chat',
-      label: 'Chats in This Workspace…',
+      label: 'Chats in this workspace…',
       description: `Open a chat in ${current.label} or start a new one`,
       keywords: 'switch session recent current workspace',
       shortcut: input.shortcuts?.workspaceSessions,

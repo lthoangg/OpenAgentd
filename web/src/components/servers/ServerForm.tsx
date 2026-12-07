@@ -136,7 +136,7 @@ export function ServerForm({
           {error ? (
             <p role="alert" className="text-(--color-error)">{error}</p>
           ) : tested ? (
-            <p role="status" className="font-medium text-(--accent-green-text)">Connection successful.</p>
+            <p role="status" className="text-(--accent-green-text)">Connection successful.</p>
           ) : null}
         </div>
         {touchForm ? (

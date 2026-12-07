@@ -393,10 +393,11 @@ describe('AgentChatHeader', () => {
       expect(trigger.className).toContain('text-(--color-text)!')
     })
 
-    it('draws every bar button with the Button primitive', () => {
+    it('draws every bar button with a shared primitive: ‹ is a phone bar button, the rest Button', () => {
       const { container } = renderHeader({ onBack: () => undefined })
       for (const button of container.querySelectorAll<HTMLElement>('header button')) {
-        expect(button.dataset.slot).toBe('button')
+        if (button.hasAttribute('data-phone-back')) expect(button.hasAttribute('data-phone-bar-button')).toBe(true)
+        else expect(button.dataset.slot).toBe('button')
       }
     })
 

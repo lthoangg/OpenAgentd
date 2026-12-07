@@ -39,7 +39,7 @@ export function CompactSessionRow({
       className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowSurface(isCurrent)} ${listRowText(isCurrent || status !== 'idle')}`}
     >
       <SessionStatusMark status={status} />
-      <span className={`min-w-0 flex-1 truncate ${isCurrent ? 'font-medium' : ''}`}>
+      <span className="min-w-0 flex-1 truncate">
         {title ?? (session.title || 'Untitled')}
       </span>
       {meta ?? (

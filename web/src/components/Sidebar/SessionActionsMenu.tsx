@@ -1,7 +1,7 @@
 // Not compiled, as when this code was part of Sidebar, which the React
 // Compiler skipped; compiling it is a change of its own to verify.
 'use no memo'
-/** A session's menu: a context menu on desktop, a bottom sheet on a phone. */
+/** A session's menu, in words only: a context menu on desktop, a bottom sheet on a phone. */
 import { Fragment } from 'react'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import {
@@ -23,7 +23,7 @@ export function SessionActionsMenu({ actions }: { actions: SessionActions }) {
           onDismiss={() => setDesktopSessionActions(null)}
           className="min-w-44"
         >
-          {sessionMenuActions(desktopSessionActions.session).map(({ id, label, icon: Icon, danger, separatorBefore, run }) => (
+          {sessionMenuActions(desktopSessionActions.session).map(({ id, label, danger, separatorBefore, run }) => (
             <Fragment key={id}>
               {separatorBefore && <ContextMenuSeparator />}
               <button
@@ -35,7 +35,6 @@ export function SessionActionsMenu({ actions }: { actions: SessionActions }) {
                   run()
                 }}
               >
-                <Icon size={12} aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{label}</span>
               </button>
             </Fragment>
@@ -49,7 +48,6 @@ export function SessionActionsMenu({ actions }: { actions: SessionActions }) {
         open={mobileSessionActions !== null}
         onClose={() => setMobileSessionActions(null)}
         title={mobileSessionActions?.session.title || 'Untitled'}
-        description="Choose a chat action."
         items={mobileSessionActions ? sessionMenuActions(mobileSessionActions.session) : []}
       />
     </>

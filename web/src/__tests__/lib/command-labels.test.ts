@@ -2,9 +2,9 @@
  * One name per action (DESIGN.md → Copy): a command with an app shortcut is
  * named in up to three places — the desktop menu (desktop/src-tauri/src/
  * menu.rs), the command palette, and the Keyboard Shortcuts sheet. Each
- * keeps its own case (menus and the palette are Title Case, the sheet is
- * sentence case) and may drop a verb its surface implies ("Toggle", "Open",
- * "Show or hide"), but the words must be the same. Matched by shortcut, so a
+ * keeps its own case (the native menus are Title Case, the palette and the
+ * sheet sentence case) and may drop a verb its surface implies ("Toggle",
+ * "Open", "Show or hide"), but the words must be the same. Matched by shortcut, so a
  * renamed label anywhere fails here until the others follow.
  */
 import { describe, expect, it } from 'bun:test'

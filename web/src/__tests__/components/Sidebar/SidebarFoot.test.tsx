@@ -17,12 +17,12 @@ describe('Sidebar workspace trust flow', () => {
     expect(screen.queryByRole('button', { name: 'Open Quick Open' })).toBeNull()
   })
 
-  it('names the connected server in the mobile sidebar footer', async () => {
+  it('names the computer in the mobile sidebar footer, as the desktop foot does', async () => {
     fx.isMobile = true
 
     await renderSidebarWithProps({ mobileOpen: true })
 
-    expect(screen.getByRole('button', { name: 'Connected. Change computer' }).textContent).toBe('backend-name')
+    expect(screen.getByRole('button', { name: /Change computer$/ })).toBeTruthy()
   })
 
   it('has no help button that opens the command palette under another name', async () => {

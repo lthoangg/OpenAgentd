@@ -87,7 +87,7 @@ const scenes = {
 
   async plan(page) {
     await open(page, `/${S.plan}`)
-    await runCommand(page, "Open Plan")
+    await runCommand(page, "Open plan")
     await settle(page, 1200)
     await blur(page)
   },
@@ -171,7 +171,7 @@ const scenes = {
   "banner-shot": Object.assign(
     async (page) => {
       await open(page, `/${S.hero}`)
-      await runCommand(page, "Toggle Sidebar")
+      await runCommand(page, "Toggle sidebar")
       await runCommand(page, "Open Git")
       await page.getByRole("button", { name: "Expand diff for src/server.ts" }).click()
       await settle(page)

@@ -116,7 +116,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (status.state === 'scanned') {
     return (
       <Body>
-        <p className="text-base font-medium text-(--color-text)">Tap Add on {phone}.</p>
+        <p className="text-base font-semibold text-(--color-text)">Tap Add on {phone}.</p>
         <p>Then pick the matching number it shows here.</p>
         <div><Button disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button></div>
       </Body>
@@ -132,7 +132,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
             <Button
               key={n}
               size="lg"
-              className="h-20 flex-1 font-mono text-3xl font-bold tabular-nums"
+              className="h-20 flex-1 font-mono text-3xl font-semibold tabular-nums"
               disabled={busy}
               onClick={() => pick.mutate(n)}
             >
@@ -168,7 +168,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (view === 'google') {
     return (
       <Body>
-        <p className="text-base font-medium text-(--color-text)">Sign in with Google</p>
+        <p className="text-base font-semibold text-(--color-text)">Sign in with Google</p>
         {signingIn ? (
           <>
             <p>
@@ -200,7 +200,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
         Open OpenAgentd on {phone} and tap <strong className="text-(--color-text)">Scan</strong>.
       </p>
       {signingIn?.add_link ? (
-        <div className="rounded-lg border border-(--color-border) p-3">
+        <div className="rounded-surface border border-(--color-border) p-3">
           <ConnectQrCode value={signingIn.add_link} size={208} label={`QR code to add ${thisOne}`} />
         </div>
       ) : signingIn ? (
@@ -225,7 +225,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
 /** No code yet: getting one, or why not and Try again. */
 function CodeUnavailable({ blocked, busy, onRetry }: { blocked: boolean; busy: boolean; onRetry: () => void }) {
   if (!blocked) {
-    return <div role="status" className="grid h-58 w-58 place-items-center rounded-lg border border-(--color-border) text-xs text-(--color-text-muted)">Getting a code…</div>
+    return <div role="status" className="grid h-58 w-58 place-items-center rounded-surface border border-(--color-border) text-xs text-(--color-text-muted)">Getting a code…</div>
   }
   return (
     <div role="status" className="space-y-3">

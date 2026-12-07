@@ -26,3 +26,10 @@ export const MENU_ITEM_DANGER = 'oa-menu-item-danger'
 
 /** Hairline between menu groups. */
 export const MENU_SEPARATOR_CLASS = 'my-1 border-t border-(--color-border-subtle)'
+
+/**
+ * A menu group's label ("Group by", "Groups", "Folders"): sentence case in
+ * the subtle tone, regular weight, the same in every menu and sheet.
+ * Callers keep it ``aria-hidden`` and name the group with ``aria-label``.
+ */
+export const MENU_LABEL_CLASS = 'px-2 pb-0.5 pt-1.5 text-meta text-(--color-text-subtle)'

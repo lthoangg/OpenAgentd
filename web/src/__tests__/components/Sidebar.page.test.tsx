@@ -92,13 +92,8 @@ mock.module('framer-motion', () => ({
   },
 }))
 
-mock.module('@/components/ThemeToggle', () => ({
-  ThemeToggle: () => <button aria-label="Theme: System. Switch to Light." />,
-}))
 mock.module('@/components/HealthDot', () => ({
-  HealthDot: ({ labeled = false }: { labeled?: boolean }) => (
-    <button type="button" aria-label="Connected. Change computer">{labeled ? 'backend-name' : null}</button>
-  ),
+  HealthDot: () => <button type="button" aria-label="Connected. Change computer">backend-name</button>,
 }))
 // The dialogs and the sheet belong to other primitives; keep them plain so
 // what is under test is the Sessions screen, not their motion.
@@ -235,7 +230,7 @@ async function openSessionSheet(title: string): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByText(title).closest('button') as HTMLElement, { pointerType: 'touch', clientX: 20, clientY: 20 })
   return waitFor(
     () => {
-      const found = screen.queryByText('Choose a chat action.')?.closest('[data-bottom-sheet]')
+      const found = document.querySelector('[data-action-sheet]')?.closest('[data-bottom-sheet]')
       if (!found) throw new Error('no session sheet yet')
       return found as HTMLElement
     },
@@ -290,7 +285,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(screen.getByText('Release notes')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open workspace project' })).toBeTruthy()
     expect(screen.getByText('Fix login redirect loop')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'View options' })).toBeTruthy()
     // The search field replaces the header's own Search icon.
     expect(screen.getAllByRole('button', { name: 'Search chats' })).toHaveLength(1)
@@ -320,7 +315,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     }) as typeof fetch
     await renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '1 worktree' }))
-    const sheet = document.querySelector<HTMLElement>('[data-worktree-sheet]')!
+    const sheet = document.querySelector<HTMLElement>('[data-action-sheet]')!
     const row = within(sheet).getByRole('radio', { name: /task-a/ })
     expect(row.textContent).toContain('0 chats')
     expect(row.innerHTML).not.toContain('font-mono')
@@ -364,7 +359,8 @@ describe('Sidebar page mode: the Sessions screen', () => {
     // Under the title: whether it answers; a tap goes to Computers too.
     const line = view.container.querySelector('[data-sessions-server]') as HTMLElement
     expect(line.closest('[data-sessions-page-header]')).not.toBeNull()
-    expect(line.getAttribute('aria-label')).toMatch(/^This server, (connected|connecting…|not reachable)\. Show computers$/)
+    // The shared words, as the sidebar foot and the server chip say it.
+    expect(line.getAttribute('aria-label')).toMatch(/^This server, (Connected|Connecting|Can't reach)\. Show computers$/)
     fireEvent.click(line)
     expect(onOpenServers).toHaveBeenCalledTimes(2)
   })
@@ -620,7 +616,7 @@ describe('Sidebar page mode: swipe actions', () => {
 
     const sheet = await waitFor(
       () => {
-        const found = screen.queryByText('Choose a chat action.')?.closest('[data-bottom-sheet]')
+        const found = document.querySelector('[data-action-sheet]')?.closest('[data-bottom-sheet]')
         if (!found) throw new Error('no session sheet yet')
         return found as HTMLElement
       },
@@ -643,7 +639,7 @@ describe('Sidebar page mode: section order', () => {
     const header = view.container.querySelector('[data-sessions-page-header]') as HTMLElement
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
-    const workspaces = screen.getByRole('heading', { name: 'Projects' })
+    const workspaces = screen.getByRole('heading', { name: 'Workspaces' })
 
     // Under the large title and search field, above everything else.
     expect(before(header, needsYou)).toBe(true)
@@ -659,7 +655,7 @@ describe('Sidebar page mode: section order', () => {
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
     expect(before(needsYou, pinned)).toBe(true)
-    expect(before(pinned, screen.getByRole('heading', { name: 'Projects' }))).toBe(true)
+    expect(before(pinned, screen.getByRole('heading', { name: 'Workspaces' }))).toBe(true)
   })
 
   it('lists the waiting sessions once in Status grouping, as the sidebar does', async () => {
@@ -751,7 +747,7 @@ describe('Sidebar page mode: deleting the chat kept under Sessions', () => {
     await renderSidebar({ mobileOpen: true, currentSessionId: 's-1' })
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Fix login redirect loop' }))
-    fireEvent.click(within(screen.getByText('Choose a chat action.').closest('[data-bottom-sheet]') as HTMLElement).getByRole('button', { name: 'Delete chat' }))
+    fireEvent.click(within(document.querySelector('[data-action-sheet]')!.closest('[data-bottom-sheet]') as HTMLElement).getByRole('button', { name: 'Delete chat' }))
 
     expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 's-2' }, replace: true })
   })
@@ -898,7 +894,9 @@ describe('Sidebar without page mode', () => {
     // The sidebar has no Scheduled section (Automations is a canvas tab).
     expect(view.container.querySelector('section[aria-label="Scheduled"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Settings' }).textContent).toBe('')
-    expect(screen.getByRole('button', { name: /^Theme:/ })).toBeTruthy()
+    // The theme lives in Settings → General, as on the phone's page.
+    expect(screen.queryByRole('button', { name: /^Theme:/ })).toBeNull()
+    expect(view.container.querySelector('[data-sidebar-foot="drawer"]')).toBeTruthy()
     expect(view.container.querySelector('[data-swipe-row]')).toBeNull()
   })
 

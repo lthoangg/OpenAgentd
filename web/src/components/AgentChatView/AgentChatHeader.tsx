@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 
-import { AgentTopbar, type AgentTopbarActionDescriptor } from '@/components/AgentTopbar'
+import { IconButton } from '@/components/ui/icon-button'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -89,16 +89,21 @@ const HEADER_LEAD_FOCUS = 'focus-visible:ring-inset'
 
 /**
  * The canvas toggle at the header's end: shows or hides the canvas (⌘D).
+ * Named "Canvas" and pressed while it shows; the tip says what a click does.
  */
-export function canvasToggleAction(dockOpen: boolean, onClick: () => void, os: OS): AgentTopbarActionDescriptor {
-  return {
-    Icon: PanelRight,
-    onClick,
-    title: `${dockOpen ? 'Hide' : 'Show'} canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`,
-    ariaLabel: 'Canvas',
-    pressed: dockOpen,
-    className: dockOpen ? 'bg-(--bg-key) text-(--color-text)' : undefined,
-  }
+function CanvasToggle({ dockOpen, onClick, os }: { dockOpen: boolean; onClick: () => void; os: OS }) {
+  return (
+    <IconButton
+      label="Canvas"
+      tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`}
+      size="md"
+      pressed={dockOpen}
+      onClick={onClick}
+      className={HEADER_LEAD_FOCUS}
+    >
+      <PanelRight strokeWidth={1.8} aria-hidden="true" />
+    </IconButton>
+  )
 }
 
 /**
@@ -355,7 +360,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
             {pluginStatus}
-            <AgentTopbar filesAction={workspace ? canvasToggleAction(dockOpen, onWorkspaceFiles, os) : undefined} />
+            {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} os={os} />}
           </div>
         </div>
       </header>

@@ -233,9 +233,9 @@ describe('Sidebar workspace trust flow', () => {
 
       await act(async () => { releaseTree() })
       const retry = await screen.findByRole('button', { name: 'Retry' })
-      // "Couldn't load X." with a straight apostrophe, in the compact error state.
-      expect(screen.getByText("Couldn't load workspaces.")).toBeTruthy()
-      expect(screen.getByRole('alert').querySelector('[data-empty-state="compact"]')).toBeTruthy()
+      // "Couldn't load X." with a straight apostrophe, in the one load error strip.
+      expect(screen.getByRole('alert').textContent).toBe("Couldn't load workspaces.")
+      expect(screen.getByRole('alert').closest('[data-load-error]')).toBeTruthy()
       expect(screen.queryByText('No workspaces yet')).toBeNull()
 
       failTree = false
@@ -406,7 +406,7 @@ describe('Sidebar workspace trust flow', () => {
       expect(screen.queryByRole('menuitem', { name: 'Collapse all workspaces' })).toBeNull()
     })
 
-    it('shows icon-only Settings, Usage and theme, plus the named server, in the mobile drawer footer', async () => {
+    it('shows icon-only Settings and Usage, plus the named computer, in the mobile drawer footer', async () => {
       fx.isMobile = true
       fx.platformOs = 'ios'
       fx.sessionsData = [projectSession('session-1', 'Feature')]
@@ -415,11 +415,12 @@ describe('Sidebar workspace trust flow', () => {
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 
       expect(screen.getAllByRole('button', { name: 'New chat' }).map((el) => el.hasAttribute('data-sidebar-new-session'))).toEqual([true])
-      for (const name of ['Settings', 'Usage', /^Theme:/]) {
+      for (const name of ['Settings', 'Usage']) {
         const button = screen.getByRole('button', { name })
         expect(button.textContent).toBe('')
       }
-      expect(screen.getByRole('button', { name: /Change computer$/ }).textContent).toBe('backend-name')
+      // The same foot as the desktop stage: the computer's name over the shared status word.
+      expect(screen.getByRole('button', { name: /Change computer$/ }).textContent).toMatch(/Connect/)
     })
 
     it('opens the command palette from the mobile drawer footer, closing the drawer first', async () => {
@@ -451,7 +452,7 @@ describe('Sidebar workspace trust flow', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions for A session title far too long for a phone row' }))
       // The sheet names the session in full (tooltips never show on touch).
-      expect(screen.getByText('Choose a chat action.')).toBeTruthy()
+      expect(screen.queryByText('Choose a chat action.')).toBeNull()
       expect(screen.getAllByText('A session title far too long for a phone row').length).toBeGreaterThan(1)
       expect(screen.queryByRole('menu')).toBeNull()
       // A bottom sheet, as the phone's own long-press menus are, not a

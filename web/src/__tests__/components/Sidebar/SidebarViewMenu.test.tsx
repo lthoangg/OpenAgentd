@@ -25,10 +25,10 @@ function renderHeader(groupBy: SidebarGroupBy = 'project', workspaceGroups: Arra
 }
 
 describe('SidebarSectionHeader', () => {
-  it('names the tree Projects and keeps Collapse all to it, in View options', async () => {
+  it('names the tree Workspaces, the word every menu uses, and keeps Collapse all to it, in View options', async () => {
     const user = userEvent.setup()
     renderHeader('project')
-    expect(screen.getByText('Projects')).toBeTruthy()
+    expect(screen.getByText('Workspaces')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'View options' }))
     const menu = screen.getByRole('menu', { name: 'View options' })
     expect(within(menu).getByRole('menuitem', { name: 'Collapse all workspaces' })).toBeTruthy()

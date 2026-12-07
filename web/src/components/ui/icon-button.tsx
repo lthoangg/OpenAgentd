@@ -9,8 +9,9 @@
  * Button's floor (index.css). The glyph is 14px (12px at `xs`) whatever size
  * the caller drew it at.
  *
- * `label` is its accessible name and its tooltip; a disabled button's
- * tooltip says `disabledReason` instead. `pressed` marks an on/off tool.
+ * `label` is its accessible name and its tooltip (`tooltip` words the tip
+ * differently, e.g. a toggle named "Canvas" tipped "Show canvas (⌘D)"); a
+ * disabled button's tooltip says `disabledReason` instead. `pressed` marks an on/off tool.
  * `tip="title"` uses the app's title layer instead of a Tooltip, for rows
  * repeated many times (a Tooltip each is costly there).
  */
@@ -31,6 +32,8 @@ export interface IconButtonProps extends Omit<ButtonProps, 'size' | 'children' |
   label: string
   children: ReactNode
   size?: keyof typeof SIZE
+  /** The tooltip's words when they differ from the name (a toggle's action and key). */
+  tooltip?: string
   /** Why it is off; the tooltip says this while it is. */
   disabledReason?: string
   /** An on/off tool: `aria-pressed` and the chosen wash while on. */
@@ -42,6 +45,7 @@ export interface IconButtonProps extends Omit<ButtonProps, 'size' | 'children' |
 
 export function IconButton({
   label,
+  tooltip,
   children,
   size = 'sm',
   variant = 'quiet',
@@ -54,6 +58,7 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   const reason = disabled ? disabledReason : undefined
+  const tipText = reason ?? tooltip ?? label
   const button = (
     <Button
       type="button"
@@ -62,7 +67,7 @@ export function IconButton({
       aria-label={label}
       aria-description={reason}
       aria-pressed={pressed}
-      title={tip === 'title' ? (reason ?? label) : undefined}
+      title={tip === 'title' ? tipText : undefined}
       disabled={disabled}
       data-icon-button=""
       className={cn(SIZE[size].glyph, pressed && 'bg-(--bg-key) text-(--color-text)', className)}
@@ -75,7 +80,7 @@ export function IconButton({
   return (
     <Tooltip>
       <TooltipTrigger render={button} />
-      <TooltipContent side={tooltipSide}>{reason ?? label}</TooltipContent>
+      <TooltipContent side={tooltipSide}>{tipText}</TooltipContent>
     </Tooltip>
   )
 }

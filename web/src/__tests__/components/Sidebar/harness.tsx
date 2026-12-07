@@ -226,20 +226,16 @@ mock.module('lucide-react', () => ({
   X: Icon,
 }))
 
-mock.module('@/components/ThemeToggle', () => ({
-  ThemeToggle: () => <button aria-label="Theme: System. Switch to Light." />,
-}))
 
 mock.module('@/components/HealthDot', () => ({
-  HealthDot: ({ labeled = false }: { labeled?: boolean }) => (
-    <button type="button" aria-label={labeled ? 'Connected. Change computer' : 'backend-name. Connected. Change computer'}>{labeled ? 'backend-name' : null}</button>
-  ),
+  HealthDot: () => <button type="button" aria-label="Connected. Change computer">backend-name</button>,
 }))
 
 mock.module('@/components/ui/button', () => ({
-  Button: ({ children, variant, ...props }: React.ComponentProps<'button'> & { variant?: string }) => {
+  Button: ({ children, variant, size, pending, disabled, ...props }: React.ComponentProps<'button'> & { variant?: string; size?: string; pending?: boolean }) => {
     void variant
-    return <button {...props}>{children}</button>
+    void size
+    return <button {...props} disabled={disabled || pending}>{children}</button>
   },
   buttonVariants: () => '',
 }))

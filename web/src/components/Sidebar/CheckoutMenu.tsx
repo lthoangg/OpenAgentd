@@ -7,18 +7,17 @@
 import type { ReactNode } from 'react'
 import { Fragment, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Folder, GitBranch, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { setCodingWorkspaceVisibility } from '@/api/client'
 import type { SessionResponse, WorktreeInfo } from '@/api/types'
 import { failureToast } from '@/lib/failure-toast'
 import { sessionWorking } from '@/lib/active-sessions'
-import { cn } from '@/lib/utils'
 import { queryKeys } from '@/queries/keys'
 import { useToastStore } from '@/stores/useToastStore'
 import { workspaceLabel } from '@/utils/workspace'
-import { ACTION_SHEET_ROW_CLASS } from '@/components/ui/action-sheet'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { Chip } from '@/components/ui/chip'
+import { MENU_LABEL_CLASS } from '@/components/ui/menu-styles'
 import {
   CONTEXT_MENU_ITEM_CLASS,
   CONTEXT_MENU_ITEM_DANGER_CLASS,
@@ -95,6 +94,72 @@ function CheckoutMenuItem({ checked, title, onSelect, children }: { checked: boo
   )
 }
 
+/** The touch sheet's rows: which checkouts to list, then the selected worktree's actions. */
+function checkoutSheetItems({
+  repo,
+  repository,
+  worktree,
+  sessionsByWorkspace,
+  removing,
+  selectCheckout,
+  openWorktreeDialog,
+  handleWorktreeEdit,
+  setRemoveWorktreeTarget,
+  hideCheckout,
+}: {
+  repo: string
+  repository: ReturnType<typeof repositoryCheckouts>
+  worktree: WorktreeInfo | null
+  sessionsByWorkspace: Map<string, SessionResponse[]>
+  removing: boolean
+  selectCheckout: (repository: string, checkout: string | null) => void
+  openWorktreeDialog: (path: string) => void
+  handleWorktreeEdit: (worktree: WorktreeInfo) => void
+  setRemoveWorktreeTarget: (worktree: WorktreeInfo) => void
+  hideCheckout: (path: string) => void
+}): ActionSheetItem[] {
+  const checkouts = [
+    { path: null as string | null, name: 'Workspace and worktrees', kind: '', counted: repository.allPaths },
+    { path: repo as string | null, name: 'Main workspace', kind: '', counted: [repo] },
+    ...repository.worktrees.map((w) => ({
+      path: w.path as string | null,
+      name: w.name,
+      kind: w.kind === 'folder' ? 'Folder · ' : w.external ? 'External worktree · ' : '',
+      counted: [w.path],
+    })),
+  ]
+  return [
+    ...checkouts.map((row, index): ActionSheetItem => {
+      const rowSessions = row.counted.flatMap((p) => sessionsByWorkspace.get(p) ?? [])
+      const running = rowSessions.filter(sessionWorking).length
+      return {
+        id: `checkout:${row.path ?? 'all'}`,
+        label: row.name,
+        hint: `${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'chat' : 'chats'}${running > 0 ? ` · ${running} running` : ''}`,
+        role: 'radio',
+        checked: repository.selected === row.path,
+        section: index === 0 ? 'Show chats from' : undefined,
+        run: () => selectCheckout(repo, row.path),
+      }
+    }),
+    { id: 'create', label: 'Create worktree…', separatorBefore: true, run: () => openWorktreeDialog(repo) },
+    ...(worktree ? [{ id: 'rename', label: `Rename ${worktree.name}…`, run: () => handleWorktreeEdit(worktree) }] : []),
+    ...(worktree?.managed
+      ? [{ id: 'delete', label: `Delete worktree ${worktree.name}…`, danger: true, disabled: removing, run: () => setRemoveWorktreeTarget(worktree) }]
+      : []),
+    ...(worktree && !worktree.managed
+      ? [{
+          id: 'hide',
+          label: `Hide ${worktree.name} from sidebar`,
+          run: () => {
+            selectCheckout(repo, null)
+            hideCheckout(worktree.directory)
+          },
+        }]
+      : []),
+  ]
+}
+
 export function CheckoutMenu({
   checkoutMenu,
   setCheckoutMenu,
@@ -143,70 +208,25 @@ export function CheckoutMenu({
   return (
     <>
       {checkoutMenu && checkoutMenuRepository && mobileLongPressActions && (
-        // Touch: a sheet (mockup J8 8.4), names in sans, each row with its
+        // Touch: an action sheet, names in sans, each checkout with its
         // session count and what runs there.
-        <BottomSheet open onClose={() => setCheckoutMenu(null)} label={`Worktrees for ${workspaceLabel(checkoutMenu.repo)}`}>
-          <div data-worktree-sheet="" className="flex flex-col px-2 pb-3">
-            {[
-              { path: null as string | null, name: 'Workspace and worktrees', kind: '', counted: checkoutMenuRepository.allPaths },
-              { path: checkoutMenu.repo as string | null, name: 'Main workspace', kind: '', counted: [checkoutMenu.repo] },
-              ...checkoutMenuRepository.worktrees.map((w) => ({
-                path: w.path as string | null,
-                name: w.name,
-                kind: w.kind === 'folder' ? 'Folder · ' : w.external ? 'External worktree · ' : '',
-                counted: [w.path],
-              })),
-            ].map((row) => {
-              const rowSessions = row.counted.flatMap((p) => sessionsByWorkspace.get(p) ?? [])
-              const running = rowSessions.filter(sessionWorking).length
-              const checked = checkoutMenuRepository.selected === row.path
-              return (
-                <button
-                  key={row.path ?? 'all'}
-                  type="button"
-                  role="radio"
-                  aria-checked={checked}
-                  onClick={() => { selectCheckout(checkoutMenu.repo, row.path); setCheckoutMenu(null) }}
-                  className={cn(ACTION_SHEET_ROW_CLASS, 'min-h-14 items-center')}
-                >
-                  <span className="min-w-0 flex-1 text-left">
-                    <span className="block truncate text-sm text-(--color-text)">{row.name}</span>
-                    <span className="block truncate text-meta text-(--color-text-muted)">
-                      {`${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'chat' : 'chats'}${running > 0 ? ` · ${running} running` : ''}`}
-                    </span>
-                  </span>
-                  {checked && <Check size={16} aria-hidden="true" />}
-                </button>
-              )
-            })}
-            <div className="my-1 border-t border-(--color-border)" />
-            <button
-              type="button"
-              className={ACTION_SHEET_ROW_CLASS}
-              onClick={() => { const repo = checkoutMenu.repo; setCheckoutMenu(null); openWorktreeDialog(repo) }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              Create worktree…
-            </button>
-            {checkoutMenuWorktree && (
-              <button type="button" className={ACTION_SHEET_ROW_CLASS} onClick={() => { setCheckoutMenu(null); handleWorktreeEdit(checkoutMenuWorktree) }}>
-                <Pencil size={16} aria-hidden="true" />
-                {`Rename ${checkoutMenuWorktree.name}…`}
-              </button>
-            )}
-            {checkoutMenuWorktree?.managed && (
-              <button
-                type="button"
-                className={cn(ACTION_SHEET_ROW_CLASS, 'text-(--color-error)')}
-                disabled={isRemoving(worktreeRemovals, checkoutMenuWorktree.directory)}
-                onClick={() => { setCheckoutMenu(null); setRemoveWorktreeTarget(checkoutMenuWorktree) }}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-                {`Delete worktree ${checkoutMenuWorktree.name}…`}
-              </button>
-            )}
-          </div>
-        </BottomSheet>
+        <ActionSheet
+          open
+          onClose={() => setCheckoutMenu(null)}
+          title={`Worktrees for ${workspaceLabel(checkoutMenu.repo)}`}
+          items={checkoutSheetItems({
+            repo: checkoutMenu.repo,
+            repository: checkoutMenuRepository,
+            worktree: checkoutMenuWorktree,
+            sessionsByWorkspace,
+            removing: checkoutMenuWorktree ? isRemoving(worktreeRemovals, checkoutMenuWorktree.directory) : false,
+            selectCheckout,
+            openWorktreeDialog,
+            handleWorktreeEdit,
+            setRemoveWorktreeTarget,
+            hideCheckout,
+          })}
+        />
       )}
       {checkoutMenu && checkoutMenuRepository && !mobileLongPressActions && (
         <ContextMenu
@@ -225,8 +245,7 @@ export function CheckoutMenu({
             checked={checkoutMenuRepository.selected === checkoutMenu.repo}
             onSelect={() => { selectCheckout(checkoutMenu.repo, checkoutMenu.repo); setCheckoutMenu(null) }}
           >
-            <Folder size={12} className="shrink-0 text-(--color-accent)" aria-hidden="true" />
-            Workspace
+            Main workspace
           </CheckoutMenuItem>
           {checkoutMenuRepository.worktrees.map((item, index, items) => (
             <Fragment key={item.path}>
@@ -234,7 +253,7 @@ export function CheckoutMenu({
               {item.kind === 'folder' && items[index - 1]?.kind !== 'folder' && (
                 <>
                   <ContextMenuSeparator />
-                  <div className="px-2 pb-0.5 pt-1 text-meta text-(--color-text-subtle)" data-checkout-folders-heading="">Folders</div>
+                  <div className={MENU_LABEL_CLASS} data-checkout-folders-heading="">Folders</div>
                 </>
               )}
               <CheckoutMenuItem
@@ -242,9 +261,6 @@ export function CheckoutMenu({
                 title={item.missing ? `Folder not found at ${item.path}` : undefined}
                 onSelect={() => { selectCheckout(checkoutMenu.repo, item.path); setCheckoutMenu(null) }}
               >
-                {item.kind === 'folder'
-                  ? <Folder size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-                  : <GitBranch size={12} className="shrink-0 text-(--accent-orange-text)" aria-hidden="true" />}
                 <span className="min-w-0 flex-1 truncate font-mono">{item.name}</span>
                 {item.missing
                   ? <MissingBadge />
@@ -263,7 +279,6 @@ export function CheckoutMenu({
               openWorktreeDialog(repo)
             }}
           >
-            <Plus size={12} aria-hidden="true" />
             Create worktree…
           </button>
           {/* Worktree actions act on the selected worktree, which the chip
@@ -278,8 +293,7 @@ export function CheckoutMenu({
                 handleWorktreeEdit(checkoutMenuWorktree)
               }}
             >
-              <Pencil size={12} aria-hidden="true" />
-              {`Rename ${checkoutMenuWorktree.name}…`}
+                {`Rename ${checkoutMenuWorktree.name}…`}
             </button>
           )}
           {checkoutMenuWorktree?.managed && (
@@ -293,8 +307,7 @@ export function CheckoutMenu({
                 setRemoveWorktreeTarget(checkoutMenuWorktree)
               }}
             >
-              <Trash2 size={12} aria-hidden="true" />
-              {`Delete worktree ${checkoutMenuWorktree.name}…`}
+                {`Delete worktree ${checkoutMenuWorktree.name}…`}
             </button>
           )}
           {checkoutMenuWorktree && !checkoutMenuWorktree.managed && (
@@ -309,8 +322,7 @@ export function CheckoutMenu({
                 hideCheckout(target)
               }}
             >
-              <X size={12} aria-hidden="true" />
-              {`Hide ${checkoutMenuWorktree.name} from sidebar`}
+                {`Hide ${checkoutMenuWorktree.name} from sidebar`}
             </button>
           )}
         </ContextMenu>

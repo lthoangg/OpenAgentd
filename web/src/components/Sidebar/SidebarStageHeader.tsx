@@ -5,35 +5,13 @@
  * Hide, Search (the command palette) and New chat sit at its right.
  */
 import { PanelLeft, Search, SquarePen } from 'lucide-react'
-import type { HTMLAttributes, ReactNode } from 'react'
+import type { HTMLAttributes } from 'react'
 import type { OS } from '@/hooks/use-platform'
 
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { cn } from '@/lib/utils'
-
-function HeaderIconButton({ label, description, tooltip, onClick, children }: {
-  label: string
-  description?: string
-  tooltip: string
-  onClick?: () => void
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button type="button" variant="quiet" size="icon-sm" onClick={onClick} aria-label={label} aria-description={description}>
-            {children}
-          </Button>
-        }
-      />
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
-  )
-}
 
 /** Hide sidebar, Search and New chat: the sidebar header's buttons, and the chat header's while the sidebar is hidden. */
 export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar, onSearch, onNewChat, needsYouCount = 0 }: {
@@ -49,14 +27,15 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
   return (
     <>
       <span className="relative inline-flex">
-        <HeaderIconButton
+        <IconButton
+          size="md"
           label={hideLabel}
-          description={waiting}
+          aria-description={waiting}
           tooltip={`${hideLabel} (${shortcutLabel(APP_SHORTCUTS.sidebar, os)})${waiting ? `. ${waiting}` : ''}`}
           onClick={onToggleSidebar}
         >
-          <PanelLeft size={14} strokeWidth={1.8} aria-hidden="true" />
-        </HeaderIconButton>
+          <PanelLeft strokeWidth={1.8} aria-hidden="true" />
+        </IconButton>
         {waiting && (
           <span
             data-needs-you-count=""
@@ -67,12 +46,12 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
           </span>
         )}
       </span>
-      <HeaderIconButton label="Search" tooltip={`Search (${shortcutLabel(APP_SHORTCUTS.commandPalette, os)})`} onClick={onSearch}>
-        <Search size={14} strokeWidth={1.8} aria-hidden="true" />
-      </HeaderIconButton>
-      <HeaderIconButton label="New chat" tooltip={`New chat (${shortcutLabel(APP_SHORTCUTS.newSession, os)})`} onClick={onNewChat}>
-        <SquarePen size={14} strokeWidth={1.8} aria-hidden="true" />
-      </HeaderIconButton>
+      <IconButton size="md" label="Search" tooltip={`Search (${shortcutLabel(APP_SHORTCUTS.commandPalette, os)})`} onClick={onSearch}>
+        <Search strokeWidth={1.8} aria-hidden="true" />
+      </IconButton>
+      <IconButton size="md" label="New chat" tooltip={`New chat (${shortcutLabel(APP_SHORTCUTS.newSession, os)})`} onClick={onNewChat}>
+        <SquarePen strokeWidth={1.8} aria-hidden="true" />
+      </IconButton>
     </>
   )
 }

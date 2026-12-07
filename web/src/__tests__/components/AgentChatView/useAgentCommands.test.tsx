@@ -65,27 +65,27 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "scheduled-tasks").shortcut).toBeUndefined()
     expect(byId(result.current, "collapse-sidebar").shortcut).toBe("Ctrl+B")
     expect(byId(result.current, "go-settings").shortcut).toBe("Ctrl+,")
-    expect(byId(result.current, "new-chat").label).toBe("New Chat")
+    expect(byId(result.current, "new-chat").label).toBe("New chat")
     expect(result.current.find((c) => c.id === "go-home")).toBeUndefined()
   })
 
   it("describes what each view command opens", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPreview: () => {} })))
-    expect(byId(result.current, "agent-info").label).toBe("Model and Thinking…")
+    expect(byId(result.current, "agent-info").label).toBe("Model and thinking…")
     expect(byId(result.current, "agent-info").description).toBe("Model, thinking level and account for the next message")
     expect(byId(result.current, "scheduled-tasks").description).toBe("Create, pause and run automations")
     expect(byId(result.current, "open-preview").description).toBe("Show a website, local dev server or HTML file in the canvas")
     expect(byId(result.current, "go-settings").description).toBe("Models, appearance, tools and more")
   })
 
-  it("lists Maximize Canvas only when a dock handler is provided", () => {
+  it("lists Maximize the canvas only when a dock handler is provided", () => {
     const noDock = renderHook(() => useAgentCommands(makeArgs()))
     expect(noDock.result.current.find((c) => c.id === "maximize-dock")).toBeUndefined()
 
     const toggle = mock(() => {})
     const withDock = renderHook(() => useAgentCommands(makeArgs({ handleToggleDockMaximized: toggle })))
     const cmd = byId(withDock.result.current, "maximize-dock")
-    expect(cmd.label).toBe("Maximize Canvas")
+    expect(cmd.label).toBe("Maximize the canvas")
     expect(cmd.shortcut).toBe("Ctrl+Shift+D")
     cmd.action()
     expect(toggle).toHaveBeenCalledTimes(1)
@@ -100,24 +100,24 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(toggleTasks).toHaveBeenCalledTimes(1)
   })
 
-  it("lists Open Plan only while the session has a plan", () => {
+  it("lists Open plan only while the session has a plan", () => {
     const noPlan = renderHook(() => useAgentCommands(makeArgs()))
     expect(noPlan.result.current.find((c) => c.id === "open-plan")).toBeUndefined()
 
     const handleOpenPlan = mock(() => {})
     const withPlan = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan, hasPlan: true })))
     const cmd = byId(withPlan.result.current, "open-plan")
-    expect(cmd.label).toBe("Open Plan")
+    expect(cmd.label).toBe("Open plan")
     expect(cmd.description).toBe("View or edit this chat's plan")
     cmd.action()
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
   })
 
-  it("lists Open Plan before there is a plan, saying how one starts", () => {
+  it("lists Open plan before there is a plan, saying how one starts", () => {
     const handleOpenPlan = mock(() => {})
     const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan, hasPlan: false })))
     const cmd = byId(result.current, "open-plan")
-    expect(cmd.label).toBe("Open Plan")
+    expect(cmd.label).toBe("Open plan")
     expect(cmd.description).toBe("No plan yet · in Plan the agent writes one here")
     cmd.action()
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
@@ -128,10 +128,10 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "open-plan").description).toMatch(/^Needs you/)
   })
 
-  it("names Ctrl+D Toggle Canvas and lists Open Git only for project workspaces", () => {
+  it("names Ctrl+D Show or hide the canvas and lists Open Git only for project workspaces", () => {
     const noGit = renderHook(() => useAgentCommands(makeArgs()))
-    expect(byId(noGit.result.current, "workspace-files").label).toBe("Toggle Canvas")
-    expect(byId(noGit.result.current, "workspace-files").description).toBe("Show or hide the canvas and its open tabs")
+    expect(byId(noGit.result.current, "workspace-files").label).toBe("Show or hide the canvas")
+    expect(byId(noGit.result.current, "workspace-files").description).toBe("The canvas and its open tabs")
     expect(noGit.result.current.find((c) => c.id === "open-git")).toBeUndefined()
 
     const handleOpenGit = mock(() => {})
@@ -214,7 +214,7 @@ describe("useAgentCommands — reload-window", () => {
     tauriWindow.__TAURI_INTERNALS__ = {}
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const cmd = byId(result.current, "reload-window")
-    expect(cmd.label).toBe("Reload Window")
+    expect(cmd.label).toBe("Reload window")
     expect(cmd.shortcut).toBeUndefined()
   })
 })
@@ -248,7 +248,7 @@ describe("useAgentCommands — navigation", () => {
     try {
       const { result } = renderHook(() => useAgentCommands(makeArgs()))
       const cmd = byId(result.current, "open-workspace")
-      expect(cmd.label).toBe("Open Workspace…")
+      expect(cmd.label).toBe("Open workspace…")
       expect(cmd.shortcut).toBe("Ctrl+O")
       cmd.action()
       expect(seen).toEqual(["oa:open-workspace"])
@@ -260,7 +260,7 @@ describe("useAgentCommands — navigation", () => {
   it("offers the next session that needs you, with its in-app shortcut", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const cmd = byId(result.current, "next-needs-you")
-    expect(cmd.label).toBe("Next Chat That Needs You")
+    expect(cmd.label).toBe("Next chat that needs you")
     // It runs the same openNextNeedsYou as ⌘J and the global shortcut (covered
     // in useNextNeedsYouShortcut.test.tsx); this hook test has no router to navigate.
     expect(cmd.shortcut).toMatch(/J$/)
@@ -330,7 +330,7 @@ describe("useAgentCommands — navigation", () => {
   it("toggles Simple view, saying which detail it is in, and is still found by its old names", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const toggle = () => byId(result.current, "toggle-reader-mode")
-    expect(toggle().label).toBe("Toggle Simple View")
+    expect(toggle().label).toBe("Toggle simple view")
     expect(toggle().description).toBe("Detail is Full · show answers and fold the work")
     expect(toggle().keywords).toMatch(/reader/)
     expect(toggle().keywords).toMatch(/detailed/)

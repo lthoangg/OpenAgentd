@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivityTime } from './helpers'
 import { DraftSessionRow, SessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type MenuPoint, type SessionDeleteHandler } from './SessionRow'
-import { SidebarLoadError } from './SidebarLoadError'
+import { LoadError } from '@/components/ui/load-error'
 
 export type { MenuPoint } from './SessionRow'
 
@@ -126,11 +126,11 @@ export function WorkspaceSessionList({
       {draftActive && <DraftSessionRow />}
       {!collapsed && sessions.isLoading && <SessionRowsSkeleton />}
       {!collapsed && sessions.isError && workspaceSessions.length === 0 && (
-        <SidebarLoadError title="Couldn't load chats." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} />
+        <LoadError message="Couldn't load chats." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} className="my-1" />
       )}
       {workspaceSessions.length === 0 && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
-        // ``data-workspace-empty``: the phone hides the whole project (index.css).
+        // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
         <div data-workspace-empty="" className="contents">
           <EmptyState compact icon={MessageCircle} title="No chats yet" className="px-1.5 py-1" />
         </div>

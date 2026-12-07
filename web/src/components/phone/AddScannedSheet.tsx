@@ -145,7 +145,7 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
         </DialogHeader>
         <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text-2)">
           {number ? (
-            <p className="text-center font-mono text-6xl font-bold tabular-nums text-(--color-text)" aria-label="Number to tap">{number}</p>
+            <p className="text-center font-mono text-6xl font-semibold tabular-nums text-(--color-text)" aria-label="Number to tap">{number}</p>
           ) : (
             <>
               {candidate && asked && chosen ? (

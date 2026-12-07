@@ -45,7 +45,7 @@ export function sourceWorkspacePaths(
 }
 
 /**
- * The Project view's repository order: those in a workspace group first,
+ * The Workspace view's repository order: those in a workspace group first,
  * clustered by group (in ``groupIds`` order; a repository in several groups
  * sits under its first), then the rest. Within each part the most recently
  * active repository leads — its newest loaded session across its own path

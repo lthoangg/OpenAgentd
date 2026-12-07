@@ -58,13 +58,17 @@ export function Collapsible({ open, children, keepMounted = false, className, in
 
   if (!open && !mounted && !keepMounted) return null
   const shown = open && expanded
+  // Rows ease only while ``open`` changes. At rest a content height change
+  // (rows wrapping as a panel slides in) must not ease the rows per frame.
+  const animating = moving || open !== expanded
   return (
     <div
       ref={ref}
       data-slot="collapsible"
       data-state={open ? 'open' : 'closed'}
       className={cn(
-        'grid transition-[grid-template-rows,opacity] duration-(--motion-base) ease-(--ease-out)',
+        'grid',
+        animating && 'transition-[grid-template-rows,opacity] duration-(--motion-base) ease-(--ease-out)',
         shown ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
         className,
       )}

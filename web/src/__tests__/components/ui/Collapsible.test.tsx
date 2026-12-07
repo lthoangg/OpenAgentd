@@ -90,4 +90,23 @@ describe('Collapsible', () => {
     const inner = screen.getByTestId('fold').firstElementChild as HTMLElement
     expect(inner.className).toContain('min-h-0')
   })
+
+  // Step 6.6 (motion review): a fold at rest eased its rows whenever its
+  // content's height changed, as when the sidebar slid in and its rows
+  // wrapped at their new width: a layout animated per frame. Only a change
+  // of ``open`` moves it.
+  it('eases its rows only while it opens or closes, never at rest', () => {
+    const view = render(fold(true))
+    const el = screen.getByTestId('fold')
+    expect(el.className).not.toContain('transition-')
+    timers = useFakeTimers()
+    act(() => view.rerender(fold(false, true)))
+    expect(el.className).toContain('transition-[grid-template-rows,opacity]')
+    act(() => timers!.tick(300))
+    expect(el.className).not.toContain('transition-')
+    act(() => view.rerender(fold(true, true)))
+    expect(el.className).toContain('transition-[grid-template-rows,opacity]')
+    act(() => timers!.tick(300))
+    expect(el.className).not.toContain('transition-')
+  })
 })

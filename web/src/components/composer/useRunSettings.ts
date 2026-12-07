@@ -57,14 +57,25 @@ export function useRunSettings(workspace: string | null): RunSettings {
   })))
   const servedLabel = useAgentStore(selectServedLabel)
   // A switch (or an answer on another account) changes which accounts are
-  // cooling and which one is in use: read the accounts again.
+  // cooling and which one is in use: read the accounts again. The first
+  // answer seen counts too: a composer that mounts after a failover (a new
+  // chat becoming its chat view) holds a list from before it.
   const queryClient = useQueryClient()
-  const lastServed = useRef(servedLabel)
+  const lastServed = useRef<string | null>(null)
   useEffect(() => {
-    if (lastServed.current === servedLabel) return
+    if (!servedLabel || lastServed.current === servedLabel) return
     lastServed.current = servedLabel
     void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providers() })
   }, [queryClient, servedLabel])
+  // Any turn may have moved to another account, and its answer may name none
+  // here (the switch came before this chat's stream opened): read the
+  // accounts again when a turn ends.
+  const running = useAgentStore((s) => s.sessionRun.kind === 'running')
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    if (wasRunning.current && !running) void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providers() })
+    wasRunning.current = running
+  }, [queryClient, running])
   const agents = useAgentsQuery(workspace, Boolean(workspace))
   const agent = agents.data?.agents?.[0]
   const registry = useRegistryQuery()

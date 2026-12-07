@@ -24,6 +24,7 @@ import { ModelSetupCard } from '../NewSession/ModelSetupCard'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
 import { useNextNeedsYouShortcut } from '../Sidebar/useNextNeedsYouShortcut'
+import { useSidebarHoldsRoom } from '../Sidebar/useSidebarFrame'
 import { useHealthQuery } from '@/queries'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { needsYouSessions } from '@/lib/active-sessions'
@@ -513,13 +514,16 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
 
   // Desktop: the stage (StageLayout), with the header inside the chat panel.
   const stage = !isMobile && !phoneStack
+  // The header's sidebar buttons move with the chat once the sidebar has
+  // left, not as it starts to (the chat reflows once).
+  const sidebarHoldsRoom = useSidebarHoldsRoom(stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed))
   const needsYouCount = needsYouSessions(useActiveSessionsQuery().data).length
   const chatHeader = (
     <AgentChatHeader
       dragHandlers={dragHandlers}
       isMacOverlay={isMacOverlay}
       isMobile={isMobile}
-      sidebarShown={stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed)}
+      sidebarShown={sidebarHoldsRoom}
       onSearch={handleTogglePalette}
       onNewChat={handleNewSession}
       needsYouCount={needsYouCount}

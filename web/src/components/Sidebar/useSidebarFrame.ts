@@ -25,6 +25,17 @@ import { useLayoutStore } from '@/stores/useLayoutStore'
 /** Hiding: the panel leaves (``data-stage-slide="out"``) at its width this long. */
 const LEAVE_MS = DURATIONS_S.fast * 1000
 
+/**
+ * Whether the sidebar's column holds its room beside the chat: at once when
+ * it shows, and until its leave is over when it hides, the moment the chat
+ * reflows. What sits in the chat because the sidebar is hidden (the header's
+ * sidebar buttons) follows this, so it moves with the chat, not before it.
+ */
+export function useSidebarHoldsRoom(shown: boolean): boolean {
+  const leaving = useToggleTween(shown, LEAVE_MS) && !shown
+  return shown || leaving
+}
+
 export function useSidebarFrame({
   isMobile,
   isPage,

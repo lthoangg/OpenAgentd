@@ -48,7 +48,7 @@ export function RecoverWithCode({ busy, onRecover, onCancel, device }: {
         setCode('')
       }}
     >
-      <p className="font-medium text-(--color-text)">Lost your phone? Use your recovery code.</p>
+      <p className="text-(--color-text)">Lost your phone? Use your recovery code.</p>
       <p>
         Type the recovery code you saved when you set up your account, then sign in in the browser. This {device} can then
         add devices, and your other devices are signed out: add them again from here.

@@ -161,7 +161,7 @@ export function SigningInCopy({ url, userCode, fingerprint }: { url: string; use
 export function ScanCodeCopy({ minutes }: { minutes: number }) {
   return (
     <>
-      <p className="font-medium text-(--color-text)">Already use OpenAgentd on a phone?</p>
+      <p className="text-(--color-text)">Already use OpenAgentd on a phone?</p>
       <p>
         Scan instead: on Computers, tap <strong className="text-(--color-text)">Scan QR code</strong>.
       </p>

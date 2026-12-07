@@ -11,7 +11,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Puzzle } from 'lucide-react'
 
 import type { PluginBundle, ServerStatus } from '@/api/client'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsListSkeleton, SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -19,7 +19,6 @@ import { ErrorDetails } from '@/components/ui/error-details'
 import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Skeleton } from '@/components/ui/skeleton'
 import { startNewSession } from '@/lib/new-session'
 import { CAPABILITY, useMcpServersQuery, useServerCapability, useSkillFilesQuery } from '@/queries'
 import { useChatWorkspace } from '@/queries/useChatWorkspace'
@@ -190,21 +189,12 @@ export function ExtensionsSettingsPage({
         ]}
       />
       {loading ? (
-        <SectionCard role="status" aria-label="Loading extensions">
-          <div className="divide-y divide-(--color-border-subtle)">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-3">
-                <Skeleton className="h-3.5 w-40" />
-                <Skeleton className="h-3 w-64 max-w-full" />
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+        <SettingsListSkeleton label="Loading extensions" />
       ) : shown.length === 0 ? (
-        <SectionCard className="border-dashed">
+        <SectionCard>
           <EmptyState
             fill={false}
-            className="px-6 py-10"
+            className="py-6"
             icon={Puzzle}
             title={filter === 'all' ? 'No extensions yet' : `No ${filter} yet`}
             body="Ask for one in any chat; it shows here when it is ready."

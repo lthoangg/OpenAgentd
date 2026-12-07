@@ -191,22 +191,39 @@ describe('RemoteSettingsPage', () => {
     expect(screen.getByText(/ECONNREFUSED/)).toBeTruthy()
   })
 
-  it('says Remote control did not load and what to do, with the server text behind Details', async () => {
-    server.use(http.get(STATUS_URL, () => HttpResponse.json({ detail: 'cloud: keychain locked (errSecInteractionNotAllowed)' }, { status: 500 })))
+  it('says Remote control did not load, with Retry and the server text behind Details', async () => {
+    let calls = 0
+    server.use(http.get(STATUS_URL, () => {
+      calls += 1
+      return calls === 1
+        ? HttpResponse.json({ detail: 'cloud: keychain locked (errSecInteractionNotAllowed)' }, { status: 500 })
+        : HttpResponse.json({ state: 'guest', notice: null })
+    }))
     renderPage()
 
-    expect(await screen.findByText("Couldn't load Remote control")).toBeTruthy()
-    expect(screen.getByText('Check that the server is running, then reopen Settings.')).toBeTruthy()
+    expect(await screen.findByText("Couldn't load Remote control.")).toBeTruthy()
     expect(screen.queryByText(/keychain/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.queryByText("Couldn't load Remote control.")).toBeNull()
   })
 
-  it("says the account's devices did not load, with the server text behind Details", async () => {
+  it("says the account's devices did not load, with Retry and the server text behind Details", async () => {
     serveStatus({ state: 'connected', fingerprint: 'k7f2 91ab', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 })
-    server.use(http.get(DEVICES_URL, () => HttpResponse.json({ detail: 'cloud: 503 from devices endpoint' }, { status: 503 })))
+    let calls = 0
+    server.use(http.get(DEVICES_URL, () => {
+      calls += 1
+      return calls === 1
+        ? HttpResponse.json({ detail: 'cloud: 503 from devices endpoint' }, { status: 503 })
+        : HttpResponse.json([SELF])
+    }))
     renderPage()
 
-    expect(await screen.findByText("Couldn't load your devices")).toBeTruthy()
+    expect(await screen.findByText("Couldn't load your devices.")).toBeTruthy()
     expect(screen.queryByText(/503 from devices/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByText("Couldn't load your devices.")).toBeNull())
+    expect(calls).toBe(2)
   })
 
   it('recovers with the recovery code, then finishes in the browser', async () => {

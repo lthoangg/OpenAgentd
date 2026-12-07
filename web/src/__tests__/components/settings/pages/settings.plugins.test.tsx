@@ -6,9 +6,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 
 import type { PluginBundle, PluginsResponse } from '@/api/client'
-import { PluginsSettingsPage, pluginNoticeText } from '@/components/settings/pages/settings.plugins'
+import { PluginsSettingsPage, pluginNoticeText, pluginNoticeToast } from '@/components/settings/pages/settings.plugins'
 import { revealSetting, SETTINGS_INDEX } from '@/components/settings/settings-index'
 import { queryKeys } from '@/queries'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 
 const DATA: PluginsResponse = {
@@ -249,7 +250,7 @@ describe('PluginsSettingsPage — bundles', () => {
     expect(within(row).queryByText("plugin.json: unknown field 'commands' ignored")).toBeNull()
 
     fireEvent.click(within(row).getByRole('button'))
-    expect(within(row).getByText('Warnings · 1')).toBeInTheDocument()
+    expect(within(row).getByText('Warnings 1')).toBeInTheDocument()
     expect(within(row).getByText("plugin.json: unknown field 'commands' ignored")).toBeInTheDocument()
   })
 
@@ -264,18 +265,18 @@ describe('PluginsSettingsPage — bundles', () => {
     expect(document.getElementById(toggle.getAttribute('aria-controls') as string)).toBeInTheDocument()
     expect(within(row).getByText('/Users/me/.config/openagentd/plugins/changelog-tools')).toBeInTheDocument()
 
-    expect(within(row).getByText('Skills · 1')).toBeInTheDocument()
+    expect(within(row).getByText('Skills 1')).toBeInTheDocument()
     expect(within(row).getByText('changelog-tools/release-notes')).toBeInTheDocument()
     expect(within(row).getByText('Write release notes')).toBeInTheDocument()
 
     // What will run on this machine: the program and its arguments, as one line.
-    expect(within(row).getByText('Connectors · 1')).toBeInTheDocument()
+    expect(within(row).getByText('Connectors 1')).toBeInTheDocument()
     expect(within(row).getByText('changelog-tools/github')).toBeInTheDocument()
     expect(chipText(row, 'stdio')).toBeInTheDocument()
     expect(within(row).getByText('npx -y @example/github-mcp').tagName).toBe('CODE')
     expect(within(row).getByText(/^Runs\b/)).toBeInTheDocument()
 
-    expect(within(row).getByText('Tools · 1')).toBeInTheDocument()
+    expect(within(row).getByText('Tools 1')).toBeInTheDocument()
     expect(within(row).getByText('changelog-tools/draft_release_notes')).toBeInTheDocument()
     expect(within(row).getByText('Draft release notes from PRs merged since a tag')).toBeInTheDocument()
     expect(chipText(row, 'read-only')).toBeInTheDocument()
@@ -570,7 +571,8 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
     renderPage({ dirs: ['/p'], plugins: [], unported: [], bundles: [] })
     const bundles = screen.getByRole('region', { name: 'Plugin folders' })
     // The desktop app puts no `agentd` on PATH, so the command alone leaves its users stuck.
-    expect(within(bundles).getByText(/^No plugin folders yet\. Ask an agent to install one, or run/)).toBeInTheDocument()
+    expect(within(bundles).getByText('No plugin folders yet')).toBeInTheDocument()
+    expect(within(bundles).getByText('Ask an agent to install one, or run this command.')).toBeInTheDocument()
     expect(within(bundles).getByText('agentd plugin add <git-url or folder>').tagName).toBe('CODE')
     // Nothing to count yet.
     expect(within(bundles).queryByText(/0 folders/)).toBeNull()
@@ -596,7 +598,7 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
     expect(screen.getByRole('status', { name: 'Loading plugins' })).toBeInTheDocument()
   })
 
-  it('shows an error callout with Retry when the list fails to load, and recovers', async () => {
+  it('says the list did not load, with Retry when the list fails to load, and recovers', async () => {
     let calls = 0
     globalThis.fetch = (async () => {
       calls += 1
@@ -605,22 +607,30 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
     }) as typeof fetch
     renderPage()
 
-    expect(await screen.findByText("Couldn't load plugins")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load plugins.")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.getByRole('listitem', { name: 'changelog-tools' })).toBeInTheDocument())
-    expect(screen.queryByText("Couldn't load plugins")).toBeNull()
+    expect(screen.queryByText("Couldn't load plugins.")).toBeNull()
   })
 })
 
 describe('pluginNoticeText', () => {
   it('summarises unported and failed plugins, keyed by the affected files', () => {
     const n = pluginNoticeText(DATA)!
-    expect(n.description).toBe('1 Python plugin needs a TypeScript port; 1 failed to load. See Settings → Plugins.')
+    expect(n.description).toBe('1 Python plugin needs a TypeScript port; 1 failed to load.')
     expect(n.key).toContain('legacy.py')
     expect(n.key).toContain('bad.ts')
   })
 
   it('is silent when every plugin runs', () => {
     expect(pluginNoticeText({ ...DATA, plugins: DATA.plugins.slice(0, 2), unported: [] })).toBeNull()
+  })
+
+  it('opens Extensions → Plugins from its one button', () => {
+    const toast = pluginNoticeToast('1 failed to load.')
+    expect(toast.action?.label).toBe('Open Plugins')
+    toast.action?.onAction()
+    expect(useSettingsStore.getState().open).toBe(true)
+    expect(useSettingsStore.getState().section).toBe('plugins')
   })
 })

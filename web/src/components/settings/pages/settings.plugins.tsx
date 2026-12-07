@@ -9,7 +9,7 @@
  * backend log — load errors, and v2 Python plugins that v3 does not run.
  */
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Puzzle, RefreshCw } from 'lucide-react'
 
 import type {
   PluginBundle,
@@ -24,19 +24,20 @@ import {
   useReloadPluginsMutation,
   useSetPluginBundleEnabledMutation,
 } from '@/queries/usePluginsQuery'
-import { useToastStore } from '@/stores/useToastStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
+import { useToastStore, type Toast } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
 import { PanelSection } from '@/components/ui/panel-section'
-import { SectionCard } from '@/components/ui/section-card'
 import { Callout } from '@/components/ui/callout'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DisclosureButton } from '@/components/ui/link-row'
-import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import { INLINE_CODE, InlineCode } from '@/components/ui/inline-code'
 import { Switch } from '@/components/ui/switch'
 import { TERMS } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
 import { PluginPanelView } from '@/components/plugins/PluginPanelView'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
@@ -46,9 +47,8 @@ import { failureToast } from '@/lib/failure-toast'
 import { cn } from '@/lib/utils'
 import { plural } from '@/lib/plural'
 
-const CODE = 'rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text) [overflow-wrap:anywhere] [box-decoration-break:clone]'
-/** Inside a card the code sits on a fill: nothing in a framed container draws a second frame. */
-const CODE_IN_CARD = 'rounded-xs bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text) [overflow-wrap:anywhere] [box-decoration-break:clone]'
+/** Code inside a line of text: the app's one inline code, broken across lines with its wash. */
+const CODE = cn(INLINE_CODE, '[box-decoration-break:clone]')
 /** An identifier in a detail: a name, a path, a host. */
 const MONO = 'font-mono text-meta text-(--color-text) [overflow-wrap:anywhere]'
 
@@ -56,8 +56,8 @@ const ADD_BUNDLE_COMMAND = 'agentd plugin add <git-url or folder>'
 const MIGRATE_COMMAND = 'agentd plugin migrate <file>'
 
 
-/** A group's label, with its size once it has something in it ("Skills · 2"). */
-const counted = (label: string, n: number) => (n > 0 ? `${label} · ${n}` : label)
+/** A group's label, with its size once it has something in it ("Skills 2"). */
+const counted = (label: string, n: number) => (n > 0 ? `${label} ${n}` : label)
 
 /** A path that can wrap after a separator, so a long one breaks between folders and not inside a name. */
 function PathText({ path }: { path: string }) {
@@ -81,7 +81,7 @@ function PluginRow({ plugin }: { plugin: PluginStatus }) {
   return (
     <li className="flex flex-col gap-1.5 px-4 py-3.5">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="min-w-0 truncate font-mono text-xs font-semibold text-(--color-text)">{plugin.file}</span>
+        <span className={cn('min-w-0 truncate font-mono', TEXT.label)}>{plugin.file}</span>
         <Chip tone={failed ? 'error' : 'success'}>{failed ? "Couldn't load" : 'Loaded'}</Chip>
         <Chip tone="neutral" title={`A single-file plugin cannot add commands, panels or settings. Move it to a folder with: ${MIGRATE_COMMAND}`}>Legacy</Chip>
       </div>
@@ -190,7 +190,7 @@ function McpServerDetail({ server }: { server: PluginBundleMcpServer }) {
       <span className={cn('block', TEXT.hint)}>
         {target ? (
           <>
-            {stdio ? 'Runs' : 'Connects to'} <code className={CODE_IN_CARD}>{target}</code>
+            {stdio ? 'Runs' : 'Connects to'} <code className={CODE}>{target}</code>
           </>
         ) : (
           stdio ? 'No command given' : 'No URL given'
@@ -207,7 +207,7 @@ function Permissions({ bundle }: { bundle: PluginBundle }) {
     return <None>{bundle.has_code ? 'None requested' : 'None. It has no plugin code.'}</None>
   }
   const list = (values: readonly string[], paths = false) => (
-    values.map((v) => <code key={v} className={CODE_IN_CARD}>{paths ? <PathText path={v} /> : v}</code>)
+    values.map((v) => <code key={v} className={CODE}>{paths ? <PathText path={v} /> : v}</code>)
   )
   const lines: { label: string; body: ReactNode }[] = []
   if (p.net === true) lines.push({ label: 'Network', body: <Chip tone="warning">any host</Chip> })
@@ -374,7 +374,7 @@ function countLine(total: number, one: string, failed: number): string {
 }
 
 export function PluginsSettingsPage() {
-  const { data, isLoading, isError, error, refetch } = usePluginsQuery(true, { pollWhilePending: true })
+  const { data, isLoading, isError, isFetching, error, refetch } = usePluginsQuery(true, { pollWhilePending: true })
   const reload = useReloadPluginsMutation()
   const setEnabled = useSetPluginBundleEnabledMutation()
   const push = useToastStore((s) => s.push)
@@ -420,8 +420,8 @@ export function PluginsSettingsPage() {
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="secondary" size="sm" onClick={() => void handleReload()} disabled={reload.isPending}>
-                <RefreshCw size={ICON_SIZE_INLINE} className={cn('shrink-0', reload.isPending && 'animate-spin')} aria-hidden="true" />
+              <Button variant="secondary" size="sm" onClick={() => void handleReload()} pending={reload.isPending}>
+                {!reload.isPending && <RefreshCw size={ICON_SIZE_INLINE} className="shrink-0" aria-hidden="true" />}
                 {reload.isPending ? 'Reloading…' : 'Reload'}
               </Button>
             }
@@ -447,38 +447,27 @@ export function PluginsSettingsPage() {
       )}
 
       {isError ? (
-        <Callout
-          tone="error"
-          role="alert"
-          title="Couldn't load plugins"
-          action={<Button size="xs" onClick={() => void refetch()}>Retry</Button>}
-        >
-          {error instanceof Error ? error.message : String(error)}
-        </Callout>
+        <SettingsLoadError message="Couldn't load plugins." error={error} retrying={isFetching} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <SectionCard role="status" aria-label="Loading plugins">
-          <div className="divide-y divide-(--color-border-subtle)">
-            {[0, 1].map((i) => (
-              <div key={i} className="space-y-1.5 px-4 py-3.5">
-                <Skeleton className="h-3.5 w-40" />
-                <Skeleton className="h-3 w-56" />
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+        <SettingsListSkeleton label="Loading plugins" rows={2} />
       ) : (
         <>
           <PanelSection
             aria-label="Plugin folders"
             title="Plugin folders"
             actions={bundles.length > 0 ? <span className={cn('tabular-nums', TEXT.hint)}>{countLine(bundles.length, 'folder', failedBundles)}</span> : undefined}
-            flush={bundles.length > 0}
-            className={bundles.length === 0 ? 'border-dashed' : undefined}
+            flush
           >
             {bundles.length === 0 ? (
-              <p className={cn('py-2 text-center', TEXT.body)}>
-                No plugin folders yet. Ask an agent to install one, or run <code className={CODE_IN_CARD}>{ADD_BUNDLE_COMMAND}</code>.
-              </p>
+              <EmptyState
+                fill={false}
+                className="py-6"
+                icon={Puzzle}
+                title="No plugin folders yet"
+                // The desktop app puts no `agentd` on PATH: an agent is the way in for its users.
+                body="Ask an agent to install one, or run this command."
+                action={<InlineCode>{ADD_BUNDLE_COMMAND}</InlineCode>}
+              />
             ) : (
               <ul className="divide-y divide-(--color-border-subtle)">
                 {bundles.map((b) => (
@@ -542,7 +531,17 @@ export function pluginNoticeText(data: PluginsResponse): { key: string; descript
   if (failed.length) parts.push(`${failed.length} failed to load`)
   return {
     key: SEEN_PREFIX + [...unported, '|', ...failed].sort().join(','),
-    description: `${parts.join('; ')}. See Settings → Plugins.`,
+    description: `${parts.join('; ')}.`,
+  }
+}
+
+/** The heads-up toast, with a button that opens Extensions → Plugins. */
+export function pluginNoticeToast(description: string): Omit<Toast, 'id'> {
+  return {
+    tone: 'info',
+    title: 'Some plugins are not running',
+    description,
+    action: { label: 'Open Plugins', onAction: () => useSettingsStore.getState().openSettings('plugins') },
   }
 }
 
@@ -561,7 +560,7 @@ export function PluginNotice(): null {
     } catch {
       // Storage unavailable (private mode): still show it, just not deduplicated.
     }
-    push({ tone: 'info', title: 'Some plugins are not running', description: notice.description }, 12_000)
+    push(pluginNoticeToast(notice.description), 12_000)
   }, [supported, data, push])
 
   return null

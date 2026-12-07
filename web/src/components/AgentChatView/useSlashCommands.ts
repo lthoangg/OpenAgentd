@@ -115,6 +115,7 @@ export function useSlashCommands({
         insertText: displayName,
         description: c.description || `Custom command (${c.source})`,
         ...(c.argument_hint ? { argumentHint: c.argument_hint } : {}),
+        ...(c.actions?.length ? { actions: c.actions } : {}),
         category: isSkill ? 'skill' : 'command',
         keepInputOpen: true,
       }

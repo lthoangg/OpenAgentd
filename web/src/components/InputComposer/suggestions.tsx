@@ -234,7 +234,7 @@ export function InputComposerSuggestions({
       }
 
   const menuAriaLabel =
-    menu.kind === 'slash' ? 'Slash commands' : menu.kind === 'snippet' ? 'Snippets' : 'Reference workspace file'
+    menu.kind === 'slash' ? 'Slash commands' : menu.kind === 'action' ? `${menu.skill} actions` : menu.kind === 'snippet' ? 'Snippets' : 'Reference workspace file'
 
   // A phone: 44pt rows in body size, a name over a two-line description (mockup J3).
   const optionClass = (active: boolean) =>
@@ -266,7 +266,7 @@ export function InputComposerSuggestions({
         }`}
         style={menuStyle}
       >
-        {menu.kind === 'slash' && menu.rows.map((cmd) => {
+        {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
           if (cmd.isSeparator) {
             return (
               <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs font-medium text-(--color-text-muted)">{cmd.label}</div>
@@ -275,6 +275,8 @@ export function InputComposerSuggestions({
           const idx = menu.selectable.findIndex((item) => item.id === cmd.id)
           const active = idx === activeIndex
           const { prefix, suffix } = slashDisplayParts(cmd)
+          // An action reads as the word typed after ``/<skill> ``.
+          const slash = menu.kind === 'slash' ? '/' : ''
           return (
             <button
               key={cmd.id}
@@ -289,7 +291,7 @@ export function InputComposerSuggestions({
               {isPhone ? (
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-code text-(--color-accent)">
-                    /
+                    {slash}
                     {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                     <span>{suffix}</span>
                     {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
@@ -299,7 +301,7 @@ export function InputComposerSuggestions({
               ) : (
                 <>
                   <span className="shrink-0 font-mono text-xs text-(--color-accent)">
-                    /
+                    {slash}
                     {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                     <span>{suffix}</span>
                     {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
@@ -390,7 +392,7 @@ export function InputComposerSuggestions({
             className="sticky -bottom-1 -mx-1 -mb-1 mt-1 flex items-center gap-3 border-t border-(--color-border-subtle) bg-(--bg-card) px-3 py-1.5 text-meta text-(--color-text-muted) pointer-coarse:hidden"
           >
             <span><kbd className={MENU_KEY_CLASS}>↑↓</kbd> navigate</span>
-            <span><kbd className={MENU_KEY_CLASS}>↵</kbd> {menu.kind === 'slash' ? 'run' : 'insert'}</span>
+            <span><kbd className={MENU_KEY_CLASS}>↵</kbd> {menu.kind === 'slash' ? 'run' : menu.kind === 'action' ? 'fill in' : 'insert'}</span>
             <span><kbd className={MENU_KEY_CLASS}>Esc</kbd> close</span>
           </div>
         )}

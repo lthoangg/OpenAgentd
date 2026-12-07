@@ -40,6 +40,30 @@ export function filterSlashCommands(
   return result
 }
 
+/**
+ * A skill's actions as rows of the action list: each fills in
+ * ``/<skill> <action> ``, under a header row per group.
+ */
+export function actionRows(skill: SlashCommand): SlashCommand[] {
+  const name = skill.insertText ?? skill.displayName ?? skill.id
+  const rows: SlashCommand[] = []
+  let group: string | undefined
+  for (const action of skill.actions ?? []) {
+    if (action.group && action.group !== group) rows.push({ id: `group:${action.group}`, label: action.group, description: '', isSeparator: true })
+    group = action.group
+    rows.push({
+      id: action.name,
+      label: action.name,
+      displayName: action.name,
+      insertText: `${name} ${action.name}`,
+      description: action.description,
+      ...(action.args ? { argumentHint: action.args } : {}),
+      keepInputOpen: true,
+    })
+  }
+  return rows
+}
+
 export function filterSnippetCommands(
   snippetCommands: SnippetCommand[],
   snippetRange: { start: number; end: number; query: string } | null,

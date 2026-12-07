@@ -2,6 +2,7 @@
  * The rows of the composer's ``/`` and ``#`` pickers: what a caller supplies,
  * and what the menus filter and draw.
  */
+import type { SkillAction } from '@/api/types'
 import type { AppShortcutName } from '@/lib/app-shortcuts'
 
 export interface SlashCommand {
@@ -30,6 +31,8 @@ export interface SlashCommand {
   insertText?: string
   /** What to type after the name (a skill's ``argument-hint``), shown after it in the menu. */
   argumentHint?: string
+  /** A skill's actions: typing ``/<name> `` opens them as a second list. */
+  actions?: SkillAction[]
   /** The app shortcut that does the same, shown beside the command on desktop. */
   shortcut?: AppShortcutName
   /** Earlier names the picker also finds it by (``compact`` for ``/summarize``); not shown. */

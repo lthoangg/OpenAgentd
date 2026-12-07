@@ -531,7 +531,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       : placeholder
 
   const activePopupId = menu?.id
-  const activeOptionId = menu ? `${menu.id}-option-${activeIndex}` : undefined
+  const activeOptionId = menu && activeIndex >= 0 ? `${menu.id}-option-${activeIndex}` : undefined
 
   // A phone keeps Send one pill (sendButton.tsx) and the context ring with the run controls.
   const isPhone = useIsPhone()

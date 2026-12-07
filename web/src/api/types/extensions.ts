@@ -40,6 +40,17 @@ export interface CommandSummary {
   source: string
   /** A skill's ``argument-hint`` (``[command] [target]``), shown after its name. */
   argument_hint?: string
+  /** A skill's actions, from its "Commands" table, offered after ``/name ``. */
+  actions?: SkillAction[]
+}
+
+export interface SkillAction {
+  name: string
+  /** What to type after the action (``[target]``). */
+  args?: string
+  description: string
+  /** The table's Category, when it has one. */
+  group?: string
 }
 
 export interface CommandListResponse {

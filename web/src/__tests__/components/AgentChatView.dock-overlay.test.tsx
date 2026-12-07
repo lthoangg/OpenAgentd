@@ -1,8 +1,7 @@
 /**
- * The Review panel over a narrow chat (centre under 740 px) covers the
- * transcript but stops above the composer, so a message can be written
- * beside the diff: the transcript goes inert, the composer stays usable.
- * Maximized, it covers both. Wide enough, it covers nothing.
+ * The canvas over a narrow chat (centre under 740 px) or maximized covers the
+ * whole chat, composer included: one panel at a time, so a plan or question
+ * answers in one place. Wide enough, it covers nothing.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, fireEvent, screen } from '@testing-library/react'
@@ -185,11 +184,11 @@ describe('Review panel over the chat', () => {
     expect(composerInert()).toBe(false)
   })
 
-  it('covers only the transcript over a narrow chat; the composer stays usable', async () => {
+  it('covers the whole chat over a narrow chat, composer included', async () => {
     centerWidth = 600
     await openDock()
     expect(transcriptInert()).toBe(true)
-    expect(composerInert()).toBe(false)
+    expect(composerInert()).toBe(true)
   })
 
   it('covers the whole chat when maximized', async () => {

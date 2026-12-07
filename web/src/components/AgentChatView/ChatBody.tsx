@@ -38,7 +38,6 @@ interface ChatBodyProps {
   onSelectWorkspace: (path: string) => void
   onOpenFolder: () => void
   draftHandoff: ReturnType<typeof useDraftHandoff>
-  transcriptCoveredByDock: boolean
   reducedMotion: boolean
   activeView: Omit<ActiveAgentViewProps, 'emptyState'>
 }
@@ -63,7 +62,6 @@ export function ChatBody({
   onSelectWorkspace,
   onOpenFolder,
   draftHandoff,
-  transcriptCoveredByDock,
   reducedMotion,
   activeView,
 }: ChatBodyProps) {
@@ -112,10 +110,9 @@ export function ChatBody({
       )}
       <motion.div
         // Opening a session whose workspace is still being looked up: the
-        // chat on screen stays, for looking at only, until it is known.
-        // A narrow window's Review panel covers it too.
-        inert={isSessionLoading || transcriptCoveredByDock}
-        aria-hidden={transcriptCoveredByDock || undefined}
+        // chat on screen stays, for looking at only, until it is known. (A
+        // covering canvas makes the whole chat panel inert, AgentChatView.)
+        inert={isSessionLoading}
         className="flex flex-1 flex-col min-h-0"
         initial={draftHandoff.active && !reducedMotion ? { opacity: 0, y: 8 } : false}
         animate={{ opacity: isSessionLoading ? 0.7 : 1, y: 0 }}

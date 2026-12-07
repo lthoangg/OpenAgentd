@@ -18,6 +18,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - The chat header reads workspace · chat title · repo.
   - The canvas is a closable panel on the right with one tab strip. The Plan
     tab is there only while the chat has a plan.
+  - When the canvas covers the chat (a window under 1024px, a chat too
+    narrow for both, or maximized) it covers the composer too, so nothing
+    under it can be clicked or answered by mistake. Its strip then starts
+    with **‹** and the chat's title, with Running or Needs you beside it;
+    that button brings the chat back. On a phone the canvas page is titled
+    with the chat's name, with "Canvas · Plan" (the open tab) under it.
 - **Build and Plan** `[v3.68.0]` — the two modes are called Build and Plan
   (Code mode before). Plan's chip is amber, and the change of colour is
   instant. Each workspace remembers the last mode, per computer.

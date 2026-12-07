@@ -1,7 +1,8 @@
 /**
- * A phone's Review panel page bar: ‹ Chat, the title, and the "+" that opens
- * a view or tool in the focused pane, as the tab strip's "+" does on other
- * layouts, with the action sheet it opens.
+ * A phone's canvas page bar: ‹ Chat, the chat's title over "Canvas · <the
+ * open tab>" (so the page says whose canvas it is), and the "+" that opens a
+ * view or tool, as the tab strip's "+" does on other layouts, with the action
+ * sheet it opens.
  */
 // Not compiled, as when this code was part of WorkspacePanel, which the React
 // Compiler skipped; compiling it is a change of its own to verify.
@@ -17,6 +18,8 @@ export function PhoneReviewBar({
   phone,
   items: phoneOpenItems,
   stripShown: phoneStripShown,
+  chatTitle,
+  tabTitle,
   onRequestClose,
 }: {
   /** Off a phone only the (closed) sheet is mounted; the tab strip has the "+". */
@@ -25,6 +28,10 @@ export function PhoneReviewBar({
   items: DockOpenItem[]
   /** The focused pane draws a tab strip under the bar. */
   stripShown: boolean
+  /** The chat this canvas belongs to; without one the bar says "Canvas". */
+  chatTitle?: string | null
+  /** The open tab's name, after "Canvas ·" under the chat's title. */
+  tabTitle?: string | null
   onRequestClose?: () => void
 }) {
   // Where the phone bar's "+" menu is open, if it is.
@@ -39,7 +46,8 @@ export function PhoneReviewBar({
         <PhoneNavBar
           className={phoneStripShown ? 'border-transparent!' : undefined}
           back={onRequestClose ? { label: 'Chat', onBack: onRequestClose } : undefined}
-          title="Canvas"
+          title={chatTitle || 'Canvas'}
+          subtitle={chatTitle ? (tabTitle ? `Canvas · ${tabTitle}` : 'Canvas') : undefined}
           trailing={phoneOpenItems.length > 0 && (
             <Button
               type="button"

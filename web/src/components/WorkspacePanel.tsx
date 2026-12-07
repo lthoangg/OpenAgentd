@@ -7,8 +7,8 @@
  * its content; a terminal is a tab like any other. Desktop geometry is the remembered width (StageLayout) beside the shell's center
  * region (measured by ``useDockFrame`` from ``centerRef``) in ``side`` mode, or the whole
  * center in ``overlay`` mode (maximized, or a window too narrow for a
- * side-by-side split; then it leaves the composer uncovered unless
- * maximized). Mobile keeps the fixed full-screen sheet with one strip.
+ * side-by-side split), composer included: one panel at a time. Mobile keeps
+ * the fixed full-screen sheet with one strip.
  *
  * A phone (touch and narrow, ``useIsPhone``) draws it as a page pushed over
  * the chat: it covers the whole screen under its own navigation bar (‹ Chat,
@@ -130,6 +130,7 @@ export function WorkspacePanel({
   onRequestClose,
   slideIn = false,
   coverLead,
+  chatTitle = null,
 }: {
   workspace: string
   open: boolean
@@ -200,6 +201,8 @@ export function WorkspacePanel({
    * the one header and carries it, with a Hide canvas button (DockTabBar).
    */
   coverLead?: React.ReactNode
+  /** The chat's title: a phone's canvas page is named for its chat. */
+  chatTitle?: string | null
 }) {
   const prefersReducedMotion = useReducedMotion()
   const platform = usePlatform()
@@ -282,7 +285,6 @@ export function WorkspacePanel({
   const {
     parked,
     settleToggle,
-    dockMaximized,
     overlay,
     besideGap,
     dockResize,
@@ -546,11 +548,6 @@ export function WorkspacePanel({
     }
   }
 
-  // Overlaying a narrow chat, the panel stops above the composer so the
-  // message can be written beside the diff; maximized, it covers both.
-  const leavesComposer = overlay && !dockMaximized
-
-
   return (
     <ResizableAside
       aria-label="Canvas"
@@ -586,9 +583,9 @@ export function WorkspacePanel({
                 ? cn(
                     // Over the whole chat panel, header included: the canvas's
                     // strip takes the header's lead and toggle, so one header row
-                    // shows, not the chat's above the canvas's.
-                    'md:absolute md:top-0 md:right-0 md:z-20',
-                    leavesComposer ? 'md:bottom-(--composer-h) md:h-auto' : 'md:bottom-0',
+                    // shows, not the chat's above the canvas's; and composer
+                    // included: one panel at a time, so one place answers.
+                    'md:absolute md:inset-y-0 md:right-0 md:z-20',
                   )
                 : 'md:relative md:inset-y-auto md:right-auto md:z-auto md:shrink-0',
             ),
@@ -619,6 +616,8 @@ export function WorkspacePanel({
           phone={phone}
           items={phone ? openItems : []}
           stripShown={visibleTabs.length > 0}
+          chatTitle={chatTitle}
+          tabTitle={activeTab ? activeTab.title : null}
           onRequestClose={onRequestClose}
         />
         <div data-dock-canvas="" data-focus-region="dock" className="relative flex min-h-0 flex-1 flex-col">

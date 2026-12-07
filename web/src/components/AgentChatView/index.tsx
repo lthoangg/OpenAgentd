@@ -60,7 +60,8 @@ import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { TranscriptFind } from '@/components/TranscriptFind'
-import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
+import { AgentChatHeader } from './AgentChatHeader'
+import { CanvasCoverLead } from './CanvasCoverLead'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
@@ -424,11 +425,13 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     dockKept,
     dockSlidesIn,
     chatCoveredByDock,
-    transcriptCoveredByDock,
-  } = useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer })
+    backToChat,
+  } = useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer, closeDock: () => setWorkspacePanel(null) })
   // A plan review answers in one place: the Plan tab while it is on screen,
   // the composer's card otherwise (PlanReview/plan-surface).
   usePlanTabShown(dockViewsEnabled && workspacePanel !== null && dockActiveView === 'plan')
+  // What the chat is called where the canvas stands in for it (its covering strip, a phone's canvas page).
+  const chatTitle = sessionTitle || (sessionIdState ? 'Untitled chat' : 'New chat')
   // A desktop app always has a focused control: never leave focus on
   // <body>, and start in the composer once a session is on screen (with a
   // mouse or trackpad; a touch tablet waits for a tap, see useStartInComposer).
@@ -651,7 +654,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
           onSelectWorkspace={handleSelectDraftWorkspace}
           onOpenFolder={handleOpenWorkspaceDialog}
           draftHandoff={draftHandoff}
-          transcriptCoveredByDock={transcriptCoveredByDock}
           reducedMotion={reducedMotion}
           activeView={{
             onMentionFileOpen: handleMentionFileOpen,
@@ -700,22 +702,24 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onFileSelect={handleFileSelect}
               onAddComment={handleAddFileComment}
               onRequestClose={() => setWorkspacePanel(null)}
-              // Covering the chat, the canvas's strip is the one header: the
-              // chat header's lead (traffic lights' room, sidebar buttons) moves
-              // onto it, and drags the window as the header did.
+              chatTitle={chatTitle}
+              // Covering the chat, the canvas owns the panel and its strip is
+              // the one header: the chat header's lead (traffic lights' room,
+              // sidebar buttons) moves onto it, then "‹ chat title" with the
+              // chat's state, and it drags the window as the header did.
               coverLead={stage ? (
-                <div {...dragHandlers} className={cn('flex items-stretch', isMacOverlay && 'select-none')}>
-                  <ChatHeaderLead
-                    sidebarShown={sidebarShown}
-                    isMacOverlay={isMacOverlay}
-                    os={os}
-                    onSidebarToggle={handleSidebarToggle}
-                    onSearch={handleTogglePalette}
-                    onNewChat={handleNewSession}
-                    needsYouCount={needsYouCount}
-                    altKey={false}
-                  />
-                </div>
+                <CanvasCoverLead
+                  dragHandlers={dragHandlers}
+                  isMacOverlay={isMacOverlay}
+                  sidebarShown={sidebarShown}
+                  os={os}
+                  onSidebarToggle={handleSidebarToggle}
+                  onSearch={handleTogglePalette}
+                  onNewChat={handleNewSession}
+                  needsYouCount={needsYouCount}
+                  chatTitle={chatTitle}
+                  onBackToChat={backToChat}
+                />
               ) : undefined}
             />
           )}

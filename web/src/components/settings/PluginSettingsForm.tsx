@@ -145,8 +145,8 @@ export function PluginSettingsForm({ plugin }: { plugin: string }) {
         )
       })}
       <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
-        {dirty && <Button type="button" variant="quiet" size="sm" onClick={() => setChanges({})}>Discard</Button>}
+        <Button type="submit" size="sm" disabled={!dirty} pending={save.isPending}>Save</Button>
+        {dirty && <Button type="button" variant="quiet" size="sm" onClick={() => setChanges({})}>Discard changes</Button>}
       </div>
     </form>
   )

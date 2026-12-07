@@ -38,7 +38,7 @@ export function DeleteTaskDialog({
       onOpenChange={onOpenChange}
       title="Delete this automation?"
       description={<>&ldquo;{task.name}&rdquo; will be permanently deleted. This can&apos;t be undone.</>}
-      confirmLabel="Delete"
+      confirmLabel="Delete automation"
       onConfirm={deleteTask}
     />
   )

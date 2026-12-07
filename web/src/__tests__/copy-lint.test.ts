@@ -118,6 +118,9 @@ const FAILED_STATES = new Set(['Chat failed', 'None failed'])
 /** Text the app matches in the server's own output (a tool result, a closed question), never shows. */
 const SERVER_TEXT = new Set(['Not submitted for review: a scheduled task', 'Scheduled tasks ('])
 
+/** Palette search words: the old name still finds the command, and is never shown. */
+const SEARCH_WORDS = new Set(['folder project repo add'])
+
 /** Wording with one spelling: each rule names what to write instead. */
 const ONE_SPELLING: { name: string; use: string; matches: (text: string) => boolean }[] = [
   { name: 'failure-opener', use: `"Couldn't …"`, matches: (text) => /\b(?:Could not|Unable to|Failed to)\b/.test(text) },
@@ -132,6 +135,18 @@ const ONE_SPELLING: { name: string; use: string; matches: (text: string) => bool
   { name: 'mode-name', use: '"Build" or "Plan"', matches: (text) => /\b(?:Code|Plan) mode\b/i.test(text) },
   { name: 'canvas-name', use: '"canvas"', matches: (text) => /\bReview panel\b/i.test(text) },
   { name: 'automations-name', use: '"Automations"', matches: (text) => /\bScheduled tasks?\b/i.test(text) && !SERVER_TEXT.has(bare(text)) },
+  // A folder the agent works in is a workspace (DESIGN.md glossary), in the
+  // sidebar heading, menus, Settings, Usage and every sentence.
+  {
+    name: 'workspace-name',
+    use: '"workspace"',
+    matches: (text) => /(?<![.\w])projects?(?![.?\w])/i.test(bare(text)) && (/\s/.test(bare(text)) || /^Projects?$/.test(bare(text))) && !SEARCH_WORDS.has(bare(text)),
+  },
+  // Three dots after a word are one character, the one menus and buttons use
+  // ("Open workspace…"); a marker in tool output (" ... ") is not a word's end.
+  { name: 'ellipsis', use: '"…"', matches: (text) => /(?<!\\)[a-z)]\.\.\.(?![./])/.test(bare(text)) },
+  { name: 'copy-details', use: '"Copy details"', matches: (text) => /^Copy error(?: details)?$/.test(bare(text)) },
+  { name: 'discard-changes', use: '"Discard changes"', matches: (text) => bare(text) === 'Discard' },
 ]
 
 function spellingProblems(file: string, source: string): string[] {
@@ -224,6 +239,30 @@ describe('the scanner', () => {
       'x.tsx: try-again-button',
       'x.tsx: cannot-be-undone',
       'x.tsx: mode-name',
+    ])
+  })
+
+  it('holds the sweep words: workspace, one ellipsis, Copy details, Discard changes', () => {
+    const source = [
+      "const hint = 'Filter projects'",
+      "const heading = 'Projects'",
+      "const keywords = 'folder project repo add'",
+      "const value = 'project'",
+      'const name = `${s.project?.name ?? s.name}`',
+      "const label = 'Open workspace...'",
+      "const marker = 'head\\n... truncated ...'",
+      "const path = '../src'",
+      "const label = 'Open workspace…'",
+      "const copy = 'Copy error details'",
+      "const discard = 'Discard'",
+      "const discard2 = 'Discard changes'",
+    ].join('\n')
+    expect(spellingProblems('x.tsx', source).map((line) => line.split(',')[0].split(': ')[1])).toEqual([
+      'workspace-name',
+      'workspace-name',
+      'ellipsis',
+      'copy-details',
+      'discard-changes',
     ])
   })
 

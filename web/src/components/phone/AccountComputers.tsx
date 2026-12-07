@@ -338,7 +338,7 @@ export function AccountComputerRows({
             <span>It stops reaching your devices through your account.</span>
           </>
         )}
-        confirmLabel="Remove"
+        confirmLabel="Remove device"
         onConfirm={() => (removing && onRemove ? onRemove(removing.device.device_id).catch(() => undefined) : undefined)}
       />
     </>

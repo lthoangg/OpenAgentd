@@ -83,7 +83,7 @@ describe('TaskListItem', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete task permanently' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete automation' }))
 
     await waitFor(() => {
       expect(requests).toEqual([

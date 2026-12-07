@@ -52,13 +52,13 @@ describe('steering while a question waits', () => {
     expect(screen.queryByText('Replace the question?')).toBeNull()
   })
 
-  it('typing then sending asks once, and Send delivers the message', async () => {
+  it('typing then sending asks once, and Replace question delivers the message', async () => {
     const delivered: string[] = []
     render(<Harness waits={() => true} deliver={(c) => { delivered.push(c) }} giveBack={() => {}} />)
     typeAndSend('use the other file')
     expect(await screen.findAllByText('Replace the question?')).toHaveLength(1)
     expect(delivered).toEqual([])
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Replace question' })) })
     await waitFor(() => expect(delivered).toEqual(['use the other file']))
     await waitFor(() => expect(screen.queryByText('Replace the question?')).toBeNull())
   })

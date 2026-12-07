@@ -148,11 +148,11 @@ describe('TaskDetailView header', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
     expect(screen.getByRole('dialog', { name: 'Delete this automation?' })).toBeInTheDocument()
     expect(requests).toHaveLength(0)
-    // A confirm: no ×; Cancel dismisses; the action is "Delete task".
+    // A confirm: no ×; Cancel dismisses; the action is "Delete automation".
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete automation' }))
     await waitFor(() => expect(requests).toEqual([{ url: '/api/scheduler/tasks/daily-standup', method: 'DELETE' }]))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })

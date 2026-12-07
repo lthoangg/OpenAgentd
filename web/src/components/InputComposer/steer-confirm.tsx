@@ -40,7 +40,7 @@ export function useSteerConfirm<T>({ waits, deliver, giveBack }: {
       }}
       title="Replace the question?"
       description="The agent is waiting for your answer. Sending drops the question and sends your message instead."
-      confirmLabel="Send"
+      confirmLabel="Replace question"
       cancelLabel="Cancel"
       onConfirm={async () => {
         const held = take()

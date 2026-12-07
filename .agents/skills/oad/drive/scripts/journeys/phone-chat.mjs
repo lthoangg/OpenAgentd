@@ -77,6 +77,8 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
   await step("Send posts the comment from the plan: the plan stays, the server has the message", async () => {
     await page.getByRole("button", { name: "Send 1 comment to the agent" }).click()
     await expect(page.getByRole("status").filter({ hasText: "Sent. The agent answers in the chat and revises the plan here." })).toBeVisible()
+    // The sent comment no longer marks its passage, at once (CSS Custom Highlight API).
+    expect(await page.evaluate(() => [...(globalThis.CSS?.highlights?.keys() ?? [])])).toEqual([])
     await expect(page.getByRole("complementary", { name: "Review panel" }).getByText(passage, { exact: true })).toBeVisible()
     // Still the canvas: its page bar's way out is ‹ Chat.
     await expect(page.getByRole("button", { name: "Back to Chat", exact: true })).toBeVisible()

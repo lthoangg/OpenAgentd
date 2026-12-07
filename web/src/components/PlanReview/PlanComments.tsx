@@ -260,7 +260,9 @@ export function showPassage(body: HTMLElement | null, scroller: HTMLElement | nu
 
 /**
  * A phone: keep the passage being commented on (``quote``) in view above
- * the docked composer, again once the keyboard has resized the plan.
+ * the docked composer, again once the keyboard has resized the plan. Its
+ * flash goes with the box: once the comment is added, sent or dropped, the
+ * passage keeps only the comment's own mark, or none.
  */
 export function usePassageInView(
   bodyRef: RefObject<HTMLElement | null>,
@@ -275,4 +277,8 @@ export function usePassageInView(
     })
     return () => cancelAnimationFrame(frame)
   }, [bodyRef, scrollRef, quote, keyboardOpen])
+  useEffect(() => {
+    if (!quote) return
+    return () => highlightApi()?.registry.delete(PLAN_COMMENT_ACTIVE_HIGHLIGHT)
+  }, [quote])
 }

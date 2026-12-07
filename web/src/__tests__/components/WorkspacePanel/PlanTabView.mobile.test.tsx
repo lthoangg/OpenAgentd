@@ -261,6 +261,32 @@ describe('PlanTabView on a phone', () => {
     expect(answers).toHaveLength(0)
   })
 
+  it('leaves no passage marked once its comment is sent', async () => {
+    // The CSS Custom Highlight API, which the test DOM lacks.
+    const registry = new Map<string, unknown>()
+    // The test DOM's ``CSS`` is a getter that builds a new object each read.
+    const g = globalThis as { Highlight?: unknown }
+    const saved = { CSS: Object.getOwnPropertyDescriptor(globalThis, 'CSS'), Highlight: g.Highlight }
+    Object.defineProperty(globalThis, 'CSS', { value: { highlights: registry }, configurable: true })
+    g.Highlight = class { constructor(..._ranges: Range[]) {} }
+    try {
+      const { container } = renderTab()
+      selectText(planItem(container, 'Write the migration'))
+      fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
+      // The phone keeps the passage in view above the box, and flashes it.
+      await waitFor(() => expect(registry.has('plan-comment-active')).toBe(true))
+      fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Make it reversible.' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Send 1 comment to the agent' }))
+
+      await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
+      expect([...registry.keys()]).toEqual([])
+    } finally {
+      if (saved.CSS) Object.defineProperty(globalThis, 'CSS', saved.CSS)
+      g.Highlight = saved.Highlight
+    }
+  })
+
   it('keeps the comments when sending fails, and says so', async () => {
     postResult = false
     const { container } = renderTab()

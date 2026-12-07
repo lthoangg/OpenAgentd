@@ -916,9 +916,16 @@ describe('Pet changing height', () => {
         expect(petEl().className).not.toMatch(/pet--jump/)
         expect(petEl()).toHaveClass('pet--dragging')
         fireEvent.pointerUp(petEl(), { clientX: 140, clientY: 100 })
-        // The old timers are gone: no landing puff from the jump that was cut off.
-        act(() => timers.tick(leapMs(ground, petAt()) + 1000))
+        // The old timers are gone: no landing puff from the jump that was cut
+        // off, which would have landed within JUMP_MAX_MS.
+        expect(leapMs(ground, petAt())).toBeLessThan(1000)
+        act(() => timers.tick(999))
         expect(petEl().className).not.toMatch(/pet--jump/)
+        expect(document.querySelector('.pet-dust')).toBeNull()
+        // Set down, it sits a fresh pause (playful: 1 s at this roll) and
+        // moves on; it used to sit until the shell happened to send a state.
+        act(() => timers.tick(1))
+        expect(petEl()).toHaveClass('pet--jump-look')
       })
     } finally {
       stub.restore()
@@ -1518,6 +1525,25 @@ describe('Pet changing height', () => {
         emit('pet-windows', [])
         expect(petEl()).toHaveClass('pet--fall')
         expect(petAt().y).toBe(ground.y)
+      })
+    })
+
+    // Let go up in the air while the lane was still growing to the whole
+    // area, a pet that had been walking walked on in mid-air until its fall
+    // could start.
+    it('stands still in mid-air while its fall waits for room', async () => {
+      await scene(inLane({ movement: 'playful' }), (timers) => {
+        act(() => timers.tick(1000))
+        expect(petEl()).toHaveClass('pet--walk')
+        fireEvent.pointerDown(petEl(), { button: 0, clientX: 310, clientY: 66 })
+        fireEvent.pointerMove(petEl(), { clientX: 310, clientY: 6 })
+        expect(shifting()).toBe(true)
+        fireEvent.pointerUp(petEl(), { clientX: 310, clientY: 6 })
+        expect(petEl()).not.toHaveClass('pet--fall')
+        expect(petEl()).not.toHaveClass('pet--walk')
+        moved(full)
+        act(() => timers.tick(FRAME_SETTLE_MS))
+        expect(petEl()).toHaveClass('pet--fall')
       })
     })
 

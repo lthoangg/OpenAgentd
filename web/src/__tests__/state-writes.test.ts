@@ -62,6 +62,24 @@ interface ReducerHost {
   siblings: Record<string, string>
 }
 
+// ambient: the desktop pet holds several machines; every other useState in ``Pet``.
+const PET_SIBLINGS: Record<string, string> = {
+  view: "the shell's settings, status and frame: data from the shell",
+  reaction: 'a short reaction (hop, droop) over the pose: one value its timer clears',
+  lastActivity: 'when something last happened, for falling asleep: a clock value',
+  now: 'the clock, ticked for falling asleep',
+  windowSize: "the page's size, the world before the shell places the window: a measure",
+  x: 'where it stands across: a position',
+  y: 'the height it stands at: a position',
+  facingLeft: 'which way it faces: drawing data',
+  menuOpen: 'its native right-click menu is up: a hold beside any motion (a jump or a fall goes on under it)',
+  motion: 'the mirror of petMotion.current for drawing, set only by move',
+  zoom: 'the mirror of petZoom.current for drawing, set only by moveZoom',
+  windows: "other apps' windows it can climb: data from the shell",
+  dust: "where a landing's puff of dust is: a timed drawing",
+  say: 'its reply to a poke: one value its timer clears',
+}
+
 export const MACHINES: Record<string, MachineEntry> = {
   'session run': {
     file: 'stores/useAgentStore/run-state.ts',
@@ -364,6 +382,47 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['overlayRequest'],
     initial: [],
     initialValues: ['NO_OVERLAY_REQUEST'],
+  },
+  // ambient
+  'island presence': {
+    file: 'island/island-state.ts',
+    // Held by ``useReducer(islandPresenceStep)`` in ``Island``.
+    fields: ['presence'],
+    initial: [],
+    heldIn: {
+      file: 'island/Island.tsx',
+      siblings: {
+        status: "the shell's last snapshot of the sessions: status data",
+        geometry: "the notch's size and place: data from the shell",
+        settings: 'the island settings: data from the shell',
+        hover: 'which control the pointer is over: a pointer reading',
+        menuStatus: 'the snapshot frozen while a native menu is up; null without a menu, so one field',
+        listHeight: "the open list's measured height: a layout measure",
+        later: 'the rows put off with Later: data the user chose',
+      },
+    },
+  },
+  'pet zoom': {
+    file: 'pet/pet-zoom-state.ts',
+    // A ref in ``Pet``, so its walk loop reads the dashes left between frames; ``zoom`` mirrors it for drawing.
+    fields: ['petZoom.current'],
+    initial: [],
+    heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
+  },
+  'pet motion': {
+    file: 'pet/pet-motion-state.ts',
+    // A ref in ``Pet``, so the moves' timer chains (useMoves) and the pointer
+    // read it as it is now; ``motion`` mirrors it for drawing.
+    fields: ['petMotion.current'],
+    initial: [],
+    heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
+  },
+  'pet laptop': {
+    file: 'pet/pet-laptop-state.ts',
+    // Held by ``useReducer(petLaptopStep)`` in ``Pet``.
+    fields: ['laptop'],
+    initial: [],
+    heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
   },
 }
 

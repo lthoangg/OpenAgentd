@@ -28,8 +28,7 @@ import {
 } from './motion'
 import type { Geom } from './useFrameFit'
 import type { JumpPhase, Lift } from './lift'
-
-const LINEAR = 'var(--ease-linear)'
+import { liftOf, petMotionMachine, type PetMotion, type PetMotionEvent } from './pet-motion-state'
 
 interface MovesDeps {
   petRef: RefObject<HTMLDivElement | null>
@@ -38,12 +37,12 @@ interface MovesDeps {
   groundRef: RefObject<number>
   perchRef: RefObject<Perch | null>
   targetRef: RefObject<number | null>
-  liftRef: RefObject<Lift | null>
+  /** What the body is doing (pet-motion-state), read as it is now. */
+  motionRef: RefObject<PetMotion>
   liftTimerRef: RefObject<number>
   dustTimerRef: RefObject<number>
   jumpTimerRef: RefObject<number>
   jumpAnimRef: RefObject<Animation | null>
-  fallOnPlaceRef: RefObject<boolean>
   startFallRef: RefObject<() => void>
   frameRef: RefObject<Box>
   reachRef: RefObject<Box | null>
@@ -56,14 +55,13 @@ interface MovesDeps {
   needsInputRef: RefObject<number>
   stopJump: () => void
   needFrame: (reach: Box, go: () => void) => void
+  /** Moves the motion machine. */
+  move: (event: PetMotionEvent) => void
   setX: Dispatch<SetStateAction<number | null>>
   setY: Dispatch<SetStateAction<number>>
-  setSitting: Dispatch<SetStateAction<boolean>>
   setFacingLeft: Dispatch<SetStateAction<boolean>>
-  setJumpPhase: Dispatch<SetStateAction<JumpPhase | null>>
-  setJumpDown: Dispatch<SetStateAction<boolean>>
-  setLiftState: Dispatch<SetStateAction<Lift | null>>
   setDust: Dispatch<SetStateAction<{ x: number; y: number; at: number } | null>>
+  /** The motion as last drawn: the effects here run on its changes. */
   lift: Lift | null
   jumpPhase: JumpPhase | null
   movement: PetMovement
@@ -77,18 +75,21 @@ interface MovesDeps {
  * Jumps, falls and throws: a fall is a short chain of timers (a phase per
  * step) that changes the pet's target and lets one CSS transition do the
  * moving; a jump and a throw are one Web Animation along an arc.
+ * Each step is a move of the motion machine (pet-motion-state); the timers,
+ * animations and requests for window room are run here around the moves,
+ * and cleared by the move that ends them (a grab, a fall, a re-place).
  */
 export function useMoves({
-  petRef, xRef, yRef, groundRef, perchRef, targetRef, liftRef, liftTimerRef, dustTimerRef, jumpTimerRef, jumpAnimRef,
-  fallOnPlaceRef, startFallRef, frameRef, reachRef, geomRef, ledgesRef, climbRef, movementRef, reducedMotionRef,
-  heldRef, needsInputRef, stopJump, needFrame, setX, setY, setSitting, setFacingLeft, setJumpPhase, setJumpDown,
-  setLiftState, setDust, lift, jumpPhase, movement, reducedMotion, allLedges, petWidth, petHeight,
+  petRef, xRef, yRef, groundRef, perchRef, targetRef, motionRef, liftTimerRef, dustTimerRef, jumpTimerRef, jumpAnimRef,
+  startFallRef, frameRef, reachRef, geomRef, ledgesRef, climbRef, movementRef, reducedMotionRef,
+  heldRef, needsInputRef, stopJump, needFrame, move, setX, setY, setFacingLeft,
+  setDust, lift, jumpPhase, movement, reducedMotion, allLedges, petWidth, petHeight,
 }: MovesDeps) {
-  const setLift = useCallback((next: Lift | null) => {
-    liftRef.current = next
-    if (next === null) reachRef.current = null
-    setLiftState(next)
-  }, [])
+  /** A jump under way stops where it is drawn (a fall or a throw takes over). */
+  const cutJump = useCallback(() => {
+    stopJump()
+    if (petMotionMachine.can(motionRef.current, { type: 'cut' })) move({ type: 'cut' })
+  }, [move, stopJump])
 
   const place = useCallback((nextX: number, nextY: number) => {
     targetRef.current = null
@@ -104,17 +105,16 @@ export function useMoves({
     return rect && rect.width > 0 ? { x: rect.left + frameRef.current.x, y: rect.top + frameRef.current.y } : null
   }, [])
 
-  /** Stop whatever is under way where it stands, without a fall. */
-  const dropLift = useCallback(() => {
+  /** Grabbed: whatever is under way stops where it stands, without a fall, and the pointer holds it. */
+  const grab = useCallback(() => {
     window.clearTimeout(liftTimerRef.current)
     window.clearTimeout(dustTimerRef.current)
-    fallOnPlaceRef.current = false
     // A jump under way ends where it is drawn (the drag or the fall takes over from there).
     stopJump()
-    setJumpPhase(null)
-    setLift(null)
+    reachRef.current = null
     setDust(null)
-  }, [setLift, stopJump])
+    move({ type: 'grab' })
+  }, [move, stopJump])
   useEffect(
     () => () => {
       window.clearTimeout(liftTimerRef.current)
@@ -132,11 +132,10 @@ export function useMoves({
   const startFall = useCallback(() => {
     window.clearTimeout(liftTimerRef.current)
     // A jump still landing gives way to the fall.
-    stopJump()
-    setJumpPhase(null)
+    cutJump()
     const { petWidth: pw, petHeight: ph } = geomRef.current
     // Mid-move it falls from where it is drawn now.
-    const spot = liftRef.current ? visualSpot() : null
+    const spot = liftOf(motionRef.current) ? visualSpot() : null
     if (spot) {
       xRef.current = spot.x
       yRef.current = spot.y
@@ -144,11 +143,12 @@ export function useMoves({
     const target = fallTarget({ x: xRef.current, y: yRef.current }, climbRef.current ? ledgesRef.current : [], groundRef.current, { width: pw, height: ph })
     const distance = target.y - yRef.current
     const done = () => {
-      fallOnPlaceRef.current = false
-      setLift(null)
-      setSitting(true)
+      reachRef.current = null
+      move({ type: 'landed' })
     }
     const fall = () => {
+      // Grabbed, or off on a jump, while it waited for room: that decides where it goes.
+      if (!petMotionMachine.can(motionRef.current, { type: 'landed' })) return
       perchRef.current = target.ledge ? { id: target.ledge.id, ledgeX: target.ledge.x } : null
       if (reducedMotionRef.current || movementRef.current === 'still' || distance < 1) {
         place(target.x, target.y)
@@ -157,11 +157,10 @@ export function useMoves({
       }
       const capped = fallCapped(distance)
       const ms = fallMs(distance)
-      setSitting(false)
-      setLift({ phase: 'fall', ms, ease: capped ? 'var(--pet-fall-capped-ease)' : 'var(--pet-fall-ease)' })
+      move({ type: 'fall', ms, ease: capped ? 'var(--pet-fall-capped-ease)' : 'var(--pet-fall-ease)' })
       place(target.x, target.y)
       liftTimerRef.current = window.setTimeout(() => {
-        setLift({ phase: 'land', ms: 0, ease: LINEAR })
+        move({ type: 'touchdown' })
         window.clearTimeout(dustTimerRef.current)
         setDust({ x: target.x + pw / 2, y: target.y + ph, at: Date.now() })
         dustTimerRef.current = window.setTimeout(() => setDust(null), DUST_MS)
@@ -169,7 +168,7 @@ export function useMoves({
       }, ms)
     }
     needFrame({ x: target.x, y: Math.min(yRef.current, target.y), width: pw, height: Math.abs(distance) + ph }, fall)
-  }, [needFrame, place, setLift, stopJump, visualSpot])
+  }, [cutJump, move, needFrame, place, visualSpot])
   startFallRef.current = startFall
 
   /**
@@ -183,8 +182,7 @@ export function useMoves({
   const startThrow = useCallback(
     (velocity: Velocity): { x: number; y: number } => {
       window.clearTimeout(liftTimerRef.current)
-      stopJump()
-      setJumpPhase(null)
+      cutJump()
       const { petWidth: pw, petHeight: ph, width: w, height: h } = geomRef.current
       const pet = { width: pw, height: ph }
       const path = throwPath({
@@ -198,9 +196,8 @@ export function useMoves({
       const { land } = path
       if (Math.abs(velocity.vx) > 1) setFacingLeft(velocity.vx < 0)
       const done = () => {
-        fallOnPlaceRef.current = false
-        setLift(null)
-        setSitting(true)
+        reachRef.current = null
+        move({ type: 'landed' })
       }
       const landed = () => {
         const el = petRef.current
@@ -221,16 +218,17 @@ export function useMoves({
             if (el) el.style.transform = `translate(${onto.x}px, ${onto.y}px)`
           }
         }
-        setLift({ phase: 'land', ms: 0, ease: LINEAR })
+        move({ type: 'touchdown' })
         window.clearTimeout(dustTimerRef.current)
         setDust({ x: xRef.current + pw / 2, y: yRef.current + ph, at: Date.now() })
         dustTimerRef.current = window.setTimeout(() => setDust(null), DUST_MS)
         liftTimerRef.current = window.setTimeout(done, LAND_MS)
       }
       const fly = () => {
+        // Grabbed again while it waited for room: the next drop decides.
+        if (!petMotionMachine.can(motionRef.current, { type: 'fly' })) return
         perchRef.current = null
-        setSitting(false)
-        setLift({ phase: 'fly', ms: 0, ease: LINEAR })
+        move({ type: 'fly' })
         place(land.x, land.y)
         const el = petRef.current
         if (el && typeof el.animate === 'function') {
@@ -245,7 +243,7 @@ export function useMoves({
       needFrame(path.reach, fly)
       return { x: land.x, y: land.y }
     },
-    [needFrame, place, setLift, stopJump],
+    [cutJump, move, needFrame, place],
   )
 
   /**
@@ -263,15 +261,14 @@ export function useMoves({
       stopJump()
       const down = nextY > yRef.current
       if (Math.abs(nextX - xRef.current) > 1) setFacingLeft(nextX < xRef.current)
-      setJumpDown(down)
-      setJumpPhase('look')
+      move({ type: 'jump', down })
       const next = (ms: number, then: () => void) => {
         window.clearTimeout(jumpTimerRef.current)
         jumpTimerRef.current = window.setTimeout(then, ms)
       }
+      // Land to walking on: the jump is over.
       const finish = () => {
-        setJumpPhase(null)
-        setSitting(false)
+        move({ type: 'step' })
         reachRef.current = null
       }
       const land = () => {
@@ -284,7 +281,7 @@ export function useMoves({
           // Up: the window may have moved or gone while it was in the air.
           const onto = followLedge(perch, nextX, ledgesRef.current, { width: pw, height: ph })
           if (!onto) {
-            setJumpPhase(null)
+            // The fall cuts the jump where it is.
             startFallRef.current()
             return
           }
@@ -294,7 +291,8 @@ export function useMoves({
             if (el) el.style.transform = `translate(${onto.x}px, ${onto.y}px)`
           }
         }
-        setJumpPhase('land')
+        // Leap to land: the squash.
+        move({ type: 'step' })
         window.clearTimeout(dustTimerRef.current)
         setDust({ x: xRef.current + pw / 2, y: yRef.current + ph, at: Date.now() })
         dustTimerRef.current = window.setTimeout(() => setDust(null), DUST_MS)
@@ -307,7 +305,8 @@ export function useMoves({
         perchRef.current = null
         // The page now stands at the end; the leap draws the way there.
         place(nextX, nextY)
-        setJumpPhase('leap')
+        // Crouch to leap.
+        move({ type: 'step' })
         const el = petRef.current
         if (el && typeof el.animate === 'function') {
           const frames = jumpPath(from, to, { height: ph }, JUMP_STEPS).map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)` }))
@@ -319,11 +318,12 @@ export function useMoves({
         next(ms, land)
       }
       next(JUMP_LOOK_MS, () => {
-        setJumpPhase('crouch')
+        // Look to crouch.
+        move({ type: 'step' })
         next(JUMP_CROUCH_MS, leap)
       })
     },
-    [place, stopJump],
+    [move, place, stopJump],
   )
   useEffect(() => stopJump, [stopJump])
 
@@ -335,12 +335,12 @@ export function useMoves({
   /** What it waited for no longer applies: walk on. */
   const abandon = useCallback(() => {
     reachRef.current = null
-    setSitting(false)
-  }, [])
+    move({ type: 'wander' })
+  }, [move])
 
   /** Cut a fall short (motion was turned down or it was told to stay put): it is just there. */
   const abortLift = useCallback(() => {
-    if (liftRef.current) startFall()
+    if (liftOf(motionRef.current)) startFall()
   }, [startFall])
 
   const liftOff = movement === 'still' || reducedMotion
@@ -375,7 +375,7 @@ export function useMoves({
    * A move that needs more of the screen waits for the window to reach it.
    */
   const afterSit = useCallback(() => {
-    if (liftRef.current) return
+    if (liftOf(motionRef.current)) return
     const { petWidth: pw, petHeight: ph, width: w, height: h } = geomRef.current
     const choice = chooseLift(
       {
@@ -396,7 +396,8 @@ export function useMoves({
       // The window must hold the whole arc, its highest point too.
       const reach = jumpReach({ x: xRef.current, y: yRef.current }, { x: toX, y: toY }, { width: pw, height: ph })
       needFrame(reach, () => {
-        if (!mayStart()) {
+        // Something came while it waited for room (a bubble, a question, a hand), or it is no longer between walks.
+        if (!mayStart() || !petMotionMachine.can(motionRef.current, { type: 'jump', down: false })) {
           abandon()
           return
         }
@@ -409,9 +410,9 @@ export function useMoves({
     } else if (choice.type === 'jump') {
       hop(xRef.current, groundRef.current, null)
     } else {
-      setSitting(false)
+      move({ type: 'wander' })
     }
-  }, [abandon, jumpTo, mayStart, needFrame])
+  }, [abandon, jumpTo, mayStart, move, needFrame])
 
   /** Where it may walk: the edge it stands on, or the whole width. */
   const walkRange = useCallback((): [number, number] => {
@@ -420,5 +421,5 @@ export function useMoves({
     return ledge ? [ledge.x, ledge.x + ledge.width] : [0, geomRef.current.width]
   }, [])
 
-  return { dropLift, visualSpot, startFall, startThrow, afterSit, walkRange }
+  return { grab, visualSpot, startFall, startThrow, afterSit, walkRange }
 }

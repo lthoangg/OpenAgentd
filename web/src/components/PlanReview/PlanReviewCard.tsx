@@ -49,7 +49,7 @@ const CLOSED_PREFIXES: readonly (readonly [string, PlanReviewState])[] = [
   ['Superseded', { kind: 'closed', reason: 'superseded' }],
   ['Question(s) being dismissed', { kind: 'closed', reason: 'dismissed' }],
   ['This question is no longer relevant', { kind: 'closed', reason: 'expired' }],
-  ['Not submitted for review: a scheduled task', { kind: 'failed', message: 'a scheduled task started this turn' }],
+  ['Not submitted for review: a scheduled task', { kind: 'failed', message: 'an automation started this turn' }],
   ['Not submitted:', { kind: 'not_submitted' }],
   // ``Merged into your other submit_plan call`` before the tools merged.
   ['Merged into your', { kind: 'merged' }],

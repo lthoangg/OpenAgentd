@@ -115,6 +115,9 @@ function bare(text: string): string {
 /** "X failed" that names a state, not an action that failed: a session's status word, a count of failures. */
 const FAILED_STATES = new Set(['Session failed', 'None failed'])
 
+/** Text the app matches in the server's own output (a tool result, a closed question), never shows. */
+const SERVER_TEXT = new Set(['Not submitted for review: a scheduled task', 'Scheduled tasks ('])
+
 /** Wording with one spelling: each rule names what to write instead. */
 const ONE_SPELLING: { name: string; use: string; matches: (text: string) => boolean }[] = [
   { name: 'failure-opener', use: `"Couldn't …"`, matches: (text) => /\b(?:Could not|Unable to|Failed to)\b/.test(text) },
@@ -124,6 +127,11 @@ const ONE_SPELLING: { name: string; use: string; matches: (text: string) => bool
   { name: 'cannot-be-undone', use: `"This can't be undone."`, matches: (text) => /cannot be undone|\bfor good\b/i.test(text) },
   { name: 'ampersand-send', use: '"Stop and send"', matches: (text) => /Stop (?:&|&amp;) send/.test(text) },
   { name: 'unreachable', use: `"Can't reach {name}"`, matches: (text) => bare(text) === 'Offline' || /Server (?:unreachable|not reachable)/.test(text) },
+  // The Stage's words (design/redesign.md): the two modes are Build and
+  // Plan, the right-hand region is the canvas, and timed runs are Automations.
+  { name: 'mode-name', use: '"Build" or "Plan"', matches: (text) => /\b(?:Code|Plan) mode\b/i.test(text) },
+  { name: 'canvas-name', use: '"canvas"', matches: (text) => /\bReview panel\b/i.test(text) },
+  { name: 'automations-name', use: '"Automations"', matches: (text) => /\bScheduled tasks?\b/i.test(text) && !SERVER_TEXT.has(bare(text)) },
 ]
 
 function spellingProblems(file: string, source: string): string[] {
@@ -176,6 +184,11 @@ describe('the scanner', () => {
       "push({ tone: 'error', title: 'Save failed' })",
       "draft.error = { title: 'Undo failed', message }",
       "const note = 'Session failed'",
+      "<p>Switch to Code mode first</p>",
+      "const hint = 'You are in plan mode'",
+      "<Button aria-label=\"Review panel\" />",
+      "const title = 'Scheduled tasks'",
+      "const label = 'Build'",
     ].join('\n')
     expect(spellingProblems('x.tsx', source).map((line) => line.split(',')[0])).toEqual([
       'x.tsx: failure-opener',
@@ -184,8 +197,12 @@ describe('the scanner', () => {
       'x.tsx: unreachable',
       'x.tsx: failure-title',
       'x.tsx: failure-title',
+      'x.tsx: mode-name',
+      'x.tsx: canvas-name',
+      'x.tsx: automations-name',
       'x.tsx: try-again-button',
       'x.tsx: cannot-be-undone',
+      'x.tsx: mode-name',
     ])
   })
 })

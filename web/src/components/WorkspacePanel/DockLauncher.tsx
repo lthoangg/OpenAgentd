@@ -138,7 +138,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
     <div data-dock-launcher className="flex h-full flex-col overflow-x-hidden overflow-y-auto px-4 pt-[12vh] pb-4 md:items-center">
       <div role="group" aria-labelledby="dock-launcher-title" onKeyDown={moveBetweenRows} className="flex w-full max-w-64 flex-col gap-0.5">
         <h2 id="dock-launcher-title" className="mb-2 px-2 text-xs font-medium text-(--color-text-2)">
-          Open in Review panel
+          Open in canvas
         </h2>
         {items.map((row, index) => (
           <Fragment key={row.id}>

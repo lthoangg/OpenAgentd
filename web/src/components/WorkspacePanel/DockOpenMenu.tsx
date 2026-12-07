@@ -28,7 +28,7 @@ export function DockOpenMenu({ at, items, onDismiss }: {
   onDismiss: () => void
 }) {
   return (
-    <ContextMenu at={at} label="Open in Review panel" onDismiss={onDismiss} className="w-48">
+    <ContextMenu at={at} label="Open in canvas" onDismiss={onDismiss} className="w-48">
       {items.map((item, index) => (
         <Fragment key={item.id}>
           {index > 0 && items[index - 1].group !== item.group && <ContextMenuSeparator />}
@@ -67,5 +67,5 @@ export function DockOpenSheet({ open, items, onClose }: {
     afterClose: item.id === 'file',
     run: item.run,
   }))
-  return <ActionSheet open={open} onClose={onClose} title="Open in Review panel" items={rows} />
+  return <ActionSheet open={open} onClose={onClose} title="Open in canvas" items={rows} />
 }

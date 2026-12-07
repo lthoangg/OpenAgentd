@@ -111,7 +111,7 @@ async function dock(client: QueryClient, { open = true, slideIn = false, onReque
 async function renderPanel(options: PanelOptions = {}) {
   const tree = await dock(queryClient(), options)
   await act(async () => { render(tree) })
-  return screen.getByRole('complementary', { name: 'Review panel' })
+  return screen.getByRole('complementary', { name: 'Canvas' })
 }
 
 describe('Review panel on a phone — a page over the chat', () => {
@@ -123,7 +123,7 @@ describe('Review panel on a phone — a page over the chat', () => {
     expect(panel.className.split(' ')).toEqual(expect.arrayContaining(['fixed', 'top-0', 'bottom-0', 'right-0', 'w-full', 'pl-safe', 'pr-safe']))
     const bar = panel.querySelector<HTMLElement>('[data-phone-nav-bar]')
     expect(bar).not.toBeNull()
-    expect(within(bar!).getByRole('heading', { name: 'Review panel' })).toBeTruthy()
+    expect(within(bar!).getByRole('heading', { name: 'Canvas' })).toBeTruthy()
   })
 
   it('goes back to the chat from ‹ Chat, and has no × of its own', async () => {
@@ -151,14 +151,14 @@ describe('Review panel on a phone — a page over the chat', () => {
     const strip = panel.querySelector<HTMLElement>('[data-dock-strip]')!
 
     expect(within(strip).getByRole('button', { name: 'Git' })).toBeTruthy()
-    const plus = within(bar).getByRole('button', { name: 'Open in Review panel' })
+    const plus = within(bar).getByRole('button', { name: 'Open in canvas' })
     expect(plus.textContent).toBe('')
-    expect(within(strip).queryByRole('button', { name: 'Open in Review panel' })).toBeNull()
+    expect(within(strip).queryByRole('button', { name: 'Open in canvas' })).toBeNull()
 
     const user = userEvent.setup()
     await user.click(plus)
     // The app's action sheet, as every phone menu.
-    const sheet = screen.getByRole('dialog', { name: 'Open in Review panel' })
+    const sheet = screen.getByRole('dialog', { name: 'Open in canvas' })
     expect(sheet.querySelector('[data-action-sheet]')).not.toBeNull()
     const rows = within(sheet).getAllByRole('button').map((item) => item.textContent)
     // The open Git tab ("Changes" on a phone) is checked, as in the strip's menu.
@@ -168,7 +168,7 @@ describe('Review panel on a phone — a page over the chat', () => {
     expect(rows).not.toContain('Side questions')
 
     await user.click(within(sheet).getByRole('button', { name: 'Terminal' }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open in Review panel' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open in canvas' })).toBeNull())
     expect(screen.getByRole('button', { name: /^Close Terminal 1/ })).toBeTruthy()
   })
 
@@ -197,7 +197,7 @@ describe('Review panel on a phone — a page over the chat', () => {
     expect(within(panel).queryByRole('button', { name: /^Back to/ })).toBeNull()
     // "+" stays in the tab strip.
     const strip = panel.querySelector<HTMLElement>('[data-dock-strip]')!
-    expect(within(strip).getByRole('button', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(within(strip).getByRole('button', { name: 'Open in canvas' })).toBeTruthy()
   })
 })
 

@@ -131,7 +131,7 @@ export function useAgentCommands({
           action: handleOpenPlan,
         }]
       : []),
-    { id: 'workspace-files',  group: 'View',       label: 'Toggle Review Panel', description: 'Show or hide the Review panel and its open tabs', keywords: 'changed files dock panel review', shortcut: shortcutLabel(KEYS.workspaceFiles, os), action: handleWorkspaceFiles },
+    { id: 'workspace-files',  group: 'View',       label: 'Toggle Canvas', description: 'Show or hide the canvas and its open tabs', keywords: 'changed files dock panel review canvas', shortcut: shortcutLabel(KEYS.workspaceFiles, os), action: handleWorkspaceFiles },
     ...(handleOpenSideQuestions
       ? [{
           id: 'side-questions',
@@ -143,22 +143,22 @@ export function useAgentCommands({
         }]
       : []),
     ...(handleOpenGit
-      ? [{ id: 'open-git', group: 'View' as const, label: 'Open Git', description: 'Changed files and commit history in the Review panel', keywords: 'changes diff history commits review', shortcut: shortcutLabel(KEYS.openGit, os), action: handleOpenGit }]
+      ? [{ id: 'open-git', group: 'View' as const, label: 'Open Git', description: 'Changed files and commit history in the canvas', keywords: 'changes diff history commits review', shortcut: shortcutLabel(KEYS.openGit, os), action: handleOpenGit }]
       : []),
     ...(handleToggleDockMaximized
-      ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize Review Panel', description: 'Give the Review panel the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
+      ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize Canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
       : []),
     ...(handleFindInSession
       ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in Session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
       : []),
     { id: 'collapse-sidebar', group: 'View', label: 'Toggle Sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
-    { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule scheduled tasks cron', action: toggleScheduler },
+    { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', action: toggleScheduler },
     ...(handleOpenPreview
       ? [{
           id: 'open-preview',
           group: 'View' as const,
           label: 'Open Browser',
-          description: 'Show a website, local dev server or HTML file in the Review panel',
+          description: 'Show a website, local dev server or HTML file in the canvas',
           keywords: 'preview web view website localhost dev server design inspect',
           action: handleOpenPreview,
         }]
@@ -199,7 +199,7 @@ export function useAgentCommands({
       },
       action: () => {},
     },
-    { id: 'reset-layout', group: 'View', label: 'Reset Layout', description: 'Sidebar and Review panel sizes back to their defaults', keywords: 'restore default width panels', action: () => useLayoutStore.getState().resetLayout() },
+    { id: 'reset-layout', group: 'View', label: 'Reset Layout', description: 'Sidebar and canvas sizes back to their defaults', keywords: 'restore default width panels', action: () => useLayoutStore.getState().resetLayout() },
     {
       id: 'toggle-reader-mode',
       group: 'View',

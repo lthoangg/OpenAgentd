@@ -415,7 +415,7 @@ describe('PreviewTabView', () => {
     expect(screen.getByRole('radio', { name: 'All 0' }).getAttribute('aria-checked')).toBe('true')
   })
 
-  it('names the reload "Refresh" (not Reload), the same word as every Refresh in the Review panel', async () => {
+  it('names the reload "Refresh" (not Reload), the same word as every Refresh in the canvas', async () => {
     await renderView()
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull()

@@ -85,8 +85,8 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
     {
       title: 'Canvas',
       entries: [
-        app('workspaceFiles', 'Show or hide the Review panel'),
-        app('maximizeDock', 'Maximize the Review panel'),
+        app('workspaceFiles', 'Show or hide the canvas'),
+        app('maximizeDock', 'Maximize the canvas'),
         app('openGit', 'Open Git'),
         {
           ...keys(appOnly('Tab 1 to 8, and the last'), chordOf(APP_SHORTCUTS.dockTab1), chordOf(APP_SHORTCUTS.dockTab9)),

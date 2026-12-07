@@ -1,4 +1,4 @@
-// Have the agent change a file, then read the change in the Review panel.
+// Have the agent change a file, then read the change in the canvas.
 // Feature notes: ../../features/review.md
 import { execFileSync } from "node:child_process"
 

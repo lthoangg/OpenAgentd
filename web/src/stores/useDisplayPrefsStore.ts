@@ -19,7 +19,7 @@
  * system text size (Dynamic Type) scales the root on top of it.
  *
  * ``previewOpen``: where a page the agent opens with its ``preview`` tool
- * goes. ``panel`` opens it in the Review panel as the call finishes;
+ * goes. ``panel`` opens it in the canvas as the call finishes;
  * ``click`` leaves it to the tool row's Open button.
  *
  * ``diffLayout``: a diff tab's layout on desktop, ``unified`` or ``split``

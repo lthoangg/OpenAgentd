@@ -34,7 +34,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'general', label: 'Theme', keywords: ['dark', 'light', 'system', 'color', 'colour', 'mode', 'appearance'] },
   { section: 'general', label: 'Text size', keywords: ['font', 'compact', 'default', 'large', 'bigger', 'smaller', 'zoom', 'type', 'appearance'] },
   { section: 'general', label: 'Detail', keywords: ['simple', 'full', 'reader', 'detailed', 'transcript', 'style', 'thinking', 'tool calls', 'chat layout', 'chat'] },
-  { section: 'general', label: 'Open the Browser tab', keywords: ['previews', 'preview', 'review panel', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
+  { section: 'general', label: 'Open the Browser tab', keywords: ['previews', 'preview', 'canvas', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
   // General: This Mac (the desktop app's own group)
   { section: 'general', label: 'Open at login', keywords: ['startup', 'autostart', 'launch', 'boot', 'background', 'sign in', 'login items'], desktopOnly: true },
   { section: 'general', label: 'Agent status in the notch', keywords: ['notch', 'island', 'menu bar', 'macos', 'status'], desktopOnly: true },

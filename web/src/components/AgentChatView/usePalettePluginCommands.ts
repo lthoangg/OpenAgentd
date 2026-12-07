@@ -24,7 +24,7 @@ export function usePalettePluginCommands({ workspace, sessionId }: { workspace: 
           id: `plugin-panel:${p.plugin}/${panel.id}`,
           group: 'Plugins',
           label: `Open ${panel.title}`,
-          description: `A panel from the plugin ${p.plugin}, in the Review panel`,
+          description: `A panel from the plugin ${p.plugin}, in the canvas`,
           keywords: `${p.plugin} panel dock`,
           action: () => openPluginPanel({ plugin: p.plugin, panel: panel.id, title: panel.title, icon: panel.icon }),
         }))

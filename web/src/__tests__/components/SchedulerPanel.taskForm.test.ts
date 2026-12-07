@@ -109,7 +109,7 @@ describe('scheduler task form helpers', () => {
     })
 
     it('falls back to a plain name when the prompt has no letter or number to name it by', () => {
-      expect(titleFromPrompt('日本語')).toBe('Scheduled task')
+      expect(titleFromPrompt('日本語')).toBe('Automation')
     })
 
     it('numbers a name another task already has', () => {

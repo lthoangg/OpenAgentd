@@ -103,7 +103,7 @@ export function titleFromPrompt(prompt: string, takenSlugs: readonly string[] = 
     if (base.length > 60) base = base.slice(0, 60)
   }
   base = base.replace(/[\s.,;:!?]+$/, '')
-  if (!slugify(base)) base = 'Scheduled task'
+  if (!slugify(base)) base = 'Automation'
   let title = base
   for (let n = 2; takenSlugs.includes(slugify(title)); n += 1) title = `${base} ${n}`
   return title

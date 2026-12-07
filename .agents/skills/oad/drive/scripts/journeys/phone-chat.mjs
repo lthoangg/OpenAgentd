@@ -42,7 +42,7 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
   await step("the header has one canvas button beside the title", async () => {
     const bar = page.locator("header").filter({ has: page.getByRole("button", { name: "Back to Chats" }) })
     await expect(bar.getByRole("button")).toHaveCount(3)
-    await expect(bar.getByRole("button", { name: "Review panel" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Canvas" })).toBeVisible()
     await shot("chat")
   })
 
@@ -79,7 +79,7 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
     await expect(page.getByRole("status").filter({ hasText: "Sent. The agent answers in the chat and revises the plan here." })).toBeVisible()
     // The sent comment no longer marks its passage, at once (CSS Custom Highlight API).
     expect(await page.evaluate(() => [...(globalThis.CSS?.highlights?.keys() ?? [])])).toEqual([])
-    await expect(page.getByRole("complementary", { name: "Review panel" }).getByText(passage, { exact: true })).toBeVisible()
+    await expect(page.getByRole("complementary", { name: "Canvas" }).getByText(passage, { exact: true })).toBeVisible()
     // Still the canvas: its page bar's way out is ‹ Chat.
     await expect(page.getByRole("button", { name: "Back to Chat", exact: true })).toBeVisible()
     await expect.poll(async () => {

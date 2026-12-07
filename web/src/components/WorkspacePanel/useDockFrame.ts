@@ -143,7 +143,7 @@ export function useDockFrame({
     onCommit: (width: number) => useLayoutStore.getState().setDockWidth(width - gap),
     onReset: () => useLayoutStore.getState().resetDockWidth(),
     disabled: mobile || overlay || !open,
-    label: 'Resize Review panel',
+    label: 'Resize canvas',
   }
   // Desktop sets the width as a style and slides it only while showing or
   // hiding (never for a drag or a window resize). Closed or sliding, the

@@ -224,7 +224,7 @@ describe('PlanReviewCard', () => {
       />,
     )
 
-    expect(screen.getByText('Not submitted · a scheduled task started this turn')).toBeTruthy()
+    expect(screen.getByText('Not submitted · an automation started this turn')).toBeTruthy()
   })
 
   it('shows a failed submit', () => {

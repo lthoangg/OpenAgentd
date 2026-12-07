@@ -39,13 +39,13 @@ export function PhoneReviewBar({
         <PhoneNavBar
           className={phoneStripShown ? 'border-transparent!' : undefined}
           back={onRequestClose ? { label: 'Chat', onBack: onRequestClose } : undefined}
-          title="Review panel"
+          title="Canvas"
           trailing={phoneOpenItems.length > 0 && (
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="Open in Review panel"
+              aria-label="Open in canvas"
               aria-haspopup="dialog"
               aria-expanded={phoneOpenMenu}
               className="text-(--color-accent)!"

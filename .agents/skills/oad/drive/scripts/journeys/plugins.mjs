@@ -8,7 +8,7 @@ export default async function plugins({ page, expect, step, phone, open, newSess
   const folder = `${sandbox}/config/plugins/release-notes`
   const manifest = `${folder}/plugin.json`
   const dialog = page.getByRole("dialog", { name: "Settings" })
-  const panel = page.getByRole("complementary", { name: "Review panel" })
+  const panel = page.getByRole("complementary", { name: "Canvas" })
   const repo = `acme/${run}`
 
   await step("Reload in Settings → Plugins finds the new plugin and what it adds", async () => {
@@ -39,7 +39,7 @@ export default async function plugins({ page, expect, step, phone, open, newSess
     await page.keyboard.press("Escape")
   })
 
-  await step("its panel opens in the Review panel and calls the plugin's own tool", async () => {
+  await step("its panel opens in the canvas and calls the plugin's own tool", async () => {
     await newSessionInDemo()
     await openInReviewPanel("Release notes", (p) => p.locator('iframe[title="Release notes"]'))
     const frame = panel.frameLocator('iframe[title="Release notes"]')

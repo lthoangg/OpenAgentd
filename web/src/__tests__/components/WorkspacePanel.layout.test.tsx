@@ -77,7 +77,7 @@ async function renderPanel({ centerWidth = 1000, mobile = false, git = false } =
       </QueryClientProvider>,
     )
   })
-  return { dock: screen.getByRole('complementary', { name: 'Review panel' }) }
+  return { dock: screen.getByRole('complementary', { name: 'Canvas' }) }
 }
 
 describe('Review dock layout', () => {
@@ -85,7 +85,7 @@ describe('Review dock layout', () => {
     const { dock } = await renderPanel({ centerWidth: 1000 })
 
     expect(dock.className).toContain('md:relative')
-    const separator = screen.getByRole('separator', { name: 'Resize Review panel' })
+    const separator = screen.getByRole('separator', { name: 'Resize canvas' })
     // 470px and the 8px stage gap the column holds before the panel,
     // capped so the chat keeps 520px and its own gap.
     expect(separator.getAttribute('aria-valuenow')).toBe('478')
@@ -109,15 +109,15 @@ describe('Review dock layout', () => {
     const user = userEvent.setup()
     const { dock } = await renderPanel({ centerWidth: 1000 })
 
-    await user.click(screen.getByRole('button', { name: /^Maximize Review panel/ }))
+    await user.click(screen.getByRole('button', { name: /^Maximize canvas/ }))
 
     expect(useLayoutStore.getState().dockMaximized).toBe(true)
     expect(dock.className).toContain('md:absolute')
-    expect(screen.queryByRole('separator', { name: 'Resize Review panel' })).toBeNull()
+    expect(screen.queryByRole('separator', { name: 'Resize canvas' })).toBeNull()
     // Reading-column tabs widen off this marker.
     expect(dock.querySelector('[data-review-dock]')!.hasAttribute('data-dock-maximized')).toBe(true)
 
-    await user.click(screen.getByRole('button', { name: /^Restore Review panel/ }))
+    await user.click(screen.getByRole('button', { name: /^Restore canvas/ }))
     expect(useLayoutStore.getState().dockMaximized).toBe(false)
     expect(dock.className).toContain('md:relative')
     expect(dock.querySelector('[data-review-dock]')!.hasAttribute('data-dock-maximized')).toBe(false)
@@ -129,10 +129,10 @@ describe('Review dock layout', () => {
     expect(dock.style.transition).toBe('')
 
     // A resize (here the keyboard's, the same path as a drag) stays a cut.
-    fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize Review panel' }), { key: 'ArrowLeft' })
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize canvas' }), { key: 'ArrowLeft' })
     expect(dock.style.transition).toBe('')
 
-    await user.click(screen.getByRole('button', { name: /^Maximize Review panel/ }))
+    await user.click(screen.getByRole('button', { name: /^Maximize canvas/ }))
     expect(dock.style.transition).toContain('width')
     // The body keeps one width while the edge moves, instead of reflowing every frame.
     expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).not.toBe('100%')
@@ -140,7 +140,7 @@ describe('Review dock layout', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
     expect(dock.style.transition).toBe('')
 
-    await user.click(screen.getByRole('button', { name: /^Restore Review panel/ }))
+    await user.click(screen.getByRole('button', { name: /^Restore canvas/ }))
     expect(dock.style.transition).toContain('width')
   })
 
@@ -165,7 +165,7 @@ describe('Review dock layout', () => {
         </QueryClientProvider>,
       )
     })
-    const dock = screen.getByRole('complementary', { name: 'Review panel' })
+    const dock = screen.getByRole('complementary', { name: 'Canvas' })
     // The chat takes its new width once; the panel slides in from the right
     // on transform and opacity (index.css → data-stage-slide), not its width.
     expect(dock.style.width).toBe('478px')
@@ -185,7 +185,7 @@ describe('Review dock layout', () => {
     )
     let view: ReturnType<typeof render> | undefined
     await act(async () => { view = render(panel(true)) })
-    const dock = screen.getByRole('complementary', { name: 'Review panel' })
+    const dock = screen.getByRole('complementary', { name: 'Canvas' })
     expect(dock.style.transition).toBe('')
 
     await act(async () => { view!.rerender(panel(false)) })
@@ -218,7 +218,7 @@ describe('Review dock layout', () => {
     )
     let view: ReturnType<typeof render> | undefined
     await act(async () => { view = render(panel(true, 900)) })
-    const dock = screen.getByRole('complementary', { name: 'Review panel' })
+    const dock = screen.getByRole('complementary', { name: 'Canvas' })
     expect(dock.className).toContain('md:relative')
 
     await act(async () => { view!.rerender(panel(false, 880)) })
@@ -275,7 +275,7 @@ describe('Review dock layout', () => {
       )
     })
 
-    expect(screen.getByRole('complementary', { name: 'Review panel' }).className).toContain('md:absolute')
+    expect(screen.getByRole('complementary', { name: 'Canvas' }).className).toContain('md:absolute')
   })
 
   // Sized from the mid-tween center, the dock chased the sidebar a frame
@@ -309,7 +309,7 @@ describe('Review dock layout', () => {
 
     // As wide as the 1100px center the sidebar leaves allows (it keeps the
     // chat 520px), not the 1000px now.
-    expect(screen.getByRole('separator', { name: 'Resize Review panel' }).getAttribute('aria-valuenow')).toBe('580')
+    expect(screen.getByRole('separator', { name: 'Resize canvas' }).getAttribute('aria-valuenow')).toBe('580')
   })
 
   // Re-sized only once the center had grown (a ResizeObserver callback and
@@ -348,7 +348,7 @@ describe('Review dock layout', () => {
     )
     let view: ReturnType<typeof render> | undefined
     await act(async () => { view = render(row(100, false)) })
-    const dock = screen.getByRole('complementary', { name: 'Review panel' })
+    const dock = screen.getByRole('complementary', { name: 'Canvas' })
     expect(dock.style.width).toBe('480px')
     expect(dock.style.transition).toBe('')
 
@@ -413,10 +413,10 @@ describe('Review dock layout', () => {
     const { dock } = await renderPanel({ mobile: true })
 
     expect(dock.className).toContain('mobile-safe-top')
-    expect(screen.queryByRole('separator', { name: 'Resize Review panel' })).toBeNull()
+    expect(screen.queryByRole('separator', { name: 'Resize canvas' })).toBeNull()
     // No window controls; the "Open…" button is the one control that stays
     expect(screen.queryByRole('button', { name: /^(Maximize|Restore|Hide|Close) Review panel/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open in canvas' })).toBeTruthy()
     expect(dock.querySelector('[data-review-dock]')!.hasAttribute('data-dock-maximized')).toBe(false)
   })
 

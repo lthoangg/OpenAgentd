@@ -47,7 +47,7 @@ describe('AgentChatHeader', () => {
   it('keeps the mobile header to sidebar, title and Review panel (no Tasks: the list stays in the thread), with no More sheet', () => {
     const { container } = renderHeader({ isMobile: true })
     const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-    expect(names).toEqual(['Toggle sidebar', 'Review panel'])
+    expect(names).toEqual(['Toggle sidebar', 'Canvas'])
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -84,7 +84,7 @@ describe('AgentChatHeader', () => {
       renderHeader({ isMobile: false })
       const trail = document.querySelector('[data-header-actions]') as HTMLElement
       expect(screen.queryByRole('button', { name: 'Tasks' })).toBeNull()
-      expect(trail.contains(screen.getByRole('button', { name: 'Review panel' }))).toBe(true)
+      expect(trail.contains(screen.getByRole('button', { name: 'Canvas' }))).toBe(true)
       expect(document.querySelector('[data-header-cap]')).toBeNull()
     })
 
@@ -220,7 +220,7 @@ describe('AgentChatHeader', () => {
       'Show sidebar',
       'Search',
       'New chat',
-      'Review panel',
+      'Canvas',
     ])
     for (const el of buttons) {
       expect([el.getAttribute('aria-label'), hasTouchFooting(el)]).toEqual([el.getAttribute('aria-label'), true])
@@ -247,8 +247,8 @@ describe('AgentChatHeader', () => {
     const labels = Array.from(container.querySelectorAll('header button')).map((el) => el.getAttribute('aria-label'))
 
     expect(labels[0]).toBe('Show sidebar')
-    expect(labels.at(-1)).toBe('Review panel')
-    expect(labels.filter((label) => /sidebar|review|files|panel|dock/i.test(label ?? ''))).toEqual(['Show sidebar', 'Review panel'])
+    expect(labels.at(-1)).toBe('Canvas')
+    expect(labels.filter((label) => /sidebar|review|files|panel|dock|canvas/i.test(label ?? ''))).toEqual(['Show sidebar', 'Canvas'])
   })
 
   it('words every desktop tooltip with a shortcut as "Name (key)", the platform\'s own key', async () => {
@@ -258,7 +258,7 @@ describe('AgentChatHeader', () => {
       ['Show sidebar', /^Show sidebar \((⌘B|Ctrl\+B)\)$/],
       ['Search', /^Search \((⌘K|Ctrl\+K)\)$/],
       ['New chat', /^New chat \((⌘N|Ctrl\+N)\)$/],
-      ['Review panel', /^Show Review panel \((⌘D|Ctrl\+D)\)$/],
+      ['Canvas', /^Show canvas \((⌘D|Ctrl\+D)\)$/],
     ]
     for (const [name, form] of cases) {
       await user.hover(screen.getByRole('button', { name }))
@@ -270,7 +270,7 @@ describe('AgentChatHeader', () => {
   it('sizes every mobile header action to the full header height on touch', () => {
     renderHeader({ isMobile: true })
 
-    for (const name of ['Toggle sidebar', 'Review panel']) {
+    for (const name of ['Toggle sidebar', 'Canvas']) {
       expect([name, hasTouchFooting(screen.getByRole('button', { name }))]).toEqual([name, true])
     }
   })
@@ -278,7 +278,7 @@ describe('AgentChatHeader', () => {
   it('keeps the phone Review panel button off the right edge, as the sidebar button is off the left', () => {
     renderHeader({ isMobile: true })
     const cluster = (name: string) => screen.getByRole('button', { name }).closest('header > div') as HTMLElement
-    expect(cluster('Review panel').className.split(' ')).toContain('pr-2')
+    expect(cluster('Canvas').className.split(' ')).toContain('pr-2')
     expect(cluster('Toggle sidebar').className.split(' ')).toContain('pl-2')
   })
 
@@ -321,7 +321,7 @@ describe('AgentChatHeader', () => {
 
   it('reflects the review dock state on its toggle', () => {
     const { rerender } = renderHeader({ isMobile: false, workspacePanel: null })
-    expect(screen.getByRole('button', { name: 'Review panel' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'false')
 
     rerender(
       <AgentChatHeader
@@ -336,7 +336,7 @@ describe('AgentChatHeader', () => {
         onWorkspaceFiles={() => undefined}
       />,
     )
-    expect(screen.getByRole('button', { name: 'Review panel' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Canvas' })).toHaveAttribute('aria-pressed', 'true')
   })
 
 
@@ -348,7 +348,7 @@ describe('AgentChatHeader', () => {
   it('opens the Review panel (terminal, find file, scheduled tasks) from the phone header in one tap', async () => {
     const onWorkspaceFiles = mock(() => {})
     renderHeader({ isMobile: true, onWorkspaceFiles })
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Review panel' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Canvas' }))
     expect(onWorkspaceFiles).toHaveBeenCalledTimes(1)
   })
 
@@ -380,7 +380,7 @@ describe('AgentChatHeader', () => {
       expect(title.className).toContain('text-left')
       expect(title.className).not.toContain('text-center')
       const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-      expect(names).toEqual(['Back to Chats', 'Session info', 'Review panel'])
+      expect(names).toEqual(['Back to Chats', 'Session info', 'Canvas'])
     })
 
     it('draws the tappable title as the bar title, not as a 40px muted button', () => {
@@ -404,7 +404,7 @@ describe('AgentChatHeader', () => {
       const onWorkspaceFiles = mock(() => {})
       renderHeader({ onBack: () => undefined, onWorkspaceFiles })
       const user = userEvent.setup()
-      await user.click(screen.getByRole('button', { name: 'Review panel' }))
+      await user.click(screen.getByRole('button', { name: 'Canvas' }))
       expect(onWorkspaceFiles).toHaveBeenCalledTimes(1)
 
       await user.click(screen.getByRole('button', { name: 'Session info' }))

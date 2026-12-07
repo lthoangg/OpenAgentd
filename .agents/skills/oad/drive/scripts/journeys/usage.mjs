@@ -21,7 +21,7 @@ export default async function usage({ page, expect, step, newSessionInDemo, send
     await page.emulateMedia({ colorScheme: null })
   }
   // A phone's chat sits in the Sessions stack, which has no canvas: Usage is the overlay there.
-  const canvas = phone ? page.getByRole("dialog", { name: "Usage" }) : page.getByRole("complementary", { name: "Review panel" })
+  const canvas = phone ? page.getByRole("dialog", { name: "Usage" }) : page.getByRole("complementary", { name: "Canvas" })
   let chat
 
   await step("a turn in demo, so there is usage to show", async () => {

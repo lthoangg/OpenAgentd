@@ -10,7 +10,7 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
     background: true,
     description: `Ticker ${run}`,
   }
-  const panel = page.getByRole("complementary", { name: "Review panel" })
+  const panel = page.getByRole("complementary", { name: "Canvas" })
   const tab = page.locator("[data-command-tab]")
   const output = page.locator("[data-command-output]")
   const commandLine = page.locator("[data-command-line]")

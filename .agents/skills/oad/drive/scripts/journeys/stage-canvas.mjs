@@ -26,7 +26,7 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
   const b = `stage-b-${run}.html`
   writeFileSync(`${demo}/${a}`, `<!doctype html><html><body><h1>Page A ${run}</h1></body></html>\n`)
   writeFileSync(`${demo}/${b}`, `<!doctype html><html><body><h1 id="h">Page B ${run}</h1><button onclick="document.getElementById('h').textContent='Clicked ${run}'">Press ${run}</button></body></html>\n`)
-  const canvas = page.getByRole("complementary", { name: "Review panel" })
+  const canvas = page.getByRole("complementary", { name: "Canvas" })
 
   await step("start a new session in demo", async () => {
     await newSessionInDemo()
@@ -49,14 +49,14 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
   }
 
   await step("the user opens the .html file: a file tab shows it rendered, scripts on", async () => {
-    if (!(await canvas.isVisible())) await page.getByRole("button", { name: "Review panel", exact: true }).click()
-    const plus = canvas.getByRole("button", { name: "Open in Review panel", exact: true })
+    if (!(await canvas.isVisible())) await page.getByRole("button", { name: "Canvas", exact: true }).click()
+    const plus = canvas.getByRole("button", { name: "Open in canvas", exact: true })
     const launcherFind = canvas.getByRole("button", { name: /^Find file…/ })
     if (await launcherFind.isVisible()) await launcherFind.click()
     else {
       await plus.click()
-      const menu = page.getByRole("menu", { name: "Open in Review panel" }).getByRole("menuitem", { name: /^Find file…/ })
-      const sheet = page.getByRole("dialog", { name: "Open in Review panel" }).getByRole("button", { name: /^Find file…/ })
+      const menu = page.getByRole("menu", { name: "Open in canvas" }).getByRole("menuitem", { name: /^Find file…/ })
+      const sheet = page.getByRole("dialog", { name: "Open in canvas" }).getByRole("button", { name: /^Find file…/ })
       await menu.or(sheet).first().click()
     }
     await page.getByRole("textbox", { name: "Find file" }).fill(b)
@@ -88,8 +88,8 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
     await expect(page.getByRole("button", { name: "Plan", exact: true })).toBeVisible()
     await page.getByRole("button", { name: /^Approve and keep going/ }).first().click()
     await expect.poll(async () => (await api("GET", `/agent/sessions/${sessionId()}/goal`)).goal?.status).toBeTruthy()
-    await canvas.getByRole("button", { name: "Open in Review panel", exact: true }).click()
-    await page.getByRole("menu", { name: "Open in Review panel" }).getByRole("menuitem", { name: "Result" }).click()
+    await canvas.getByRole("button", { name: "Open in canvas", exact: true }).click()
+    await page.getByRole("menu", { name: "Open in canvas" }).getByRole("menuitem", { name: "Result" }).click()
     const result = page.locator("[data-goal-tab]")
     await expect(result.getByRole("region", { name: "Done when" })).toContainText(`a valid code takes its discount off ${run}`)
     await expect(result.getByText("Working · turn 1/")).toBeVisible()

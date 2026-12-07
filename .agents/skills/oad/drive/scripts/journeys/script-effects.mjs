@@ -18,11 +18,11 @@ export default async function scriptEffects({ page, expect, step, phone, newSess
     await send(text)
   }
   const backToPanel = async () => {
-    if (phone) await page.getByRole("banner").getByRole("button", { name: "Review panel", exact: true }).click()
+    if (phone) await page.getByRole("banner").getByRole("button", { name: "Canvas", exact: true }).click()
   }
 
   let panel
-  await step("open Git in the Review panel before the agent works", async () => {
+  await step("open Git in the canvas before the agent works", async () => {
     await newSessionInDemo()
     panel = await openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))
     await expect(panel.getByRole("tab", { name: /^Changes \(\d+\)$/ })).toBeVisible()

@@ -97,7 +97,7 @@ describe('WorkspacePanel terminal tabs', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Terminal 1' })).toBeTruthy())
     // One strip: no panes to name.
     expect(screen.queryAllByRole('group', { name: /^Pane \d/ })).toHaveLength(0)
-    expect(screen.queryByRole('group', { name: 'Open in Review panel' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Open in canvas' })).toBeNull()
   })
 
   it('"Open…" → Terminal opens additional numbered sessions in the strip', async () => {
@@ -106,7 +106,7 @@ describe('WorkspacePanel terminal tabs', () => {
     const pane = screen.getByRole('button', { name: 'Terminal 1' }).closest<HTMLElement>('[data-dock-strip]')!
 
     await act(async () => {
-      within(pane).getByRole('button', { name: 'Open in Review panel' }).click()
+      within(pane).getByRole('button', { name: 'Open in canvas' }).click()
     })
     await act(async () => {
       screen.getByRole('menuitem', { name: 'Terminal' }).click()

@@ -123,9 +123,9 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
   const preview = step.kind === 'confirm' ? step.preview : null
   const moves = preview
     ? [
-        plural(preview.sessions, 'session'),
+        plural(preview.sessions, 'chat'),
         preview.worktrees.length > 0 ? `${plural(preview.worktrees.length, 'worktree')} (links repaired)` : null,
-        preview.scheduled_tasks > 0 ? plural(preview.scheduled_tasks, 'scheduled task') : null,
+        preview.scheduled_tasks > 0 ? plural(preview.scheduled_tasks, 'automation') : null,
         preview.groups.length > 0 ? `${preview.groups.length === 1 ? 'Group' : 'Groups'}: ${preview.groups.join(', ')}` : null,
       ].filter((line): line is string => line !== null)
     : []
@@ -167,7 +167,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
             <DialogHeader>
               <DialogTitle>{`Locate “${label}”`}</DialogTitle>
               <DialogDescription>
-                {`The folder ${from ?? ''} is gone. Choose where it is now; its sessions, worktrees, scheduled tasks and groups move with it.`}
+                {`The folder ${from ?? ''} is gone. Choose where it is now; its chats, worktrees, automations and groups move with it.`}
               </DialogDescription>
             </DialogHeader>
             {pickFolder ? (

@@ -74,18 +74,18 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "agent-info").label).toBe("Model and Thinking…")
     expect(byId(result.current, "agent-info").description).toBe("Model, thinking level and account for the next message")
     expect(byId(result.current, "scheduled-tasks").description).toBe("Create, pause and run automations")
-    expect(byId(result.current, "open-preview").description).toBe("Show a website, local dev server or HTML file in the Review panel")
+    expect(byId(result.current, "open-preview").description).toBe("Show a website, local dev server or HTML file in the canvas")
     expect(byId(result.current, "go-settings").description).toBe("Models, appearance, tools and more")
   })
 
-  it("lists Maximize Review Panel only when a dock handler is provided", () => {
+  it("lists Maximize Canvas only when a dock handler is provided", () => {
     const noDock = renderHook(() => useAgentCommands(makeArgs()))
     expect(noDock.result.current.find((c) => c.id === "maximize-dock")).toBeUndefined()
 
     const toggle = mock(() => {})
     const withDock = renderHook(() => useAgentCommands(makeArgs({ handleToggleDockMaximized: toggle })))
     const cmd = byId(withDock.result.current, "maximize-dock")
-    expect(cmd.label).toBe("Maximize Review Panel")
+    expect(cmd.label).toBe("Maximize Canvas")
     expect(cmd.shortcut).toBe("Ctrl+Shift+D")
     cmd.action()
     expect(toggle).toHaveBeenCalledTimes(1)
@@ -128,10 +128,10 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "open-plan").description).toMatch(/^Needs you/)
   })
 
-  it("names Ctrl+D Toggle Review Panel and lists Open Git only for project workspaces", () => {
+  it("names Ctrl+D Toggle Canvas and lists Open Git only for project workspaces", () => {
     const noGit = renderHook(() => useAgentCommands(makeArgs()))
-    expect(byId(noGit.result.current, "workspace-files").label).toBe("Toggle Review Panel")
-    expect(byId(noGit.result.current, "workspace-files").description).toBe("Show or hide the Review panel and its open tabs")
+    expect(byId(noGit.result.current, "workspace-files").label).toBe("Toggle Canvas")
+    expect(byId(noGit.result.current, "workspace-files").description).toBe("Show or hide the canvas and its open tabs")
     expect(noGit.result.current.find((c) => c.id === "open-git")).toBeUndefined()
 
     const handleOpenGit = mock(() => {})

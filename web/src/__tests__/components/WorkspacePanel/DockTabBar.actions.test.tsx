@@ -56,7 +56,7 @@ const rows = (menu: HTMLElement): [string, string][] =>
 describe('tab strip actions', () => {
   it('has "+" and Maximize, in that order, and no Refresh button', () => {
     const { container } = renderStrip()
-    expect(names(cluster(container))).toEqual(['Open in Review panel', 'Maximize Review panel (⌘⇧D)'])
+    expect(names(cluster(container))).toEqual(['Open in canvas', 'Maximize canvas (⌘⇧D)'])
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
   })
 
@@ -77,13 +77,13 @@ describe('tab strip actions', () => {
   it('toggles Maximize', () => {
     const onToggleMaximized = mock(() => {})
     renderStrip({ onToggleMaximized })
-    fireEvent.click(screen.getByRole('button', { name: /^Maximize Review panel/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Maximize canvas/ }))
     expect(onToggleMaximized).toHaveBeenCalledTimes(1)
   })
 
   it('puts a Restore label on Maximize once maximized, with the key spelled', () => {
     renderStrip({ maximized: true, os: 'linux' })
-    expect(screen.getByRole('button', { name: `Restore Review panel (${shortcutLabel(APP_SHORTCUTS.maximizeDock, 'linux')})` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: `Restore canvas (${shortcutLabel(APP_SHORTCUTS.maximizeDock, 'linux')})` })).toBeTruthy()
   })
 })
 

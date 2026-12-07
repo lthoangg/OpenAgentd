@@ -14,7 +14,7 @@ export default async function viewers8mb({ page, expect, step, newSessionInDemo,
   const git = (...args) => execFileSync("git", ["-C", demo, ...args], { maxBuffer: 64 << 20 }).toString()
   const line = (i, changed) => `export const h${i} = "${changed && i < CHANGED ? "y" : "x"}${PAD}" // ${run}`
   const text = (changed) => Array.from({ length: LINES }, (_, i) => line(i, changed)).join("\n") + "\n"
-  const panel = page.getByRole("complementary", { name: "Review panel" })
+  const panel = page.getByRole("complementary", { name: "Canvas" })
   const last = LINES - 1
 
   await step("a file of almost 8 MB opens in full, at its last line", async () => {

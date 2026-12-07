@@ -128,12 +128,12 @@ async function runJourney(browser, name, run, width, report) {
      * Open the Review panel and the tool named `tool` in it ("Git" or
      * "Terminal"). The panel is in one of three states: the tool is already
      * showing, the launcher lists it, or another tool is open and the
-     * "Open in Review panel" menu lists it. `ready` picks the element that
+     * "Open in canvas" menu lists it. `ready` picks the element that
      * proves the tool is showing.
      */
     async openInReviewPanel(tool, ready) {
-      const panel = page.getByRole("complementary", { name: "Review panel" })
-      if (!(await panel.isVisible())) await page.getByRole("button", { name: "Review panel", exact: true }).click()
+      const panel = page.getByRole("complementary", { name: "Canvas" })
+      if (!(await panel.isVisible())) await page.getByRole("button", { name: "Canvas", exact: true }).click()
       const named = new RegExp(`^${tool}( \\(| \\d|$)`)
       const launcher = panel.getByRole("button", { name: named })
       const settled = await ready(panel).or(launcher).first().waitFor({ timeout: 1500 }).then(() => true, () => false)
@@ -141,10 +141,10 @@ async function runJourney(browser, name, run, width, report) {
       // The launcher can show for a moment before a restored tab replaces it, so a launcher click that cannot land falls back to the menu.
       const launched = settled && (await launcher.first().click({ timeout: 2000 }).then(() => true, () => false))
       if (!launched) {
-        await panel.getByRole("button", { name: "Open in Review panel", exact: true }).click()
+        await panel.getByRole("button", { name: "Open in canvas", exact: true }).click()
         // A menu on desktop, a sheet of buttons on a phone.
-        const menu = page.getByRole("menu", { name: "Open in Review panel" }).getByRole("menuitem", { name: named })
-        const sheet = page.getByRole("dialog", { name: "Open in Review panel" }).getByRole("button", { name: named })
+        const menu = page.getByRole("menu", { name: "Open in canvas" }).getByRole("menuitem", { name: named })
+        const sheet = page.getByRole("dialog", { name: "Open in canvas" }).getByRole("button", { name: named })
         await menu.or(sheet).first().click()
       }
       await ready(panel).waitFor()

@@ -15,11 +15,11 @@ describe('AgentTopbar', () => {
     const { container } = render(
       <AgentTopbar
         todosAction={{ Icon: ListTodo, onClick: () => {}, ariaLabel: 'Tasks' }}
-        filesAction={{ Icon: PanelRight, onClick: () => {}, ariaLabel: 'Review panel' }}
+        filesAction={{ Icon: PanelRight, onClick: () => {}, ariaLabel: 'Canvas' }}
       />,
     )
 
-    expect(Array.from(container.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Review panel'])
+    expect(Array.from(container.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Tasks', 'Canvas'])
     expect(screen.queryByRole('button', { name: /Input:/i })).not.toBeInTheDocument()
   })
 
@@ -32,15 +32,15 @@ describe('AgentTopbar', () => {
     const onClick = mock(() => {})
     render(
       <AgentTopbar
-        filesAction={{ Icon: PanelRight, onClick, ariaLabel: 'Review panel', title: 'Show Review panel (Ctrl+D)', pressed: true }}
+        filesAction={{ Icon: PanelRight, onClick, ariaLabel: 'Canvas', title: 'Show canvas (Ctrl+D)', pressed: true }}
       />,
     )
 
-    const button = screen.getByRole('button', { name: 'Review panel' })
+    const button = screen.getByRole('button', { name: 'Canvas' })
     expect(button).toHaveAttribute('aria-pressed', 'true')
     const user = userEvent.setup()
     await user.hover(button)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Show Review panel (Ctrl+D)')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Show canvas (Ctrl+D)')
     await user.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
   })

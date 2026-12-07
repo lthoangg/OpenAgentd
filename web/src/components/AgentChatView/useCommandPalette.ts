@@ -51,7 +51,7 @@ export interface UseCommandPaletteArgs {
   handleTogglePalette: () => void
   handleToggleQuickOpen: () => void
   handleToggleScheduler: () => void
-  /** Open Terminal — the last terminal, or a new shell, in the Review panel. */
+  /** Open Terminal — the last terminal, or a new shell, in the canvas. */
   handleOpenTerminal: () => void
   /** ⌘\ / ⌘⇧\ — split the Review panel's focused pane right / down (desktop + workspace). */
   /** ⌘F — find in the session; omitted where there is no transcript to search. */

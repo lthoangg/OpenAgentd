@@ -32,7 +32,7 @@ describe('searchSettings', () => {
     for (const query of ['detail', 'simple', 'full', 'reader', 'detailed', 'transcript']) {
       expect(labelsFor(query)).toContain('setting:general:Detail')
     }
-    for (const query of ['previews', 'manually', 'review panel', 'automatically']) {
+    for (const query of ['previews', 'manually', 'canvas', 'automatically']) {
       expect(labelsFor(query)).toContain('setting:general:Open the Browser tab')
     }
   })

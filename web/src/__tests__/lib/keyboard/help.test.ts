@@ -33,8 +33,8 @@ describe('shortcutHelp', () => {
     // The file finder is "Find file", not "Quick Open"
     expect(find('macos', 'Find file')?.keys).toEqual(['⌘P'])
     expect(find('macos', 'Quick Open')).toBeUndefined()
-    expect(find('macos', 'Show or hide the Review panel')?.keys).toEqual(['⌘D'])
-    expect(find('macos', 'Maximize the Review panel')?.keys).toEqual(['⌘⇧D'])
+    expect(find('macos', 'Show or hide the canvas')?.keys).toEqual(['⌘D'])
+    expect(find('macos', 'Maximize the canvas')?.keys).toEqual(['⌘⇧D'])
     expect(find('windows', 'Close tab')?.keys).toEqual(['Ctrl+W'])
     expect(find('macos', 'Keyboard shortcuts')?.keys).toEqual(['⌘/'])
     expect(find('macos', 'Comment on an element (toggle)')?.keys).toEqual(['⌥C'])

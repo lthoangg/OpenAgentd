@@ -1,4 +1,4 @@
-// Big files and diffs in the Review panel: a 60,000-line file opens at a line
+// Big files and diffs in the canvas: a 60,000-line file opens at a line
 // a reply cites, takes a line comment, finds text far below the drawn lines,
 // and its 20,000-change diff opens in full in a tab (side by side on desktop).
 // Feature notes: ../../features/viewers.md
@@ -12,7 +12,7 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
   const name = `big-${run}.ts`
   const git = (...args) => execFileSync("git", ["-C", demo, ...args]).toString()
   const lines = (changed) => Array.from({ length: LINES }, (_, i) => line(i, run, changed)).join("\n") + "\n"
-  const panel = page.getByRole("complementary", { name: "Review panel" })
+  const panel = page.getByRole("complementary", { name: "Canvas" })
 
   await step("a big file at a cited line opens there, selected", async () => {
     writeFileSync(`${demo}/${name}`, lines(false))
@@ -57,7 +57,7 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
     // and let it finish opening before choosing Git in it.
     if (phone) {
       await expect(page.getByRole("status").filter({ hasText: "Turn finished" })).toBeAttached()
-      await page.getByRole("button", { name: "Review panel", exact: true }).click()
+      await page.getByRole("button", { name: "Canvas", exact: true }).click()
       await expect(panel).toBeVisible()
     }
     const git = await openInReviewPanel("Git", (p) => p.getByRole("tablist", { name: "Git view" }))
@@ -65,7 +65,7 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
     const menu = page.getByRole("menu").getByRole("menuitem", { name: "Open diff in tab" })
     const sheet = page.getByRole("dialog").getByRole("button", { name: "Open diff in tab" })
     await menu.or(sheet).first().click()
-    tab = page.getByRole("complementary", { name: "Review panel" })
+    tab = page.getByRole("complementary", { name: "Canvas" })
     await expect(tab.getByRole("button", { name: "Find in diff" })).toBeVisible()
     await expect(tab.getByText("This diff is too large to show in full.")).toHaveCount(0)
     // The server sent all of it: one file's diff is not cut at 512 K.
@@ -85,7 +85,7 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
   if (!phone) {
     await step("side by side shows the old line beside the new", async () => {
       // Side by side needs a panel wider than two readable columns.
-      await page.getByRole("button", { name: /^Maximize Review panel/ }).click()
+      await page.getByRole("button", { name: /^Maximize canvas/ }).click()
       await tab.getByRole("button", { name: "Side by side" }).click()
       await expect(tab.getByRole("button", { name: "Side by side" })).toHaveAttribute("aria-pressed", "true")
       await expect(tab.getByRole("button", { name: "Side by side" })).not.toHaveAttribute("aria-description", /unified/)

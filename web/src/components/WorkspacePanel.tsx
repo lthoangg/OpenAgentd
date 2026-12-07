@@ -537,7 +537,7 @@ export function WorkspacePanel({
 
   return (
     <ResizableAside
-      aria-label="Review panel"
+      aria-label="Canvas"
       data-edge-drawer={mobile ? 'workspace-panel' : undefined}
       // Desktop sets its width as a style (``instantWidth``): no tween in or out.
       // A narrow mouse window's drawer fades; a phone's page only slides.

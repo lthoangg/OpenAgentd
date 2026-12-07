@@ -87,8 +87,8 @@ async function renderPanel({ mobile = false, plan = PLAN, chatWorkspace = false,
 }
 
 async function openMenu() {
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Open in Review panel' }))
-  return screen.getByRole('menu', { name: 'Open in Review panel' })
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Open in canvas' }))
+  return screen.getByRole('menu', { name: 'Open in canvas' })
 }
 
 const rowNames = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))
@@ -117,14 +117,14 @@ describe('Review dock "+" menu', () => {
     const gap = document.querySelector<HTMLElement>('[data-dock-strip-gap]')!
 
     fireEvent.doubleClick(gap, { clientX: 120, clientY: 18 })
-    const menu = screen.getByRole('menu', { name: 'Open in Review panel' })
+    const menu = screen.getByRole('menu', { name: 'Open in canvas' })
     expect(rowNames(menu)).toContain('Git')
     expect(menu.style.left).toBe('120px')
     fireEvent.keyDown(menu, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
 
     fireEvent.contextMenu(gap, { clientX: 140, clientY: 18 })
-    expect(screen.getByRole('menu', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
   })
 
   it('shows an open tab instead of adding another', async () => {
@@ -147,9 +147,9 @@ describe('Review dock "+" menu', () => {
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Pane actions' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Review panel \(/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open in canvas' })).toBeTruthy()
     // Icon only on phones: the + carries the name, no "Open…" text.
-    expect(screen.getByRole('button', { name: 'Open in Review panel' }).textContent).toBe('')
+    expect(screen.getByRole('button', { name: 'Open in canvas' }).textContent).toBe('')
     // Tasks and side questions open above the chat on phones, not in the
     // dock; the plan and the goal open here everywhere.
     expect(rowNames(await openMenu())).toEqual(['Git', 'Plan (open)', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
@@ -161,7 +161,7 @@ describe('Review dock "+" menu', () => {
     expect(screen.queryByRole('button', { name: 'New terminal' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'New preview' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open in dock' })).toBeNull()
-    const open = screen.getByRole('button', { name: 'Open in Review panel' })
+    const open = screen.getByRole('button', { name: 'Open in canvas' })
     expect(open.textContent).toBe('')
   })
 
@@ -209,7 +209,7 @@ describe('Review dock "+" menu', () => {
     it('opens find file and terminal from the empty launcher in one tap', async () => {
       await renderPanel({ mobile: true, plan: null })
       const user = userEvent.setup()
-      const launcher = () => screen.getByRole('group', { name: 'Open in Review panel' })
+      const launcher = () => screen.getByRole('group', { name: 'Open in canvas' })
 
       await user.click(within(launcher()).getByRole('button', { name: /^Find file…/ }))
       expect(useUIStore.getState().quickOpenOpen).toBe(true)
@@ -220,7 +220,7 @@ describe('Review dock "+" menu', () => {
 
     it('opens scheduled tasks from the empty launcher in one tap', async () => {
       await renderPanel({ mobile: true, plan: null })
-      await userEvent.setup().click(within(screen.getByRole('group', { name: 'Open in Review panel' })).getByRole('button', { name: 'Automations' }))
+      await userEvent.setup().click(within(screen.getByRole('group', { name: 'Open in canvas' })).getByRole('button', { name: 'Automations' }))
       expect(screen.getByRole('button', { name: 'Automations' }).getAttribute('aria-current')).toBe('true')
     })
 
@@ -273,14 +273,14 @@ describe('Review dock "+" menu', () => {
 
   it('puts a live goal on the empty launcher', async () => {
     await renderPanel({ plan: null, goal: GOAL })
-    const launcher = screen.getByRole('group', { name: 'Open in Review panel' })
+    const launcher = screen.getByRole('group', { name: 'Open in canvas' })
     expect(launcher.textContent).toContain('Result')
-    expect(screen.getByRole('heading', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Open in canvas' })).toBeTruthy()
   })
 
   it('lists on the empty launcher what the "+" menu lists, views then tools', async () => {
     await renderPanel({ plan: null })
-    const launcher = screen.getByRole('group', { name: 'Open in Review panel' })
+    const launcher = screen.getByRole('group', { name: 'Open in canvas' })
     const names = within(launcher).getAllByRole('button').map((row) => row.getAttribute('aria-label')?.replace(/ \(.*\)$/, ''))
     expect(names).toEqual(['Git', 'Tasks', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
     expect(launcher.querySelectorAll('[data-launcher-divider]')).toHaveLength(1)
@@ -299,7 +299,7 @@ describe('Review dock "+" menu', () => {
         <WorkspacePanel workspace={WORKSPACE} open sessionId="session-1" plan={null} launcherFocusKey={1} onRequestHandled={(slot, key) => { if (slot === 'launcherFocus') handled.push(key) }} />
       </QueryClientProvider>,
     )
-    const launcher = await screen.findByRole('group', { name: 'Open in Review panel' })
+    const launcher = await screen.findByRole('group', { name: 'Open in canvas' })
     const rows = within(launcher).getAllByRole('button')
     // Two animation frames after opening; give a loaded machine time for them.
     await waitFor(() => expect(document.activeElement).toBe(rows[0]), { timeout: 3000 })

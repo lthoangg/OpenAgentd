@@ -145,7 +145,7 @@ describe('Review dock preview tabs', () => {
   it('opens the last dev server from Open… → Preview and closes its listener with the tab', async () => {
     localStorage.setItem(`oa-preview-last-url:${WORKSPACE}`, 'http://localhost:3000/app')
     await renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Review panel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open in canvas' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Browser' }))
     await screen.findByRole('button', { name: 'Browser localhost:3000' })
     await waitFor(() => expect(posts()[0]?.body).toEqual({ workspace: WORKSPACE, url: 'http://localhost:3000/app' }))

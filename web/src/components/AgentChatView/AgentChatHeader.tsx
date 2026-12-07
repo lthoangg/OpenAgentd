@@ -280,8 +280,8 @@ export const AgentChatHeader = memo(function AgentChatHeader({
               filesAction={workspace ? {
                     Icon: PanelRight,
                     onClick: onWorkspaceFiles,
-                    title: `${dockOpen ? 'Hide' : 'Show'} Review panel (${dockShortcut})`,
-                    ariaLabel: 'Review panel',
+                    title: `${dockOpen ? 'Hide' : 'Show'} canvas (${dockShortcut})`,
+                    ariaLabel: 'Canvas',
                     pressed: dockOpen,
                     className: dockOpen ? 'bg-(--bg-key) text-(--color-text)' : undefined,
                   } : undefined}
@@ -295,7 +295,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   const reviewAction = (
     <MobileHeaderAction
       Icon={PanelRight}
-      label="Review panel"
+      label="Canvas"
       onClick={workspace ? onWorkspaceFiles : undefined}
       active={workspacePanel !== null}
       disabled={!workspace}

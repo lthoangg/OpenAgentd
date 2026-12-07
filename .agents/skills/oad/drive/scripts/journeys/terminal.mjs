@@ -19,7 +19,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
       await page.keyboard.type("Open Terminal")
       await palette.getByRole("button", { name: /^Open Terminal/ }).click()
       await expect(palette).toHaveCount(0)
-      const shell = page.getByRole("complementary", { name: "Review panel" })
+      const shell = page.getByRole("complementary", { name: "Canvas" })
       await expect(shell.locator(".xterm-rows")).toBeVisible()
       // No click into the terminal: the keys go wherever focus landed.
       await expect(shell.getByRole("textbox", { name: "Terminal input" })).toBeFocused()
@@ -30,7 +30,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
       // Close it and the panel, so the steps below start as a user with no shell does.
       await shell.getByRole("button", { name: /^Close Terminal/ }).first().click()
       await expect(shell.locator(".xterm-rows")).toHaveCount(0)
-      await page.getByRole("button", { name: "Review panel", exact: true }).click()
+      await page.getByRole("button", { name: "Canvas", exact: true }).click()
       await expect(shell).toBeHidden()
     })
   }
@@ -55,7 +55,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
       // Let the app load and bring back the panel it had open, so opening
       // the terminal does not race it.
       await page.getByRole("textbox", { name: "Message input" }).waitFor()
-      await page.getByRole("complementary", { name: "Review panel" }).waitFor({ timeout: 3000 }).catch(() => {})
+      await page.getByRole("complementary", { name: "Canvas" }).waitFor({ timeout: 3000 }).catch(() => {})
       panel = await openInReviewPanel("Terminal", (p) => p.getByRole("textbox", { name: "Terminal input" }))
       await expect(panel.locator(".xterm-rows")).toContainText("ALT-42")
       // Leaving the program shows the shell as it was before it, not its output.

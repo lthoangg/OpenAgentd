@@ -147,14 +147,14 @@ describe('one tab strip', () => {
     await renderPanel({ viewRequest: GIT })
     await act(async () => { useLayoutStore.setState({ dockMaximized: true }) })
     expect(screen.getByRole('button', { name: 'Git' })).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /^Restore Review panel/ })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Restore canvas/ })).toHaveLength(1)
   })
 
   it('closing the last tab shows the launcher in the same strip', async () => {
     await renderPanel({ viewRequest: GIT })
     await act(async () => { screen.getByRole('button', { name: 'Close Git' }).click() })
     expect(screen.queryByRole('button', { name: 'Git' })).toBeNull()
-    expect(screen.getByRole('group', { name: 'Open in Review panel' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Open in canvas' })).toBeTruthy()
     expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
   })
 })

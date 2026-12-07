@@ -430,7 +430,7 @@ export function DockTabBar({
         )}
         {openItems.length > 0 && (
           <ActionButton
-            label="Open in Review panel"
+            label="Open in canvas"
             tooltip="Open a view, terminal, browser or file"
             expanded={openMenuAt !== null}
             onClick={(event) => setOpenMenuAt(menuPointBelow(event.currentTarget))}
@@ -440,7 +440,7 @@ export function DockTabBar({
         )}
         {!mobile && maximized !== null && (
           <ActionButton
-            label={`${maximized ? 'Restore' : 'Maximize'} Review panel (${shortcutLabel(APP_SHORTCUTS.maximizeDock, os)})`}
+            label={`${maximized ? 'Restore' : 'Maximize'} canvas (${shortcutLabel(APP_SHORTCUTS.maximizeDock, os)})`}
             onClick={onToggleMaximized}
           >
             {maximized

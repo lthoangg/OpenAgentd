@@ -94,7 +94,7 @@ const order = () => strips().flat()
 /** New terminals open from the strip's "Open…" menu (the strip ``beside`` is in). */
 const newTerminal = async (beside = 'Terminal 1') => {
   const terminals = tab(beside).closest<HTMLElement>('[data-dock-strip]')!
-  await act(async () => { within(terminals).getByRole('button', { name: 'Open in Review panel' }).click() })
+  await act(async () => { within(terminals).getByRole('button', { name: 'Open in canvas' }).click() })
   await act(async () => { screen.getByRole('menuitem', { name: 'Terminal' }).click() })
 }
 const frame = () => act(async () => { await new Promise((resolve) => requestAnimationFrame(() => resolve(null))) })

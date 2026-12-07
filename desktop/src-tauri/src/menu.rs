@@ -208,7 +208,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
     let view_review_panel = MenuItem::with_id(
         app,
         MENU_REVIEW_PANEL,
-        "Review Panel",
+        "Canvas",
         true,
         Some("CmdOrCtrl+D"),
     )?;
@@ -218,7 +218,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
     let view_maximize_review_panel = MenuItem::with_id(
         app,
         MENU_MAXIMIZE_REVIEW_PANEL,
-        "Maximize Review Panel",
+        "Maximize Canvas",
         true,
         Some("CmdOrCtrl+Shift+D"),
     )?;

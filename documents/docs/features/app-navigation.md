@@ -20,6 +20,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   widens it to all three, and a leading `>` searches commands only. A list
   that is still loading shows Loading… instead of "Nothing here yet", and the
   field is 16px on touch phones so iOS does not zoom `[v3.40.0]`.
+  Since `[v3.68.0]` it lists **Tasks** only once the agent keeps a task list
+  and **Open plan** only once there is a plan (or one waits for review),
+  and the highlighted row no longer adds a ↵ (the footer says "↵ run").
   A file query ending in `:line` or `:start-end` (`Button.tsx:42-58`)
   opens the pick with those lines selected `[v3.0.0]`.
   `⌘D`/`Ctrl+D` toggles the files and git dock. `⌘N`/`Ctrl+N` starts a new
@@ -74,6 +77,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     **✗** failed. The row keeps its time beside it, and the state in words
     is in its tooltip (before, the row said **Needs you**, **Done** or
     **Failed** in place of its time).
+    Since `[v3.68.0]` each Needs you row shows how long the chat has waited
+    ("demo  5m") beside its workspace, in the same column as the tree's
+    ages, with the time in its tooltip.
   - While the workspace list first loads it shows placeholder rows, and if it
     fails, **Retry**; "No workspaces yet" only means there are none.
   - A session's menu (⋯, right-click, long-press) has **Open in new window**

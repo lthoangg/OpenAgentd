@@ -116,6 +116,13 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     `/settings/remote`). The old ids are gone *(deprecated)*: a link that
     uses one just opens Settings, and a remembered old section opens
     General. Search still finds every page by its earlier name.
+    Since `[v3.68.0]` a link to a page under one of the six
+    (`/settings/tools`, `/settings/memory`, `/settings/plugins`…) opens that
+    page; before, it opened the last section viewed.
+  - `[v3.68.0]` Provider rows in **Models & keys** name each provider at the
+    row size every other Settings row uses. On a phone the sheet's **Done**
+    draws its focus ring inside the button, so it no longer runs off the
+    screen's edge.
 - **Settings split into focused pages** `[v3.21.0]` — the long **Automation** page with
   collapsible groups is now four plain pages: **Workspaces** (workspace
   messages and groups), **Chat titles**, **Context** (summarization and idle

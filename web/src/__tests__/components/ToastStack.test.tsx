@@ -173,18 +173,18 @@ describe('ToastStack status-message semantics (WCAG 4.1.3)', () => {
       act(() => timers.tick(60_000))
       expect(screen.getByText("Couldn't save")).toBeTruthy()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(screen.queryByText("Couldn't save")).toBeNull()
     } finally {
       timers.restore()
     }
   })
 
-  it('closes with the shared CloseButton at its compact size, named "Dismiss", with no Esc tooltip', () => {
+  it('closes with the shared CloseButton at its compact size, named "Close", with no Esc tooltip', () => {
     useToastStore.getState().push({ tone: 'info', title: 'Saved' })
     render(<ToastStack />)
 
-    const close = screen.getByRole('button', { name: 'Dismiss' })
+    const close = screen.getByRole('button', { name: 'Close' })
     expect(close.hasAttribute('data-close-button')).toBe(true)
     expect(close.dataset.slot).toBe('button')
     expect(close.className.split(' ')).toContain('size-6')

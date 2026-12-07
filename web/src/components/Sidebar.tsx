@@ -90,9 +90,8 @@ import { WorkspaceActionsContextMenu, WorkspaceActionsSheet } from './Sidebar/Wo
 import { CheckoutMenu, useCheckoutFilter } from './Sidebar/CheckoutMenu'
 import { useWorkspaceTree } from './Sidebar/useWorkspaceTree'
 import { WorkspaceTree } from './Sidebar/WorkspaceTree'
-import { MobileDrawerFooter } from './Sidebar/MobileDrawerFooter'
 import { SidebarStageHeader } from './Sidebar/SidebarStageHeader'
-import { SidebarStageFoot } from './Sidebar/SidebarStageFoot'
+import { SidebarFoot } from './Sidebar/SidebarFoot'
 import { stagePanelClass, stageSidebarGapClass } from './stage/StageLayout'
 import { STAGE_GAP } from '@/lib/workbench-layout'
 import { walkSidebarRows } from './Sidebar/rowKeys'
@@ -739,9 +738,9 @@ export function Sidebar({
       </div>
 
       {isPage ? null : isMobile ? (
-        <MobileDrawerFooter onMobileClose={onMobileClose} onOpenPalette={onOpenPalette} />
+        <SidebarFoot layout="drawer" onClose={onMobileClose} onOpenPalette={onOpenPalette} />
       ) : (
-        <SidebarStageFoot />
+        <SidebarFoot />
       )}
       </div>
 

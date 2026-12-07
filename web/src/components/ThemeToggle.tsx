@@ -1,71 +1,7 @@
 /**
- * ThemeToggle — three-way preference control (System / Light / Dark).
- *
- * Expanded: segmented control of three icon-only buttons. Labels live on
- * `aria-label` and `title` only.
- * Collapsed: single icon button showing the current preference; click cycles
- * `system -> light -> dark -> system`.
+ * The theme choices (System / Light / Dark). The control itself is the
+ * segmented one in Settings → General; the sidebar's own theme button went
+ * with the drawer's foot becoming the stage's. Kept as a re-export so the
+ * Settings page's import holds.
  */
-import { cn } from '@/lib/utils'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { useThemePreference } from '@/hooks/useThemePreference'
-import { NEXT_THEME, THEME_OPTIONS } from '@/components/theme-options'
-
-export { NEXT_THEME, THEME_OPTIONS }
-
-export function ThemeToggle({
-  collapsed = false,
-  compact = false,
-  className,
-}: {
-  collapsed?: boolean
-  compact?: boolean
-  className?: string
-}) {
-  const { preference, setPreference } = useThemePreference()
-
-  if (collapsed) {
-    const current = THEME_OPTIONS.find((o) => o.value === preference) ?? THEME_OPTIONS[0]
-    const next = THEME_OPTIONS.find((o) => o.value === NEXT_THEME[preference]) ?? THEME_OPTIONS[0]
-    const Icon = current.Icon
-    return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              onClick={() => setPreference(NEXT_THEME[preference])}
-              aria-label={`Theme: ${current.label}. Switch to ${next.label}.`}
-              className={cn(
-                'interactive-weight flex text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none',
-                compact
-                  ? 'h-5 w-5 items-center justify-center rounded-sm'
-                  : 'h-8 w-8 items-center justify-center rounded-md md:h-8 md:w-8',
-                className,
-              )}
-            >
-              <Icon size={compact ? 12 : 14} />
-            </button>
-          }
-        />
-        <TooltipContent>{`Theme: ${current.label}`}</TooltipContent>
-      </Tooltip>
-    )
-  }
-
-  return (
-    <SegmentedControl
-      label="Theme preference"
-      value={preference}
-      onChange={setPreference}
-      className={className}
-      options={THEME_OPTIONS.map(({ value, label, Icon }) => ({
-        value,
-        ariaLabel: label,
-        tooltip: label,
-        icon: <Icon size={14} aria-hidden="true" />,
-      }))}
-    />
-  )
-}
+export { NEXT_THEME, THEME_OPTIONS } from '@/components/theme-options'

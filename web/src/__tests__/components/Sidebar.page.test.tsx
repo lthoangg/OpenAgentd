@@ -92,13 +92,8 @@ mock.module('framer-motion', () => ({
   },
 }))
 
-mock.module('@/components/ThemeToggle', () => ({
-  ThemeToggle: () => <button aria-label="Theme: System. Switch to Light." />,
-}))
 mock.module('@/components/HealthDot', () => ({
-  HealthDot: ({ labeled = false }: { labeled?: boolean }) => (
-    <button type="button" aria-label="Connected. Change computer">{labeled ? 'backend-name' : null}</button>
-  ),
+  HealthDot: () => <button type="button" aria-label="Connected. Change computer">backend-name</button>,
 }))
 // The dialogs and the sheet belong to other primitives; keep them plain so
 // what is under test is the Sessions screen, not their motion.
@@ -898,7 +893,9 @@ describe('Sidebar without page mode', () => {
     // The sidebar has no Scheduled section (Automations is a canvas tab).
     expect(view.container.querySelector('section[aria-label="Scheduled"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Settings' }).textContent).toBe('')
-    expect(screen.getByRole('button', { name: /^Theme:/ })).toBeTruthy()
+    // The theme lives in Settings → General, as on the phone's page.
+    expect(screen.queryByRole('button', { name: /^Theme:/ })).toBeNull()
+    expect(view.container.querySelector('[data-sidebar-foot="drawer"]')).toBeTruthy()
     expect(view.container.querySelector('[data-swipe-row]')).toBeNull()
   })
 

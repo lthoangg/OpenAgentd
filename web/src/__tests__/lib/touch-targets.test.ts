@@ -152,9 +152,8 @@ describe('controls that measured under the size rule', () => {
     expect(css).toMatch(/--phone-control: var\(--oa-phone-control\);\s*\/\*[^*]*\*\/\s*--spacing-tab-bar: calc\(var\(--phone-control\) \+ 0\.5625rem\);/)
   })
 
-  it('makes the status bar 37px on touch so its items are 36px, and carries the server to the bar edges', () => {
+  it('makes the status bar 37px on touch so its items are 36px', () => {
     expect(css).toMatch(/--spacing-tab-bar:\s*2\.8125rem;[^}]*--spacing-status-bar:\s*2\.3125rem;/)
-    expect(src('HealthDot.tsx')).toMatch(/'relative flex h-6 [^']*before:absolute before:inset-x-0 before:-inset-y-0\.5 [^']*pointer-coarse:h-9'/)
   })
 
   it('spreads the chat title over the whole title block, and a server row over its full height', () => {

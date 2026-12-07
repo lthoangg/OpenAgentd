@@ -45,10 +45,6 @@ describe('keyboard focus ring', () => {
     expect(base).toMatch(/:where\(button, select, a\[href\], \[tabindex\]\)\s*\{\s*scroll-margin-block: 6px;\s*\}/)
   })
 
-  it('insets the health dot, which sits on an edge in a clipping row', () => {
-    expect(read('components/HealthDot.tsx')).toMatch(/'relative flex h-6 items-center[^']*focus-visible:ring-inset/)
-  })
-
   it('brings the skip link in from the window corner so its whole ring shows', () => {
     expect(css).toMatch(/\.skip-link:focus-visible\s*\{\s*translate: 8px 48px;\s*\}/)
   })

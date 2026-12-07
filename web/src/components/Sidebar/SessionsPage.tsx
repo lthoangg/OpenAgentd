@@ -66,7 +66,7 @@ export function SessionsPageBar({
       )}
     >
       <div className="flex min-w-0 justify-start">
-        {onOpenServers ? <PhoneBackButton label="Computers" onBack={onOpenServers} /> : <HealthDot labeled chip />}
+        {onOpenServers ? <PhoneBackButton label="Computers" onBack={onOpenServers} /> : <HealthDot />}
       </div>
       {/* The large title is the heading; this one only echoes it. */}
       <span

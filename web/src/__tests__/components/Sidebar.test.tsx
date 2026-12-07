@@ -406,7 +406,7 @@ describe('Sidebar workspace trust flow', () => {
       expect(screen.queryByRole('menuitem', { name: 'Collapse all workspaces' })).toBeNull()
     })
 
-    it('shows icon-only Settings, Usage and theme, plus the named server, in the mobile drawer footer', async () => {
+    it('shows icon-only Settings and Usage, plus the named computer, in the mobile drawer footer', async () => {
       fx.isMobile = true
       fx.platformOs = 'ios'
       fx.sessionsData = [projectSession('session-1', 'Feature')]
@@ -415,11 +415,12 @@ describe('Sidebar workspace trust flow', () => {
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 
       expect(screen.getAllByRole('button', { name: 'New chat' }).map((el) => el.hasAttribute('data-sidebar-new-session'))).toEqual([true])
-      for (const name of ['Settings', 'Usage', /^Theme:/]) {
+      for (const name of ['Settings', 'Usage']) {
         const button = screen.getByRole('button', { name })
         expect(button.textContent).toBe('')
       }
-      expect(screen.getByRole('button', { name: /Change computer$/ }).textContent).toBe('backend-name')
+      // The same foot as the desktop stage: the computer's name over the shared status word.
+      expect(screen.getByRole('button', { name: /Change computer$/ }).textContent).toMatch(/Connect/)
     })
 
     it('opens the command palette from the mobile drawer footer, closing the drawer first', async () => {

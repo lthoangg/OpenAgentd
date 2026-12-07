@@ -6,90 +6,18 @@
 //! file is its own test binary and its tests run one at a time, each on a
 //! freshly emptied plugin folder.
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use appv3_tools::{ToolContext, ToolOutput};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use axum::Router;
-use http_body_util::BodyExt;
-use serde_json::{json, Value};
-use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
-use tower::ServiceExt;
+mod local_app;
+mod plugin_host;
 
-struct Env {
-    _root: tempfile::TempDir,
-    plugins: PathBuf,
-    app: Router,
-}
+use axum::http::StatusCode;
+use plugin_host::{run_tool, serial, write, Env};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 async fn env() -> &'static Env {
     static ENV: tokio::sync::OnceCell<Env> = tokio::sync::OnceCell::const_new();
-    ENV.get_or_init(|| async {
-        let root = tempfile::tempdir().unwrap();
-        let r = root.path();
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        ] {
-            std::env::set_var(k, r.join(d));
-        }
-        std::env::set_var("HOME", r.join("home"));
-        std::env::set_var("OPENAGENTD_ENV", "production");
-        std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-        std::env::set_var("OPENAGENTD_PLUGINS_DIRS", r.join("plugins"));
-        for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_FS_WATCH"] {
-            std::env::remove_var(k);
-        }
-        std::fs::create_dir_all(r.join("plugins")).unwrap();
-        appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-        let s = appv3_core::settings();
-        std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
-        let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-        appv3_db::migrations::run_migrations(&pool).await.unwrap();
-        let app = create_app(AppState { pool }, Policy::from_env());
-        Env { plugins: r.join("plugins"), _root: root, app }
-    })
-    .await
-}
-
-fn serial() -> &'static tokio::sync::Mutex<()> {
-    static M: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
-    M.get_or_init(Default::default)
-}
-
-impl Env {
-    async fn call(&self, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-        let mut req = Request::builder().method(method).uri(uri);
-        if body.is_some() {
-            req = req.header("content-type", "application/json");
-        }
-        let mut req = req.body(body.map(|b| Body::from(b.to_string())).unwrap_or_else(Body::empty)).unwrap();
-        let local: SocketAddr = "127.0.0.1:8000".parse().unwrap();
-        req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(local), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-        let resp = self.app.clone().oneshot(req).await.unwrap();
-        let (parts, body) = resp.into_parts();
-        let bytes = tokio::time::timeout(Duration::from_secs(20), body.collect()).await.expect("response body ended").unwrap().to_bytes();
-        (parts.status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-    }
-
-    /// Empties the plugin folder and reloads, so no plugin runs.
-    async fn fresh(&self) {
-        for e in std::fs::read_dir(&self.plugins).unwrap().flatten() {
-            std::fs::remove_dir_all(e.path()).unwrap();
-        }
-        appv3_api::plugins::reload().await;
-    }
-
-    fn bundle(&self, list: &Value, name: &str) -> Value {
-        list["bundles"].as_array().unwrap().iter().find(|b| b["name"] == name).cloned().unwrap_or_else(|| panic!("no bundle {name} in {list}"))
-    }
+    ENV.get_or_init(|| plugin_host::boot(&[], || {})).await
 }
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -106,11 +34,6 @@ fn copy_dir(from: &Path, to: &Path) {
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../plugins/tests/fixtures").join(name)
-}
-
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
 }
 
 /// A plugin whose code adds `draft` (read-only, answers `<version> since <tag>`)
@@ -141,30 +64,6 @@ export default {{
 "#
         ),
     );
-}
-
-fn ctx() -> ToolContext {
-    ToolContext {
-        session_id: None,
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(&std::env::temp_dir(), None)),
-        workspace: None,
-        output: None,
-        metadata: Default::default(),
-        messages: None,
-    }
-}
-
-/// Runs plugin tool `name` (`<plugin>/<tool>`) as the `mcp` tool's `call` does once its checks pass.
-async fn run_tool(name: &str, args: Value) -> String {
-    let tools = appv3_agent::plugins::extra_tools();
-    let t = tools.iter().find(|t| format!("{}/{}", t.plugin, t.name) == name).unwrap_or_else(|| panic!("no plugin tool {name}"));
-    match t.runner.run(&ctx(), args).await {
-        Ok(ToolOutput::Text(s)) => s,
-        Ok(other) => panic!("{other:?}"),
-        Err(e) => format!("Error: {e}"),
-    }
 }
 
 fn module_state(id: &str) -> Option<&'static str> {

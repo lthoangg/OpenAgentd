@@ -2,35 +2,17 @@
 //! go in and never come back out, the test search, and the `web_search`
 //! tool routing through what was saved. One test: settings are process-global.
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
+mod local_app;
+
+use appv3_api::{create_app, AppState, Policy};
 use appv3_core::runtime_settings as rs;
 use appv3_tools::web_search::{search, Query};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use axum::Router;
-use http_body_util::BodyExt;
+use axum::http::StatusCode;
+use local_app::call;
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tower::ServiceExt;
 
 const KEY: &str = "exa-secret-123456";
-
-async fn call(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    let mut b = Request::builder().method(method).uri(uri);
-    let body = match body {
-        Some(v) => {
-            b = b.header("content-type", "application/json");
-            Body::from(v.to_string())
-        }
-        None => Body::empty(),
-    };
-    let mut req = b.body(body).unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some("127.0.0.1:8000".parse().unwrap()), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let (parts, body) = resp.into_parts();
-    (parts.status, serde_json::from_slice(&body.collect().await.unwrap().to_bytes()).unwrap_or(Value::Null))
-}
 
 /// A stand-in for Exa: results for [`KEY`], 401 for any other key, and 429
 /// once `quota` is set in the query.
@@ -96,31 +78,12 @@ async fn fake(answer: fn(&str) -> (u16, Value)) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn web_search_settings_keys_test_and_tool() {
     let root = tempfile::tempdir().unwrap();
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.path().join(d));
-    }
-    std::env::set_var("HOME", root.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
+    local_app::isolated_home(root.path(), &["EXA_API_KEY", "FIRECRAWL_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]);
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    for k in
-        ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "EXA_API_KEY", "FIRECRAWL_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]
-    {
-        std::env::remove_var(k);
-    }
     std::env::set_var("EXA_BASE_URL", fake_exa().await);
     std::env::set_var("ANTHROPIC_BASE_URL", fake_anthropic().await);
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+    let pool = local_app::migrated_pool().await;
     let s = appv3_core::settings();
-    std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
-    let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_api::startup::startup(&pool).await.unwrap();
     let app = create_app(AppState { pool: pool.clone() }, Policy::from_env());
     let uri = "/api/settings/web-search";

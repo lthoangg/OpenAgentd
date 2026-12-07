@@ -5,18 +5,17 @@
 //!
 //! Settings and managers are process-global, so everything runs in one test.
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::{ConnectInfo, State};
-use axum::http::{HeaderMap, Method, Request, StatusCode, Uri};
+mod local_app;
+
+use appv3_api::{create_app, AppState, Policy};
+use axum::extract::State;
+use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Json, Router};
-use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use tower::ServiceExt;
 
 #[derive(Clone, Default)]
 struct Fake {
@@ -84,50 +83,18 @@ struct Client {
 impl Client {
     /// `via_proxy`: the request crossed a network (a reverse proxy, the relay).
     async fn json(&self, method: &str, uri: &str, body: Option<Value>, via_proxy: bool) -> (StatusCode, Value) {
-        let mut b = Request::builder().method(method).uri(uri);
-        if via_proxy {
-            b = b.header("x-forwarded-for", "203.0.113.7");
-        }
-        let body = match body {
-            Some(v) => {
-                b = b.header("content-type", "application/json");
-                Body::from(v.to_string())
-            }
-            None => Body::empty(),
-        };
-        let mut req = b.body(body).unwrap();
-        req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some("127.0.0.1:8000".parse().unwrap()), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-        let resp = self.app.clone().oneshot(req).await.unwrap();
-        let (parts, body) = resp.into_parts();
-        let bytes = body.collect().await.unwrap().to_bytes();
-        (parts.status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        let headers: &[(&str, &str)] = if via_proxy { &[("x-forwarded-for", "203.0.113.7")] } else { &[] };
+        let (status, _, text) = local_app::send(&self.app, method, uri, body, headers).await;
+        (status, serde_json::from_str(&text).unwrap_or(Value::Null))
     }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_connector_signs_in_from_any_client() {
     let root = tempfile::tempdir().unwrap();
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.path().join(d));
-    }
-    std::env::set_var("HOME", root.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
+    local_app::isolated_home(root.path(), &["OPENAGENTD_MCP_OAUTH_CALLBACK"]);
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_MCP_OAUTH_CALLBACK"] {
-        std::env::remove_var(k);
-    }
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let s = appv3_core::settings();
-    std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
-    let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
+    let pool = local_app::migrated_pool().await;
     appv3_api::startup::startup(&pool).await.unwrap();
     let c = Client { app: create_app(AppState { pool: pool.clone() }, Policy::from_env()) };
 

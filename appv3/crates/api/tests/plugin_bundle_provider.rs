@@ -9,19 +9,13 @@
 //! Settings, the kernel and the plugin registry are process-global, so this file is its own test binary and
 //! its tests run one at a time, each on a freshly emptied plugin folder.
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use appv3_tools::{ToolContext, ToolOutput};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use axum::Router;
-use http_body_util::BodyExt;
+mod local_app;
+mod plugin_host;
+
+use axum::http::StatusCode;
+use plugin_host::{run_tool, serial, write, Env};
 use serde_json::{json, Value};
-use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
-use std::time::Duration;
-use tower::ServiceExt;
+use std::path::Path;
 
 /// Stored credentials the probes go after.
 const ANTHROPIC_KEY: &str = "sk-ant-stored-secret";
@@ -29,95 +23,36 @@ const ACME_KEY: &str = "acme-stored-key";
 const SHARED_KEY: &str = "shared-stored-key";
 const NAMED_SECRET: &str = "named-secret-value";
 
-struct Env {
-    _root: tempfile::TempDir,
-    plugins: PathBuf,
-    app: Router,
-}
-
 async fn env() -> &'static Env {
     static ENV: tokio::sync::OnceCell<Env> = tokio::sync::OnceCell::const_new();
     ENV.get_or_init(|| async {
-        let root = tempfile::tempdir().unwrap();
-        let r = root.path();
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        ] {
-            std::env::set_var(k, r.join(d));
-        }
-        std::env::set_var("HOME", r.join("home"));
-        std::env::set_var("OPENAGENTD_ENV", "production");
-        std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-        std::env::set_var("OPENAGENTD_PLUGINS_DIRS", r.join("plugins"));
-        for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_FS_WATCH", "ANTHROPIC_API_KEY"] {
-            std::env::remove_var(k);
-        }
         // Exported before the server starts: one plugin.json lists, one it does not.
         std::env::set_var("ACME_PROBE_LISTED", "listed-value");
         std::env::set_var("ACME_PROBE_EXPORTED", "exported-value");
-        std::fs::create_dir_all(r.join("plugins")).unwrap();
-        appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-        let s = appv3_core::settings();
-        std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
-        let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-        appv3_db::migrations::run_migrations(&pool).await.unwrap();
-        appv3_core::credentials::update(|f| {
-            for (provider, name, value) in [("anthropic", "ANTHROPIC_API_KEY", ANTHROPIC_KEY), ("acme-llm", "ACME_LLM_KEY", ACME_KEY), ("shared-llm", "SHARED_LLM_KEY", SHARED_KEY)]
-            {
-                let mut c = appv3_core::credentials::Credential::new(provider);
-                c.values.insert(name.into(), value.into());
-                f.provider_mut(provider).push(c);
-            }
-            f.secrets.insert("ACME_PROBE_SECRET".into(), NAMED_SECRET.into());
+        plugin_host::boot(&["ANTHROPIC_API_KEY"], || {
+            appv3_core::credentials::update(|f| {
+                for (provider, name, value) in
+                    [("anthropic", "ANTHROPIC_API_KEY", ANTHROPIC_KEY), ("acme-llm", "ACME_LLM_KEY", ACME_KEY), ("shared-llm", "SHARED_LLM_KEY", SHARED_KEY)]
+                {
+                    let mut c = appv3_core::credentials::Credential::new(provider);
+                    c.values.insert(name.into(), value.into());
+                    f.provider_mut(provider).push(c);
+                }
+                f.secrets.insert("ACME_PROBE_SECRET".into(), NAMED_SECRET.into());
+            })
+            .unwrap();
         })
-        .unwrap();
-        let app = create_app(AppState { pool }, Policy::from_env());
-        Env { plugins: r.join("plugins"), _root: root, app }
+        .await
     })
     .await
 }
 
-fn serial() -> &'static tokio::sync::Mutex<()> {
-    static M: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
-    M.get_or_init(Default::default)
-}
-
 impl Env {
-    async fn call(&self, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-        let mut req = Request::builder().method(method).uri(uri);
-        if body.is_some() {
-            req = req.header("content-type", "application/json");
-        }
-        let mut req = req.body(body.map(|b| Body::from(b.to_string())).unwrap_or_else(Body::empty)).unwrap();
-        let local: SocketAddr = "127.0.0.1:8000".parse().unwrap();
-        req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(local), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-        let resp = self.app.clone().oneshot(req).await.unwrap();
-        let (parts, body) = resp.into_parts();
-        let bytes = tokio::time::timeout(Duration::from_secs(20), body.collect()).await.expect("response body ended").unwrap().to_bytes();
-        (parts.status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-    }
-
-    /// Empties the plugin folder and reloads, so no plugin runs.
-    async fn fresh(&self) {
-        for e in std::fs::read_dir(&self.plugins).unwrap().flatten() {
-            std::fs::remove_dir_all(e.path()).unwrap();
-        }
-        appv3_api::plugins::reload().await;
-    }
-
     /// `bundles` of `GET /api/plugins` after a reload.
     async fn reload(&self) -> Value {
         let (st, list) = self.call("POST", "/api/plugins/reload", None).await;
         assert_eq!(st, StatusCode::OK, "{list}");
         list
-    }
-
-    fn bundle(&self, list: &Value, name: &str) -> Value {
-        list["bundles"].as_array().unwrap().iter().find(|b| b["name"] == name).cloned().unwrap_or_else(|| panic!("no bundle {name} in {list}"))
     }
 
     /// The providers Settings lists (`GET /api/settings/providers`).
@@ -132,11 +67,6 @@ impl Env {
         assert_eq!(st, StatusCode::OK, "{bundle}");
         bundle
     }
-}
-
-fn write(path: &Path, text: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, text).unwrap();
 }
 
 /// A plugin folder `name` with `code` as its code and `env` as its `permissions.env`.
@@ -174,30 +104,6 @@ fn provider(id: &str, label: &str) -> String {
     credentials: [{{ name: "ACME_LLM_KEY", label: "API key", secret: true }}],
     build() {{ return {{ base: "anthropic", options: {{ apiKey: "unused", baseUrl: "http://127.0.0.1:9" }} }} }} }}"#
     )
-}
-
-fn ctx() -> ToolContext {
-    ToolContext {
-        session_id: None,
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(&std::env::temp_dir(), None)),
-        workspace: None,
-        output: None,
-        metadata: Default::default(),
-        messages: None,
-    }
-}
-
-/// Runs plugin tool `name` (`<plugin>/<tool>`) as the `mcp` tool's `call` does once its checks pass; a failure comes back as `Error: …`.
-async fn run_tool(name: &str, args: Value) -> String {
-    let tools = appv3_agent::plugins::extra_tools();
-    let t = tools.iter().find(|t| format!("{}/{}", t.plugin, t.name) == name).unwrap_or_else(|| panic!("no plugin tool {name}"));
-    match t.runner.run(&ctx(), args).await {
-        Ok(ToolOutput::Text(s)) => s,
-        Ok(other) => panic!("{other:?}"),
-        Err(e) => format!("Error: {e}"),
-    }
 }
 
 /// What tool `<plugin>/read` makes of `name` in the store of `provider`.

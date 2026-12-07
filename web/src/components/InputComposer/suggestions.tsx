@@ -269,7 +269,7 @@ export function InputComposerSuggestions({
         {menu.kind === 'slash' && menu.rows.map((cmd) => {
           if (cmd.isSeparator) {
             return (
-              <div key={cmd.id} className="px-2 pt-2.5 pb-1 label-caps text-(--color-text-muted)">{cmd.label}</div>
+              <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs font-medium text-(--color-text-muted)">{cmd.label}</div>
             )
           }
           const idx = menu.selectable.findIndex((item) => item.id === cmd.id)

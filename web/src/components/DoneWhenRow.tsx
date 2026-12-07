@@ -26,7 +26,7 @@ export function DoneWhenRow({ doneWhen, className }: { doneWhen: DoneWhen; class
       // Only the flag carries the state colour; the row stays on the card.
       className={cn('mt-1 flex flex-col gap-1 border-t border-dashed border-(--color-border-subtle) px-3.5 py-2', className)}
     >
-      <span className={cn('label-caps', FLAG_CLASS[doneWhen.state])}>Done when</span>
+      <span className={cn('text-xs font-medium', FLAG_CLASS[doneWhen.state])}>Done when</span>
       <div className="min-w-0 text-xs leading-4 text-(--color-text-2)">
         <p className="break-words"><InlineCodeText text={doneWhen.text} /></p>
         <p className="mt-0.5 text-meta text-(--color-text-muted)">{doneWhen.note}</p>

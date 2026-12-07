@@ -50,6 +50,6 @@ describe('GoalClaimCard on a phone', () => {
   it('labels the evidence with its count', () => {
     render(<GoalClaimCard args={CLAIM} result={REJECTED} done />)
     fireEvent.click(screen.getByRole('button', { name: /Goal/ }))
-    expect(screen.getByText('Evidence · 2').className).toContain('label-caps')
+    expect(screen.getByText('Evidence · 2').className).toContain('font-medium')
   })
 })

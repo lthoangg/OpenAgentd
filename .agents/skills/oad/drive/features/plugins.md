@@ -1,7 +1,7 @@
 # Plugins that add to the app
 
 A plugin folder (plugin API 1) can add a command palette entry, a tab in the
-Review panel and a settings page. The journey uses the example plugin,
+canvas and a settings page. The journey uses the example plugin,
 `release-notes` (`appv3/crates/plugins/tests/fixtures/release-notes`).
 
 ## Sub-features
@@ -18,7 +18,7 @@ Review panel and a settings page. The journey uses the example plugin,
 
 - Settings → search "plugins" → Plugin folders → Reload; open the row for its
   settings.
-- The panel: the Review panel's + menu (launcher on an empty panel; the + in
+- The panel: the canvas's + menu (launcher on an empty panel; the + in
   the bar on a phone), or the palette's "Open Release notes".
 - The command: ⌘K / Ctrl+K → "Draft release notes" (desktop; a phone has no
   palette).

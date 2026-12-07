@@ -1,6 +1,6 @@
 # Big files and diffs
 
-Read a file or a diff of any size up to 8 MB in the Review panel: only the
+Read a file or a diff of any size up to 8 MB in the canvas: only the
 lines near view are drawn, and Find in file / Find in diff reach the rest.
 
 ## Sub-features

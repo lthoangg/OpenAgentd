@@ -17,7 +17,7 @@ app keeps loaded while no tab shows it.
 ## How to get to it (user POV)
 
 - Ask the agent to open a local page or a workspace HTML file. The Preview
-  tab opens in the Review panel. Close it with the tab's close button and
+  tab opens in the canvas. Close it with the tab's close button and
   keep working; the agent still uses the page.
 
 ## Driving it with Playwright

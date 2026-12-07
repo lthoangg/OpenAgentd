@@ -1,19 +1,19 @@
-# Review panel
+# canvas
 
 See what the agent changed: the files it touched and each file's diff.
 
 ## Sub-features
 
 - The agent's tool call in the transcript (a `shell` row).
-- The Review panel and its Git view: Changes, with a count, and History.
+- The canvas and its Git view: Changes, with a count, and History.
 - A file's diff, expanded in place.
 
 ## How to get to it (user POV)
 
-- "Review panel" in the header opens the panel: docked on the right on
+- "canvas" in the header opens the panel: docked on the right on
   desktop, a full screen with "Back to Chat" on a phone.
 - An empty panel shows a launcher (Git, Terminal, Preview, …). With a tool
-  already open, "Open in Review panel" lists the others: a menu on desktop, a
+  already open, "Open in canvas" lists the others: a menu on desktop, a
   sheet on a phone.
 - In Git, "Expand diff for <file>" shows the diff.
 

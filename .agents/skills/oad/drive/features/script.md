@@ -48,7 +48,7 @@ the script logged or returned.
   without `nested_tool_end`; the task-board check is the one that fails
   without it. Refreshing during a long script is covered by
   `useAgentStore.nestedToolEnd.test.ts`, not by a journey.
-- Tasks are a Review panel view on desktop and a sheet from the header's
-  Tasks button on a phone (not in the phone's "Open in Review panel" sheet).
+- Tasks are a canvas view on desktop and a sheet from the header's
+  Tasks button on a phone (not in the phone's "Open in canvas" sheet).
   The demo repository keeps earlier runs' files, so check for this run's
   file rather than a change count.

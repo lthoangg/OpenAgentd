@@ -1,6 +1,6 @@
 # Terminal
 
-A shell in the session's workspace, inside the Review panel.
+A shell in the session's workspace, inside the canvas.
 
 ## Sub-features
 
@@ -21,7 +21,7 @@ A shell in the session's workspace, inside the Review panel.
 
 ## How to get to it (user POV)
 
-- Review panel → Terminal, at both widths.
+- canvas → Terminal, at both widths.
 - The terminal starts in the workspace folder of the session.
 
 ## Driving it with Playwright

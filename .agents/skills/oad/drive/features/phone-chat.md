@@ -5,8 +5,8 @@ and plan comments answered without leaving the plan.
 
 ## Sub-features
 
-- The header: ‹ Chats, the title over the project, and one canvas button
-  ("Review panel" until the 6.4 words pass).
+- The header: ‹ Chats, the title over the project, and one canvas button,
+  named "Canvas"; inside, "Open in canvas" and ‹ "Back to Chat".
 - Tapping the model chip opens one sheet: Model, Thinking, Mode (Build /
   Plan). A mode picked mid-turn says it applies after the turn.
 - In the plan, comments carry a Send that posts them as the next message;

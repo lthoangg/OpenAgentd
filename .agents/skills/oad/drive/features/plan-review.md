@@ -25,8 +25,8 @@ and replies in the chat.
 
 ## How to get to it (user POV)
 
-- Ask for a plan (Plan mode). Desktop: the Plan tab opens in the Review panel
-  by itself. Phone: tap **View** on the "Needs you · a plan to review" bar
+- Ask for a plan (Plan mode). Desktop: the Plan tab opens in the canvas
+  by itself, once the plan has loaded. Phone: tap **View** on the "Needs you · a plan to review" bar
   over the chat box.
 
 ## Driving it with Playwright
@@ -43,6 +43,12 @@ and replies in the chat.
   `/agent/sessions/<id>/todos`.
 
 ## Gotchas
+
+- The plan card and the Plan tab wait for the plan (`usePlanLoadedFor`): the
+  card arrives at full height with the plan's name and Approve and keep going,
+  and the canvas opens straight on the Plan tab. A check that expects the
+  card right after the `plan` call must wait for it, not for "A plan to
+  review".
 
 - The pinned bar's text "Needs you · a plan to review" also shows on the
   transcript card; take the first match.

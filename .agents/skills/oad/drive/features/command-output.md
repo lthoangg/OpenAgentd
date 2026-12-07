@@ -1,6 +1,6 @@
 # Command output tabs
 
-A background `shell` command's output, shown in a Review panel tab while it
+A background `shell` command's output, shown in a canvas tab while it
 runs and after it ends, so the person can see what a server or a long build
 is doing without asking the agent.
 

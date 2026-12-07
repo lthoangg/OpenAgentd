@@ -74,7 +74,7 @@ describe('Sidebar workspace trust flow', () => {
     await user.click(chip)
     const menu = screen.getByRole('menu', { name: 'Worktrees for project' })
     expect(within(menu).getByRole('menuitemradio', { name: 'Workspace and worktrees' }).getAttribute('aria-checked')).toBe('true')
-    expect(within(menu).getByRole('menuitemradio', { name: 'Workspace' }).getAttribute('aria-checked')).toBe('false')
+    expect(within(menu).getByRole('menuitemradio', { name: 'Main workspace' }).getAttribute('aria-checked')).toBe('false')
     expect(menu.textContent).not.toMatch(/checkout|main worktree/i)
     await user.click(within(menu).getByRole('menuitemradio', { name: 'task-a' }))
 

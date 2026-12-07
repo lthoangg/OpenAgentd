@@ -230,7 +230,7 @@ async function openSessionSheet(title: string): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByText(title).closest('button') as HTMLElement, { pointerType: 'touch', clientX: 20, clientY: 20 })
   return waitFor(
     () => {
-      const found = screen.queryByText('Choose a chat action.')?.closest('[data-bottom-sheet]')
+      const found = document.querySelector('[data-action-sheet]')?.closest('[data-bottom-sheet]')
       if (!found) throw new Error('no session sheet yet')
       return found as HTMLElement
     },
@@ -315,7 +315,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     }) as typeof fetch
     await renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '1 worktree' }))
-    const sheet = document.querySelector<HTMLElement>('[data-worktree-sheet]')!
+    const sheet = document.querySelector<HTMLElement>('[data-action-sheet]')!
     const row = within(sheet).getByRole('radio', { name: /task-a/ })
     expect(row.textContent).toContain('0 chats')
     expect(row.innerHTML).not.toContain('font-mono')
@@ -616,7 +616,7 @@ describe('Sidebar page mode: swipe actions', () => {
 
     const sheet = await waitFor(
       () => {
-        const found = screen.queryByText('Choose a chat action.')?.closest('[data-bottom-sheet]')
+        const found = document.querySelector('[data-action-sheet]')?.closest('[data-bottom-sheet]')
         if (!found) throw new Error('no session sheet yet')
         return found as HTMLElement
       },
@@ -747,7 +747,7 @@ describe('Sidebar page mode: deleting the chat kept under Sessions', () => {
     await renderSidebar({ mobileOpen: true, currentSessionId: 's-1' })
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Fix login redirect loop' }))
-    fireEvent.click(within(screen.getByText('Choose a chat action.').closest('[data-bottom-sheet]') as HTMLElement).getByRole('button', { name: 'Delete chat' }))
+    fireEvent.click(within(document.querySelector('[data-action-sheet]')!.closest('[data-bottom-sheet]') as HTMLElement).getByRole('button', { name: 'Delete chat' }))
 
     expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 's-2' }, replace: true })
   })

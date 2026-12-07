@@ -10,7 +10,6 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { AppWindow, Pencil, Pin, PinOff, Trash2, type LucideIcon } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
@@ -36,7 +35,6 @@ const SESSION_DELETE_UNDO_MS = 10_000
 interface SessionMenuAction {
   id: string
   label: string
-  icon: LucideIcon
   danger?: boolean
   /** Starts a new group of entries. */
   separatorBefore?: boolean
@@ -154,19 +152,18 @@ export function useSessionActions({
     const topLevel = !session.parent_session_id
     const actions: SessionMenuAction[] = []
     if (isTauri && !isTauriMobile) {
-      actions.push({ id: 'window', label: 'Open in new window', icon: AppWindow, run: () => openInNewWindow(session) })
+      actions.push({ id: 'window', label: 'Open in new window', run: () => openInNewWindow(session) })
     }
     if (topLevel) {
-      actions.push({ id: 'rename', label: 'Rename', icon: Pencil, run: () => handleSessionEdit(session) })
+      actions.push({ id: 'rename', label: 'Rename', run: () => handleSessionEdit(session) })
       actions.push({
         id: 'pin',
         label: session.pinned_at ? 'Unpin' : 'Pin',
-        icon: session.pinned_at ? PinOff : Pin,
         run: () => toggleSessionPinned(session),
       })
     }
     // The ellipsis says a dialog follows, which only a working session gets.
-    actions.push({ id: 'delete', label: sessionWorking(session) ? 'Delete chat…' : 'Delete chat', icon: Trash2, danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
+    actions.push({ id: 'delete', label: sessionWorking(session) ? 'Delete chat…' : 'Delete chat', danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
     return actions
   }
 

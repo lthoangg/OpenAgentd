@@ -452,7 +452,7 @@ describe('Sidebar workspace trust flow', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions for A session title far too long for a phone row' }))
       // The sheet names the session in full (tooltips never show on touch).
-      expect(screen.getByText('Choose a chat action.')).toBeTruthy()
+      expect(screen.queryByText('Choose a chat action.')).toBeNull()
       expect(screen.getAllByText('A session title far too long for a phone row').length).toBeGreaterThan(1)
       expect(screen.queryByRole('menu')).toBeNull()
       // A bottom sheet, as the phone's own long-press menus are, not a

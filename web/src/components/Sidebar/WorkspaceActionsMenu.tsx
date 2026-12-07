@@ -2,27 +2,25 @@
 // Compiler skipped; compiling it is a change of its own to verify.
 'use no memo'
 /**
- * A workspace row's actions: New session, Locate folder… (when its folder is
- * gone), Copy path, Create worktree… (a Git repository), its workspace
- * groups, and Hide from sidebar. A context menu on desktop (⋯ or
- * right-click), a bottom sheet on a phone (long press); Chat's sheet has only
- * New session.
+ * A workspace row's actions, in words: New chat, Locate folder… (when its
+ * folder is gone), Copy path, Create worktree… (a Git repository), its
+ * workspace groups, and Hide from sidebar. A context menu on desktop (⋯ or
+ * right-click), an action sheet on a phone (long press); Chat's sheet has
+ * only New chat.
  */
-import { Copy, FolderSearch, GitBranch, Plus } from 'lucide-react'
 import type { CodingWorkspaceTreeRepository } from '@/api/types'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { usePlatform } from '@/hooks/use-platform'
 import { workspaceLabel } from '@/utils/workspace'
 import { useSettingsStore } from '@/stores/useSettingsStore'
-import { ACTION_SHEET_ROW_CLASS } from '@/components/ui/action-sheet'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import {
   CONTEXT_MENU_ITEM_CLASS,
   ContextMenu,
   ContextMenuSeparator,
 } from '@/components/ui/context-menu'
 import { MenuShortcut } from '@/components/ui/kbd'
-import { WorkspaceGroupToggles } from './WorkspaceGroupToggles'
+import { WorkspaceGroupToggles, useWorkspaceGroupSheetItems } from './WorkspaceGroupToggles'
 import { copyText } from '@/lib/copy-text'
 
 /** Who a workspace menu is for. ``path`` is the repository; "New chat" starts in ``sessionPath``, the checkout its list shows. */
@@ -55,110 +53,32 @@ export function WorkspaceActionsSheet({
   chatName: string | undefined
 }) {
   const openSettings = useSettingsStore((s) => s.openSettings)
-  const mobileWorkspaceActionsTitle = mobileWorkspaceActions?.kind === 'chat'
+  const target = mobileWorkspaceActions
+  const close = () => setMobileWorkspaceActions(null)
+  const groupItems = useWorkspaceGroupSheetItems(target?.kind === 'main' ? target.path : null, () => {
+    close()
+    openSettings('workspaces')
+  })
+  const title = target?.kind === 'chat'
     ? (chatName ?? 'Chat')
-    : mobileWorkspaceActions
-      ? workspaceLabel(mobileWorkspaceActions.path)
+    : target
+      ? workspaceLabel(target.path)
       : 'Workspace actions'
-  return (
-    <BottomSheet
-      open={mobileWorkspaceActions !== null}
-      onClose={() => setMobileWorkspaceActions(null)}
-      label={mobileWorkspaceActionsTitle}
-    >
-      <div className="px-4 pb-1">
-        <p className="text-sm font-medium text-(--color-text) [overflow-wrap:anywhere]">{mobileWorkspaceActionsTitle}</p>
-        <p className="text-xs text-(--color-text-muted)">
-          {mobileWorkspaceActions?.kind === 'chat'
-            ? 'Choose a chat action.'
-            : 'Choose a main workspace action.'}
-        </p>
-      </div>
-      <div className="flex flex-col px-2 pb-3">
-          <button
-            type="button"
-            className={ACTION_SHEET_ROW_CLASS}
-            onClick={() => {
-              const action = mobileWorkspaceActions
-              setMobileWorkspaceActions(null)
-              if (action) newSessionIn(action.sessionPath)
-            }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            New chat
-          </button>
-          {/* Chat's root is the home directory — the path is noise there,
-              and there is no repository to act on. */}
-          {mobileWorkspaceActions?.kind !== 'chat' && (
-            <button
-              type="button"
-              className={ACTION_SHEET_ROW_CLASS}
-              onClick={() => {
-                const action = mobileWorkspaceActions
-                setMobileWorkspaceActions(null)
-                if (action) void copyText(action.path)
-              }}
-            >
-              <Copy size={16} aria-hidden="true" />
-              Copy path
-            </button>
-          )}
-          {mobileWorkspaceActions?.kind === 'main' && (
-            <>
-              {workspaceByPath.get(mobileWorkspaceActions.path)?.missing && (
-                <button
-                  type="button"
-                  data-sidebar-locate=""
-                  className={ACTION_SHEET_ROW_CLASS}
-                  onClick={() => {
-                    const action = mobileWorkspaceActions
-                    setMobileWorkspaceActions(null)
-                    if (action) void openRelocate(action.path)
-                  }}
-                >
-                  <FolderSearch size={16} aria-hidden="true" />
-                  Locate folder…
-                </button>
-              )}
-              {workspaceByPath.get(mobileWorkspaceActions.path)?.git !== false && (
-              <button
-                type="button"
-                className={ACTION_SHEET_ROW_CLASS}
-                onClick={() => {
-                  const action = mobileWorkspaceActions
-                  setMobileWorkspaceActions(null)
-                  if (action) openWorktreeDialog(action.path)
-                }}
-              >
-                <GitBranch size={16} aria-hidden="true" />
-                Create worktree…
-              </button>
-              )}
-              <WorkspaceGroupToggles
-                workspace={mobileWorkspaceActions.path}
-                variant="sheet"
-                onManage={() => {
-                  setMobileWorkspaceActions(null)
-                  openSettings('workspaces')
-                }}
-              />
-              <button
-                type="button"
-                className={ACTION_SHEET_ROW_CLASS}
-                onClick={() => {
-                  const action = mobileWorkspaceActions
-                  setMobileWorkspaceActions(null)
-                  if (action) hideWorkspaceFromSidebar(action.path)
-                }}
-              >
-                <span className="size-4 shrink-0" aria-hidden="true" />
-                Hide from sidebar
-              </button>
-            </>
-          )}
-      </div>
-    </BottomSheet>
-  )
+  const repository = target?.kind === 'main' ? workspaceByPath.get(target.path) : undefined
+  const items: ActionSheetItem[] = !target ? [] : [
+    { id: 'new', label: 'New chat', run: () => newSessionIn(target.sessionPath) },
+    // Chat's root is the home directory: the path is noise there, and there
+    // is no repository to act on.
+    ...(target.kind === 'chat' ? [] : [{ id: 'copy', label: 'Copy path', run: () => { void copyText(target.path) } }]),
+    ...(target.kind !== 'main' ? [] : [
+      ...(repository?.missing ? [{ id: 'locate', label: 'Locate folder…', run: () => { void openRelocate(target.path) } }] : []),
+      // A folder without Git has no worktrees to make.
+      ...(repository?.git !== false ? [{ id: 'worktree', label: 'Create worktree…', run: () => openWorktreeDialog(target.path) }] : []),
+      ...groupItems,
+      { id: 'hide', label: 'Hide from sidebar', separatorBefore: true, run: () => hideWorkspaceFromSidebar(target.path) },
+    ]),
+  ]
+  return <ActionSheet open={target !== null} onClose={close} title={title} items={items} />
 }
 
 export function WorkspaceActionsContextMenu({
@@ -201,7 +121,6 @@ export function WorkspaceActionsContextMenu({
             newSessionIn(action.sessionPath)
           }}
         >
-          <Plus size={12} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">New chat</span>
           {desktopWorkspaceActions.sessionPath === activeWorkspace && (
             <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
@@ -220,7 +139,6 @@ export function WorkspaceActionsContextMenu({
               void openRelocate(action.path)
             }}
           >
-            <FolderSearch size={12} aria-hidden="true" />
             Locate folder…
           </button>
         )}
@@ -234,7 +152,6 @@ export function WorkspaceActionsContextMenu({
             void copyText(action.path)
           }}
         >
-          <Copy size={12} aria-hidden="true" />
           Copy path
         </button>
         {/* A folder without Git has no worktrees to make. */}
@@ -249,13 +166,11 @@ export function WorkspaceActionsContextMenu({
             openWorktreeDialog(action.path)
           }}
         >
-          <GitBranch size={12} aria-hidden="true" />
           Create worktree…
         </button>
         )}
         <WorkspaceGroupToggles
           workspace={desktopWorkspaceActions.path}
-          variant="menu"
           onManage={() => {
             setDesktopWorkspaceActions(null)
             openSettings('workspaces')
@@ -271,7 +186,6 @@ export function WorkspaceActionsContextMenu({
             hideWorkspaceFromSidebar(action.path)
           }}
         >
-          <span className="size-3 shrink-0" aria-hidden="true" />
           Hide from sidebar
         </button>
     </ContextMenu>

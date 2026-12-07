@@ -8,16 +8,21 @@ import {
 import type { WorkspaceGroup } from '@/api/types'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
+import { MENU_LABEL_CLASS } from '@/components/ui/menu-styles'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { groupColor } from './groupColor'
 import { MenuShortcut } from '@/components/ui/kbd'
 
+function GroupDot({ color }: { color: string }) {
+  return <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+}
+
 function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label}>
-      <div aria-hidden="true" className="px-2 pb-0.5 pt-1.5 label-caps text-(--color-text-subtle)">{label}</div>
+      <div aria-hidden="true" className={MENU_LABEL_CLASS}>{label}</div>
       {children}
     </div>
   )
@@ -67,7 +72,7 @@ function ActionItem({ onSelect, shortcut, children }: { onSelect: () => void; sh
 
 /**
  * The sidebar's View options: how sessions group, and whether rows
- * show their age and place; in Project view, which workspace group's
+ * show their age and place; in Workspace view, which workspace group's
  * repositories to show. Choices apply at once and the menu stays open,
  * so several can be changed in one visit; Escape or a click outside closes
  * it and focus returns to the trigger.
@@ -101,45 +106,36 @@ export function SidebarViewMenu({
 
   // A phone gets a sheet (mockup J8): Group by as a segmented control, the
   // actions as full-width rows under it. Details are always shown there.
+  // A phone gets an action sheet: Group by as a segmented control over the
+  // rows. Details are always shown there.
   if (isPhone) {
-    const sheetAction = 'flex min-h-11 w-full items-center px-4 text-left text-sm text-(--color-text) active:bg-(--bg-key)'
+    const items: ActionSheetItem[] = [
+      ...(groupBy === 'project' && groups.length > 0
+        ? [{ id: null, name: 'All workspaces' } as const, ...groups].map((group, index): ActionSheetItem => ({
+            id: `group:${group.id ?? 'all'}`,
+            label: group.name,
+            iconNode: group.id !== null ? <GroupDot color={groupColor(group as WorkspaceGroup)} /> : undefined,
+            role: 'radio',
+            checked: activeFilter === group.id,
+            keepOpen: true,
+            section: index === 0 ? 'Workspace group' : undefined,
+            run: () => setGroupFilter(group.id),
+          }))
+        : []),
+      ...(onCollapseAll ? [{ id: 'collapse', label: 'Collapse all workspaces', separatorBefore: true, run: onCollapseAll }] : []),
+      ...(onOpenFolder ? [{ id: 'open', label: 'Open workspace…', separatorBefore: !onCollapseAll, run: onOpenFolder }] : []),
+      { id: 'reset', label: 'Reset to defaults', separatorBefore: !onCollapseAll && !onOpenFolder, run: reset },
+    ]
     return (
-      <BottomSheet open onClose={onDismiss} label="View options">
-        <div className="flex flex-col gap-3 px-3 pb-4" data-view-options-sheet="">
-          <SegmentedControl
-            label="Group by"
-            fill
-            value={groupBy}
-            onChange={setGroupBy}
-            options={SIDEBAR_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
-          />
-          {groupBy === 'project' && groups.length > 0 && (
-            <div role="group" aria-label="Workspace group" className="flex flex-col">
-              {[{ id: null, name: 'All workspaces' } as const, ...groups].map((group) => (
-                <button
-                  key={group.id ?? 'all'}
-                  type="button"
-                  role="radio"
-                  aria-checked={activeFilter === group.id}
-                  onClick={() => setGroupFilter(group.id)}
-                  className={sheetAction + ' gap-2'}
-                >
-                  {group.id !== null && (
-                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: groupColor(group as WorkspaceGroup) }} aria-hidden="true" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                  {activeFilter === group.id && <Check size={16} aria-hidden="true" />}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-col border-t border-(--color-border)">
-            {onCollapseAll && <button type="button" className={sheetAction} onClick={() => { onCollapseAll(); onDismiss() }}>Collapse all workspaces</button>}
-            {onOpenFolder && <button type="button" className={sheetAction} onClick={() => { onDismiss(); onOpenFolder() }}>Open workspace…</button>}
-            <button type="button" className={sheetAction} onClick={() => { reset(); onDismiss() }}>Reset to defaults</button>
-          </div>
-        </div>
-      </BottomSheet>
+      <ActionSheet open onClose={onDismiss} title="View options" items={items}>
+        <SegmentedControl
+          label="Group by"
+          fill
+          value={groupBy}
+          onChange={setGroupBy}
+          options={SIDEBAR_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
+        />
+      </ActionSheet>
     )
   }
 
@@ -161,7 +157,7 @@ export function SidebarViewMenu({
             </CheckItem>
             {groups.map((group) => (
               <CheckItem key={group.id} role="menuitemradio" checked={activeFilter === group.id} onSelect={() => setGroupFilter(group.id)}>
-                <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: groupColor(group) }} aria-hidden="true" />
+                <GroupDot color={groupColor(group)} />
                 <span className="truncate">{group.name}</span>
               </CheckItem>
             ))}

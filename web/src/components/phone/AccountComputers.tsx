@@ -38,7 +38,7 @@
  * bridge.
  */
 import { Fragment, useState } from 'react'
-import { Info } from 'lucide-react'
+import { Laptop } from 'lucide-react'
 
 import { deviceLabel, isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
 import { ServerRow } from '@/components/AppBackendPanel'
@@ -48,6 +48,7 @@ import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { EmptyState } from '@/components/ui/empty-state'
 import { ROW_PAD } from '@/components/settings/tokens'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import {
@@ -179,11 +180,16 @@ export function AccountComputerRows({
     if (!loaded) return <ServerRowsSkeleton label="Loading your account's computers" />
     // Signed in with no computer yet: one row says how the first one gets here.
     return (
-      <div data-account-note="" className={cn(ROW_PAD, 'space-y-1 text-xs leading-relaxed text-(--color-text-2)')}>
-        <p className="font-medium text-(--color-text)">No computers in your account yet</p>
-        <p>{isDesktopShell()
-          ? 'On another computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control.'
-          : 'On your computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control. Then scan its code from this phone.'}</p>
+      <div data-account-note="">
+        <EmptyState
+          compact
+          icon={Laptop}
+          title="No computers in your account yet"
+          body={isDesktopShell()
+            ? 'On another computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control.'
+            : 'On your computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control. Then scan its code from this phone.'}
+          className={ROW_PAD}
+        />
       </div>
     )
   }
@@ -269,7 +275,7 @@ export function AccountComputerRows({
         onClose={() => setSheet(null)}
         title={sheet?.label ?? 'Computer'}
         // No Open or Use here: a tap on the row already does it.
-        items={sheet ? [{ id: 'details', label: 'Details', icon: Info, afterClose: true, run: () => showDetails(sheet) }] : []}
+        items={sheet ? [{ id: 'details', label: 'Details', afterClose: true, run: () => showDetails(sheet) }] : []}
       />
       <ComputerDetailsDialog
         open={detailsOpen && detailed !== null}

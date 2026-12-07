@@ -39,7 +39,6 @@ import { isMobileApp } from '@/lib/mobile-app'
 import { cn } from '@/lib/utils'
 import { PanelResizeHandle, ResizableAside } from '@/components/ResizableAside'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
-import { SquarePen } from 'lucide-react'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { listRowClass } from '@/components/ui/list-row'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
@@ -604,7 +603,7 @@ export function Sidebar({
         className="flex min-h-0 flex-1 flex-col"
         onKeyDown={walkSidebarRows}
       >
-      {/* The narrow window's drawer keeps its New session row; the desktop
+      {/* The narrow window's drawer keeps its New chat row; the desktop
           sidebar starts one from New chat in its header, the Sessions page
           from ✎ in its top bar. */}
       {isMobile && !isPage && (
@@ -614,9 +613,8 @@ export function Sidebar({
           data-sidebar-new-session=""
           onClick={startSessionFromSidebar}
           aria-keyshortcuts={newSessionKeys}
-          className={`${listRowClass()} font-medium`}
+          className={listRowClass()}
         >
-          <SquarePen size={13} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
           <span className="min-w-0 flex-1 truncate">New chat</span>
           <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
         </button>

@@ -66,8 +66,11 @@ describe('stage motion (index.css)', () => {
 
   it('drops the strip in at base and lifts it out at fast, on translate and opacity', () => {
     expect(ruleBody(css, '[data-stage-drop="in"]')).toContain('animation: oa-stage-drop var(--motion-base) var(--ease-out) backwards;')
-    expect(ruleBody(css, '[data-stage-drop="out"]')).toContain('animation: oa-stage-drop var(--motion-fast) var(--ease-in-out) reverse forwards;')
+    // Its own keyframes: the in animation reversed would not restart (same
+    // name), and the strip vanished at once.
+    expect(ruleBody(css, '[data-stage-drop="out"]')).toContain('animation: oa-stage-lift var(--motion-fast) var(--ease-in-out) forwards;')
     expect(css).toMatch(/@keyframes oa-stage-drop \{\s*from \{ opacity: 0; translate: 0 -100%; \}/)
+    expect(css).toMatch(/@keyframes oa-stage-lift \{\s*to \{ opacity: 0; translate: 0 -100%; \}/)
   })
 
   it('fades a surface that takes another\'s place in at fast', () => {
@@ -86,5 +89,6 @@ describe('stage motion (index.css)', () => {
     const drop = ruleBody(block, '[data-stage-drop]')
     expect(drop).toContain('animation-name: oa-fade-in !important;')
     expect(drop).toContain('animation-duration: var(--motion-fast) !important;')
+    expect(ruleBody(block, '[data-stage-drop="out"]')).toContain('animation-name: oa-stage-fade-out !important;')
   })
 })

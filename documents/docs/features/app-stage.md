@@ -56,6 +56,14 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   Changes, **Open History** in `⌘K` opens History, and the launcher and
   **+** list both. A tab's menu has **Show in Changes** (was Reveal in
   Git), and a Git tab a chat remembered opens as Changes.
+- **A tab strip that says what it holds** `[v3.68.0]` — the Changes tab
+  carries its count (**Changes 3**). When the tabs do not fit, the cut edge
+  of the strip fades instead of ending a tab mid-word, and the tab list
+  button says how many tabs are out of sight (**+2**). Refresh sits at the
+  end of the Changes, History, diff and file toolbars at every width; the
+  strip's ⋯ menu, which held only Refresh, is gone. Terminal tabs are named
+  in the same type as the other views; only file names and commits are
+  set in mono.
 - **Settings in six pages** `[v3.68.0]` — General, Models & keys (with the
   keys the agent uses), Extensions, Agent, Devices and About.
   - Extensions is one list of skills, connectors and plugins with a filter;

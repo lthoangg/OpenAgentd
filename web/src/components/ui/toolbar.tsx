@@ -6,7 +6,7 @@
  * tab opens onto its content the same way.
  *
  * Slots, left to right: `leading` (a Back icon button), `title` (one line,
- * truncated, its full text as a hint), `meta` (chips and counts beside the
+ * truncated, its full text as a hint only while it is cut), `meta` (chips and counts beside the
  * title), `children` (anything else, such as a tab list) and `actions` (icon
  * buttons and small buttons, packed at the end).
  */
@@ -33,7 +33,13 @@ export function CanvasToolbar({ leading, title, mono = false, meta, actions, chi
       {title != null && (
         <span
           className={cn('min-w-0 flex-1 truncate text-xs text-(--color-text)', mono && 'font-mono')}
-          title={typeof title === 'string' ? title : undefined}
+          // The hint is for a cut title only: a whole one needs none, and a
+          // native hint left over a short title lingers over the tab strip.
+          onPointerEnter={typeof title === 'string' ? (event) => {
+            const node = event.currentTarget
+            if (node.scrollWidth > node.clientWidth) node.title = title
+            else node.removeAttribute('title')
+          } : undefined}
         >
           {title}
         </span>

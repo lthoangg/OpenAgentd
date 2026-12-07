@@ -71,8 +71,7 @@ export function ChangesTabView({
           changedCount={changedFiles.length}
           allExpanded={changedFiles.length > 0 ? allExpanded : null}
           onToggleExpandAll={toggleExpandAll}
-          // A phone has no pane menu to hold it.
-          onRefresh={mobile ? onRefresh : undefined}
+          onRefresh={onRefresh}
         />
       )}
       <div

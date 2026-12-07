@@ -95,8 +95,6 @@ import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
 import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTabView, PlanTabView, SchedulerDockView, TerminalSubPanel, UsageDockView } from './WorkspacePanel/lazy-tab-views'
 
 const EMPTY_TODOS: TodoItem[] = []
-/** Tabs the strip's More actions Refresh reloads: the ones read from the workspace's files and Git. */
-const REFRESHABLE_TABS: ReadonlySet<DockTab['type']> = new Set(['review', 'history', 'file', 'diff'])
 /** Dev server a new preview tab opens when the workspace has no last URL. */
 const DEFAULT_PREVIEW_URL = 'http://localhost:5173'
 /** Stable empty ref: with no center element the width falls back to the viewport. */
@@ -478,12 +476,12 @@ export function WorkspacePanel({
             onOpenFile={openChangedFile}
             isListed={isListedFile}
             listingTruncated={files.data?.truncated === true}
-            onRefresh={mobile ? handleRefresh : undefined}
+            onRefresh={handleRefresh}
             mobile={mobile}
           />
         )
       case 'diff':
-        return <DiffTabView key={tab.id} workspace={workspace} path={tab.path} onOpenFile={openChangedFile} mobile={mobile} />
+        return <DiffTabView key={tab.id} workspace={workspace} path={tab.path} onOpenFile={openChangedFile} />
       case 'commit':
         return <CommitTabView key={tab.id} workspace={workspace} commit={tab.commit} />
       case 'attachment':
@@ -647,7 +645,7 @@ export function WorkspacePanel({
               onMove={moveWithin}
               onKeep={keep}
               onRevealInGit={noGit ? undefined : revealInGit}
-              onRefresh={!mobile && activeTab && REFRESHABLE_TABS.has(activeTab.type) ? handleRefresh : undefined}
+              counts={noGit ? undefined : { review: changedFiles.length }}
               openItems={phone ? [] : openItems}
               // ⌘1–⌘9 pick from the strip, and only the desktop app receives them.
               numberKeys={isTauri}

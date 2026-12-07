@@ -1,7 +1,7 @@
 /**
  * The toolbars over the two Git tabs, Changes and History: the shared
  * 32px CanvasToolbar with what the list below holds on the left and its
- * actions on the right. A phone, which has no pane menu, also gets Refresh.
+ * actions on the right, Refresh last, at every width.
  */
 import type { ReactNode } from 'react'
 import { ChevronsDownUp, ChevronsUpDown, RefreshCw } from 'lucide-react'
@@ -28,7 +28,7 @@ export interface ChangesToolbarProps {
   /** ``null`` when there is nothing to expand. */
   allExpanded: boolean | null
   onToggleExpandAll: () => void
-  /** Omitted, no button (the desktop's pane menu has Refresh). */
+  /** Omitted, no button. */
   onRefresh?: () => void
 }
 
@@ -55,7 +55,7 @@ export interface HistoryToolbarProps {
   commitsAhead: number | null
   commitsBehind: number | null
   upstream: string | null
-  /** Omitted, no button (the desktop's pane menu has Refresh). */
+  /** Omitted, no button. */
   onRefresh?: () => void
 }
 

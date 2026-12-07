@@ -198,7 +198,7 @@ describe('Review dock diff tabs', () => {
     expect(screen.getByRole('button', { name: 'app.ts' }).getAttribute('aria-current')).toBe('true')
   })
 
-  it('a diff has no Refresh button of its own: it follows the files, and the strip\'s ⋯ menu reloads it', async () => {
+  it('a diff ends its toolbar with Refresh, which reloads it (the strip has no ⋯ menu)', async () => {
     const user = userEvent.setup()
     await renderPanel()
 
@@ -206,29 +206,26 @@ describe('Review dock diff tabs', () => {
     await screen.findByRole('button', { name: 'app.ts diff' })
     const open = (await screen.findAllByRole('button', { name: 'Open src/app.ts' }))[0]!
     const toolbar = open.closest('[class*="spacing-toolbar"]') as HTMLElement
-    expect(within(toolbar).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Side by side', 'Wrap lines', 'Open src/app.ts', 'Find in diff'])
-    expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
+    expect(within(toolbar).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Side by side', 'Wrap lines', 'Open src/app.ts', 'Find in diff', 'Refresh diff'])
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
 
     const diffRequests = () => requestedUrls.filter((url) => url.includes('/workspace/git-diff')).length
     const before = diffRequests()
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
+    await user.click(within(toolbar).getByRole('button', { name: 'Refresh diff' }))
     await waitFor(() => expect(diffRequests()).toBeGreaterThan(before))
   })
 
-  it('a file has no Refresh button of its own either; the strip\'s ⋯ menu reloads the listing', async () => {
+  it('a file has Refresh in its toolbar, which reloads the listing', async () => {
     const user = userEvent.setup()
     await renderPanel()
 
     await user.click(screen.getByRole('button', { name: 'More actions for src/app.ts' }))
     await user.click(screen.getByRole('menuitem', { name: 'Open file' }))
     await screen.findByRole('button', { name: 'Download file' })
-    expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
 
     const listRequests = () => requestedUrls.filter((url) => url.includes('/workspace/files/list')).length
     const before = listRequests()
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
+    await user.click(screen.getByRole('button', { name: 'Refresh file' }))
     await waitFor(() => expect(listRequests()).toBeGreaterThan(before))
   })
 
@@ -367,24 +364,23 @@ describe('Git view toolbar', () => {
     expect(screen.queryByText(/Graph view|All branches/)).toBeNull()
   })
 
-  it('leaves file search to Quick Open; Refresh is in the strip\'s ⋯ menu (no button of its own) and reloads the status', async () => {
+  it('leaves file search to Quick Open; Refresh ends the toolbar and reloads the status', async () => {
     const user = userEvent.setup()
     await renderPanel()
     expect(screen.queryByRole('button', { name: /Search files/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
 
     const statusRequests = () => requestedUrls.filter((url) => url.includes('/workspace/status')).length
     const before = statusRequests()
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
+    await user.click(screen.getByRole('button', { name: 'Refresh Git status' }))
     await waitFor(() => expect(statusRequests()).toBeGreaterThan(before))
   })
 
-  it('expand-all ends the Git toolbar', async () => {
+  it('Refresh ends the Git toolbar, after expand-all', async () => {
     await renderPanel()
     const toolbar = screen.getByRole('button', { name: 'Expand all diffs' }).closest('[class*="spacing-toolbar"]')!
     const names = within(toolbar as HTMLElement).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-    expect(names.at(-1)).toBe('Expand all diffs')
+    expect(names.slice(-2)).toEqual(['Expand all diffs', 'Refresh Git status'])
   })
 
   it('expand-all toggles every changed-file diff open and closed', async () => {

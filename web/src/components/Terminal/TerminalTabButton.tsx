@@ -99,7 +99,7 @@ export function TerminalTabButton({
                 endRename()
               }}
               onCancel={endRename}
-              className="h-5 w-32 flex-1 font-mono text-xs"
+              className="h-5 w-32 flex-1 text-xs"
             />
           </div>
         ) : (
@@ -145,7 +145,8 @@ export function TerminalTabButton({
                 className={cn(dockTabButtonClass(true), 'flex-1')}
               >
                 {running && <Loader2 data-terminal-running="" size={12} className="shrink-0 animate-spin text-(--color-text-2)" aria-hidden="true" />}
-                <span className="truncate font-mono">{meta.title}</span>
+                {/* Words, as the other views' tabs: only paths and shas are mono. */}
+                <span className="truncate">{meta.title}</span>
               </LongPressButton>
             }
           />

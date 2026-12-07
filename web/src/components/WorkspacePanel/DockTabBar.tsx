@@ -2,11 +2,14 @@
  * DockTabBar — the canvas's one editor-tab strip.
  *
  * One row: scrolling tabs on the left, a fixed action cluster on the right:
- * the tab list (when the strip overflows), "+" (every view and tool,
- * including Terminal and Browser), maximize on desktop, and ⋯ with Refresh
- * for the tabs that read the workspace. One 28px size and one 14px glyph for
- * the buttons, as for the tab's own ×. Tabs are text only (design/redesign.md
- * → Stage icons and words); a terminal running a command shows a spinner.
+ * the tab list (when the strip overflows, with how many tabs are out of
+ * sight), "+" (every view and tool, including Terminal and Browser) and
+ * maximize on desktop. One 28px size and one 14px glyph for the buttons, as
+ * for the tab's own ×. Refresh lives in the toolbar of the tabs that read
+ * the workspace, not here. Tabs are text only (design/redesign.md → Stage
+ * icons and words), file names in mono; a view may carry a count (Changes 3);
+ * a terminal running a command shows a spinner. While the strip overflows,
+ * its clipped edge fades, so a cut tab never reads as a whole word.
  * Views (Git, Plan, Tasks…) come before a hairline and documents after it, as
  * in an editor; the preview tab is set in italics until it is kept.
  * Hiding the canvas lives on the header's toggle (and ⌘D).
@@ -26,7 +29,8 @@
  * free end opens the "+" menu there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus } from 'lucide-react'
+import { Check, ChevronDown, Maximize2, Minimize2, PanelRight, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
@@ -58,6 +62,49 @@ import { copyText } from '@/lib/copy-text'
 /** The one glyph size of the strip's action buttons (and, in the tabs, of the ×). */
 const STRIP_ICON = 14
 
+/** File, diff and commit tabs name a path or a sha: mono. Views and terminals are words. */
+const namesAPath = (tab: DockTab) => !isViewTab(tab) && tab.type !== 'terminal'
+
+/** What the strip shows of its tabs: whether each end is clipped, and how many tabs are out of sight. */
+interface StripView {
+  clippedStart: boolean
+  clippedEnd: boolean
+  hidden: number
+}
+
+const ALL_SHOWN: StripView = { clippedStart: false, clippedEnd: false, hidden: 0 }
+
+/** Measures the scroller: a tab counts as hidden when any of it is cut off. */
+export function measureStrip(scroller: HTMLElement): StripView {
+  const overflowing = scroller.scrollWidth > scroller.clientWidth + 1
+  if (!overflowing) return ALL_SHOWN
+  const box = scroller.getBoundingClientRect()
+  let hidden = 0
+  for (const node of scroller.querySelectorAll<HTMLElement>(`[${DOCK_TAB_ATTR}]`)) {
+    const rect = node.getBoundingClientRect()
+    if (rect.left < box.left - 1 || rect.right > box.right + 1) hidden += 1
+  }
+  return {
+    clippedStart: scroller.scrollLeft > 1,
+    clippedEnd: scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1,
+    hidden,
+  }
+}
+
+/** Fades whichever edge of the strip has more tabs beyond it. */
+const FADE: Record<'start' | 'end' | 'both', string> = {
+  start: '[mask-image:linear-gradient(to_right,transparent,black_24px)]',
+  end: '[mask-image:linear-gradient(to_left,transparent,black_24px)]',
+  both: '[mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]',
+}
+
+function fadeClass({ clippedStart, clippedEnd }: StripView): string | undefined {
+  if (clippedStart && clippedEnd) return FADE.both
+  if (clippedStart) return FADE.start
+  if (clippedEnd) return FADE.end
+  return undefined
+}
+
 export interface DockTabBarProps {
   tabs: DockTab[]
   activeTabId: string
@@ -80,12 +127,8 @@ export interface DockTabBarProps {
   onKeep?: (id: string) => void
   /** Tab menu on files and diffs: the Changes list with the file's diff open. */
   onRevealInGit?: (path: string) => void
-  /**
-   * The ⋯ menu: reload what the open tab shows (Changes, a file, a
-   * diff). Those follow the files on their own, so this is the rare manual
-   * way; omitted for tabs with nothing to reload.
-   */
-  onRefresh?: () => void
+  /** A count beside a view's name, by tab type (Changes: its changed files). */
+  counts?: Partial<Record<DockTab['type'], number>>
   /**
    * The "+" menu's rows (see ``dockOpenItems``); empty hides the button. A
    * phone's Review page keeps "+" in its navigation bar instead (``DockOpenMenu``).
@@ -222,7 +265,7 @@ export function DockTabBar({
   onMove,
   onKeep,
   onRevealInGit,
-  onRefresh,
+  counts,
   openItems = [],
   numberKeys = false,
   maximized,
@@ -242,7 +285,6 @@ export function DockTabBar({
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
   const [openMenuAt, setOpenMenuAt] = useState<{ x: number; y: number } | null>(null)
   const [listMenuAt, setListMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [moreMenuAt, setMoreMenuAt] = useState<{ x: number; y: number } | null>(null)
   const menuTab = menu ? tabs.find((tab) => tab.id === menu.id) : undefined
   const tabMenuProps = { onKeep, onRevealInGit, os }
   const sharedMenu = (tab: DockTab, dismiss: () => void) => (
@@ -269,16 +311,24 @@ export function DockTabBar({
     enter: 'rise',
     skip: () => drag.draggingId !== null || drag.reorderedByDrag(),
   })
-  const [overflowing, setOverflowing] = useState(false)
+  const [view, setView] = useState<StripView>(ALL_SHOWN)
   useEffect(() => {
     const node = scrollerRef.current
     if (!node || typeof ResizeObserver === 'undefined') return
-    const measure = () => setOverflowing(node.scrollWidth > node.clientWidth + 1)
+    const measure = () => {
+      const next = measureStrip(node)
+      setView((prev) => (prev.clippedStart === next.clippedStart && prev.clippedEnd === next.clippedEnd && prev.hidden === next.hidden ? prev : next))
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
-    return () => observer.disconnect()
-  }, [tabs.length])
+    node.addEventListener('scroll', measure, { passive: true })
+    return () => {
+      observer.disconnect()
+      node.removeEventListener('scroll', measure)
+    }
+  }, [tabs.length, activeTabId])
+  const overflowing = view.clippedStart || view.clippedEnd
   const viewCount = tabs.filter(isViewTab).length
   // ⌥⇧←/→ moves the focused tab one place; focus stays on it.
   const handleStripKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -299,7 +349,6 @@ export function DockTabBar({
     const slot = index < DOCK_TAB_SHORTCUTS.length - 1 ? index : index === tabs.length - 1 ? DOCK_TAB_SHORTCUTS.length - 1 : -1
     return slot < 0 ? undefined : shortcutLabel(APP_SHORTCUTS[DOCK_TAB_SHORTCUTS[slot]], os)
   }
-  const hasMoreMenu = !mobile && onRefresh !== undefined
   return (
     <div ref={stripRef} data-dock-strip="" className={DOCK_TAB_STRIP_CLASS}>
       {lead && (
@@ -321,7 +370,8 @@ export function DockTabBar({
       <div
         ref={scrollerRef}
         data-dock-tab-scroller=""
-        className="scrollbar-none flex min-w-0 flex-1 gap-0.5 overflow-x-auto overflow-y-hidden py-1 pl-1"
+        data-clipped={overflowing ? (view.clippedStart && view.clippedEnd ? 'both' : view.clippedStart ? 'start' : 'end') : undefined}
+        className={cn('scrollbar-none flex min-w-0 flex-1 gap-0.5 overflow-x-auto overflow-y-hidden py-1 pl-1', fadeClass(view))}
         onKeyDown={handleStripKeyDown}
         {...drag.handlers}
       >
@@ -353,6 +403,8 @@ export function DockTabBar({
           }
           const label = dockTabLabel(tab)
           const preview = tab.id === previewTabId
+          const count = isViewTab(tab) ? counts?.[tab.type] : undefined
+          const counted = count !== undefined && count > 0
           // A preview tab says so in its tooltip and, for screen readers, in
           // its description (the tooltip's exists only while it shows); its
           // name stays the file's.
@@ -364,8 +416,8 @@ export function DockTabBar({
               ref={(node) => registerTabRef(tab.id, node)}
               type="button"
               aria-current={active ? 'true' : undefined}
-              aria-label={label === tab.title ? undefined : label}
-              aria-description={preview ? previewNote : undefined}
+              aria-label={label === tab.title && !counted ? undefined : label}
+              aria-description={preview ? previewNote : counted && tab.type === 'review' ? `${count} changed ${count === 1 ? 'file' : 'files'}` : undefined}
               onClick={() => onActivate(tab.id)}
               // Double-click keeps a preview tab, as in editors.
               onDoubleClick={preview && onKeep ? () => onKeep(tab.id) : undefined}
@@ -387,7 +439,10 @@ export function DockTabBar({
               }}
               className={cn(dockTabButtonClass(true), 'flex-1')}
             >
-              <span className={cn('truncate', !isViewTab(tab) && 'font-mono', preview && 'italic')}>{tab.title}</span>
+              <span className={cn('truncate', namesAPath(tab) && 'font-mono', preview && 'italic')}>{tab.title}</span>
+              {counted && (
+                <span data-dock-tab-count="" aria-hidden="true" className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{count}</span>
+              )}
             </button>
           )
           return [divider, (
@@ -420,26 +475,29 @@ export function DockTabBar({
           <Tooltip>
             <TooltipTrigger
               render={
-                <button
+                <Button
                   type="button"
+                  variant="quiet"
+                  size="trigger"
                   onClick={(event) => {
                     const rect = event.currentTarget.getBoundingClientRect()
                     setListMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
                   }}
                   className={cn(
-                    'flex h-8 shrink-0 items-center gap-0.5 rounded-control px-1.5 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-7 pointer-coarse:h-9',
+                    'h-7 gap-0.5 px-1.5 py-0 font-mono text-meta tabular-nums',
                     listMenuAt !== null && 'bg-(--bg-key) text-(--color-text)',
                   )}
                   aria-label={`All tabs (${tabs.length})`}
+                  aria-description={view.hidden > 0 ? `${view.hidden} out of sight` : undefined}
                   aria-haspopup="menu"
                   aria-expanded={listMenuAt !== null}
                 >
-                  {tabs.length}
+                  {view.hidden > 0 && <span data-dock-hidden-count="">+{view.hidden}</span>}
                   <ChevronDown size={STRIP_ICON} aria-hidden="true" />
-                </button>
+                </Button>
               }
             />
-            <TooltipContent side="bottom">All tabs</TooltipContent>
+            <TooltipContent side="bottom">{view.hidden > 0 ? `All tabs · ${view.hidden} out of sight` : 'All tabs'}</TooltipContent>
           </Tooltip>
         )}
         {openItems.length > 0 && (
@@ -461,19 +519,6 @@ export function DockTabBar({
               : <Maximize2 size={STRIP_ICON} aria-hidden="true" />}
           </ActionButton>
         )}
-        {/* Last, as in every toolbar: Refresh, for the tabs that read the workspace. */}
-        {hasMoreMenu && (
-          <ActionButton
-            label="More actions"
-            expanded={moreMenuAt !== null}
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect()
-              setMoreMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
-            }}
-          >
-            <MoreHorizontal size={STRIP_ICON} aria-hidden="true" />
-          </ActionButton>
-        )}
         {covering && onHideCanvas && (
           <ActionButton label={`Hide canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`} onClick={onHideCanvas}>
             <PanelRight size={STRIP_ICON} aria-hidden="true" />
@@ -493,7 +538,7 @@ export function DockTabBar({
                 className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
                 onClick={() => { setListMenuAt(null); onActivate(tab.id) }}
               >
-                <span className={cn('min-w-0 flex-1 truncate', !isViewTab(tab) && 'font-mono', tab.id === previewTabId && 'italic')}>{tab.title}</span>
+                <span className={cn('min-w-0 flex-1 truncate', namesAPath(tab) && 'font-mono', tab.id === previewTabId && 'italic')}>{tab.title}</span>
                 {keys && <MenuShortcut>{keys}</MenuShortcut>}
                 {tab.id === activeTabId && <Check size={12} className="shrink-0" aria-hidden="true" />}
               </button>
@@ -503,13 +548,6 @@ export function DockTabBar({
       )}
       {openMenuAt && (
         <DockOpenMenu at={openMenuAt} items={openItems} onDismiss={() => setOpenMenuAt(null)} />
-      )}
-      {moreMenuAt && onRefresh && (
-        <ContextMenu at={moreMenuAt} label="More actions" onDismiss={() => setMoreMenuAt(null)} className="w-48">
-          <MenuAction onDismiss={() => setMoreMenuAt(null)} onSelect={onRefresh} className="pointer-coarse:h-9 pointer-coarse:text-sm">
-            Refresh
-          </MenuAction>
-        </ContextMenu>
       )}
       {menu && menuTab && (
         <ContextMenu at={menu} label={`Actions for ${dockTabLabel(menuTab)}`} onDismiss={() => setMenu(null)} className="min-w-44">

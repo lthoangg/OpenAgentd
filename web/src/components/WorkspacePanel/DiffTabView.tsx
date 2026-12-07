@@ -33,15 +33,13 @@ export interface DiffTabViewProps {
   workspace: string
   path: string
   onOpenFile?: (path: string) => void
-  /** A phone has no pane menu, so the toolbar keeps Refresh. */
-  mobile?: boolean
 }
 
 /** Two columns of about 45 characters each, plus their line numbers. */
 const SPLIT_MIN_WIDTH = 640
 const wideEnoughForSplit = (width: number) => width >= SPLIT_MIN_WIDTH
 
-export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: DiffTabViewProps) {
+export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
   const changes = useQuery({ ...workspaceChangesQueryOptions(workspace), staleTime: WORKSPACE_DIFF_STALE_MS })
   const diff = useQuery({ ...workspaceFileDiffQueryOptions(workspace, path), staleTime: WORKSPACE_DIFF_STALE_MS })
   const scrollRef = useScrollMemory(`diff:${workspace}:${path}`)
@@ -103,11 +101,9 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
                 <Search aria-hidden="true" />
               </IconButton>
             )}
-            {mobile && (
-              <IconButton label="Refresh diff" onClick={refresh}>
-                <RefreshCw aria-hidden="true" />
-              </IconButton>
-            )}
+            <IconButton label="Refresh diff" onClick={refresh}>
+              <RefreshCw aria-hidden="true" />
+            </IconButton>
           </>
         }
       />

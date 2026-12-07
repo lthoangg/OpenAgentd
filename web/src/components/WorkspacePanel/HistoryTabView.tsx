@@ -106,8 +106,7 @@ export function HistoryTabView({
           commitsAhead={status.commits_ahead ?? null}
           commitsBehind={status.commits_behind ?? null}
           upstream={status.upstream ?? null}
-          // A phone has no pane menu to hold it.
-          onRefresh={mobile ? onRefresh : undefined}
+          onRefresh={onRefresh}
         />
       )}
       <div

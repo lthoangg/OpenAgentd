@@ -1,12 +1,13 @@
 /**
  * The Review panel's tab strip, action side (UX consistency cleanup):
- * "+", Maximize and, for tabs that read the workspace, a ⋯ menu with Refresh;
- * one 28px size and one 14px glyph for all of them and for the tab's own ×.
+ * "+" and Maximize (Refresh lives in the toolbars of the tabs that read the
+ * workspace); one 28px size and one 14px glyph for all of them and for the
+ * tab's own ×.
  * The canvas is one strip: no split or pane rows anywhere. Every menu row
  * that has a key shows it, read from the same tables the keys are bound from.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DockTabBar, type DockTabBarProps } from '@/components/WorkspacePanel/DockTabBar'
 import type { DockOpenItem } from '@/components/WorkspacePanel/DockLauncher'
@@ -61,9 +62,9 @@ describe('tab strip actions', () => {
   })
 
   it('draws every strip action as the shared Icon button, and the tab × at the same 14px', () => {
-    const { container } = renderStrip({ maximized: true, onRefresh: () => {} })
+    const { container } = renderStrip({ maximized: true })
     const buttons = within(cluster(container)).getAllByRole('button')
-    expect(buttons).toHaveLength(3)
+    expect(buttons).toHaveLength(2)
     for (const button of buttons) {
       expect(button.hasAttribute('data-icon-button')).toBe(true)
       expect(button.querySelector('svg')?.getAttribute('width')).toBe('14')
@@ -86,24 +87,44 @@ describe('tab strip actions', () => {
   })
 })
 
-describe('the ⋯ menu', () => {
-  it('lists Refresh only, with no split or pane rows', async () => {
-    const onRefresh = mock(() => {})
-    const { container } = renderStrip({ onRefresh })
-    await userEvent.setup().click(within(cluster(container)).getByRole('button', { name: 'More actions' }))
-    const menu = screen.getByRole('menu', { name: 'More actions' })
-    expect(rows(menu)).toEqual([['Refresh', '']])
-    await userEvent.setup().click(within(menu).getByRole('menuitem', { name: 'Refresh' }))
-    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+describe('no ⋯ menu', () => {
+  it('has no More actions button at any width: Refresh is in the tab toolbars', () => {
+    const desktop = renderStrip({ maximized: true })
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+    desktop.unmount()
+    renderStrip({ mobile: true, maximized: null })
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+  })
+})
+
+describe('a view tab with a count', () => {
+  const changes = { id: 'review', type: 'review', title: 'Changes' } as DockTab
+
+  it('shows the changed files beside Changes, keeping its name "Changes"', () => {
+    const { container } = renderStrip({ tabs: [changes, tab('a')], activeTabId: 'review', counts: { review: 3 } })
+    const button = screen.getByRole('button', { name: 'Changes' })
+    expect(button.textContent).toBe('Changes3')
+    expect(button.getAttribute('aria-description')).toBe('3 changed files')
+    const count = container.querySelector<HTMLElement>('[data-dock-tab-count]')!
+    expect(count.className).toContain('font-mono')
+    expect(count.className).toContain('text-(--color-text-muted)')
   })
 
-  it('is absent on phones and when the open tab has nothing to reload', () => {
-    const phone = renderStrip({ mobile: true, onRefresh: () => {} })
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
-    phone.unmount()
-    renderStrip()
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+  it('shows no count at zero', () => {
+    const { container } = renderStrip({ tabs: [changes], activeTabId: 'review', counts: { review: 0 } })
+    expect(container.querySelector('[data-dock-tab-count]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Changes' }).textContent).toBe('Changes')
+  })
+})
+
+describe('tab titles', () => {
+  it('sets file names in mono and terminals in the words font, as views', () => {
+    const terminal = { id: 'terminal:1', type: 'terminal', title: 'Terminal 1', termId: '1' } as DockTab
+    const { container } = renderStrip({ tabs: [tab('a.ts'), terminal], activeTabId: 'a.ts' })
+    expect(container.querySelector('[data-dock-tab="a.ts"] span.truncate')!.className).toContain('font-mono')
+    const termTitle = Array.from(container.querySelectorAll('[data-dock-tab="terminal:1"] span.truncate'))
+    expect(termTitle.length).toBeGreaterThan(0)
+    for (const span of termTitle) expect(span.className).not.toContain('font-mono')
   })
 })
 
@@ -192,6 +213,29 @@ describe('the "All tabs" list', () => {
   })
 
   const ten = Array.from({ length: 10 }, (_, i) => tab(`t${i + 1}`))
+
+  it('fades the clipped end of the strip and says how many tabs are out of sight', () => {
+    // Tabs 100px wide from x=0 in a 100px strip: all but the first are cut off.
+    const rect = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const id = this.getAttribute('data-dock-tab')
+      const index = id ? Number(id.slice(1)) - 1 : 0
+      const left = id ? index * 100 : 0
+      return { left, right: left + 100, top: 0, bottom: 28, width: 100, height: 28, x: left, y: 0, toJSON: () => ({}) } as DOMRect
+    }
+    try {
+      const { container } = renderStrip({ tabs: ten, activeTabId: 't1' })
+      const scroller = container.querySelector<HTMLElement>('[data-dock-tab-scroller]')!
+      expect(scroller.getAttribute('data-clipped')).toBe('end')
+      expect(scroller.className).toContain('mask-image')
+      const list = within(cluster(container)).getByRole('button', { name: 'All tabs (10)' })
+      expect(list.textContent).toBe('+9')
+      expect(list.getAttribute('aria-description')).toBe('9 out of sight')
+      expect(list.getAttribute('data-slot')).toBe('button')
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = rect
+    }
+  })
 
   it('spells ⌘1–⌘8 by position and ⌘9 on the last tab, as the keys pick them', async () => {
     const { container } = renderStrip({ tabs: ten, activeTabId: 't1', numberKeys: true })

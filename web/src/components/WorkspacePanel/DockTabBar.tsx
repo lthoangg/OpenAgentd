@@ -26,7 +26,7 @@
  * free end opens the "+" menu there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Copy, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus, X } from 'lucide-react'
+import { Check, ChevronDown, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
@@ -50,6 +50,7 @@ import { MOVE_TAB_LEFT_CHORD, MOVE_TAB_RIGHT_CHORD, type DockTab, dockTabLabel, 
 import type { DockOpenItem } from './DockLauncher'
 import { DockTabCloseButton } from './DockTabCloseButton'
 import { MenuShortcut } from '@/components/ui/kbd'
+import { MenuAction } from '@/components/ui/menu-action'
 import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
@@ -164,25 +165,16 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
   const hasRight = index >= 0 && index < tabs.length - 1
   const path = tabPath(tab, workspace)
   const changedPath = tab.type === 'diff' ? tab.path : tab.type === 'file' ? tab.file.path : null
-  const item = (label: string, run: () => void, icon?: ReactNode, disabled = false, shortcut?: string) => (
-    <button
-      key={label}
-      type="button"
-      role="menuitem"
-      disabled={disabled}
-      className={cn(CONTEXT_MENU_ITEM_CLASS, 'disabled:opacity-50')}
-      onClick={() => { dismiss(); run() }}
-    >
-      {icon ?? <span className="w-3" aria-hidden="true" />}
-      <span className="flex-1">{label}</span>
-      {shortcut && <MenuShortcut>{shortcut}</MenuShortcut>}
-    </button>
+  const item = (label: string, run: () => void, disabled = false, shortcut?: string) => (
+    <MenuAction key={label} onDismiss={dismiss} onSelect={run} disabled={disabled} shortcut={shortcut}>
+      {label}
+    </MenuAction>
   )
   const groups: ReactNode[][] = [
     [
-      onClose && item('Close', () => onClose(tab.id), <X size={12} aria-hidden="true" />, false, shortcutLabel(APP_SHORTCUTS.closeTab, os)),
-      onCloseOthers && item('Close others', () => onCloseOthers(tab.id), undefined, !hasOthers),
-      onCloseToRight && item('Close to the right', () => onCloseToRight(tab.id), undefined, !hasRight),
+      onClose && item('Close', () => onClose(tab.id), false, shortcutLabel(APP_SHORTCUTS.closeTab, os)),
+      onCloseOthers && item('Close others', () => onCloseOthers(tab.id), !hasOthers),
+      onCloseToRight && item('Close to the right', () => onCloseToRight(tab.id), !hasRight),
     ],
     [
       onCloseAll && item('Close all', () => onCloseAll(tab.id)),
@@ -191,7 +183,7 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
       preview && onKeep && item('Keep open', () => onKeep(tab.id)),
     ],
     [
-      path && item('Copy path', () => { void copyText(path) }, <Copy size={12} aria-hidden="true" />),
+      path && item('Copy path', () => { void copyText(path) }),
       changedPath && onRevealInGit && item('Reveal in Git', () => onRevealInGit(changedPath)),
     ],
   ].map((group) => group.filter(Boolean)).filter((group) => group.length > 0)
@@ -514,14 +506,9 @@ export function DockTabBar({
       )}
       {moreMenuAt && onRefresh && (
         <ContextMenu at={moreMenuAt} label="More actions" onDismiss={() => setMoreMenuAt(null)} className="w-48">
-          <button
-            type="button"
-            role="menuitem"
-            className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
-            onClick={() => { setMoreMenuAt(null); onRefresh() }}
-          >
-            <span className="flex-1">Refresh</span>
-          </button>
+          <MenuAction onDismiss={() => setMoreMenuAt(null)} onSelect={onRefresh} className="pointer-coarse:h-9 pointer-coarse:text-sm">
+            Refresh
+          </MenuAction>
         </ContextMenu>
       )}
       {menu && menuTab && (

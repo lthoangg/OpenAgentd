@@ -23,7 +23,6 @@ export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged
   const pushToast = useToastStore((s) => s.push)
   const [gitActionPending, setGitActionPending] = useState(false)
   const [discardTarget, setDiscardTarget] = useState<ChangedFileInfo | null>(null)
-  const [discarding, setDiscarding] = useState(false)
 
   const runCommitAction = async (
     action: () => Promise<unknown>,
@@ -58,7 +57,6 @@ export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged
 
   const handleConfirmDiscard = async () => {
     if (!discardTarget) return
-    setDiscarding(true)
     try {
       await discardCodingWorkspaceFile(workspace, discardTarget.path, discardTarget.status)
       outcomeHapticFeedback('success')
@@ -76,8 +74,6 @@ export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged
         title: "Couldn't discard changes",
         description: err instanceof Error ? err.message : String(err),
       })
-    } finally {
-      setDiscarding(false)
     }
   }
 
@@ -87,7 +83,6 @@ export function useGitActions({ workspace, onCommitChanged, onWorkingTreeChanged
     handleRevertCommit,
     discardTarget,
     setDiscardTarget,
-    discarding,
     handleConfirmDiscard,
   }
 }

@@ -1,13 +1,13 @@
 /**
- * The menu of a scheduled task's actions, in words: Run now, Pause / Resume,
+ * The menu of a scheduled task's actions, in words only: Run now, Pause / Resume,
  * and Delete… last, in the destructive style. One menu for a row's ⋯, a
  * right-click, a long press, and the ⋯ in the task's detail header. A host
  * leaves out the actions it already shows as buttons (the detail header has
  * Run now of its own) by not passing their handler.
  */
-import { Pause, Play, Trash2, Zap } from 'lucide-react'
 import type { ScheduledTaskResponse } from '@/api/types'
-import { CONTEXT_MENU_ITEM_CLASS, CONTEXT_MENU_ITEM_DANGER_CLASS, ContextMenu } from '@/components/ui/context-menu'
+import { ContextMenu } from '@/components/ui/context-menu'
+import { MenuAction } from '@/components/ui/menu-action'
 
 /** Width the menu is laid out for, so it opens right-aligned under a ⋯ button. */
 export const TASK_ACTIONS_MENU_WIDTH = 176
@@ -42,47 +42,18 @@ export function TaskActionsMenu({
   return (
     <ContextMenu at={at} label={`Actions for ${task.name}`} onDismiss={onDismiss} className="min-w-44">
       {onRun && (
-        <button
-          type="button"
-          role="menuitem"
-          disabled={runPending}
-          className={CONTEXT_MENU_ITEM_CLASS}
-          onClick={() => {
-            onDismiss()
-            onRun()
-          }}
-        >
-          <Zap size={12} aria-hidden="true" />
+        <MenuAction onDismiss={onDismiss} onSelect={onRun} disabled={runPending}>
           Run now
-        </button>
+        </MenuAction>
       )}
       {onTogglePause && (
-        <button
-          type="button"
-          role="menuitem"
-          disabled={pausePending}
-          className={CONTEXT_MENU_ITEM_CLASS}
-          onClick={() => {
-            onDismiss()
-            onTogglePause()
-          }}
-        >
-          {paused ? <Play size={12} aria-hidden="true" /> : <Pause size={12} aria-hidden="true" />}
+        <MenuAction onDismiss={onDismiss} onSelect={onTogglePause} disabled={pausePending}>
           {paused ? 'Resume' : 'Pause'}
-        </button>
+        </MenuAction>
       )}
-      <button
-        type="button"
-        role="menuitem"
-        className={CONTEXT_MENU_ITEM_DANGER_CLASS}
-        onClick={() => {
-          onDismiss()
-          onDelete()
-        }}
-      >
-        <Trash2 size={12} aria-hidden="true" />
+      <MenuAction onDismiss={onDismiss} onSelect={onDelete} danger>
         Delete…
-      </button>
+      </MenuAction>
     </ContextMenu>
   )
 }

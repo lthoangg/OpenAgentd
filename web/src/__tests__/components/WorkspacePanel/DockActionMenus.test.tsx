@@ -40,7 +40,6 @@ function renderMenus(overrides: Partial<DockActionMenusProps> = {}) {
     onRevertCommit: noop,
     discardTarget: null,
     setDiscardTarget: noop,
-    discarding: false,
     onConfirmDiscard: noop,
     ...overrides,
   }
@@ -80,10 +79,19 @@ describe('discard confirmation', () => {
     expect(onConfirmDiscard).toHaveBeenCalledTimes(1)
   })
 
-  it('says "Discarding…" while it runs and holds both buttons', () => {
-    renderMenus({ discardTarget: file, discarding: true })
-    expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Discarding…' }) as HTMLButtonElement).disabled).toBe(true)
+  it('holds both buttons while the discard runs, and closes once it is done', async () => {
+    let finish = () => {}
+    const onConfirmDiscard = mock(() => new Promise<void>((resolve) => { finish = resolve }))
+    const setDiscardTarget = mock((..._args: unknown[]) => {})
+    renderMenus({ discardTarget: file, onConfirmDiscard, setDiscardTarget })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true))
+    expect((screen.getByRole('button', { name: 'Discard changes' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(setDiscardTarget).not.toHaveBeenCalled()
+
+    finish()
+    await waitFor(() => expect(setDiscardTarget).toHaveBeenCalledWith(null))
   })
 })
 

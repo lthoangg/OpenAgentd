@@ -398,7 +398,6 @@ export function WorkspacePanel({
     handleRevertCommit,
     discardTarget,
     setDiscardTarget,
-    discarding,
     handleConfirmDiscard,
   } = useGitActions({
     workspace,
@@ -687,8 +686,7 @@ export function WorkspacePanel({
           onRevertCommit={handleRevertCommit}
           discardTarget={discardTarget}
           setDiscardTarget={setDiscardTarget}
-          discarding={discarding}
-          onConfirmDiscard={() => void handleConfirmDiscard()}
+          onConfirmDiscard={handleConfirmDiscard}
         />
       </div>
     </ResizableAside>

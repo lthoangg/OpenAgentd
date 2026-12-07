@@ -14,7 +14,7 @@ import { getTerminalRuntime, useTerminalStore, _resetTerminalStoreForTests } fro
 const Icon = () => null
 const Spinner = () => <span data-icon="spinner" />
 const TerminalGlyph = () => <span data-icon="terminal" />
-mock.module('lucide-react', () => ({ MoreHorizontal: Icon, SlidersHorizontal: Icon, TerminalSquare: TerminalGlyph, X: Icon, Pencil: Icon, Eraser: Icon, Loader2: Spinner }))
+mock.module('lucide-react', () => ({ MoreHorizontal: Icon, SlidersHorizontal: Icon, TerminalSquare: TerminalGlyph, X: Icon, Pencil: Icon, Eraser: Icon, Check: Icon, Loader2: Spinner }))
 mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise(() => {})) }))
 
 beforeEach(() => {

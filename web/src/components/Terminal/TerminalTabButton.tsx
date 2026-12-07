@@ -3,9 +3,9 @@
  * WorkspacePanel (terminal needs an attached workspace).
  *
  * Desktop: right-click opens a small menu (Rename / Clear / Close).
- * Mobile: long-press opens the same choice as a bottom sheet — no native
- * context menu on touch, matching the LongPressButton pattern used
- * elsewhere (Sidebar sessions, changed-files, commits). The × is on every
+ * Mobile: long-press opens the same choice as the app's ActionSheet — no
+ * native context menu on touch, matching the LongPressButton pattern used
+ * elsewhere (Sidebar sessions, changed-files, commits). Both are text only. The × is on every
  * platform (36px on touch), the same ``DockTabCloseButton`` as on the dock's
  * other tabs. The menu spells the keys: F2 renames, ⌘W closes.
  * Rename edits the title in place, like a sidebar session; F2 or a
@@ -14,22 +14,16 @@
  */
 
 import { useState, type ReactNode } from 'react'
-import { Eraser, Loader2, Pencil, X } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import {
-  CONTEXT_MENU_ITEM_CLASS,
-  CONTEXT_MENU_ITEM_DANGER_CLASS,
-  ContextMenu,
-  ContextMenuSeparator,
-} from '@/components/ui/context-menu'
+import { ActionSheet } from '@/components/ui/action-sheet'
+import { ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { MenuAction } from '@/components/ui/menu-action'
 import { InlineTitleInput } from '@/components/ui/inline-title-input'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { dockTabButtonClass, dockTabClass } from '@/components/WorkspacePanel/dock-tab-styles'
 import { DockTabCloseButton } from '@/components/WorkspacePanel/DockTabCloseButton'
-import { MenuShortcut } from '@/components/ui/kbd'
 import { getPlatform, type OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { isMenuKey, isRenameKey, menuPointFor } from '@/lib/focus/item-keys'
@@ -171,44 +165,18 @@ export function TerminalTabButton({
         )}
       </div>
 
-      {/* Desktop: right-click menu */}
+      {/* Desktop: right-click menu, in words; Close is neutral, as in the other tabs' menu. */}
       {desktopMenuAt && (
         <ContextMenu at={desktopMenuAt} label={`Actions for ${meta.title}`} onDismiss={() => setDesktopMenuAt(null)}>
-          <button
-            type="button"
-            role="menuitem"
-            className={CONTEXT_MENU_ITEM_CLASS}
-            onClick={() => { setDesktopMenuAt(null); openRename() }}
-          >
-            <Pencil size={12} aria-hidden="true" />
-            <span className="flex-1">Rename</span>
-            <MenuShortcut>F2</MenuShortcut>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={CONTEXT_MENU_ITEM_CLASS}
-            onClick={() => {
-              setDesktopMenuAt(null)
-              useTerminalStore.getState().clear(meta.id)
-            }}
-          >
-            <Eraser size={12} aria-hidden="true" />
+          <MenuAction onDismiss={() => setDesktopMenuAt(null)} onSelect={openRename} shortcut="F2">
+            Rename
+          </MenuAction>
+          <MenuAction onDismiss={() => setDesktopMenuAt(null)} onSelect={() => useTerminalStore.getState().clear(meta.id)}>
             Clear
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={CONTEXT_MENU_ITEM_DANGER_CLASS}
-            onClick={() => {
-              setDesktopMenuAt(null)
-              close()
-            }}
-          >
-            <X size={12} aria-hidden="true" />
-            <span className="flex-1">Close</span>
-            <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.closeTab, os)}</MenuShortcut>
-          </button>
+          </MenuAction>
+          <MenuAction onDismiss={() => setDesktopMenuAt(null)} onSelect={close} shortcut={shortcutLabel(APP_SHORTCUTS.closeTab, os)}>
+            Close
+          </MenuAction>
           {extraMenuItems && (
             <>
               <ContextMenuSeparator />
@@ -218,51 +186,17 @@ export function TerminalTabButton({
         </ContextMenu>
       )}
 
-      {/* Mobile: long-press action sheet */}
-      <Dialog open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="truncate pr-8">{meta.title}</DialogTitle>
-            <DialogDescription>Choose a terminal action.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col items-stretch gap-2 p-3 sm:flex-col">
-            <Button
-              type="button"
-              variant="quiet"
-              className="justify-start"
-              onClick={() => { setMobileSheetOpen(false); openRename() }}
-            >
-              <Pencil size={14} aria-hidden="true" />
-              Rename
-            </Button>
-            <Button
-              type="button"
-              variant="quiet"
-              className="justify-start"
-              onClick={() => {
-                setMobileSheetOpen(false)
-                useTerminalStore.getState().clear(meta.id)
-              }}
-            >
-              <Eraser size={14} aria-hidden="true" />
-              Clear terminal
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              className="justify-start"
-              onClick={() => {
-                setMobileSheetOpen(false)
-                close()
-              }}
-              aria-label="Close terminal"
-            >
-              <X size={14} aria-hidden="true" />
-              Close terminal
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Phone: a long press opens the app's action sheet, as the Git rows do. */}
+      <ActionSheet
+        open={mobileSheetOpen}
+        onClose={() => setMobileSheetOpen(false)}
+        title={meta.title}
+        items={[
+          { id: 'rename', label: 'Rename', run: openRename },
+          { id: 'clear', label: 'Clear terminal', run: () => useTerminalStore.getState().clear(meta.id) },
+          { id: 'close', label: 'Close terminal', separatorBefore: true, run: close },
+        ]}
+      />
     </>
   )
 }

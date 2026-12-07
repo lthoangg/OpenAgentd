@@ -9,7 +9,7 @@
  * backend log — load errors, and v2 Python plugins that v3 does not run.
  */
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
-import { ChevronRight, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 
 import type {
   PluginBundle,
@@ -30,6 +30,8 @@ import { PanelSection } from '@/components/ui/panel-section'
 import { SectionCard } from '@/components/ui/section-card'
 import { Callout } from '@/components/ui/callout'
 import { Chip, type ChipTone } from '@/components/ui/chip'
+import { Collapsible } from '@/components/ui/collapsible'
+import { DisclosureButton } from '@/components/ui/link-row'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { TERMS } from '@/components/ui/term'
@@ -230,9 +232,9 @@ function Permissions({ bundle }: { bundle: PluginBundle }) {
   )
 }
 
-function BundleDetails({ bundle, id }: { bundle: PluginBundle; id: string }) {
+function BundleDetails({ bundle }: { bundle: PluginBundle }) {
   return (
-    <div id={id} className="border-t border-(--color-border-subtle) py-4 pr-4 pl-4 sm:pl-10">
+    <div className="border-t border-(--color-border-subtle) py-4 pr-4 pl-4 sm:pl-10">
       <dl className="space-y-4">
         <Detail label="Path">
           <span className={MONO}><PathText path={bundle.path} /></span>
@@ -317,18 +319,13 @@ function BundleRow({
   return (
     <li aria-label={bundle.name} aria-busy={busy || undefined}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={expanded ? detailsId : undefined}
+        <DisclosureButton
+          open={expanded}
+          controls={detailsId}
           onClick={() => setExpanded((open) => !open)}
-          className="col-start-1 row-start-1 flex min-h-14 min-w-0 items-start gap-2 py-3 pr-3 pl-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) max-sm:min-h-0 max-sm:pb-1.5"
+          // The row's wash is on the whole grid, so the button draws none of its own.
+          className="col-start-1 row-start-1 min-h-14 bg-transparent! pr-3 max-sm:min-h-0 max-sm:pb-1.5"
         >
-          <ChevronRight
-            size={14}
-            aria-hidden="true"
-            className={cn('mt-0.5 shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', expanded && 'rotate-90')}
-          />
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className={cn('min-w-0 font-mono [overflow-wrap:anywhere]', TEXT.label)}>{bundle.name}</span>
@@ -339,7 +336,7 @@ function BundleRow({
             )}
             {contents && <span className={cn('mt-0.5 block', TEXT.hint)}>{contents}</span>}
           </span>
-        </button>
+        </DisclosureButton>
 
         <div className="col-start-2 row-start-1 flex flex-wrap items-center gap-1.5 pr-3 max-sm:col-start-1 max-sm:row-start-2 max-sm:pr-4 max-sm:pb-3 max-sm:pl-10">
           <Chip tone={status.tone} title={`state: ${bundle.state}`}>{status.label}</Chip>
@@ -364,7 +361,9 @@ function BundleRow({
         </ul>
       )}
 
-      {expanded && <BundleDetails bundle={bundle} id={detailsId} />}
+      <Collapsible open={expanded} id={detailsId}>
+        <BundleDetails bundle={bundle} />
+      </Collapsible>
     </li>
   )
 }

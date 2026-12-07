@@ -1,14 +1,15 @@
 import { failureToast } from '@/lib/failure-toast'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
+import { ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
 
 import type { ProviderInfo, ProvidersListBody } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Chip, type ChipTone } from '@/components/ui/chip'
-import { cn } from '@/lib/utils'
+import { Collapsible } from '@/components/ui/collapsible'
+import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
 import { useToastStore } from '@/stores/useToastStore'
@@ -343,31 +344,27 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
 
   return (
     <div className="group" data-provider={provider.id}>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
+      <DisclosureButton
+        open={expanded}
+        controls={bodyId}
         onClick={() => setExpanded((v) => !v)}
-        // A grid, so one chip can sit under the subline on phones (giving the
-        // subline the full width) and beside the text from md.
-        className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:grid-cols-[minmax(0,1fr)_auto_auto] md:px-4"
+        // A grid inside, so the chip can sit under the subline on phones (giving
+        // the subline the full width) and beside the text from md.
+        className="min-h-14 items-center px-3 py-2.5 md:px-4"
       >
-        <span className="col-start-1 row-start-1 min-w-0">
-          <span className="block truncate text-sm font-medium text-(--color-text)">{provider.label}</span>
-          <span data-provider-subline="" className="block text-xs text-(--color-text-muted) md:truncate">{subline}</span>
+        <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
+          <span className="min-w-0">
+            <span className="block truncate text-sm text-(--color-text)">{provider.label}</span>
+            <span data-provider-subline="" className="block text-xs text-(--color-text-muted) md:truncate">{subline}</span>
+          </span>
+          <span className="justify-self-start">
+            <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
+          </span>
         </span>
-        <span className="col-start-1 row-start-2 justify-self-start md:col-start-2 md:row-start-1">
-          <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
-        </span>
-        <ChevronRight
-          size={14}
-          aria-hidden="true"
-          className={cn('col-start-2 row-span-2 row-start-1 shrink-0 text-(--color-text-subtle) transition-transform duration-(--motion-fast) md:col-start-3 md:row-span-1', expanded && 'rotate-90')}
-        />
-      </button>
+      </DisclosureButton>
 
-      {expanded && (
-      <div id={bodyId} className="space-y-4 border-t border-(--color-border-subtle) px-3 py-4 md:px-4">
+      <Collapsible open={expanded} id={bodyId}>
+      <div className="space-y-4 border-t border-(--color-border-subtle) px-3 py-4 md:px-4">
 
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">{provider.description}</p>
@@ -747,7 +744,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         />
       )}
       </div>
-      )}
+      </Collapsible>
     </div>
   )
 }

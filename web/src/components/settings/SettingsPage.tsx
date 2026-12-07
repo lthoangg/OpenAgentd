@@ -18,12 +18,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ErrorDetails } from '@/components/ui/error-details'
+import { LoadError } from '@/components/ui/load-error'
+import { SectionCard } from '@/components/ui/section-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { errorMessage } from '@/utils/errors'
 import { PAGE_BODY, PAGE_BODY_WIDE, TEXT } from '@/components/settings/tokens'
-import { Callout } from '@/components/ui/callout'
 import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { SaveBar } from '@/components/settings/SaveBar'
@@ -168,7 +170,7 @@ export function SettingsSkeleton({ label = 'Loading settings' }: { label?: strin
       {[0, 1].map((i) => (
         <div key={i} className="space-y-3">
           <Skeleton className="h-3 w-32" />
-          <div className="overflow-hidden rounded-sm border border-(--color-border) bg-(--bg-card)">
+          <div className="overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-card)">
             <div className="space-y-3 px-4 py-4">
               <Skeleton className="h-3 w-1/3" />
               <Skeleton className="h-9 w-full" />
@@ -180,20 +182,50 @@ export function SettingsSkeleton({ label = 'Loading settings' }: { label?: strin
   )
 }
 
-function SettingsError({ error }: { error: unknown }) {
-  const queryClient = useQueryClient()
+/** A list still loading (providers, extensions, keys, plugins): its rows, two lines each, in its card. */
+export function SettingsListSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
   return (
-    <Callout
-      tone="error"
-      role="alert"
-      title="Couldn't load these settings"
-      action={
-        <Button size="sm" variant="secondary" onClick={() => { void queryClient.refetchQueries({ type: 'active' }) }}>
-          Retry
-        </Button>
-      }
-    >
-      {error instanceof Error ? error.message : String(error)}
-    </Callout>
+    <SectionCard role="status" aria-label={label} className="oa-fade-in-late">
+      <div className="divide-y divide-(--color-border-subtle)">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-3">
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+        ))}
+      </div>
+    </SectionCard>
   )
+}
+
+/**
+ * The one failed load in Settings (DESIGN.md → Rulebook 10): "Couldn't load
+ * X." with Retry, and the server's own words behind Details.
+ */
+export function SettingsLoadError({ message, error, onRetry, retrying }: {
+  message: string
+  error?: unknown
+  /** Defaults to refetching every query on the page. */
+  onRetry?: () => void
+  retrying?: boolean
+}) {
+  const raw = error == null ? null : errorMessage(error)
+  return (
+    <div className="space-y-1.5">
+      {onRetry
+        ? <LoadError message={message} retrying={retrying} onRetry={onRetry} />
+        : <RefetchAllLoadError message={message} />}
+      {raw && <ErrorDetails of={message.replace(/^Couldn't load /, '').replace(/\..*$/, '')} error={raw} />}
+    </div>
+  )
+}
+
+/** A failed load whose Retry refetches every query on screen. */
+function RefetchAllLoadError({ message }: { message: string }) {
+  const queryClient = useQueryClient()
+  return <LoadError message={message} onRetry={() => { void queryClient.refetchQueries({ type: 'active' }) }} />
+}
+
+function SettingsError({ error }: { error: unknown }) {
+  return <SettingsLoadError message="Couldn't load these settings." error={error} />
 }

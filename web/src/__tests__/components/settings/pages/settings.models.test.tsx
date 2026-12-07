@@ -779,12 +779,11 @@ describe('ModelsSettingsPage', () => {
       useProviders([provider('Charlie', { is_disconnected: true }), provider('Delta')])
       renderPage()
       const row = await screen.findByRole('button', { name: /Charlie/ })
-      const chip = row.querySelector('[data-slot="chip"]')?.parentElement as HTMLElement
-      // One chip, placed by the row's grid: row 2 under the text, then column 2 from md.
+      const grid = row.querySelector('[data-slot="chip"]')?.parentElement?.parentElement as HTMLElement
+      // One chip, placed by the row's grid: one column (under the text) on phones, two from md.
       expect(row.querySelectorAll('[data-slot="chip"]')).toHaveLength(1)
-      expect(chip.className).toContain('row-start-2')
-      expect(chip.className).toContain('md:row-start-1')
-      expect(chip.className).toContain('md:col-start-2')
+      expect(grid.className).toContain('grid-cols-1')
+      expect(grid.className).toContain('md:grid-cols-[minmax(0,1fr)_auto]')
       // The subline is not squeezed to one truncated line on phones.
       expect((row.querySelector('[data-provider-subline]') as HTMLElement).className).toContain('md:truncate')
     })

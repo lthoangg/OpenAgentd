@@ -253,7 +253,7 @@ describe('PluginsSettingsPage — bundles', () => {
     expect(within(row).getByText("plugin.json: unknown field 'commands' ignored")).toBeInTheDocument()
   })
 
-  it('opens a bundle to show where it lives, what it adds and what will run', () => {
+  it('opens a bundle to show where it lives, what it adds and what will run', async () => {
     renderPage(WITH_BUNDLES)
     const row = bundleRow('changelog-tools')
     const toggle = within(row).getByRole('button')
@@ -282,7 +282,8 @@ describe('PluginsSettingsPage — bundles', () => {
 
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(within(row).queryByText('Path')).toBeNull()
+    // The details fold closed (ui/collapsible), then leave.
+    await waitFor(() => expect(within(row).queryByText('Path')).toBeNull())
     expect(within(row).queryByText('npx -y @example/github-mcp')).toBeNull()
   })
 

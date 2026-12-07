@@ -4,20 +4,17 @@
  * plugins add more on their own pages. Each row opens to the full
  * description the model gets.
  */
-import { ChevronRight } from 'lucide-react'
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 
 import { useRegistryQuery } from '@/queries'
 import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/ui/panel-tokens'
-import { Callout } from '@/components/ui/callout'
-import { Button } from '@/components/ui/button'
-import { ErrorDetails } from '@/components/ui/error-details'
 import { Collapsible } from '@/components/ui/collapsible'
-import { SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
+import { InlineCode } from '@/components/ui/inline-code'
+import { DisclosureButton } from '@/components/ui/link-row'
+import { SettingsLoadError, SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
 import { cn } from '@/lib/utils'
-import { errorMessage } from '@/utils/errors'
 
 /** Each tool's group; a tool not named here goes under Other. */
 const GROUPS: { title: string; tools: string[] }[] = [
@@ -54,9 +51,7 @@ export function groupTools(tools: ToolCatalogEntry[]): { title: string; tools: T
 function withCode(text: string): ReactNode {
   return text.split(/(`[^`\n]+`)/).map((part, i) =>
     part.length > 2 && part.startsWith('`') && part.endsWith('`') ? (
-      <code key={i} className="rounded-xs bg-(--bg-key) px-1 font-mono text-[0.9em] text-(--color-text-2)">
-        {part.slice(1, -1)}
-      </code>
+      <InlineCode key={i}>{part.slice(1, -1)}</InlineCode>
     ) : (
       <Fragment key={i}>{part}</Fragment>
     ),
@@ -76,26 +71,15 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
       </span>
     </span>
   )
-  if (!tool.details) return <div className="flex gap-2 px-3 py-2.5 pl-9 md:px-4 md:py-3 md:pl-10">{summary}</div>
+  if (!tool.details) return <div className="flex px-4 py-3 pl-9.5">{summary}</div>
 
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={detailsId}
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:px-4 md:py-3"
-      >
-        <ChevronRight
-          size={14}
-          aria-hidden
-          className={cn('mt-0.5 shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-90')}
-        />
+      <DisclosureButton open={open} controls={detailsId} onClick={() => setOpen((o) => !o)}>
         {summary}
-      </button>
+      </DisclosureButton>
       <Collapsible open={open} id={detailsId}>
-        <div className="px-3 pb-3.5 pl-9 md:px-4 md:pl-10">
+        <div className="px-4 pb-3.5 pl-9.5">
           <p className={cn('max-w-prose whitespace-pre-line', TEXT.hint, 'text-(--color-text-2)')}>{withCode(tool.details)}</p>
         </div>
       </Collapsible>
@@ -114,17 +98,15 @@ export function ToolsSettingsPage() {
       {loading ? (
         <SettingsSkeleton label="Loading tools" />
       ) : registry.isError ? (
-        <Callout
-          tone="error"
-          role="alert"
-          title="Couldn't load the tools"
-          action={<Button size="sm" onClick={() => { void registry.refetch() }}>Retry</Button>}
-        >
-          Check that the server is running, then Retry.
-          <ErrorDetails of="the tools" error={errorMessage(registry.error)} />
-        </Callout>
+        <SettingsLoadError
+          message="Couldn't load the tools. Check that the server is running, then Retry."
+          error={registry.error}
+          onRetry={() => { void registry.refetch() }}
+          retrying={registry.isFetching}
+        />
       ) : (
-        <div className="space-y-6">
+        // The page sets the space between sections; no inner stack of its own.
+        <>
           {groups.map((g) => (
             <PanelSection key={g.title} title={g.title} flush>
               {g.tools.map((t) => (
@@ -133,7 +115,7 @@ export function ToolsSettingsPage() {
             </PanelSection>
           ))}
           <p className="text-meta text-(--color-text-muted)">Open a tool to see everything the agent is told about it. More tools come from connectors and plugins, which you manage on their own pages.</p>
-        </div>
+        </>
       )}
     </SettingsPage>
   )

@@ -12,6 +12,8 @@ mock.module("pele/lazy", () => ({
 }))
 
 import { FileRefContext, type FileRefOpener } from "@/components/FileRefLink"
+import { restoreDockStrip } from "@/components/WorkspacePanel/dock-strip"
+import { RESULT_TAB } from "@/components/WorkspacePanel/dock-tabs"
 import { isShellLanguage, registerTerminalRunner } from "@/lib/terminal-run"
 import { MarkdownBlock } from "@/utils/markdown"
 
@@ -53,7 +55,14 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Images and video", "Diagrams and math", "Code"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code"])
+  })
+
+  it("names the canvas tab a goal's check opens, and a saved Goal tab comes back as it", () => {
+    // That the tab opens by itself when a check ends is AgentChatView.session-work.test.
+    expect(rule("Goals")).toContain(`${RESULT_TAB.title} tab opens by itself`)
+    const restored = restoreDockStrip({ v: 3, tabs: [{ id: "goal", type: "goal", title: "Goal" }], active: "goal" })
+    expect(restored?.tabs.map((tab) => tab.title)).toEqual([RESULT_TAB.title])
   })
 
   it("runs a block in every fence language the guide names for commands", () => {

@@ -56,8 +56,7 @@ async function renderList(changes: WorkspaceChangesResponse, expanded: string[] 
           selectedFilePath={null}
           expandedDiffs={new Set(expanded)}
           toggleDiffExpanded={() => {}}
-          setMobileFileActions={() => {}}
-          setDesktopFileActions={() => {}}
+          onFileActions={() => {}}
           {...overrides}
         />
       </QueryClientProvider>,
@@ -201,27 +200,27 @@ describe('Changes list rows', () => {
 
   it('opens the file’s actions menu from ⋯ under the button on desktop', async () => {
     const user = userEvent.setup()
-    const setDesktopFileActions = mock((_value: unknown) => {})
-    const setMobileFileActions = mock((_value: unknown) => {})
-    await renderList(changesOf(['a.ts']), [], { setDesktopFileActions, setMobileFileActions })
+    const onFileActions = mock((_file: unknown, _at?: unknown) => {})
+    await renderList(changesOf(['a.ts']), [], { onFileActions })
 
     await user.click(screen.getByRole('button', { name: 'More actions for a.ts' }))
 
-    expect(setMobileFileActions).not.toHaveBeenCalled()
-    expect(setDesktopFileActions).toHaveBeenCalledTimes(1)
-    expect(setDesktopFileActions.mock.calls[0][0]).toMatchObject({ file: { path: 'a.ts' }, x: expect.any(Number), y: expect.any(Number) })
+    // At a point: the right-click menu, not the phone's sheet.
+    expect(onFileActions).toHaveBeenCalledTimes(1)
+    expect(onFileActions.mock.calls[0][0]).toMatchObject({ path: 'a.ts' })
+    expect(onFileActions.mock.calls[0][1]).toEqual({ x: expect.any(Number), y: expect.any(Number) })
   })
 
   it('opens the same actions as a sheet from ⋯ on a phone', async () => {
     const user = userEvent.setup()
-    const setDesktopFileActions = mock((_value: unknown) => {})
-    const setMobileFileActions = mock((_value: unknown) => {})
-    await renderList(changesOf(['a.ts']), [], { mobile: true, setDesktopFileActions, setMobileFileActions })
+    const onFileActions = mock((_file: unknown, _at?: unknown) => {})
+    await renderList(changesOf(['a.ts']), [], { mobile: true, onFileActions })
 
     await user.click(screen.getByRole('button', { name: 'More actions for a.ts' }))
 
-    expect(setDesktopFileActions).not.toHaveBeenCalled()
-    expect(setMobileFileActions.mock.calls[0][0]).toMatchObject({ path: 'a.ts' })
+    // No point: the phone's sheet.
+    expect(onFileActions.mock.calls[0][0]).toMatchObject({ path: 'a.ts' })
+    expect(onFileActions.mock.calls[0][1]).toBeUndefined()
   })
 })
 
@@ -259,8 +258,7 @@ describe('Changes load errors', () => {
           selectedFilePath={null}
           expandedDiffs={new Set()}
           toggleDiffExpanded={() => {}}
-          setMobileFileActions={() => {}}
-          setDesktopFileActions={() => {}}
+          onFileActions={() => {}}
         />
       </QueryClientProvider>,
     )
@@ -281,8 +279,7 @@ describe('Changes load errors', () => {
           selectedFilePath={null}
           expandedDiffs={new Set()}
           toggleDiffExpanded={() => {}}
-          setMobileFileActions={() => {}}
-          setDesktopFileActions={() => {}}
+          onFileActions={() => {}}
         />
       </QueryClientProvider>,
     )

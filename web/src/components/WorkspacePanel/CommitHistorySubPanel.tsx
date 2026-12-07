@@ -16,6 +16,7 @@ import {
   safeDecodeURIComponent,
 } from './diff-helpers'
 import { CommitDetail } from './CommitDetail'
+import type { Point } from './git-actions-state'
 import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 
@@ -54,10 +55,10 @@ export interface CommitHistorySubPanelProps {
   commitsScrollRef: React.RefObject<HTMLDivElement | null>
   openCommitTab: (commit: GitCommit) => void
   mobile?: boolean
-  setMobileCommitActions: React.Dispatch<React.SetStateAction<CommitTarget | null>>
-  setDesktopCommitActions: React.Dispatch<React.SetStateAction<(CommitTarget & { x: number; y: number }) | null>>
-  setMobileFileActions: React.Dispatch<React.SetStateAction<ChangedFileInfo | null>>
-  setDesktopFileActions: React.Dispatch<React.SetStateAction<{ file: ChangedFileInfo; x: number; y: number } | null>>
+  /** Opens a commit's actions: at the pointer, or (with no point) a phone's sheet. */
+  onCommitActions: (commit: CommitTarget, at?: Point) => void
+  /** Opens a changed file's actions: at the pointer, or (with no point) a phone's sheet. */
+  onFileActions: (file: ChangedFileInfo, at?: Point) => void
 }
 
 /** History: the commit list of the current branch, newest first, paged as it scrolls. */
@@ -74,10 +75,8 @@ function CommitHistorySubPanelView({
   commitsScrollRef,
   openCommitTab,
   mobile = false,
-  setMobileCommitActions,
-  setDesktopCommitActions,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onCommitActions,
+  onFileActions,
 }: CommitHistorySubPanelProps) {
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const hasNextPageRef = useRef(gitHistory.hasNextPage)
@@ -140,8 +139,7 @@ function CommitHistorySubPanelView({
               openCommitTab={openCommitTab}
               setExpandedCommitSha={setExpandedCommitSha}
               setExpandedCommitFiles={setExpandedCommitFiles}
-              setMobileCommitActions={setMobileCommitActions}
-              setDesktopCommitActions={setDesktopCommitActions}
+              onCommitActions={onCommitActions}
               // Only the open row gets the detail, so its loading re-renders that row alone.
               detail={isExpanded ? (
                 <CommitDetail
@@ -151,8 +149,7 @@ function CommitHistorySubPanelView({
                   expandedCommitFiles={expandedCommitFiles}
                   setExpandedCommitFiles={setExpandedCommitFiles}
                   mobile={mobile}
-                  setMobileFileActions={setMobileFileActions}
-                  setDesktopFileActions={setDesktopFileActions}
+                  onFileActions={onFileActions}
                 />
               ) : null}
             />
@@ -192,8 +189,7 @@ interface CommitRowProps {
   openCommitTab: (commit: GitCommit) => void
   setExpandedCommitSha: CommitHistorySubPanelProps['setExpandedCommitSha']
   setExpandedCommitFiles: CommitHistorySubPanelProps['setExpandedCommitFiles']
-  setMobileCommitActions: CommitHistorySubPanelProps['setMobileCommitActions']
-  setDesktopCommitActions: CommitHistorySubPanelProps['setDesktopCommitActions']
+  onCommitActions: CommitHistorySubPanelProps['onCommitActions']
 }
 
 /**
@@ -210,8 +206,7 @@ const CommitRow = memo(function CommitRow({
   openCommitTab,
   setExpandedCommitSha,
   setExpandedCommitFiles,
-  setMobileCommitActions,
-  setDesktopCommitActions,
+  onCommitActions,
 }: CommitRowProps) {
   const isExpanded = detail !== null
   const subject = safeDecodeURIComponent(commit.subject)
@@ -242,17 +237,17 @@ const CommitRow = memo(function CommitRow({
           aria-expanded={isExpanded}
           onClick={(e) => toggleCommit(e.currentTarget)}
           enabled={mobile}
-          onLongPress={() => setMobileCommitActions(target)}
+          onLongPress={() => onCommitActions(target)}
           onContextMenu={(e) => {
             if (mobile) return
             e.preventDefault()
-            setDesktopCommitActions({ ...target, x: e.clientX, y: e.clientY })
+            onCommitActions(target, { x: e.clientX, y: e.clientY })
           }}
           onKeyDown={(e) => {
             if (mobile || !isMenuKey(e)) return
             e.preventDefault()
             const at = menuPointFor(e.currentTarget)
-            setDesktopCommitActions({ ...target, x: at.clientX, y: at.clientY })
+            onCommitActions(target, { x: at.clientX, y: at.clientY })
           }}
           className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 px-3 py-1.5 text-left outline-none focus-key:bg-(--bg-key)/60"
         >

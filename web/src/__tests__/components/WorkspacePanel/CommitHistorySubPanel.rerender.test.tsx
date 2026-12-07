@@ -45,10 +45,8 @@ const base: Omit<Props, 'commits'> = {
   commitsScrollRef: { current: null },
   openCommitTab: noop,
   mobile: true,
-  setMobileCommitActions: noop,
-  setDesktopCommitActions: noop,
-  setMobileFileActions: noop,
-  setDesktopFileActions: noop,
+  onCommitActions: noop,
+  onFileActions: noop,
 }
 
 describe('CommitHistorySubPanel re-renders', () => {

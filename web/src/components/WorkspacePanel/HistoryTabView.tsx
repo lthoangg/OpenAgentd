@@ -28,10 +28,8 @@ export function HistoryTabView({
   status,
   onRefresh,
   openCommitTab,
-  setMobileCommitActions,
-  setDesktopCommitActions,
-  setMobileFileActions,
-  setDesktopFileActions,
+  onCommitActions,
+  onFileActions,
 }: {
   workspace: string
   /** The workspace's Git view state (the open commit and its open files). */
@@ -44,10 +42,8 @@ export function HistoryTabView({
   status: WorkspaceStatusResponse | undefined
   onRefresh: () => void
   openCommitTab: (commit: GitCommit) => void
-  setMobileCommitActions: CommitHistorySubPanelProps['setMobileCommitActions']
-  setDesktopCommitActions: CommitHistorySubPanelProps['setDesktopCommitActions']
-  setMobileFileActions: CommitHistorySubPanelProps['setMobileFileActions']
-  setDesktopFileActions: CommitHistorySubPanelProps['setDesktopFileActions']
+  onCommitActions: CommitHistorySubPanelProps['onCommitActions']
+  onFileActions: CommitHistorySubPanelProps['onFileActions']
 }) {
   const commitsScrollRef = useRef<HTMLDivElement>(null)
   const rememberScroll = useScrollMemory(`review:${workspace}:commits`, commitsScrollRef)
@@ -131,10 +127,8 @@ export function HistoryTabView({
           commitsScrollRef={commitsScrollRef}
           openCommitTab={openCommitTab}
           mobile={mobile}
-          setMobileCommitActions={setMobileCommitActions}
-          setDesktopCommitActions={setDesktopCommitActions}
-          setMobileFileActions={setMobileFileActions}
-          setDesktopFileActions={setDesktopFileActions}
+          onCommitActions={onCommitActions}
+          onFileActions={onFileActions}
         />
       </div>
     </div>

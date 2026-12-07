@@ -29,8 +29,7 @@ function props(files: ChangedFileInfo[], expanded: Set<string> = new Set()): Pro
     expandedCommitFiles: expanded,
     setExpandedCommitFiles: noop,
     mobile: false,
-    setMobileFileActions: noop,
-    setDesktopFileActions: noop,
+    onFileActions: noop,
   }
 }
 

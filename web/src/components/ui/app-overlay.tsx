@@ -111,7 +111,9 @@ const OVERLAY_HEADER_BUTTON_CLASS = 'md:size-7'
  * across the top that took the upper third of each button's target. The
  * strip between the buttons still pulls the sheet down.
  */
-const SHEET_BAR_BUTTON_CLASS = 'relative z-20 touch-hit h-(--phone-control) min-w-(--phone-control) bg-transparent! text-(--color-accent)! active:opacity-50'
+// The focus ring sits inside the button: Done ends 8px from the screen's
+// edge, so the global ring (2px outside) ran off the sheet.
+const SHEET_BAR_BUTTON_CLASS = 'relative z-20 touch-hit h-(--phone-control) min-w-(--phone-control) bg-transparent! text-(--color-accent)! active:opacity-50 focus-visible:-outline-offset-2'
 
 export function OverlayHeader({
   title,

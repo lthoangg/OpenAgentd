@@ -239,7 +239,7 @@ function BlockFolderDialog({ open, onClose, onPick }: { open: boolean; onClose: 
               <button
                 type="button"
                 aria-label="Up one folder"
-                className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
+                className="w-full rounded-xs px-2 py-1.5 text-left text-xs hover:bg-(--color-fill-hover)"
                 onClick={() => void browse(browser.parent)}
               >
                 ..
@@ -258,7 +258,7 @@ function BlockFolderDialog({ open, onClose, onPick }: { open: boolean; onClose: 
               <button
                 type="button"
                 key={dir.path}
-                className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
+                className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-xs hover:bg-(--color-fill-hover)"
                 onClick={() => void browse(dir.path)}
               >
                 <Folder size={14} className="shrink-0" aria-hidden="true" />

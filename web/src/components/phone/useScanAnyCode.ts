@@ -27,6 +27,8 @@ export const CAMERA_OFF = 'Camera access is off. Turn it on for OpenAgentd in Se
 export const ALREADY_IN = 'This phone is already in your account. To add another iPhone, iPad or computer, scan the code it shows.'
 /** This phone cannot hold an account (the shell says why in `unsupported`). */
 export const ADD_NOT_HERE = 'Adding devices is not available on this phone.'
+/** An invitation the account would not take: the shell's words go behind Details. */
+export const JOIN_FAILED = "Couldn't join with this code. Ask for a new code on the computer, then scan it."
 export const SIGN_IN_TO_ADD = 'Sign in on this phone before adding a device. If this is your first device, sign in on the computer instead.'
 
 /** A sign-in on its way: the phone can finish it, then add the computer. */
@@ -44,12 +46,15 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
 }) {
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** The shell's own words for a failed join, shown under Details. */
+  const [detail, setDetail] = useState<string | null>(null)
   const status = usePhoneCloudStatus().data
   const join = usePhoneJoinInvite()
   const cantAdd = useCantAddMessage()
 
   const scan = async () => {
     setError(null)
+    setDetail(null)
     setScanning(true)
     const outcome = await scanQrCode().finally(() => setScanning(false))
     if (outcome.kind === 'denied') {
@@ -77,7 +82,7 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
         setError(ALREADY_IN)
         return
       }
-      join.mutate(text, { onSuccess: onJoining, onError: (e) => setError(e.message) })
+      join.mutate(text, { onSuccess: onJoining, onError: (e) => { setError(JOIN_FAILED); setDetail(e.message) } })
       return
     }
     const link = parseConnectLink(text)
@@ -89,5 +94,11 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
   }
 
   // "Can't add devices" names who can once the account's list is in.
-  return { scan, scanning, error: error === CANT_ADD_DEVICES ? cantAdd : error, clearError: () => setError(null) }
+  return {
+    scan,
+    scanning,
+    error: error === CANT_ADD_DEVICES ? cantAdd : error,
+    detail: error === JOIN_FAILED ? detail : null,
+    clearError: () => setError(null),
+  }
 }

@@ -13,9 +13,10 @@ const MODELS = [
 let settings: { model: string | null; thinking_level: string | null } = { model: null, thinking_level: null }
 let saved: unknown[] = []
 let phone = false
+let loadError: Error | null = null
 
 mock.module('@/queries', () => ({
-  useAgentSettingsQuery: () => ({ data: settings, isLoading: false, isError: false, error: null }),
+  useAgentSettingsQuery: () => ({ data: loadError ? undefined : settings, isLoading: false, isError: loadError !== null, error: loadError }),
   useRegistryQuery: () => ({ data: { tools: [], skills: [], providers: ['openai'], models: MODELS } }),
   useUpdateAgentSettingsMutation: () => ({ mutate: (patch: unknown) => { saved.push(patch) }, isPending: false }),
 }))
@@ -34,10 +35,20 @@ const { DefaultModelCard } = await import('@/components/settings/DefaultModelCar
 beforeEach(() => {
   saved = []
   phone = false
+  loadError = null
 })
 afterEach(cleanup)
 
 describe('DefaultModelCard', () => {
+  it('says the model did not load and what to do, with the server text behind Details', () => {
+    loadError = new Error('GET /api/settings/agent failed: 502 {"detail":"upstream"}')
+    render(<DefaultModelCard />)
+    expect(screen.getByText("Couldn't load the default model. Check that the server is running, then reopen Settings.")).toBeTruthy()
+    expect(screen.queryByText(/upstream/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the default model' }))
+    expect(screen.getByText(/upstream/)).toBeTruthy()
+  })
+
   it('says when no model is chosen yet, and offers only text models', () => {
     settings = { model: '__PROVIDER_MODEL__', thinking_level: null }
     render(<DefaultModelCard />)

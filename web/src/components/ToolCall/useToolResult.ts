@@ -19,6 +19,8 @@ export interface RemoteTextState {
   text: string | undefined
   loading: boolean
   error: string | null
+  /** Asks again after a failure. */
+  retry: () => void
 }
 
 /**
@@ -75,7 +77,7 @@ function remoteText(load: (sessionId: string, toolCallId: string) => Promise<str
       )
       return () => { live = false; if (timer) clearTimeout(timer) }
     }, [needed, toolCallId, key, attempt])
-    return { text, loading: needed, error: mine?.error ?? null }
+    return { text, loading: needed, error: mine?.error ?? null, retry: () => setFetched(null) }
   }
 
   const clear = () => {

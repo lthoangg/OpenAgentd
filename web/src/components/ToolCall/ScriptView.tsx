@@ -6,6 +6,7 @@ import { CopyButton } from './CopyButton'
 import { SectionHeader } from './SectionHeader'
 import { parsePartialJSON } from './displayText'
 import { parseScriptLive, parseScriptResult, scriptSource, type ScriptCall } from './scriptTrace'
+import { LoadFailed } from './LoadFailed'
 
 interface ScriptViewProps {
   args: string
@@ -15,6 +16,8 @@ interface ScriptViewProps {
   /** The result is on its way from the server. */
   loading?: boolean
   loadError?: string | null
+  /** Asks for the result again after ``loadError``. */
+  onRetry?: () => void
   controls: string
   onCollapse: (control: HTMLElement) => void
 }
@@ -70,7 +73,7 @@ function CallLine({ call }: { call: ScriptCall }) {
  * calls (live while it runs, from the result after), and what it logged or
  * returned, with any error, time-limit note and save note.
  */
-export function ScriptView({ args, result, liveOutput, done, loading = false, loadError = null, controls, onCollapse }: ScriptViewProps) {
+export function ScriptView({ args, result, liveOutput, done, loading = false, loadError = null, onRetry = () => {}, controls, onCollapse }: ScriptViewProps) {
   const parsed = useMemo(() => parsePartialJSON(args), [args])
   const code = typeof parsed.code === 'string' ? parsed.code : null
   const source = useMemo(() => scriptSource(parsed), [parsed])
@@ -124,10 +127,10 @@ export function ScriptView({ args, result, liveOutput, done, loading = false, lo
           {result === undefined && loading && !loadError ? (
             // The result on its way: its lines, not the words (Rulebook 10).
             <DockLinesSkeleton label="Loading result" lines={3} className="oa-fade-in-late bg-(--bg-input) px-3 py-2.5" />
+          ) : result === undefined && loadError ? (
+            <LoadFailed what="the result" error={loadError} onRetry={onRetry} />
           ) : result === undefined ? (
-            <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">
-              {loadError ? `Couldn't load the result: ${loadError}` : 'No result.'}
-            </p>
+            <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">No result.</p>
           ) : run ? (
             <pre className={PRE}>
               {run.output || <span className="text-(--color-text-muted)">(nothing logged or returned)</span>}

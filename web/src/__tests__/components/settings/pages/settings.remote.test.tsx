@@ -177,6 +177,38 @@ describe('RemoteSettingsPage', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
+  it('names a failed sign-in and what to do, with the server text behind Details', async () => {
+    serveStatus({ state: 'guest', notice: null })
+    server.use(http.post(LOGIN_URL, () => HttpResponse.json({ detail: 'relay: connect ECONNREFUSED 10.0.0.9:443' }, { status: 502 })))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText("Couldn't sign in")).toBeTruthy()
+    expect(screen.getByText('Check your connection, then retry.')).toBeTruthy()
+    expect(screen.queryByText(/ECONNREFUSED/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from signing in' }))
+    expect(screen.getByText(/ECONNREFUSED/)).toBeTruthy()
+  })
+
+  it('says Remote control did not load and what to do, with the server text behind Details', async () => {
+    server.use(http.get(STATUS_URL, () => HttpResponse.json({ detail: 'cloud: keychain locked (errSecInteractionNotAllowed)' }, { status: 500 })))
+    renderPage()
+
+    expect(await screen.findByText("Couldn't load Remote control")).toBeTruthy()
+    expect(screen.getByText('Check that the server is running, then reopen Settings.')).toBeTruthy()
+    expect(screen.queryByText(/keychain/)).toBeNull()
+  })
+
+  it("says the account's devices did not load, with the server text behind Details", async () => {
+    serveStatus({ state: 'connected', fingerprint: 'k7f2 91ab', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 })
+    server.use(http.get(DEVICES_URL, () => HttpResponse.json({ detail: 'cloud: 503 from devices endpoint' }, { status: 503 })))
+    renderPage()
+
+    expect(await screen.findByText("Couldn't load your devices")).toBeTruthy()
+    expect(screen.queryByText(/503 from devices/)).toBeNull()
+  })
+
   it('recovers with the recovery code, then finishes in the browser', async () => {
     let sent: unknown = null
     serveStatus({ state: 'guest', notice: null })

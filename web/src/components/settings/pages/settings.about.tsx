@@ -25,6 +25,7 @@ import { openExternalUrl } from '@/lib/open-external'
 import { cn } from '@/lib/utils'
 import { useHealthQuery } from '@/queries/useHealthQuery'
 import { errorMessage } from '@/utils/errors'
+import { ErrorDetails } from '@/components/ui/error-details'
 
 // ── Identity ──────────────────────────────────────────────────────────────
 
@@ -139,9 +140,12 @@ function UpdatesSection() {
   const [status, setStatus] = useState<UpdateStatus | null>(null)
   const [pending, setPending] = useState(false)
   const [confirmRestart, setConfirmRestart] = useState(false)
+  /** What the last button did, so a failure can say what failed. */
+  const [action, setAction] = useState<UpdateAction>('check')
   const mobile = isMobileApp()
 
   async function onCheck() {
+    setAction('check')
     setPending(true)
     setStatus({ status: 'checking' })
     try {
@@ -163,6 +167,7 @@ function UpdatesSection() {
   }
 
   async function onDownload() {
+    setAction('download')
     setPending(true)
     try {
       setStatus(await downloadUpdate())
@@ -174,6 +179,7 @@ function UpdatesSection() {
   }
 
   async function onInstall() {
+    setAction('install')
     setPending(true)
     setStatus((current) => current ? { ...current, status: 'installing' } : { status: 'installing' })
     if (mobile) {
@@ -221,7 +227,8 @@ function UpdatesSection() {
         }
         description={
           <>
-            <span role="status">{statusDescription(status, mobile)}</span>
+            <span role="status">{status?.status === 'error' ? FAILED[action] : statusDescription(status, mobile)}</span>
+            {status?.status === 'error' && <ErrorDetails of={`the update ${action === 'check' ? 'check' : action}`} error={status.message} />}
             {showNotes ? (
               <ReleaseNotesButton className="mt-1.5 block" version={status.version!} fallbackNotes={status.notes} />
             ) : null}
@@ -257,6 +264,15 @@ function UpdatesSection() {
   )
 }
 
+type UpdateAction = 'check' | 'download' | 'install'
+
+/** What failed and what to do next; the updater's own words go behind Details. */
+const FAILED: Record<UpdateAction, string> = {
+  check: "Couldn't check for updates. Check your connection, then check again.",
+  download: "Couldn't download the update. Check your connection, then download again.",
+  install: "Couldn't install the update. Quit and reopen OpenAgentd, then install again.",
+}
+
 function statusTitle(status: UpdateStatus | null): string {
   if (!status) return 'not checked'
   if (status.status === 'checking') return 'checking'
@@ -284,7 +300,6 @@ function statusDescription(status: UpdateStatus | null, mobile = false): string 
     return mobile ? 'Opening the installer…' : 'Installing the update. OpenAgentd will restart when installation completes.'
   }
   if (status.status === 'up_to_date') return `OpenAgentd ${status.current_version} is the latest version.`
-  if (status.status === 'error') return "Couldn't check for updates."
   return 'Check for app updates from here.'
 }
 

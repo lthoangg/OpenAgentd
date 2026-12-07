@@ -12,6 +12,8 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PanelSection } from '@/components/ui/panel-section'
 import { scheduleClipboardClear } from '@/lib/clipboard-clear'
+import { ErrorDetails } from '@/components/ui/error-details'
+import { failureSentence } from '@/lib/failure-toast'
 
 /** Recovery codes are dash-separated groups; five to a line. */
 const GROUPS_PER_LINE = 5
@@ -99,7 +101,18 @@ export function RecoveryStep({
         <Field label={`Type group ${check[1]}`} htmlFor="recovery-second">
           <Input id="recovery-second" value={second} onChange={(event) => setSecond(event.target.value)} {...typing} />
         </Field>
-        {confirm.error && <p role="alert" className="text-xs text-(--color-error)">{confirm.error.message}</p>}
+        {confirm.error && (
+          // A wrong group comes back as a sentence for people; anything else
+          // is the machine's, behind Details.
+          failureSentence(confirm.error) ? (
+            <p role="alert" className="text-xs text-(--color-error)">{confirm.error.message}</p>
+          ) : (
+            <div role="alert" className="text-xs">
+              <p className="text-(--color-error)">Couldn't create the account. Check your connection, then confirm again.</p>
+              <ErrorDetails of="creating the account" error={confirm.error.message} />
+            </div>
+          )
+        )}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" size="sm" disabled={confirm.isPending || !first.trim() || !second.trim()}>
             Confirm

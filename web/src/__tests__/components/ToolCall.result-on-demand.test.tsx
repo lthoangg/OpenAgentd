@@ -23,7 +23,8 @@ mock.module("@/api/client/tool-results", () => ({
   }),
 }))
 
-import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react"
+import { act, render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react"
+import { useFakeTimers } from "@/__tests__/fake-timers"
 import { ToolCall } from "@/components/ToolCall"
 import { clearToolResultCache } from "@/components/ToolCall/useToolResult"
 import { useAgentStore } from "@/stores/useAgentStore"
@@ -94,6 +95,31 @@ describe("a tool result fetched on demand", () => {
     await waitFor(() => expect(screen.getByText(/late output/)).toBeTruthy(), { timeout: 3000 })
     expect(document.body.textContent).not.toContain("Couldn't load")
     expect(document.body.textContent).not.toContain("result")
+  })
+
+  it("says the output did not load, with Retry and the server text behind Details", async () => {
+    missesLeft = 5
+    const timers = useFakeTimers()
+    try {
+      render(<ToolCall name="shell" args='{"command":"ls"}' done toolCallId="c9" resultBytes={20} />)
+      fireEvent.click(row())
+      // Four quiet retries, then the failure.
+      for (let i = 0; i < 6; i += 1) {
+        await act(async () => { await Promise.resolve(); await Promise.resolve() })
+        await act(async () => { timers.tick(10_000) })
+      }
+    } finally {
+      timers.restore()
+    }
+    expect(screen.getByText("Couldn't load the output.")).toBeTruthy()
+    expect(screen.queryByText(/Tool result not found/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Details of the error from the output" }))
+    expect(screen.getByText("Tool result not found.")).toBeTruthy()
+
+    missesLeft = 0
+    answer = "[Succeeded]\n\nlate output"
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(screen.getByText(/late output/)).toBeTruthy())
   })
 
   // An applied patch's answer stays on the server: the row's stats come from

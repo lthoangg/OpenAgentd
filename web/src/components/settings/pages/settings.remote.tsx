@@ -34,6 +34,7 @@ import { RecoveryStep } from '@/components/account/RecoveryStep'
 import { COMPUTER_ROLES, RolesChoice, rolesAsked, type Roles } from '@/components/account/RolesChoice'
 import { SignOutDialog } from '@/components/account/SignOutDialog'
 import { ApiValidationError } from '@/api/client/_shared'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { ConnectQrCode } from '@/components/ConnectQrCode'
 import {
   Body,
@@ -106,6 +107,10 @@ function relayText(relay: RelayState): string {
     }
   }
 }
+
+/** What each account action is, in ``mutations`` order, for the line that says it failed. */
+const FAILED_ACTION = ['sign in', 'join the account', 'cancel', 'sign out', 'confirm the number', 'recover the account'] as const
+const FAILED_ACTION_NOUN = ['signing in', 'joining', 'cancelling', 'signing out', 'the number', 'the recovery'] as const
 
 const isForbidden = (error: unknown) => error instanceof ApiValidationError && error.status === 403
 
@@ -206,7 +211,10 @@ function DevicesSection({ status, onAdd, onSignOut, busy, part = 'all', only }: 
         only={only}
       />
       {part !== 'rows' && (devicesQ.error ?? remove.error) && (
-        <Callout tone="error" role="alert">{(devicesQ.error ?? remove.error)?.message}</Callout>
+        <Callout tone="error" role="alert" title={devicesQ.error ? "Couldn't load your devices" : "Couldn't remove the device"}>
+          Check your connection, then reopen this page.
+          <ErrorDetails of={devicesQ.error ? 'your devices' : 'removing the device'} error={(devicesQ.error ?? remove.error)?.message} />
+        </Callout>
       )}
     </>
   )
@@ -305,7 +313,8 @@ export function RemoteControlSection({ around }: {
   const mutations = [login, join, cancel, logout, pickNumber, recover]
   // Not this computer: the status stays visible, the buttons give way to a hint.
   const readOnly = mutations.some((m) => isForbidden(m.error))
-  const failure = mutations.map((m) => m.error).find((e) => e && !isForbidden(e))
+  const failedAt = mutations.findIndex((m) => m.error && !isForbidden(m.error))
+  const failure = failedAt < 0 ? null : mutations[failedAt].error
   const busy = mutations.some((m) => m.isPending)
   // Both roles on by default; the person may turn one off before signing in.
   const [roles, setRoles] = useState<Roles>(COMPUTER_ROLES)
@@ -569,7 +578,10 @@ export function RemoteControlSection({ around }: {
   return (
     <div data-remote-control="" className="space-y-6 md:space-y-8">
       {statusQ.error && (
-        <Callout tone="error" role="alert" title={`${FEATURE_NAME} is unavailable`}>{statusQ.error.message}</Callout>
+        <Callout tone="error" role="alert" title={`Couldn't load ${FEATURE_NAME}`}>
+          Check that the server is running, then reopen Settings.
+          <ErrorDetails of={FEATURE_NAME} error={statusQ.error.message} />
+        </Callout>
       )}
       {readOnly && (
         <Callout tone="info" role="status">
@@ -577,7 +589,10 @@ export function RemoteControlSection({ around }: {
         </Callout>
       )}
       {failure instanceof Error && (
-        <Callout tone="error" role="alert" title="That didn't work">{failure.message}</Callout>
+        <Callout tone="error" role="alert" title={`Couldn't ${FAILED_ACTION[failedAt]}`}>
+          Check your connection, then retry.
+          <ErrorDetails of={FAILED_ACTION_NOUN[failedAt]} error={failure.message} />
+        </Callout>
       )}
       {around ? around(parts) : content}
       {sheet.kind === 'review' && <DesktopApprovalSheet row={sheet.row} onClose={() => sendPairing({ type: 'sheet', sheet: { kind: 'none' } })} />}

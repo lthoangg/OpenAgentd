@@ -41,14 +41,14 @@ afterEach(() => {
   if (realVisibility) Object.defineProperty(Document.prototype, 'visibilityState', realVisibility)
 })
 
-function step() {
+function step(error: Error | null = null) {
   return render(
     <RecoveryStep
       code={CODE}
       check={[2, 5]}
       busy={false}
       onCancel={() => {}}
-      confirm={{ mutate: () => {}, error: null, isPending: false }}
+      confirm={{ mutate: () => {}, error, isPending: false }}
     />,
   )
 }
@@ -56,6 +56,21 @@ function step() {
 const flush = () => act(async () => { await Promise.resolve() })
 
 describe('RecoveryStep', () => {
+  it("shows the server's sentence when the groups do not match", () => {
+    step(new Error('Those are not groups 2 and 5. Check the code you saved.'))
+    fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
+    expect(screen.getByRole('alert').textContent).toBe('Those are not groups 2 and 5. Check the code you saved.')
+  })
+
+  it('says the account was not made and what to do, with machine text behind Details', () => {
+    step(new Error('cloud_signer_unreachable: {"status":503}'))
+    fireEvent.click(screen.getByRole('button', { name: 'I saved it' }))
+    expect(screen.getByText("Couldn't create the account. Check your connection, then confirm again.")).toBeTruthy()
+    expect(screen.queryByText(/cloud_signer_unreachable/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from creating the account' }))
+    expect(screen.getByText(/cloud_signer_unreachable/)).toBeTruthy()
+  })
+
   it('advises how to keep the code, and lets it be selected', () => {
     step()
     expect(screen.getByText('Keep it in a password manager, take a screenshot, or write it down. It is shown only once.')).toBeTruthy()

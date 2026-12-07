@@ -158,6 +158,17 @@ describe('AboutSettingsPage — desktop updates card', () => {
     fireEvent.click(screen.getByRole('button', { name: /check for updates?/i }))
     expect(await screen.findByRole('button', { name: /^download$/i })).toBeInTheDocument()
   })
+
+  it('says a check failed and what to do in one line, with the updater text behind Details', async () => {
+    checkResult = { status: 'error', message: 'error sending request for url (https://github.com/…/latest.json)' }
+    renderHub({ status: 'ok', version: '1.2.3' })
+    fireEvent.click(screen.getByRole('button', { name: /check for updates?/i }))
+
+    expect(await screen.findByText("Couldn't check for updates. Check your connection, then check again.")).toBeInTheDocument()
+    expect(screen.queryByText(/error sending request/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the update check' }))
+    expect(screen.getByText(/error sending request/)).toBeInTheDocument()
+  })
 })
 
 // ── Version section ───────────────────────────────────────────────────────

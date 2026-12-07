@@ -63,6 +63,7 @@ import { canonicalToolName, isPlanSubmission, isSecretRequest, opensConfirmation
 import { GoalClaimCard } from '../GoalClaimCard'
 import { UPDATE_GOAL_TOOL } from '@/lib/goal'
 import { lazySurface } from '@/lib/lazy-surface'
+import { LoadFailed } from './LoadFailed'
 
 // The body of an open `script` row, which shows only once the row is opened:
 // kept out of the startup bundle and prefetched while the app is idle.
@@ -493,9 +494,11 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
               {awaitingArgs && (usesDiffView || !formattedArgs) && (
                 <div>
                   <SectionHeader label="arguments" controls={detailsId} onCollapse={collapse} />
-                  <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">
-                    {remoteArgs.error ? `Couldn't load the arguments: ${remoteArgs.error}` : 'Loading arguments…'}
-                  </p>
+                  {remoteArgs.error ? (
+                    <LoadFailed what="the arguments" error={remoteArgs.error} onRetry={remoteArgs.retry} />
+                  ) : (
+                    <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">Loading arguments…</p>
+                  )}
                 </div>
               )}
               {usesDiffView ? (
@@ -522,6 +525,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                   done={Boolean(done)}
                   loading={remote.loading || awaitingResult}
                   loadError={remote.error ?? null}
+                  onRetry={remote.retry}
                   controls={detailsId}
                   onCollapse={collapse}
                 />
@@ -547,16 +551,20 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                               {formattedArgs ? (
                                 <><span className="select-none text-(--color-text-muted)">$ </span><ShellCommand command={formattedArgs} /></>
                               ) : (
-                                <span className="text-(--color-text-muted)">{remoteArgs.error ? `$ (could not load the command: ${remoteArgs.error})` : '$ …'}</span>
+                                <span className="text-(--color-text-muted)">$ …</span>
                               )}
                               {shellOutput ? `\n${shellOutput}` : ''}
                             </span>
-                            {awaitingResult && !shellOutput && (
-                              <span className="block text-(--color-text-muted)" role="status">
-                                {remote.error ? `Couldn't load the output: ${remote.error}` : 'Loading output…'}
-                              </span>
+                            {awaitingResult && !shellOutput && !remote.error && (
+                              <span className="block text-(--color-text-muted)" role="status">Loading output…</span>
                             )}
                           </pre>
+                          {remoteArgs.error && !formattedArgs && (
+                            <LoadFailed what="the command" error={remoteArgs.error} onRetry={remoteArgs.retry} />
+                          )}
+                          {awaitingResult && !shellOutput && remote.error && (
+                            <LoadFailed what="the output" error={remote.error} onRetry={remote.retry} />
+                          )}
                         </div>
                       ) : formattedArgs ? (
                         <pre className="max-h-[calc(8*1.55em)] sm:max-h-[calc(10*1.55em)] scroll-y whitespace-pre-wrap break-all bg-(--bg-input) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
@@ -608,9 +616,11 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                         onCollapse={collapse}
                         divided={argsShown}
                       />
-                      <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">
-                        {remote.error ? `Couldn't load the result: ${remote.error}` : 'Loading result…'}
-                      </p>
+                      {remote.error ? (
+                        <LoadFailed what="the result" error={remote.error} onRetry={remote.retry} />
+                      ) : (
+                        <p className="bg-(--bg-input) px-3 py-2.5 text-xs text-(--color-text-muted)" role="status">Loading result…</p>
+                      )}
                     </div>
                   )}
                   {shownResult && !isShellTerminal && (

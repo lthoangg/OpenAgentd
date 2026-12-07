@@ -56,6 +56,7 @@ import { Button } from '@/components/ui/button'
 import { useAppStatusWithNames } from '@/lib/account-computers'
 import { thisDeviceName } from '@/lib/device-words'
 import { Callout } from '@/components/ui/callout'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { cancelQrScan, canScanQr } from '@/lib/qr-scan'
 import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { usePhoneCloudStatus } from '@/queries/phone-cloud'
@@ -212,7 +213,12 @@ export function ServersScreen({ active, onOpenSessions }: {
         </div>
         <div className="space-y-8 px-4 pb-6">
           {allSet && connected && <Callout tone="success" role="status">{ALL_SET}</Callout>}
-          {scanner.error && <Callout tone="error" role="alert">{scanner.error}</Callout>}
+          {scanner.error && (
+            <Callout tone="error" role="alert">
+              {scanner.error}
+              <ErrorDetails of="joining" error={scanner.detail} />
+            </Callout>
+          )}
           {addError && !scanner.error && <Callout tone="error" role="alert">{addError === JOINED_WITHOUT_APPROVING ? cantAdd : addError}</Callout>}
           <AppBackendPanel
             active={active}

@@ -423,6 +423,19 @@ describe('one QR scanner for all three kinds of code', () => {
     // Closing the sheet costs happy-dom a few busy seconds on a loaded machine.
   }, 15_000)
 
+  it('says a scanned invitation did not join and what to do, with the shell text behind Details', async () => {
+    scanned = INVITE
+    shell(GUEST, { cloud_join_invite: () => { throw new Error('relay: invite slot expired (410)') } })
+    render(<ServersScreen active onOpenSessions={() => {}} />)
+    await screen.findByText('Use your computers from anywhere')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Scan QR code' })[0])
+
+    expect(await screen.findByText("Couldn't join with this code. Ask for a new code on the computer, then scan it.")).toBeTruthy()
+    expect(screen.queryByText(/invite slot expired/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from joining' }))
+    expect(screen.getByText(/invite slot expired/)).toBeTruthy()
+  })
+
   it('fills the add form from a connect code', async () => {
     scanned = 'openagentd://connect?url=http%3A%2F%2F192.168.1.40%3A4082&key=k'
     shell(GUEST)

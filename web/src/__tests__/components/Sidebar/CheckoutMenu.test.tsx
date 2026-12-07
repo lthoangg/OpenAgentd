@@ -6,10 +6,12 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { createDefaultAgentStream } from '@/stores/useAgentStore/defaults'
 import {
   cleanupSidebarHarness,
+  codingSession,
   fx,
   navigate,
   renderSidebarWithProps,
   resetSidebarHarness,
+  seedSessions,
   settleWorkspaceTree,
   worktreeChip,
 } from './harness'
@@ -21,18 +23,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('filters a repository to one worktree and starts sessions there', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Worktree session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/data/worktrees/project/task-a',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Worktree session', { workspace: '/data/worktrees/project/task-a' }))
     let resolveCalled = false
     globalThis.fetch = mock(async (input: unknown, init: unknown) => {
       const url = String(input)

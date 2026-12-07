@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
-  WORKTREE_CHIP,
   cleanupSidebarHarness,
+  codingSession,
   fx,
   renderSidebarWithProps,
   resetSidebarHarness,
+  seedSessions,
+  WORKTREE_CHIP,
   worktreeChip,
 } from './harness'
 
@@ -16,18 +18,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('renames a worktree sidebar title', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Worktree session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/data/worktrees/project/task-a',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Worktree session', { workspace: '/data/worktrees/project/task-a' }))
     let renameBody: unknown
     globalThis.fetch = mock(async (input: unknown, init: unknown) => {
       const url = String(input)
@@ -70,18 +61,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('removes deleted managed worktrees without promoting stale inverse relationships', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Worktree session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/data/worktrees/project/task-a',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Worktree session', { workspace: '/data/worktrees/project/task-a' }))
     globalThis.fetch = mock(async (input: unknown, init: unknown) => {
       const url = String(input)
       if (url.includes('/api/agent/workspace/tree')) {

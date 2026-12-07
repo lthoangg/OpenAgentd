@@ -24,25 +24,8 @@ describe('Sidebar workspace trust flow', () => {
   it('shows a running indicator on every running coding session', async () => {
     fx.sessionsData = [codingSession('session-2', 'Background running session', { running: true }, '2026-05-12T00:00:00Z')]
     fx.workspaceSessionsData = [
-      {
-        id: 'session-1',
-        title: 'Selected idle session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-      {
-        id: 'session-2',
-        title: 'Background running session',
-        agent_name: 'lead',
-        created_at: '2026-05-12T00:00:00Z',
-        updated_at: '2026-05-12T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-        running: true,
-      },
+      codingSession('session-1', 'Selected idle session'),
+      codingSession('session-2', 'Background running session', { running: true }, '2026-05-12T00:00:00Z'),
     ]
 
     await renderSidebarForSessions('session-1')
@@ -120,18 +103,7 @@ describe('Sidebar workspace trust flow', () => {
   })
 
   it('lists worktree sessions in the source repository, tagged with the worktree', async () => {
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Worktree session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/data/worktrees/project/task-a',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Worktree session', { workspace: '/data/worktrees/project/task-a' }))
     globalThis.fetch = mock(async (input: unknown) => {
       const url = String(input)
       if (url.includes('/api/agent/workspace/tree')) {
@@ -225,18 +197,7 @@ describe('Sidebar workspace trust flow', () => {
   })
 
   it('keeps the source repository visible when the active session is a worktree', async () => {
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Worktree session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/data/worktrees/project/task-a',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Worktree session', { workspace: '/data/worktrees/project/task-a' }))
     globalThis.fetch = mock(async (input: unknown) => {
       const url = String(input)
       if (url.includes('/api/agent/workspace/tree')) {
@@ -265,11 +226,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('marks grouped repositories and narrows the tree to one group', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Feature', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-      { id: 'session-2', title: 'Other', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/other' },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Feature'), codingSession('session-2', 'Other', { workspace: '/repo/other' }))
     fx.workspaceGroupsData = [{ id: 'g-acme', name: 'acme', brief: 'project = app' }]
     fx.groupIdsByRepo = { '/repo/project': ['g-acme'] }
 

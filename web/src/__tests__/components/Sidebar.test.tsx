@@ -111,11 +111,10 @@ describe('Sidebar workspace trust flow', () => {
 
   describe('getting around', () => {
     const twoWorkspaces = () => {
-      fx.sessionsData = [
-        { id: 'session-1', title: 'Feature', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-        { id: 'session-2', title: 'Other work', agent_name: 'lead', created_at: '2026-05-12T00:00:00Z', updated_at: '2026-05-12T00:00:00Z', mode: 'coding', workspace: '/repo/other' },
-      ]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(
+        codingSession('session-1', 'Feature'),
+        codingSession('session-2', 'Other work', { workspace: '/repo/other' }, '2026-05-12T00:00:00Z'),
+      )
     }
 
     it('starts a new chat from the header the way ⌘N does', async () => {

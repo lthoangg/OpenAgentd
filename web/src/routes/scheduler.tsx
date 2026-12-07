@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Seal } from '@/components/brand/Logo'
+import { LoadingSplash } from '@/components/LoadingSplash'
 import { useUIStore } from '@/stores/useUIStore'
 
 export function SchedulerPage() {
@@ -19,9 +19,5 @@ export function SchedulerPage() {
     void navigate({ to: '/', replace: true })
   }, [task, navigate])
 
-  return (
-    <main className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)" role="status" aria-label="Loading OpenAgentd" aria-live="polite">
-      <Seal size={88} className="text-(--color-text)" />
-    </main>
-  )
+  return <LoadingSplash label="Opening Automations" message="Opening Automations…" />
 }

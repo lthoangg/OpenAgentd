@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Seal } from '@/components/brand/Logo'
+import { LoadingSplash } from '@/components/LoadingSplash'
 import { isTelemetryRange, openTelemetry } from '@/stores/useTelemetryStore'
 
 export function TelemetryPage() {
@@ -21,9 +21,5 @@ export function TelemetryPage() {
     void navigate({ to: '/', replace: true })
   }, [days, traceId, session, navigate])
 
-  return (
-    <main className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)" role="status" aria-label="Loading OpenAgentd" aria-live="polite">
-      <Seal size={88} className="text-(--color-text)" />
-    </main>
-  )
+  return <LoadingSplash label="Opening Usage" message="Opening Usage…" />
 }

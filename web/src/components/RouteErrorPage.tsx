@@ -4,23 +4,26 @@
  * again renders the route afresh, Reload restarts the app.
  */
 import { Button } from '@/components/ui/button'
-import { ErrorNotice, errorOf } from '@/components/ErrorNotice'
+import { ErrorDetails } from '@/components/ui/error-details'
+import { Splash } from '@/components/ui/splash'
+import { CopyErrorButton, errorOf } from '@/components/ErrorNotice'
 
 export function RouteErrorPage({ error, reset }: { error: unknown; reset: () => void }) {
+  const err = errorOf(error)
   return (
-    <div className="mobile-safe-shell mobile-viewport flex h-dvh items-center justify-center bg-(--bg-page)">
-      <ErrorNotice
-        heading="h1"
-        title="Something went wrong"
-        description="This screen hit an unexpected error."
-        error={errorOf(error)}
-        actions={(
-          <>
-            <Button onClick={reset}>Retry</Button>
-            <Button variant="quiet" onClick={() => window.location.reload()}>Reload</Button>
-          </>
-        )}
-      />
-    </div>
+    <Splash
+      tone="alert"
+      title="Something went wrong"
+      message="This screen hit an unexpected error."
+      actions={(
+        <>
+          <Button variant="primary" onClick={reset}>Retry</Button>
+          <Button variant="quiet" onClick={() => window.location.reload()}>Reload</Button>
+          <CopyErrorButton error={err} />
+        </>
+      )}
+    >
+      <ErrorDetails of="this screen" error={err.message} className="flex flex-col items-center" />
+    </Splash>
   )
 }

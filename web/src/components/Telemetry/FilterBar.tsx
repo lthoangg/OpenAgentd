@@ -7,12 +7,19 @@
  * selection that is no longer in the window stays listed so the trigger can
  * still show it. Sessions are too many for a picker: one is chosen from the
  * Sessions card or the palette and shows here as a removable chip.
+ *
+ * A phone, or a bar narrower than `FOLD_BELOW` (Usage in a canvas beside the
+ * chat), keeps the range in the bar and folds the rest behind one "Filters"
+ * button (a sheet on a phone, a popover elsewhere), so the numbers start
+ * under one row of controls.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useElementWidthSelect } from '@/hooks/use-element-width'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
@@ -23,6 +30,10 @@ import { workspaceName } from './model'
 import { ModelName } from '@/components/ui/model-name'
 
 const ALL = '__all__'
+
+/** Below this bar width the filters fold behind "Filters"; all of them need about 560px. */
+const FOLD_BELOW = 640
+const isNarrow = (width: number) => width < FOLD_BELOW
 
 const RANGE_LABEL: Record<TelemetryRange, string> = { 1: '24h', 7: '7d', 30: '30d', 90: '90d' }
 const RANGE_TITLE: Record<TelemetryRange, string> = {
@@ -81,7 +92,10 @@ export function FilterBar({
   const filtered = workspace !== null || model !== null || session !== null || errorsOnly
   const activeCount = [workspace, model, session].filter((value) => value !== null).length + (errorsOnly ? 1 : 0)
   const isPhone = useIsPhone()
+  const barRef = useRef<HTMLDivElement>(null)
+  const narrow = useElementWidthSelect(barRef, isNarrow)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const filtersLabel = activeCount > 0 ? `Filters · ${activeCount}` : 'Filters'
 
   // One set of filters, drawn in the bar on a wide screen and in a sheet on a phone.
   const filters = (
@@ -147,12 +161,14 @@ export function FilterBar({
       )}
 
       {onErrorsOnlyChange && (
+        // A toggle among pickers: it wears their wash at rest and the
+        // selection fill when on, so it never reads as a bare label.
         <Button
           size="sm"
-          variant="quiet"
+          variant="secondary"
           aria-pressed={errorsOnly}
           onClick={() => onErrorsOnlyChange(!errorsOnly)}
-          className={cn('h-7 shrink-0 pointer-coarse:min-h-9', errorsOnly && 'bg-(--bg-key) text-(--color-text)')}
+          className={cn('h-7 shrink-0 pointer-coarse:min-h-9', errorsOnly && 'bg-(--color-fill-selected) hover:bg-(--color-fill-selected)')}
         >
           Failed only
         </Button>
@@ -167,7 +183,7 @@ export function FilterBar({
   )
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--color-border-subtle) px-3 py-2 sm:px-4">
+    <div ref={barRef} className="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--color-border-subtle) px-3 py-2 sm:px-4">
       <span className="text-meta text-(--color-text-subtle) max-sm:sr-only" aria-hidden="true">Range</span>
       <SegmentedControl
         label="Time range"
@@ -192,7 +208,7 @@ export function FilterBar({
             aria-haspopup="dialog"
             className="shrink-0"
           >
-            {activeCount > 0 ? `Filters · ${activeCount}` : 'Filters'}
+            {filtersLabel}
           </Button>
           <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Usage filters">
             <div data-usage-filters="" className="flex flex-col items-start gap-3 px-4 pb-4">
@@ -200,6 +216,21 @@ export function FilterBar({
             </div>
           </BottomSheet>
         </>
+      ) : narrow ? (
+        <Popover>
+          <PopoverTrigger
+            render={(
+              <Button size="sm" variant={filtered ? 'secondary' : 'quiet'} className="h-7 shrink-0">
+                {filtersLabel}
+              </Button>
+            )}
+          />
+          <PopoverContent align="start" sideOffset={6} role="dialog" aria-label="Usage filters" className="w-56 p-2">
+            <div data-usage-filters="" className="flex flex-col items-start gap-2">
+              {filters}
+            </div>
+          </PopoverContent>
+        </Popover>
       ) : (
         filters
       )}

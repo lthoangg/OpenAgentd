@@ -5,13 +5,13 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render } from '@testing-library/react'
-import { AppOverlay } from '@/components/ui/app-overlay'
+import { AppOverlay, OverlayHeader } from '@/components/ui/app-overlay'
 
 const originalMatchMedia = window.matchMedia
 
 function stubMobile(matches: boolean) {
   window.matchMedia = ((query: string) => ({
-    matches: query.includes('max-width') ? matches : false,
+    matches: query.includes('max-width') || query.includes('pointer: coarse') || query.includes('hover: none') ? matches : false,
     media: query,
     onchange: null,
     addListener: () => {},
@@ -47,5 +47,13 @@ describe('AppOverlay — phone sheet', () => {
     stubMobile(true)
     render(<AppOverlay open onClose={() => {}} label="Command palette" variant="palette"><p>Body</p></AppOverlay>)
     expect(grabber()).toBeNull()
+  })
+
+  it("draws Done's focus ring inside it, so the ring stays on the sheet at the screen's edge", () => {
+    stubMobile(true)
+    render(<AppOverlay open onClose={() => {}} label="Keyboard shortcuts"><OverlayHeader title="Keyboard shortcuts" onClose={() => {}} /></AppOverlay>)
+    const done = document.querySelector('[data-sheet-done]') as HTMLElement
+    expect(done).not.toBeNull()
+    expect(done.className).toContain('focus-visible:-outline-offset-2')
   })
 })

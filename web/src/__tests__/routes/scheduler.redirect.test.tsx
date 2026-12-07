@@ -7,10 +7,12 @@ import { cleanup, render } from '@testing-library/react'
 
 const navigate = mock(() => Promise.resolve())
 let search: Record<string, unknown> = {}
+let phone = false
 mock.module('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useSearch: () => search,
 }))
+mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => phone }))
 
 import { SchedulerPage } from '@/routes/scheduler'
 import { useUIStore } from '@/stores/useUIStore'
@@ -19,7 +21,8 @@ afterEach(() => {
   cleanup()
   navigate.mockClear()
   search = {}
-  useUIStore.setState({ schedulerOpenPending: false, scheduledTaskFocus: null })
+  phone = false
+  useUIStore.setState({ schedulerOpenPending: false, scheduledTaskFocus: null, schedulerOpen: false })
 })
 
 describe('/scheduler', () => {
@@ -35,5 +38,13 @@ describe('/scheduler', () => {
     render(<SchedulerPage />)
 
     expect(useUIStore.getState()).toMatchObject({ schedulerOpenPending: true, scheduledTaskFocus: null })
+  })
+
+  it('on a phone opens Automations over Chats at once: no workspace is coming to wait for', () => {
+    phone = true
+    search = { task: 'task-3' }
+    render(<SchedulerPage />)
+
+    expect(useUIStore.getState()).toMatchObject({ schedulerOpen: true, schedulerOpenPending: false, scheduledTaskFocus: 'task-3' })
   })
 })

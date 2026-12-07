@@ -1,7 +1,8 @@
 /**
  * ContextMeter — the run deck's context ring: how full the context is before
  * older messages are summarized, with the numbers and "Summarize now" behind
- * a click. The number stays beside the ring, except on a phone.
+ * a click. The number always stays beside the ring: alone, a near-empty ring
+ * read as an unticked radio button next to the model chip.
  *
  * It shows from a session's first message with either Detail setting.
  *
@@ -48,7 +49,9 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
           {/* Thinner on a phone, with square ends: a gauge at rest, not a
               spinner beside Send (Phone system, mockup C6). */}
           <circle cx="9" cy="9" r={RADIUS} fill="none" stroke="var(--color-border-strong)" strokeWidth="2" className="phone:stroke-[1.5]" />
-          <circle
+          {/* Nothing to fill at 0%: a round cap on an empty arc draws a dot,
+              and the ring read as a spinner. */}
+          {progress > 0 && <circle
             cx="9"
             cy="9"
             r={RADIUS}
@@ -59,10 +62,9 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             className="phone:stroke-[1.5] phone:[stroke-linecap:butt]"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
-          />
+          />}
         </svg>
-        {/* The number beside the ring, always (a phone has room for the ring only). */}
-        <span className="phone:hidden">{percent}%</span>
+        <span>{percent}%</span>
       </PopoverTrigger>
       <PopoverContent side="top" align="end" sideOffset={8} className="w-60 gap-2 p-3">
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}

@@ -61,4 +61,14 @@ describe('ContextMeter', () => {
     fireEvent.click(ring)
     expect(screen.getByRole('button', { name: 'Summarize now' })).toBeTruthy()
   })
+
+  it('draws only its track while empty, so 0% never shows a dot like a spinner', () => {
+    const { rerender } = render(<ContextMeter input={0} output={0} trigger={50000} canSummarize={false} />)
+    const ring = screen.getByRole('button', { name: /^Context 0% full/ })
+    expect(ring.querySelectorAll('circle')).toHaveLength(1)
+    expect(ring.textContent).toBe('0%')
+
+    rerender(<ContextMeter input={1000} output={0} trigger={50000} canSummarize={false} />)
+    expect(ring.querySelectorAll('circle')).toHaveLength(2)
+  })
 })

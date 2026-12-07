@@ -11,6 +11,8 @@ import { TaskListPane, type TaskListPaneProps } from '@/components/SchedulerPane
 
 afterEach(cleanup)
 
+const TASK = { id: 't', slug: 't', name: 'Nightly build', workspace: '/w', schedule_type: 'every', at_datetime: null, every_seconds: 60, cron_expression: null, timezone: 'UTC', prompt: 'p', session_id: null, enabled: true, status: 'pending', run_count: 0, max_runs: null, last_run_at: null, last_error: null, next_fire_at: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' } as unknown as TaskListPaneProps['tasks'][number]
+
 function renderPane(props: Partial<TaskListPaneProps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -57,10 +59,15 @@ describe('TaskListPane', () => {
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })
 
-  it('has none for a search with no matches, which is not an empty list', () => {
-    renderPane({ onCreate: () => {} })
+  it('has no search over an empty list: there is nothing to find', () => {
+    renderPane()
+    expect(screen.queryByPlaceholderText('Search automations…')).toBeNull()
+  })
+
+  it('has none for a search with no matches, which is not an empty list', async () => {
+    renderPane({ onCreate: () => {}, tasks: [TASK] })
     fireEvent.change(screen.getByPlaceholderText('Search automations…'), { target: { value: 'nothing like this' } })
-    expect(screen.getByRole('heading', { name: 'No automations match your search' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No automations match your search' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull()
   })
 })

@@ -67,6 +67,17 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
 - **Automations and Usage are canvas tabs** `[v3.68.0]` — opened from the
   canvas's **+** or `⌘K`. Automations keeps its list, detail and form; Usage
   shows spend first, with the breakdowns behind one switch.
+  - Usage in a canvas narrower than 640px keeps the range in its bar and
+    folds Workspace, Model and **Failed only** behind one **Filters**
+    button, as a phone does. **Failed only** looks like the toggle it is.
+    The overview says **Time to first token** in full and the slow tail of
+    Output speed as **slowest 5%**; only Spend, Output speed and Cache hit
+    keep a dotted definition.
+  - Automations shows no search box until there is an automation to find.
+    Its canvas header puts "On this server" on the row with **New** and
+    when they run on the line under it.
+  - On a phone, `/telemetry` and `/scheduler` links open Usage and
+    Automations over Chats at once, instead of after a 1.5 s pause on Chats.
 - **Changes and History are two tabs** `[v3.68.0]` — the one Git tab with
   a Changes / History switch is now two canvas tabs, so the changed files
   and the branch's commits can be open side by side in the strip. Changes

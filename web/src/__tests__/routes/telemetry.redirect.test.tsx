@@ -7,10 +7,12 @@ import { cleanup, render } from '@testing-library/react'
 
 const navigate = mock(() => Promise.resolve())
 let search: Record<string, unknown> = {}
+let phone = false
 mock.module('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useSearch: () => search,
 }))
+mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => phone }))
 
 import { TelemetryPage } from '@/routes/telemetry'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
@@ -20,6 +22,7 @@ afterEach(() => {
   cleanup()
   navigate.mockClear()
   search = {}
+  phone = false
   useUIStore.setState({ telemetryOpen: false, usageOpenPending: false })
   useTelemetryStore.setState({ days: 7, traceId: null, session: null })
   localStorage.removeItem('oa.telemetry.v1')
@@ -41,5 +44,14 @@ describe('/telemetry', () => {
 
     expect(useTelemetryStore.getState()).toMatchObject({ days: 7, traceId: null })
     expect(useUIStore.getState().usageOpenPending).toBe(true)
+  })
+
+  it('on a phone opens Usage over Chats at once: no workspace is coming to wait for', () => {
+    phone = true
+    search = { days: 30 }
+    render(<TelemetryPage />)
+
+    expect(useUIStore.getState()).toMatchObject({ telemetryOpen: true, usageOpenPending: false })
+    expect(useTelemetryStore.getState().days).toBe(30)
   })
 })

@@ -58,10 +58,12 @@ export interface UseCommandPaletteArgs {
   /** ⌘\ / ⌘⇧\ — split the Review panel's focused pane right / down (desktop + workspace). */
   /** ⌘F — find in the session; omitted where there is no transcript to search. */
   handleFindInSession?: () => void
-  /** Opens the plan; listed even before there is one. */
+  /** Opens the plan; listed once there is one. */
   handleOpenPlan?: () => void
   hasPlan?: boolean
   planAwaitingReview?: boolean
+  /** The session has a task list; Tasks is listed only then. */
+  hasTasks?: boolean
   /** Workspace with a local backend only: opens a web preview tab. */
   handleOpenPreview?: () => void
   /** Shows the session's ``/btw`` side questions (dock tab or composer panel). */
@@ -106,6 +108,7 @@ export function useCommandPalette({
   handleOpenPlan,
   hasPlan,
   planAwaitingReview,
+  hasTasks,
   handleOpenPreview,
   handleOpenSideQuestions: openSideQuestions,
   goal,
@@ -148,6 +151,7 @@ export function useCommandPalette({
     handleOpenPlan,
     hasPlan,
     planAwaitingReview,
+    hasTasks,
     handleOpenPreview,
     handleOpenSideQuestions,
     goal,

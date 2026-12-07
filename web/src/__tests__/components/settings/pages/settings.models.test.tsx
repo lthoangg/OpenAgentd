@@ -1,3 +1,4 @@
+import { TEXT } from '@/components/ui/panel-tokens'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -786,6 +787,16 @@ describe('ModelsSettingsPage', () => {
       expect(grid.className).toContain('md:grid-cols-[minmax(0,1fr)_auto]')
       // The subline is not squeezed to one truncated line on phones.
       expect((row.querySelector('[data-provider-subline]') as HTMLElement).className).toContain('md:truncate')
+    })
+
+    it('names a provider at the row-title size every Settings row uses, its subline a step down', async () => {
+      useProviders([provider('Charlie')])
+      renderPage()
+      const row = await screen.findByRole('button', { name: /Charlie/ })
+      const name = within(row).getByText('Charlie')
+      expect(name.className).toContain(TEXT.label)
+      expect(name.className).not.toContain('text-sm')
+      expect((row.querySelector('[data-provider-subline]') as HTMLElement).className).toContain('text-meta')
     })
 
     it('offers one filter, All or Connected, and no type picker', async () => {

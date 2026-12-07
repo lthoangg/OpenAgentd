@@ -97,7 +97,7 @@ export function EmptyState({
         </div>
         <div className="space-y-1.5">
           <h2 className="text-sm font-semibold text-(--color-text)">{title}</h2>
-          {body && <p className="text-xs leading-relaxed text-(--color-text-muted)">{body}</p>}
+          {body && <p className="text-xs leading-relaxed text-pretty text-(--color-text-muted)">{body}</p>}
         </div>
         {action}
         {tips && tips.length > 0 && (

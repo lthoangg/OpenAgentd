@@ -533,7 +533,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - Clicking an `@path#L42-L58` mention or a design feedback source opens the
     file with that range selected too, not just the file `[v3.6.0]`.
   - On desktop a timeline scrubber replaces the transcript's scrollbar and
-    marks prompts and a question waiting for you.
+    marks prompts and a question waiting for you. Since `[v3.68.0]` the
+    prompt marks show with its thumb, while the pointer is over the
+    transcript, so the chat's edge is clean at rest.
   - Reply footers add the turn's output tokens, or its cost when the model
     has a price.
     A `/compact` or idle compaction after a reply keeps the reply's footer

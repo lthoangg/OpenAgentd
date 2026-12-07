@@ -385,8 +385,9 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
       >
         <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
           <span className="min-w-0">
-            <span className="block truncate text-sm text-(--color-text)">{provider.label}</span>
-            <span data-provider-subline="" className="block text-xs text-(--color-text-muted) md:truncate">{subline}</span>
+            {/* One row-title size across Settings: the label and hint steps a link row uses. */}
+            <span className={cn('block truncate', TEXT.label)}>{provider.label}</span>
+            <span data-provider-subline="" className="block text-meta text-(--color-text-muted) md:truncate">{subline}</span>
           </span>
           <span className="justify-self-start">
             <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>

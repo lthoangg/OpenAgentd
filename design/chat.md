@@ -96,8 +96,8 @@ composer compact: its controls stay 36px (the deck's "+" skips the phone's
 Button floor) and `touch-hit` grows their touch area to 44px; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `radius-sm` (6px) but Send, a full
-circle. The context ring stays 36px wide
-on a phone so a 320px screen leaves the chip its room. With a mouse, the
+circle. The context ring keeps its percentage on a phone too: a near-empty
+ring alone reads as an unticked radio button. With a mouse, the
 stacked chip (below) is 36px: its two lines need it.
 
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Side question
@@ -118,8 +118,7 @@ stacked chip (below) is 36px: its two lines need it.
   open), in its accessible name with the shortcut, and in the picker. A long
   model name gives up its start (`…sonnet-4-6`), since models differ at the
   end, everywhere a model is named; a phone shows that end alone. Under 520px
-  of composer width (container query) the chip stacks into two lines and the
-  context ring drops its percentage.
+  of composer width (container query) the chip stacks into two lines.
 - **The run picker** (⌘., `/model`, `/think`, the palette's "Model and
   Thinking…") is one surface for all three, in two pages as the palette's
   are. The first is the model search and list; a › marks a model with a page

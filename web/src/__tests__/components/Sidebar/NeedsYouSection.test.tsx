@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { cleanupSidebarHarness, fx, navigate, renderSidebarForSessions, resetSidebarHarness } from './harness'
 
@@ -52,6 +52,30 @@ describe('Sidebar workspace trust flow', () => {
 
     await user.click(screen.getByRole('button', { name: /Confirm the release notes/ }))
     expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'ask-2' } })
+  })
+
+  it('says how long each chat has waited, beside its workspace', async () => {
+    const asked = new Date(Date.now() - 5 * 60_000).toISOString()
+    fx.activeSessionsData = [
+      {
+        id: 'ask-1',
+        title: 'Pick a migration plan',
+        agent_name: 'lead',
+        created_at: asked,
+        updated_at: asked,
+        workspace: '/repo/project',
+        running: true,
+        needs_input: true,
+      },
+    ]
+
+    await renderSidebarForSessions(undefined)
+
+    const row = screen.getByRole('button', { name: /Pick a migration plan/ })
+    const meta = row.querySelector('[data-needs-you-meta]') as HTMLElement
+    expect(meta.textContent).toBe('project5m')
+    expect(within(meta).getByText('5m')).toBeTruthy()
+    expect(meta.getAttribute('title')).toMatch(/^Waiting since /)
   })
 
   it('hides the Needs you section when nothing is waiting', async () => {

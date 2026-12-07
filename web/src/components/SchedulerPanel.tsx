@@ -5,6 +5,7 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useComputerName } from '@/hooks/use-computer-name'
+import { computerMidSentence } from '@/lib/app-backend'
 import { NEW_SCHEDULED_TASK, useUIStore } from '@/stores/useUIStore'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,7 @@ export function SchedulerPanel({
   const detailRef = useRef<HTMLDivElement>(null)
 
   const tasksQuery = useScheduledTasksQuery()
-  const computerLine = `On ${useComputerName().name}. They run while it is awake, with or without a window.`
+  const computerLine = `On ${computerMidSentence(useComputerName().name)}. They run while it is awake, with or without a window.`
   const { refetch: refetchTasks } = tasksQuery
 
   useEffect(() => {
@@ -160,7 +161,7 @@ export function SchedulerPanel({
             {largeTitle && (
               <div className="px-4 pt-2 pb-2">
                 <h1 className="text-large-title font-bold text-(--color-text)">Automations</h1>
-                <p className="text-xs text-(--color-text-muted)">{computerLine}</p>
+                <p className="text-xs text-pretty text-(--color-text-muted)">{computerLine}</p>
               </div>
             )}
             <TaskListPane

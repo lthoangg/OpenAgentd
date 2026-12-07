@@ -56,6 +56,23 @@ afterEach(() => {
   }
 })
 
+/** One automation, so the list has something to search (an empty list shows no search). */
+function serveOneTask() {
+  globalThis.fetch = mock(async (...args: unknown[]) => {
+    const input = args[0] as RequestInfo | URL
+    const url = typeof input === 'string' ? input : input.toString()
+    if (url.includes('/api/scheduler/tasks')) {
+      return new Response(JSON.stringify({ tasks: [{
+        id: 'task-1', slug: 'daily-report', name: 'Daily report', workspace: null, schedule_type: 'every',
+        at_datetime: null, every_seconds: 3600, cron_expression: null, timezone: 'UTC', prompt: 'Report',
+        session_id: null, max_runs: null, enabled: true, status: 'pending', run_count: 0, last_run_at: null,
+        last_error: null, next_fire_at: null, created_at: '2026-08-13T00:00:00Z', updated_at: '2026-08-13T00:00:00Z',
+      }] }), { headers: { 'Content-Type': 'application/json' } })
+    }
+    return new Response('{}', { status: 200 })
+  }) as unknown as typeof fetch
+}
+
 // ── Wrapper ──────────────────────────────────────────────────────────────────
 
 function renderSchedulerPanel() {
@@ -154,6 +171,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('displays search input for filtering tasks', async () => {
+    serveOneTask()
     renderSchedulerPanel()
 
     await waitFor(() => {
@@ -161,11 +179,12 @@ describe('SchedulerPanel — Edit Task Form', () => {
     })
 
     // Search input should be visible
-    const searchInput = screen.getByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
   })
 
   it('allows typing in search input', async () => {
+    serveOneTask()
     const user = userEvent.setup()
     renderSchedulerPanel()
 
@@ -173,13 +192,14 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
     await user.type(searchInput, 'daily')
 
     expect(searchInput).toHaveValue('daily')
   })
 
   it('allows typing in search input and updates value', async () => {
+    serveOneTask()
     const user = userEvent.setup()
     renderSchedulerPanel()
 
@@ -187,7 +207,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
     await user.type(searchInput, 'test-search')
 
     // Verify the search input value was updated
@@ -195,6 +215,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('clears search input when user deletes text', async () => {
+    serveOneTask()
     const user = userEvent.setup()
     renderSchedulerPanel()
 
@@ -202,7 +223,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
     await user.type(searchInput, 'test')
     expect(searchInput.value).toBe('test')
 
@@ -211,6 +232,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('renders the panel with correct layout structure', async () => {
+    serveOneTask()
     renderSchedulerPanel()
 
     await waitFor(() => {
@@ -222,7 +244,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     expect(header).toBeInTheDocument()
 
     // Search input should be present
-    const searchInput = screen.getByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
   })
 
@@ -238,13 +260,14 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('has accessible search input', async () => {
+    serveOneTask()
     renderSchedulerPanel()
 
     await waitFor(() => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i)
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i)
     expect(searchInput).toBeInTheDocument()
     expect(searchInput).toHaveAttribute('placeholder', 'Search automations…')
   })
@@ -265,6 +288,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('maintains search input value when typing', async () => {
+    serveOneTask()
     const user = userEvent.setup()
     renderSchedulerPanel()
 
@@ -272,7 +296,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
 
     await user.type(searchInput, 'daily')
     expect(searchInput.value).toBe('daily')
@@ -282,6 +306,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('handles rapid search input changes', async () => {
+    serveOneTask()
     const user = userEvent.setup()
     renderSchedulerPanel()
 
@@ -289,7 +314,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
       expect(screen.getByText('Automations')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText(/Search automations/i) as HTMLInputElement
+    const searchInput = await screen.findByPlaceholderText(/Search automations/i) as HTMLInputElement
 
     await user.type(searchInput, 'a')
     expect(searchInput.value).toBe('a')

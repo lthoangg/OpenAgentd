@@ -39,7 +39,9 @@ export default async function automations({ page, expect, step, newSessionInDemo
   await step("Retry loads the list: the computer it runs on, New, and the ask-in-chat hint", async () => {
     await page.unroute("**/scheduler/tasks*")
     await panel.getByRole("button", { name: "Retry", exact: true }).click()
-    await expect(panel.getByText(/^On .+\. They run while it is awake, with or without a window\.$/)).toBeVisible()
+    // The canvas names the computer on New's row and when they run under it; a phone's sheet says both in one line.
+    await expect(panel.getByText(/^On this /)).toBeVisible()
+    await expect(panel.getByText(/They run while it is awake, with or without a window\.$/)).toBeVisible()
     await expect(panel.getByText(/^Or say it in any chat: /)).toBeVisible()
     await shot("list")
   })

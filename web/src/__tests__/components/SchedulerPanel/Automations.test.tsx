@@ -59,7 +59,9 @@ describe('Automations', () => {
     const add = screen.getByRole('button', { name: 'New' })
     expect(add.querySelector('svg')).toBeNull()
     expect(screen.queryByRole('button', { name: 'New task' })).toBeNull()
-    expect(screen.getByText(/^On .+\. They run while it is awake, with or without a window\.$/)).toBeInTheDocument()
+    // Where they run is the title line beside New; when they run is the line under it.
+    expect(screen.getByText(/^On this /)).toBeInTheDocument()
+    expect(screen.getByText('They run while it is awake, with or without a window.')).toBeInTheDocument()
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
 

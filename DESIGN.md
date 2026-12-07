@@ -405,9 +405,10 @@ each rule extends something every surface already does.
 - **One Detail setting: Simple or Full** (Settings → Appearance → Detail). A
   new install starts in Simple. Full is the app as this document describes
   it. Simple folds each turn's work into one row and drops the numbers
-  around the chat: the model chip names the model only, the context ring
-  appears from 70% full, the status bar shows no spend, a retry reads as a
-  sentence. Nothing else forks on it: the line under a reply, Turn details,
+  around the chat: the model chip names the model only, the status bar
+  shows no spend, a retry reads as a sentence. The context ring shows from
+  the first message in both, since hiding it hid Summarize now and the
+  session's cost. Nothing else forks on it: the line under a reply, Turn details,
   the working row, cards and every control are the same in both.
 - **Empty things take no room.** A heading with nothing under it, or a row
   that says "turn on X to change this", does not show until it can be used.

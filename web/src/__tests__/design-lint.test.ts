@@ -223,8 +223,9 @@ const RULES: Rule[] = [
     why: 'nothing appears only on hover: show an action at rest (muted) or put it in the More / right-click / long-press menu',
     pattern: /^(?=.*(?<![\w:/-])(?:md:)?opacity-0(?![\w-]))(?=.*group-hover(?:\/[\w-]+)?:opacity-100).*$/g,
     allow: {
-      // The transcript's ambient timeline; scrolling does the same job.
-      'components/AgentView/TimelineScrubber.tsx': 1,
+      // The transcript's ambient timeline, its thumb and its prompt marks;
+      // scrolling and prompt navigation (keyboard) do the same job.
+      'components/AgentView/TimelineScrubber.tsx': 2,
       // The table copy button: shown on focus and always on touch, and
       // text in a table can still be selected and copied by hand.
       'utils/markdown.tsx': 1,

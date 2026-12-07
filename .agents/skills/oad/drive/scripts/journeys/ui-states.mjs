@@ -120,9 +120,15 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
       await route.continue().catch(() => {})
     })
     await open(`/telemetry?session=${id}`)
-    // A phone folds the filters, the session's among them, under one button.
+    // A phone folds the filters, the session's among them, under one button
+    // (a sheet), and so does Usage in a canvas narrower than 640px (a popover).
     // Usage is the overlay there (no canvas in the Sessions stack), a canvas tab on a desktop chat.
     if (phone) await page.getByRole("dialog", { name: "Usage" }).getByRole("button", { name: /^Filters/ }).click()
+    else {
+      const filters = page.getByRole("button", { name: /^Filters/ })
+      await filters.or(page.getByRole("status", { name: "Loading the chat's title" })).first().waitFor()
+      if (await filters.isVisible()) await filters.click()
+    }
     await expect(page.getByRole("status", { name: "Loading the chat's title" })).toBeVisible()
     await expect(page.getByText("Loading…")).toHaveCount(0)
     // Nothing is known about the server yet, so it is not told to update.
@@ -138,6 +144,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     // Escape closes what is on top: on a phone the Filters sheet, then Done closes Usage.
     // On a desktop chat it is a canvas tab, closed with its ×.
     const tab = page.getByRole("button", { name: "Close Usage", exact: true })
+    // A desktop canvas's Filters popover closes first.
+    if (!phone && await page.getByRole("dialog", { name: "Usage filters" }).isVisible()) await page.keyboard.press("Escape")
     if (await tab.isVisible()) await tab.click()
     else await page.keyboard.press("Escape")
     if (phone) await page.getByRole("dialog", { name: "Usage" }).getByRole("button", { name: "Done", exact: true }).click()

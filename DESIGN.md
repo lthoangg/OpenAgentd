@@ -192,7 +192,7 @@ spacing:
   tab-bar: 36px
   toolbar: 32px
   list-row: 28px
-  mac-traffic-inset: 70px
+  mac-traffic-inset: 82px
   content-max: 768px
   overlay-max: 860px
   palette-max: 600px

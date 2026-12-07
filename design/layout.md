@@ -45,8 +45,8 @@ desktop-first and walk styles back down.
   shared geometry and the hover / current washes). Touch has no hover, so a
   finger press shows the current-row wash (`pointer-coarse:active:`); a mouse
   press does not, because the click selects the row at once.
-- `mac-traffic-inset` (70px) — left inset that clears the macOS traffic-light
-  overlay (12px origin + ~58px button group).
+- `mac-traffic-inset` (82px) — left inset, from the stage panel's edge, that
+  clears the macOS traffic lights (they end 74px in, plus an 8px gap).
 - `content-max` (768px) — reading measure for transcripts and prose.
   The Plan tab's review footer (comments, feedback, Approve and Request
   changes) keeps the plan's text column (`oa-review-column`), not the dock's
@@ -83,7 +83,7 @@ drawer and full-screen sheet.
 ```
 
 - **Columns run to the top.** The desktop header has a sidebar cap (the
-  traffic lights, ☰ and the sidebar toggle, 80px in on macOS so it keeps a
+  traffic lights, ☰ and the sidebar toggle, 90px into the panel on macOS so it keeps a
   native gap from the lights), the title, and a canvas cap as wide as
   the panel (Tasks, the panel toggle; on Windows the caption buttons).
   Only the canvas cap lines up with its panel: the sidebar cap is as

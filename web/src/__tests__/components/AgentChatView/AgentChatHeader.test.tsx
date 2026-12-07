@@ -96,7 +96,7 @@ describe('AgentChatHeader', () => {
     })
 
     it('keeps the traffic lights clear of the sidebar button while the sidebar is hidden', () => {
-      // The buttons end near 66px; the toggle's glyph starts about 20px on,
+      // The buttons end 74px into the panel; the toggle's glyph starts about 20px on,
       // as in native Mac apps. One token (--spacing-mac-traffic-inset) plus
       // the 8px gap sets it.
       renderHeader({ isMobile: false, isMacOverlay: true, sidebarShown: false })

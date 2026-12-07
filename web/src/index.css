@@ -101,10 +101,12 @@
     --spacing-canvas: 29.375rem;     /* 470px */
     --spacing-canvas-min: 22.5rem;   /* 360px; the most is 60% of the window */
 
-    /* App header — 36 px shared bar. The 70 px inset clears the
-     * macOS traffic-light overlay (x=12 origin + ~58 button group). */
+    /* App header: 36 px shared bar. The traffic-light inset is measured
+     * from the stage panel's left edge (8 px in from the window): the
+     * lights start at x=20 in the window and span 62 px on macOS 26+, so
+     * they end 74 px into the panel, plus an 8 px gap (desktop/src-tauri/src/window.rs). */
     --spacing-app-header: 2.25rem;
-    --spacing-mac-traffic-inset: 70px;
+    --spacing-mac-traffic-inset: 82px;
 
     /* Workbench chrome (see DESIGN.md → Workbench layout). */
     --spacing-status-bar: 1.75rem; /* 28px desktop status footer */

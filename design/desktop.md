@@ -47,12 +47,15 @@ flash is fully exposed there.
 
 The macOS window uses `titleBarStyle: "Overlay"` with `hiddenTitle: true`, so the
 app's own 36px `app-header` *is* the title bar. The traffic lights are placed
-in the header's sidebar cap, over the sidebar column as in Finder or Mail; they are placed
-from Rust (`desktop/src-tauri/src/window.rs`, `{x: 12, y: 20}`; the JSON config
-value is ignored for builder-created windows), which centres them against the
-36px header and is why `mac-traffic-inset` is 70px (12px origin + ~58px button
-group); the sidebar toggle after them starts at 80px, the gap native Mac apps
-leave. Reference window is 1280×820, floor 820×640.
+in the header of the first stage panel (the sidebar, or the chat while the
+sidebar is hidden), as in Finder or Mail; they are placed from Rust
+(`desktop/src-tauri/src/window.rs`, `{x: 20, y: 28}`; the JSON config value is
+ignored for builder-created windows). The panel starts 8px in from the window
+edges, so that centres them on its 36px header, 12px inside its rounded
+corner. `mac-traffic-inset` is 82px from the panel's edge (the 62px button
+group ends 74px in, plus an 8px gap); the sidebar toggle after them starts
+8px further on, the gap native Mac apps leave. Reference window is 1280×820,
+floor 820×640.
 
 The Windows window has no system frame (`decorations: false`, shadow kept,
 `window.rs`): the header is the title bar there too. `WindowCaptionButtons`

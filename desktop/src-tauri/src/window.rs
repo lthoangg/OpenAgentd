@@ -98,12 +98,16 @@ try {
 "#;
 /// Apply platform-specific window chrome.
 ///
-/// macOS uses an overlay title-bar; the React app reserves a 70 pt left
-/// inset for the traffic-lights. ``traffic_light_position`` must be set
+/// macOS uses an overlay title-bar; the traffic lights sit in the header of
+/// the first stage panel, which starts 8 pt in from the window's top and left
+/// edges (web ``--spacing-stage-gap``), and the React app reserves
+/// ``--spacing-mac-traffic-inset`` for them. ``traffic_light_position`` must be set
 /// from Rust because the JSON config value is ignored when the window is
-/// built via ``WebviewWindowBuilder``. ``y`` is a *bottom* inset (tao
-/// resizes the native title-bar to ``button_height + y`` — tao 0.35.x,
-/// macos/view.rs:1152); 20 pt centres against our 36 pt header.
+/// built via ``WebviewWindowBuilder``. tao resizes the native title-bar to
+/// ``button_height + y``; measured through Accessibility on macOS 27, the
+/// 16 pt buttons' top lands at ``y - 10`` (y 20 -> 10, y 36 -> 26), so
+/// ``y = 28`` centres them at 26 pt, the middle of the panel's 36 pt header
+/// (8 + 18). ``x = 20`` keeps them 12 pt inside the panel's rounded edge.
 pub fn configure_window_chrome(
     builder: WebviewWindowBuilder<'_, tauri::Wry, AppHandle>,
 ) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
@@ -113,7 +117,7 @@ pub fn configure_window_chrome(
         builder
             .title_bar_style(TitleBarStyle::Overlay)
             .hidden_title(true)
-            .traffic_light_position(LogicalPosition::new(12.0, 20.0))
+            .traffic_light_position(LogicalPosition::new(20.0, 28.0))
     }
     #[cfg(not(target_os = "macos"))]
     {

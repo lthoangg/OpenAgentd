@@ -232,7 +232,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
           <div
             data-header-lead=""
             // The sidebar's buttons, moved here while it is hidden (⌘B). The
-            // traffic lights keep a native gap from them (they end near 66px).
+            // traffic lights keep a native gap from them (they end 74px into the panel).
             className={cn('flex shrink-0 items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
           >
             {hasAppMenuButton() && <AppMenuButton hidden={false} />}

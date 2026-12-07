@@ -39,7 +39,6 @@ export function DockOpenMenu({ at, items, onDismiss }: {
             className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
             onClick={() => { onDismiss(); item.run() }}
           >
-            {item.icon}
             <span className="flex-1">{item.label}</span>
             {item.shortcut && <MenuKeys>{item.shortcut}</MenuKeys>}
             {item.open && <Check size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
@@ -59,7 +58,6 @@ export function DockOpenSheet({ open, items, onClose }: {
   const rows: ActionSheetItem[] = items.map((item, index) => ({
     id: item.id,
     label: PHONE_LABELS[item.id] ?? item.label,
-    iconNode: item.icon,
     detail: item.count ? String(item.count) : undefined,
     checked: item.open,
     separatorBefore: index > 0 && items[index - 1].group !== item.group,

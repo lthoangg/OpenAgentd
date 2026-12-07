@@ -7,8 +7,8 @@
  * opened while others are open too: on a phone it is the only way to reach
  * Git once the Plan is showing.
  */
-import { Fragment, type KeyboardEvent, type ReactNode } from 'react'
-import { Activity, CalendarClock, ChevronRight, FileText, GitCompare, Globe, ListTodo, MessageCircleQuestion, Search, Target, TerminalSquare } from 'lucide-react'
+import { Fragment, type KeyboardEvent } from 'react'
+import { ChevronRight } from 'lucide-react'
 
 import type { OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
@@ -16,7 +16,6 @@ import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 export interface DockOpenItem {
   id: string
   label: string
-  icon: ReactNode
   shortcut?: string
   /** Views open as their own tabs; tools start something new. */
   group: 'view' | 'tool'
@@ -41,7 +40,7 @@ export interface DockOpenActions {
   onOpenPreview?: () => void
   onOpenFile?: () => void
   /** Panels plugins add; listed after the app's own views. */
-  pluginPanels?: { id: string; label: string; icon: ReactNode; run: () => void }[]
+  pluginPanels?: { id: string; label: string; run: () => void }[]
 }
 
 /**
@@ -59,23 +58,23 @@ export function dockOpenItems(
 ): DockOpenItem[] {
   const views: DockOpenItem[] = []
   const tools: DockOpenItem[] = []
-  const view = (id: string, label: string, icon: ReactNode, run: (() => void) | undefined, shortcut?: string) => {
-    if (run) views.push({ id, label, icon, shortcut, group: 'view', open: openIds.has(id), count: counts[id], run })
+  const view = (id: string, label: string, run: (() => void) | undefined, shortcut?: string) => {
+    if (run) views.push({ id, label, shortcut, group: 'view', open: openIds.has(id), count: counts[id], run })
   }
-  const tool = (id: string, label: string, icon: ReactNode, run: (() => void) | undefined, shortcut?: string) => {
-    if (run) tools.push({ id, label, icon, shortcut, group: 'tool', run })
+  const tool = (id: string, label: string, run: (() => void) | undefined, shortcut?: string) => {
+    if (run) tools.push({ id, label, shortcut, group: 'tool', run })
   }
-  view('review', 'Git', <GitCompare size={14} aria-hidden="true" />, actions.onOpenGit, shortcutLabel(APP_SHORTCUTS.openGit, os))
-  view('plan', 'Plan', <FileText size={14} aria-hidden="true" />, actions.onOpenPlan)
-  view('result', 'Result', <Target size={14} aria-hidden="true" />, actions.onOpenResult)
-  view('tasks', 'Tasks', <ListTodo size={14} aria-hidden="true" />, actions.onOpenTasks)
-  view('btw', 'Side questions', <MessageCircleQuestion size={14} aria-hidden="true" />, actions.onOpenSideQuestions)
-  view('schedule', 'Automations', <CalendarClock size={14} aria-hidden="true" />, actions.onOpenSchedule)
-  view('usage', 'Usage', <Activity size={14} aria-hidden="true" />, actions.onOpenUsage)
-  for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.icon, panel.run)
-  tool('terminal', 'Terminal', <TerminalSquare size={14} aria-hidden="true" />, actions.onOpenTerminal)
-  tool('preview', 'Browser', <Globe size={14} aria-hidden="true" />, actions.onOpenPreview)
-  tool('file', 'Find file…', <Search size={14} aria-hidden="true" />, actions.onOpenFile, shortcutLabel(APP_SHORTCUTS.quickOpen, os))
+  view('review', 'Git', actions.onOpenGit, shortcutLabel(APP_SHORTCUTS.openGit, os))
+  view('plan', 'Plan', actions.onOpenPlan)
+  view('result', 'Result', actions.onOpenResult)
+  view('tasks', 'Tasks', actions.onOpenTasks)
+  view('btw', 'Side questions', actions.onOpenSideQuestions)
+  view('schedule', 'Automations', actions.onOpenSchedule)
+  view('usage', 'Usage', actions.onOpenUsage)
+  for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.run)
+  tool('terminal', 'Terminal', actions.onOpenTerminal)
+  tool('preview', 'Browser', actions.onOpenPreview)
+  tool('file', 'Find file…', actions.onOpenFile, shortcutLabel(APP_SHORTCUTS.quickOpen, os))
   return toolsFirst ? [...[...tools].reverse(), ...views] : [...views, ...tools]
 }
 
@@ -121,7 +120,6 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
                 onClick={row.run}
                 className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-(--color-text) transition-colors duration-(--motion-instant) active:bg-(--bg-key)"
               >
-                <span className="text-(--color-text-2)">{row.icon}</span>
                 <span className="flex-1">{PHONE_LABELS[row.id] ?? row.label.replace(/…$/, '')}</span>
                 {row.count !== undefined && row.count > 0 && (
                   <span className="text-sm tabular-nums text-(--color-text-muted)">{row.count}</span>
@@ -151,7 +149,6 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
               onClick={row.run}
               className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) focus-key:bg-(--bg-key) focus-visible:text-(--color-text) pointer-coarse:h-9"
             >
-              {row.icon}
               <span className="flex-1">{row.label}</span>
               {row.shortcut && (
                 // Phones have no keyboard to press it with.

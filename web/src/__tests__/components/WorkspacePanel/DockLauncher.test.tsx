@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 
 import { DockLauncher, dockOpenItems } from '@/components/WorkspacePanel/DockLauncher'
+import { DockOpenMenu } from '@/components/WorkspacePanel/DockOpenMenu'
 
 afterEach(cleanup)
 
@@ -26,6 +27,24 @@ describe('dockOpenItems', () => {
 
   it('drops a row whose handler is missing', () => {
     expect(dockOpenItems('macos', { onOpenFile: run }).map((row) => row.id)).toEqual(['file'])
+  })
+})
+
+// Menus are text only: a row names what it opens, with no icon beside it.
+describe('rows are words only', () => {
+  it('on the desktop launcher', () => {
+    render(<DockLauncher items={dockOpenItems('macos', everything)} />)
+    for (const row of screen.getAllByRole('button')) expect(row.querySelector('svg')).toBeNull()
+  })
+
+  it('in the "+" menu', () => {
+    render(<DockOpenMenu at={{ x: 0, y: 0 }} items={dockOpenItems('macos', everything)} onDismiss={run} />)
+    for (const row of screen.getAllByRole('menuitem')) expect(row.querySelector('svg')).toBeNull()
+  })
+
+  it('on a phone, where only the chevron follows the words', () => {
+    render(<DockLauncher phone items={dockOpenItems('ios', everything)} />)
+    for (const row of screen.getAllByRole('button')) expect(row.querySelectorAll('svg').length).toBe(1)
   })
 })
 

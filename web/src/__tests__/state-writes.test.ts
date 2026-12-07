@@ -396,6 +396,16 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'dock strip menu': {
+    file: 'components/WorkspacePanel/dock-strip-menu-state.ts',
+    // Held by ``useReducer(dockStripMenuStep)`` in ``DockTabBar``.
+    fields: ['stripMenu'],
+    initial: [],
+    heldIn: {
+      file: 'components/WorkspacePanel/DockTabBar.tsx',
+      siblings: { view: 'which ends of the strip are clipped and how many tabs are out of sight: a layout measure' },
+    },
+  },
 }
 
 /**

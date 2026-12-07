@@ -28,7 +28,7 @@
  * with ⌥⇧←/→ from the keyboard. A double-click or right-click on the strip's
  * free end opens the "+" menu there.
  */
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Maximize2, Minimize2, PanelRight, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -51,6 +51,7 @@ import {
   dockTabClass,
 } from './dock-tab-styles'
 import { MOVE_TAB_LEFT_CHORD, MOVE_TAB_RIGHT_CHORD, type DockTab, dockTabLabel, dockTabTooltip, isViewTab } from './dock-tabs'
+import { STRIP_MENU_CLOSED, dockStripMenuStep, stripMenuAt } from './dock-strip-menu-state'
 import type { DockOpenItem } from './DockLauncher'
 import { DockTabCloseButton } from './DockTabCloseButton'
 import { MenuShortcut } from '@/components/ui/kbd'
@@ -65,14 +66,21 @@ const STRIP_ICON = 14
 /** File, diff and commit tabs name a path or a sha: mono. Views and terminals are words. */
 const namesAPath = (tab: DockTab) => !isViewTab(tab) && tab.type !== 'terminal'
 
-/** What the strip shows of its tabs: whether each end is clipped, and how many tabs are out of sight. */
+/** Which ends of the strip cut tabs off. */
+type Clipped = 'none' | 'start' | 'end' | 'both'
+
+/** What the strip shows of its tabs: which ends are clipped, and how many tabs are out of sight. */
 interface StripView {
-  clippedStart: boolean
-  clippedEnd: boolean
+  clipped: Clipped
   hidden: number
 }
 
-const ALL_SHOWN: StripView = { clippedStart: false, clippedEnd: false, hidden: 0 }
+const ALL_SHOWN: StripView = { clipped: 'none', hidden: 0 }
+
+function clippedEnds(start: boolean, end: boolean): Clipped {
+  if (start) return end ? 'both' : 'start'
+  return end ? 'end' : 'none'
+}
 
 /** Measures the scroller: a tab counts as hidden when any of it is cut off. */
 export function measureStrip(scroller: HTMLElement): StripView {
@@ -85,24 +93,17 @@ export function measureStrip(scroller: HTMLElement): StripView {
     if (rect.left < box.left - 1 || rect.right > box.right + 1) hidden += 1
   }
   return {
-    clippedStart: scroller.scrollLeft > 1,
-    clippedEnd: scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1,
+    clipped: clippedEnds(scroller.scrollLeft > 1, scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1),
     hidden,
   }
 }
 
 /** Fades whichever edge of the strip has more tabs beyond it. */
-const FADE: Record<'start' | 'end' | 'both', string> = {
+const FADE: Record<Clipped, string | undefined> = {
+  none: undefined,
   start: '[mask-image:linear-gradient(to_right,transparent,black_24px)]',
   end: '[mask-image:linear-gradient(to_left,transparent,black_24px)]',
   both: '[mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]',
-}
-
-function fadeClass({ clippedStart, clippedEnd }: StripView): string | undefined {
-  if (clippedStart && clippedEnd) return FADE.both
-  if (clippedStart) return FADE.start
-  if (clippedEnd) return FADE.end
-  return undefined
 }
 
 export interface DockTabBarProps {
@@ -282,10 +283,11 @@ export function DockTabBar({
     onMove(id, toIndex)
     requestAnimationFrame(() => focusTabButton(stripRef.current, id))
   })
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
-  const [openMenuAt, setOpenMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const [listMenuAt, setListMenuAt] = useState<{ x: number; y: number } | null>(null)
-  const menuTab = menu ? tabs.find((tab) => tab.id === menu.id) : undefined
+  // The one open menu: a tab's, "+", or every tab's list (dock-strip-menu-state).
+  const [stripMenu, sendMenu] = useReducer(dockStripMenuStep, STRIP_MENU_CLOSED)
+  const openMenuAt = stripMenuAt(stripMenu, 'add')
+  const listMenuAt = stripMenuAt(stripMenu, 'list')
+  const menuTab = stripMenu.kind === 'tab' ? tabs.find((tab) => tab.id === stripMenu.id) : undefined
   const tabMenuProps = { onKeep, onRevealInGit, os }
   const sharedMenu = (tab: DockTab, dismiss: () => void) => (
     <DockTabMenuItems
@@ -317,7 +319,7 @@ export function DockTabBar({
     if (!node || typeof ResizeObserver === 'undefined') return
     const measure = () => {
       const next = measureStrip(node)
-      setView((prev) => (prev.clippedStart === next.clippedStart && prev.clippedEnd === next.clippedEnd && prev.hidden === next.hidden ? prev : next))
+      setView((prev) => (prev.clipped === next.clipped && prev.hidden === next.hidden ? prev : next))
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -328,7 +330,7 @@ export function DockTabBar({
       node.removeEventListener('scroll', measure)
     }
   }, [tabs.length, activeTabId])
-  const overflowing = view.clippedStart || view.clippedEnd
+  const overflowing = view.clipped !== 'none'
   const viewCount = tabs.filter(isViewTab).length
   // ⌥⇧←/→ moves the focused tab one place; focus stays on it.
   const handleStripKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -370,8 +372,8 @@ export function DockTabBar({
       <div
         ref={scrollerRef}
         data-dock-tab-scroller=""
-        data-clipped={overflowing ? (view.clippedStart && view.clippedEnd ? 'both' : view.clippedStart ? 'start' : 'end') : undefined}
-        className={cn('scrollbar-none flex min-w-0 flex-1 gap-0.5 overflow-x-auto overflow-y-hidden py-1 pl-1', fadeClass(view))}
+        data-clipped={overflowing ? view.clipped : undefined}
+        className={cn('scrollbar-none flex min-w-0 flex-1 gap-0.5 overflow-x-auto overflow-y-hidden py-1 pl-1', FADE[view.clipped])}
         onKeyDown={handleStripKeyDown}
         {...drag.handlers}
       >
@@ -424,13 +426,13 @@ export function DockTabBar({
               onContextMenu={(event) => {
                 if (mobile) return
                 event.preventDefault()
-                setMenu({ id: tab.id, x: event.clientX, y: event.clientY })
+                sendMenu({ type: 'openTab', id: tab.id, at: { x: event.clientX, y: event.clientY } })
               }}
               onKeyDown={(event) => {
                 if (mobile || !isMenuKey(event)) return
                 event.preventDefault()
                 const at = menuPointFor(event.currentTarget)
-                setMenu({ id: tab.id, x: at.clientX, y: at.clientY })
+                sendMenu({ type: 'openTab', id: tab.id, at: { x: at.clientX, y: at.clientY } })
               }}
               onAuxClick={(event) => {
                 if (event.button !== 1) return
@@ -463,10 +465,10 @@ export function DockTabBar({
           aria-hidden="true"
           data-dock-strip-gap=""
           className="min-w-2 flex-1"
-          onDoubleClick={mobile || openItems.length === 0 ? undefined : (event) => setOpenMenuAt({ x: event.clientX, y: event.clientY })}
+          onDoubleClick={mobile || openItems.length === 0 ? undefined : (event) => sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } })}
           onContextMenu={mobile || openItems.length === 0 ? undefined : (event) => {
             event.preventDefault()
-            setOpenMenuAt({ x: event.clientX, y: event.clientY })
+            sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } })
           }}
         />
       </div>
@@ -481,7 +483,7 @@ export function DockTabBar({
                   size="trigger"
                   onClick={(event) => {
                     const rect = event.currentTarget.getBoundingClientRect()
-                    setListMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
+                    sendMenu({ type: 'openList', at: { x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 } })
                   }}
                   className={cn(
                     'h-7 gap-0.5 px-1.5 py-0 font-mono text-meta tabular-nums',
@@ -504,7 +506,7 @@ export function DockTabBar({
           <ActionButton
             label="Open in canvas"
             expanded={openMenuAt !== null}
-            onClick={(event) => setOpenMenuAt(menuPointBelow(event.currentTarget))}
+            onClick={(event) => sendMenu({ type: 'openAdd', at: menuPointBelow(event.currentTarget) })}
           >
             <Plus size={STRIP_ICON} aria-hidden="true" />
           </ActionButton>
@@ -526,7 +528,7 @@ export function DockTabBar({
         )}
       </div>
       {listMenuAt && (
-        <ContextMenu at={listMenuAt} label="All tabs" onDismiss={() => setListMenuAt(null)} className="w-56">
+        <ContextMenu at={listMenuAt} label="All tabs" onDismiss={() => sendMenu({ type: 'close', menu: 'list' })} className="w-56">
           {tabs.map((tab, index) => {
             const keys = tabNumberKey(index)
             return (
@@ -536,7 +538,7 @@ export function DockTabBar({
                 role="menuitemradio"
                 aria-checked={tab.id === activeTabId}
                 className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
-                onClick={() => { setListMenuAt(null); onActivate(tab.id) }}
+                onClick={() => { sendMenu({ type: 'close', menu: 'list' }); onActivate(tab.id) }}
               >
                 <span className={cn('min-w-0 flex-1 truncate', namesAPath(tab) && 'font-mono', tab.id === previewTabId && 'italic')}>{tab.title}</span>
                 {keys && <MenuShortcut>{keys}</MenuShortcut>}
@@ -547,15 +549,15 @@ export function DockTabBar({
         </ContextMenu>
       )}
       {openMenuAt && (
-        <DockOpenMenu at={openMenuAt} items={openItems} onDismiss={() => setOpenMenuAt(null)} />
+        <DockOpenMenu at={openMenuAt} items={openItems} onDismiss={() => sendMenu({ type: 'close', menu: 'add' })} />
       )}
-      {menu && menuTab && (
-        <ContextMenu at={menu} label={`Actions for ${dockTabLabel(menuTab)}`} onDismiss={() => setMenu(null)} className="min-w-44">
+      {stripMenu.kind === 'tab' && menuTab && (
+        <ContextMenu at={stripMenu.at} label={`Actions for ${dockTabLabel(menuTab)}`} onDismiss={() => sendMenu({ type: 'close', menu: 'tab' })} className="min-w-44">
           <DockTabMenuItems
             tab={menuTab}
             tabs={tabs}
             workspace={workspace}
-            dismiss={() => setMenu(null)}
+            dismiss={() => sendMenu({ type: 'close', menu: 'tab' })}
             onClose={onClose}
             onCloseOthers={onCloseOthers}
             onCloseToRight={onCloseToRight}

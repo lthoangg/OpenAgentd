@@ -881,35 +881,34 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
    * carrying them is hovered/focused (or, on WebKit, while it is actively
    * being scrolled). This keeps the UI free of always-on scrollbar chrome
    * without removing scroll affordance when it's actually needed.
-   * The macOS app keeps the system's overlay scroll bars, which follow
-   * System Settings → "Show scroll bars": any ::-webkit-scrollbar style
-   * would replace them, so none of these rules reach it. */
-  :where(html:not([data-platform="mac-overlay"])) * {
+   * The macOS app uses them too: with a mouse attached, macOS draws classic
+   * 15px bars that crowd the panels. */
+  * {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
   }
-  :where(html:not([data-platform="mac-overlay"])) *:hover,
-  :where(html:not([data-platform="mac-overlay"])) *:focus-within {
+  *:hover,
+  *:focus-within {
     scrollbar-color: var(--color-border) transparent;
   }
 
-  :where(html:not([data-platform="mac-overlay"])) ::-webkit-scrollbar {
+  ::-webkit-scrollbar {
     width: 5px;
     height: 5px;
   }
-  :where(html:not([data-platform="mac-overlay"])) ::-webkit-scrollbar-track {
+  ::-webkit-scrollbar-track {
     background: transparent;
   }
-  :where(html:not([data-platform="mac-overlay"])) ::-webkit-scrollbar-thumb {
+  ::-webkit-scrollbar-thumb {
     background: transparent;
     border-radius: var(--radius-xs);
     transition: background-color var(--motion-fast) var(--ease-in-out);
   }
-  :where(html:not([data-platform="mac-overlay"])) :hover::-webkit-scrollbar-thumb,
-  :where(html:not([data-platform="mac-overlay"])) :focus-within::-webkit-scrollbar-thumb {
+  :hover::-webkit-scrollbar-thumb,
+  :focus-within::-webkit-scrollbar-thumb {
     background: var(--color-border);
   }
-  :where(html:not([data-platform="mac-overlay"])) ::-webkit-scrollbar-thumb:hover {
+  ::-webkit-scrollbar-thumb:hover {
     background: var(--color-text-muted);
   }
   /* Let internal scrollers chain to their parent when they hit a
@@ -943,9 +942,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 /* scroll-y: a box inside the content (a tool result, the palette, a
  * popover's list) that scrolls up and down only. Long lines wrap instead of
  * scrolling sideways, and the bar is the app's thin one, shown on hover or
- * focus, on every platform: in the macOS app a small box would otherwise get
- * a full classic bar when a mouse is attached. Full panes keep the system's
- * bars there (design/desktop.md). */
+ * focus, with no sideways bar. */
 @utility scroll-y {
   overflow-x: hidden;
   overflow-y: auto;

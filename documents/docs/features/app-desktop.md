@@ -162,9 +162,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     macOS it opens one step down and right of that window, as Mac windows
     cascade.
   - On macOS, a two-finger swipe goes back and forward between the sessions
-    opened in the window, and full panes' scroll bars follow System Settings.
-    Small boxes in the content (tool results, the palette, popovers) keep the
-    app's thin bar and scroll up and down only `[v3.66.0]`.
+    opened in the window `[v3.66.0]`. Scroll bars are the app's thin ones,
+    shown on hover, as on the other platforms, so a mouse no longer brings
+    wide system bars; boxes in the content scroll up and down only
+    `[v3.66.0, updated v3.68.0]`.
   - Optional global shortcuts, off by default: **Global Shortcuts** in the
     OpenAgentd menu turns on `⌥⌘O`/`Ctrl+Alt+O` (Show OpenAgentd) and
     `⌥⌘J`/`Ctrl+Alt+J` (Next session that needs you). Since `[v3.46.0]` the

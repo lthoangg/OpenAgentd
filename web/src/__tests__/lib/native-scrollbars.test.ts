@@ -1,17 +1,14 @@
 /**
- * The macOS app keeps the system's own scroll bars on full panes, which
- * follow System Settings → General → "Show scroll bars" (DESIGN.md → Native
- * first). Any ``::-webkit-scrollbar`` style turns WebKit's native overlay bars
- * into custom ones, so the app's global thin bars must not reach the macOS
- * app. The one exception is ``scroll-y``, the small in-content boxes (tool
- * results, the palette, popovers): a classic system bar is too heavy there.
+ * Every platform, the macOS app included, gets the app's thin scroll bars
+ * (design/desktop.md): with a mouse attached, macOS draws classic 15px bars
+ * that crowd the panels. ``scroll-y`` boxes (tool results, the palette,
+ * popovers) get the same bar with no sideways one.
  */
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const fullCss = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-const MAC_APP_EXCLUDED = ':where(html:not([data-platform="mac-overlay"]))'
 
 /** The ``@utility scroll-y { … }`` block, nested braces included. */
 function scrollYBlock(): string {
@@ -40,12 +37,11 @@ function scrollbarStylingSelectors(): string[] {
 }
 
 describe('scroll bars', () => {
-  it('styles them outside the macOS app only', () => {
+  it('styles them thin on every platform, the macOS app included', () => {
     const selectors = scrollbarStylingSelectors()
     expect(selectors.length).toBeGreaterThan(0)
-    for (const selector of selectors) {
-      for (const part of selector.split(',')) expect([part.trim(), part.includes(MAC_APP_EXCLUDED)]).toEqual([part.trim(), true])
-    }
+    for (const selector of selectors) expect(selector).not.toContain('data-platform')
+    expect(css).toMatch(/(?:^|\})\s*::-webkit-scrollbar\s*\{[^}]*width:\s*5px/)
   })
 
   it('gives scroll-y boxes the thin bar on every platform, up and down only', () => {

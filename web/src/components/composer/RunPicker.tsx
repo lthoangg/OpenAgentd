@@ -363,6 +363,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
         id="run-picker-models"
         role="listbox"
         aria-label="Models"
+        aria-busy={settings.modelsLoading || undefined}
         className={cn('scroll-y overscroll-contain px-1 pt-1', touch ? 'max-h-[40dvh]' : 'max-h-60')}
         style={searchHeight ? { minHeight: searchHeight } : undefined}
       >

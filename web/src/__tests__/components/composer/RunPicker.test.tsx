@@ -541,6 +541,15 @@ describe('RunPicker', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
+  it('marks the model list busy while it is still loading, and not once it has loaded', () => {
+    const loading = settings({ modelsLoading: true, models: [model('anthropic:opus', [])] })
+    const view = wrap(<RunPicker settings={loading} focus="model" onDone={() => {}} />)
+    expect(screen.getByRole('listbox', { name: 'Models' }).getAttribute('aria-busy')).toBe('true')
+    view.unmount()
+    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+    expect(screen.getByRole('listbox', { name: 'Models' }).hasAttribute('aria-busy')).toBe(false)
+  })
+
   it('does not pin the agent\'s own level when going back to the agent\'s model', () => {
     wrap(<RunPicker settings={settings({ model: 'anthropic:opus' })} focus="model" onDone={() => {}} />)
     fireEvent.click(screen.getByRole('option', { name: /sonnet/ }))

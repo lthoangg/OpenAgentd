@@ -37,3 +37,7 @@ its provider's accounts) on a page of its own.
 
 - `/think` is sent with the Send button; the picker then opens over the
   composer, and Escape closes it at both widths.
+- Until the registry answers, the Models list is `aria-busy` and its rows
+  carry no levels, so a pick closes the picker. The journey waits for the
+  list to settle: with plugins loaded the registry is slow enough that typed
+  keys beat it about one run in three.

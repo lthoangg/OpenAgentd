@@ -13,6 +13,10 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
     await newSessionInDemo()
     await chip.click()
     await expect(models).toBeVisible()
+    // Until the registry answers, the rows are a placeholder with no levels,
+    // and a pick closes the picker by design (RunPicker.test "keeps the level
+    // while the model list is still loading"). Fast keys beat a slow registry.
+    await expect(models).not.toHaveAttribute("aria-busy", "true")
     await expect(picker.getByRole("button", { name: /Reset to default|Make default/ })).toHaveCount(0)
   })
 

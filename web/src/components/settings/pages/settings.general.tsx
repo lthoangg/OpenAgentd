@@ -2,14 +2,12 @@
  * Settings → General — how OpenAgentd looks on this device (Appearance:
  * color theme and text size) and how chats show (Chat: how much detail,
  * Simple or Full, and whether the agent's previews open on their own). Each
- * pick applies at once. In the desktop app, its own group follows ("This
- * Mac": opening at login, the notch, the pet), which was the Desktop page.
+ * pick applies at once. In the desktop app, its own sections follow
+ * (opening at login, the notch, the pet), which was the Desktop page.
  *
  * Each choice is the app's own segmented control on every platform, the
  * phone apps included.
  */
-import { type ComponentType } from 'react'
-
 import { THEME_OPTIONS } from '@/components/ThemeToggle'
 import { DesktopSettingsSections, hasDesktopSettings } from '@/components/settings/pages/settings.desktop'
 import { SettingsPage } from '@/components/settings/SettingsPage'
@@ -19,9 +17,10 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useThemePreference } from '@/hooks/useThemePreference'
 import { PREVIEW_OPENS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
+/** A choice in words only: segments carry no icons (design/redesign.md, icons only on buttons without words). */
 function SegmentedChoice<T extends string>({ label, options, value, onChange }: {
   label: string
-  options: readonly { value: T; label: string; Icon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }> }[]
+  options: readonly { value: T; label: string }[]
   value: T
   onChange: (next: T) => void
 }) {
@@ -30,11 +29,7 @@ function SegmentedChoice<T extends string>({ label, options, value, onChange }: 
       label={label}
       value={value}
       onChange={onChange}
-      options={options.map(({ value: option, label: optionLabel, Icon }) => ({
-        value: option,
-        label: optionLabel,
-        icon: Icon ? <Icon size={13} aria-hidden="true" /> : undefined,
-      }))}
+      options={options.map(({ value: option, label: optionLabel }) => ({ value: option, label: optionLabel }))}
     />
   )
 }

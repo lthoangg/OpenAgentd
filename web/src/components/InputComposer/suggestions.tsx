@@ -292,6 +292,7 @@ export function InputComposerSuggestions({
                     /
                     {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                     <span>{suffix}</span>
+                    {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
                   </span>
                   {cmd.description && <span className="line-clamp-2 text-xs text-(--color-text-2)">{cmd.description}</span>}
                 </span>
@@ -301,6 +302,7 @@ export function InputComposerSuggestions({
                     /
                     {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
                     <span>{suffix}</span>
+                    {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-(--color-text-2)">
                     {cmd.description}

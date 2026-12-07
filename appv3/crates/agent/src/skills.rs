@@ -1,6 +1,7 @@
 //! Skill discovery + the `skill` tool.
 
 pub mod frontmatter;
+pub mod invocation;
 
 use crate::tools::invalid_args;
 use appv3_core::settings::settings;
@@ -254,6 +255,11 @@ pub struct SkillInfo {
     /// skill is left out of the model's list, and the user runs it as a slash
     /// command.
     pub model_invocable: bool,
+    /// False when the frontmatter sets `user-invocable: false`: only the
+    /// model loads it, and `/name` does not run it.
+    pub user_invocable: bool,
+    /// `argument-hint`, shown after the name in the composer's `/` menu.
+    pub argument_hint: Option<String>,
 }
 
 impl SkillInfo {
@@ -278,22 +284,51 @@ fn disables_model_invocation(meta: &Map<String, Value>) -> bool {
     }
 }
 
+/// `user-invocable: false` (Claude Code): `/name` does not run the skill.
+fn user_invocable(meta: &Map<String, Value>) -> bool {
+    match meta.get("user-invocable") {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => !s.eq_ignore_ascii_case("false"),
+        _ => true,
+    }
+}
+
+fn argument_hint(meta: &Map<String, Value>) -> Option<String> {
+    meta_str(meta, "argument-hint").map(|h| h.trim().to_string()).filter(|h| !h.is_empty())
+}
+
+/// The names `arguments:` declares, in position order: a YAML list or a
+/// space-separated string.
+fn argument_names(meta: &Map<String, Value>) -> Vec<String> {
+    match meta.get("arguments") {
+        Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+        Some(Value::String(s)) => s.split_whitespace().map(str::to_string).collect(),
+        _ => vec![],
+    }
+}
+
 fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Option<&Path>) -> Vec<SkillInfo> {
     let mut skills: Vec<SkillInfo> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for c in candidates(roots, plugins) {
         let path = &c.path;
-        let (name, description, model_invocable) = match std::fs::read_to_string(path) {
+        let (name, description, model_invocable, user_invocable, argument_hint) = match std::fs::read_to_string(path) {
             Ok(text) => match try_parse_frontmatter_at(&text, path) {
-                Ok((meta, _)) => (c.name(&meta), c.render(&meta_str(&meta, "description").unwrap_or_default(), workspace), !disables_model_invocation(&meta)),
+                Ok((meta, _)) => (
+                    c.name(&meta),
+                    c.render(&meta_str(&meta, "description").unwrap_or_default(), workspace),
+                    !disables_model_invocation(&meta),
+                    self::user_invocable(&meta),
+                    self::argument_hint(&meta),
+                ),
                 Err(e) => {
                     tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), e);
-                    (c.stem.clone(), String::new(), true)
+                    (c.stem.clone(), String::new(), true, true, None)
                 }
             },
             Err(e) => {
                 tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), e);
-                (c.stem.clone(), String::new(), true)
+                (c.stem.clone(), String::new(), true, true, None)
             }
         };
         if !seen.insert(name.clone()) {
@@ -306,6 +341,8 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
             dir: path.parent().map(Path::to_path_buf).unwrap_or_default(),
             plugin: c.plugin.as_ref().map(|p| p.plugin.clone()),
             model_invocable,
+            user_invocable,
+            argument_hint,
         });
     }
     skills
@@ -372,6 +409,15 @@ fn loaded_from_messages(messages: &[ChatMessage]) -> BTreeMap<String, String> {
     let mut order: Vec<String> = Vec::new();
     let mut pending: std::collections::HashMap<String, String> = Default::default();
     for m in messages {
+        // A skill the user ran with `/name` was loaded by its hidden message.
+        if let ChatMessage::User { content: Some(c), meta, .. } = m {
+            if let Some(name) = meta.extra.as_ref().and_then(|e| e.get(invocation::SKILL_LOAD_EXTRA)).and_then(Value::as_str).filter(|n| !n.is_empty()) {
+                // The first load holds the skill's text; a repeat is a short pointer to it.
+                if !c.is_empty() && loaded.get(name).is_none_or(|t| t.is_empty()) {
+                    loaded.insert(name.to_string(), c.clone());
+                }
+            }
+        }
         if let ChatMessage::Assistant(a) = m {
             for tc in a.tool_calls.iter().flatten() {
                 if tc.function.name != "skill" {
@@ -432,6 +478,15 @@ async fn find_skill(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], skill_name
 
 /// `c`'s skill when `wanted(name, stem)` holds for it.
 async fn load_candidate(c: &Candidate, workspace: Option<&Path>, wanted: impl Fn(&str, &str) -> bool) -> Result<Option<Found>, appv3_tools::ToolError> {
+    Ok(load_candidate_with_meta(c, workspace, wanted).await?.map(|(_, found)| found))
+}
+
+/// [`load_candidate`], with the skill's frontmatter.
+async fn load_candidate_with_meta(
+    c: &Candidate,
+    workspace: Option<&Path>,
+    wanted: impl Fn(&str, &str) -> bool,
+) -> Result<Option<(Map<String, Value>, Found)>, appv3_tools::ToolError> {
     let path = &c.path;
     let text = tokio::fs::read_to_string(path).await.map_err(appv3_tools::ToolError::exec)?;
     let (meta, body) = try_parse_frontmatter_at(&text, path).map_err(appv3_tools::ToolError::exec)?;
@@ -442,7 +497,8 @@ async fn load_candidate(c: &Candidate, workspace: Option<&Path>, wanted: impl Fn
     tracing::info!("skill_loaded name={} file={}", name, path.strip_prefix(&c.root).unwrap_or(path).display());
     let rendered = c.render(&body, workspace);
     let dir_value = render_tokens("{SKILL_DIR}", path.parent(), workspace);
-    Ok(Some(Found { name, stem: c.stem.clone(), text: format!("Skill directory: {dir_value}\n\n{rendered}") }))
+    let found = Found { name, stem: c.stem.clone(), text: format!("Skill directory: {dir_value}\n\n{rendered}") };
+    Ok(Some((meta, found)))
 }
 
 pub struct SkillTool;
@@ -527,6 +583,25 @@ mod tests {
         let a = appv3_providers::AssistantMessage { tool_calls: Some(vec![appv3_providers::ToolCall::new("c1", "skill", r#"{"skill_name":"foo"}"#)]), ..Default::default() };
         let msgs = vec![ChatMessage::Assistant(a), ChatMessage::tool("c1", Some("skill".into()), "BODY")];
         assert_eq!(loaded_from_messages(&msgs).get("foo").map(String::as_str), Some("BODY"));
+    }
+
+    #[test]
+    fn a_skill_run_with_a_slash_command_counts_as_loaded() {
+        let mut note = ChatMessage::user("SKILL TEXT");
+        note.meta_mut().extra = Some(Map::from_iter([(invocation::SKILL_LOAD_EXTRA.to_string(), json!("impeccable"))]));
+        let mut again = ChatMessage::user("The user ran `/impeccable` again.");
+        again.meta_mut().extra = note.meta().extra.clone();
+        assert_eq!(loaded_from_messages(&[note, again]).get("impeccable").map(String::as_str), Some("SKILL TEXT"));
+    }
+
+    #[tokio::test]
+    async fn a_plugin_skill_runs_by_its_menu_name() {
+        let d = tempfile::tempdir().unwrap();
+        let plugin = plugin_with_skill(&d.path().join("plugin"));
+        let (name, args) = invocation::parse_slash_invocation("/changelog-tools:release-notes v2").unwrap();
+        let hit = invocation::invoke_in(&[], std::slice::from_ref(&plugin), &name, &args, None).await.unwrap();
+        assert_eq!(hit.name, "changelog-tools/release-notes");
+        assert!(hit.text.starts_with("The user ran `/changelog-tools:release-notes`") && hit.text.ends_with("ARGUMENTS: v2"), "{}", hit.text);
     }
 
     /// A plugin root holding `skills/release-notes/SKILL.md`.

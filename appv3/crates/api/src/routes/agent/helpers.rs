@@ -107,6 +107,8 @@ pub struct QueueArgs<'a> {
     pub message: &'a str,
     pub attachments: &'a [RawAttachment],
     pub mention_context_blocks: &'a [String],
+    /// The skill the message runs (`/name args`), saved attached to it.
+    pub skill: Option<&'a appv3_agent::skills::invocation::SkillInvocation>,
     pub mentions: Option<&'a Vec<String>>,
     pub model: Option<String>,
     pub model_provided: bool,
@@ -142,6 +144,9 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
     if let Some(m) = a.mentions.filter(|m| !m.is_empty()) {
         extra.insert("mentions".into(), json!(m));
     }
+    if let Some(skill) = a.skill {
+        extra.insert("skill".into(), appv3_agent::skills::invocation::skill_chip(skill));
+    }
     if let Some(row) = db::get_session(pool, a.session_id).await? {
         let mut upd = db::SessionUpdate::default();
         if a.model_provided {
@@ -169,6 +174,11 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
     };
     appv3_agent::broadcaster::publish_session_activity(a.session_id, &queued.created_at);
     let qid = db::codec::api_uuid(&queued.id);
+    if let Some(skill) = a.skill {
+        let earlier = db::first_skill_load(pool, a.session_id, &skill.name).await?;
+        let skill = appv3_agent::skills::invocation::repeat_invocation(skill.clone(), earlier.as_deref());
+        db::save_message(pool, a.session_id, appv3_agent::skills::invocation::skill_load_note(&skill, Some(&qid))).await?;
+    }
     for block in a.mention_context_blocks {
         let mut e = Map::new();
         e.insert("hidden_from_user".into(), json!(true));
@@ -428,6 +438,7 @@ mod tests {
             message,
             attachments: &[],
             mention_context_blocks: &[],
+            skill: None,
             mentions: None,
             model: None,
             model_provided: false,
@@ -444,6 +455,45 @@ mod tests {
         assert_eq!(texts, vec!["steer"], "a held message was offered to the running turn");
         assert!(db::has_queued_user_messages(&pool, &sid).await.unwrap(), "the held message is still queued");
         assert!(!db::has_queued_steers(&pool, &sid).await.unwrap());
+    }
+
+    /// A queued `/name args` message brings its skill: the skill's text is
+    /// saved attached to it, moves with it when released, and is pinned.
+    #[tokio::test]
+    async fn a_queued_skill_message_brings_its_skill() {
+        use appv3_providers::mock::MockProvider;
+        let dir = tempfile::tempdir().unwrap();
+        let pool = db::create_pool(dir.path().join("t.db")).await.unwrap();
+        let provider: Arc<dyn appv3_providers::LlmProvider> = Arc::new(MockProvider::new(vec![]));
+        let p2 = provider.clone();
+        let factory: appv3_agent::loader::ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
+        let agent = appv3_agent::Agent::new(provider, "code", "Hi", vec![], Some("mock:mock".into()));
+        let session = AgentSession::new(agent, None, Some(dir.path().display().to_string()), pool.clone(), factory, None);
+        let new = db::NewSession { id: Some(uuid::Uuid::now_v7()), workspace: dir.path().display().to_string(), ..Default::default() };
+        let sid = db::codec::api_uuid(&db::create_session(&pool, new).await.unwrap().id);
+        let skill = appv3_agent::skills::invocation::SkillInvocation { name: "impeccable".into(), arguments: "polish".into(), text: "SKILL\n\nARGUMENTS: polish".into() };
+        let args = QueueArgs {
+            agent: &session,
+            session_id: &sid,
+            workspace: None,
+            message: "/impeccable polish",
+            attachments: &[],
+            mention_context_blocks: &[],
+            skill: Some(&skill),
+            mentions: None,
+            model: None,
+            model_provided: false,
+            thinking_level: None,
+            thinking_level_provided: false,
+            fast: false,
+            hold_until_turn_end: false,
+        };
+        persist_queued_user_message(&pool, args).await.unwrap();
+        let rows = db::release_queued_user_messages(&pool, &sid, None).await.unwrap();
+        let got: Vec<_> = rows.iter().map(|r| (r.content.clone().unwrap_or_default(), r.pinned)).collect();
+        assert_eq!(got, vec![("/impeccable polish".to_string(), false), ("SKILL\n\nARGUMENTS: polish".to_string(), true)]);
+        assert_eq!(rows[0].extra_json().unwrap()["skill"], json!({"name": "impeccable", "arguments": "polish"}));
+        assert_eq!(rows[1].extra_json().unwrap()["skill_load"], json!("impeccable"));
     }
 
     #[test]

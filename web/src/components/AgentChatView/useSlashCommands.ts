@@ -13,7 +13,8 @@
  *     one-shot imperative calls, not part of the render subscription).
  *   - Expanding a user-defined ``/command`` at submit time by rendering it
  *     server-side (``expandUserCommand``), used by the composer to swap the
- *     typed shorthand for its full body before sending.
+ *     typed shorthand for its full body before sending. A skill's ``/name``
+ *     is sent as typed: the server loads the skill for the model.
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useCallback, useMemo } from 'react'
@@ -54,7 +55,7 @@ export interface UseSlashCommandsArgs {
 export interface UseSlashCommandsResult {
   slashCommands: SlashCommand[]
   snippetCommands: SnippetCommand[]
-  /** Set of known user-defined command names — used by ``expandUserCommand``. */
+  /** Names of the user-defined commands (not skills) ``expandUserCommand`` expands. */
   userCommandNames: Set<string>
   handleSlashCommand: (id: string) => void
   handleSnippetCommand: (id: string) => Promise<string | null>
@@ -84,7 +85,7 @@ export function useSlashCommands({
   const commandsQ = useCommandsQuery(agentWorkspace)
   const snippetsQ = useSnippetsQuery(agentWorkspace)
   const userCommandNames = useMemo(
-    () => new Set<string>((commandsQ.data?.commands ?? []).map((c) => c.name)),
+    () => new Set<string>((commandsQ.data?.commands ?? []).filter((c) => c.source !== 'skill').map((c) => c.name)),
     [commandsQ.data],
   )
   const baseCommands = useMemo(
@@ -113,6 +114,7 @@ export function useSlashCommands({
         displayName,
         insertText: displayName,
         description: c.description || `Custom command (${c.source})`,
+        ...(c.argument_hint ? { argumentHint: c.argument_hint } : {}),
         category: isSkill ? 'skill' : 'command',
         keepInputOpen: true,
       }

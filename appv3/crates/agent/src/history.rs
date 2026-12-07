@@ -203,8 +203,8 @@ pub fn apply_llm_content_overrides(messages: Vec<ChatMessage>) -> Vec<ChatMessag
             if let Some(extra) = meta.extra.as_ref() {
                 let truthy = |k: &str| extra.get(k).map(crate::util::truthy).unwrap_or(false);
                 // An attachment's text row is replaced by the hint below; a
-                // queued message's @-mention context is read.
-                if truthy("attachment_for_message_id") && !truthy("mention_context") {
+                // queued message's @-mention context and the skill it ran are read.
+                if truthy("attachment_for_message_id") && !truthy("mention_context") && !extra.contains_key(crate::skills::invocation::SKILL_LOAD_EXTRA) {
                     continue;
                 }
                 if let Some(Value::Array(atts)) = extra.get("attachments") {
@@ -670,5 +670,17 @@ mod tests {
         let reply = apply_llm_content_overrides(vec![user_msg("chat", json!({"from_agent": "explorer#1"}))]);
         assert_eq!(prompt_text(&reply[0]), Some("do it"));
         assert_eq!(prompt_text(&ChatMessage::user("[note]: kept")), Some("[note]: kept"));
+    }
+
+    /// A queued `/name` message's skill is saved beside it like @-mention
+    /// context, and the model reads it; an attachment's text row it does not.
+    #[test]
+    fn a_queued_messages_skill_reaches_the_model() {
+        let sent = apply_llm_content_overrides(vec![
+            user_msg("chat", json!({"hidden_from_user": true, "attachment_for_message_id": "m1", "skill_load": "impeccable"})),
+            user_msg("chat", json!({"attachment_for_message_id": "m1"})),
+        ]);
+        assert_eq!(sent.len(), 1);
+        assert!(!is_user_prompt(&sent[0]));
     }
 }

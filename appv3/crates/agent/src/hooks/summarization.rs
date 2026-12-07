@@ -429,12 +429,20 @@ fn expand_tool_pairs(messages: &[ChatMessage], pool: &[usize], seed: HashSet<usi
     }
 }
 
-/// Tool call/result pair ids of `skill` calls.
+/// Tool call/result pair ids of `skill` calls, and the hidden messages of
+/// skills the user ran with `/name` (the first load of each skill).
 fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> {
     let mut call_ids = HashSet::new();
     let mut ids = HashSet::new();
     let mut seen = HashSet::new();
     for &i in pool {
+        if let ChatMessage::User { meta, .. } = &messages[i] {
+            if let Some(name) = meta.extra.as_ref().and_then(|e| e.get(crate::skills::invocation::SKILL_LOAD_EXTRA)).and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                if seen.insert(name.to_string()) {
+                    ids.insert(i);
+                }
+            }
+        }
         if let ChatMessage::Assistant(a) = &messages[i] {
             for tc in a.tool_calls.iter().flatten() {
                 if tc.id.is_empty() || tc.function.name != "skill" {
@@ -453,7 +461,7 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
         }
     }
     if call_ids.is_empty() {
-        return HashSet::new();
+        return ids;
     }
     for &i in pool {
         if let ChatMessage::Tool { tool_call_id, .. } = &messages[i] {

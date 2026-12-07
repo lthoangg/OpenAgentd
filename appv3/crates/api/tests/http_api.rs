@@ -711,6 +711,7 @@ async fn http_api_end_to_end() {
     site_preview_routes(&c, root.path()).await;
     preview_tunnel(&c, &pool, root.path()).await;
     first_chat_mode_flow(&c, root.path()).await;
+    skill_slash_command_flow(&c, &pool, root.path()).await;
     concurrent_first_chat_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
     provider_credentials_flow(&c, &pool, root.path()).await;
@@ -1044,6 +1045,55 @@ async fn first_chat_mode_flow(c: &Client, root: &std::path::Path) {
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(v["interaction_mode"], "plan", "{v}");
     wait_idle(&sid).await;
+}
+
+/// `/name args` runs that skill as Claude Code does: the message stays as
+/// typed, and the skill's text with `ARGUMENTS:` follows it in what the model
+/// reads. A user command of the same name wins.
+async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
+    let ws = root.join("skill-slash-ws");
+    let skill = ws.join(".agents/skills/polishy");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: polishy\ndescription: Polish a UI\nargument-hint: \"[target]\"\n---\nNo argument: show the menu.\n").unwrap();
+    std::fs::create_dir_all(ws.join(".agents/commands")).unwrap();
+    std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body").unwrap();
+    let shadowed = ws.join(".agents/skills/shadowed");
+    std::fs::create_dir_all(&shadowed).unwrap();
+    std::fs::write(shadowed.join("SKILL.md"), "---\nname: shadowed\ndescription: A skill\n---\nSkill body\n").unwrap();
+    let wss = ws.display().to_string();
+
+    let (st, list) = c.json("GET", &format!("/api/commands?workspace={}", urlencode(&wss)), None).await;
+    assert_eq!(st, StatusCode::OK, "{list}");
+    let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "polishy").cloned().unwrap_or_else(|| panic!("{list}"));
+    assert_eq!((row["source"].as_str(), row["argument_hint"].as_str()), (Some("skill"), Some("[target]")), "{row}");
+
+    let (st, v) = c.form("/api/agent/chat", &[("message", "/polishy fix the header"), ("workspace", &wss)]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let sid = v["session_id"].as_str().unwrap().to_string();
+    wait_idle(&sid).await;
+    let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
+    let at = window.iter().position(|m| m.content() == Some("/polishy fix the header")).unwrap_or_else(|| panic!("the message as typed: {window:?}"));
+    let prompt = &window[at];
+    assert_eq!(prompt.meta().extra.as_ref().and_then(|e| e.get("skill")).cloned(), Some(json!({"name": "polishy", "arguments": "fix the header"})));
+    let note = window[at + 1].content().unwrap_or_default();
+    assert!(note.contains("Skill directory:") && note.ends_with("No argument: show the menu.\n\nARGUMENTS: fix the header"), "{note}");
+    assert_eq!(window[at + 1].meta().extra.as_ref().and_then(|e| e.get("skill_load")).cloned(), Some(json!("polishy")));
+
+    // Run again in the same session: a short pointer to the first load, with the new arguments.
+    let (st, v) = c.form("/api/agent/chat", &[("message", "/polishy audit nav"), ("workspace", &wss), ("session_id", &sid)]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    wait_idle(&sid).await;
+    let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
+    let at = window.iter().position(|m| m.content() == Some("/polishy audit nav")).unwrap_or_else(|| panic!("{window:?}"));
+    let again = window[at + 1].content().unwrap_or_default();
+    assert!(again.contains("again") && again.ends_with("ARGUMENTS: audit nav") && !again.contains("show the menu"), "{again}");
+    assert_eq!(window.iter().filter(|m| m.content().unwrap_or_default().contains("No argument: show the menu.")).count(), 1);
+
+    let (_, v) = c.form("/api/agent/chat", &[("message", "/shadowed go"), ("workspace", &wss)]).await;
+    let sid = v["session_id"].as_str().unwrap().to_string();
+    wait_idle(&sid).await;
+    let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
+    assert!(window.iter().all(|m| !m.content().unwrap_or_default().contains("Skill body")), "a user command of that name wins: {window:?}");
 }
 
 /// Two first messages at once into a folder the sidebar has not seen: both

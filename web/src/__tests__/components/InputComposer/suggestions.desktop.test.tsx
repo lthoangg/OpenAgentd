@@ -28,6 +28,7 @@ const FILES: FileRef[] = [
 const COMMANDS: SlashCommand[] = [
   { id: 'new', label: 'New chat', description: 'Start a fresh agent conversation', shortcut: 'newSession' },
   { id: 'compact', label: 'Compact', description: 'Summarize and compact this session' },
+  { id: 'impeccable', label: 'impeccable', displayName: 'impeccable', description: 'Design UI', category: 'skill', keepInputOpen: true, argumentHint: '[command] [target]' },
 ]
 
 async function open(text: string) {
@@ -59,10 +60,11 @@ describe('InputComposer menus on desktop', () => {
 
   it("shows a command's app shortcut beside it, and none for one without", async () => {
     await open('/')
-    const [newRow, compactRow] = screen.getAllByRole('option')
+    const [newRow, compactRow, skillRow] = screen.getAllByRole('option')
 
     expect(within(newRow).getByText('⌘N').getAttribute('aria-hidden')).toBe('true')
     expect(compactRow.querySelector('kbd')).toBeNull()
+    expect(skillRow.textContent).toContain('/impeccable [command] [target]')
   })
 
   it('ends the slash menu with the keys that drive it', async () => {

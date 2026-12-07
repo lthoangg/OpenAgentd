@@ -190,6 +190,16 @@ function FromLeadChip({ sessionId, onOpenSession }: { sessionId: string; onOpenS
   )
 }
 
+/** "Skill · <name>" above a prompt that ran a skill. */
+function SkillChip({ name }: { name: string }) {
+  return (
+    <span className={SOURCE_CHIP_CLASS} title={`Ran the ${name} skill: it was loaded for the agent with this message`} data-skill-run="">
+      <span className="shrink-0">Skill</span>
+      <span className="min-w-0 truncate font-mono font-semibold text-(--color-text)">{name.replace('/', ':')}</span>
+    </span>
+  )
+}
+
 /**
  * Render user prose with ``@mention`` tokens syntax-highlighted.
  *
@@ -356,7 +366,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
 /** A prompt younger than this when it mounts was just sent. */
 const FRESH_BUBBLE_MS = 2000
 
-export const UserBubble = memo(function UserBubble({ content, timestamp, attachments, onEdit, onRevert, onRevertMessages, editLocked = false, modelId, thinkingLevel, onMentionFileOpen, mentions, fromAgent, sentFrom, fromLeadSessionId, replyFrom, onOpenSession }: {
+export const UserBubble = memo(function UserBubble({ content, timestamp, attachments, onEdit, onRevert, onRevertMessages, editLocked = false, modelId, thinkingLevel, onMentionFileOpen, mentions, fromAgent, sentFrom, fromLeadSessionId, replyFrom, onOpenSession, skill }: {
   content: string
   timestamp?: Date
   attachments?: MessageAttachment[]
@@ -381,6 +391,8 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
   /** This report answers a message sent to another workspace. */
   replyFrom?: ReplyFrom | null
   onOpenSession?: OpenSessionHandler
+  /** The skill this prompt ran (``/name args``). */
+  skill?: string | null
 }) {
   // Just sent (a live prompt, not one loaded from history): it rises into
   // place. Decided once, on mount.
@@ -547,6 +559,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
       >
          {sentFrom && <SentFromChip source={sentFrom} onOpenSession={onOpenSession} />}
          {fromLeadSessionId && <FromLeadChip sessionId={fromLeadSessionId} onOpenSession={onOpenSession} />}
+         {skill && <SkillChip name={skill} />}
          {/* Attachments */}
          {visibleAttachments.length > 0 && (
            <AttachmentStrip attachments={visibleAttachments} />

@@ -58,6 +58,20 @@ fn hook_with(provider: Arc<MockProvider>, keep_last: usize) -> SummarizationHook
     }
 }
 
+/// A skill the user ran with `/name` stays through a summary, as one the
+/// model loaded with the `skill` tool does: its first load only.
+#[test]
+fn a_skill_run_by_slash_command_is_kept_through_a_summary() {
+    let skill_note = |name: &str| {
+        let mut m = ChatMessage::user("Skill directory: /s\n\nbody");
+        m.meta_mut().extra = Some(Map::from_iter([(crate::skills::invocation::SKILL_LOAD_EXTRA.to_string(), json!(name))]));
+        m
+    };
+    let messages = vec![ChatMessage::user("/impeccable polish"), skill_note("impeccable"), ChatMessage::user("again"), skill_note("impeccable")];
+    let kept = skill_tool_pairs(&messages, &[0, 1, 2, 3]);
+    assert_eq!(kept, HashSet::from([1]));
+}
+
 /// A persisted Plan/Code instruction note as history loading yields it.
 fn mode_note(mode: &str) -> ChatMessage {
     let mut m = ChatMessage::user(format!("<interaction_mode>\n## {mode} mode\n</interaction_mode>"));

@@ -66,6 +66,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Its full track is drawn, so a part-filled ring reads as a gauge, not a
     spinner. Its labels are in the UI font and only the numbers in mono, as
     in an answer's details.
+    `[v3.68.0]` A phone shows its percentage beside it too, as wider
+    windows do: a near-empty ring alone looked like an unticked option.
   - The composer marks focus with a darker border rather than a blue glow.
   - On phones the header keeps four controls (sidebar, title, Review panel,
     More), and Send is a 44px target (36px since v3.41.0, like the

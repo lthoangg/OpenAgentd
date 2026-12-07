@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -277,14 +278,7 @@ describe('PreviewTabView', () => {
   })
 
   it('ignores the shortcut while the tab is in the background', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} active={false} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} active={false} />)
     const iframe = await waitFor(() => document.querySelector('iframe') as HTMLIFrameElement)
     fromPage(iframe.contentWindow as Window, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(false))

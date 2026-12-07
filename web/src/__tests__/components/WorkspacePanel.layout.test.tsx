@@ -3,6 +3,7 @@
  * resizing into the layout store, and hide.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
@@ -45,14 +46,7 @@ async function renderPanel({ centerWidth = 1000, mobile = false, git = false, co
   onRequestClose?: () => void
 } = {}) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open centerWidth={centerWidth} mobile={mobile} viewRequest={git ? { view: 'review', key: 1 } : null} coverLead={coverLead} onRequestClose={onRequestClose} />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open centerWidth={centerWidth} mobile={mobile} viewRequest={git ? { view: 'review', key: 1 } : null} coverLead={coverLead} onRequestClose={onRequestClose} />)
   return { dock: screen.getByRole('complementary', { name: 'Canvas' }) }
 }
 
@@ -133,14 +127,7 @@ describe('Review dock layout', () => {
 
   it('slides in the first time it opens too (mounted by the toggle), its width easing at base', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open slideIn centerWidth={1000} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open slideIn centerWidth={1000} />)
     const dock = screen.getByRole('complementary', { name: 'Canvas' })
     // The column slides its width (and the gap it holds) from 0, so the
     // chat beside it follows the edge; the body keeps its open width.

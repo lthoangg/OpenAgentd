@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -76,14 +77,7 @@ async function renderWorkspacePanel(onFileSelect = mock(() => {}), selectedFileP
 /** Render a dock file tab (toolbar + preview) on its own. */
 async function renderViewer(file: WorkspaceFileInfo = readme, onAddComment = mock(() => {})) {
   const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <FilePreviewSubPanel workspace={WORKSPACE} file={file} onAddComment={onAddComment} />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={file} onAddComment={onAddComment} />)
 }
 
 describe('Coding workspace two-layer file preview', () => {
@@ -603,19 +597,14 @@ describe('Links in a rendered markdown file', () => {
     const onOpenFile = mock(() => {})
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
     // The app is always inside a query client; the toolbar's Copy reads through it.
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <FilePreviewSubPanel
-            workspace={WORKSPACE}
-            file={markdown}
-            onOpenFile={onOpenFile}
-            isListed={(path) => LISTED.has(path)}
-          />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(
+      <FilePreviewSubPanel
+        workspace={WORKSPACE}
+        file={markdown}
+        onOpenFile={onOpenFile}
+        isListed={(path) => LISTED.has(path)}
+      />
+    )
     await waitFor(() => expect(screen.getByRole('link', { name: 'the guide' })).toBeTruthy())
     return { onOpenFile, user: userEvent.setup() }
   }
@@ -690,14 +679,7 @@ describe('Copying the open file\'s path', () => {
 
   async function renderTab(mobile: boolean) {
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <FilePreviewSubPanel workspace={WORKSPACE} file={nested} mobile={mobile} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={nested} mobile={mobile} />)
     return document.querySelector('[data-file-preview-path]') as HTMLElement
   }
 
@@ -754,14 +736,7 @@ describe('An .html file tab', () => {
 
   async function renderPage(canRender: boolean) {
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <FilePreviewSubPanel workspace={WORKSPACE} file={page} renderHtml={canRender} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={page} renderHtml={canRender} />)
   }
 
   it('opens rendered, with its scripts on, through the local preview', async () => {

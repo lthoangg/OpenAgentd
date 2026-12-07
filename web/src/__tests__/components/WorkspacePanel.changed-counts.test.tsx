@@ -7,10 +7,10 @@
  * the +N/-N badges shown next to each changed file.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 
@@ -56,14 +56,7 @@ afterEach(cleanup)
 describe('Changes tab counters', () => {
   it('counts removed/added lines whose content starts with -- or ++', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open viewRequest={{ view: 'review', key: 1 }} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open viewRequest={{ view: 'review', key: 1 }} />)
     const row = await waitFor(() => {
       const button = screen.getByRole('button', { name: 'Expand diff for doc.md' })
       expect(button).toBeTruthy()

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
@@ -380,14 +381,7 @@ describe('WorkspacePanel – commit actions (undo/revert)', () => {
 describe('WorkspacePanel – git view scroll axes', () => {
   async function scrollerFor(view: 'review' | 'history') {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view, key: 1 }} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view, key: 1 }} />)
     return await screen.findByRole('region', { name: view === 'review' ? 'Changes' : 'History' })
   }
 

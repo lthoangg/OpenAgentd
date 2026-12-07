@@ -6,6 +6,7 @@
  * the whole diff after each agent write.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -44,24 +45,19 @@ function changesOf(paths: string[], total = paths.length): WorkspaceChangesRespo
 type PanelProps = Partial<React.ComponentProps<typeof GitReviewSubPanel>>
 
 async function renderList(changes: WorkspaceChangesResponse, expanded: string[] = [], overrides: PanelProps = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <GitReviewSubPanel
-          workspace={WORKSPACE}
-          changedFiles={changedFilesFromResponse(changes)}
-          changes={{ isLoading: false, isError: false, data: changes }}
-          files={{ isLoading: false, data: { files: [] } }}
-          selectedFilePath={null}
-          expandedDiffs={new Set(expanded)}
-          toggleDiffExpanded={() => {}}
-          onFileActions={() => {}}
-          {...overrides}
-        />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(
+    <GitReviewSubPanel
+      workspace={WORKSPACE}
+      changedFiles={changedFilesFromResponse(changes)}
+      changes={{ isLoading: false, isError: false, data: changes }}
+      files={{ isLoading: false, data: { files: [] } }}
+      selectedFilePath={null}
+      expandedDiffs={new Set(expanded)}
+      toggleDiffExpanded={() => {}}
+      onFileActions={() => {}}
+      {...overrides}
+    />
+  )
 }
 
 const rows = () => within(screen.getByRole('list', { name: 'Changed files' })).getAllByRole('listitem')

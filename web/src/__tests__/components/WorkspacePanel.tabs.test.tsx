@@ -6,11 +6,11 @@
  * commit-diff query. Both are opened from row actions in the Git review tab.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 
@@ -75,14 +75,7 @@ afterEach(cleanup)
 
 async function renderPanel(onFileSelect = mock(() => {}), ready: RegExp | string = /diff for src\/app\.ts/, view: 'review' | 'history' = 'review') {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open onFileSelect={onFileSelect} viewRequest={{ view, key: 1 }} />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open onFileSelect={onFileSelect} viewRequest={{ view, key: 1 }} />)
   await waitFor(() => expect(screen.getByRole('button', { name: ready })).toBeTruthy())
 }
 
@@ -144,18 +137,13 @@ describe('Review dock diff tabs', () => {
 
   it('opens and focuses a diff tab for a diffRequest prop', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel
-            workspace={WORKSPACE}
-            open
-            diffRequest={{ path: 'src/app.ts', status: 'M', key: 1 }}
-          />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(
+      <WorkspacePanel
+        workspace={WORKSPACE}
+        open
+        diffRequest={{ path: 'src/app.ts', status: 'M', key: 1 }}
+      />
+    )
 
     const diffTab = await screen.findByRole('button', { name: 'app.ts diff' })
     expect(diffTab.getAttribute('aria-current')).toBe('true')

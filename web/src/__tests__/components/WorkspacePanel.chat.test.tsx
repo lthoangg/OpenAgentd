@@ -6,6 +6,7 @@
  * keeping file tabs and terminals available.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import type React from 'react'
 import { act, cleanup, render, screen } from '@testing-library/react'
@@ -50,20 +51,15 @@ afterEach(cleanup)
 
 async function renderPanel(chatWorkspace: boolean, { openGit = false, sessionId = null as string | null } = {}) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel
-          workspace={WORKSPACE}
-          open
-          sessionId={sessionId}
-          chatWorkspace={chatWorkspace}
-          viewRequest={openGit ? { view: 'review', key: 1 } : null}
-        />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(
+    <WorkspacePanel
+      workspace={WORKSPACE}
+      open
+      sessionId={sessionId}
+      chatWorkspace={chatWorkspace}
+      viewRequest={openGit ? { view: 'review', key: 1 } : null}
+    />
+  )
   // The tree, the goal and the side-question count land after the first paint.
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
 }

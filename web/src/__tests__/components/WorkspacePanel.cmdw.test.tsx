@@ -8,6 +8,7 @@
  * the same pattern, just metaKey instead of ctrlKey.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
@@ -68,20 +69,15 @@ function buildKeyEvent(key: string, opts: { ctrlKey?: boolean; metaKey?: boolean
 
 async function renderWithOpenFileTab() {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel
-          workspace={WORKSPACE}
-          open
-          selectedFilePath={readme.path}
-          selectedFileOpenKey={1}
-          onFileSelect={() => {}}
-        />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(
+    <WorkspacePanel
+      workspace={WORKSPACE}
+      open
+      selectedFilePath={readme.path}
+      selectedFileOpenKey={1}
+      onFileSelect={() => {}}
+    />
+  )
   // Wait for the file tab to open (file name appears as a tab button)
   await waitFor(() =>
     expect(screen.getByRole('button', { name: `Close ${readme.name}` })).toBeTruthy()
@@ -186,17 +182,12 @@ describe('WorkspacePanel Cmd+W / Ctrl+W closes the active file tab', () => {
   it('does nothing when the Git review tab is active (no file tab to close)', async () => {
     // Render without a pre-opened file tab — the Git tab is active
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel
-            workspace={WORKSPACE}
-            open
-          />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(
+      <WorkspacePanel
+        workspace={WORKSPACE}
+        open
+      />
+    )
 
     // No file tab close button present
     expect(screen.queryByRole('button', { name: /^Close / })).toBeNull()

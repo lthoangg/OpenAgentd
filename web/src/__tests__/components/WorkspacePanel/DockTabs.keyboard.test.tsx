@@ -7,10 +7,10 @@
  * rows, no split keys.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../../git-diff-mock'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useTerminalStore, _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
@@ -56,20 +56,15 @@ async function renderDock({ open = true, exited = false, terminals = 3, git = tr
     }))
   }
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel
-          workspace={WORKSPACE}
-          open={open}
-          terminalOpenKey={0}
-          viewRequest={git ? { view: 'review', key: 1 } : null}
-          onRequestClose={onRequestClose}
-        />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(
+    <WorkspacePanel
+      workspace={WORKSPACE}
+      open={open}
+      terminalOpenKey={0}
+      viewRequest={git ? { view: 'review', key: 1 } : null}
+      onRequestClose={onRequestClose}
+    />
+  )
   if (terminals > 0) await waitFor(() => expect(screen.getByRole('button', { name: `Terminal ${terminals}` })).toBeTruthy())
 }
 

@@ -4,30 +4,33 @@ import { MarkdownBlock } from "@/utils/markdown";
 
 afterEach(cleanup);
 
+/**
+ * Render `content`, find its `wrapper` element and wait for KaTeX to fill it
+ * (`inner`). KaTeX loads on first use, so the wait is part of every check.
+ */
+async function renderedMath(content: string, wrapper: string, inner: string) {
+  const { container } = render(<MarkdownBlock content={content} />);
+  const math = container.querySelector(wrapper);
+  expect(math).not.toBeNull();
+  await waitFor(() => expect(math?.querySelector(inner)).not.toBeNull());
+  return math;
+}
+
 // KaTeX loads on first use (see markdown-math.lazy.test.tsx), so rendered
 // math is awaited.
 describe("MarkdownBlock math rendering", () => {
   describe("inline math", () => {
     it("renders $\\rightarrow$ as inline KaTeX math", async () => {
-      const { container } = render(<MarkdownBlock content="Arrow: $\\rightarrow$" />);
-      const math = container.querySelector(".oa-math-inline");
-      expect(math).not.toBeNull();
-      await waitFor(() => expect(math?.querySelector(".katex")).not.toBeNull());
+      const math = await renderedMath(String.raw`Arrow: $\\rightarrow$`, ".oa-math-inline", ".katex");
       expect(math?.textContent).toContain("→");
     });
 
     it("renders formula $x^2 + y^2 = z^2$ as inline KaTeX math", async () => {
-      const { container } = render(<MarkdownBlock content="Equation $x^2 + y^2 = z^2$ holds." />);
-      const math = container.querySelector(".oa-math-inline");
-      expect(math).not.toBeNull();
-      await waitFor(() => expect(math?.querySelector(".katex")).not.toBeNull());
+      await renderedMath("Equation $x^2 + y^2 = z^2$ holds.", ".oa-math-inline", ".katex");
     });
 
     it("renders \\(a + b\\) as inline KaTeX math", async () => {
-      const { container } = render(<MarkdownBlock content="Sum: \\(a + b\\)" />);
-      const math = container.querySelector(".oa-math-inline");
-      expect(math).not.toBeNull();
-      await waitFor(() => expect(math?.querySelector(".katex")).not.toBeNull());
+      await renderedMath(String.raw`Sum: \\(a + b\\)`, ".oa-math-inline", ".katex");
     });
 
     it("renders multiple inline math expressions in one sentence", () => {
@@ -86,42 +89,27 @@ describe("MarkdownBlock math rendering", () => {
 
   describe("display and block math", () => {
     it("renders single-line $$...$$ as block display math", async () => {
-      const { container } = render(<MarkdownBlock content="$$E = mc^2$$" />);
-      const block = container.querySelector(".oa-math-block");
-      expect(block).not.toBeNull();
-      await waitFor(() => expect(block?.querySelector(".katex-display")).not.toBeNull());
+      await renderedMath("$$E = mc^2$$", ".oa-math-block", ".katex-display");
     });
 
     it("renders multi-line $$...$$ as block display math", async () => {
       const content = ["$$", "\\int_0^1 x^2 dx = \\frac{1}{3}", "$$"].join("\n");
-      const { container } = render(<MarkdownBlock content={content} />);
-      const block = container.querySelector(".oa-math-block");
-      expect(block).not.toBeNull();
-      await waitFor(() => expect(block?.querySelector(".katex-display")).not.toBeNull());
+      await renderedMath(content, ".oa-math-block", ".katex-display");
     });
 
     it("renders multi-line \\[...\\] as block display math", async () => {
       const content = ["\\[", "\\int_0^1 x^2 dx = \\frac{1}{3}", "\\]"].join("\n");
-      const { container } = render(<MarkdownBlock content={content} />);
-      const block = container.querySelector(".oa-math-block");
-      expect(block).not.toBeNull();
-      await waitFor(() => expect(block?.querySelector(".katex-display")).not.toBeNull());
+      await renderedMath(content, ".oa-math-block", ".katex-display");
     });
 
     it("renders ```math fenced code blocks as block display math", async () => {
       const content = ["```math", "\\sum_{i=1}^n i = \\frac{n(n+1)}{2}", "```"].join("\n");
-      const { container } = render(<MarkdownBlock content={content} />);
-      const block = container.querySelector(".oa-math-block");
-      expect(block).not.toBeNull();
-      await waitFor(() => expect(block?.querySelector(".katex-display")).not.toBeNull());
+      await renderedMath(content, ".oa-math-block", ".katex-display");
     });
 
     it("renders ```katex fenced code blocks as block display math", async () => {
       const content = ["```katex", "\\sum_{i=1}^n i = \\frac{n(n+1)}{2}", "```"].join("\n");
-      const { container } = render(<MarkdownBlock content={content} />);
-      const block = container.querySelector(".oa-math-block");
-      expect(block).not.toBeNull();
-      await waitFor(() => expect(block?.querySelector(".katex-display")).not.toBeNull());
+      await renderedMath(content, ".oa-math-block", ".katex-display");
     });
   });
 

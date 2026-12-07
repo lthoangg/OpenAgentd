@@ -228,11 +228,18 @@ export function workSummaryDetail(summary: WorkSummary): string {
 const STATUS = { add: 'A', update: 'M', delete: 'D' } as const
 
 /**
- * Files the turn's successful ``patch`` calls edited, summed per file in the
- * order first touched. A file the turn both created and deleted is dropped.
- * Edits made through the shell are not visible here.
+ * Files the turn changed. The server's list wins when the turn carries one
+ * (``turnChangedFiles``: the workspace on disk compared before and after, so
+ * shell and script edits count). Without it (a chat workspace, no git, a
+ * turn still loading), the files its successful ``patch`` calls edited,
+ * summed per file in the order first touched; a file the turn both created
+ * and deleted is dropped.
  */
 export function turnChangedFiles(blocks: readonly ContentBlock[]): ChangedFileInfo[] {
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const recorded = blocks[i].turnChangedFiles
+    if (recorded) return recorded.map((file) => ({ ...file }))
+  }
   const files = new Map<string, ChangedFileInfo>()
   for (const block of blocks) {
     if (block.type !== 'tool' || block.toolName !== 'patch' || !block.toolDone || isFailedResult(block.toolResult)) continue

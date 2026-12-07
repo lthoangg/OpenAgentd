@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { sumUsageFromMessages, parseAgentBlocks, applyOrphanToolResults, isQueuedKind, isHeldKind, isPromptMessage } from "@/utils/messages";
+import { sumUsageFromMessages, parseAgentBlocks, applyOrphanToolResults, isQueuedKind, isHeldKind, isPromptMessage, turnChangedFilesOf } from "@/utils/messages";
 import type { OrphanToolResult } from "@/utils/messages";
 import { turnModel } from "@/utils/turns";
 import type { MessageResponse } from "@/api/types";
@@ -27,6 +27,28 @@ function makeMsg(overrides: Partial<MessageResponse> = {}): MessageResponse {
 // ---------------------------------------------------------------------------
 // sumUsageFromMessages
 // ---------------------------------------------------------------------------
+
+describe("a turn's changed files (extra.changed_files)", () => {
+  it("ride on the last block of the reply that carries them", () => {
+    const blocks = parseAgentBlocks([
+      makeMsg({
+        id: "a1",
+        content: "Edited.",
+        tool_calls: [{ id: "c1", type: "function", function: { name: "shell", arguments: "{}" } }],
+        extra: { changed_files: [{ path: "a.txt", status: "A", additions: 1, deletions: 0 }] },
+      }),
+    ]);
+    expect(blocks.map((b) => b.turnChangedFiles)).toEqual([undefined, [{ path: "a.txt", status: "A", additions: 1, deletions: 0 }]]);
+  });
+
+  it("keeps only rows that name a file and a status", () => {
+    expect(turnChangedFilesOf([{ path: "a", status: "M" }, { path: "", status: "A" }, { path: "b", status: "R" }, "c", null])).toEqual([
+      { path: "a", status: "M", additions: 0, deletions: 0 },
+    ]);
+    expect(turnChangedFilesOf(undefined)).toBeUndefined();
+    expect(turnChangedFilesOf({})).toBeUndefined();
+  });
+});
 
 describe("sumUsageFromMessages", () => {
   it("returns zeros when no messages", () => {

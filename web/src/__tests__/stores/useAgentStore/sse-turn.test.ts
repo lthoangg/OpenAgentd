@@ -436,6 +436,25 @@ describe("done: notifications", () => {
 
     expect(mockSendDesktopNotification).not.toHaveBeenCalled()
   })
+
+  it("puts the files done says the turn changed on its last block", () => {
+    useAgentStore.setState({
+      sessionId: "session-a",
+      leadName: "lead",
+      agentStreams: { lead: makeStream({ status: "working" as const }) },
+      sessionRun: runOf(true),
+    })
+    useAgentStore.getState()._handleSSEEvent("tool_call", { agent: "lead", name: "shell", tool_call_id: "c1" })
+    useAgentStore.getState()._handleSSEEvent("message", { agent: "lead", text: "Edited the file." })
+    useAgentStore.getState()._handleSSEEvent("done", {
+      metadata: { session_id: "session-a", changed_files: [{ path: "a.txt", status: "A", additions: 1, deletions: 0 }] },
+    })
+
+    const blocks = useAgentStore.getState().agentStreams.lead.blocks
+    expect(blocks.at(-1)?.content).toBe("Edited the file.")
+    expect(blocks.at(-1)?.turnChangedFiles).toEqual([{ path: "a.txt", status: "A", additions: 1, deletions: 0 }])
+    expect(blocks.slice(0, -1).some((b) => b.turnChangedFiles)).toBe(false)
+  })
 })
 
 // ── Ghost-message regression: late SSE after /undo ────────────────────────────

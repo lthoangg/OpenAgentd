@@ -230,6 +230,23 @@ describe('turnChangedFiles — what the turn edited', () => {
 
     expect(turnChangedFiles(blocks)).toEqual([])
   })
+
+  it("takes the server's list of what changed on disk, so script and shell edits count", () => {
+    const onDisk = [
+      { path: 'notes.md', status: 'A' as const, additions: 2, deletions: 0 },
+      { path: 'src/app.ts', status: 'M' as const, additions: 1, deletions: 1 },
+    ]
+    const blocks = [
+      patch('p1', ['*** Update File: src/app.ts', '@@', '-x', '+y']),
+      tool('s1', 'script'),
+      tool('sh1', 'shell'),
+      { id: 't1', type: 'text' as const, content: 'Done.', turnChangedFiles: onDisk },
+    ]
+
+    expect(turnChangedFiles(blocks)).toEqual(onDisk)
+    // A turn whose comparison found nothing lists nothing, whatever the patches said.
+    expect(turnChangedFiles([...blocks.slice(0, 3), { ...blocks[3], turnChangedFiles: [] }])).toEqual([])
+  })
 })
 
 describe('toolRunSegments — a phone groups runs of finished tool calls', () => {

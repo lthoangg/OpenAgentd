@@ -1,4 +1,4 @@
-import type { AgentUsage, ContentBlock, MessageResponse, ScriptRunSummary } from '@/api/types'
+import type { AgentUsage, ContentBlock, MessageResponse, ScriptRunSummary, TurnChangedFile } from '@/api/types'
 import { isRestartNoteExtra } from '@/lib/restart-note'
 import { scriptRunOf } from '@/utils/script-run'
 import { FORKED_FROM_KEY, FORKED_ROWS_KEY, forkedFromOf } from '@/utils/forked-session'
@@ -26,6 +26,26 @@ export interface OrphanToolResult {
 }
 
 // Me sort messages by timestamp asc, assistant before tool on ties
+
+/**
+ * The files a turn changed, as the server sends them (``extra.changed_files``
+ * on the turn's last reply, ``done``'s metadata). Rows that are not a file
+ * are dropped; anything that is not a list is ``undefined``.
+ */
+export function turnChangedFilesOf(raw: unknown): TurnChangedFile[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  return raw.flatMap((row) => {
+    if (!row || typeof row !== 'object') return []
+    const { path, status, additions, deletions } = row as Record<string, unknown>
+    if (typeof path !== 'string' || !path || (status !== 'A' && status !== 'M' && status !== 'D')) return []
+    return [{
+      path,
+      status,
+      additions: typeof additions === 'number' ? additions : 0,
+      deletions: typeof deletions === 'number' ? deletions : 0,
+    }]
+  })
+}
 
 /** Legacy-row guard: pre-2026-05 summary rows had a hardcoded
  *  ``[Summary of earlier conversation]\n`` prefix on the body. The hook
@@ -78,6 +98,7 @@ function assistantBlocks(
     usage?: { input?: number; output?: number; cache?: number; cost?: { estimated_usd?: number }; estimated_cost_usd?: number }
     cost?: { estimated_usd?: number }
     estimated_cost_usd?: number
+    changed_files?: unknown
   } | null
   const responseDurationMs = typeof extra?.duration_ms === 'number' ? extra.duration_ms : undefined
   const model = typeof extra?.model === 'string' ? extra.model : undefined
@@ -143,6 +164,10 @@ function assistantBlocks(
     if (typeof extra.usage.input === 'number') owner.usage.inputTokens = extra.usage.input
     if (typeof extra.usage.cache === 'number') owner.usage.cachedTokens = extra.usage.cache
   }
+
+  // The turn's changed files ride on its last block, where the footer looks.
+  const changedFiles = turnChangedFilesOf(extra?.changed_files)
+  if (changedFiles && blocks.length > 0) blocks[blocks.length - 1].turnChangedFiles = changedFiles
 
   return blocks
 }

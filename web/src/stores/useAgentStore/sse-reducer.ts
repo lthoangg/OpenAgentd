@@ -122,7 +122,7 @@ export function createSSEHandler({ set, get }: CreateSSEHandlerArgs) {
       }
 
       case 'done': {
-        onDone(set)
+        onDone(set, d)
         break
       }
 

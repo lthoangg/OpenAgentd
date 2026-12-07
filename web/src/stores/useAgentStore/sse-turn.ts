@@ -4,6 +4,7 @@
  * and ``done`` committing the live blocks to the transcript.
  */
 import { readBlocks } from '@/utils/blocks'
+import { turnChangedFilesOf } from '@/utils/messages'
 import { applyFailure } from './failure-state'
 import { appendLocalBlocks, ensureAgent, revokeBlobUrlsFromBlocks } from './helpers'
 import { openQuestion } from './question-state'
@@ -311,9 +312,29 @@ export function onQueuedTurnStart(set: StoreSet, get: StoreGet, d: Record<string
   }
 }
 
-export function onDone(set: StoreSet) {
+/**
+ * ``done`` says what the turn changed on disk (``metadata.changed_files``,
+ * see ``turnChangedFiles``): it rides on the lead's last block, as history
+ * puts it on the turn's last reply.
+ */
+function markTurnChangedFiles(draft: AgentStore, raw: unknown) {
+  const files = turnChangedFilesOf(raw)
+  const stream = draft.leadName ? draft.agentStreams[draft.leadName] : undefined
+  if (!files || !stream) return
+  const live = stream.currentBlocks
+  if (live.length > 0) {
+    live[live.length - 1] = { ...live[live.length - 1], turnChangedFiles: files }
+    return
+  }
+  const last = stream.blocks.length - 1
+  if (last >= 0 && stream.blocks[last].type !== 'user') stream.blocks[last] = { ...stream.blocks[last], turnChangedFiles: files }
+}
+
+export function onDone(set: StoreSet, d: Record<string, unknown> = {}) {
   set((draft) => {
     endAttachReplay(draft)
+    const metadata = d.metadata as Record<string, unknown> | undefined
+    markTurnChangedFiles(draft, metadata?.changed_files)
     // An open question deliberately survives `done`. The suspension is
     // durable: the row stays `pending`, and a reload brings the card back
     // fully answerable, so closing it here would show a resolution the

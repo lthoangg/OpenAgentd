@@ -219,6 +219,14 @@ export interface SessionHistoryResponse {
 }
 
 // Content Block Types
+/** A file a finished turn changed on disk (``extra.changed_files``). */
+export interface TurnChangedFile {
+  path: string
+  status: 'A' | 'M' | 'D'
+  additions: number
+  deletions: number
+}
+
 export interface ContentBlock {
   id: string
   type: 'thinking' | 'tool' | 'text' | 'user' | 'compaction' | 'provider_status'
@@ -254,6 +262,14 @@ export interface ContentBlock {
    * Absent on live blocks until the post-turn reconcile adopts the rows.
    */
   usage?: { outputTokens: number; costUsd: number; inputTokens?: number; cachedTokens?: number }
+  /**
+   * What the turn changed on disk, however it changed it (patch, shell,
+   * script): its prompt's workspace snapshot compared with the workspace as
+   * the turn ended. On the turn's last block, from ``extra.changed_files``
+   * on its last reply or ``done``'s metadata. Absent where nothing could be
+   * compared (a chat workspace, no git); the footer then reads patch calls.
+   */
+  turnChangedFiles?: TurnChangedFile[]
   /** Variant-specific metadata. ``user`` inbox blocks carry ``from_agent``;
    *  ``compaction`` blocks carry ``state: 'compacting' | 'compacted'`` and
    *  optional ``error: true``. Keeping this generic avoids one typed field

@@ -597,6 +597,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - A finished turn lists the files its `patch` calls changed, with line
     counts; each opens its git diff in the review dock. Since `[v3.1.0]` the list starts
     closed behind its "N files changed" header.
+    Since `[v3.68.0]` the list is what changed on disk during the turn, so
+    files a shell command, a `script` or a delegated agent wrote count too,
+    and it is the same after a reload. Without git, or in Chat, it is still
+    the files the `patch` calls name.
 - **Tool-call inspector** `[since v1.0]` — every tool call expands to show
   arguments, status, results, and inline Git-like diffs for file edits. Read
   results and file-change diffs keep line numbers visible while scrolling

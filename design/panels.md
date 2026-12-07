@@ -106,41 +106,57 @@ primitives in `components/ui/`:
 Settings adds its own shell on top:
 
 - **Layout.** From `md:` up a 240px sidebar of inset 32px rows sits beside
-  the page. Each page has an `h1` header (`text-base`, a description, and
-  right-aligned actions) and a `max-w-3xl` body column with `px-4 md:px-8`
-  insets (`SettingsPage`), with a save bar for drafts.
-- **No collapsibles.** A page that outgrows one screen of sections is split
-  into more pages rather than folded into collapsible groups. (Session
-  settings' Tools list is the one collapsible panel section: a long
-  reference list at the bottom of an overlay.)
-- **Phones.** Settings opens on a grouped list of sections. Each section
-  opens full-screen, with Back in the overlay header. An editor (agent,
-  skill, connector) brings its own Back, so the overlay's Back hides while
-  one is open: one Back on screen.
-- **Nav.** Four groups in sentence case (Basics, Agent, Work, Devices) and
-  About, 17 sections, no icons at full width, counts in words ("4 skills",
-  "1 needs sign-in"; nothing for none), a "Search settings" box on top.
+  the page. Each page has an `h1` header (`TEXT.pageTitle`, a description,
+  and right-aligned actions) and a `max-w-3xl` body column with `px-4
+  md:px-8` insets (`SettingsPage`, `PAGE_BODY`). The save bar spans the
+  pane, with its words and buttons in that same column.
+- **Pages.** Six pages (General, Models & keys, Extensions, Agent, Devices,
+  About). A page under one of them (Tools, Memory and Chats under Agent;
+  Plugins under Extensions) opens with a "‹ {parent}" Back, quiet and
+  small; on a phone the overlay header's Back does it. A sentence that names
+  a page uses its sidebar name and opens it (`SettingsPageLink`).
+- **Rows.** A row that opens a page is a `PanelLinkRow`: label, hint, a
+  count on the right, then a chevron (the external-link mark for a page
+  outside the app). A right-hand chevron always means "opens a page". A row
+  that opens details in place is a `DisclosureButton` with the chevron on
+  the left, its body in a `Collapsible` (a provider, a plugin folder, a
+  tool). Lists are text only: no icons in rows.
+- **Phones.** Settings opens on the list of pages. Each opens full-screen,
+  with Back in the overlay header. A skill or connector editor brings its
+  own Back, so the overlay's Back hides while one is open: one Back on
+  screen.
+- **Counts.** A filter or a group says its size after its name, "Connected
+  2", "Skills 3"; nothing for none. One helper (`lib/plural`) writes "1 key"
+  and "3 keys".
 - **One save rule.** A page of fields keeps a draft and saves from the save
-  bar (`SaveBar`: Save, ⌘S, "Discard…" asks first); when Save is blocked the
-  bar says why. Editors (agent, skill, MCP server, memory page) use the same
-  bar under their form; their header keeps Back, the Form/Source toggle and
-  errors, and Back with unsaved edits asks first. A switch applies at once
-  and its own state is the confirmation, as in the OS's settings (no
-  toast); a list action (add a group, hide a provider) saves at once and
-  confirms with a toast. Saving a key checks it first and, if the check
-  fails, offers Retry and Save anyway. Loading is a skeleton; a load error
-  is a Callout with Retry.
+  bar (`SaveBar`: Save, ⌘S, "Discard…" asks "Discard changes?"); when Save
+  is blocked the bar says why. The skill and connector editors and Memory
+  use the same bar. An editor's header (`EditorSubHeader`) is a page header:
+  Back, the name as its `h1`, the Form/Source toggle and errors; Back with
+  unsaved edits asks "Discard changes?" as leaving any page does. A switch
+  applies at once and its own state is the confirmation, as in the OS's
+  settings (no toast); a list action (add a group, hide a provider) saves at
+  once and confirms with a toast. Saving a key checks it first and, if the
+  check fails, offers Retry and Save anyway.
+- **Loading, empty, failed.** Loading is a skeleton (`SettingsListSkeleton`
+  for a list). An empty list is an `EmptyState` in its card. A failed load
+  is one `LoadError` line, "Couldn't load X." with Retry, the server's words
+  behind Details (`SettingsLoadError`).
+- **Deleting.** Deleting or removing stored data is a `danger` button whose
+  label ends in "…", then a danger `ConfirmDialog` whose button says verb
+  and noun ("Remove key", "Delete connector", "Remove device", "Stop
+  server").
 - **Search.** "Search settings" finds single settings (`settings-index.ts`),
   not only pages; a hit opens the page, scrolls to the setting and focuses
-  it. The phone section list has the same field. In a mouse window below
+  it. The phone page list has the same field. In a mouse window below
   900px the nav is an icon rail whose search opens in a dialog; a touch
   screen keeps the labelled list at every width.
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
-- **Server.** The same `AppBackendPanel` appears as Settings → Server and
-  as the Server dialog. The dialog is used before
-  the app is ready, from the footer health dot, and for scanned connect links.
+- **Devices.** The same `AppBackendPanel` appears in Settings → Devices and
+  as the Server dialog. The dialog is used before the app is ready, from the
+  footer health dot, and for scanned connect links.
 
 ## Scheduled tasks
 

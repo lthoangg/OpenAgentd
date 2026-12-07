@@ -25,7 +25,7 @@ function CopyErrorButton({ error }: { error: Error }) {
     void written.then(() => setCopy('copied'), () => setCopy('failed'))
   }
   return (
-    <Button variant="ghost" onClick={onCopy}>
+    <Button variant="quiet" onClick={onCopy}>
       {COPY_LABEL[copy]}
     </Button>
   )
@@ -78,8 +78,8 @@ export function ComposerError({ message, detail, onRetry, onSwitchModel, onReply
       onYes={onRetry}
       actions={(
         <>
-          <Button type="button" size="sm" variant="ghost" onClick={onReply}>Reply in chat</Button>
-          {onSwitchModel && <Button type="button" size="sm" variant="default" onClick={onSwitchModel}>Switch model</Button>}
+          <Button type="button" size="sm" variant="quiet" onClick={onReply}>Reply in chat</Button>
+          {onSwitchModel && <Button type="button" size="sm" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
           {onRetry && <Button type="button" size="sm" variant="primary" onClick={onRetry}>Retry</Button>}
         </>
       )}

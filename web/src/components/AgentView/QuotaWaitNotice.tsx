@@ -258,7 +258,7 @@ export function QuotaWaitNotice({ wait, sessionId, persist }: { wait: QuotaWait;
 function WaitActions({ details }: { details?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" size="sm" variant="ghost" onClick={() => void useAgentStore.getState().stopAgent()}>
+      <Button type="button" size="sm" variant="quiet" onClick={() => void useAgentStore.getState().stopAgent()}>
         Stop
       </Button>
       {details && <CopyDetailsButton text={details} size="sm" />}

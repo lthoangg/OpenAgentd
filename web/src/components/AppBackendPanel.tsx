@@ -587,7 +587,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
   /** Sessions ›, on the row in use when a host can go back to its list. */
   // Touch: a tap on the row opens it (``onOpen``), so no Sessions or Use button.
   const openInUse = (label: string) => onOpenInUse && !touch ? (
-    <Button type="button" variant="subtle" size="sm" aria-label={`Open chats on ${label}`} onClick={onOpenInUse} data-open-in-use="">
+    <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${label}`} onClick={onOpenInUse} data-open-in-use="">
       Sessions
       <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
     </Button>
@@ -617,18 +617,18 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
             {status !== null && !status.external ? openInUse('this computer') : null}
             {status?.sidecar_running ? (
               status?.external && !touch ? (
-                <Button type="button" variant="subtle" size="sm" aria-label="Use this computer" onClick={() => { void connectBundled() }} disabled={pending}>
+                <Button type="button" variant="secondary" size="sm" aria-label="Use this computer" onClick={() => { void connectBundled() }} disabled={pending}>
                   Use
                 </Button>
               ) : null
             ) : (
               // Stopped: Use also starts it, and says so.
-              <Button type="button" variant="subtle" size="sm" onClick={() => { void connectBundled() }} disabled={pending}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => { void connectBundled() }} disabled={pending}>
                 Start and use
               </Button>
             )}
             {onBuiltin || builtinName || status?.sidecar_running ? (
-              <Button type="button" variant="ghost" size="sm" aria-label="Details of this computer" onClick={() => showDetails('builtin')}>
+              <Button type="button" variant="quiet" size="sm" aria-label="Details of this computer" onClick={() => showDetails('builtin')}>
                 Details
               </Button>
             ) : null}
@@ -649,7 +649,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
           >
             {openInUse(status ? unlistedTitle : 'This server')}
             {status && !touch ? (
-              <Button type="button" variant="ghost" size="sm" aria-label={`Details of ${unlistedTitle}`} onClick={() => showDetails('unlisted')}>
+              <Button type="button" variant="quiet" size="sm" aria-label={`Details of ${unlistedTitle}`} onClick={() => showDetails('unlisted')}>
                 Details
               </Button>
             ) : null}
@@ -688,7 +688,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
                 {active ? openInUse(label) : touch ? null : (
                   <Button
                     type="button"
-                    variant="subtle"
+                    variant="secondary"
                     size="sm"
                     aria-label={`Use ${label}`}
                     onClick={() => { void switchToServer(normalizedServerUrl, server.name ?? '') }}
@@ -704,7 +704,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
                       else detailsButtonRefs.current.delete(normalizedServerUrl)
                     }}
                     type="button"
-                    variant="ghost"
+                    variant="quiet"
                     size="sm"
                     aria-label={`Details of ${label}`}
                     onClick={() => showDetails({ saved: normalizedServerUrl })}
@@ -721,12 +721,12 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
         {form?.kind === 'add' ? serverForm(form) : (
           <div className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
             {footerActions}
-            <Button ref={addButtonRef} type="button" variant="ghost" size="sm" onClick={openAdd} disabled={pending}>
+            <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
               <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
               Add a computer by address
             </Button>
             {canScanQr() && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
+              <Button type="button" variant="quiet" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
                 <ScanQrCode size={ICON_SIZE_INLINE} aria-hidden="true" />
                 Scan QR code
               </Button>
@@ -767,7 +767,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
       >
         {details === 'builtin' && status?.sidecar_running ? (
           <div className="flex justify-end">
-            <Button type="button" variant="danger-subtle" size="sm" onClick={() => { setDetailsOpen(false); setConfirm({ kind: 'stop' }) }} disabled={pending}>
+            <Button type="button" variant="danger" size="sm" onClick={() => { setDetailsOpen(false); setConfirm({ kind: 'stop' }) }} disabled={pending}>
               Stop…
             </Button>
           </div>
@@ -791,14 +791,14 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
-                variant="danger-subtle"
+                variant="danger"
                 size="sm"
                 onClick={() => { setDetailsOpen(false); setConfirm({ kind: 'remove', baseUrl: detailsSaved.base_url, label: detailsSavedLabel }) }}
                 disabled={pending}
               >
                 Remove…
               </Button>
-              <Button type="button" variant="subtle" size="sm" onClick={() => { setDetailsOpen(false); openEdit(detailsSaved, detailsSavedActive) }} disabled={pending}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => { setDetailsOpen(false); openEdit(detailsSaved, detailsSavedActive) }} disabled={pending}>
                 <Pencil size={ICON_SIZE_INLINE} aria-hidden="true" />
                 Edit
               </Button>

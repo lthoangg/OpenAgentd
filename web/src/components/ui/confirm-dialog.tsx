@@ -86,7 +86,7 @@ export function ConfirmDialog({
         </DialogHeader>
         {children}
         <DialogFooter>
-          <Button ref={cancelRef} type="button" variant="default" onClick={() => onOpenChange(false)} disabled={pending}>
+          <Button ref={cancelRef} type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={pending}>
             {cancelLabel}
           </Button>
           <Button

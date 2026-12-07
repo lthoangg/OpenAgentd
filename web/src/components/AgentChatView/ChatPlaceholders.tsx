@@ -35,7 +35,7 @@ export function SessionNotFound() {
             {isPhone ? 'Back to Chats' : 'New chat'}
           </Button>
           {!isMobile && (
-            <Button type="button" variant="subtle" onClick={() => dispatchAppShortcut(APP_SHORTCUTS.switchWorkspace, os)}>
+            <Button type="button" variant="secondary" onClick={() => dispatchAppShortcut(APP_SHORTCUTS.switchWorkspace, os)}>
               Find a session <span className="text-(--color-text-muted)">{shortcutLabel(APP_SHORTCUTS.switchWorkspace, os)}</span>
             </Button>
           )}

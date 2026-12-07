@@ -22,7 +22,7 @@ function SectionCard({ className, ...props }: ComponentPropsWithRef<'div'>) {
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-sm border border-(--color-border) bg-(--bg-card)',
+        'overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-card)',
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ function SectionCardHeader({ className, flush = false, ...props }: SectionCardHe
       className={cn(
         'border-b border-(--color-border-subtle) bg-(--bg-key)/30',
         !flush && 'px-3 py-1.5',
-        'text-xs font-medium text-(--color-text-muted)',
+        'text-xs text-(--color-text-muted)',
         'select-none',
         className,
       )}

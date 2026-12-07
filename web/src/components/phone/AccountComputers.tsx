@@ -153,7 +153,7 @@ export function AccountComputerRows({
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-xs leading-relaxed text-(--color-text-2)">{BUILTIN_STOPPED_COMPUTERS}</p>
         {onStartBuiltin ? (
-          <Button type="button" variant="subtle" size="sm" onClick={() => { void start() }} disabled={starting}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => { void start() }} disabled={starting}>
             Start
           </Button>
         ) : null}
@@ -239,17 +239,17 @@ export function AccountComputerRows({
             >
               {inUse ? (
                 touch ? null : (
-                  <Button type="button" variant="subtle" size="sm" aria-label={`Open chats on ${computer.label}`} onClick={onOpenSessions}>
+                  <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${computer.label}`} onClick={onOpenSessions}>
                     Sessions
                   </Button>
                 )
               ) : touch ? null : (
-                <Button type="button" variant="subtle" size="sm" aria-label={`Use ${computer.label}`} onClick={() => { void open(computer) }} disabled={!idle}>
+                <Button type="button" variant="secondary" size="sm" aria-label={`Use ${computer.label}`} onClick={() => { void open(computer) }} disabled={!idle}>
                   Use
                 </Button>
               )}
               {touch ? null : (
-                <Button type="button" variant="ghost" size="sm" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>
+                <Button type="button" variant="quiet" size="sm" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>
                   Details
                 </Button>
               )}
@@ -313,7 +313,7 @@ export function AccountComputerRows({
                 </Button>
               ) : null}
               {onRemove ? (
-                <Button type="button" variant="danger-subtle" size="sm" onClick={() => { setDetailsOpen(false); setRemoving(detailed) }}>
+                <Button type="button" variant="danger" size="sm" onClick={() => { setDetailsOpen(false); setRemoving(detailed) }}>
                   Remove…
                 </Button>
               ) : null}

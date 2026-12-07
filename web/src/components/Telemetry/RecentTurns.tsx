@@ -118,7 +118,7 @@ export function RecentTurns({
               Showing {formatCompact(turns.length)} of {formatCompact(total)} turns
             </span>
             {hasMore && (
-              <Button type="button" size="sm" variant="ghost" onClick={onLoadMore} disabled={loadingMore}>
+              <Button type="button" size="sm" variant="quiet" onClick={onLoadMore} disabled={loadingMore}>
                 {loadingMore ? 'Loading…' : `Show ${Math.min(25, Math.max(0, total - turns.length)) || 25} more`}
               </Button>
             )}

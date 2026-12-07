@@ -147,7 +147,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
               type="button"
               aria-label={row.shortcut ? `${row.label} (${row.shortcut})` : row.label}
               onClick={row.run}
-              className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) focus-key:bg-(--bg-key) focus-visible:text-(--color-text) pointer-coarse:h-9"
+              className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--bg-key) focus-visible:text-(--color-text) pointer-coarse:h-9"
             >
               <span className="flex-1">{row.label}</span>
               {row.shortcut && (

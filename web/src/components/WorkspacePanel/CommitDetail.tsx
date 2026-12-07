@@ -124,7 +124,7 @@ export function CommitDetail({
       {hidden > 0 && (
         <Button
           size="sm"
-          variant="ghost"
+          variant="quiet"
           className="mt-1 w-full min-h-9 md:min-h-7"
           onClick={(e) => { e.stopPropagation(); setShownCount((n) => n + COMMIT_FILES_PAGE) }}
         >
@@ -176,7 +176,7 @@ const CommitFileRow = memo(function CommitFileRow({
                   })
                 }
               }}
-              className="flex h-7 w-full cursor-pointer items-center gap-1.5 px-2 text-left text-xs md:h-6 md:text-meta text-(--color-text-2) hover:bg-(--bg-key) hover:text-(--color-text)"
+              className="flex h-7 w-full cursor-pointer items-center gap-1.5 px-2 text-left text-xs md:h-6 md:text-meta text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
               aria-expanded={expanded}
             >
               <ChevronRight size={12} className={cn('shrink-0 text-(--color-text-subtle) transition-transform duration-(--motion-fast) ease-(--ease-out)', expanded && 'rotate-90')} aria-hidden="true" />

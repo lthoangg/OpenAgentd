@@ -43,10 +43,10 @@ interface CalloutProps {
 export function Callout({ tone = 'neutral', title, children, action, role, className }: CalloutProps) {
   const Icon = ICON[tone]
   return (
-    <div role={role} className={cn('flex gap-3 rounded-sm border px-4 py-3 text-xs leading-relaxed', TONE[tone], className)}>
+    <div role={role} className={cn('flex gap-3 rounded-control border px-4 py-3 text-xs leading-relaxed', TONE[tone], className)}>
       <Icon size={ICON_SIZE} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1">
-        {title && <p className="font-medium text-(--color-text)">{title}</p>}
+        {title && <p className="font-semibold text-(--color-text)">{title}</p>}
         {children && <div>{children}</div>}
         {action && <div className="pt-1.5">{action}</div>}
       </div>

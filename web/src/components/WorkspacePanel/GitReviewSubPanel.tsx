@@ -109,7 +109,7 @@ const ChangedFileRow = memo(function ChangedFileRow({
     <li>
       {/* Row: a click shows or hides the diff in place; ⋯ (always there, any
           platform) holds the rest — the right-click menu, with Open diff in tab. */}
-      <div className="flex h-(--spacing-list-row) items-center gap-0.5 pr-1 pl-1 transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/60">
+      <div className="flex h-(--spacing-list-row) items-center gap-0.5 pr-1 pl-1 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
         <Tooltip className="h-full min-w-0 flex-1">
           <TooltipTrigger
             className="h-full min-w-0 flex-1"
@@ -254,7 +254,7 @@ function GitReviewSubPanelView({
         <button
           type="button"
           onClick={() => setShownRows((n) => n + CHANGED_ROWS_PAGE)}
-          className="flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:bg-(--bg-key)/60 hover:text-(--color-text) focus-key:bg-(--bg-key)/60"
+          className="flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--bg-key)/60"
         >
           Show {Math.min(hiddenRows, CHANGED_ROWS_PAGE).toLocaleString()} more ({hiddenRows.toLocaleString()} not shown)
         </button>

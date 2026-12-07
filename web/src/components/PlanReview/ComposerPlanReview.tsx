@@ -60,10 +60,10 @@ export function ComposerPlanReview({ onReply }: { onReply: () => void }) {
       actions={(
         <>
           {isPhone && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>View plan</Button>
+            <Button type="button" size="sm" variant="quiet" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>View plan</Button>
           )}
-          <Button type="button" size="sm" variant="ghost" onClick={onReply}>Reply in chat</Button>
-          <Button type="button" size="sm" variant={keepGoing ? 'default' : 'primary'} disabled={blocked} onClick={approve}>Approve</Button>
+          <Button type="button" size="sm" variant="quiet" onClick={onReply}>Reply in chat</Button>
+          <Button type="button" size="sm" variant={keepGoing ? 'secondary' : 'primary'} disabled={blocked} onClick={approve}>Approve</Button>
           {keepGoing && (
             <Button type="button" size="sm" variant="primary" disabled={blocked} onClick={keepGoing}>{decision.keepGoingLabel}</Button>
           )}

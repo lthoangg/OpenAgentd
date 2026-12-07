@@ -81,7 +81,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
   const trigger = (
     <Button
       type="button"
-      variant="subtle"
+      variant="secondary"
       size="icon-sm"
       disabled={disabled}
       aria-label="Add to message"

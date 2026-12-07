@@ -25,7 +25,7 @@ function HeaderIconButton({ label, description, tooltip, onClick, children }: {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClick} aria-label={label} aria-description={description}>
+          <Button type="button" variant="quiet" size="icon-sm" onClick={onClick} aria-label={label} aria-description={description}>
             {children}
           </Button>
         }

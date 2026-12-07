@@ -72,8 +72,8 @@ const TABS_LIST_SIZE: Record<TabsSize, string> = {
   // On touch a default list is 36px, one trigger tall. ``sm`` lives in a 32px
   // view toolbar, so on touch it stays compact at 28px to fit inside it; on a
   // phone it takes the control step and its toolbar grows around it.
-  default: 'rounded-md data-[orientation=horizontal]:h-8 pointer-coarse:data-[orientation=horizontal]:h-9',
-  sm: 'rounded-sm data-[orientation=horizontal]:h-6 pointer-coarse:data-[orientation=horizontal]:h-7 phone:data-[orientation=horizontal]:h-(--phone-control)',
+  default: 'rounded-control data-[orientation=horizontal]:h-8 pointer-coarse:data-[orientation=horizontal]:h-9',
+  sm: 'rounded-md data-[orientation=horizontal]:h-6 pointer-coarse:data-[orientation=horizontal]:h-7 phone:data-[orientation=horizontal]:h-(--phone-control)',
 }
 const TABS_TRIGGER_SIZE: Record<TabsSize, string> = {
   default: 'px-3 py-1 text-sm [&_svg:not([class*=size-])]:size-4',
@@ -131,7 +131,7 @@ function TabsTrigger({ className, value, id, type = 'button', onClick, onKeyDown
       aria-controls={`${groupId}-${encodeURIComponent(value)}-panel`}
       tabIndex={active ? 0 : -1}
       className={cn(
-        'relative inline-flex flex-1 items-center justify-center gap-1.5 font-medium whitespace-nowrap text-(--color-text-muted) transition-colors',
+        'relative inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap text-(--color-text-muted) transition-colors',
         TABS_TRIGGER_SIZE[size],
         'hover:text-(--color-text-2) focus-visible:outline-none focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50',
         'data-active:bg-(--color-fill-selected) data-active:text-(--color-text-on-selected)',

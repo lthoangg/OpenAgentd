@@ -564,7 +564,7 @@ function AccountList({
       </p>
       {/* Beside the radios, not inside one: a radio holds no second control. */}
       {signedOut.map((account) => (
-        <Button key={account.id} type="button" size="xs" variant="ghost" className="mt-0.5 ml-1" onClick={onReconnect}>
+        <Button key={account.id} type="button" size="xs" variant="quiet" className="mt-0.5 ml-1" onClick={onReconnect}>
           Reconnect {account.label}…
         </Button>
       ))}

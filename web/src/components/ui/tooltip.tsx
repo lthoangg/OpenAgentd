@@ -95,7 +95,7 @@ export function isKeyboardFocus(el: Element): boolean {
 
 /** The hint's look, shared with the ``title`` layer. A raised dark chip in
  * both themes (a cream block glowed brighter than the words in dark mode). */
-export const TOOLTIP_CONTENT_CLASS = 'pointer-events-none fixed z-9999 w-max max-w-xs rounded-sm border border-(--color-tooltip-border) px-2 py-1 text-meta bg-(--bg-tooltip) text-(--color-tooltip-text) shadow-(--shadow-depth)'
+export const TOOLTIP_CONTENT_CLASS = 'pointer-events-none fixed z-9999 w-max max-w-xs rounded-md border border-(--color-tooltip-border) px-2 py-1 text-meta bg-(--bg-tooltip) text-(--color-tooltip-text) shadow-(--shadow-depth)'
 
 // ─── Context ────────────────────────────────────────────────────────────────
 
@@ -374,7 +374,7 @@ function TooltipContent({ className, side = 'top', sideOffset = 8, children, ...
       data-slot="tooltip-content"
       className={cn(
         'pointer-events-none fixed z-9999 w-max max-w-xs',
-        'rounded-sm px-2 py-1 text-meta',
+        'rounded-md px-2 py-1 text-meta',
         'border border-(--color-tooltip-border)',
         'bg-(--bg-tooltip) text-(--color-tooltip-text)',
         'shadow-(--shadow-depth)',

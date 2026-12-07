@@ -245,7 +245,7 @@ describe('TelemetryView overview', () => {
     renderView()
     await screen.findByLabelText('Overview')
 
-    const card = (title: string) => screen.getByText(title, { selector: 'span.sr-only' }).closest('div[class*="rounded-sm"]') as HTMLElement
+    const card = (title: string) => screen.getByText(title, { selector: 'span.sr-only' }).closest('div[class*="rounded-surface"]') as HTMLElement
     const headers = (title: string) =>
       Array.from(card(title).querySelectorAll('[aria-hidden="true"].hidden > span')).map((node) => node.textContent)
 

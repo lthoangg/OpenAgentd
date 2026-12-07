@@ -266,7 +266,7 @@ export function QuestionCard({
                   'flex min-h-6 items-center gap-1.5 rounded-sm px-2 py-1 text-meta whitespace-nowrap transition-colors pointer-coarse:min-h-9 pointer-coarse:px-3',
                   index === step
                     ? 'bg-(--bg-key) font-medium text-(--color-text)'
-                    : 'text-(--color-text-muted) hover:bg-(--bg-key)/40 hover:text-(--color-text)',
+                    : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
                 )}
               >
                 {answered && <Check size={12} className="text-(--accent-green-text)" />}
@@ -359,7 +359,7 @@ export function QuestionCard({
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {extraAction}
           {!isFirstStep && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => update({ step: step - 1 })} disabled={submitting}>
+            <Button type="button" variant="quiet" size="sm" onClick={() => update({ step: step - 1 })} disabled={submitting}>
               Back
             </Button>
           )}

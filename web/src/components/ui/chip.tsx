@@ -1,6 +1,6 @@
 /**
  * Chip — the one small label for states, identifiers and tags (DESIGN.md →
- * Chips). 18px tall, `rounded-xs`, meta size. Four meaning tones plus
+ * Chips). 18px tall, a pill (design/redesign.md → Stage shape and depth), meta size. Four meaning tones plus
  * neutral, one style: a soft tinted fill, never a border (tags such as a
  * transport use the neutral tone). `mono` for identifiers and numbers (`exit 1`,
  * `stdio`, `429 rate_limit`); sans for words (`not yet`, `Vision`).
@@ -37,7 +37,7 @@ export interface ChipProps extends ComponentPropsWithRef<'span'> {
 
 export function chipClass({ tone = 'neutral', mono = false }: Pick<ChipProps, 'tone' | 'mono'> = {}): string {
   return cn(
-    'inline-flex h-4.5 max-w-full shrink-0 items-center gap-1 rounded-xs px-1.5 text-meta leading-none font-medium whitespace-nowrap',
+    'inline-flex h-4.5 max-w-full shrink-0 items-center gap-1 rounded-full px-2 text-meta leading-none whitespace-nowrap',
     mono && 'font-mono',
     SOFT[tone],
   )

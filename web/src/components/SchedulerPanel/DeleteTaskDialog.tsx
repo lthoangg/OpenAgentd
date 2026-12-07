@@ -41,7 +41,7 @@ export function DeleteTaskDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button type="button" variant="default" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button type="button" variant="danger" onClick={deleteTask} disabled={deleteMutation.isPending}>

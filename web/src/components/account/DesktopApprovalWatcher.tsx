@@ -85,7 +85,7 @@ export function DesktopApprovalWatcher() {
           Only approve a device you are signing in right now. You will compare a 6-digit code with its screen.
         </p>
         <DialogFooter>
-          <Button variant="default" onClick={() => move({ type: 'notNow' })}>Not now</Button>
+          <Button variant="secondary" onClick={() => move({ type: 'notNow' })}>Not now</Button>
           <Button
             variant="primary"
             onClick={() => move({ type: 'review' })}

@@ -59,7 +59,7 @@ export function CreateWorktreeDialog({ worktrees, error }: { worktrees: Worktree
             {error && <p className="mt-2 text-xs text-(--color-error)">{error}</p>}
           </div>
           <DialogFooter>
-            <Button type="button" variant="default" onClick={closeWorktreeDialog}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={closeWorktreeDialog}>Cancel</Button>
             <Button variant="primary" type="submit" disabled={worktreeLoading}>
               {worktreeLoading ? 'Creating…' : 'Create and open'}
             </Button>
@@ -108,7 +108,7 @@ export function RenameWorktreeDialog({ worktrees, error }: { worktrees: Worktree
             {error && <p className="mt-2 text-xs text-(--color-error)">{error}</p>}
           </div>
           <DialogFooter>
-            <Button type="button" variant="default" onClick={closeWorktreeDialog}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={closeWorktreeDialog}>Cancel</Button>
             <Button variant="primary" type="submit" disabled={!worktreeEditTitle.trim() || worktreeEditLoading}>
               {worktreeEditLoading ? 'Saving…' : 'Save'}
             </Button>

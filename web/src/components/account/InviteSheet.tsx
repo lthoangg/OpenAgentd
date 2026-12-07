@@ -183,7 +183,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     )
     footer = (
       <>
-        <Button variant="default" onClick={close}>Close</Button>
+        <Button variant="secondary" onClick={close}>Close</Button>
         <Button variant="primary" onClick={start}>New invitation</Button>
       </>
     )
@@ -199,7 +199,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     )
     footer = (
       <>
-        <Button variant="default" disabled={adding} onClick={() => notThisOne(candidate)}>Not this one</Button>
+        <Button variant="secondary" disabled={adding} onClick={() => notThisOne(candidate)}>Not this one</Button>
         <Button variant="primary" disabled={adding} onClick={() => confirmAdd(candidate)}>Add</Button>
       </>
     )
@@ -219,7 +219,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     )
     footer = (
       <>
-        <Button variant="default" onClick={() => setStep('qr')}>Back</Button>
+        <Button variant="secondary" onClick={() => setStep('qr')}>Back</Button>
         <Button variant="primary" onClick={() => setStep('link')}>Show link</Button>
       </>
     )
@@ -234,7 +234,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     )
     footer = (
       <>
-        <Button variant="default" onClick={() => setStep('qr')}>Show QR code</Button>
+        <Button variant="secondary" onClick={() => setStep('qr')}>Show QR code</Button>
         <Button variant="primary" onClick={() => copyLink(invite.link)}>{copied ? 'Copied' : 'Copy link'}</Button>
       </>
     )
@@ -275,7 +275,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
         </p>
       )
     )
-    footer = <Button variant="default" onClick={close}>Cancel</Button>
+    footer = <Button variant="secondary" onClick={close}>Cancel</Button>
   }
 
   const failure = error ?? addError

@@ -533,7 +533,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button type="button" size="xs" variant="ghost" onClick={runAsGoal} disabled={startGoal.isPending}>
+                <Button type="button" size="xs" variant="quiet" onClick={runAsGoal} disabled={startGoal.isPending}>
                   Run as goal
                 </Button>
               }
@@ -615,7 +615,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             <p role="alert" className="text-meta text-(--color-error)">{saveError}</p>
           )}
           <div className="flex shrink-0 items-center justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => moveEditor({ type: 'cancel' })} disabled={saving}>
+            <Button type="button" variant="quiet" size="sm" onClick={() => moveEditor({ type: 'cancel' })} disabled={saving}>
               Cancel
             </Button>
             <Button type="button" variant="primary" size="sm" onClick={save} disabled={saving || !draft.trim()}>
@@ -676,7 +676,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         // selection handles and the system menu iOS draws over the text.
         <div className={FOOTER_BAND_MOBILE}>
           <div className="flex w-full items-center gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={clearMobileSelection}>
+            <Button type="button" variant="quiet" size="sm" onClick={clearMobileSelection}>
               Clear
             </Button>
             <Button
@@ -760,7 +760,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               <span className="min-w-0 flex-1" aria-hidden="true" />
               <Button
                 type="button"
-                variant="default"
+                variant="secondary"
                 size="sm"
                 className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
                 title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}

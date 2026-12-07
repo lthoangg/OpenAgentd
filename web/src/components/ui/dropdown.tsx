@@ -377,7 +377,7 @@ function Dropdown({
         aria-activedescendant={open && highlight >= 0 ? meta[highlight]?.id : undefined}
         data-popup-open={open || undefined}
         className={cn(
-          buttonVariants({ variant: 'default', size: 'trigger' }),
+          buttonVariants({ variant: 'secondary', size: 'trigger' }),
           'justify-between',
           !dense && 'pointer-coarse:min-h-9',
           open && 'border-(--color-border-strong)',

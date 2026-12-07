@@ -237,7 +237,7 @@ export function MemorySettingsPage() {
       description="Markdown notes and standing directives that agents share across workspaces."
       draft={draft}
       actions={
-        <Button variant="default" size="sm" onClick={handleRunLint} disabled={isLinting}>
+        <Button variant="secondary" size="sm" onClick={handleRunLint} disabled={isLinting}>
           <RefreshCw
             size={ICON_SIZE_INLINE}
             className={cn('shrink-0', isLinting && 'animate-spin')}
@@ -295,7 +295,7 @@ export function MemorySettingsPage() {
               Pages <span className="tabular-nums text-(--color-text-subtle)">· {treeData?.pages.length ?? 0}</span>
             </span>
             <Button
-              variant="ghost"
+              variant="quiet"
               size="xs"
               onClick={() => setNewFileOpen(true)}
               className="text-(--color-text-muted) hover:text-(--color-text)"
@@ -314,13 +314,13 @@ export function MemorySettingsPage() {
             ) : treeError ? (
               <div className="flex flex-col items-center gap-2 p-4 text-center" role="alert">
                 <p className="text-xs text-(--color-error)">Couldn&apos;t load memory pages.</p>
-                <Button variant="default" size="xs" onClick={() => { void refetchTree() }}>Retry</Button>
+                <Button variant="secondary" size="xs" onClick={() => { void refetchTree() }}>Retry</Button>
               </div>
             ) : treeData?.pages.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-6 text-center">
                 <p className="text-xs text-(--color-text-muted)">No memory pages yet.</p>
                 <Button
-                  variant="subtle"
+                  variant="secondary"
                   size="xs"
                   onClick={() => setNewFileOpen(true)}
                   className="mt-2.5"
@@ -343,7 +343,7 @@ export function MemorySettingsPage() {
                       'focus-visible:outline-none',
                       active
                         ? 'bg-(--bg-key) font-medium text-(--color-text)'
-                        : 'text-(--color-text-muted) hover:bg-(--bg-key)/50 hover:text-(--color-text)',
+                        : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
                     )}
                   >
                     <FileText
@@ -388,7 +388,7 @@ export function MemorySettingsPage() {
                     trigger="More"
                     align="end"
                     disabled={!fileData}
-                    className="h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--bg-key) hover:text-(--color-text)"
+                    className="h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)"
                   >
                     <DropdownItem onSelect={() => setDeleteOpen(true)} className="text-(--color-error)">
                       Delete page…
@@ -452,7 +452,7 @@ export function MemorySettingsPage() {
             trailing={(
               <Button
                 type="button"
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 onClick={handleSave}
                 disabled={!fileData || !isDirty || saveMut.isPending}
@@ -489,7 +489,7 @@ export function MemorySettingsPage() {
               <Button
                 key={tool.label}
                 type="button"
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 aria-label={tool.label}
                 // Keep the keyboard up: the tap must not blur the editor.

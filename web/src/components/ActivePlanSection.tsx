@@ -99,7 +99,7 @@ export function ActivePlanSection({ plan, onClear, onOpen, clearing = false, sta
               render={
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="xs"
                   onClick={() => setConfirmClear(true)}
                   disabled={clearing}
@@ -131,4 +131,4 @@ export function ActivePlanSection({ plan, onClear, onOpen, clearing = false, sta
  * else needs to sit beside it in a narrow panel.
  */
 export const SUMMARY_ROW_BUTTON_CLASS =
-  '-mx-1.5 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xs px-1.5 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/50 focus-visible:outline-none pointer-coarse:min-h-9'
+  '-mx-1.5 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xs px-1.5 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-none pointer-coarse:min-h-9'

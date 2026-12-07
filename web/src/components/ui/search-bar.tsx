@@ -93,9 +93,9 @@ function SearchBar({
         className={cn(
           // Shape
           filled
-            ? 'flex h-(--phone-control) items-center gap-1.5 rounded-md border border-transparent bg-(--bg-key)'
+            ? 'flex h-(--phone-control) items-center gap-1.5 rounded-control border border-transparent bg-(--bg-key)'
             // 32px; 36px on touch, the phone's control step on a phone.
-            : 'flex min-h-10 items-center gap-1.5 rounded-sm border border-(--color-border) bg-(--bg-input) md:min-h-8 pointer-coarse:min-h-9 phone:min-h-(--phone-control)',
+            : 'flex min-h-10 items-center gap-1.5 rounded-control border border-(--color-border) bg-(--bg-input) md:min-h-8 pointer-coarse:min-h-9 phone:min-h-(--phone-control)',
           // Focus strengthens the edge, as on the Input primitive
           'transition-colors',
           'focus-within:border-(--color-text-subtle)',
@@ -142,9 +142,9 @@ function SearchBar({
             aria-label="Clear search"
             onClick={handleClear}
             className={cn(
-              'mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm md:h-5 md:w-5',
+              'mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md md:h-5 md:w-5',
               'text-(--color-text-subtle) transition-colors',
-              'hover:bg-(--bg-key) hover:text-(--color-text)',
+              'hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               'focus-visible:outline-none',
             )}
           >

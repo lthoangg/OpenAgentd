@@ -50,7 +50,7 @@ function PartState({ part }: { part: SettingsPart }) {
         role="alert"
         title={`Couldn't load ${part.title}`}
         action={
-          <Button size="sm" variant="default" onClick={() => { void queryClient.refetchQueries({ type: 'active' }) }}>
+          <Button size="sm" variant="secondary" onClick={() => { void queryClient.refetchQueries({ type: 'active' }) }}>
             Retry
           </Button>
         }

@@ -56,7 +56,7 @@ function HeaderAction({ label, tooltip, children, ...props }: {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button size="icon-xs" variant="ghost" aria-label={label} {...props}>
+          <Button size="icon-xs" variant="quiet" aria-label={label} {...props}>
             {children}
           </Button>
         }
@@ -206,7 +206,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
       </div>
       {current?.status === 'streaming' && (
         <footer className="flex shrink-0 justify-end px-1.5 py-1">
-          <Button size="xs" variant="ghost" onClick={onStop}>
+          <Button size="xs" variant="quiet" onClick={onStop}>
             <Square className="size-3" />
             Stop
           </Button>

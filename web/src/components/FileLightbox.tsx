@@ -615,7 +615,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button variant="ghost" size="icon-sm" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
+                <Button variant="quiet" size="icon-sm" aria-label={downloadLabel} onClick={() => void triggerDownload(active)}>
                   <Download size={14} aria-hidden="true" />
                 </Button>
               }
@@ -635,7 +635,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
             type="button"
             aria-label={prevLabel}
             onClick={(e) => { e.stopPropagation(); goPrev() }}
-            className="absolute left-[max(0.75rem,env(safe-area-inset-left,0px))] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--bg-key) sm:flex"
+            className="absolute left-[max(0.75rem,env(safe-area-inset-left,0px))] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) sm:flex"
           >
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -643,7 +643,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
             type="button"
             aria-label={nextLabel}
             onClick={(e) => { e.stopPropagation(); goNext() }}
-            className="absolute right-[max(0.75rem,env(safe-area-inset-right,0px))] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--bg-key) sm:flex"
+            className="absolute right-[max(0.75rem,env(safe-area-inset-right,0px))] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) sm:flex"
           >
             <ChevronRight size={16} aria-hidden="true" />
           </button>

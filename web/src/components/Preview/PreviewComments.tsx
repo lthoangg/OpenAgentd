@@ -85,7 +85,7 @@ export function PreviewCommentComposer({
         className="max-h-40 min-h-16 text-xs"
       />
       <div className="mt-1.5 flex items-center justify-end gap-1.5">
-        <Button type="button" variant="ghost" size="xs" className="pointer-coarse:h-9" onClick={onCancel}>
+        <Button type="button" variant="quiet" size="xs" className="pointer-coarse:h-9" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="button" variant="primary" size="xs" className="gap-1.5 pointer-coarse:h-9" onClick={() => onAdd(text.trim())} disabled={!text.trim()}>
@@ -143,7 +143,7 @@ export function PreviewCommentList({
           <p className="min-w-0 flex-1 truncate text-xs text-(--color-text-muted)">{count}</p>
         )}
         {open && (
-          <Button type="button" variant="ghost" size="xs" className="pointer-coarse:h-9" onClick={onClear}>
+          <Button type="button" variant="quiet" size="xs" className="pointer-coarse:h-9" onClick={onClear}>
             Clear
           </Button>
         )}
@@ -189,7 +189,7 @@ export function PreviewCommentList({
                     className="max-h-32 min-h-12 text-xs"
                   />
                   <div className="mt-1 flex justify-end gap-1.5">
-                    <Button type="button" variant="ghost" size="xs" className="pointer-coarse:h-9" aria-label="Cancel edit" onClick={() => setEditing(null)}>
+                    <Button type="button" variant="quiet" size="xs" className="pointer-coarse:h-9" aria-label="Cancel edit" onClick={() => setEditing(null)}>
                       Cancel
                     </Button>
                     <Button type="button" variant="primary" size="xs" className="pointer-coarse:h-9" onClick={save} disabled={!editing.text.trim()}>
@@ -200,7 +200,7 @@ export function PreviewCommentList({
               )}
             </div>
             {editing?.id !== comment.id && (
-              <Button type="button" variant="ghost" size="icon-xs" className="pointer-coarse:size-9" aria-label={`Edit comment ${comment.n}`} onClick={() => setEditing({ id: comment.id, text: comment.text })}>
+              <Button type="button" variant="quiet" size="icon-xs" className="pointer-coarse:size-9" aria-label={`Edit comment ${comment.n}`} onClick={() => setEditing({ id: comment.id, text: comment.text })}>
                 <Pencil size={12} aria-hidden="true" />
               </Button>
             )}

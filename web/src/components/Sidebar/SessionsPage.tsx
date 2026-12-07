@@ -243,7 +243,7 @@ export function SessionsNewChatButton({
     <div {...newSlide.handlers} data-sessions-new-area="" className="relative touch-none select-none [-webkit-touch-callout:none]">
       <Button
         type="button"
-        variant="ghost"
+        variant="quiet"
         size="icon"
         onClick={onNewSession}
         aria-label="New chat"
@@ -276,7 +276,7 @@ export function SessionsNewChatButton({
 /** Settings, top right beside ✎. */
 export function SessionsSettingsButton({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="icon" onClick={onOpenSettings} aria-label="Settings" className="relative touch-hit rounded-full! text-(--color-text-2)">
+    <Button type="button" variant="quiet" size="icon" onClick={onOpenSettings} aria-label="Settings" className="relative touch-hit rounded-full! text-(--color-text-2)">
       <Settings className="size-5" aria-hidden="true" />
     </Button>
   )

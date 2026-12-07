@@ -142,7 +142,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
         </div>
         <p className="text-xs text-(--color-text-muted)">No number on {phone}? Tap Cancel.</p>
         {failure && <Callout tone="error" role="alert">{failure.message}</Callout>}
-        <div><Button variant="ghost" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button></div>
+        <div><Button variant="quiet" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button></div>
       </div>
     )
   }
@@ -183,7 +183,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
               {signingIn.url.startsWith('https://') && (
                 <Button variant="primary" onClick={() => { void openExternalUrl(signingIn.url) }}>Open sign-in page</Button>
               )}
-              <Button variant="ghost" onClick={() => setView('scan')}>Back</Button>
+              <Button variant="quiet" onClick={() => setView('scan')}>Back</Button>
             </div>
           </>
         ) : (

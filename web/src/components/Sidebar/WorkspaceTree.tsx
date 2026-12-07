@@ -213,7 +213,7 @@ export function WorkspaceTree({
 
         return (
           <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile ? '' : undefined}>
-            <div className="group mx-1.5 flex h-(--spacing-list-row) items-center rounded-sm hover:bg-(--bg-key)/40">
+            <div className="group mx-1.5 flex h-(--spacing-list-row) items-center rounded-sm hover:bg-(--color-fill-hover)">
               {/* The chevron folds; the name opens. Keyboard users fold with
                   ←/→ on the name, so the chevron is not a Tab stop. Its
                   padding keeps it over the session guide below. */}

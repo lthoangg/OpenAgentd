@@ -8,14 +8,12 @@
  * composer's "+" menu), not here. This section only reads.
  */
 import { useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { DURATIONS_S } from '@/lib/motion'
 import { ChevronDown } from 'lucide-react'
 
 import type { AgentInfo } from '@/api/types'
 import { TEXT } from '@/components/ui/panel-tokens'
+import { Collapsible } from '@/components/ui/collapsible'
 import { SearchBar } from '@/components/ui/search-bar'
-import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { cn } from '@/lib/utils'
 import { MarkdownBlock } from '@/utils/markdown'
 
@@ -70,10 +68,9 @@ function summaryLine(description: string): string {
 
 function ToolRow({ name, description }: { name: string; description: string }) {
   const [open, setOpen] = useState(false)
-  const reduceMotion = useReducedMotion()
   const hasDesc = description.trim().length > 0
   return (
-    <div className="overflow-hidden transition-colors hover:bg-(--bg-key)/20">
+    <div className="overflow-hidden transition-colors hover:bg-(--color-fill-hover)">
       <button
         type="button"
         onClick={() => hasDesc && setOpen((v) => !v)}
@@ -94,21 +91,11 @@ function ToolRow({ name, description }: { name: string; description: string }) {
           />
         )}
       </button>
-      <AnimatePresence initial={false}>
-        {open && hasDesc && (
-          <motion.div
-            initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : DURATIONS_S.fast }}
-            className="overflow-hidden"
-          >
-            <div className="tool-desc px-4 pb-3 text-(--color-text-muted)">
-              <MarkdownBlock content={description.trim()} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Collapsible open={open && hasDesc}>
+        <div className="tool-desc px-4 pb-3 text-(--color-text-muted)">
+          <MarkdownBlock content={description.trim()} />
+        </div>
+      </Collapsible>
     </div>
   )
 }
@@ -175,7 +162,7 @@ export function SessionTools({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="-mx-1.5 flex min-h-9 w-[calc(100%+0.75rem)] items-center gap-2 rounded-sm px-1.5 text-left transition-colors hover:bg-(--bg-key)/40 md:min-h-7 pointer-coarse:min-h-9"
+          className="-mx-1.5 flex min-h-9 w-[calc(100%+0.75rem)] items-center gap-2 rounded-sm px-1.5 text-left transition-colors hover:bg-(--color-fill-hover) md:min-h-7 pointer-coarse:min-h-9"
         >
           <span className={TEXT.title}>Tools</span>
           <CountBadge count={tools.length} />

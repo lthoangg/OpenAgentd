@@ -139,8 +139,8 @@ export function DateTimePicker({
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
           className={cn(
-            buttonVariants({ variant: 'default' }),
-            'h-8 w-full justify-start gap-2 rounded-sm border border-(--color-border) bg-(--bg-page) px-2.5 text-xs font-normal text-(--color-text) hover:border-(--color-border-strong) hover:bg-(--bg-key)/50 transition-colors',
+            buttonVariants({ variant: 'secondary' }),
+            'h-8 w-full justify-start gap-2 rounded-control border border-(--color-border) bg-(--bg-page) px-2.5 text-xs font-normal text-(--color-text) hover:border-(--color-border-strong) hover:bg-(--color-fill-hover) transition-colors',
             !parsed && 'text-(--color-text-muted)',
             triggerClassName,
           )}
@@ -149,7 +149,7 @@ export function DateTimePicker({
           <span className="truncate">{displayLabel}</span>
         </PopoverTrigger>
 
-        <PopoverContent className="w-auto overflow-hidden rounded-sm border border-(--color-border) bg-(--bg-card) p-0 shadow-(--shadow-depth)" align="start">
+        <PopoverContent className="w-auto overflow-hidden rounded-menu border border-(--color-border) bg-(--bg-card) p-0 shadow-(--shadow-depth)" align="start">
           <Calendar
             mode="single"
             selected={parsed}

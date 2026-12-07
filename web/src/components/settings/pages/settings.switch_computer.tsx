@@ -93,7 +93,7 @@ export function SwitchComputerSettingsPage() {
         untitled
         accountRows={<>{accountRows}{parts?.rows}</>}
         footerActions={parts?.addDevice ? (
-          <Button type="button" variant="ghost" size="sm" onClick={parts.addDevice}>
+          <Button type="button" variant="quiet" size="sm" onClick={parts.addDevice}>
             <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
             Add a device
           </Button>

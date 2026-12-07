@@ -228,7 +228,7 @@ export function TerminalTabButton({
           <DialogFooter className="flex-col items-stretch gap-2 p-3 sm:flex-col">
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               className="justify-start"
               onClick={() => { setMobileSheetOpen(false); openRename() }}
             >
@@ -237,7 +237,7 @@ export function TerminalTabButton({
             </Button>
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               className="justify-start"
               onClick={() => {
                 setMobileSheetOpen(false)
@@ -249,7 +249,7 @@ export function TerminalTabButton({
             </Button>
             <Button
               type="button"
-              variant="danger-subtle"
+              variant="danger"
               className="justify-start"
               onClick={() => {
                 setMobileSheetOpen(false)

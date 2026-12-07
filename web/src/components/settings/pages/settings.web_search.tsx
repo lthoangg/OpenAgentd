@@ -105,7 +105,7 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
       </p>
       {key.saved && !key.env_pinned && (
         <div>
-          <Button type="button" size="sm" variant="danger-subtle" disabled={save.isPending} onClick={() => setConfirmRemove(true)}>
+          <Button type="button" size="sm" variant="danger" disabled={save.isPending} onClick={() => setConfirmRemove(true)}>
             Remove key…
           </Button>
         </div>

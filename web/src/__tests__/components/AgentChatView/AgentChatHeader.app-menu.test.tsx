@@ -89,7 +89,7 @@ describe('AgentChatHeader application menu', () => {
   it('is the Button primitive, and its tooltip names the key as "Application menu (Alt)"', async () => {
     renderHeader()
     const button = screen.getByRole('button', { name: 'Application menu' })
-    expect([button.dataset.slot, button.dataset.variant]).toEqual(['button', 'ghost'])
+    expect([button.dataset.slot, button.dataset.variant]).toEqual(['button', 'quiet'])
 
     fireEvent.mouseEnter(button.parentElement!)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Application menu \(Alt\)$/)

@@ -113,7 +113,7 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
       data-swipe-ignore
-      className="pointer-events-auto flex cursor-grab items-start gap-3 rounded-sm border border-(--color-border) bg-(--bg-card) p-3 shadow-(--shadow-depth) select-none"
+      className="pointer-events-auto flex cursor-grab items-start gap-3 rounded-menu border border-(--color-border) bg-(--bg-card) p-3 shadow-(--shadow-depth) select-none"
       // Errors must interrupt assistive tech (WCAG 4.1.3 Status Messages);
       // success/info stay polite so they don't preempt the user.
       role={t.tone === 'error' ? 'alert' : 'status'}

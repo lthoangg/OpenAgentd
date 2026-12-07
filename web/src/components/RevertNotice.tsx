@@ -49,7 +49,7 @@ export function RevertNotice({ count, messages = [], keptFiles = false, onRedo, 
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button type="button" variant="default" size="xs" onClick={onRedo}>
+                <Button type="button" variant="secondary" size="xs" onClick={onRedo}>
                   Redo
                 </Button>
               }
@@ -60,7 +60,7 @@ export function RevertNotice({ count, messages = [], keptFiles = false, onRedo, 
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <Button type="button" variant="ghost" size="xs" onClick={onRedoAll}>
+                  <Button type="button" variant="quiet" size="xs" onClick={onRedoAll}>
                     Redo all
                   </Button>
                 }
@@ -71,7 +71,7 @@ export function RevertNotice({ count, messages = [], keptFiles = false, onRedo, 
           {canShow && (
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="xs"
               className="ml-auto"
               aria-expanded={expanded}

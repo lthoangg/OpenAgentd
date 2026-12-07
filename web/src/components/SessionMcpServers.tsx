@@ -195,7 +195,7 @@ function ServerRow({
       detailTitle={error ? (server.error ?? undefined) : undefined}
     >
       {action && (
-        <Button type="button" variant="default" size="xs" disabled={busy} onClick={() => onConnect(server)}>
+        <Button type="button" variant="secondary" size="xs" disabled={busy} onClick={() => onConnect(server)}>
           {action}
         </Button>
       )}
@@ -243,17 +243,17 @@ function ProjectServerRow({
       detailTitle={error ? (server.error ?? undefined) : `From this project's .agents/mcp.json. It runs in this workspace only, once you allow it.`}
     >
       {action && (
-        <Button type="button" variant="default" size="xs" disabled={busy} onClick={() => onConnect(server)}>
+        <Button type="button" variant="secondary" size="xs" disabled={busy} onClick={() => onConnect(server)}>
           {action}
         </Button>
       )}
       {waiting ? (
-        <Button type="button" variant="default" size="xs" disabled={busy} onClick={() => onApprove(server)}
+        <Button type="button" variant="secondary" size="xs" disabled={busy} onClick={() => onApprove(server)}
           title="Let it run in this workspace, as its entry is now">
           Allow
         </Button>
       ) : (
-        <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={() => onRevoke(server)}
+        <Button type="button" variant="quiet" size="xs" disabled={busy} onClick={() => onRevoke(server)}
           title="Stop it; it asks again before it runs">
           Revoke
         </Button>
@@ -332,7 +332,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
   const projectError = data?.project_error ?? null
 
   const manage = (
-    <Button type="button" variant="ghost" size={variant === 'menu' ? 'xs' : 'sm'} onClick={() => openSettings('connectors')}>
+    <Button type="button" variant="quiet" size={variant === 'menu' ? 'xs' : 'sm'} onClick={() => openSettings('connectors')}>
       Manage
     </Button>
   )
@@ -369,7 +369,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
           <Callout
             tone="error"
             action={
-              <Button type="button" variant="default" size="sm" onClick={() => refetch()}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => refetch()}>
                 Retry
               </Button>
             }

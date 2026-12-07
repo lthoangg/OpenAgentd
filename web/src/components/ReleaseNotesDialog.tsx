@@ -64,7 +64,7 @@ export function ReleaseNotesButton({ version, fallbackNotes, className }: Releas
             <div className="flex items-center gap-2">
               {notes?.url ? (
                 <a
-                  className={buttonVariants({ variant: 'ghost', size: 'xs' })}
+                  className={buttonVariants({ variant: 'quiet', size: 'xs' })}
                   href={notes.url}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -76,7 +76,7 @@ export function ReleaseNotesButton({ version, fallbackNotes, className }: Releas
                   View in GitHub
                 </a>
               ) : null}
-              <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(false)}>
+              <Button type="button" variant="quiet" size="xs" onClick={() => setOpen(false)}>
                 Close
               </Button>
             </div>

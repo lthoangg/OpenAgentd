@@ -84,7 +84,7 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
               </p>
               <Button
                 type="button"
-                variant="default"
+                variant="secondary"
                 size="xs"
                 onClick={() => {
                   setSelectedTaskId(null)

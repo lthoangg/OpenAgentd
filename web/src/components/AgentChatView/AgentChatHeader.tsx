@@ -215,7 +215,7 @@ function AppMenuButton({ hidden, altKey = true }: {
           <Button
             ref={buttonRef}
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="icon-sm"
             onClick={open}
             aria-label="Application menu"
@@ -282,7 +282,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
           render={
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="icon-sm"
               onClick={() => {
                 onSidebarToggle()
@@ -476,7 +476,7 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
         title={sessionId ? (
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             data-session-info-trigger=""
             onClick={() => setInfoOpen(true)}
             aria-label="Chat info"

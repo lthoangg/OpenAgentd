@@ -136,7 +136,7 @@ export function TaskChecklist({ todos, overflow = 'truncate', className }: TaskC
             className={cn(
               'flex gap-2 rounded-sm px-2 py-1.5 transition-colors',
               overflow === 'truncate' ? 'items-center' : 'items-start',
-              isInProgress ? 'bg-(--bg-key) text-(--color-text)' : 'hover:bg-(--bg-key)/50',
+              isInProgress ? 'bg-(--bg-key) text-(--color-text)' : 'hover:bg-(--color-fill-hover)',
             )}
           >
             <IconSwap swapKey={todo.status} className={cn(overflow === 'wrap' && 'mt-0.5')}>

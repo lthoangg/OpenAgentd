@@ -188,7 +188,7 @@ function SettingsError({ error }: { error: unknown }) {
       role="alert"
       title="Couldn't load these settings"
       action={
-        <Button size="sm" variant="default" onClick={() => { void queryClient.refetchQueries({ type: 'active' }) }}>
+        <Button size="sm" variant="secondary" onClick={() => { void queryClient.refetchQueries({ type: 'active' }) }}>
           Retry
         </Button>
       }

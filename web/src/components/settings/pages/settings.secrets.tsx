@@ -85,7 +85,7 @@ export function SecretsSection() {
   const secrets = [...(data?.secrets ?? [])].sort((a, b) => a.name.localeCompare(b.name))
 
   const addButton = (
-    <Button size="sm" variant="default" className="min-h-9 md:min-h-0" onClick={() => setAdding(true)}>
+    <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => setAdding(true)}>
       <Plus size={12} aria-hidden="true" />
       Add secret
     </Button>
@@ -171,7 +171,7 @@ function SecretRow({
     >
       <Button
         size="sm"
-        variant="default"
+        variant="secondary"
         className="min-h-9 md:min-h-0"
         onClick={() => onEdit(entry)}
         aria-label={`Edit ${entry.name} ${usedInSentence(entry)}`.trim()}
@@ -181,7 +181,7 @@ function SecretRow({
       </Button>
       <Button
         size="sm"
-        variant="default"
+        variant="secondary"
         className="min-h-9 text-(--color-text-muted) hover:text-(--color-error) md:min-h-0"
         onClick={() => onDelete(entry)}
         aria-label={`Delete ${entry.name} ${usedInSentence(entry)}`.trim()}
@@ -221,7 +221,7 @@ function DeleteSecretDialog({ entry, onClose }: { entry: SecretEntry; onClose: (
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button type="button" variant="default" onClick={onClose} disabled={del.isPending}>Cancel</Button>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={del.isPending}>Cancel</Button>
           <Button type="button" variant="danger" onClick={() => { void confirm() }} disabled={del.isPending}>
             Delete
           </Button>
@@ -265,7 +265,7 @@ function SecretValueField({
         <Button
           type="button"
           size="sm"
-          variant="default"
+          variant="secondary"
           className="min-h-9 shrink-0 md:min-h-0"
           aria-pressed={shown}
           onClick={() => setShown((s) => !s)}
@@ -378,7 +378,7 @@ function ScopeField({
             <Button
               type="button"
               size="sm"
-              variant="default"
+              variant="secondary"
               className="min-h-9 shrink-0 md:min-h-0"
               disabled={!scope.pending.trim()}
               onClick={addPending}
@@ -464,7 +464,7 @@ function AddSecretDialog({ onClose }: { onClose: () => void }) {
           <ScopeField idPrefix="secret-add" scope={scope} onChange={setScope} labels={{}} />
           <ErrorLine message={error} />
           <DialogFooter>
-            <Button type="button" variant="default" onClick={close} disabled={save.isPending}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={close} disabled={save.isPending}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={!canSave}>Save</Button>
           </DialogFooter>
         </form>
@@ -529,7 +529,7 @@ function EditSecretDialog({ entry, onClose }: { entry: SecretEntry; onClose: () 
           <ScopeField idPrefix="secret-edit" scope={scope} onChange={setScope} labels={labels} />
           <ErrorLine message={error} />
           <DialogFooter>
-            <Button type="button" variant="default" onClick={close} disabled={save.isPending}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={close} disabled={save.isPending}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={!canSave}>Save</Button>
           </DialogFooter>
         </form>

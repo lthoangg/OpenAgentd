@@ -7,7 +7,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 export function CopyDetailsButton({ text, size = 'xs' }: { text: string; size?: 'xs' | 'sm' }) {
   const { copied, copy } = useCopyFeedback()
   return (
-    <Button type="button" size={size} variant="ghost" onClick={() => void copy(text)}>
+    <Button type="button" size={size} variant="quiet" onClick={() => void copy(text)}>
       {copied ? 'Copied' : 'Copy details'}
     </Button>
   )
@@ -48,9 +48,9 @@ export function ErrorCard({ title, message, details, onRetry, onSwitchModel }: {
         action={(
           <div className="flex flex-wrap items-center gap-1.5">
             {onRetry && <Button size="xs" onClick={onRetry}>Retry</Button>}
-            {onSwitchModel && <Button size="xs" variant="subtle" onClick={onSwitchModel}>Switch model</Button>}
+            {onSwitchModel && <Button size="xs" variant="secondary" onClick={onSwitchModel}>Switch model</Button>}
             {hasWayForward && (
-              <Button type="button" size="xs" variant="subtle" onClick={() => useSettingsStore.getState().openSettings('models')}>
+              <Button type="button" size="xs" variant="secondary" onClick={() => useSettingsStore.getState().openSettings('models')}>
                 Open Providers
               </Button>
             )}

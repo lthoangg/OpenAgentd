@@ -117,7 +117,7 @@ export function ServerRow({
       <div className={cn('flex shrink-0 flex-wrap items-center gap-1.5', onMore ? 'pl-0' : 'pl-5 sm:pl-0')}>
         {children}
         {onMore ? (
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={`More actions for ${title}`} onClick={onMore} className="text-(--color-text-muted)">
+          <Button type="button" variant="quiet" size="icon-sm" aria-label={`More actions for ${title}`} onClick={onMore} className="text-(--color-text-muted)">
             <MoreHorizontal size={16} aria-hidden="true" />
           </Button>
         ) : null}

@@ -106,7 +106,7 @@ export function EditTaskForm({
           <TaskPageButton page={page} onChange={setPage} />
           <Button
             type="button"
-            variant="default"
+            variant="secondary"
             onClick={onCancel}
             disabled={updateMutation.isPending}
             className="flex-1 md:flex-none"

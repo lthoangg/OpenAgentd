@@ -89,12 +89,12 @@ export function GoalSummaryRow({ goal, onOpen, onAction, bare = false, className
         <div className="flex min-w-0 flex-1 items-center gap-2">{content}</div>
       )}
       {!onOpen && onAction && goal.status === 'active' && (
-        <Button type="button" variant="ghost" size="xs" onClick={() => onAction('pause')} title="Let the current turn finish, then start no new one">
+        <Button type="button" variant="quiet" size="xs" onClick={() => onAction('pause')} title="Let the current turn finish, then start no new one">
           Pause
         </Button>
       )}
       {!onOpen && onAction && goal.status === 'paused' && (
-        <Button type="button" variant="ghost" size="xs" onClick={() => onAction('resume')}>
+        <Button type="button" variant="quiet" size="xs" onClick={() => onAction('resume')}>
           Resume
         </Button>
       )}

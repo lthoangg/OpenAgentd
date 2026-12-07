@@ -316,7 +316,7 @@ function BundleRow({
 
   return (
     <li aria-label={bundle.name} aria-busy={busy || undefined}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/40 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start">
         <button
           type="button"
           aria-expanded={expanded}
@@ -421,7 +421,7 @@ export function PluginsSettingsPage() {
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="default" size="sm" onClick={() => void handleReload()} disabled={reload.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => void handleReload()} disabled={reload.isPending}>
                 <RefreshCw size={ICON_SIZE_INLINE} className={cn('shrink-0', reload.isPending && 'animate-spin')} aria-hidden="true" />
                 {reload.isPending ? 'Reloading…' : 'Reload'}
               </Button>

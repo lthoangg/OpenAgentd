@@ -158,7 +158,7 @@ export function SecretRequestCard({ question, submitting, error, onSave, classNa
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--color-border-subtle) pt-2.5">
         <span className="text-xs leading-relaxed text-(--color-text-muted)">The agent can use these in commands it runs, but never sees the values.</span>
         <div className="ml-auto flex gap-2">
-          <Button size="sm" variant="ghost" disabled={submitting} onClick={decline}>Decline</Button>
+          <Button size="sm" variant="quiet" disabled={submitting} onClick={decline}>Decline</Button>
           <Button size="sm" variant="primary" disabled={submitting || !ready} onClick={save}>
             {submitting ? 'Saving…' : count > 1 ? `Save ${count}` : 'Save'}
           </Button>

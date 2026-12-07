@@ -210,7 +210,7 @@ export function OpenWorkspaceDialog({
               <p className="break-all font-mono text-xs text-(--color-text-muted)">{trustWorkspace}</p>
             </div>
             <DialogFooter>
-              <Button type="button" variant="default" onClick={() => setTrustWorkspace(null)}>Back</Button>
+              <Button type="button" variant="secondary" onClick={() => setTrustWorkspace(null)}>Back</Button>
               <Button variant="primary" type="button" onClick={confirmTrustedWorkspace}>Allow and open</Button>
             </DialogFooter>
           </>
@@ -233,7 +233,7 @@ export function OpenWorkspaceDialog({
               {error && <p className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" variant="default" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>
               <Button variant="primary" type="button" disabled={loading} onClick={() => { void open() }}>
                 {loading ? 'Opening…' : 'Choose folder…'}
               </Button>
@@ -255,7 +255,7 @@ export function OpenWorkspaceDialog({
                 {parentPath && (
                   <button
                     type="button"
-                    className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--bg-key)"
+                    className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
                     onClick={() => void loadBrowser(parentPath)}
                   >
                     ..
@@ -275,7 +275,7 @@ export function OpenWorkspaceDialog({
                   <button
                     type="button"
                     key={dir.path}
-                    className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--bg-key)"
+                    className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
                     onClick={() => void loadBrowser(dir.path)}
                   >
                     <Folder size={14} className="shrink-0" />
@@ -286,7 +286,7 @@ export function OpenWorkspaceDialog({
               {error && <p className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" variant="default" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>
               <Button variant="primary" type="button" disabled={!browserPath || loading} onClick={openSelectedFolder}>Open this folder</Button>
             </DialogFooter>
           </>

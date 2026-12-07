@@ -79,7 +79,7 @@ describe('ConfirmDialog on a phone: an alert', () => {
     phone()
     confirm()
     expect(panel().hasAttribute('data-alert')).toBe(true)
-    expect(classes(panel())).toEqual(expect.arrayContaining(['w-alert', 'rounded-xl', 'p-0', 'text-center', 'top-1/2', 'left-1/2']))
+    expect(classes(panel())).toEqual(expect.arrayContaining(['w-alert', 'rounded-panel', 'p-0', 'text-center', 'top-1/2', 'left-1/2']))
     expect(classes(panel())).not.toContain('sm:max-w-sm')
     expect(classes(panel())).not.toContain('p-4')
     expect(document.querySelector('[data-close-button]')).toBeNull()
@@ -161,7 +161,7 @@ describe('a Dialog used as a confirm', () => {
           </DialogHeader>
           {body && <div data-testid="body">A field</div>}
           <DialogFooter>
-            <Button variant="default">Cancel</Button>
+            <Button variant="secondary">Cancel</Button>
             <Button variant="danger">Delete task</Button>
           </DialogFooter>
         </DialogContent>
@@ -188,8 +188,8 @@ describe('a Dialog used as a confirm', () => {
             <DialogTitle>Discard changes?</DialogTitle>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="default">Cancel</Button>
-            <Button variant="default">Save draft</Button>
+            <Button variant="secondary">Cancel</Button>
+            <Button variant="secondary">Save draft</Button>
             <Button variant="danger">Discard</Button>
           </DialogFooter>
         </DialogContent>
@@ -226,7 +226,7 @@ describe('a Dialog used as a confirm', () => {
           </DialogHeader>
           <div>Running agents stop.</div>
           <DialogFooter>
-            <Button variant="default">Cancel</Button>
+            <Button variant="secondary">Cancel</Button>
             <Button variant="danger">Stop</Button>
           </DialogFooter>
         </DialogContent>
@@ -250,7 +250,7 @@ describe('everything but a phone keeps the dialog', () => {
     desktop()
     confirm()
     expect(panel().hasAttribute('data-alert')).toBe(false)
-    expect(classes(panel())).toEqual(expect.arrayContaining(['w-full', 'sm:max-w-sm', 'rounded-lg', 'p-4']))
+    expect(classes(panel())).toEqual(expect.arrayContaining(['w-full', 'sm:max-w-sm', 'rounded-panel', 'p-4']))
     expect(classes(panel())).not.toContain('w-alert')
     expect(footer().dataset.buttonStyle).toBe('filled')
     expect(classes(footer())).toEqual(expect.arrayContaining(['flex-col-reverse', 'sm:flex-row', 'sm:justify-end']))

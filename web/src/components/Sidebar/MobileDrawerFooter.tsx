@@ -28,7 +28,7 @@ export function MobileDrawerFooter({
         type="button"
         onClick={() => { openSettings(); onMobileClose?.() }}
         aria-label="Settings"
-        className="flex size-9 items-center justify-center rounded-md text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none"
+        className="flex size-9 items-center justify-center rounded-md text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none"
       >
         <Settings size={16} aria-hidden="true" />
       </button>
@@ -36,7 +36,7 @@ export function MobileDrawerFooter({
         type="button"
         onClick={() => { openTelemetry(); onMobileClose?.() }}
         aria-label="Usage"
-        className="flex size-9 items-center justify-center rounded-md text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none"
+        className="flex size-9 items-center justify-center rounded-md text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none"
       >
         <Activity size={16} aria-hidden="true" />
       </button>
@@ -45,7 +45,7 @@ export function MobileDrawerFooter({
           type="button"
           onClick={() => { onMobileClose?.(); onOpenPalette() }}
           aria-label="Command palette"
-          className="flex size-9 items-center justify-center rounded-md text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none"
+          className="flex size-9 items-center justify-center rounded-md text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none"
         >
           <Command size={16} aria-hidden="true" />
         </button>

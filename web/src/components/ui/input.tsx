@@ -39,7 +39,7 @@ function Input({ className, ref, ...props }: InputProps) {
       autoCorrect="off"
       className={cn(
         // Layout
-        'w-full min-w-0 rounded-sm border',
+        'w-full min-w-0 rounded-control border',
         // Surface
         'border-(--color-border) bg-(--bg-input)',
         // Typography

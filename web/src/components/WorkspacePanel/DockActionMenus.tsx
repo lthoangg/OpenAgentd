@@ -279,7 +279,7 @@ export function DockActionMenus({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="default" disabled={discarding} onClick={() => setDiscardTarget(null)}>
+            <Button type="button" variant="secondary" disabled={discarding} onClick={() => setDiscardTarget(null)}>
               Cancel
             </Button>
             <Button type="button" variant="danger" disabled={discarding} onClick={onConfirmDiscard}>

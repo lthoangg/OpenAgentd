@@ -180,7 +180,7 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
             <DialogDescription>Its folder is removed from your skills folder. This can&apos;t be undone.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>Cancel</Button>
             <Button type="button" variant="danger" onClick={handleDelete} disabled={deleteMut.isPending}>Delete skill</Button>
           </DialogFooter>
         </DialogContent>

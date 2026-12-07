@@ -51,7 +51,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             aria-expanded={open}
             aria-controls={open ? bodyId : undefined}
             aria-label={`${open ? 'Collapse' : 'Expand'} output of command ${exit.number}`}
-            className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/60 focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
+            className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
           >
             <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
               <span className="text-meta text-(--color-text-subtle)">Command</span>
@@ -66,11 +66,11 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
               className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
             />
           </button>
-          <Button type="button" variant="ghost" size="icon-xs" onClick={() => copy(output || content)} className="ml-0.5" title="Copy output" aria-label="Copy output">
+          <Button type="button" variant="quiet" size="icon-xs" onClick={() => copy(output || content)} className="ml-0.5" title="Copy output" aria-label="Copy output">
             {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
           </Button>
           {openCommand && (
-            <Button type="button" variant="ghost" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
+            <Button type="button" variant="quiet" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
               <SquareTerminal size={14} aria-hidden="true" />
             </Button>
           )}

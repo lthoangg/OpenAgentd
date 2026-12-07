@@ -92,7 +92,7 @@ function RemoveButton({ onRemove, label = 'Remove file' }: { onRemove: () => voi
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onRemove() }}
-            className="flex h-7 w-7 items-center justify-center rounded-md bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) opacity-100 transition-colors hover:bg-(--bg-key) hover:text-(--color-text) md:h-6 md:w-6"
+            className="flex h-7 w-7 items-center justify-center rounded-md bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) opacity-100 transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-6 md:w-6"
             aria-label={label}
           >
             <X size={12} />

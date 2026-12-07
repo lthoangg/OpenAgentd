@@ -131,7 +131,7 @@ export function OverlayHeader({
     const backButton = back && (
       <Button
         type="button"
-        variant="ghost"
+        variant="quiet"
         size="trigger"
         onClick={back.onBack}
         aria-label={back.ariaLabel ?? `Back to ${back.label}`}
@@ -161,13 +161,13 @@ export function OverlayHeader({
           {leading}
         </div>
         <div className={cn('min-w-0', android ? 'flex-1' : 'shrink text-center')}>
-          <h2 className="truncate text-base font-semibold text-(--color-text)">{title}</h2>
+          <h2 className="truncate text-title font-semibold text-(--color-text)">{title}</h2>
           {subtitle != null && <div className="truncate text-meta text-(--color-text-muted)">{subtitle}</div>}
         </div>
         <div className={cn('flex items-center justify-end gap-1', android ? 'shrink-0' : 'flex-1')}>
           {actions}
           {onClose && (
-            <Button type="button" variant="ghost" size="trigger" onClick={onClose} data-sheet-done="" className={cn(SHEET_BAR_BUTTON_CLASS, 'px-1 text-xs font-semibold')}>
+            <Button type="button" variant="quiet" size="trigger" onClick={onClose} data-sheet-done="" className={cn(SHEET_BAR_BUTTON_CLASS, 'px-1 text-xs font-semibold')}>
               Done
             </Button>
           )}
@@ -192,7 +192,7 @@ export function OverlayHeader({
                 <Button
                   type="button"
                   size="icon-sm"
-                  variant="ghost"
+                  variant="quiet"
                   className={OVERLAY_HEADER_BUTTON_CLASS}
                   onClick={back.onBack}
                   aria-label={back.ariaLabel ?? `Back to ${back.label}`}
@@ -208,7 +208,7 @@ export function OverlayHeader({
         {leading}
         {icon && <span className="flex shrink-0 text-(--color-text-muted)" aria-hidden="true">{icon}</span>}
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-(--color-text)">{title}</h2>
+          <h2 className="truncate text-title font-semibold text-(--color-text)">{title}</h2>
           {subtitle != null && <div className="mt-0.5 truncate text-xs text-(--color-text-muted)">{subtitle}</div>}
         </div>
       </div>

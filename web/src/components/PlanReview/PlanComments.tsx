@@ -34,7 +34,7 @@ export function CommentButton({ selection, onComment }: { selection: PlanSelecti
     <Button
       {...overlay}
       type="button"
-      variant="default"
+      variant="secondary"
       size="xs"
       // Keep the selection: a mousedown on the button would collapse it.
       onMouseDown={(event) => event.preventDefault()}
@@ -121,7 +121,7 @@ export function CommentComposer({
           className="max-h-[min(6lh,calc(var(--app-vh,100svh)*0.25))]"
         />
         <ReviewDeck>
-          <Button type="button" variant="ghost" size="sm" className={REVIEW_DECK_BUTTON_CLASS} onClick={onCancel}>
+          <Button type="button" variant="quiet" size="sm" className={REVIEW_DECK_BUTTON_CLASS} onClick={onCancel}>
             Cancel
           </Button>
           <span className="min-w-0 flex-1" aria-hidden="true" />
@@ -156,7 +156,7 @@ export function CommentComposer({
         className="max-h-40 min-h-16 text-xs"
       />
       <div className="mt-1.5 flex items-center justify-end gap-1.5">
-        <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+        <Button type="button" variant="quiet" size="xs" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="button" variant="primary" size="xs" onClick={onAdd} disabled={!text.trim()}>

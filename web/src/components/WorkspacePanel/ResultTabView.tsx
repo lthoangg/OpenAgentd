@@ -152,7 +152,7 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
           {label}
         </span>
         {onOpenPlan && (
-          <Button type="button" size="xs" variant="ghost" onClick={onOpenPlan}>
+          <Button type="button" size="xs" variant="quiet" onClick={onOpenPlan}>
             Open plan
           </Button>
         )}
@@ -245,7 +245,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
           {files.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
               {files.slice(0, SHOWN_FILES).map((path) => (
-                <Button key={path} type="button" size="xs" variant="subtle" className="font-mono" disabled={!onOpenFile} onClick={() => onOpenFile?.(path)}>
+                <Button key={path} type="button" size="xs" variant="secondary" className="font-mono" disabled={!onOpenFile} onClick={() => onOpenFile?.(path)}>
                   {path}
                 </Button>
               ))}
@@ -285,7 +285,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
               Resume
             </Button>
           )}
-          <Button size="sm" variant="danger-subtle" disabled={busy} onClick={() => onAction('clear')}>
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => onAction('clear')}>
             Clear goal
           </Button>
         </div>

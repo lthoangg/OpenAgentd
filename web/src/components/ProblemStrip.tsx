@@ -25,7 +25,7 @@ export function ProblemStrip({ strip }: { strip: Problem }) {
       )}
       <p className="min-w-0 flex-1 truncate">{strip.text}</p>
       {strip.actions?.map((action) => (
-        <Button key={action.label} type="button" size="xs" variant={action.quiet ? 'ghost' : 'default'} disabled={action.disabled} onClick={action.run}>
+        <Button key={action.label} type="button" size="xs" variant={action.quiet ? 'quiet' : 'secondary'} disabled={action.disabled} onClick={action.run}>
           {action.label}
         </Button>
       ))}

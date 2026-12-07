@@ -85,7 +85,7 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
         aria-expanded={open}
         aria-controls={detailsId}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:px-4 md:py-3"
+        className="flex w-full items-start gap-2 px-3 py-2.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:px-4 md:py-3"
       >
         <ChevronRight
           size={14}

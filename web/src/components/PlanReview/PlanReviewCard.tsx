@@ -220,7 +220,7 @@ export function PlanReviewCard({
     </div>
   )
   const openPlan = canOpen && (
-    <Button type="button" variant="ghost" size="xs" className="shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
+    <Button type="button" variant="quiet" size="xs" className="shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
       Open plan
     </Button>
   )

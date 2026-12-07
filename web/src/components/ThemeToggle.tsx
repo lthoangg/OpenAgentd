@@ -38,7 +38,7 @@ export function ThemeToggle({
               onClick={() => setPreference(NEXT_THEME[preference])}
               aria-label={`Theme: ${current.label}. Switch to ${next.label}.`}
               className={cn(
-                'interactive-weight flex text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none',
+                'interactive-weight flex text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none',
                 compact
                   ? 'h-5 w-5 items-center justify-center rounded-sm'
                   : 'h-8 w-8 items-center justify-center rounded-md md:h-8 md:w-8',

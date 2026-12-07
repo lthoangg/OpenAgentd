@@ -229,12 +229,12 @@ describe('AgentChatHeader', () => {
     }
   })
 
-  it('builds the header icon buttons from the Button primitive: 32px, ghost, no hand-rolled sizes', () => {
+  it('builds the header icon buttons from the Button primitive: 32px, quiet, no hand-rolled sizes', () => {
     for (const isMobile of [false, true]) {
       const { unmount } = renderHeader({ isMobile })
       for (const name of [isMobile ? 'Toggle sidebar' : 'Show sidebar']) {
         const button = screen.getByRole('button', { name })
-        expect([name, button.dataset.slot, button.dataset.variant]).toEqual([name, 'button', 'ghost'])
+        expect([name, button.dataset.slot, button.dataset.variant]).toEqual([name, 'button', 'quiet'])
         expect(button.className.split(' ')).toContain('size-8')
         expect(button.className).not.toMatch(/(?:^|\s)md:(?:h|w|size)-/)
       }

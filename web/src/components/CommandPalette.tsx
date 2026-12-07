@@ -657,7 +657,7 @@ export function CommandPalette({
               aria-label={searchLabel}
             />
             {query && (
-              <Button type="button" variant="ghost" size="xs" onClick={() => handleQueryChange('')}>
+              <Button type="button" variant="quiet" size="xs" onClick={() => handleQueryChange('')}>
                 Clear
               </Button>
             )}

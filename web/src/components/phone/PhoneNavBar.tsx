@@ -54,7 +54,7 @@ export function PhoneBackButton({ label, onBack }: { label: string; onBack: () =
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="quiet"
       size="trigger"
       onClick={onBack}
       aria-label={`Back to ${label}`}

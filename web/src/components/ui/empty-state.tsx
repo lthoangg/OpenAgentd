@@ -87,7 +87,7 @@ export function EmptyState({
       <div className="flex max-w-md flex-col items-center gap-4 text-center">
         <div
           className={cn(
-            'flex h-12 w-12 items-center justify-center rounded-sm border',
+            'flex h-12 w-12 items-center justify-center rounded-surface border',
             tone === 'error'
               ? 'border-(--color-error)/25 bg-(--color-error-subtle)'
               : 'border-(--color-border) bg-(--bg-key)',
@@ -101,7 +101,7 @@ export function EmptyState({
         </div>
         {action}
         {tips && tips.length > 0 && (
-          <ul className="mt-2 w-full space-y-1.5 rounded-sm border border-(--color-border) bg-(--bg-card) p-3 text-left text-xs text-(--color-text-muted)">
+          <ul className="mt-2 w-full space-y-1.5 rounded-surface border border-(--color-border) bg-(--bg-card) p-3 text-left text-xs text-(--color-text-muted)">
             {tips.map((tip, i) => (
               <li key={i} className="flex gap-2">
                 <span aria-hidden="true">•</span>

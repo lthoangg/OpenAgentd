@@ -77,7 +77,7 @@ export function EditorSubHeader({
             render={
               <Button
                 size="icon-sm"
-                variant="ghost"
+                variant="quiet"
                 className="md:size-7"
                 onClick={onBack}
                 aria-label="Back to list"

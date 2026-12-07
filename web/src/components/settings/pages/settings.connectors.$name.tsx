@@ -214,7 +214,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
                   tone="warning"
                   title="Needs sign-in"
                   action={
-                    <Button variant="default" size="sm" className="min-h-9 md:min-h-0"
+                    <Button variant="secondary" size="sm" className="min-h-9 md:min-h-0"
                       onClick={handleConnectOAuth} disabled={connectOAuthMut.isPending || !server.enabled}>
                       {connectOAuthMut.isPending ? 'Signing in…' : 'Sign in'}
                     </Button>
@@ -295,7 +295,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
             <DialogDescription>It is removed from mcp.json and its tools stop working.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="default" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>Cancel</Button>
             <Button type="button" variant="danger" onClick={handleDelete} disabled={deleteMut.isPending}>Delete connector</Button>
           </DialogFooter>
         </DialogContent>
@@ -376,7 +376,7 @@ function PluginServerConfig({ server, plugin }: { server: ServerStatus; plugin: 
         </PanelRow>
       )}
       <PanelRow label="Turn on or off" description="It goes on and off with its plugin.">
-        <Button variant="default" size="sm" onClick={() => setSection('plugins')}>Open plugins</Button>
+        <Button variant="secondary" size="sm" onClick={() => setSection('plugins')}>Open plugins</Button>
       </PanelRow>
     </PanelSection>
   )
@@ -418,9 +418,9 @@ function ProjectServerConfig({
           : 'Allowed for this workspace. Revoking stops it; it asks again before it runs.'}
       >
         {waiting ? (
-          <Button variant="default" size="sm" disabled={pending} onClick={() => onApproval(true)}>Allow</Button>
+          <Button variant="secondary" size="sm" disabled={pending} onClick={() => onApproval(true)}>Allow</Button>
         ) : (
-          <Button variant="default" size="sm" disabled={pending} onClick={() => onApproval(false)}>Revoke</Button>
+          <Button variant="secondary" size="sm" disabled={pending} onClick={() => onApproval(false)}>Revoke</Button>
         )}
       </PanelRow>
     </PanelSection>
@@ -461,7 +461,7 @@ function RestartCard({
         }
       >
         <Button
-          variant="default" size="sm"
+          variant="secondary" size="sm"
           onClick={onRestart} disabled={pending || !enabled}
           aria-label={pending ? 'Restarting' : 'Restart connector'}
         >
@@ -471,7 +471,7 @@ function RestartCard({
       </PanelRow>
       {signOut && (
         <PanelRow label="Sign out" description="Forgets this sign-in. The connector stays; sign in again to use it.">
-          <Button variant="default" size="sm" onClick={signOut.run} disabled={signOut.pending}>
+          <Button variant="secondary" size="sm" onClick={signOut.run} disabled={signOut.pending}>
             {signOut.pending ? 'Signing out…' : 'Sign out'}
           </Button>
         </PanelRow>

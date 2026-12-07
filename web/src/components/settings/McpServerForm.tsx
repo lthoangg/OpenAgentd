@@ -369,7 +369,7 @@ function PairListField({
         <span className="text-xs font-medium text-(--color-text)">{label}</span>
         <Button
           size="xs"
-          variant="ghost"
+          variant="quiet"
           className="min-h-9 md:min-h-0"
           onClick={append}
           disabled={disabled}
@@ -406,7 +406,7 @@ function PairListField({
               />
               <Button
                 size="icon-xs"
-                variant="ghost"
+                variant="quiet"
                 className="h-9 w-9 justify-self-end md:h-6 md:w-6"
                 onClick={() => removeAt(idx)}
                 disabled={disabled}

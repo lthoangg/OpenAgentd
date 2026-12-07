@@ -35,7 +35,7 @@ function UsageRefresh({ query, label, cooling, needsSignIn }: { query: UsageQuer
       <Button
         type="button"
         size="icon-xs"
-        variant="ghost"
+        variant="quiet"
         aria-label={`Refresh usage for ${label}`}
         disabled={busy || paused}
         className="touch-hit relative text-(--color-text-muted)"
@@ -49,7 +49,7 @@ function UsageRefresh({ query, label, cooling, needsSignIn }: { query: UsageQuer
     <Button
       type="button"
       size="xs"
-      variant="ghost"
+      variant="quiet"
       aria-label={`Refresh usage for ${label}`}
       disabled={busy || paused}
       className="pointer-coarse:min-h-9"

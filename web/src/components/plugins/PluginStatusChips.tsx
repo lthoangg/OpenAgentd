@@ -50,7 +50,7 @@ export function PluginStatusChips({ workspace, sessionId }: PluginStatusChipsPro
           <Button
             key={`${contribution.plugin}:${item.id}`}
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="xs"
             disabled={!clickable}
             onClick={clickable ? handleClick : undefined}

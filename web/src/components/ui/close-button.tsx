@@ -21,7 +21,7 @@ export interface CloseButtonProps extends Omit<ButtonProps, 'variant' | 'size' |
 
 export function CloseButton({ size = 'icon-sm', label = 'Close', tooltip = 'Close (Esc)', type = 'button', ...props }: CloseButtonProps) {
   const button = (
-    <Button type={type} variant="ghost" size={size} aria-label={label} data-close-button="" {...props}>
+    <Button type={type} variant="quiet" size={size} aria-label={label} data-close-button="" {...props}>
       <X size={14} aria-hidden="true" />
     </Button>
   )

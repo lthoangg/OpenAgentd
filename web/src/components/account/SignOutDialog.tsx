@@ -105,7 +105,7 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
           {error && <Callout tone="error" role="alert">{error}</Callout>}
         </div>
         <DialogFooter>
-          <Button variant="default" disabled={busy} onClick={() => close(false)}>Cancel</Button>
+          <Button variant="secondary" disabled={busy} onClick={() => close(false)}>Cancel</Button>
           <Button variant="danger" disabled={!kept || busy || promoting} onClick={() => { void signOut() }}>Sign out anyway</Button>
         </DialogFooter>
       </DialogContent>

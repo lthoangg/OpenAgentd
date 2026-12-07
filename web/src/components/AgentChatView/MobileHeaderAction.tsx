@@ -35,7 +35,7 @@ export function MobileHeaderAction({
         render={
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="icon-sm"
             onClick={onClick}
             disabled={disabled || !onClick}

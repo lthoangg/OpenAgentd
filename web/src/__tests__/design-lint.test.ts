@@ -82,6 +82,27 @@ const RULES: Rule[] = [
     },
   },
   {
+    name: 'adhoc-hover-wash',
+    why: 'a quiet control hovers to --color-fill-hover, a control on the keycap wash to --color-fill-key-hover; eight different bg-key alphas made the same hover eight shades',
+    pattern: /(?<![\w-])(?:[\w-]+:)*hover:bg-\(--bg-key\)(?:\/\d+)?/g,
+    allow: {},
+  },
+  {
+    name: 'px-radius',
+    why: 'corners come from the radius tokens (rounded-control, -surface, -menu, -panel, xs/sm/md), never rounded-[7px]',
+    pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-\[\d+(?:\.\d+)?px\]/g,
+    allow: {
+      // A 6px category swatch: square with the corner just softened.
+      'components/Telemetry/categories.tsx': 1,
+    },
+  },
+  {
+    name: 'animated-layout-motion',
+    why: 'framer-motion animating height or width re-lays-out every frame; a fold uses ui/collapsible (grid rows)',
+    pattern: /(?:initial|animate|exit)=\{\{[^}]*\b(?:height|width)\s*:/g,
+    allow: {},
+  },
+  {
     name: 'legacy-var-syntax',
     why: 'use the Tailwind v4 shorthand `(--token)` instead of `[var(--token)]`',
     pattern: /\[var\(--/g,

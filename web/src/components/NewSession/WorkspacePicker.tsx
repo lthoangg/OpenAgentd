@@ -114,7 +114,7 @@ export function WorkspacePicker({
         ref={triggerRef}
         aria-haspopup="listbox"
         aria-label={`Project: ${label}. Change project`}
-        className="h-7 max-w-full items-center rounded-lg px-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--bg-key) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)"
+        className="h-7 max-w-full items-center rounded-lg px-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-fill-hover) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)"
       >
         <span className="min-w-0 truncate">{label}</span>
       </PopoverTrigger>

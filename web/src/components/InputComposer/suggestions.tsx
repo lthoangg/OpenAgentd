@@ -239,7 +239,7 @@ export function InputComposerSuggestions({
   // A phone: 44pt rows in body size, a name over a two-line description (mockup J3).
   const optionClass = (active: boolean) =>
     `flex w-full items-center rounded-xs px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs'} ${
-      active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--bg-key)/60 hover:text-(--color-text-2)'
+      active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)'
     }`
 
   const categoryBadge = (category?: string) =>

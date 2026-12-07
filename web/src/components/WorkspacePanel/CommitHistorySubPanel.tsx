@@ -236,7 +236,7 @@ const CommitRow = memo(function CommitRow({
 
   return (
     <li data-commit-sha={commit.sha} className={cn(isExpanded && 'bg-(--bg-card)')}>
-      <div className="group/row flex items-center transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/60">
+      <div className="group/row flex items-center transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
         <LongPressButton
           type="button"
           aria-expanded={isExpanded}

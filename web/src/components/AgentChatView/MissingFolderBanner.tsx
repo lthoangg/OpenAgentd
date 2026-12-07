@@ -66,7 +66,7 @@ export function MissingFolderBanner({ workspace, onOpenFolder }: MissingFolderBa
         <div role="status" className="flex min-h-11 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-card) px-4 text-subhead">
           <TriangleAlert size={16} aria-hidden="true" className="shrink-0 text-(--accent-orange-text)" />
           <span className="min-w-0 flex-1 truncate text-(--color-text)">Folder was moved or deleted</span>
-          <Button size="sm" variant="ghost" onClick={() => setSheetOpen(true)}>Fix</Button>
+          <Button size="sm" variant="quiet" onClick={() => setSheetOpen(true)}>Fix</Button>
         </div>
         <ActionSheet
           open={sheetOpen}
@@ -104,7 +104,7 @@ export function MissingFolderBanner({ workspace, onOpenFolder }: MissingFolderBa
         </TooltipContent>
       </Tooltip>
       <Button size="xs" onClick={onOpenFolder}>Open workspace…</Button>
-      <Button size="xs" variant="ghost" onClick={() => { void hideWorkspace() }}>Hide from sidebar</Button>
+      <Button size="xs" variant="quiet" onClick={() => { void hideWorkspace() }}>Hide from sidebar</Button>
     </div>
   )
 }

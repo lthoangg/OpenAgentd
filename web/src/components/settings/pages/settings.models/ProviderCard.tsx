@@ -41,8 +41,8 @@ function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message: string
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-sm bg-(--color-error-subtle) px-3 py-2">
       <p className="min-w-0 flex-1 basis-48 text-xs text-(--color-error)">{message}</p>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="xs" variant="default" onClick={onRetry} disabled={busy}>Retry</Button>
-        <Button type="button" size="xs" variant="ghost" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
+        <Button type="button" size="xs" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
+        <Button type="button" size="xs" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
       </div>
     </div>
   )
@@ -353,7 +353,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         onClick={() => setExpanded((v) => !v)}
         // A grid, so one chip can sit under the subline on phones (giving the
         // subline the full width) and beside the text from md.
-        className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-(--bg-key)/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:grid-cols-[minmax(0,1fr)_auto_auto] md:px-4"
+        className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:grid-cols-[minmax(0,1fr)_auto_auto] md:px-4"
       >
         <span className="col-start-1 row-start-1 min-w-0">
           <span className="block truncate text-sm font-medium text-(--color-text)">{provider.label}</span>
@@ -376,7 +376,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">{provider.description}</p>
         <div className="flex shrink-0 items-center gap-1">
           {canTestStored && (
-            <Button type="button" size="xs" variant="ghost" onClick={handleListModels} disabled={listing}>
+            <Button type="button" size="xs" variant="quiet" onClick={handleListModels} disabled={listing}>
               {listing && <Loader2 size={12} className="mr-1 animate-spin" aria-hidden="true" />}
               Test
             </Button>
@@ -385,7 +385,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
             <Button
               type="button"
               size="xs"
-              variant="ghost"
+              variant="quiet"
               onClick={() => void handleDisconnect(!provider.is_disconnected)}
               disabled={disconnectMutation.isPending}
             >
@@ -397,7 +397,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
             <Button
               type="button"
               size="xs"
-              variant="ghost"
+              variant="quiet"
               onClick={() => void openExternalUrl(provider.docs_url)}
             >
               Docs <ExternalLink size={12} aria-hidden="true" className="ml-1" />
@@ -538,7 +538,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
+                variant="quiet"
                 className="w-full sm:w-auto text-(--color-error) hover:text-(--color-error)"
                 onClick={() => setConfirmSignOut(true)}
                 disabled={disconnectOauthMutation.isPending}

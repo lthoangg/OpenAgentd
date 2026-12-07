@@ -44,7 +44,7 @@ export function SchedulerBackButton({ onClick, label = 'Back to automations' }: 
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button type="button" variant="ghost" size="icon-dense" className="-ml-1" onClick={onClick} aria-label={label}>
+          <Button type="button" variant="quiet" size="icon-dense" className="-ml-1" onClick={onClick} aria-label={label}>
             <ArrowLeft size={14} aria-hidden="true" />
           </Button>
         }

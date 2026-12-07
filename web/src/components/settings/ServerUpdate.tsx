@@ -71,7 +71,7 @@ export function ServerUpdateButton({ onRequest, ownApp = false }: { onRequest: (
   if (ownApp) return null
   if (phase.kind === 'starting' || phase.kind === 'updating') {
     return (
-      <Button size="sm" variant="default" disabled>
+      <Button size="sm" variant="secondary" disabled>
         <Loader2 size={14} className="animate-spin" aria-hidden="true" />
         Updating…
       </Button>
@@ -79,7 +79,7 @@ export function ServerUpdateButton({ onRequest, ownApp = false }: { onRequest: (
   }
   if (!data?.available || !data.can_upgrade || !data.latest) return null
   if (phase.kind === 'failed') {
-    return <Button size="sm" variant="default" onClick={onRequest}>Retry</Button>
+    return <Button size="sm" variant="secondary" onClick={onRequest}>Retry</Button>
   }
   return <Button size="sm" variant="primary" onClick={onRequest}>Update to v{data.latest}</Button>
 }

@@ -156,7 +156,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" variant="default" disabled={moving} onClick={() => setStep({ kind: 'pick' })}>Back</Button>
+              <Button type="button" variant="secondary" disabled={moving} onClick={() => setStep({ kind: 'pick' })}>Back</Button>
               <Button ref={confirmRef} type="button" variant="primary" disabled={moving} onClick={() => { void move() }}>
                 {moving ? 'Moving…' : 'Move workspace'}
               </Button>
@@ -185,7 +185,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                   {browser?.parent && (
                     <button
                       type="button"
-                      className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--bg-key)"
+                      className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
                       onClick={() => void browse(browser.parent)}
                     >
                       ..
@@ -204,7 +204,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                     <button
                       type="button"
                       key={dir.path}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--bg-key)"
+                      className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
                       onClick={() => void browse(dir.path)}
                     >
                       <Folder size={14} className="shrink-0" />
@@ -216,7 +216,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               </div>
             )}
             <DialogFooter>
-              <Button type="button" variant="default" onClick={onClose}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
               {pickFolder ? (
                 <Button type="button" variant="primary" disabled={step.kind === 'checking'} onClick={() => { void choose() }}>
                   {step.kind === 'checking' ? 'Checking…' : 'Choose folder…'}

@@ -24,7 +24,7 @@ export function TurnActionButton({ locked = false, className, onClick, ...props 
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="quiet"
       size="icon-xs"
       aria-disabled={locked ? true : undefined}
       onClick={locked ? (event: MouseEvent<HTMLButtonElement>) => event.preventDefault() : onClick}

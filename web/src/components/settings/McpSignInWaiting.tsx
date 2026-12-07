@@ -36,9 +36,9 @@ export function McpSignInWaiting({ onCancel, className }: { onCancel: () => void
     <div className={cn('space-y-2', className)} role="status">
       <div className="flex flex-wrap items-center gap-2">
         <span className={TEXT.hint}>Waiting for sign-in in your browser…</span>
-        <Button type="button" variant="ghost" size="xs" onClick={onCancel}>Cancel</Button>
+        <Button type="button" variant="quiet" size="xs" onClick={onCancel}>Cancel</Button>
         {!pasting && (
-          <Button type="button" variant="ghost" size="xs" onClick={() => setPasting(true)}>Paste address</Button>
+          <Button type="button" variant="quiet" size="xs" onClick={() => setPasting(true)}>Paste address</Button>
         )}
       </div>
       {pasting && (

@@ -150,7 +150,7 @@ export function SpanDetailPanel({
         </Chip>
         {/* On phones the overlay's Back arrow closes the span. */}
         {!fullWidth && (
-          <Button variant="ghost" size="icon-dense" onClick={onClose} aria-label="Close span detail">
+          <Button variant="quiet" size="icon-dense" onClick={onClose} aria-label="Close span detail">
             <X size={14} />
           </Button>
         )}
@@ -204,7 +204,7 @@ export function SpanDetailPanel({
           <h4 className="text-meta font-medium text-(--color-text-muted)">
             Attributes <span className="text-(--color-text-subtle)">{attrCount}</span>
           </h4>
-          <Button variant="subtle" size="xs" onClick={copyJson}>
+          <Button variant="secondary" size="xs" onClick={copyJson}>
             Copy as JSON
           </Button>
         </div>

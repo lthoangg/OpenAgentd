@@ -267,7 +267,7 @@ export function WorkspaceGroupsSettings() {
             }
 
             return (
-              <li key={group.id} className="group/row space-y-3 px-4 py-3.5 transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/15">
+              <li key={group.id} className="group/row space-y-3 px-4 py-3.5 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
                 <div className="flex items-start gap-3">
                   <span className="flex h-5 items-center"><GroupDot group={group} /></span>
                   <div className="min-w-0 flex-1">
@@ -278,10 +278,10 @@ export function WorkspaceGroupsSettings() {
                     {group.brief && <p className={cn('mt-1 break-words', TEXT.hint)}>{group.brief}</p>}
                   </div>
                   <div className="-my-1.5 flex shrink-0 items-center gap-0.5">
-                    <Button type="button" size="icon-sm" variant="ghost" className={ROW_ACTION_CLASS} aria-label={`Edit group ${group.name}`} onClick={() => startEditing(group.id)}>
+                    <Button type="button" size="icon-sm" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Edit group ${group.name}`} onClick={() => startEditing(group.id)}>
                       <Pencil size={ICON_SIZE_INLINE} aria-hidden="true" />
                     </Button>
-                    <Button type="button" size="icon-sm" variant="ghost" className={ROW_ACTION_CLASS} aria-label={`Delete group ${group.name}`} onClick={() => setConfirmDelete(group.id)}>
+                    <Button type="button" size="icon-sm" variant="quiet" className={ROW_ACTION_CLASS} aria-label={`Delete group ${group.name}`} onClick={() => setConfirmDelete(group.id)}>
                       <Trash2 size={ICON_SIZE_INLINE} aria-hidden="true" />
                     </Button>
                   </div>
@@ -297,7 +297,7 @@ export function WorkspaceGroupsSettings() {
                             type="button"
                             aria-label={`Remove ${repo.name} from ${group.name}`}
                             onClick={() => setMember(group, repo.path, false)}
-                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none disabled:cursor-default disabled:opacity-50 pointer-coarse:size-9"
+                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none disabled:cursor-default disabled:opacity-50 pointer-coarse:size-9"
                           >
                             <X size={ICON_SIZE_INLINE} aria-hidden="true" />
                           </button>
@@ -346,7 +346,7 @@ export function WorkspaceGroupsSettings() {
           onClick={startCreating}
           className={cn(
             'flex h-9 w-full cursor-pointer items-center gap-2 border-t border-(--color-border-subtle) px-4 text-left text-xs font-medium text-(--color-text-muted) md:h-10',
-            'transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/40 hover:text-(--color-text)',
+            'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
             'focus-visible:outline-none focus-visible:ring-inset',
           )}
         >

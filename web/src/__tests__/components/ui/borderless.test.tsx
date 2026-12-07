@@ -29,7 +29,7 @@ function borderWidths(className: string): string[] {
 
 describe('borderless controls', () => {
   it('draws no border on any button variant', () => {
-    for (const variant of ['default', 'subtle', 'primary', 'ghost', 'danger', 'danger-subtle', 'link'] as const) {
+    for (const variant of ['primary', 'secondary', 'quiet', 'danger', 'link'] as const) {
       expect({ variant, borders: borderWidths(buttonVariants({ variant })) }).toEqual({ variant, borders: [] })
     }
   })

@@ -260,7 +260,7 @@ function AppLoadingScreen({ switchingTo = null, onSwitchBack, unavailable, faile
             <p className="text-sm text-(--color-text-muted)">{failed ? STARTUP_FAILED : STARTUP_SLOW}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button onClick={onRetry} disabled={retrying}>{retrying ? 'Restarting…' : 'Retry'}</Button>
-              <Button variant="subtle" onClick={() => { void copyDetails() }}>{copyState === 'copied' ? 'Copied' : copyState === 'failed' ? "Couldn't copy" : 'Copy details'}</Button>
+              <Button variant="secondary" onClick={() => { void copyDetails() }}>{copyState === 'copied' ? 'Copied' : copyState === 'failed' ? "Couldn't copy" : 'Copy details'}</Button>
             </div>
             {useAnotherComputer}
             {copyState === 'failed' && details && <code className="max-w-full select-text whitespace-pre-wrap break-all text-left text-xs text-(--color-text-muted)">{details}</code>}

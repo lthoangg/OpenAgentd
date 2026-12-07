@@ -41,7 +41,7 @@ export function BackendSwitchBack({ onBack, placement }: { onBack: () => void; p
       <div className="mobile-safe-header absolute inset-x-0 top-0 flex items-center px-2">
         <Button
           type="button"
-          variant="ghost"
+          variant="quiet"
           size="trigger"
           onClick={onBack}
           data-backend-switch-back=""
@@ -54,7 +54,7 @@ export function BackendSwitchBack({ onBack, placement }: { onBack: () => void; p
     )
   }
   return (
-    <Button type="button" variant="subtle" size="sm" onClick={onBack} data-backend-switch-back="">Back</Button>
+    <Button type="button" variant="secondary" size="sm" onClick={onBack} data-backend-switch-back="">Back</Button>
   )
 }
 

@@ -51,7 +51,7 @@ export function AiDataConsent() {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="default" onClick={() => void openExternalUrl(PRIVACY_URL)}>
+          <Button variant="secondary" onClick={() => void openExternalUrl(PRIVACY_URL)}>
             Privacy policy
           </Button>
           <Button variant="primary" onClick={agree}>

@@ -94,7 +94,7 @@ export function SaveBar({
           </span>
           <Button
             size="sm"
-            variant="ghost"
+            variant="quiet"
             className="min-h-9 md:min-h-0"
             onClick={() => setConfirmDiscard(true)}
             disabled={draft.isSaving}

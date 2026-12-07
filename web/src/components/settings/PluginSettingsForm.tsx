@@ -59,7 +59,7 @@ function SettingControl({ id, name, prop, value, secretSet, onChange }: {
           onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
         />
         {secretSet && (
-          <Button type="button" variant="ghost" size="xs" onClick={() => onChange(null)}>Clear</Button>
+          <Button type="button" variant="quiet" size="xs" onClick={() => onChange(null)}>Clear</Button>
         )}
       </div>
     )
@@ -146,7 +146,7 @@ export function PluginSettingsForm({ plugin }: { plugin: string }) {
       })}
       <div className="flex items-center gap-2">
         <Button type="submit" size="sm" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
-        {dirty && <Button type="button" variant="ghost" size="sm" onClick={() => setChanges({})}>Discard</Button>}
+        {dirty && <Button type="button" variant="quiet" size="sm" onClick={() => setChanges({})}>Discard</Button>}
       </div>
     </form>
   )

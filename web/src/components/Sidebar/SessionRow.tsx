@@ -651,7 +651,7 @@ export function ShowMoreRow({ loading, count = null, onLoadMore }: { loading: bo
       type="button"
       onClick={() => { if (!loading) onLoadMore() }}
       disabled={loading}
-      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-key)/35 hover:text-(--color-text) disabled:cursor-default pointer-coarse:h-(--spacing-list-row)"
+      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) disabled:cursor-default pointer-coarse:h-(--spacing-list-row)"
       aria-busy={loading || undefined}
     >
       {/* The status-mark slot, so the label lines up with the titles. */}

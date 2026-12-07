@@ -8,7 +8,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
       data-slot="textarea"
       className={cn(
         // Layout
-        "flex field-sizing-content min-h-24 w-full rounded-sm border",
+        "flex field-sizing-content min-h-24 w-full rounded-control border",
         // Surface — matches Input primitive
         "border-(--color-border) bg-(--bg-input)",
         // Typography — text-xs consistent with Input; callers override for code (text-code)

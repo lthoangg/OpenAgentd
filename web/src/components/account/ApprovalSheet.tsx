@@ -178,7 +178,7 @@ export function ApprovalSheet({
             <Button variant="primary" onClick={onClose}>Done</Button>
           ) : (
             <>
-              <Button variant="default" disabled={begin.isPending || busy} onClick={dontMatch}>
+              <Button variant="secondary" disabled={begin.isPending || busy} onClick={dontMatch}>
                 Don&apos;t match
               </Button>
               <Button

@@ -64,8 +64,8 @@ export function HealthDot({
       // A bar item: 24px, 36px on touch. The
       // ``before`` carries its target to the bar's edges, so the pointer
       // can rest on the window's bottom edge.
-      ? 'relative flex h-6 items-center gap-1.5 rounded-sm px-1.5 font-mono text-xs md:text-meta text-(--color-text-muted) transition-colors before:absolute before:inset-x-0 before:-inset-y-0.5 hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-inset pointer-coarse:h-9'
-      : 'flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-(--bg-key) focus-visible:outline-none md:h-8 md:w-8'
+      ? 'relative flex h-6 items-center gap-1.5 rounded-sm px-1.5 font-mono text-xs md:text-meta text-(--color-text-muted) transition-colors before:absolute before:inset-x-0 before:-inset-y-0.5 hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none focus-visible:ring-inset pointer-coarse:h-9'
+      : 'flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-none md:h-8 md:w-8'
 
   return (
     <>

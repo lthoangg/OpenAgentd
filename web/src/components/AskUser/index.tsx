@@ -277,7 +277,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
   if (!show) return null
   const secret = pendingQuestion.kind === 'secret_request'
   const focusIn = () => document.querySelector<HTMLElement>('[data-question-pinned] input, [data-question-pinned] button')?.focus()
-  const reply = onReply ? <Button type="button" variant="ghost" size="sm" onClick={onReply}>Reply in chat</Button> : null
+  const reply = onReply ? <Button type="button" variant="quiet" size="sm" onClick={onReply}>Reply in chat</Button> : null
   return (
     <div data-question-pinned="">
       <NeedFrame

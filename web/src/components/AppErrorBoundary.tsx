@@ -76,7 +76,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
           </div>
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={this.handleReload}>Reload</Button>
-            <Button variant="ghost" onClick={this.handleCopy}>
+            <Button variant="quiet" onClick={this.handleCopy}>
               {COPY_LABEL[copy]}
             </Button>
           </div>

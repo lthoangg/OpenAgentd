@@ -217,7 +217,7 @@ function RenameForm({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
         className="h-7 max-w-56 text-xs pointer-coarse:h-9"
       />
       <Button type="submit" size="xs">Save</Button>
-      <Button type="button" size="xs" variant="ghost" onClick={() => setRenaming(null)}>Cancel</Button>
+      <Button type="button" size="xs" variant="quiet" onClick={() => setRenaming(null)}>Cancel</Button>
     </form>
   )
 }
@@ -257,7 +257,7 @@ function ManageMenu({ c, index, ctx }: { c: StoredCredential; index: number; ctx
         <Button
           type="button"
           size="icon-xs"
-          variant="ghost"
+          variant="quiet"
           aria-label={`More actions for ${c.label || c.id}`}
           className="touch-hit relative text-(--color-text-muted)"
           onClick={() => setSheetOpen(true)}
@@ -293,7 +293,7 @@ function ManageMenu({ c, index, ctx }: { c: StoredCredential; index: number; ctx
       aria-label={`More actions for ${c.label || c.id}`}
       trigger={<MoreHorizontal size={14} aria-hidden="true" />}
       align="end"
-      className="h-7 min-w-0 gap-1 bg-transparent px-1.5 text-(--color-text-muted) hover:bg-(--bg-key) hover:text-(--color-text)"
+      className="h-7 min-w-0 gap-1 bg-transparent px-1.5 text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
     >
       {items}
     </Dropdown>
@@ -349,7 +349,7 @@ function CredentialRow({
             <Button type="button" size="xs" variant="primary" className="pointer-coarse:min-h-9" onClick={() => ctx.onReconnect?.(c.id)}>Reconnect</Button>
           )}
           {c.disabled && (
-            <Button type="button" size="xs" variant="ghost" className="pointer-coarse:min-h-9" onClick={() => ctx.toggle(c)}>Show</Button>
+            <Button type="button" size="xs" variant="quiet" className="pointer-coarse:min-h-9" onClick={() => ctx.toggle(c)}>Show</Button>
           )}
           <ManageMenu c={c} index={index} ctx={ctx} />
         </>

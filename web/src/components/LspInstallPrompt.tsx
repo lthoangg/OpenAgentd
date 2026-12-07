@@ -74,7 +74,7 @@ function LspInstallLine({ prompt }: { prompt: Exclude<LspPrompt, { kind: 'none' 
           text={`Install TypeScript tools for ${name}?`}
           detail={`Downloaded and installed on the computer the agent runs on, not on this device.\n${request.workspace}\nLanguage server ${request.languageServerVersion}, TypeScript ${request.typeScriptVersion}`}
         >
-          <Button type="button" variant="ghost" size="xs" onClick={() => dismiss(request)}>Later</Button>
+          <Button type="button" variant="quiet" size="xs" onClick={() => dismiss(request)}>Later</Button>
           <Button type="button" variant="primary" size="xs" onClick={() => { void install() }}>{prompt.failed ? 'Retry' : 'Install'}</Button>
         </NoticeLine>
       )}

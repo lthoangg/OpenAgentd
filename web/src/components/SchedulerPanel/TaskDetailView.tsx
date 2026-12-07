@@ -141,7 +141,7 @@ export function TaskDetailView({
                 render={
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="quiet"
                     size="icon-sm"
                     aria-haspopup="menu"
                     aria-label="More actions"
@@ -164,7 +164,7 @@ export function TaskDetailView({
         <PanelSection
           title="Does"
           actions={
-            <Button type="button" variant="ghost" size="sm" onClick={handleCopyPrompt} aria-label="Copy prompt">
+            <Button type="button" variant="quiet" size="sm" onClick={handleCopyPrompt} aria-label="Copy prompt">
               {copiedPrompt ? 'Copied' : 'Copy'}
             </Button>
           }

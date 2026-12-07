@@ -8,11 +8,11 @@
 
 /** Row geometry; callers add tone, or use ``listRowClass``. */
 export const LIST_ROW_GEOMETRY =
-  'flex h-(--spacing-list-row) w-full min-w-0 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs'
+  'flex h-(--spacing-list-row) w-full min-w-0 items-center gap-1.5 rounded-control px-1.5 text-left text-xs'
 
 /** Background for a row (or the wrapper of a row with inline actions). */
 export function listRowSurface(current = false): string {
-  return current ? 'bg-(--bg-key)/60' : 'hover:bg-(--bg-key)/35 pointer-coarse:active:bg-(--bg-key)/60'
+  return current ? 'bg-(--bg-key)' : 'hover:bg-(--color-fill-hover) pointer-coarse:active:bg-(--bg-key)'
 }
 
 /** Text tone: current rows are ink, the rest step down and lift on hover. */
@@ -33,11 +33,11 @@ export function listRowClass({ current = false }: { current?: boolean } = {}): s
  * `:focus-visible` one.
  */
 export const ROW_ACTION =
-  'flex size-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:active:bg-(--bg-key) phone:size-(--phone-control)'
+  'flex size-6 shrink-0 items-center justify-center rounded-md text-(--color-text-subtle) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:active:bg-(--bg-key) phone:size-(--phone-control)'
 
 /** A text action inside a list row (e.g. "Show all"), sized like `ROW_ACTION`. */
 export const ROW_TEXT_ACTION =
-  'inline-flex h-6 shrink-0 items-center rounded-xs px-2 text-meta text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-2.5 phone:h-(--phone-control)'
+  'inline-flex h-6 shrink-0 items-center rounded-md px-2 text-meta text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-2.5 phone:h-(--phone-control)'
 
 /**
  * A count chip in a row (subagents, worktrees): a 20px mono pill on a soft
@@ -46,7 +46,7 @@ export const ROW_TEXT_ACTION =
  * grows the pill itself to the row's height.
  */
 export function rowChipClass(active = false): string {
-  return `relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) pointer-fine:before:absolute pointer-fine:before:inset-x-0 pointer-fine:before:-inset-y-0.5 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center pointer-coarse:rounded-md pointer-coarse:px-2.5 phone:h-(--phone-control) phone:min-w-(--phone-control) ${
+  return `relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-fine:before:absolute pointer-fine:before:inset-x-0 pointer-fine:before:-inset-y-0.5 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center pointer-coarse:rounded-md pointer-coarse:px-2.5 phone:h-(--phone-control) phone:min-w-(--phone-control) ${
     active ? 'bg-(--bg-key) text-(--color-text)' : 'bg-(--bg-key)/60 text-(--color-text-muted)'
   }`
 }

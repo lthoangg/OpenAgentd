@@ -45,7 +45,7 @@ export function AppBackendDialog({ open, onOpenChange, prefill = null }: AppBack
         <div className="mt-3 flex justify-end">
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="sm"
             onClick={() => {
               onOpenChange(false)

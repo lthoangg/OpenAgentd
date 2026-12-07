@@ -144,7 +144,7 @@ function SourceChip({ label, title, ariaLabel, onOpen, dataAttr }: {
     <button
       type="button"
       onClick={onOpen}
-      className={cn(SOURCE_CHIP_CLASS, 'transition-colors hover:bg-(--bg-key) hover:text-(--color-text-2) focus-visible:outline-none')}
+      className={cn(SOURCE_CHIP_CLASS, 'transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) focus-visible:outline-none')}
       title={title}
       aria-label={ariaLabel}
       {...marker}
@@ -482,7 +482,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
       <button
         type="button"
         onClick={() => onOpenSession(reply.sessionId, reply.workspace)}
-        className="inline-flex min-h-5 items-center gap-1 rounded-xs bg-(--bg-key)/70 px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text) transition-colors hover:bg-(--bg-key) focus-visible:outline-none pointer-coarse:min-h-9"
+        className="inline-flex min-h-5 items-center gap-1 rounded-xs bg-(--bg-key)/70 px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-none pointer-coarse:min-h-9"
         title={reply.workspace}
         aria-label={`Open the replying chat in ${reply.workspaceName}`}
       >
@@ -505,7 +505,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               aria-expanded={reportExpanded}
               aria-controls={reportExpanded ? reportBodyId : undefined}
               aria-label={`${reportExpanded ? 'Collapse' : 'Expand'} ${reply ? 'reply' : 'report'} from ${fromAgent}`}
-              className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/60 focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
+              className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
             >
               {!reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">Report from</span>}
               {!senderLink && (
@@ -525,7 +525,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             </button>
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="icon-xs"
               onClick={handleCopy}
               className="ml-0.5"
@@ -577,7 +577,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                <div className="pointer-events-auto sticky top-1.5">
                  <Button
                    ref={toggleRef}
-                   variant="ghost"
+                   variant="quiet"
                    size="icon-xs"
                    onClick={(event) => toggleExpanded(event.currentTarget)}
                    aria-expanded={expanded}

@@ -145,13 +145,13 @@ export function ServerForm({
             <Button type="submit" variant="primary" disabled={pending} className="h-11 w-full">
               {saveLabel}
             </Button>
-            <Button type="button" variant="ghost" onClick={onCancel} disabled={pending} className="h-11 w-full">
+            <Button type="button" variant="quiet" onClick={onCancel} disabled={pending} className="h-11 w-full">
               Cancel
             </Button>
           </div>
         ) : (
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
+            <Button type="button" variant="quiet" size="sm" onClick={onCancel} disabled={pending}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={pending}>

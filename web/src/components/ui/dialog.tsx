@@ -254,7 +254,7 @@ function DialogContent({ className, children, showCloseButton = true, size = 'sm
           'fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
           alert ? ALERT_PANEL : cn('w-full max-w-[calc(100%-2rem)]', DIALOG_SIZE[size]),
           'max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
-          alert ? 'rounded-xl' : 'rounded-lg',
+          'rounded-panel',
           'border border-(--color-border-subtle) bg-(--bg-card)',
           alert ? DIALOG_PADDING.none : DIALOG_PADDING[padding],
           'text-sm text-(--color-text) shadow-(--shadow-depth) outline-none',
@@ -320,7 +320,7 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
       >
         {children}
         {showCloseButton && (
-          <Button variant="default" onClick={() => setOpen(false)}>Close</Button>
+          <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
         )}
       </div>
     )
@@ -341,7 +341,7 @@ function DialogFooter({ className, showCloseButton = false, children, ...props }
     >
       {children}
       {showCloseButton && (
-        <Button variant="default" onClick={() => setOpen(false)}>Close</Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
       )}
     </div>
   )
@@ -354,7 +354,8 @@ function DialogTitle({ className, ...props }: ComponentPropsWithRef<'h2'>) {
     <h2
       id={titleId}
       data-slot="dialog-title"
-      className={cn('text-base font-semibold', alert ? 'leading-snug' : 'leading-none', className)}
+      // A phone alert takes the iOS alert title (text-base is 17px there); a dialog the Title step.
+      className={cn('font-semibold', alert ? 'text-base leading-snug' : 'text-title leading-none', className)}
       {...props}
     />
   )

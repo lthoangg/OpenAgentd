@@ -224,7 +224,7 @@ export function ExtensionsSettingsPage({
                   onClick={row.open}
                   className={cn(
                     'group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left',
-                    'transition-colors duration-(--motion-instant) hover:bg-(--bg-key)/40',
+                    'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)',
                     'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
                   )}
                 >

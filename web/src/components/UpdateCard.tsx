@@ -338,18 +338,18 @@ export function UpdateCard() {
           {line === 'downloading' && <NoticeLine busy text={downloadingText(status)} />}
           {line === 'available' && (
             <NoticeLine text={`OpenAgentd ${status.version} is available`}>
-              <Button type="button" variant="ghost" size="xs" onClick={handleLater}>Later</Button>
+              <Button type="button" variant="quiet" size="xs" onClick={handleLater}>Later</Button>
               <Button type="button" variant="primary" size="xs" onClick={() => void downloadUpdate()}>Download</Button>
             </NoticeLine>
           )}
           {line === 'ready' && mobile && (waiting ? (
             <NoticeLine text="Restarts to update when agents finish">
-              <Button type="button" variant="ghost" size="xs" onClick={() => moveIf({ type: 'cancelWait' })}>Cancel</Button>
-              <Button type="button" variant="default" size="xs" onClick={() => void installUpdate()}>Restart now</Button>
+              <Button type="button" variant="quiet" size="xs" onClick={() => moveIf({ type: 'cancelWait' })}>Cancel</Button>
+              <Button type="button" variant="secondary" size="xs" onClick={() => void installUpdate()}>Restart now</Button>
             </NoticeLine>
           ) : (
             <NoticeLine text={`OpenAgentd ${status.version} is ready`}>
-              <Button type="button" variant="ghost" size="xs" onClick={handleLater}>Later</Button>
+              <Button type="button" variant="quiet" size="xs" onClick={handleLater}>Later</Button>
               {mobile ? (
                 // Mobile agents run on the server, so installing interrupts nothing.
                 <Button type="button" variant="primary" size="xs" onClick={() => void installUpdate()}>Install</Button>

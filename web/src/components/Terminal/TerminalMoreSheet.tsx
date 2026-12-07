@@ -66,7 +66,7 @@ export function TerminalMoreSheet({ open, onClose, onKey, altArmed, onAltToggle,
             <div className="flex min-h-(--phone-control) items-center gap-3 border-t border-(--color-border) py-1 pr-1 pl-3">
               <span className="min-w-0 flex-1 truncate text-sm text-(--color-text)">Terminal text</span>
               <span className="shrink-0 tabular-nums text-sm text-(--color-text-muted)">{fontPx} px</span>
-              <Button type="button" variant="ghost" size="sm" onClick={press(onResetFont)}>
+              <Button type="button" variant="quiet" size="sm" onClick={press(onResetFont)}>
                 Reset
               </Button>
             </div>

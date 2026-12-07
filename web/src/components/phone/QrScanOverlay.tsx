@@ -47,7 +47,7 @@ export function QrScanOverlay({
       <p className="relative text-center text-xs text-(--color-text-2)">
         {hint}
       </p>
-      <Button ref={cancelRef} type="button" variant="default" className="relative h-11 px-6" onClick={onCancel}>
+      <Button ref={cancelRef} type="button" variant="secondary" className="relative h-11 px-6" onClick={onCancel}>
         Cancel
       </Button>
     </div>,

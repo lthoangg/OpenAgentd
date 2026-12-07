@@ -34,7 +34,7 @@ export function RowLinkChip({ onOpen, title, className, children }: {
       onClick={onOpen ? (event) => { event.stopPropagation(); onOpen() } : undefined}
       className={cn(
         'relative inline-flex h-5 shrink-0 items-center gap-1 self-center rounded-xs px-1 text-meta text-(--color-text-2)',
-        onOpen && 'touch-hit cursor-pointer transition-colors duration-(--motion-instant) hover:bg-(--bg-key) hover:text-(--color-text) active:bg-(--bg-key)',
+        onOpen && 'touch-hit cursor-pointer transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) active:bg-(--bg-key)',
         className,
       )}
     >

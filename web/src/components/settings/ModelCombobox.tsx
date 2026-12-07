@@ -268,7 +268,7 @@ export function ModelCombobox({
         {query && (
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="icon-sm"
             tabIndex={-1}
             aria-label="Clear model"

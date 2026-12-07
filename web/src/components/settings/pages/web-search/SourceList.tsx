@@ -114,7 +114,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             aria-pressed={dragging}
             title="Drag to reorder"
             className={cn(
-              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) transition-colors select-none hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--color-accent) active:cursor-grabbing md:size-7',
+              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--color-accent) active:cursor-grabbing md:size-7',
               dragging && 'bg-(--bg-key) text-(--color-text)',
             )}
           >
@@ -136,7 +136,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
           <Button
             type="button"
             size="xs"
-            variant="ghost"
+            variant="quiet"
             className="min-h-9 md:min-h-0"
             disabled={test.running || (source.kind === 'provider' && !source.model && !model)}
             onClick={() => void test.run({ source: source.id, model: source.kind === 'provider' && model ? model : undefined })}
@@ -172,7 +172,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
         <div className={cn('-mt-1', INDENT)}>
-          <Button type="button" size="xs" variant="ghost" className="-ml-2" onClick={() => setModelOpen(true)}>
+          <Button type="button" size="xs" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>

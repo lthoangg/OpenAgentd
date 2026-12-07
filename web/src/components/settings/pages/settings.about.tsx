@@ -128,7 +128,7 @@ function PackageUpdatesSection() {
         label={clientLabel()}
         description="To update, install the newer .deb from the releases page, or run the install command again."
       >
-        <Button size="sm" variant="default" onClick={() => void openExternalUrl(RELEASES_URL)}>
+        <Button size="sm" variant="secondary" onClick={() => void openExternalUrl(RELEASES_URL)}>
           Open releases page
         </Button>
       </PanelRow>
@@ -235,7 +235,7 @@ function UpdatesSection() {
           </>
         }
       >
-        <Button size="sm" variant="default" disabled={pending} onClick={() => void onCheck()}>
+        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void onCheck()}>
           Check for updates
         </Button>
         {status?.status === 'available' && mobile ? (
@@ -320,7 +320,7 @@ function CommunityLink({ href, icon: Icon, title, body }: (typeof COMMUNITY_LINK
       onClick={() => void openExternalUrl(href)}
       className={cn(
         'flex w-full items-start gap-3 px-4 py-3 text-left sm:px-5',
-        'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--bg-key)/40',
+        'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover)',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
       )}
     >

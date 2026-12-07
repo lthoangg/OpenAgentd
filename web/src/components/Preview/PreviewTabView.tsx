@@ -680,7 +680,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       <MousePointerClick size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
       <p className="min-w-0 flex-1 truncate">{phone ? 'Tap an element to comment' : 'Click an element to comment'}</p>
       {!phone && <kbd aria-hidden="true" className="shrink-0 rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-meta text-(--color-text-muted)">Esc</kbd>}
-      <Button type="button" size="xs" variant="default" className="shrink-0 pointer-coarse:h-9" onClick={() => setMode('browse')}>
+      <Button type="button" size="xs" variant="secondary" className="shrink-0 pointer-coarse:h-9" onClick={() => setMode('browse')}>
         Done
       </Button>
     </div>
@@ -862,7 +862,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
             {addressError ?? error ?? 'Comment tools and the console are unavailable on this page: it did not load the OpenAgentd page script (a strict Content-Security-Policy can block it).'}
           </p>
           {error && !addressError && (
-            <Button type="button" size="xs" variant="subtle" onClick={() => void reload()}>
+            <Button type="button" size="xs" variant="secondary" onClick={() => void reload()}>
               Retry
             </Button>
           )}

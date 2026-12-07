@@ -43,7 +43,7 @@ export function PhoneReviewBar({
           trailing={phoneOpenItems.length > 0 && (
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="icon-sm"
               aria-label="Open in canvas"
               aria-haspopup="dialog"

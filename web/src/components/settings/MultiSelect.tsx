@@ -151,7 +151,7 @@ export function MultiSelect({
                         remove(v)
                       }}
                       aria-label={`Remove ${v}`}
-                      className="touch-hit relative flex h-7 w-7 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) md:h-4 md:w-4"
+                      className="touch-hit relative flex h-7 w-7 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-4 md:w-4"
                     >
                       <X size={12} />
                     </button>
@@ -221,7 +221,7 @@ export function MultiSelect({
                     {...hoverIntent(() => setHighlight(i))}
                     className={cn(
                       'flex min-h-9 w-full cursor-pointer items-start gap-2 rounded-xs px-2 py-1.5 text-left transition-colors md:min-h-0',
-                      isHi ? 'bg-(--bg-key)' : 'hover:bg-(--bg-key)',
+                      isHi ? 'bg-(--bg-key)' : 'hover:bg-(--color-fill-hover)',
                     )}
                   >
                     <span

@@ -194,7 +194,7 @@ export function OAuthLoginDialog({
                         <Button
                           type="button"
                           onClick={() => { void copyDeviceCode() }}
-                          variant="default"
+                          variant="secondary"
                           size="icon-sm"
                           className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0"
                           aria-label="Copy code"
@@ -224,7 +224,7 @@ export function OAuthLoginDialog({
                   <Button
                     className="mt-3 min-h-9 w-full sm:min-h-0"
                     size="sm"
-                    variant="default"
+                    variant="secondary"
                     onClick={() => {
                       setError(null)
                       setEvents([])

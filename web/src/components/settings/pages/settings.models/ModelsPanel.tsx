@@ -136,7 +136,7 @@ export function ModelsPanel({
         className={cn(
           'flex min-h-9 w-full items-center justify-between gap-2 px-3 py-2.5 text-left md:min-h-0 md:px-4',
           'text-xs md:text-meta text-(--color-text-muted) transition-colors',
-          'hover:bg-(--bg-key)/50 hover:text-(--color-text)',
+          'hover:bg-(--color-fill-hover) hover:text-(--color-text)',
           'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
         )}
       >
@@ -213,7 +213,7 @@ export function ModelsPanel({
                 <button
                   type="button"
                   onClick={() => setShowAll(true)}
-                  className="w-full rounded-xs px-2 py-1.5 text-center text-xs md:text-meta text-(--color-text-muted) hover:bg-(--bg-key) hover:text-(--color-text) focus-visible:outline-none"
+                  className="w-full rounded-xs px-2 py-1.5 text-center text-xs md:text-meta text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-none"
                 >
                   Show all {visible.length} {search.trim() ? 'matches' : 'models'}
                 </button>
@@ -259,7 +259,7 @@ function ModelRow({
 
   return (
     <li
-      className="group flex min-h-9 items-center gap-1.5 rounded-xs px-2 py-1 hover:bg-(--bg-key) md:min-h-0"
+      className="group flex min-h-9 items-center gap-1.5 rounded-xs px-2 py-1 hover:bg-(--color-fill-hover) md:min-h-0"
       onContextMenu={(e) => {
         if (isTauriMobile) return
         e.preventDefault()

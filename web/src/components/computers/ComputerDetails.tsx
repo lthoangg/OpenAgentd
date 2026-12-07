@@ -112,7 +112,7 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
               <>
                 <span className="min-w-0 flex-1 truncate text-sm text-(--color-text)"><bdi>{shownName}</bdi></span>
                 {rename ? (
-                  <Button type="button" variant="subtle" size="sm" onClick={() => setDraft(rename.name)}>Rename</Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setDraft(rename.name)}>Rename</Button>
                 ) : null}
               </>
             ) : (
@@ -136,7 +136,7 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
                   }}
                 />
                 <Button type="button" variant="primary" size="sm" disabled={saving} onClick={() => void save()}>Save</Button>
-                <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => { setDraft(null); setError(null) }}>Cancel</Button>
+                <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={() => { setDraft(null); setError(null) }}>Cancel</Button>
               </>
             )}
           </Fact> : null}

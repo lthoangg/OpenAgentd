@@ -31,7 +31,7 @@ export function SidebarStageFoot() {
         type="button"
         onClick={() => setDialogOpen(true)}
         aria-label={`${name}, ${detail}. Change computer`}
-        className="flex min-w-0 flex-1 flex-col items-start rounded-(--radius-control) px-2 py-1.5 text-left transition-colors hover:bg-(--bg-key) focus-visible:outline-none focus-visible:ring-inset"
+        className="flex min-w-0 flex-1 flex-col items-start rounded-(--radius-control) px-2 py-1.5 text-left transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-none focus-visible:ring-inset"
       >
         <span className="w-full truncate text-sm text-(--color-text)">{name}</span>
         <span className="flex w-full items-center gap-1.5 text-meta text-(--color-text-muted)">
@@ -45,7 +45,7 @@ export function SidebarStageFoot() {
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button type="button" variant="ghost" size="icon-sm" onClick={() => openSettings()} aria-label="Settings">
+            <Button type="button" variant="quiet" size="icon-sm" onClick={() => openSettings()} aria-label="Settings">
               <Settings size={14} strokeWidth={1.8} aria-hidden="true" />
             </Button>
           }

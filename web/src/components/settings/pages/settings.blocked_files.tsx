@@ -92,7 +92,7 @@ export function BlockedFilesSettingsPage() {
   }
 
   const blockFolderButton = (
-    <Button size="sm" variant="default" className="min-h-9 md:min-h-0" onClick={() => { void blockFolder() }}>
+    <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => { void blockFolder() }}>
       <FolderPlus size={12} aria-hidden="true" />
       Block a folder…
     </Button>
@@ -139,7 +139,7 @@ export function BlockedFilesSettingsPage() {
                       render={
                         <Button
                           size="icon-sm"
-                          variant="ghost"
+                          variant="quiet"
                           className="h-9 w-9 text-(--color-text-muted) hover:text-(--color-error) md:mb-1 md:h-7 md:w-7"
                           onClick={() => removeAt(idx)}
                           aria-label={pattern.trim() ? `Remove “${pattern.trim()}”` : 'Remove the new pattern'}
@@ -169,14 +169,14 @@ export function BlockedFilesSettingsPage() {
       >
         {offered.map((example) => (
           <PanelRow key={example} inline label={describePattern(example)} description={<code className="font-mono">{example}</code>}>
-            <Button size="sm" variant="default" className="min-h-9 md:min-h-0" onClick={() => add(example)} aria-label={`Add “${example}”`}>
+            <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => add(example)} aria-label={`Add “${example}”`}>
               <Plus size={12} aria-hidden="true" />
               Add
             </Button>
           </PanelRow>
         ))}
         <PanelRow inline label="A pattern of your own">
-          <Button size="sm" variant="default" className="min-h-9 md:min-h-0" onClick={() => add('')}>
+          <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => add('')}>
             Write your own
           </Button>
         </PanelRow>
@@ -238,7 +238,7 @@ function BlockFolderDialog({ open, onClose, onPick }: { open: boolean; onClose: 
               <button
                 type="button"
                 aria-label="Up one folder"
-                className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--bg-key)"
+                className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
                 onClick={() => void browse(browser.parent)}
               >
                 ..
@@ -257,7 +257,7 @@ function BlockFolderDialog({ open, onClose, onPick }: { open: boolean; onClose: 
               <button
                 type="button"
                 key={dir.path}
-                className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--bg-key)"
+                className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
                 onClick={() => void browse(dir.path)}
               >
                 <Folder size={14} className="shrink-0" aria-hidden="true" />
@@ -268,7 +268,7 @@ function BlockFolderDialog({ open, onClose, onPick }: { open: boolean; onClose: 
           {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
         </div>
         <DialogFooter>
-          <Button type="button" variant="default" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="button" variant="primary" disabled={!browser || loading} onClick={() => { if (browser) onPick(browser.path) }}>
             Block this folder
           </Button>

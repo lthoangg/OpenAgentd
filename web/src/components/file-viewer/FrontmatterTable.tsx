@@ -48,7 +48,7 @@ export function FrontmatterTable({ fields, raw }: { fields: FrontmatterField[] |
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="w-full border-t border-(--color-border) px-2.5 py-1 text-left text-(--color-text-muted) hover:bg-(--bg-key) hover:text-(--color-text-2)"
+          className="w-full border-t border-(--color-border) px-2.5 py-1 text-left text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)"
         >
           {expanded ? 'Show fewer fields' : `Show all ${fields.length} fields`}
         </button>

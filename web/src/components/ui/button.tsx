@@ -1,21 +1,30 @@
 /**
- * Button — OpenAgentd's own primitive.
+ * Button — OpenAgentd's own primitive (design/redesign.md → Stage parts).
  *
- * Fills, not borders (DESIGN.md → Components): the primary action is a solid
- * theme-accent fill (Bark), a secondary one the keycap wash, ghost text only.
- * No variant draws a border, so nothing nests a ring inside a ring.
+ * Four kinds and a link, fills not borders (DESIGN.md → Components):
+ *   primary    the one main action: a solid accent fill (Bark on paper).
+ *   secondary  every other action: the keycap wash.
+ *   quiet      text only until hovered: toolbars, rows, icon buttons.
+ *   danger     an action that deletes or stops: error text on its soft wash.
+ *   link       an inline link-looking action.
+ * No variant draws a border, so nothing nests a ring inside a ring. Keyboard
+ * focus is the global outline (index.css), never a ring of its own.
+ *
+ * `pending` shows a spinner before the label, keeps the width, and turns the
+ * button off with `aria-busy`, so one press runs one action.
  *
  * No Radix, no base-ui, no cva. Plain <button> + variant maps + CSS tokens.
  */
 import { type ComponentPropsWithRef } from 'react'
+import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 // ─── Variant maps ─────────────────────────────────────────────────────────────
 
 const BASE = [
   'inline-flex shrink-0 items-center justify-center gap-1.5',
-  'font-medium whitespace-nowrap select-none cursor-pointer',
-  'transition-[color,background-color,box-shadow,opacity] duration-(--motion-instant) ease-(--ease-in-out) focus-visible:outline-none',
+  'whitespace-nowrap select-none cursor-pointer',
+  'transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out) focus-visible:outline-none',
   'disabled:cursor-not-allowed disabled:opacity-50',
   '[&_svg]:pointer-events-none [&_svg]:shrink-0',
   "[&_svg:not([class*='size-'])]:size-3.5",
@@ -26,40 +35,28 @@ const BASE = [
 const KEY_HOVER = 'hover:bg-(--color-fill-key-hover) active:bg-(--color-border-subtle) dark:active:bg-(--color-border)'
 
 const VARIANT = {
-  default: [
-    'bg-(--bg-key)',
-    'text-(--color-text)',
-    KEY_HOVER,
-  ].join(' '),
-  subtle: [
-    'bg-(--bg-key)',
-    'text-(--color-text-muted)',
-    'hover:text-(--color-text-2)',
-    KEY_HOVER,
-  ].join(' '),
   primary: [
     'bg-(--color-accent)',
     'text-(--color-text-on-accent)',
     'hover:bg-(--color-accent)/90',
     'active:bg-(--color-accent)/80',
   ].join(' '),
-  ghost: [
+  secondary: [
+    'bg-(--bg-key)',
+    'text-(--color-text)',
+    KEY_HOVER,
+  ].join(' '),
+  quiet: [
     'bg-transparent',
     'text-(--color-text-muted)',
-    'hover:bg-(--bg-key)/50 hover:text-(--color-text)',
-    'active:bg-(--bg-key)/70',
+    'hover:bg-(--color-fill-hover) hover:text-(--color-text)',
+    'active:bg-(--bg-key)',
   ].join(' '),
   danger: [
     'bg-(--color-error-subtle)',
     'text-(--color-error)',
     'hover:bg-(--color-error)/20',
-    'active:bg-(--color-error)/20',
-  ].join(' '),
-  'danger-subtle': [
-    'bg-transparent',
-    'text-(--color-error)',
-    'hover:bg-(--color-error-subtle)',
-    'active:bg-(--color-error)/15',
+    'active:bg-(--color-error)/25',
   ].join(' '),
   link: [
     'bg-transparent',
@@ -68,23 +65,21 @@ const VARIANT = {
   ].join(' '),
 } as const
 
-// Corner radius follows the app's --radius-* scale (index.css @theme) rather
-// than bare Tailwind `rounded` (which is an un-themed 4px default that drifts
-// from every hand-rolled icon button in the app, most of which use rounded-md
-// /rounded-sm). xs/icon-xs use radius-xs, sm/icon-sm use radius-sm, everything
-// else uses radius-md — matching the most common hand-rolled icon-button radius.
+// Corners follow the Stage shape (design/redesign.md → Stage shape and
+// depth): 10px on controls (--radius-control), 8px on the 24px ones, whose
+// height a 10px corner would nearly round off.
 const SIZE = {
-  xs:       'h-6 px-2 text-meta rounded-xs gap-1',
-  trigger:  'px-2 py-1 text-xs rounded-md gap-1.5',
-  sm:       'h-8 px-2.5 text-xs rounded-sm',
-  default:  'h-9 px-3 text-xs rounded-md',
-  lg:       'h-10 px-4 text-sm rounded-md',
-  icon:     'size-9 p-0 rounded-md',
-  'icon-xs':'size-6 p-0 rounded-xs',
-  'icon-sm':'size-8 p-0 rounded-sm',
+  xs:       'h-6 px-2 text-meta rounded-md gap-1',
+  trigger:  'px-2 py-1 text-xs rounded-control gap-1.5',
+  sm:       'h-8 px-2.5 text-xs rounded-control',
+  default:  'h-9 px-3 text-xs rounded-control',
+  lg:       'h-10 px-4 text-sm rounded-control',
+  icon:     'size-9 p-0 rounded-control',
+  'icon-xs':'size-6 p-0 rounded-md',
+  'icon-sm':'size-8 p-0 rounded-control',
   // 28px desktop-dense icon action (panel headers, detail panes). Touch still
   // gets the 36px coarse-pointer floor like every other Button (index.css).
-  'icon-dense': 'size-7 p-0 rounded-sm',
+  'icon-dense': 'size-7 p-0 rounded-control',
 } as const
 
 // ─── buttonVariants helper (kept for external consumers) ─────────────────────
@@ -95,8 +90,8 @@ interface ButtonVariantOptions {
   className?: string
 }
 
-function buttonVariants({ variant = 'default', size = 'default', className }: ButtonVariantOptions = {}): string {
-  return cn(BASE, VARIANT[variant ?? 'default'], SIZE[size ?? 'default'], className)
+function buttonVariants({ variant = 'secondary', size = 'default', className }: ButtonVariantOptions = {}): string {
+  return cn(BASE, VARIANT[variant ?? 'secondary'], SIZE[size ?? 'default'], className)
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -104,19 +99,27 @@ function buttonVariants({ variant = 'default', size = 'default', className }: Bu
 interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: keyof typeof VARIANT
   size?: keyof typeof SIZE
+  /** Working on its action: a spinner before the label, off until it is done. */
+  pending?: boolean
 }
 
-function Button({ className, variant = 'default', size = 'default', ref, ...props }: ButtonProps) {
+function Button({ className, variant = 'secondary', size = 'default', pending = false, disabled, children, ref, ...props }: ButtonProps) {
   return (
     <button
       ref={ref}
       data-slot="button"
       data-variant={variant}
       className={cn(buttonVariants({ variant, size }), className)}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
-    />
+    >
+      {pending && <Loader2 data-button-spinner="" size={13} aria-hidden="true" className="animate-spin" />}
+      {children}
+    </button>
   )
 }
 
 export { Button, buttonVariants }
 export type { ButtonProps }
+export type ButtonVariant = keyof typeof VARIANT

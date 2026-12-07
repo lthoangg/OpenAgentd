@@ -35,7 +35,7 @@ export function HtmlFileFrame({ workspace, path }: { workspace: string; path: st
     return (
       <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-(--color-text-muted)">
         <p>Couldn&apos;t show this page. {state.message}</p>
-        <Button type="button" size="xs" variant="default" onClick={() => setAttempt((n) => n + 1)}>
+        <Button type="button" size="xs" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
           Retry
         </Button>
       </div>

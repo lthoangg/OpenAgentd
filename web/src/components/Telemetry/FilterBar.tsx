@@ -197,7 +197,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={onClear}
-          className="h-7 shrink-0 rounded-sm px-2 text-xs text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:min-h-9"
+          className="h-7 shrink-0 rounded-sm px-2 text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
         >
           Clear filters
         </button>
@@ -294,7 +294,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={onClear}
-          className="h-7 shrink-0 rounded-sm px-2 text-xs text-(--color-text-muted) transition-colors hover:bg-(--bg-key) hover:text-(--color-text) pointer-coarse:min-h-9"
+          className="h-7 shrink-0 rounded-sm px-2 text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
         >
           Clear filters
         </button>

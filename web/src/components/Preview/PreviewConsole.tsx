@@ -58,7 +58,7 @@ export function PreviewConsole({ entries, onClear, onClose }: {
           ]}
         />
         <span className="min-w-0 flex-1" />
-        <Button type="button" variant="ghost" size="xs" className="pointer-coarse:h-9" onClick={onClear} disabled={!entries.length}>
+        <Button type="button" variant="quiet" size="xs" className="pointer-coarse:h-9" onClick={onClear} disabled={!entries.length}>
           Clear
         </Button>
         <CloseButton size="icon-xs" className="pointer-coarse:size-9" label="Close console" tooltip="Close console" onClick={onClose} />

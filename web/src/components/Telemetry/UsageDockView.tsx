@@ -30,7 +30,7 @@ export function UsageDockView() {
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button type="button" variant="ghost" size="icon-dense" onClick={() => void stepBack()} aria-label={backLabel}>
+                <Button type="button" variant="quiet" size="icon-dense" onClick={() => void stepBack()} aria-label={backLabel}>
                   <ArrowLeft size={14} aria-hidden="true" />
                 </Button>
               }

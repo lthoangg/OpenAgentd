@@ -103,6 +103,10 @@
     /* A control resting on the keycap wash, hovered: half way to a chosen
      * fill, so a hovered option never reads as the picked one. */
     --color-fill-key-hover:   #332A20;
+    /* A quiet control (a row, an icon button, a toolbar action) hovered on a
+     * panel: the keycap wash at 60%, lighter than the current row's full
+     * wash. The one hover for anything not already on the wash. */
+    --color-fill-hover:       color-mix(in srgb, var(--bg-key) 60%, transparent);
     --color-fill-danger:     #6B2724;
     --color-text-on-danger:  #F5EBD8;
     --bg-tooltip:            #2E251C;
@@ -238,6 +242,10 @@
     /* A control resting on the keycap wash, hovered: half way to the chosen
      * sand, not the border sand, which is as dark as a picked option. */
     --color-fill-key-hover:   #E6E0D5;
+    /* A quiet control (a row, an icon button, a toolbar action) hovered on a
+     * panel: the keycap wash at 60%, lighter than the current row's full
+     * wash. The one hover for anything not already on the wash. */
+    --color-fill-hover:       color-mix(in srgb, var(--bg-key) 60%, transparent);
     --color-fill-danger:     #F7DCD6;
     --color-text-on-danger:  #991B1B;
     --bg-tooltip:            #FFFEFB;
@@ -335,6 +343,7 @@
         --color-fill-highlight:   #3F3429;
         --color-text-on-highlight: #FFFDF7;
         --color-fill-key-hover:   #E3D6BA;
+        --color-fill-hover:       var(--bg-key);
         --color-fill-danger:      #B91C1C;
         --color-text-on-danger:   #FFFDF7;
     }
@@ -351,6 +360,7 @@
         --color-fill-highlight:   #C5B59A;
         --color-text-on-highlight: #15110D;
         --color-fill-key-hover:   #4A3B2D;
+        --color-fill-hover:       var(--bg-key);
         --color-fill-danger:      #F87171;
         --color-text-on-danger:   #15110D;
     }

@@ -51,7 +51,7 @@ export function PlanCommentsSendRow({ count, disabled, failed, onSend }: { count
       <div className="flex items-center justify-end">
         <Button
           type="button"
-          variant="default"
+          variant="secondary"
           size="sm"
           className={REVIEW_DECK_BUTTON_CLASS}
           aria-label={`Send ${count} ${count === 1 ? 'comment' : 'comments'} to the agent`}

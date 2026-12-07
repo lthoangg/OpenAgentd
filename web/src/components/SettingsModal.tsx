@@ -97,9 +97,9 @@ function SidebarRow({
             className={cn(
               'group flex h-8 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
               'settings-rail:justify-center settings-rail:px-0',
-              'text-(--color-text-2) hover:bg-(--bg-key)/50 hover:text-(--color-text)',
+              'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
-              active && 'bg-(--bg-key) font-medium text-(--color-text) hover:bg-(--bg-key)',
+              active && 'bg-(--bg-key) font-medium text-(--color-text) hover:bg-(--color-fill-hover)',
             )}
           >
             <Icon size={ICON_SIZE} aria-hidden="true" className="shrink-0 settings-list:hidden" />
@@ -144,7 +144,7 @@ function RailSearch({ onOpen }: { onOpen: (hit: SettingsHit) => void }) {
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="Search settings" onClick={() => setOpen(true)}>
+            <Button type="button" variant="quiet" size="icon-sm" aria-label="Search settings" onClick={() => setOpen(true)}>
               <Search size={ICON_SIZE} aria-hidden="true" />
             </Button>
           }
@@ -388,7 +388,7 @@ export function SettingsModal() {
             the parent; a phone has the header's Back). Editors draw their own. */}
         {!phone && backTarget !== 'index' && isTopLevel(backTarget) && (
           <div className="max-md:hidden mx-auto w-full max-w-3xl px-8 pt-4">
-            <Button type="button" variant="ghost" size="sm" className="-ml-2" aria-label={`Back to ${pageLabel(backTarget)}`} onClick={goBack}>
+            <Button type="button" variant="quiet" size="sm" className="-ml-2" aria-label={`Back to ${pageLabel(backTarget)}`} onClick={goBack}>
               <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
               {pageLabel(backTarget)}
             </Button>

@@ -31,11 +31,11 @@ export const ICON_SIZE_INLINE = 12
 
 export const TEXT = {
   /** Page heading (one per page). */
-  pageTitle: 'text-base font-bold tracking-tight text-(--color-text)',
+  pageTitle: 'text-title font-semibold tracking-tight text-(--color-text)',
   /** Section / page heading. */
   title: 'text-xs font-semibold text-(--color-text)',
   /** Form control label. */
-  label: 'text-xs font-medium text-(--color-text)',
+  label: 'text-xs text-(--color-text)',
   /** Explanatory paragraph copy. */
   body: 'text-xs leading-relaxed text-(--color-text-muted)',
   /** Body copy without the relaxed leading, for tight containers. */

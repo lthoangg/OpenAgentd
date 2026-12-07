@@ -71,7 +71,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
             render={
               <Button
                 size="icon-xs"
-                variant="ghost"
+                variant="quiet"
                 aria-label="Delete side questions…"
                 disabled={exchanges.length === 0}
                 onClick={() => setConfirmClear(true)}
@@ -116,7 +116,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
                   <ExchangeView exchange={exchange} sessionId={sessionId} />
                   <div className="flex justify-end gap-0.5">
                     {exchange.status === 'streaming' && (
-                      <Button size="xs" variant="ghost" onClick={() => onStop(exchange)}>
+                      <Button size="xs" variant="quiet" onClick={() => onStop(exchange)}>
                         <Square className="size-3" />
                         Stop
                       </Button>
@@ -126,7 +126,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
                         render={
                           <Button
                             size="icon-xs"
-                            variant="ghost"
+                            variant="quiet"
                             aria-label="Copy response"
                             disabled={!exchange.answer}
                             onClick={() => { void copyText(exchange.answer) }}

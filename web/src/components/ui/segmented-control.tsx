@@ -47,7 +47,7 @@ const ITEM_SIZE: Record<SegmentedSize, string> = {
 /** Track (container) classes. */
 export function segmentedTrackClass({ size = 'default', fill = false }: { size?: SegmentedSize; fill?: boolean } = {}): string {
   return cn(
-    'relative inline-flex max-w-full shrink-0 items-stretch overflow-hidden overflow-x-auto rounded-sm bg-(--bg-key) scrollbar-none',
+    'relative inline-flex max-w-full shrink-0 items-stretch overflow-hidden overflow-x-auto rounded-control bg-(--bg-key) scrollbar-none',
     TRACK_SIZE[size],
     fill && 'flex w-full',
   )
@@ -69,7 +69,7 @@ export function segmentedItemClass({
   dimDisabled?: boolean
 }): string {
   return cn(
-    'inline-flex h-full items-center justify-center gap-1.5 font-medium whitespace-nowrap select-none',
+    'inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap select-none',
     'transition-colors duration-(--motion-instant)',
     'focus-visible:outline-none focus-visible:ring-inset',
     dimDisabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : 'disabled:cursor-default',

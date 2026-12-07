@@ -57,7 +57,7 @@ export function SettingsMobileIndex({
                       'flex min-h-(--phone-control) w-full items-center gap-3 text-left',
                       ROW_PAD,
                       // No hover fill: on touch it sticks after the tap.
-                      'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--bg-key)/40 active:bg-(--bg-key)/60',
+                      'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)/60',
                       'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
                     )}
                   >
@@ -65,7 +65,7 @@ export function SettingsMobileIndex({
                       <span
                         data-settings-tile=""
                         aria-hidden="true"
-                        className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-(--bg-key) text-(--color-text-2)"
+                        className="grid size-7 shrink-0 place-items-center rounded-md bg-(--bg-key) text-(--color-text-2)"
                       >
                         <item.icon size={16} />
                       </span>

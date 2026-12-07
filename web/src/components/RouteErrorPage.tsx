@@ -17,7 +17,7 @@ export function RouteErrorPage({ error, reset }: { error: unknown; reset: () => 
         actions={(
           <>
             <Button onClick={reset}>Retry</Button>
-            <Button variant="ghost" onClick={() => window.location.reload()}>Reload</Button>
+            <Button variant="quiet" onClick={() => window.location.reload()}>Reload</Button>
           </>
         )}
       />

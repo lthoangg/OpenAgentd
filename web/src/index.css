@@ -658,9 +658,10 @@ html[data-window-caption] .below-window-caption {
   bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
   left: max(0.5rem, env(safe-area-inset-left, 0px));
   height: auto;
-  /* rounded-lg (--radius-lg) for every AppOverlay-based panel (Scheduler,
-   * Settings, Usage, Session Settings, Command Palette). */
-  border-radius: var(--radius-lg);
+  /* Every AppOverlay-based panel (Settings, Usage, Automations, Keyboard
+   * shortcuts) has a dialog's corners (design/redesign.md → Stage shape and
+   * depth: 16 panel and dialog). */
+  border-radius: var(--radius-panel);
   border: 1px solid var(--color-border);
 }
 
@@ -694,7 +695,8 @@ html[data-mobile-shell] .app-overlay-modal {
   left: max(0.5rem, env(safe-area-inset-left, 0px));
   right: max(0.5rem, env(safe-area-inset-right, 0px));
   height: auto;
-  border-radius: var(--radius-lg);
+  /* A floating list, like a menu (14). */
+  border-radius: var(--radius-menu);
   border: 1px solid var(--color-border);
 }
 

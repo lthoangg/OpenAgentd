@@ -286,7 +286,7 @@ export function DeviceRows({
         onMore={touch ? () => showDetails(device) : undefined}
       >
         {touch ? null : (
-          <Button size="sm" variant="ghost" aria-label={`Details of ${titleOf(device)}`} onClick={() => showDetails(device)}>
+          <Button size="sm" variant="quiet" aria-label={`Details of ${titleOf(device)}`} onClick={() => showDetails(device)}>
             Details
           </Button>
         )}
@@ -301,7 +301,7 @@ export function DeviceRows({
           >
             <Button
               size="sm"
-              variant="ghost"
+              variant="quiet"
               aria-label={`Details of ${titleOf(device)}`}
               onClick={() => showDetails(device)}
             >
@@ -311,7 +311,7 @@ export function DeviceRows({
               <Button size="sm" disabled={signOutDisabled} onClick={onSignOut}>Sign out</Button>
             )}
             {onRemove && canChange && !device.me && (
-              <Button size="sm" variant="danger-subtle" aria-label={`Remove ${titleOf(device)}`} onClick={() => setRemoving(device.device_id)}>
+              <Button size="sm" variant="danger" aria-label={`Remove ${titleOf(device)}`} onClick={() => setRemoving(device.device_id)}>
                 Remove
               </Button>
             )}

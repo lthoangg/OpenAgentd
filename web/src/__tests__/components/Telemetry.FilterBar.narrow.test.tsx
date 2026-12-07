@@ -47,6 +47,7 @@ describe('FilterBar in a narrow canvas', () => {
     expect(screen.queryByRole('button', { name: 'Failed only' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Filters · 1' }))
+    expect(screen.getByRole('dialog', { name: 'Usage filters' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Failed only' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Workspace' })).toBeInTheDocument()
   })

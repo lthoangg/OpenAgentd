@@ -225,7 +225,7 @@ export function FilterBar({
               </Button>
             )}
           />
-          <PopoverContent align="start" sideOffset={6} aria-label="Usage filters" className="w-56 p-2">
+          <PopoverContent align="start" sideOffset={6} role="dialog" aria-label="Usage filters" className="w-56 p-2">
             <div data-usage-filters="" className="flex flex-col items-start gap-2">
               {filters}
             </div>

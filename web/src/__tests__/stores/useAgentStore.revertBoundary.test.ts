@@ -1,14 +1,8 @@
 import { mock, describe, it, expect, beforeEach } from "bun:test"
+import { historyPage } from "@/__tests__/helpers/stores/history"
 
 /** A session-history page whose lead holds `messages`, plus `lead` fields (such as `revert`). */
-function history(messages: unknown[] = [], lead: Record<string, unknown> = {}) {
-  return {
-    lead: { id: "lead-sess", agent_name: "lead", title: null, created_at: null, updated_at: null, sub_sessions: [], messages, ...lead },
-    members: [],
-    has_more: false,
-    next_cursor: null,
-  }
-}
+const history = (messages: unknown[] = [], lead: Record<string, unknown> = {}) => historyPage({ messages, ...lead })
 const chatOk = () => Promise.resolve({ status: "ok", session_id: "team-sid" })
 const undoAccepted = () => Promise.resolve({ status: "accepted", session_id: "team-sid", command: "undo" })
 const leadOnly = () => Promise.resolve({ lead: { name: "lead", model: "gpt-4", state: "idle" }, members: [] })

@@ -10,6 +10,7 @@ import { useToastStore } from "@/stores/useToastStore"
 import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
 import { failureOf, failuresWith } from '@/stores/useAgentStore/failure-state'
 import { revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
+import { historyPage } from '@/__tests__/helpers/stores/history'
 
 beforeEach(resetAsyncStore)
 
@@ -18,13 +19,13 @@ beforeEach(resetAsyncStore)
 describe("loadSession", () => {
   it("pins the latest prompt when the first page starts after it", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: { id: "lead-sess", agent_name: "lead", title: null, created_at: null, updated_at: null, sub_sessions: [], messages: [makeMessageResponse({ id: "a9", role: "assistant", content: "step 900" })] },
-        members: [],
+      Promise.resolve(historyPage({
+        messages: [makeMessageResponse({ id: "a9", role: "assistant", content: "step 900" })],
+      }, {
         has_more: true,
         next_cursor: "c1",
         latest_prompt: makeMessageResponse({ id: "p1", role: "user", content: "keep going" }),
-      })
+      }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -46,20 +47,7 @@ describe("loadSession", () => {
     let resolveStatus!: (value: unknown) => void
     mockAgentStatus.mockImplementation(() => new Promise((resolve) => { resolveStatus = resolve }))
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [makeMessageResponse({ id: "m1", content: "loaded history" })],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({ messages: [makeMessageResponse({ id: "m1", content: "loaded history" })] }))
     )
 
     let loadResolved = false
@@ -89,22 +77,7 @@ describe("loadSession", () => {
     const loadPromise = useAgentStore.getState().loadSession("settings-race")
     useAgentStore.getState().setSessionModelSettings("anthropic:claude-sonnet", "high")
 
-    resolveHistory({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        model: "openai:gpt-4o",
-        thinking_level: "low",
-        sub_sessions: [],
-        messages: [],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    })
+    resolveHistory(historyPage({ model: "openai:gpt-4o", thinking_level: "low" }))
     await loadPromise
 
     expect(useAgentStore.getState().sessionModel).toBe("anthropic:claude-sonnet")
@@ -136,20 +109,7 @@ describe("loadSession", () => {
     const first = useAgentStore.getState().loadSession("race-sess")
     const second = useAgentStore.getState().loadSession("race-sess")
 
-    resolveHistory({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        sub_sessions: [],
-        messages: [makeMessageResponse({ id: "m1", content: "loaded once" })],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    })
+    resolveHistory(historyPage({ messages: [makeMessageResponse({ id: "m1", content: "loaded once" })] }))
     await Promise.all([first, second])
 
     expect(mockSessionHistory.mock.calls.length - callsBefore).toBe(1)
@@ -163,23 +123,12 @@ describe("loadSession", () => {
 
   it("restores Codex fast mode from the latest user message", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          model: "codex:gpt-5.4",
-          sub_sessions: [],
-          messages: [
-            { id: "u1", role: "user", content: "hi", reasoning_content: null, tool_calls: null, tool_call_id: null, name: null, extra: { service_tier: "fast" }, created_at: null, attachments: null },
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        model: "codex:gpt-5.4",
+        messages: [
+          { id: "u1", role: "user", content: "hi", reasoning_content: null, tool_calls: null, tool_call_id: null, name: null, extra: { service_tier: "fast" }, created_at: null, attachments: null },
+        ],
+      }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -215,22 +164,11 @@ describe("loadSession", () => {
 
   it("populates agentNames with lead and members", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
+      Promise.resolve(historyPage({}, {
         members: [
           { name: "worker", session_id: "w-sess", messages: [] },
         ],
-        has_more: false,
-        next_cursor: null,
-      })
+      }))
     )
     await useAgentStore.getState().loadSession("sess-1")
     expect(useAgentStore.getState().agentNames).toEqual(["lead", "worker"])
@@ -238,20 +176,7 @@ describe("loadSession", () => {
 
   it("creates agent streams for lead and members", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
-        members: [{ name: "worker", session_id: "w-sess", messages: [] }],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({}, { members: [{ name: "worker", session_id: "w-sess", messages: [] }] }))
     )
     await useAgentStore.getState().loadSession("sess-1")
     expect(useAgentStore.getState().agentStreams["lead"]).toBeDefined()
@@ -260,22 +185,11 @@ describe("loadSession", () => {
 
   it("populates lead blocks from history messages", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            makeMessageResponse({ id: "m1", role: "user", content: "user msg" }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        messages: [
+          makeMessageResponse({ id: "m1", role: "user", content: "user msg" }),
+        ],
+      }))
     )
     await useAgentStore.getState().loadSession("sess-1")
     const leadBlocks = useAgentStore.getState().agentStreams["lead"].blocks
@@ -286,23 +200,12 @@ describe("loadSession", () => {
 
   it("loads queued history messages into the pending queue without rendering them as history blocks", async () => {
     mockSessionHistory.mockImplementationOnce(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            makeMessageResponse({ id: "q1", role: "user", content: "queued", kind: "queued" }),
-            makeMessageResponse({ id: "a1", role: "assistant", content: "response" }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        messages: [
+          makeMessageResponse({ id: "q1", role: "user", content: "queued", kind: "queued" }),
+          makeMessageResponse({ id: "a1", role: "assistant", content: "response" }),
+        ],
+      }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -318,22 +221,11 @@ describe("loadSession", () => {
       { original_name: "doc.txt", media_type: "text/plain", category: "text" as const, url: "/api/agent/sess-1/uploads/doc.txt" },
     ]
     mockSessionHistory.mockImplementationOnce(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            makeMessageResponse({ id: "q1", role: "user", content: "queued with file", kind: "queued", attachments }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        messages: [
+          makeMessageResponse({ id: "q1", role: "user", content: "queued with file", kind: "queued", attachments }),
+        ],
+      }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -345,26 +237,15 @@ describe("loadSession", () => {
   // not written by the user: it is no steer to show, edit, or call off.
   it("leaves queued agent reports out of the pending queue and keeps a workspace prompt's sender", async () => {
     mockSessionHistory.mockImplementationOnce(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
-            makeMessageResponse({ id: "routed", role: "user", content: "old format", kind: "queued", extra: { routing: { from_agents: ["worker"] } } }),
-            makeMessageResponse({ id: "prompt", role: "user", content: "please look", kind: "queued", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
-            makeMessageResponse({ id: "held", role: "user", content: "then deploy", kind: "queued_held", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
-            makeMessageResponse({ id: "steer", role: "user", content: "my steer", kind: "queued", extra: {} }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        messages: [
+          makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
+          makeMessageResponse({ id: "routed", role: "user", content: "old format", kind: "queued", extra: { routing: { from_agents: ["worker"] } } }),
+          makeMessageResponse({ id: "prompt", role: "user", content: "please look", kind: "queued", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
+          makeMessageResponse({ id: "held", role: "user", content: "then deploy", kind: "queued_held", extra: { sent_from: { workspace_name: "api", workspace: "/api", session_id: "s-api" } } }),
+          makeMessageResponse({ id: "steer", role: "user", content: "my steer", kind: "queued", extra: {} }),
+        ],
+      }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -379,23 +260,12 @@ describe("loadSession", () => {
 
   it("shows a queued report the lead reads as that agent's report, not as the user's message", async () => {
     mockSessionHistory.mockImplementationOnce(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          running: true,
-          messages: [
-            makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        running: true,
+        messages: [
+          makeMessageResponse({ id: "report", role: "user", content: "[Report from explorer#1]: done", kind: "queued", extra: { from_agent: "explorer#1" } }),
+        ],
+      }))
     )
     await useAgentStore.getState().loadSession("sess-1")
 
@@ -423,23 +293,12 @@ describe("loadSession", () => {
 
   it("marks the lead working when loaded session detail is still running", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          running: true,
-          sub_sessions: [],
-          messages: [
-            makeMessageResponse({ id: "m1", role: "user", content: "resume task" }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        running: true,
+        messages: [
+          makeMessageResponse({ id: "m1", role: "user", content: "resume task" }),
+        ],
+      }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -487,12 +346,7 @@ describe("loadSession", () => {
   // with only the network answers faked.
   describe("returning to the app while the connection comes back", () => {
     const toasts = () => useToastStore.getState().toasts
-    const history = (messages: unknown[] = [], running = false) => ({
-      lead: { id: "lead-sess", agent_name: "lead", title: null, created_at: null, updated_at: null, sub_sessions: [], messages, running },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    })
+    const history = (messages: unknown[] = [], running = false) => historyPage({ messages, running })
     const reply = { id: "m1", role: "assistant", content: "done while away", created_at: "2026-01-01T00:00:00Z" }
     beforeEach(() => useToastStore.setState({ toasts: [] }))
     afterEach(() => useToastStore.setState({ toasts: [] }))
@@ -639,20 +493,7 @@ describe("loadSession", () => {
 
     const loadPromise = useAgentStore.getState().loadSession("sess-1")
 
-    resolveHistory({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        sub_sessions: [],
-        messages: [],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    })
+    resolveHistory(historyPage())
     await loadPromise
 
     // SSE events arrive ONLY after loadSession has resolved — mirrors the
@@ -724,27 +565,19 @@ describe("loadSession", () => {
 
   it("never reduces estimatedCostUsd or completionTokens on loadSession for the same session", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            {
-              id: "m1",
-              role: "assistant",
-              content: "hi",
-              extra: { usage: { input: 100, output: 20, cost: { estimated_usd: 0.001 } } },
-            },
-          ],
-        },
-        members: [],
+      Promise.resolve(historyPage({
+        messages: [
+          {
+            id: "m1",
+            role: "assistant",
+            content: "hi",
+            extra: { usage: { input: 100, output: 20, cost: { estimated_usd: 0.001 } } },
+          },
+        ],
+      }, {
         has_more: true,
         next_cursor: 1,
-      })
+      }))
     )
     useAgentStore.setState({
       sessionId: "sess-1",
@@ -821,18 +654,7 @@ describe("loadSession", () => {
 
   it("member streams adopt the authoritative full-session cost on load", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          estimated_cost_usd: 1.0,
-          completion_tokens: 1000,
-          messages: [],
-        },
+      Promise.resolve(historyPage({ estimated_cost_usd: 1.0, completion_tokens: 1000 }, {
         members: [
           {
             name: "worker",
@@ -842,9 +664,7 @@ describe("loadSession", () => {
             completion_tokens: 2500,
           },
         ],
-        has_more: false,
-        next_cursor: null,
-      })
+      }))
     )
     useAgentStore.setState({
       sessionId: "sess-1",
@@ -874,20 +694,7 @@ describe("loadSession", () => {
 
   it("resets member agent status to idle when switching away from streaming session", async () => {
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
-        members: [{ name: "worker", session_id: "w-sess", messages: [] }],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({}, { members: [{ name: "worker", session_id: "w-sess", messages: [] }] }))
     )
     useAgentStore.setState({
       sessionRun: runOf(true),
@@ -1003,20 +810,7 @@ describe("loadSession", () => {
     ).toBe(true)
 
     // The stale fetch resolves with a snapshot that predates "second message".
-    resolveHistory({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        sub_sessions: [],
-        messages: [makeMessageResponse({ id: "m-1", role: "user", content: "first message" })],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    })
+    resolveHistory(historyPage({ messages: [makeMessageResponse({ id: "m-1", role: "user", content: "first message" })] }))
     await loadPromise
 
     const stream = useAgentStore.getState().agentStreams["lead"]
@@ -1047,27 +841,16 @@ describe("loadSession", () => {
     expect(optimisticUser?.timestamp).toBeDefined()
 
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          running: true,
-          messages: [
-            makeMessageResponse({
-              id: "persisted-user-message",
-              content: "only show me once",
-              created_at: new Date(optimisticUser!.timestamp!.getTime() + 1).toISOString(),
-            }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      }),
+      Promise.resolve(historyPage({
+        running: true,
+        messages: [
+          makeMessageResponse({
+            id: "persisted-user-message",
+            content: "only show me once",
+            created_at: new Date(optimisticUser!.timestamp!.getTime() + 1).toISOString(),
+          }),
+        ],
+      })),
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -1111,23 +894,12 @@ describe("loadSession", () => {
     })
 
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          running: true,
-          messages: [
-            makeMessageResponse({ id: "m-1", role: "user", content: "run tests" }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      }),
+      Promise.resolve(historyPage({
+        running: true,
+        messages: [
+          makeMessageResponse({ id: "m-1", role: "user", content: "run tests" }),
+        ],
+      })),
     )
 
     await useAgentStore.getState().loadSession("sess-1")

@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach } from "bun:test"
 import { mockSessionHistory, makeStream, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { failureOf } from '@/stores/useAgentStore/failure-state'
+import { historyPage } from '@/__tests__/helpers/stores/history'
 
 beforeEach(resetAsyncStore)
 
@@ -80,9 +81,9 @@ describe("isLoadingHistory", () => {
 // ── loadOlderMessages ─────────────────────────────────────────────────────────
 
 describe("loadOlderMessages", () => {
-  const olderPage = (ids: string[]) => ({
-    lead: { id: "lead-sess", agent_name: "lead", title: null, created_at: null, updated_at: null, sub_sessions: [], messages: ids.map((id) => makeMessageResponse({ id, role: id.startsWith("p") ? "user" : "assistant", content: id })) },
-    members: [],
+  const olderPage = (ids: string[]) => historyPage({
+    messages: ids.map((id) => makeMessageResponse({ id, role: id.startsWith("p") ? "user" : "assistant", content: id })),
+  }, {
     has_more: true,
     next_cursor: "c-older",
   })
@@ -127,20 +128,7 @@ describe("loadOlderMessages", () => {
   it("calls sessionHistory with the current nextCursor", async () => {
     useAgentStore.setState({ sessionId: "sess-1", hasMore: true, nextCursor: "2024-01-01T00:00:00Z", leadName: "lead" })
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage())
     )
     await useAgentStore.getState().loadOlderMessages()
     expect(mockSessionHistory).toHaveBeenCalledWith("sess-1", "2024-01-01T00:00:00Z")
@@ -149,20 +137,7 @@ describe("loadOlderMessages", () => {
   it("updates hasMore and nextCursor from the response", async () => {
     useAgentStore.setState({ sessionId: "sess-1", hasMore: true, nextCursor: "2024-02-01T00:00:00Z", leadName: "lead" })
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
-        members: [],
-        has_more: true,
-        next_cursor: "2024-01-01T00:00:00Z",
-      })
+      Promise.resolve(historyPage({}, { has_more: true, next_cursor: "2024-01-01T00:00:00Z" }))
     )
     await useAgentStore.getState().loadOlderMessages()
     expect(useAgentStore.getState().hasMore).toBe(true)
@@ -182,20 +157,7 @@ describe("loadOlderMessages", () => {
       },
     })
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [makeMessageResponse({ id: "m-old", role: "user", content: "older" })],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({ messages: [makeMessageResponse({ id: "m-old", role: "user", content: "older" })] }))
     )
     await useAgentStore.getState().loadOlderMessages()
     const blocks = useAgentStore.getState().agentStreams["lead"].blocks
@@ -215,68 +177,49 @@ describe("loadOlderMessages", () => {
     mockSessionHistory.mockImplementation((_sid: string, cursor?: string) => {
       if (!cursor) {
         // Newest page: starts mid-turn with the orphaned tool result.
-        return Promise.resolve({
-          lead: {
-            id: "lead-sess",
-            agent_name: "lead",
-            title: null,
-            created_at: null,
-            updated_at: null,
-            sub_sessions: [],
-            running: false,
-            messages: [
-              makeMessageResponse({
-                id: "m-toolresult",
-                role: "tool",
-                tool_call_id: "call-split",
-                content: "split result",
-                extra: { duration_ms: 42 },
-                created_at: "2024-03-01T00:00:02Z",
-              }),
-              makeMessageResponse({
-                id: "m-final",
-                role: "assistant",
-                content: "done!",
-                created_at: "2024-03-01T00:00:03Z",
-              }),
-            ],
-          },
-          members: [],
-          has_more: true,
-          next_cursor: "2024-03-01T00:00:02Z",
-        })
-      }
-      // Older page: the assistant row that issued the tool call.
-      return Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
+        return Promise.resolve(historyPage({
+          running: false,
           messages: [
             makeMessageResponse({
-              id: "m-user",
-              role: "user",
-              content: "run it",
-              created_at: "2024-03-01T00:00:00Z",
+              id: "m-toolresult",
+              role: "tool",
+              tool_call_id: "call-split",
+              content: "split result",
+              extra: { duration_ms: 42 },
+              created_at: "2024-03-01T00:00:02Z",
             }),
             makeMessageResponse({
-              id: "m-call",
+              id: "m-final",
               role: "assistant",
-              content: "",
-              tool_calls: [
-                { id: "call-split", type: "function", function: { name: "shell", arguments: '{"command":"ls"}' } },
-              ],
-              created_at: "2024-03-01T00:00:01Z",
+              content: "done!",
+              created_at: "2024-03-01T00:00:03Z",
             }),
           ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+        }, {
+          has_more: true,
+          next_cursor: "2024-03-01T00:00:02Z",
+        }))
+      }
+      // Older page: the assistant row that issued the tool call.
+      return Promise.resolve(historyPage({
+        messages: [
+          makeMessageResponse({
+            id: "m-user",
+            role: "user",
+            content: "run it",
+            created_at: "2024-03-01T00:00:00Z",
+          }),
+          makeMessageResponse({
+            id: "m-call",
+            role: "assistant",
+            content: "",
+            tool_calls: [
+              { id: "call-split", type: "function", function: { name: "shell", arguments: '{"command":"ls"}' } },
+            ],
+            created_at: "2024-03-01T00:00:01Z",
+          }),
+        ],
+      }))
     })
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -311,27 +254,16 @@ describe("loadOlderMessages", () => {
       },
     })
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            {
-              id: "m-old",
-              role: "assistant",
-              content: "old",
-              extra: { usage: { input: 1000, output: 500, cost: { estimated_usd: 0.05 } } },
-            },
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({
+        messages: [
+          {
+            id: "m-old",
+            role: "assistant",
+            content: "old",
+            extra: { usage: { input: 1000, output: 500, cost: { estimated_usd: 0.05 } } },
+          },
+        ],
+      }))
     )
 
     await useAgentStore.getState().loadOlderMessages()
@@ -346,9 +278,9 @@ describe("loadOlderMessages", () => {
 // ── loadOlderUntilPrompt ──────────────────────────────────────────────────────
 
 describe("loadOlderUntilPrompt", () => {
-  const page = (messages: ReturnType<typeof makeMessageResponse>[], nextCursor: string | null) => ({
-    lead: { id: "lead-sess", agent_name: "lead", title: null, created_at: null, updated_at: null, sub_sessions: [], messages },
-    members: [],
+  const page = (messages: ReturnType<typeof makeMessageResponse>[], nextCursor: string | null) => historyPage({
+    messages,
+  }, {
     has_more: nextCursor !== null,
     next_cursor: nextCursor,
   })

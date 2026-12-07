@@ -350,6 +350,35 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
   },
+  // canvas
+  'preview page': {
+    file: 'components/Preview/preview-page-state.ts',
+    // A ref in ``PreviewTabView``, so a page message or the coming-back check
+    // reads the page as it is now; ``pageView`` mirrors it for drawing.
+    fields: ['framePage.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/Preview/PreviewTabView.tsx',
+      siblings: {
+        info: 'the preview listener the tab frames: data from the server',
+        error: "the last failure to open the listener, or the relay's reason: a message",
+        addressError: 'why what was typed in the address bar cannot be shown: a message',
+        src: 'the address the frame loads',
+        frameKey: 'a counter that makes a new frame element',
+        path: 'the page path the page last reported',
+        pageView: 'the mirror of framePage.current for drawing, set only by movePage',
+        mode: 'browse or pick elements to comment on: a toggle the page mirrors',
+        deviceId: 'the chosen screen size',
+        rotated: 'whether the fixed size is on its side: a toggle',
+        consoleEntries: "the page's console lines: data",
+        consoleOpen: 'whether the console shows: a toggle',
+        comments: 'the comments collected on this page: data',
+        draft: 'the element a comment is being written for: a target',
+        agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
+        resized: "whether the Responsive page's size caption shows after a resize: a toggle a timer turns off",
+      },
+    },
+  },
 }
 
 /**

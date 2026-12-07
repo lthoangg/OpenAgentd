@@ -52,6 +52,17 @@ import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { type PreviewComment, buildDesignFeedback, commentsFromFeedback, feedbackMatchesTarget, resolveSourceFile, restoreComments } from './preview-comments'
 import {
+  NO_PAGE,
+  type PreviewPageEvent,
+  answeredSince,
+  inspectorMissing,
+  isPageDown,
+  judgedLoad,
+  pageAnswers,
+  pageLoading,
+  previewPageMachine,
+} from './preview-page-state'
+import {
   type DockCommand,
   type ElementDescriptor,
   type InspectMode,
@@ -136,12 +147,27 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const [src, setSrc] = useState<string | null>(null)
   const [frameKey, setFrameKey] = useState(0)
   const [path, setPath] = useState('/')
-  const [ready, setReady] = useState(false)
-  const [inspectorMissing, setInspectorMissing] = useState(false)
-  // The page is the proxy's "Nothing is running" page: the dev server is not up.
-  const [pageDown, setPageDown] = useState(false)
-  // A page is on its way: the frame was (re)loaded or the page started to leave.
-  const [loading, setLoading] = useState(false)
+  // The page in the frame (``preview-page-state``): whether its script
+  // answers and whether a page is on its way. It sits in a ref so a message
+  // handler or the coming-back check reads it as it is now; ``pageView``
+  // mirrors it for drawing.
+  const framePage = useRef(NO_PAGE)
+  const [pageView, setPageView] = useState(NO_PAGE)
+  const movePage = useCallback((event: PreviewPageEvent) => {
+    framePage.current = previewPageMachine.transition(framePage.current, event)
+    setPageView(framePage.current)
+  }, [])
+  const ready = pageAnswers(pageView)
+  const pageDown = isPageDown(pageView)
+  const scriptMissing = inspectorMissing(pageView)
+  const loading = pageLoading(pageView)
+  const judging = judgedLoad(pageView)
+  // A new frame element (on ``url``, or the same address): it loads afresh.
+  const newFrame = useCallback((url?: string) => {
+    if (url !== undefined) setSrc(url)
+    setFrameKey((k) => k + 1)
+    movePage({ type: 'frameStarted' })
+  }, [movePage])
   const [mode, setMode] = useState<InspectMode>('browse')
   const [deviceId, setDeviceId] = useState<DevicePreset['id']>('responsive')
   const [rotated, setRotated] = useState(false)
@@ -173,10 +199,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   osRef.current = os
   const stageRef = useRef<HTMLDivElement>(null)
   const frameBoxRef = useRef<HTMLDivElement>(null)
-  const readyRef = useRef(false)
-  // When the page last reported ``ready``, and the timer judging the latest load.
-  const lastReadyAtRef = useRef(0)
-  const loadTimerRef = useRef<number | null>(null)
   const nextCommentRef = useRef(1)
   const stage = useElementSize(stageRef)
 
@@ -213,9 +235,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   // The origin the frame was last loaded from: a relay that restarted on
   // another port (the app was suspended) needs a fresh load, not a message.
   const frameOriginRef = useRef<string | null>(null)
-  // The frame shows the relay's own page (it could not reach the server),
-  // which has no preview script: it is replaced, never messaged.
-  const relayErrorRef = useRef(false)
   const pathRef = useRef(path)
   pathRef.current = path
   const frameKeyRef = useRef(frameKey)
@@ -263,18 +282,17 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       setInfo(next)
       onPreviewIdRef.current?.(tabId, next.id)
       const url = `${next.origin}${next.path}`
-      if (navigate && readyRef.current && frameOriginRef.current === next.origin) {
+      if (navigate && pageAnswers(framePage.current) && frameOriginRef.current === next.origin) {
         frameRef.current?.contentWindow?.postMessage(commandMessage({ type: 'navigate', path: next.path }), next.origin)
       } else {
         frameOriginRef.current = next.origin
-        setSrc(url)
         setPath(next.path)
-        setFrameKey((k) => k + 1)
+        newFrame(url)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
-  }, [workspace, tabId])
+  }, [workspace, tabId, newFrame])
 
   const loadedNavKeyRef = useRef<number | null>(null)
   useEffect(() => {
@@ -294,11 +312,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       if (!message) return
       switch (message.type) {
         case 'ready': {
-          readyRef.current = true
-          lastReadyAtRef.current = performance.now()
-          setReady(true)
-          setInspectorMissing(false)
-          setPageDown(message.status === 'down')
+          movePage({ type: 'ready', down: message.status === 'down', at: performance.now() })
           setPath(message.path)
           if (message.doc && message.doc !== docRef.current) {
             // A new page, as in a browser's console without "Preserve log".
@@ -315,7 +329,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           setPath(message.path)
           break
         case 'leaving':
-          setLoading(true)
+          movePage({ type: 'leaving' })
           break
         case 'select': {
           if (modeRef.current !== 'inspect') break
@@ -346,12 +360,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         case 'relay-error':
           // The relay's page, in place of the previewed one. Say why here;
           // Retry (or the app coming back) opens the preview again.
-          relayErrorRef.current = true
-          readyRef.current = false
-          setReady(false)
-          setInspectorMissing(false)
-          setPageDown(false)
-          setLoading(false)
+          movePage({ type: 'relayError' })
           setError(message.message)
           break
         case 'agent':
@@ -366,18 +375,11 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [info, workspace, tabId])
+  }, [info, workspace, tabId, movePage])
 
   useEffect(() => () => {
     if (agentTimerRef.current !== null) window.clearTimeout(agentTimerRef.current)
-    if (loadTimerRef.current !== null) window.clearTimeout(loadTimerRef.current)
   }, [])
-
-  // A fresh frame is loading until its ``load``.
-  useEffect(() => {
-    if (frameKey > 0) setLoading(true)
-    relayErrorRef.current = false
-  }, [frameKey])
 
   // ── Coming back ──────────────────────────────────────────────────────────
   // While the app was in the background (a phone suspends it, a laptop
@@ -392,8 +394,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
     const loadAfresh = (origin: string) => {
       frameOriginRef.current = origin
-      setSrc(`${origin}${pathRef.current}`)
-      setFrameKey((k) => k + 1)
+      newFrame(`${origin}${pathRef.current}`)
     }
     try {
       let next: PreviewInfo
@@ -408,25 +409,25 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       setInfo(next)
       onPreviewIdRef.current?.(tabId, next.id)
       setError(null)
-      if (next.origin !== frameOriginRef.current || relayErrorRef.current) {
+      if (next.origin !== frameOriginRef.current || framePage.current.kind === 'relayError') {
         loadAfresh(next.origin)
         return
       }
       // A page that never answered (no preview script) cannot be judged.
-      if (!readyRef.current) return
+      if (!pageAnswers(framePage.current)) return
       const shown = frameKeyRef.current
       const askedAt = performance.now()
       frameRef.current?.contentWindow?.postMessage(commandMessage({ type: 'hello' }), next.origin)
       await wait(RECOVER_GRACE_MS)
       // Not when the person reloaded or navigated the frame meanwhile.
       if (!mountedRef.current || frameKeyRef.current !== shown || frameOriginRef.current !== next.origin) return
-      if (lastReadyAtRef.current < askedAt) loadAfresh(next.origin)
+      if (!answeredSince(framePage.current, askedAt)) loadAfresh(next.origin)
     } catch (err) {
       if (mountedRef.current) setError(err instanceof Error ? err.message : String(err))
     } finally {
       recoveringRef.current = false
     }
-  }, [workspace, tabId])
+  }, [workspace, tabId, newFrame])
 
   useEffect(() => {
     if (!available) return
@@ -441,11 +442,20 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       window.removeEventListener('online', onOnline)
     }
   }, [available, recover])
+  // The loading bar gives up at its cap (a link that turned into a download never loads).
   useEffect(() => {
     if (!loading) return
-    const timer = window.setTimeout(() => setLoading(false), LOADING_CAP_MS)
+    const timer = window.setTimeout(() => movePage({ type: 'loadCapped' }), LOADING_CAP_MS)
     return () => window.clearTimeout(timer)
-  }, [loading])
+  }, [loading, movePage])
+  // A loaded page has a grace period to answer ``hello`` before it counts as
+  // having no script. Keyed to the load it judges: a newer load, or an
+  // answer, ends this one's timer.
+  useEffect(() => {
+    if (judging === null) return
+    const timer = window.setTimeout(() => movePage({ type: 'noAnswer', loadedAt: judging }), READY_GRACE_MS)
+    return () => window.clearTimeout(timer)
+  }, [judging, movePage])
 
   // Feedback taken back out of the composer returns to this tab's list.
   const returned = useReturnedFeedbackStore((s) => s.items)
@@ -477,25 +487,10 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   }, [comments, post])
 
   const onFrameLoad = () => {
-    const loadedAt = performance.now()
-    setLoading(false)
     // A page with the inspector answers ``hello`` with ``ready`` (its first
-    // ``ready`` came before ``load``). Only the newest load is judged: an
-    // earlier timer must not decide for a page that reloaded meanwhile.
+    // ``ready`` came before ``load``); the grace effect above judges it.
+    movePage({ type: 'frameLoaded', at: performance.now() })
     post({ type: 'hello' })
-    if (loadTimerRef.current !== null) window.clearTimeout(loadTimerRef.current)
-    loadTimerRef.current = window.setTimeout(() => {
-      loadTimerRef.current = null
-      // The relay's own page: its reason is already shown.
-      if (relayErrorRef.current) return
-      if (lastReadyAtRef.current < loadedAt) {
-        readyRef.current = false
-        setReady(false)
-        setInspectorMissing(true)
-        // Not the proxy's page (it always has the script): the server is up.
-        setPageDown(false)
-      }
-    }, READY_GRACE_MS)
   }
 
   // ── Live reload for workspace files ──────────────────────────────────────
@@ -517,11 +512,11 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     lastSignatureRef.current = signature
     if (previous === null || previous === signature) return
     const timer = window.setTimeout(() => {
-      if (readyRef.current) post({ type: 'reload' })
-      else setFrameKey((k) => k + 1)
+      if (pageAnswers(framePage.current)) post({ type: 'reload' })
+      else newFrame()
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [signature, post])
+  }, [signature, post, newFrame])
 
   // ── Toolbar actions ──────────────────────────────────────────────────────
   const targetOrigin = target.kind === 'url' ? info?.target ?? originOf(target.url) : null
@@ -529,11 +524,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const pageUrl = target.kind === 'url' ? `${targetOrigin ?? ''}${path}` : info ? `${info.origin}${path}` : null
 
   const navigateTo = (nextPath: string) => {
-    if (readyRef.current) post({ type: 'navigate', path: nextPath })
-    else if (info) {
-      setSrc(`${info.origin}${nextPath}`)
-      setFrameKey((k) => k + 1)
-    }
+    if (pageAnswers(framePage.current)) post({ type: 'navigate', path: nextPath })
+    else if (info) newFrame(`${info.origin}${nextPath}`)
   }
 
   /**
@@ -601,11 +593,10 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     try {
       const next = await openPreview(workspace, targetRef.current)
       setInfo(next)
-      if (readyRef.current && next.origin === info?.origin) post({ type: 'reload' })
+      if (pageAnswers(framePage.current) && next.origin === info?.origin) post({ type: 'reload' })
       else {
         frameOriginRef.current = next.origin
-        setSrc(`${next.origin}${path}`)
-        setFrameKey((k) => k + 1)
+        newFrame(`${next.origin}${path}`)
       }
       setError(null)
     } catch (err) {
@@ -667,7 +658,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   }
 
   const errorCount = consoleEntries.filter((e) => e.level === 'error').length
-  const designDisabled = !ready || inspectorMissing || pageDown
+  const designDisabled = !ready || pageDown
   const targetHost = targetOrigin ? targetOrigin.replace(/^[a-z]+:\/\//i, '') : null
   const downTitle = `Nothing is running on ${targetHost ?? 'this address'} yet`
   const consoleLabel = errorCount ? `Console (${errorCount} errors)` : 'Console'
@@ -692,7 +683,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   // Back and Forward need the page's own script; say which thing is missing.
   const navReason = (dir: 'back' | 'forward') => pageDown
     ? `Can't go ${dir}: ${downTitle.charAt(0).toLowerCase()}${downTitle.slice(1)}`
-    : inspectorMissing
+    : scriptMissing
       ? `Can't go ${dir} on this page: it did not load the OpenAgentd page script`
       : `Can't go ${dir} yet: the page is still loading`
   toggleDesignRef.current = () => {
@@ -863,7 +854,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         )}
       </div>
       {!phone && commentingLine}
-      {(error || addressError || inspectorMissing) && (
+      {(error || addressError || scriptMissing) && (
         <div role={error || addressError ? 'alert' : 'status'} className={cn('flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-meta', error || addressError ? 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)' : 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-muted)')}>
           <p className="min-w-0 flex-1 break-words">
             {addressError ?? error ?? 'Comment tools and the console are unavailable on this page: it did not load the OpenAgentd page script (a strict Content-Security-Policy can block it).'}

@@ -4,7 +4,7 @@
  * come back by itself (a browser that blocked the app link, a localhost page
  * on another machine).
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,23 +12,30 @@ import { TEXT } from '@/components/settings/tokens'
 import { deliverSignInCode } from '@/lib/mcp-sign-in'
 import { errorMessage } from '@/utils/errors'
 import { cn } from '@/lib/utils'
+import { PASTE_CLOSED, pasteAddressMachine, type PasteAddressEvent } from './paste-address-state'
 
 export function McpSignInWaiting({ onCancel, className }: { onCancel: () => void; className?: string }) {
-  const [pasting, setPasting] = useState(false)
   const [value, setValue] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  // The pasted address's way (paste-address-state). A ref, so Enter and
+  // Finish in the same frame send it once; ``view`` mirrors it.
+  const pasteAddress = useRef(PASTE_CLOSED)
+  const [view, setView] = useState(PASTE_CLOSED)
+  const move = (event: PasteAddressEvent) => {
+    pasteAddress.current = pasteAddressMachine.transition(pasteAddress.current, event)
+    setView(pasteAddress.current)
+  }
+  const pasting = view.kind !== 'closed'
+  const busy = view.kind === 'delivering'
+  const error = view.kind === 'pasting' ? view.error : null
 
   const submit = async () => {
-    setError(null)
-    setBusy(true)
+    if (!pasteAddressMachine.can(pasteAddress.current, { type: 'submit' })) return
+    move({ type: 'submit' })
     try {
       await deliverSignInCode({ url: value.trim() })
-      setPasting(false)
+      move({ type: 'delivered' })
     } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
+      move({ type: 'failed', error: errorMessage(err) })
     }
   }
 
@@ -38,7 +45,7 @@ export function McpSignInWaiting({ onCancel, className }: { onCancel: () => void
         <span className={TEXT.hint}>Waiting for sign-in in your browser…</span>
         <Button type="button" variant="quiet" size="sm" onClick={onCancel}>Cancel</Button>
         {!pasting && (
-          <Button type="button" variant="quiet" size="sm" onClick={() => setPasting(true)}>Paste address</Button>
+          <Button type="button" variant="quiet" size="sm" onClick={() => move({ type: 'open' })}>Paste address</Button>
         )}
       </div>
       {pasting && (

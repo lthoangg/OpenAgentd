@@ -7,7 +7,7 @@
  * browses the server's folders. Either way a folder opens only after the
  * user has trusted it ("Let agents work in …?").
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CornerLeftUp, Folder } from 'lucide-react'
 import { workspaceLabel } from '@/utils/workspace'
 import { Button } from '@/components/ui/button'
@@ -30,8 +30,11 @@ import {
   validateTrustedWorkspace,
 } from './browser'
 import { consumeTrustedWorkspace, selectTrustedWorkspace } from './trust'
+import { openWorkspaceMachine, pendingRead, workspaceDialogClosed, type OpenWorkspaceEvent } from './open-workspace-state'
 
 export type OpenWorkspaceDialogState = ReturnType<typeof useOpenWorkspaceDialog>
+
+const NO_DIRS: Array<{ name: string; path: string }> = []
 
 /**
  * The dialog's state and the ``open`` that starts it. ``error`` is the
@@ -52,113 +55,92 @@ export function useOpenWorkspaceDialog({
   setError: (error: string | null) => void
   onOpen: (path: string) => void
 }) {
-  const [nativeFolderPickerEnabled, setNativeFolderPickerEnabled] = useState(isTauri)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [selectedWorkspace, setSelectedWorkspace] = useState<string | null>(null)
-  const [browserPath, setBrowserPath] = useState<string | null>(null)
-  const [parentPath, setParentPath] = useState<string | null>(null)
-  const [dirs, setDirs] = useState<Array<{ name: string; path: string }>>([])
-  const [loading, setLoading] = useState(false)
-  const [trustWorkspace, setTrustWorkspace] = useState<string | null>(null)
+  // The dialog's one state (open-workspace-state). A ref, so a read takes
+  // the number its answer carries and the async steps see it as it is now;
+  // ``view`` mirrors it for drawing.
+  const openWorkspace = useRef(workspaceDialogClosed(isTauri ? 'native' : 'browser'))
+  const [view, setView] = useState(openWorkspace.current)
+  const move = useCallback((event: OpenWorkspaceEvent) => {
+    openWorkspace.current = openWorkspaceMachine.transition(openWorkspace.current, event)
+    setView(openWorkspace.current)
+  }, [])
 
-  const loadBrowser = useCallback(async (path?: string | null) => {
-    setLoading(true)
-    setError(null)
+  /** Reads the server folder the dialog just asked for (``pendingRead``). */
+  const read = useCallback(async (path: string | null) => {
+    const n = pendingRead(openWorkspace.current)
+    if (n === null) return
     try {
-      const result = await loadWorkspaceBrowser(path)
-      setBrowserPath(result.path)
-      setParentPath(result.parent)
-      setDirs(result.directories)
+      move({ type: 'listed', n, listing: await loadWorkspaceBrowser(path) })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't read directory")
-    } finally {
-      setLoading(false)
+      move({ type: 'list_failed', n })
     }
-  }, [setError])
-
-  const openWebWorkspaceDialog = useCallback(() => {
-    setSelectedWorkspace(null)
-    setTrustWorkspace(null)
-    setDialogOpen(true)
-    if (!browserPath) void loadBrowser(null)
-    // `useState` setters are stable, so listing them is runtime-neutral — but
-    // the React Compiler infers them as dependencies and skips optimizing the
-    // whole component when the source list omits them.
-  }, [browserPath, loadBrowser, setSelectedWorkspace, setTrustWorkspace, setDialogOpen])
+  }, [move, setError])
+  const browse = (path: string | null) => {
+    setError(null)
+    move({ type: 'browse' })
+    void read(path)
+  }
 
   const open = useCallback(async () => {
     setError(null)
-    setSelectedWorkspace(null)
-    setTrustWorkspace(null)
-
     if (await shouldUseServerWorkspaceBrowser(isTauri, isTauriMobile)) {
-      setNativeFolderPickerEnabled(false)
-      openWebWorkspaceDialog()
+      // The folder shown last, or the server's starting folder.
+      move({ type: 'open_browser' })
+      void read(null)
       return
     }
-    setNativeFolderPickerEnabled(true)
-
-    setDialogOpen(true)
-    setLoading(true)
+    move({ type: 'open_native' })
     try {
       const selected = await pickWorkspaceDirectory()
-      if (!selected) return
-      setSelectedWorkspace(selected)
-      setTrustWorkspace(await validateTrustedWorkspace(selected))
-      setDialogOpen(true)
+      if (!selected) {
+        move({ type: 'pick_ended' })
+        return
+      }
+      move({ type: 'picked', path: selected })
+      move({ type: 'trust', workspace: await validateTrustedWorkspace(selected) })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't open workspace")
-    } finally {
-      setLoading(false)
+      move({ type: 'pick_ended' })
     }
-    // Stable `useState` setters — see openWebWorkspaceDialog above.
-  }, [
-    isTauri,
-    isTauriMobile,
-    openWebWorkspaceDialog,
-    setError,
-    setSelectedWorkspace,
-    setTrustWorkspace,
-    setNativeFolderPickerEnabled,
-    setDialogOpen,
-    setLoading,
-  ])
+  }, [isTauri, isTauriMobile, move, read, setError])
 
   useEffect(() => {
     if (openKey > 0) void open()
   }, [openKey, open])
 
+  const browserPath = view.listing?.path ?? null
   const openSelectedFolder = async () => {
     try {
       const trustedWorkspace = await selectTrustedWorkspace(browserPath, validateTrustedWorkspace)
       if (!trustedWorkspace) return
-      setTrustWorkspace(trustedWorkspace)
+      move({ type: 'trust', workspace: trustedWorkspace })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Workspace is invalid')
     }
   }
 
+  const trustWorkspace = view.kind === 'trusting' ? view.workspace : null
   const confirmTrustedWorkspace = () => {
     const nextState = consumeTrustedWorkspace(trustWorkspace)
     if (!nextState.workspaceToOpen) return
-    setTrustWorkspace(nextState.nextTrustWorkspace)
-    setDialogOpen(nextState.nextDialogOpen)
+    move({ type: 'opened' })
     onOpen(nextState.workspaceToOpen)
   }
 
   return {
     open,
-    nativeFolderPickerEnabled,
-    dialogOpen,
-    setDialogOpen,
-    selectedWorkspace,
+    nativeFolderPickerEnabled: view.surface === 'native',
+    dialogOpen: view.kind !== 'closed',
+    close: () => move({ type: 'close' }),
+    selectedWorkspace: view.kind === 'closed' ? null : view.selected,
     browserPath,
-    parentPath,
-    dirs,
-    loading,
+    parentPath: view.listing?.parent ?? null,
+    dirs: view.listing?.directories ?? NO_DIRS,
+    loading: view.kind === 'choosing' && view.loading,
     trustWorkspace,
-    setTrustWorkspace,
-    loadBrowser,
+    back: () => move({ type: 'back' }),
+    browse,
     openSelectedFolder,
     confirmTrustedWorkspace,
   }
@@ -177,25 +159,22 @@ export function OpenWorkspaceDialog({
     open,
     nativeFolderPickerEnabled,
     dialogOpen,
-    setDialogOpen,
+    close,
     selectedWorkspace,
     browserPath,
     parentPath,
     dirs,
     loading,
     trustWorkspace,
-    setTrustWorkspace,
-    loadBrowser,
+    back,
+    browse,
     openSelectedFolder,
     confirmTrustedWorkspace,
   } = state
   return (
     <Dialog
       open={dialogOpen}
-      onOpenChange={(open) => {
-        setDialogOpen(open)
-        if (!open) setTrustWorkspace(null)
-      }}
+      onOpenChange={(open) => { if (!open) close() }}
     >
       <DialogContent showCloseButton={false} className="min-w-0">
         {trustWorkspace ? (
@@ -210,7 +189,7 @@ export function OpenWorkspaceDialog({
             </DialogHeader>
             <p className="break-all font-mono text-xs text-(--color-text-muted)">{trustWorkspace}</p>
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setTrustWorkspace(null)}>Back</Button>
+              <Button type="button" variant="secondary" onClick={back}>Back</Button>
               <Button variant="primary" type="button" onClick={confirmTrustedWorkspace}>Allow and open</Button>
             </DialogFooter>
           </>
@@ -231,7 +210,7 @@ export function OpenWorkspaceDialog({
               {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
               <Button variant="primary" type="button" pending={loading} onClick={() => { void open() }}>
                 {loading ? 'Opening…' : 'Choose folder…'}
               </Button>
@@ -254,7 +233,7 @@ export function OpenWorkspaceDialog({
                   <button
                     type="button"
                     className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
-                    onClick={() => void loadBrowser(parentPath)}
+                    onClick={() => browse(parentPath)}
                   >
                     <CornerLeftUp size={12} className="shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">Up one folder</span>
@@ -275,7 +254,7 @@ export function OpenWorkspaceDialog({
                     type="button"
                     key={dir.path}
                     className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
-                    onClick={() => void loadBrowser(dir.path)}
+                    onClick={() => browse(dir.path)}
                   >
                     <Folder size={12} className="shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">{dir.name}</span>
@@ -285,7 +264,7 @@ export function OpenWorkspaceDialog({
               {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
               <Button variant="primary" type="button" disabled={!browserPath || loading} onClick={openSelectedFolder}>Open this folder</Button>
             </DialogFooter>
           </>

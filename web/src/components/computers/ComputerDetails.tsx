@@ -9,7 +9,8 @@
  * name is text from a computer: drawn as plain text, and the key stays in
  * full beside it here and wherever a device is approved or removed.
  */
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { draftOf, renameMachine, VIEWING, type RenameEvent } from './rename-state'
 
 import { rolesLabel } from '@/components/account/RolesChoice'
 import { Button } from '@/components/ui/button'
@@ -76,25 +77,31 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
   children?: React.ReactNode
 }) {
   const inputId = useId()
-  const [draft, setDraft] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Rename (rename-state). A ref, so Enter and Save in the same frame save
+  // once; ``view`` mirrors it for drawing.
+  const renameEdit = useRef(VIEWING)
+  const [view, setView] = useState(VIEWING)
+  const move = (event: RenameEvent) => {
+    renameEdit.current = renameMachine.transition(renameEdit.current, event)
+    setView(renameEdit.current)
+  }
+  const draft = draftOf(view)
+  const saving = view.kind === 'saving'
+  const error = view.kind === 'editing' ? view.error : null
 
   const close = (next: boolean) => {
-    if (!next) { setDraft(null); setError(null) }
+    if (!next) move({ type: 'cancel' })
     onOpenChange(next)
   }
   const save = async () => {
-    if (!rename || draft === null || saving) return
-    setSaving(true)
-    setError(null)
+    const editing = renameEdit.current
+    if (!rename || editing.kind !== 'editing') return
+    move({ type: 'save' })
     try {
-      await rename.save(draft.trim())
-      setDraft(null)
+      await rename.save(editing.draft.trim())
+      move({ type: 'saved' })
     } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setSaving(false)
+      move({ type: 'save_failed', error: errorMessage(err) })
     }
   }
 
@@ -112,7 +119,7 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
               <>
                 <span className="min-w-0 flex-1 truncate text-sm text-(--color-text)"><bdi>{shownName}</bdi></span>
                 {rename ? (
-                  <Button type="button" variant="secondary" size="sm" onClick={() => setDraft(rename.name)}>Rename</Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => move({ type: 'edit', name: rename.name })}>Rename</Button>
                 ) : null}
               </>
             ) : (
@@ -128,15 +135,15 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
                   spellCheck={false}
                   disabled={saving}
                   className="min-w-0 flex-1"
-                  onChange={(event) => setDraft(event.target.value)}
+                  onChange={(event) => move({ type: 'type', draft: event.target.value })}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') { event.preventDefault(); void save() }
                     // Only the edit, not the dialog around it.
-                    if (event.key === 'Escape') { event.stopPropagation(); setDraft(null); setError(null) }
+                    if (event.key === 'Escape') { event.stopPropagation(); move({ type: 'cancel' }) }
                   }}
                 />
                 <Button type="button" variant="primary" size="sm" disabled={saving} onClick={() => void save()}>Save</Button>
-                <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={() => { setDraft(null); setError(null) }}>Cancel</Button>
+                <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={() => move({ type: 'cancel' })}>Cancel</Button>
               </>
             )}
           </Fact> : null}

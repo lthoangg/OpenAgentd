@@ -547,6 +547,57 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'qr scan': {
+    file: 'components/phone/qr-scan-state.ts',
+    // A ref, so a second tap in one frame finds the camera up; ``view`` mirrors it.
+    fields: ['qrScan.current'],
+    initial: [],
+    heldIn: { file: 'components/phone/useScanAnyCode.ts', siblings: { view: 'the mirror of qrScan.current for drawing, set only by move' } },
+  },
+  'computer rename': {
+    file: 'components/computers/rename-state.ts',
+    fields: ['renameEdit.current'],
+    initial: [],
+    heldIn: { file: 'components/computers/ComputerDetails.tsx', siblings: { view: 'the mirror of renameEdit.current for drawing, set only by move' } },
+  },
+  'paste address': {
+    file: 'components/settings/paste-address-state.ts',
+    fields: ['pasteAddress.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/McpSignInWaiting.tsx',
+      siblings: {
+        value: 'the address pasted: form input',
+        view: 'the mirror of pasteAddress.current for drawing, set only by move',
+      },
+    },
+  },
+  autostart: {
+    file: 'components/settings/autostart-state.ts',
+    fields: ['autostart.current'],
+    initial: [],
+    heldIn: { file: 'components/settings/StartupSection.tsx', siblings: { view: 'the mirror of autostart.current for drawing, set only by move' } },
+  },
+  'folder browser': {
+    file: 'components/settings/pages/folder-browser-state.ts',
+    // A ref, so each read takes the number its answer carries; ``view`` mirrors it.
+    fields: ['folders.current'],
+    initial: [],
+    heldIn: { file: 'components/settings/pages/settings.blocked_files.tsx', siblings: { view: 'the mirror of folders.current for drawing, set only by move' } },
+  },
+  'search test': {
+    file: 'components/settings/pages/web-search/search-test-state.ts',
+    fields: ['searchTest.current'],
+    initial: [],
+    heldIn: { file: 'components/settings/pages/web-search/SourceList.tsx', siblings: { view: 'the mirror of searchTest.current for drawing, set only by move' } },
+  },
+  'open workspace': {
+    file: 'components/Sidebar/open-workspace-state.ts',
+    // A ref, so a read takes the number its answer carries; ``view`` mirrors it.
+    fields: ['openWorkspace.current'],
+    initial: [],
+    heldIn: { file: 'components/Sidebar/OpenWorkspaceDialog.tsx', siblings: { view: 'the mirror of openWorkspace.current for drawing, set only by move' } },
+  },
 }
 
 /**

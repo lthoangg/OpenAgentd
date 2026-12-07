@@ -21,7 +21,6 @@ import {
   PANT_MS,
   POUNCE_AFTER_MS,
   WALK_SPEED,
-  ZOOM_DASHES,
   ZOOM_SPEED,
   clampX,
   clampY,
@@ -56,8 +55,8 @@ import {
   type PetMovement,
   type PetReaction,
   type PetView,
-  type ZoomPhase,
 } from './state'
+import { NO_ZOOM, petZoomMachine, zoomPhase, type PetZoom, type PetZoomEvent } from './pet-zoom-state'
 import { useFrameFit } from './useFrameFit'
 import { useMoves } from './useMoves'
 
@@ -117,7 +116,16 @@ export function Pet() {
   const [facingLeft, setFacingLeft] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [zoom, setZoom] = useState<ZoomPhase | null>(null)
+  /**
+   * A bout of zoomies (pet-zoom-state), in a ref: the walk loop reads the
+   * dashes left between frames. ``zoom`` mirrors it for drawing.
+   */
+  const petZoom = useRef<PetZoom>(NO_ZOOM)
+  const [zoom, setZoomView] = useState<PetZoom>(NO_ZOOM)
+  const moveZoom = useCallback((event: PetZoomEvent) => {
+    petZoom.current = petZoomMachine.transition(petZoom.current, event)
+    setZoomView(petZoom.current)
+  }, [])
   /**
    * Where the pointer is while it is near the pet: a ref, not state. The
    * shell sends it up to 20 times a second, and the pet only acts on it to
@@ -177,9 +185,6 @@ export function Pet() {
   const targetRef = useRef<number | null>(null)
   /** A press on the pet: where it started (area px, and on the screen), where the pet was, and the pointer's way since (for a throw). */
   const dragRef = useRef<{ startX: number; startY: number; screen: { x: number; y: number }; petX: number; petY: number; moved: boolean; samples: PointerSample[] } | null>(null)
-  const dashesRef = useRef(0)
-  /** A finished turn asked for zoomies; they start once nothing holds the pet. */
-  const zoomPendingRef = useRef(false)
   const movementRef = useRef<PetMovement>('calm')
 
   const width = frameView?.area.width ?? windowSize.width
@@ -227,8 +232,8 @@ export function Pet() {
       dispatch({ type: 'notify', bubble })
       setLastActivity(Date.now())
       setReaction(reactionFor(bubble.tone))
-      if (bubble.tone === 'done' && zoomsWhenDone(movementRef.current)) zoomPendingRef.current = true
-    }, []),
+      if (bubble.tone === 'done' && zoomsWhenDone(movementRef.current)) moveZoom({ type: 'due' })
+    }, [moveZoom]),
     announceListening,
   )
   // Items of the right-click menu that change the bubbles.
@@ -358,7 +363,7 @@ export function Pet() {
     reaction,
     sitting,
     held,
-    zoom,
+    zoom: zoomPhase(zoom),
     lift: liftPose(lift),
     idleMs: now - lastActivity,
     reducedMotion,
@@ -378,45 +383,45 @@ export function Pet() {
 
   // ── Zoomies ─────────────────────────────────────────────────────────────
   const startZoom = useCallback(() => {
-    zoomPendingRef.current = false
-    dashesRef.current = ZOOM_DASHES
+    moveZoom({ type: 'start' })
     targetRef.current = null
     setSitting(false)
-    setZoom('run')
-  }, [])
+  }, [moveZoom])
 
   // Now and then on its own (chaotic only, and not while an agent runs).
+  const zoomKind = zoom.kind
   useEffect(() => {
-    if (!settings || zoom !== null || reducedMotion) return
+    if (!settings || zoomKind !== 'none' || reducedMotion) return
     const delay = zoomDelay(settings.movement, Math.random(), busy)
     if (delay === null) return
     const timer = window.setTimeout(startZoom, delay)
     return () => window.clearTimeout(timer)
-  }, [settings, zoom, reducedMotion, startZoom, busy])
+  }, [settings, zoomKind, reducedMotion, startZoom, busy])
 
   // A turn starting ends a bout: it goes back to work.
   useEffect(() => {
-    if (busy) setZoom(null)
-  }, [busy])
+    if (busy) moveZoom({ type: 'work' })
+  }, [busy, moveZoom])
 
   // After a finished turn, once its bubble and hop are over.
+  const zoomDue = zoom.due
   useEffect(() => {
-    if (!zoomPendingRef.current || !active || zoom !== null || held || reaction || busy) return
+    if (!zoomDue || !active || zoomKind !== 'none' || held || reaction || busy) return
     if (reducedMotion || !zoomsWhenDone(settings?.movement ?? 'calm')) {
-      zoomPendingRef.current = false
+      moveZoom({ type: 'forget' })
       return
     }
     startZoom()
-  }, [active, zoom, held, reaction, busy, reducedMotion, settings?.movement, startZoom])
+  }, [zoomDue, active, zoomKind, held, reaction, busy, reducedMotion, settings?.movement, startZoom, moveZoom])
 
   useEffect(() => {
-    if (zoom !== 'pant') return
+    if (zoomKind !== 'pant') return
     const timer = window.setTimeout(() => {
-      setZoom(null)
+      moveZoom({ type: 'rest' })
       setSitting(true)
     }, PANT_MS)
     return () => window.clearTimeout(timer)
-  }, [zoom])
+  }, [zoomKind, moveZoom])
 
   // ── The window's frame (useFrameFit reads these) ────────────────────────
   geomRef.current = { petWidth, petHeight, width, height }
@@ -501,13 +506,12 @@ export function Pet() {
         targetRef.current = null
         if (zooming) {
           // Turn and dash again until the bout is over, then pant.
-          dashesRef.current -= 1
-          if (dashesRef.current > 0) {
+          moveZoom({ type: 'dash' })
+          if (petZoom.current.kind === 'run') {
             frame = requestAnimationFrame(step)
             return
           }
           setX(xRef.current)
-          setZoom('pant')
           return
         }
         setX(xRef.current)
@@ -521,7 +525,7 @@ export function Pet() {
       cancelAnimationFrame(frame)
       setX(xRef.current)
     }
-  }, [walking, zooming, settings, traits, petWidth, reportFit, walkRange])
+  }, [walking, zooming, settings, traits, petWidth, reportFit, walkRange, moveZoom])
 
   // Sit a while between walks. While an agent runs it works longer, and
   // folds its laptop away before it sets off.

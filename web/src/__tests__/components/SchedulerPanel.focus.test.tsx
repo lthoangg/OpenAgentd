@@ -3,12 +3,12 @@
  * both the dock view and the overlay land on that task's detail, once.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@testing-library/jest-dom'
 import { SchedulerPanel } from '@/components/SchedulerPanel'
 import { SchedulerDockView } from '@/components/SchedulerPanel/SchedulerDockView'
-import { useUIStore } from '@/stores/useUIStore'
+import { NEW_SCHEDULED_TASK, useUIStore } from '@/stores/useUIStore'
 import type { ScheduledTaskResponse } from '@/api/types'
 
 function task(id: string, name: string): ScheduledTaskResponse {
@@ -45,6 +45,16 @@ describe('scheduler task focus', () => {
     withTasks(<SchedulerPanel open onClose={() => {}} />)
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument())
+    expect(useUIStore.getState().scheduledTaskFocus).toBeNull()
+  })
+
+  it('opens the desktop overlay on the first task, and the sidebar\'s "+" on the New form', async () => {
+    withTasks(<SchedulerPanel open onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Nightly build' })).toBeInTheDocument())
+
+    act(() => useUIStore.getState().focusScheduledTask(NEW_SCHEDULED_TASK))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Nightly build' })).not.toBeInTheDocument())
+    expect(document.querySelector('#task-prompt')).toBeInTheDocument()
     expect(useUIStore.getState().scheduledTaskFocus).toBeNull()
   })
 })

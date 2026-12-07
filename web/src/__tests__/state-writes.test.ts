@@ -422,6 +422,14 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Terminal/TerminalTabButton.tsx', siblings: {} },
   },
+  'scheduler view': {
+    file: 'components/SchedulerPanel/scheduler-view-state.ts',
+    // Held by ``useReducer(schedulerViewStep)`` in ``useSchedulerView``, for
+    // the Automations overlay and its canvas tab.
+    fields: ['schedulerView'],
+    initial: [],
+    heldIn: { file: 'components/SchedulerPanel/useSchedulerView.ts', siblings: {} },
+  },
   'file text': {
     file: 'components/viewers/file-text-state.ts',
     // Held by ``useReducer(fileTextStep)`` in ``useFileText``, which the file

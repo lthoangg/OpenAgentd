@@ -295,6 +295,7 @@ export const MACHINES: Record<string, MachineEntry> = {
         heldSelection: 'the last selection, held briefly on touch so the Comment action survives the tap',
         showComments: 'whether saved comments are unfolded on a phone: a toggle',
         turnsFocused: 'focus in the turns field, which keeps its row mounted',
+        compactSeen: 'whether the phone footer was compact at the last render, to fold it when the keyboard goes down',
         confirmClear: 'whether the clear confirmation is open: a toggle',
         appendixFor: 'the session whose Appendix fold was read, to reread it on a switch',
         appendixOpen: 'whether the Appendix is unfolded: a toggle',

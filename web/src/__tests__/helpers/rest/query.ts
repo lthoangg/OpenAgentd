@@ -3,6 +3,7 @@
  * and `__tests__/lib/`. Each test still picks its client's options.
  */
 import { createElement, type ReactNode } from 'react'
+import { renderHook } from '@testing-library/react'
 import { QueryClient, type QueryClientConfig } from '@tanstack/react-query'
 import { QueryClientProvider } from '@tanstack/react-query'
 
@@ -14,6 +15,11 @@ export function noRetryClient(config: QueryClientConfig = {}): QueryClient {
 /** `renderHook`'s `wrapper` for `client`. */
 export function queryWrapper(client: QueryClient) {
   return ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+}
+
+/** `hook`'s result, rendered with a fresh client that retries neither queries nor mutations. */
+export function renderQueryHook<T>(hook: () => T) {
+  return renderHook(hook, { wrapper: queryWrapper(noRetryClient({ defaultOptions: { mutations: { retry: false } } })) }).result
 }
 
 /** A `fetch` that never answers, so a test sees only cached or placeholder data. */

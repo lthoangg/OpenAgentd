@@ -1,29 +1,10 @@
 import { describe, it, expect } from 'bun:test'
-import React from 'react'
-import { renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useUpdateScheduledTaskMutation } from '@/queries/useSchedulerQuery'
-
-// ── Query client wrapper ─────────────────────────────────────────────────────
-
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-  return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(QueryClientProvider, { client: queryClient }, children)
-}
-
-// ── Tests ────────────────────────────────────────────────────────────────────
+import { renderQueryHook } from '@/__tests__/helpers/rest/query'
 
 describe('useUpdateScheduledTaskMutation', () => {
   it('is a mutation hook that accepts id and body parameters', () => {
-    const { result } = renderHook(() => useUpdateScheduledTaskMutation(), {
-      wrapper: createWrapper(),
-    })
+    const result = renderQueryHook(() => useUpdateScheduledTaskMutation())
 
     // Verify the hook returns a mutation result object
     expect(result.current).toBeTruthy()
@@ -32,9 +13,7 @@ describe('useUpdateScheduledTaskMutation', () => {
   })
 
   it('has isPending, isError, and isSuccess properties', () => {
-    const { result } = renderHook(() => useUpdateScheduledTaskMutation(), {
-      wrapper: createWrapper(),
-    })
+    const result = renderQueryHook(() => useUpdateScheduledTaskMutation())
 
     expect(typeof result.current.isPending).toBe('boolean')
     expect(typeof result.current.isError).toBe('boolean')
@@ -44,16 +23,12 @@ describe('useUpdateScheduledTaskMutation', () => {
   it('invalidates scheduler list query on success', () => {
     // This is verified by the hook implementation which calls:
     // queryClient.invalidateQueries({ queryKey: queryKeys.scheduler.list() })
-    const { result } = renderHook(() => useUpdateScheduledTaskMutation(), {
-      wrapper: createWrapper(),
-    })
+    const result = renderQueryHook(() => useUpdateScheduledTaskMutation())
     expect(result.current).toBeTruthy()
   })
 
   it('supports onSuccess and onError callbacks', () => {
-    const { result } = renderHook(() => useUpdateScheduledTaskMutation(), {
-      wrapper: createWrapper(),
-    })
+    const result = renderQueryHook(() => useUpdateScheduledTaskMutation())
 
     // Verify the mutation can accept callbacks
     expect(typeof result.current.mutate).toBe('function')

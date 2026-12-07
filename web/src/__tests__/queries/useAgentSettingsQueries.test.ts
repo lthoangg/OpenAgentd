@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { act, renderHook } from '@testing-library/react'
 import { queryKeys, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
 import type { ProvidersListBody } from '@/api/client'
 import { jsonResponse, noRetryClient, pendingFetch, queryWrapper } from '@/__tests__/helpers/rest/query'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
 type Provider = ProvidersListBody['providers'][number]
 
@@ -42,11 +43,7 @@ function placeholderRegistry(providers: Provider[], hasAnyConfigured = true) {
   return renderHook(() => useRegistryQuery(), { wrapper: queryWrapper(queryClient) }).result
 }
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
+restoreFetchAfterEach()
 
 describe('useUpdateAgentSettingsMutation', () => {
   it('shows the saved model at once instead of waiting for the refetch', async () => {

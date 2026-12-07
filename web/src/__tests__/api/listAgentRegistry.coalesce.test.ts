@@ -8,15 +8,12 @@
  * nothing about the store's direct call, so the client coalesces in-flight
  * requests per workspace.
  */
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { setApiBaseUrl } from '@/api/base-url'
 import { listSessionAgents, agentStatus } from '@/api/client'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
+restoreFetchAfterEach()
 
 function deferredFetch() {
   let release: (() => void) | null = null

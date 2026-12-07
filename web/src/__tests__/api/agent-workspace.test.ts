@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 
 import {
   getCodingWorkspaceCommitDiff,
@@ -8,12 +8,9 @@ import {
   listCodingWorkspaceFiles,
   listSessions,
 } from '@/api/client'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
+restoreFetchAfterEach()
 
 describe('workspace API reads', () => {
   it('forwards the query cancellation signal to every Git and workspace read', async () => {

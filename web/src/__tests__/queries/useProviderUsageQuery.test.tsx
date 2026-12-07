@@ -1,22 +1,15 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test'
-import React from 'react'
+import { describe, expect, it, mock } from 'bun:test'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
+import { queryWrapper } from '@/__tests__/helpers/rest/query'
 
 import { forgetProviderUsage, queryKeys, useProviderUsageQuery, useResetProviderUsageMutation } from '@/queries'
 import { activeBlock, clearProviderUsage } from '@/queries/providerUsageCache'
 import { getProviderUsage } from '@/api/client'
 import { toProviderUsageError } from '@/lib/provider-usage'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
-
-function wrapper(client: QueryClient) {
-  return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(QueryClientProvider, { client }, children)
-}
+restoreFetchAfterEach()
 
 // Default options on purpose: the hook itself must not retry.
 const makeClient = () => new QueryClient()
@@ -51,7 +44,7 @@ describe('useProviderUsageQuery', () => {
   it('does not retry a failed request in a loop', async () => {
     const fetchMock = mock(async () => new Response('{}', { status: 500 }))
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     await new Promise((r) => setTimeout(r, 80))
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -60,7 +53,7 @@ describe('useProviderUsageQuery', () => {
   it('makes no request while disabled', async () => {
     const fetchMock = mock(async () => ok())
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    renderHook(() => useProviderUsageQuery('codex', false, 'cred_a'), { wrapper: wrapper(makeClient()) })
+    renderHook(() => useProviderUsageQuery('codex', false, 'cred_a'), { wrapper: queryWrapper(makeClient()) })
     await new Promise((r) => setTimeout(r, 30))
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -68,7 +61,7 @@ describe('useProviderUsageQuery', () => {
   it('requests the credential it was given', async () => {
     const fetchMock = mock(async (..._args: unknown[]) => ok())
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred a'), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred a'), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.data).toBeDefined())
     expect(String(fetchMock.mock.calls[0][0])).toContain('/settings/providers/codex/usage?credential_id=cred%20a')
   })
@@ -76,7 +69,7 @@ describe('useProviderUsageQuery', () => {
   it('keeps showing the last numbers when a refresh fails', async () => {
     let n = 0
     globalThis.fetch = mock(async () => (++n === 1 ? ok() : new Response('{}', { status: 502 }))) as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.data?.limits).toHaveLength(1))
     await act(async () => {
       await result.current.refetch()
@@ -90,7 +83,7 @@ describe('useProviderUsageQuery', () => {
     const fetchMock = mock(async () => limited(120, lastGood(updatedS)))
     globalThis.fetch = fetchMock as unknown as typeof fetch
     const client = makeClient()
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(client) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(client) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(toProviderUsageError(result.current.error).kind).toBe('rate_limited')
     expect(result.current.data?.limits[0].primary?.used_percent).toBe(40)
@@ -103,7 +96,7 @@ describe('useProviderUsageQuery', () => {
     act(() => {
       window.dispatchEvent(new Event('focus'))
     })
-    renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(client) })
+    renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(client) })
     await new Promise((r) => setTimeout(r, 50))
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(result.current.dataUpdatedAt).toBe(updatedS * 1000)
@@ -118,7 +111,7 @@ describe('useProviderUsageQuery', () => {
         { status: 502 },
       ),
     ) as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(toProviderUsageError(result.current.error).kind).toBe('unavailable')
     expect(result.current.data?.limits[0].primary?.used_percent).toBe(40)
@@ -131,7 +124,7 @@ describe('useProviderUsageQuery', () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch
     const client = makeClient()
     const key = queryKeys.settings.providerUsage('codex')
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(client) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(client) })
     await waitFor(() => expect(result.current.dataUpdatedAt).toBe(updatedS * 1000))
     // The query is garbage-collected while the block is still in force.
     act(() => {
@@ -150,7 +143,7 @@ describe('useProviderUsageQuery', () => {
       new Response(JSON.stringify({ detail: { code: 'brand_new', message: 'x', retry_after: 120 } }), { status: 429 }),
     )
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.error?.kind).toBe('rate_limited')
     await act(async () => {
@@ -161,10 +154,10 @@ describe('useProviderUsageQuery', () => {
 
   it('does not call a missing account unsupported', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ detail: 'Credential not found' }), { status: 404 })) as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'gone'), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'gone'), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.error?.kind).toBe('unavailable')
-    const wide = renderHook(() => useProviderUsageQuery('plain', true), { wrapper: wrapper(makeClient()) })
+    const wide = renderHook(() => useProviderUsageQuery('plain', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(wide.result.current.isError).toBe(true))
     expect(wide.result.current.error?.kind).toBe('unsupported')
   })
@@ -173,7 +166,7 @@ describe('useProviderUsageQuery', () => {
     globalThis.fetch = mock(async () => limited(300)) as unknown as typeof fetch
     const client = makeClient()
     const key = queryKeys.settings.providerUsage('codex', 'cred_a')
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: wrapper(client) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: queryWrapper(client) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(activeBlock(client, key)).not.toBeNull()
 
@@ -202,7 +195,7 @@ describe('useProviderUsageQuery', () => {
     let n = 0
     const fetchMock = mock(async () => (++n === 1 ? limited(0.3) : ok([{ limit_id: 'a', primary: { used_percent: 5 } }])))
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(fetchMock).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(result.current.data?.limits[0].primary?.used_percent).toBe(5), { timeout: 3000 })
@@ -214,7 +207,7 @@ describe('useProviderUsageQuery', () => {
     const fetchMock = mock(async () => limited(0.3))
     globalThis.fetch = fetchMock as unknown as typeof fetch
     const { result, rerender } = renderHook(({ on }) => useProviderUsageQuery('codex', on), {
-      wrapper: wrapper(makeClient()),
+      wrapper: queryWrapper(makeClient()),
       initialProps: { on: true },
     })
     await waitFor(() => expect(result.current.isError).toBe(true))
@@ -258,7 +251,7 @@ describe('manual refresh', () => {
   it('forces only the user-triggered refresh, never the first load, a refetch or the poll path', async () => {
     const fetchMock = mock(async (..._args: unknown[]) => ok())
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.data).toBeDefined())
     await act(async () => {
       await result.current.refetch()
@@ -278,7 +271,7 @@ describe('manual refresh', () => {
   it('still sends nothing while the provider says to wait, even for the button', async () => {
     const fetchMock = mock(async () => limited(120))
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     await act(async () => {
       await result.current.refresh()
@@ -290,7 +283,7 @@ describe('manual refresh', () => {
     let n = 0
     const fetchMock = mock(async (..._args: unknown[]) => (++n === 1 ? limited(0.2) : ok()))
     globalThis.fetch = fetchMock as unknown as typeof fetch
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true), { wrapper: queryWrapper(makeClient()) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     await act(async () => {
       await result.current.refresh()
@@ -307,7 +300,7 @@ describe('a sign-in that needs attention', () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch
     const client = makeClient()
     const key = queryKeys.settings.providerUsage('codex', 'cred_a')
-    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: wrapper(client) })
+    const { result } = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: queryWrapper(client) })
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(toProviderUsageError(result.current.error).kind).toBe('credentials')
     expect(backgroundPolicy(client, key)).toEqual({ interval: false, focus: false, reconnect: false })
@@ -316,7 +309,7 @@ describe('a sign-in that needs attention', () => {
       await result.current.refresh()
       await result.current.refetch()
     })
-    renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: wrapper(client) })
+    renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: queryWrapper(client) })
     await new Promise((r) => setTimeout(r, 50))
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
@@ -330,8 +323,8 @@ describe('a sign-in that needs attention', () => {
     })
     globalThis.fetch = fetchMock as unknown as typeof fetch
     const client = makeClient()
-    const a = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: wrapper(client) })
-    const b = renderHook(() => useProviderUsageQuery('codex', true, 'cred_b'), { wrapper: wrapper(client) })
+    const a = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: queryWrapper(client) })
+    const b = renderHook(() => useProviderUsageQuery('codex', true, 'cred_b'), { wrapper: queryWrapper(client) })
     await waitFor(() => expect(a.result.current.isError && b.result.current.isError).toBe(true))
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
@@ -340,7 +333,7 @@ describe('a sign-in that needs attention', () => {
       forgetProviderUsage(client, 'codex', 'cred_a')
     })
     a.unmount()
-    const again = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: wrapper(client) })
+    const again = renderHook(() => useProviderUsageQuery('codex', true, 'cred_a'), { wrapper: queryWrapper(client) })
     await waitFor(() => expect(again.result.current.data).toBeDefined())
     expect(again.result.current.isError).toBe(false)
 
@@ -362,7 +355,7 @@ describe('useResetProviderUsageMutation', () => {
     const invalidate = mock((..._args: unknown[]) => Promise.resolve())
     client.invalidateQueries = invalidate as unknown as typeof client.invalidateQueries
 
-    const { result } = renderHook(() => useResetProviderUsageMutation(), { wrapper: wrapper(client) })
+    const { result } = renderHook(() => useResetProviderUsageMutation(), { wrapper: queryWrapper(client) })
     await act(async () => {
       await result.current.mutateAsync({ providerId: 'codex', credentialId: 'cred_a' })
     })

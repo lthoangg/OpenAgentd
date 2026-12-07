@@ -7,7 +7,7 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 Tab follows the DOM order: every control is its own Tab stop. Composite
 widgets (tablists, menus, listboxes, comboboxes) keep their own arrow keys.
 
-- **Row actions** are never hover-only. Transcript and Review panel rows
+- **Row actions** are never hover-only. Transcript and canvas rows
   show theirs at rest (dimmed until the row is hovered or holds focus).
   Dense list rows (sidebar sessions and folders, commit history) swap their
   icon actions in for the row's meta on hover or keyboard focus, and every

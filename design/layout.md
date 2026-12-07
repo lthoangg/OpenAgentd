@@ -65,28 +65,28 @@ height change mid-animation causes visible reflow.
 ### Workbench layout (desktop)
 
 From `md:` up the coding view is a workbench: header, sidebar, a center region
-holding the chat and the Review panel, and a status bar. There is no bottom
+holding the chat and the canvas, and a status bar. There is no bottom
 dock: two areas sit around the chat, the sidebar on the left (`Mod+B`) and the
-Review panel on the right (`Mod+D`), full window height. Mobile keeps its
+canvas on the right (`Mod+D`), full window height. Mobile keeps its
 drawer and full-screen sheet.
 
 ```
 ┌─────────────┬── app-header 36 ────────────────┬──────────────────────────────┐
-│ sidebar cap │ workspace · title              │ Review panel cap:  Tasks ▣   │
+│ sidebar cap │ workspace · title              │ canvas cap:  Tasks ▣         │
 │ lights ⌘B   ├────────────────────────────────┼──────────────────────────────┤
-│ sidebar 264 │ chat · bg-page (≥ 400)         │ Review panel (≥ 340)         │
-│ page / rail │ transcript (prose ≤ 768,       │ pane: tab-bar 36 │ pane (⌘\) │
-│ 28px rows   │   code/tables/tools = column)  │ toolbar 32 · one │            │
-│             │                                ├─ split bar ──────┴───────────┤
-│             │ composer + run deck (≤ 768)    │ pane (⌘⇧\)                   │
+│ sidebar 264 │ chat · bg-page (≥ 400)         │ canvas (≥ 340)               │
+│ page / rail │ transcript (prose ≤ 768,       │ one tab strip 36             │
+│ 28px rows   │   code/tables/tools = column)  │ toolbar 32 · one view        │
+│             │                                │                              │
+│             │ composer + run deck (≤ 768)    │                              │
 └────────────── status-bar 24 · bg-page (light) / bg-sidebar (dark) ─────────┘
 ```
 
 - **Columns run to the top.** The desktop header has a sidebar cap (the
   traffic lights, ☰ and the sidebar toggle, 80px in on macOS so it keeps a
-  native gap from the lights), the title, and a Review panel cap as wide as
+  native gap from the lights), the title, and a canvas cap as wide as
   the panel (Tasks, the panel toggle; on Windows the caption buttons).
-  Only the Review panel cap lines up with its panel: the sidebar cap is as
+  Only the canvas cap lines up with its panel: the sidebar cap is as
   wide as its buttons, so the title sits right after the sidebar toggle
   whatever the sidebar does (opening it does not move the title). The
   command palette has no button there: `Mod+K`, the View menu and the phone
@@ -113,12 +113,11 @@ drawer and full-screen sheet.
   stored as a ratio of the center (default 45%), clamped so the dock keeps
   340px and the chat keeps 400px in a desktop window (520px on a touch
   tablet, where the run deck would stack).
-  Open/closed and sizes are per window (`sessionStorage`); panes, their
-  tabs and split sizes per session (`oa.dockTabs.v1`); terminals per
-  workspace.
+  Open/closed and sizes are per window (`sessionStorage`); the tabs per
+  session (`oa.dockTabs.v1`); terminals per workspace.
   Reset Layout puts the sizes back.
 - **Narrow windows.** A desktop window behaves like a desktop app: the
-  sidebar pushes the chat and the Review panel sits beside it while each keeps
+  sidebar pushes the chat and the canvas sits beside it while each keeps
   its minimum (the panel splits down to 740px of center). When the Review
   panel is open and the sidebar no longer fits beside the chat and the panel,
   the sidebar becomes a drawer over the content (scrim; a click outside or
@@ -129,17 +128,16 @@ drawer and full-screen sheet.
   covers the transcript below 860px of center (an 820px tablet in portrait).
   Covering, the panel stops above the composer (`--composer-h`), so a message
   can be written beside the diff; maximized (`Mod+Shift+D`) it covers both.
-  What it covers stays mounted, `inert`. Maximize lasts until toggled or Escape;
-  it grows the whole panel, every pane in it (never one pane alone).
+  What it covers stays mounted, `inert`. Maximize lasts until toggled or Escape.
 - **Toggles slide, resizes do not.** Showing or hiding the sidebar or the
-  Review panel slides its width (`base`, `ease-sheet`) with a CSS transition
+  canvas slides its width (`base`, `ease-sheet`) with a CSS transition
   set only while the toggle runs (`useToggleTween`, `ResizableAside`
   `tweenWidth`); a drag or a window resize still moves the edge at once. The
   panel's body keeps its open width and rides the moving edge (clipped, not
   reflowed), so only the chat column relayouts, and the composer keeps focus
   and draft. CSS rather than a frame loop, so a hidden window still ends at
   the right width. The phone drawer and sheet slide as before. With the
-  Review panel open, the sidebar's slide changes the center it is a ratio
+  canvas open, the sidebar's slide changes the center it is a ratio
   of: the sidebar announces the slide in the commit it starts
   (`onPanelSlideBeside`), so the panel re-measures and slides to its new
   width alongside, on the same curve, and the chat between them grows or
@@ -156,7 +154,7 @@ drawer and full-screen sheet.
 - **Find in session** (`Mod+F`, while focus is in the chat) searches the loaded
   turns and paints matches with the CSS Custom Highlight API.
 - **F6 areas.** F6 / Shift+F6 move focus sidebar → transcript → composer →
-  each Review panel pane (left to right, top to bottom) → status bar
+  the canvas → status bar
   (`lib/focus-regions.ts`, `data-focus-region`, `data-focus-order`),
   returning to where focus was in each.
 - **Separators are controls.** Resize handles are 6px, keyboard-focusable
@@ -167,51 +165,26 @@ drawer and full-screen sheet.
   its session list scrolls and Scheduled scrolls on its own). Lists are flat `divide-y` rows at
   `list-row` height; row actions swap in for trailing metadata on hover/focus
   instead of nesting controls inside the row button.
-- **The Review panel holds views, not just files.** Besides Git, file, diff,
-  commit, and terminal tabs, the agent's Tasks, Plan, Goal, Side questions and
-  Scheduled tasks open as closable tabs. The header's Review panel button
+- **The canvas holds views, not just files.** Besides Git, file, diff,
+  commit, and terminal tabs, the Plan (only while there is a plan), Result,
+  Side questions, Automations and Usage open as closable tabs. The header's canvas button
   (`Mod+D`) is the one show/hide control; the panel never covers the header.
   Inline diff peeks never scroll their ancestors.
-- **Panes, as in an editor.** The panel holds any number of panes, each
-  with its own tab strip, laid out as rows and columns
-  (`WorkspacePanel/dock-panes.ts`). `Mod+\` splits the focused pane right and
-  `Mod+Shift+\` down, as often as there is room: a pane keeps 160 × 120px,
-  and a split that would break that says so in a toast. A new pane is empty
-  and shows its launcher (tabs are not cloned: each tab lives in one pane).
-  Closing a pane's last tab closes the pane; its room goes to the pane before
-  it (else after). Closing the open tab shows the tab used before it in that
-  pane, else its right neighbour. A
-  pane's strip offers Split right and Split down, and so does a double-click
-  or right-click on the strip's free end (the "+" menu at the pointer); the tab menu
-  splits to all
-  four sides and adds Move to Next Pane.
-- **Tabs drag between panes** (mouse and pen; touch scrolls the strip). Along
-  its strip a tab slides and its neighbours make room. Carried out, it becomes
-  a floating copy and the target lights up in `focus-ring`: a caret between
-  another strip's tabs, a whole pane's body (its middle: move there), or the
-  half a split would take (a band a fifth of the body's shorter side along an
-  edge: split that pane, the tab in the new half). Its own pane's middle is no
-  target, nor its own edges when it is that pane's only tab. Escape, a
-  cancelled pointer or a release over nothing puts it back.
-- **Panes never move in the DOM.** They render flat, absolutely placed from
-  the layout, in the order they were made, so a split never re-parents one (a
-  moved iframe reloads). Preview pages sit in one layer over the panes, so a
-  page and its unsent comments survive a move between panes. The bars between
-  panes drag, take the arrow keys, and even out on Enter or double-click.
-- **Terminals are tabs like any other.** A shell opens in the focused pane,
-  right after its open tab, and documents open beside it there; a split puts
-  a diff and a shell side by side. There is no terminal pane and nothing
+- **One tab strip.** The canvas has one strip of tabs and no split panes
+  (cut in the Stage redesign, v3.68.0). Along the strip a tab drags to a new
+  place (mouse and pen; touch scrolls the strip) and its neighbours make
+  room; Escape puts it back. Closing the open tab shows the tab used before
+  it, else its right neighbour. The Browser tab's page sits in a layer over
+  the views, so it and its unsent comments survive a switch of tab.
+- **Terminals are tabs like any other.** A shell opens right after the open
+  tab, and documents open beside it. There is no terminal pane and nothing
   hides one. Terminals have no key: Open Terminal (the palette, the View
   menu) and the strip's "+" menu or launcher start one, and a focused
   terminal keeps Control+backquote for its shell. A shell code block's
   header has Run in terminal before Copy (the same muted icon control, the
   terminal glyph): it runs the block in the last shell at its prompt, or a
-  new one, never a busy one, and shows that tab. Keys (`Mod+W`, `Mod+1–9`, `Ctrl+Tab`, `Mod+Shift+[`/`]`) act on the focused
-  pane; with several panes, the open tab of a pane without focus steps back
-  (a lighter wash, `text-2`), so the focused pane reads at a glance; the
-  labels never fade (a strip at 50% left them at 2.1–2.3:1). A click into a preview page focuses its pane too (the window's
-  blur says so; the page's events stay in its frame). Phones have one strip:
-  panes join there.
+  new one, never a busy one, and shows that tab. Keys (`Mod+W`, `Mod+1–9`,
+  `Ctrl+Tab`, `Mod+Shift+[`/`]`) act on the strip.
 - **The terminal surface has one menu.** Right-click with a pointer and a
   long press on touch open it (`terminal-menu.ts`): the context menu with
   keys and every row, the phone action sheet with only what touch can use

@@ -90,7 +90,7 @@ Back at a time.
 - **A chat or a draft is pushed** over it from the right; Sessions drifts a
   third of the way left under a scrim. The chat's bar is `PhoneNavBar`:
   ‹ Sessions in the accent, the title centred over its workspace, Tasks and
-  Review panel on the right (20px glyphs in the accent).
+  canvas on the right (20px glyphs in the accent).
 - **Back is by level, not by history**: ‹, a swipe from the left edge (it
   follows the finger and springs on with its speed) and Android Back all go
   to the parent: a chat to Sessions, Sessions to Computers. A link, a
@@ -185,7 +185,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   The root reads like iOS Settings: a large title, one neutral icon tile per
   row (`--bg-key`, `--color-text-2`; per-section hues read as noise), no
   descriptions; each section's page carries its own.
-- **The chat bar.** ‹ Sessions, the title, Tasks and Review panel (Mobile
+- **The chat bar.** ‹ Sessions, the title, Tasks and canvas (Mobile
   shell). A tap on the title opens Session info.
 - **Long press is the context menu.** A prompt, a session row, a server row
   and a workspace row open an action sheet on a hold, with one medium
@@ -195,7 +195,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
 - **Folded cards.** A goal check is one 44pt row, "Goal · achieved ›";
   evidence opens as 44pt rows under an "Evidence · N" label, each row one
   wrapped sentence with its code inline.
-- **Lists read like iOS.** The Review panel page (Changes, Files, Terminal,
+- **Lists read like iOS.** The canvas page (Changes, Files, Terminal,
   Preview) and the worktree sheet are grouped 44pt rows with counts; a
   scheduled task has an on/off switch and its schedule as a sentence;
   filters that pin over a list fit in one line (three segments at most),

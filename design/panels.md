@@ -34,7 +34,7 @@ primitives in `components/ui/`:
   stay Title Case ("Scheduled Tasks", "Toggle Sidebar"), like editor
   commands.
 - **Technical where the work is, plain where you set up.** The working
-  surfaces (transcript, message box, Review panel, Usage) are a developer's
+  surfaces (transcript, message box, canvas, Usage) are a developer's
   tools, so industry terms stay there: p50/p95, TTFT, tok/s, cache hit, PID,
   exit code, cron, Git's words, tool names, model IDs and span names keep
   their real strings. What they need is a label, a unit and a definition:
@@ -91,7 +91,7 @@ primitives in `components/ui/`:
   "Your OpenAgentd account" stays the name of what a person signs in to. Code
   identifiers, hostnames, API paths and storage keys keep "cloud".
 - **One name per thing.** Workspace (not project or repo), Worktree,
-  Rename, Tasks, Scheduled tasks, Review panel, Changes (its Git view, with
+  Rename, Tasks, Scheduled tasks, canvas, Changes (its Git view, with
   Uncommitted and History inside), Side questions, Find file, Session,
   Computer and This computer (not server; a browser page says "This
   server" of the one it was loaded from), Models, Connectors, Blocked files,
@@ -164,7 +164,7 @@ long-press menu already offer them.
 
 ## Preview
 
-**Preview** (the Review panel's web preview) keeps one bar: Back, Forward,
+**Preview** (the canvas's web preview) keeps one bar: Back, Forward,
 Refresh, the address, the size, Rotate (a fixed size only), Console, Comment
 and Open in browser. On a phone the bar is at the bottom with the address
 as a pill above the tools; Console and Open in browser share "⋯", and

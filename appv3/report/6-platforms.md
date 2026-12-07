@@ -190,17 +190,13 @@ one. `open` takes `device` (phone, tablet, desktop) and, with it,
 device's own way up): the Browser tab picks that preset and turns it with
 Rotate when needed, and the hidden frames that keep the page loaded (the
 web's `PreviewKeepAlive`, the desktop app's
-`agent-page.html?device=&orientation=`) lay it out at that size. A site
-follows too: its Browser tab picks the preset, and the native view the
-agent uses out of sight is laid out at it (a `hidden` frame: placed and
-zoomed, never shown). `handoff` (only for
-steps the agent cannot do: the user's secrets, 2FA, CAPTCHA, payment,
-their own choices) shows a banner and highlights the field in the page,
-and pauses the turn on a `browser_handoff` card (Done, Can't do it, or a
-note; the card's Open Browser tab button shows the page). It runs as a
-call of its own, like a site access card, and is refused in unattended
-turns; snapshots hide the values of password, one-time-code and card
-fields. A virtual cursor in
+`agent-page.html?device=&orientation=`) lay it out at that size. The
+Browser tab shows loopback pages only, and there is one: opening another
+page replaces the one shown (v3.68.0). Public sites, the native site view,
+`handoff` and the `browser_handoff` and `site_access` cards were removed
+then; a card of either kind left by an older version is answered as a
+plain question. Snapshots hide the values of password, one-time-code and
+card fields. A virtual cursor in
 the inspector's overlay glides to each acted-on element and labels the
 action. Its definition lives in `crates/agent/src/tools/preview.rs`, not in
 the v2 tool contract; `GET /agents` lists it for coding workspaces. Design

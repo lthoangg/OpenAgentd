@@ -86,8 +86,8 @@ Menus):
 - **App menu**: macOS keeps the menu bar. On Windows and Linux the menu bar
   is hidden and the header's ☰ (or a bare Alt tap outside a text field)
   pops the same menu up (`show_app_menu`). The View menu carries every
-  layout command (Sidebar, Review Panel, Split Review Panel Right and Down,
-  Open Terminal, Maximize Review Panel, Model and Thinking…, Text
+  layout command (Sidebar, Canvas, Open Terminal, Maximize Canvas, Model
+  and Thinking…, Text
   Size, Reset Layout). Its shortcuts work with the bar hidden; on Linux each item
   answers GTK's `can-activate-accel` itself, since GTK only fires the
   shortcuts of a menu on screen.
@@ -181,7 +181,7 @@ The rules every desktop screen follows (macOS, Windows and Linux, any window
 from 1024 px wide). The before/after mockups live in
 `.agents/plans/desktop-ux-sweep-before-after-mockups-for-the-wh-a0dfe956/mockups/`;
 where a mockup disagrees with this file (a 40px title bar, a 720px column, a
-blue running dot, 10/14px radii, a Review panel that overlays below 1100px),
+blue running dot, 10/14px radii, a canvas that overlays below 1100px),
 this file wins.
 
 - **The phone's pieces, at pointer density.** A piece the phone already has

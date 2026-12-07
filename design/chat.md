@@ -27,7 +27,7 @@ pattern) is the first line of the open row. Its menu (right-click, long
 press) only opens files: **Open** `path` for each file a `patch` left in
 place (no deleted file; a moved one at its new path) and the file a `read`
 read, at the line it started from (`ToolCall/fileTargets.ts`), into the
-Review panel. Other tool rows open no app menu; Copy is the open row's.
+canvas. Other tool rows open no app menu; Copy is the open row's.
 
 ## Turn footer
 

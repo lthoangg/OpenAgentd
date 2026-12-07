@@ -228,7 +228,7 @@ fn app_guide_keeps_the_agent_running_its_own_commands() {
 /// from it, so none of its facts may appear outside it, even in part.
 #[test]
 fn nothing_else_repeats_the_app_guide() {
-    const FACTS: [&str; 12] = [
+    const FACTS: [&str; 14] = [
         "run in terminal",
         "copy and paste",
         "in the viewer",
@@ -241,6 +241,8 @@ fn nothing_else_repeats_the_app_guide() {
         "raw html",
         "clickable",
         "opens in the browser tab",
+        "one browser tab",
+        "there is no goal tab",
     ];
     fn strings<'a>(v: &'a serde_json::Value, path: String, out: &mut Vec<(String, &'a str)>) {
         match v {

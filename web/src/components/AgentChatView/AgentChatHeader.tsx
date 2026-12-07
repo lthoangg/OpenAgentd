@@ -7,12 +7,12 @@ import { cn } from '@/lib/utils'
 import { Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 
-import { AgentTopbar } from '@/components/AgentTopbar'
+import { AgentTopbar, type AgentTopbarActionDescriptor } from '@/components/AgentTopbar'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
-import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
+import { hasWindowCaption, usePlatform, type OS } from '@/hooks/use-platform'
 import { useToggleTween } from '@/hooks/useToggleTween'
 import { PANEL_SLIDE_MS } from '@/components/ResizableAside'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
@@ -86,6 +86,87 @@ const MAC_TOGGLE_INSET_CLASS = 'pl-[calc(var(--spacing-mac-traffic-inset)+0.5rem
  * 36px and clips overflow, so the outline 2px out lost its top and bottom.
  */
 const HEADER_LEAD_FOCUS = 'focus-visible:ring-inset'
+
+/**
+ * The canvas toggle at the header's end: shows or hides the canvas (⌘D).
+ */
+export function canvasToggleAction(dockOpen: boolean, onClick: () => void, os: OS): AgentTopbarActionDescriptor {
+  return {
+    Icon: PanelRight,
+    onClick,
+    title: `${dockOpen ? 'Hide' : 'Show'} canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`,
+    ariaLabel: 'Canvas',
+    pressed: dockOpen,
+    className: dockOpen ? 'bg-(--bg-key) text-(--color-text)' : undefined,
+  }
+}
+
+/**
+ * The desktop header's lead: the ☰ where the OS has no menu bar while the
+ * sidebar shows, and the sidebar's buttons while it is hidden, after the
+ * traffic lights' room.
+ */
+export function ChatHeaderLead({
+  sidebarShown,
+  isMacOverlay,
+  os,
+  onSidebarToggle,
+  onSearch,
+  onNewChat,
+  needsYouCount = 0,
+}: {
+  sidebarShown: boolean
+  isMacOverlay: boolean
+  os: OS
+  onSidebarToggle: () => void
+  onSearch?: () => void
+  onNewChat?: () => void
+  needsYouCount?: number
+}) {
+  // The sidebar's buttons fold in and out of the header as it hides and
+  // shows, on its slide's timing, so the title glides with the chat panel
+  // rather than stepping once the sidebar has gone. Kept mounted while
+  // folding away.
+  const leadFolding = useToggleTween(sidebarShown, PANEL_SLIDE_MS)
+  return (
+    <>
+      {sidebarShown && hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} /></div>}
+      {/* The fold: its one column slides between 0 and the buttons' width
+          (``grid-template-columns``, a small box) and clips the buttons
+          rather than squeezing them, quicker as the sidebar hides, as the
+          sidebar's own slide is. */}
+      <div
+        data-header-fold=""
+        className={cn(
+          'grid shrink-0 overflow-clip transition-[grid-template-columns,opacity]',
+          sidebarShown
+            ? 'grid-cols-[minmax(0,0fr)] opacity-0 duration-(--motion-base) ease-(--ease-sheet)'
+            : 'grid-cols-[minmax(0,1fr)] opacity-100 duration-(--motion-fast) ease-(--ease-in-out)',
+        )}
+      >
+        {(!sidebarShown || leadFolding) && (
+          <div
+            data-header-lead=""
+            inert={sidebarShown}
+            // The sidebar's buttons, moved here while it is hidden (⌘B). The
+            // traffic lights keep a native gap from them (they end 74px into the panel).
+            className={cn('flex w-max items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
+          >
+            {hasAppMenuButton() && <AppMenuButton hidden={false} />}
+            <SidebarButtons
+              os={os}
+              hideLabel="Show sidebar"
+              onToggleSidebar={onSidebarToggle}
+              onSearch={onSearch}
+              onNewChat={onNewChat}
+              needsYouCount={needsYouCount}
+            />
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
 
 /**
  * ☰: the application menu where the OS menu bar is hidden (Windows, Linux),
@@ -183,12 +264,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   const workspaceTooltip = isChatWorkspace ? workspaceName : workspace
   const dockOpen = workspacePanel !== null
   const sidebarShortcut = shortcutLabel(APP_SHORTCUTS.sidebar, os)
-  const dockShortcut = shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)
-  // The sidebar's buttons fold in and out of the header as it hides and
-  // shows, on its slide's timing, so the title glides with the chat panel
-  // rather than stepping once the sidebar has gone. Kept mounted while
-  // folding away.
-  const leadFolding = useToggleTween(sidebarShown, PANEL_SLIDE_MS)
 
   const leadButtons = (
     <>
@@ -233,40 +308,15 @@ export const AgentChatHeader = memo(function AgentChatHeader({
           (isMacOverlay || captionInset) && 'select-none',
         )}
       >
-        {sidebarShown && hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} /></div>}
-        {/* The fold: its one column slides between 0 and the buttons' width
-            (``grid-template-columns``, a small box) and clips the buttons
-            rather than squeezing them, quicker as the sidebar hides, as the
-            sidebar's own slide is. */}
-        <div
-          data-header-fold=""
-          className={cn(
-            'grid shrink-0 overflow-clip transition-[grid-template-columns,opacity]',
-            sidebarShown
-              ? 'grid-cols-[minmax(0,0fr)] opacity-0 duration-(--motion-base) ease-(--ease-sheet)'
-              : 'grid-cols-[minmax(0,1fr)] opacity-100 duration-(--motion-fast) ease-(--ease-in-out)',
-          )}
-        >
-          {(!sidebarShown || leadFolding) && (
-            <div
-              data-header-lead=""
-              inert={sidebarShown}
-              // The sidebar's buttons, moved here while it is hidden (⌘B). The
-              // traffic lights keep a native gap from them (they end 74px into the panel).
-              className={cn('flex w-max items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
-            >
-              {hasAppMenuButton() && <AppMenuButton hidden={false} />}
-              <SidebarButtons
-                os={os}
-                hideLabel="Show sidebar"
-                onToggleSidebar={onSidebarToggle}
-                onSearch={onSearch}
-                onNewChat={onNewChat}
-                needsYouCount={needsYouCount}
-              />
-            </div>
-          )}
-        </div>
+        <ChatHeaderLead
+          sidebarShown={sidebarShown}
+          isMacOverlay={isMacOverlay}
+          os={os}
+          onSidebarToggle={onSidebarToggle}
+          onSearch={onSearch}
+          onNewChat={onNewChat}
+          needsYouCount={needsYouCount}
+        />
         {/* The title over the chat, then the Review panel's cap. The command
             palette has no button: ⌘K and the View menu open it. */}
         <div data-header-main="" className="flex min-w-0 flex-1 items-stretch">
@@ -297,16 +347,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
             {pluginStatus}
-            <AgentTopbar
-              filesAction={workspace ? {
-                    Icon: PanelRight,
-                    onClick: onWorkspaceFiles,
-                    title: `${dockOpen ? 'Hide' : 'Show'} canvas (${dockShortcut})`,
-                    ariaLabel: 'Canvas',
-                    pressed: dockOpen,
-                    className: dockOpen ? 'bg-(--bg-key) text-(--color-text)' : undefined,
-                  } : undefined}
-            />
+            <AgentTopbar filesAction={workspace ? canvasToggleAction(dockOpen, onWorkspaceFiles, os) : undefined} />
           </div>
         </div>
       </header>

@@ -18,8 +18,9 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 
 import { ProblemStrip } from '@/components/ProblemStrip'
-import { Collapsible } from '@/components/ui/collapsible'
+import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { apiBaseUrl } from '@/api/base-url'
+import { DURATIONS_S } from '@/lib/motion'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { formatBackendConnectionLabel, type AppBackendStatus } from '@/lib/app-backend'
 import { connectBundledBackend, reloadForBackendSwitch } from '@/lib/backend-switch'
@@ -83,16 +84,23 @@ export function ConnectionBanner({ retry = true }: {
   }
   const strip = stripOf([...(connection ? [connection] : []), ...Object.values(published)])
   // The strip slides down and, once fixed, back up with its last words
-  // (a stage fold: a fast fade under reduced motion).
+  // (index.css → data-stage-drop; a fast fade under reduced motion). It
+  // takes its height in one step and slides inside it, so the chat below
+  // moves once on the way in and once on the way out, never per frame.
   const lastStrip = useRef(strip)
   if (strip) lastStrip.current = strip
   const shownStrip = strip ?? lastStrip.current
+  const { mounted, closing } = useDeferredUnmount(strip !== null, DURATIONS_S.fast * 1000)
 
   return (
     <>
-      <Collapsible open={strip !== null} keepMounted stage>
-        {shownStrip && <ProblemStrip strip={shownStrip} />}
-      </Collapsible>
+      {mounted && shownStrip && (
+        <div className="overflow-hidden">
+          <div data-stage-drop={closing ? 'out' : 'in'} inert={closing} aria-hidden={closing || undefined}>
+            <ProblemStrip strip={shownStrip} />
+          </div>
+        </div>
+      )}
       {dialogOpen && (
         <Suspense fallback={null}>
           <AppBackendDialog open onOpenChange={setDialogOpen} />

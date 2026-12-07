@@ -143,8 +143,10 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 - **The composer's place crossfades.** A question, a plan to approve or a
   stopped run takes the composer's place by fading in at `fast`, and the box
   fades back the same way when it returns (`data-stage-swap`; never on its
-  first show). The problem strip slides down at `base` and back up once the
-  problem is fixed (`Collapsible` with `stage`). "esc again to stop" and the
+  first show). The problem strip slides down at `base` and back up at `fast`
+  once the problem is fixed (`data-stage-drop`): its row takes the strip's
+  height in one step and only the strip moves inside it, so the chat moves
+  once, never per frame. "esc again to stop" and the
   thread's "Tasks N of M" fade in at `fast` (`.oa-stage-fade`, a new element
   per count). The Build/Plan chip's amber is a colour change at `instant`.
   A page that replaces the one in the Browser tab crossfades in, and the
@@ -157,6 +159,6 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   Progress bars keep moving because time is literal, and spinners keep turning,
   slowly, because a frozen spinner reads as a hang.
   The one exception is the stage's surfaces: a stage panel, a `.oa-stage-fade`
-  and a `data-stage-fold` drop all movement but keep a `fast` opacity fade, so
+  and a `data-stage-drop` drop all movement but keep a `fast` opacity fade, so
   they still read as arriving rather than popping in (the rules sit beside
   the global one in `index.css`).

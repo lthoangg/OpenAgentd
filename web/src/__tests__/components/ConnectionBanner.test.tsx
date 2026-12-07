@@ -99,24 +99,25 @@ describe('ConnectionBanner', () => {
     expect(screen.getByRole('dialog', { name: 'Backend connection' })).toBeTruthy()
   })
 
-  // Step 6.6: the strip slides down at base and back up when fixed (a
-  // stage fold: a fast fade under reduced motion).
+  // Step 6.6: the strip slides down at base and back up when fixed, on
+  // transform and opacity only (index.css → data-stage-drop): it takes its
+  // height in one step, so the chat moves once, never per frame.
   it('slides the strip down, and back up once the problem is fixed', () => {
     const { rerender, container } = render(<ConnectionBanner />)
-    const fold = () => container.querySelector('[data-slot="collapsible"]')
-    expect(fold()?.getAttribute('data-state')).toBe('closed')
-    expect(fold()?.hasAttribute('data-stage-fold')).toBe(true)
+    const drop = () => container.querySelector('[data-stage-drop]')
+    expect(drop()).toBeNull()
+    expect(container.querySelector('[data-slot="collapsible"]')).toBeNull()
 
     health = { isSuccess: false, isError: true, isPending: false }
     rerender(<ConnectionBanner />)
-    expect(fold()?.getAttribute('data-state')).toBe('open')
-    expect(fold()?.contains(screen.getByRole('alert'))).toBe(true)
+    expect(drop()?.getAttribute('data-stage-drop')).toBe('in')
+    expect(drop()?.contains(screen.getByRole('alert'))).toBe(true)
 
     health = { isSuccess: true, isError: false, isPending: false }
     rerender(<ConnectionBanner />)
-    // It keeps its words while it folds away.
-    expect(fold()?.getAttribute('data-state')).toBe('closed')
-    expect(fold()?.textContent).toContain('stopped on this computer')
+    // It keeps its words while it slides away, then leaves.
+    expect(drop()?.getAttribute('data-stage-drop')).toBe('out')
+    expect(drop()?.textContent).toContain('stopped on this computer')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 

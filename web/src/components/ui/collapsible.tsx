@@ -21,7 +21,6 @@ import { DURATIONS_S } from '@/lib/motion'
 import { useDeferredUnmount } from './_use-deferred-unmount'
 
 const BASE_MS = DURATIONS_S.base * 1000
-const FAST_MS = DURATIONS_S.fast * 1000
 
 interface CollapsibleProps extends Omit<ComponentPropsWithRef<'div'>, 'children'> {
   open: boolean
@@ -30,16 +29,11 @@ interface CollapsibleProps extends Omit<ComponentPropsWithRef<'div'>, 'children'
   keepMounted?: boolean
   /** Classes for the clipping inner box (padding, borders, layout of the content). */
   innerClassName?: string
-  /**
-   * A stage surface (the problem strip): under reduced motion it still fades
-   * at fast (``data-stage-fold``, index.css) instead of snapping.
-   */
-  stage?: boolean
 }
 
-export function Collapsible({ open, children, keepMounted = false, className, innerClassName, stage = false, ...props }: CollapsibleProps) {
+export function Collapsible({ open, children, keepMounted = false, className, innerClassName, ...props }: CollapsibleProps) {
   const reduced = useReducedMotion() ?? false
-  const settleMs = reduced ? (stage ? FAST_MS : 0) : BASE_MS
+  const settleMs = reduced ? 0 : BASE_MS
   const { mounted } = useDeferredUnmount(open, settleMs)
   const [expanded, setExpanded] = useState(open)
   // Clipping is only needed while the rows move; at rest an open fold must
@@ -69,7 +63,6 @@ export function Collapsible({ open, children, keepMounted = false, className, in
       ref={ref}
       data-slot="collapsible"
       data-state={open ? 'open' : 'closed'}
-      data-stage-fold={stage ? '' : undefined}
       className={cn(
         'grid transition-[grid-template-rows,opacity] duration-(--motion-base) ease-(--ease-out)',
         shown ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',

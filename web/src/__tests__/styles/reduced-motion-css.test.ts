@@ -64,6 +64,12 @@ describe('stage motion (index.css)', () => {
     expect(ruleBody(css, '[data-stage-slide="out"][data-stage-from="right"]')).toMatch(/translate: \d+px 0;/)
   })
 
+  it('drops the strip in at base and lifts it out at fast, on translate and opacity', () => {
+    expect(ruleBody(css, '[data-stage-drop="in"]')).toContain('animation: oa-stage-drop var(--motion-base) var(--ease-out) backwards;')
+    expect(ruleBody(css, '[data-stage-drop="out"]')).toContain('animation: oa-stage-drop var(--motion-fast) var(--ease-in-out) reverse forwards;')
+    expect(css).toMatch(/@keyframes oa-stage-drop \{\s*from \{ opacity: 0; translate: 0 -100%; \}/)
+  })
+
   it('fades a surface that takes another\'s place in at fast', () => {
     expect(ruleBody(css, '.oa-stage-fade')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
     expect(ruleBody(css, '[data-stage-swap] > *')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
@@ -76,8 +82,8 @@ describe('stage motion (index.css)', () => {
     expect(slide).toContain('transition-duration: var(--motion-fast) !important;')
     expect(slide).toContain('translate: none !important;')
     expect(ruleBody(block, '[data-stage-swap] > *')).toContain('animation-duration: var(--motion-fast) !important;')
-    const fold = ruleBody(block, '[data-stage-fold]')
-    expect(fold).toContain('transition-property: opacity !important;')
-    expect(fold).toContain('transition-duration: var(--motion-fast) !important;')
+    const drop = ruleBody(block, '[data-stage-drop]')
+    expect(drop).toContain('animation-name: oa-fade-in !important;')
+    expect(drop).toContain('animation-duration: var(--motion-fast) !important;')
   })
 })

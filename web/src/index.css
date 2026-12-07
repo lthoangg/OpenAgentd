@@ -1173,6 +1173,18 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 }
 [data-stage-slide="out"][data-stage-from="left"] { translate: -16px 0; }
 [data-stage-slide="out"][data-stage-from="right"] { translate: 16px 0; }
+/* The problem strip drops in from above its own row and lifts back out.
+ * Its row takes the strip's height in one step (the chat moves once), and
+ * only the strip moves inside it. */
+[data-stage-drop="in"] {
+  animation: oa-stage-drop var(--motion-base) var(--ease-out) backwards;
+}
+[data-stage-drop="out"] {
+  animation: oa-stage-drop var(--motion-fast) var(--ease-in-out) reverse forwards;
+}
+@keyframes oa-stage-drop {
+  from { opacity: 0; translate: 0 -100%; }
+}
 /* A surface that takes another's place (a question in the composer's, the
  * box coming back, a new Browser page, the Result tab) fades in at fast. */
 .oa-stage-fade {
@@ -1188,7 +1200,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
  * prefers-reduced-motion — honor system-wide.
  * Progress bars keep animating (time is literal); spinners keep turning,
  * slowly, since a frozen one reads as a hang; everything else snaps.
- * The one exception: stage surfaces (above, and a ``data-stage-fold``)
+ * The one exception: stage surfaces (above)
  * drop all movement but keep a fast opacity fade, so a panel or a strip
  * still reads as arriving rather than popping in.
  * Transitions are off (0s), not shortened: an element that declares none has
@@ -1218,9 +1230,9 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
     transition-duration: var(--motion-fast) !important;
     translate: none !important;
   }
-  [data-stage-fold] {
-    transition-property: opacity !important;
-    transition-duration: var(--motion-fast) !important;
+  [data-stage-drop] {
+    animation-name: oa-fade-in !important;
+    animation-duration: var(--motion-fast) !important;
   }
   .oa-stage-fade,
   [data-stage-swap] > * {

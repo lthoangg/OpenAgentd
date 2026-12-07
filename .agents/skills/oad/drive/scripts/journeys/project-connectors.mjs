@@ -50,7 +50,7 @@ export default async function projectConnectors({ page, expect, step, phone, api
     writeEntry([script])
     await newSessionInDemo()
     await openPlusConnectors()
-    await expect(row().getByText("from this project")).toBeVisible()
+    await expect(row().getByText("from this workspace")).toBeVisible()
     await expect(row().getByText("Needs approval")).toBeVisible()
     await expect(row().getByRole("button", { name: "Allow" })).toBeVisible()
     expect((await listed()).state).toBe("needs_approval")

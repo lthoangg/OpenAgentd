@@ -488,7 +488,7 @@ describe('SessionMcpServers — servers from the project', () => {
     const db = await waitFor(() => row('db'))
     expect(asked()).toBe(WS)
     expect(within(db).getByText('Needs approval')).toBeTruthy()
-    expect(within(db).getByText('from this project')).toBeTruthy()
+    expect(within(db).getByText('from this workspace')).toBeTruthy()
     expect(within(db).queryByText(KEY)).toBeNull()
     expect(within(db).queryByRole('switch')).toBeNull()
     expect(row('github')).toBeTruthy()
@@ -535,7 +535,7 @@ describe('SessionMcpServers — servers from the project', () => {
 
     await waitFor(() => row('db'))
     expect(screen.getAllByRole('listitem', { name: /db/i })).toHaveLength(1)
-    expect(within(row('db')).getByText('from this project')).toBeTruthy()
+    expect(within(row('db')).getByText('from this workspace')).toBeTruthy()
   })
 
   it('says why the project file cannot be used', async () => {

@@ -239,8 +239,8 @@ function ProjectServerRow({
       menu={menu}
       busy={busy}
       status={mcpServerStatus(server)}
-      detail={error ?? 'from this project'}
-      detailTitle={error ? (server.error ?? undefined) : `From this project's .agents/mcp.json. It runs in this workspace only, once you allow it.`}
+      detail={error ?? 'from this workspace'}
+      detailTitle={error ? (server.error ?? undefined) : `From this workspace's .agents/mcp.json. It runs here only, once you allow it.`}
     >
       {action && (
         <Button type="button" variant="secondary" size="xs" disabled={busy} onClick={() => onConnect(server)}>
@@ -343,7 +343,7 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
     <>
       {projectError && (
         <div className={variant === 'menu' ? 'px-2 py-2' : 'p-3'}>
-          <Callout tone="error" title="This project's connectors can't load">
+          <Callout tone="error" title="This workspace's connectors can't load">
             <span className="font-mono break-words">{projectError}</span>
           </Callout>
         </div>

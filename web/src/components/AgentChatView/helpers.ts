@@ -30,7 +30,7 @@ export const BASE_SLASH_COMMANDS: SlashCommand[] = [
   { id: 'redo', label: 'Redo', description: 'Redo the last message you undid' },
   { id: 'redo-all', label: 'Redo All', description: 'Redo every message you undid, up to the latest' },
   { id: 'new', label: 'New chat', description: 'Start a new chat', shortcut: 'newSession' },
-  { id: 'init', label: 'Init', description: 'Create or update AGENTS.md for this project' },
+  { id: 'init', label: 'Init', description: 'Create or update AGENTS.md for this workspace' },
   { id: 'connectors', label: 'Connectors', description: 'Connectors for this chat', aliases: ['mcp'] },
 ]
 

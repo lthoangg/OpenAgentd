@@ -97,7 +97,7 @@ describe('NewSessionScreen', () => {
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(screen.queryByText('Continue')).toBeNull()
     expect(screen.queryByText('Earlier work')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' }).textContent).toBe('openagentd')
+    expect(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' }).textContent).toBe('openagentd')
     // The computer is a label, not a button.
     expect(screen.getByText(/^on /).tagName).not.toBe('BUTTON')
     // Mid-sentence, "This computer" and "This server" read lower case.
@@ -108,7 +108,7 @@ describe('NewSessionScreen', () => {
 
   it('on a phone: the project and computer above, the composer docked below', () => {
     renderScreen({ isMobile: true, phone: true })
-    expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' })).toBeTruthy()
     expect(screen.getByText(/^on /)).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Composer' })).toBeNull()
   })
@@ -155,7 +155,7 @@ describe('NewSessionScreen', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load folders.")
     // The picker still opens, so Open workspace… stays in reach.
-    expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' })).toBeTruthy()
     fail = false
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
@@ -194,9 +194,9 @@ describe('WorkspacePicker', () => {
   it('filters folders and picks one with the keyboard', async () => {
     const user = userEvent.setup()
     const { onSelectWorkspace } = renderScreen()
-    await user.click(screen.getByRole('button', { name: 'Project: openagentd. Change project' }))
+    await user.click(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' }))
 
-    const listbox = await screen.findByRole('listbox', { name: 'Projects' })
+    const listbox = await screen.findByRole('listbox', { name: 'Workspaces' })
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Chat',
       'openagentd',
@@ -207,7 +207,7 @@ describe('WorkspacePicker', () => {
     ])
     expect(within(listbox).getByRole('option', { name: 'openagentd' }).getAttribute('aria-selected')).toBe('true')
 
-    await user.type(screen.getByRole('combobox', { name: 'Filter projects' }), 'land')
+    await user.type(screen.getByRole('combobox', { name: 'Filter workspaces' }), 'land')
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['web-landing', 'Open workspace…'])
     await user.keyboard('{Enter}')
     expect(onSelectWorkspace).toHaveBeenCalledWith('/work/web-landing')
@@ -216,8 +216,8 @@ describe('WorkspacePicker', () => {
   it('reaches Open workspace… with the arrows', async () => {
     const user = userEvent.setup()
     const { onOpenFolder } = renderScreen()
-    await user.click(screen.getByRole('button', { name: 'Project: openagentd. Change project' }))
-    await screen.findByRole('listbox', { name: 'Projects' })
+    await user.click(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' }))
+    await screen.findByRole('listbox', { name: 'Workspaces' })
 
     await user.keyboard('{End}{Enter}')
     expect(onOpenFolder).toHaveBeenCalledTimes(1)
@@ -226,9 +226,9 @@ describe('WorkspacePicker', () => {
   it('closes on Escape and gives focus back to the chip', async () => {
     const user = userEvent.setup()
     renderScreen()
-    const chip = screen.getByRole('button', { name: 'Project: openagentd. Change project' })
+    const chip = screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' })
     await user.click(chip)
-    await screen.findByRole('listbox', { name: 'Projects' })
+    await screen.findByRole('listbox', { name: 'Workspaces' })
 
     await user.keyboard('{Escape}')
     expect(chip.getAttribute('aria-expanded')).toBe('false')

@@ -23,8 +23,8 @@ describe('WorkspacePicker hover', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Project: app. Change project' }))
-    const filter = await screen.findByRole('combobox', { name: 'Filter projects' })
+    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    const filter = await screen.findByRole('combobox', { name: 'Filter workspaces' })
     const active = () => document.getElementById(filter.getAttribute('aria-activedescendant') ?? '')?.textContent
     const before = active()
 
@@ -36,5 +36,29 @@ describe('WorkspacePicker hover', () => {
 
     fireEvent.mouseMove(docs, { clientX: 31, clientY: 33 })
     expect(active()).toBe('docs')
+  })
+
+  it('lights one row, the active one, as a keyed list', async () => {
+    const user = userEvent.setup()
+    render(
+      <WorkspacePicker
+        workspace="/work/app"
+        label="app"
+        isChat={false}
+        chat={null}
+        repositories={[{ path: '/work/app', name: 'app', worktrees: [] }, { path: '/work/docs', name: 'docs', worktrees: [] }]}
+        onSelect={() => {}}
+        onOpenFolder={() => {}}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    const filter = await screen.findByRole('combobox', { name: 'Filter workspaces' })
+    const lit = () => screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted')).map((o) => o.textContent)
+    expect(lit()).toEqual(['app'])
+    for (const option of screen.getAllByRole('option')) expect(option.className).toContain('oa-menu-item-keyed')
+    fireEvent.keyDown(filter, { key: 'ArrowDown' })
+    expect(lit()).toEqual(['docs'])
+    fireEvent.keyDown(filter, { key: 'ArrowDown' })
+    expect(lit()).toEqual(['Open workspace…'])
   })
 })

@@ -222,7 +222,7 @@ describe('ModelSetupCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
 
     await waitFor(() => expect(invalidated).toContainEqual(queryKeys.settings.providers()))
-    expect((await screen.findByRole('status')).textContent).toBe('Local is not answering yet.')
+    expect((await screen.findByRole('status')).textContent).toBe("Can't reach Local yet.")
   })
 
   it('draws no border around anything inside the card, and keeps green text on the green wash', () => {

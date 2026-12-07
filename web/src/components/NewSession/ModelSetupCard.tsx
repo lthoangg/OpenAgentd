@@ -15,7 +15,7 @@
  */
 import { useMemo, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 
 import { configureDefaultModel, listProviderModels, saveProvider, type ProviderInfo } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -180,21 +180,21 @@ export function ModelSetupCard({
         onClick={() => handlePick(provider)}
         disabled={pending !== null}
         className={cn(
-          'flex h-9 min-w-0 items-center rounded-sm px-2.5 text-left text-xs transition-colors pointer-coarse:h-9',
+          'flex h-9 min-w-0 items-center rounded-control px-2.5 text-left text-xs transition-colors phone:h-auto phone:min-h-(--phone-control)',
           'focus-visible:outline-none disabled:opacity-50',
           active
             ? 'bg-(--color-fill-selected) text-(--color-text-on-selected)'
             : 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)',
         )}
       >
-        <span className="min-w-0 flex-1 truncate font-medium">{shortLabel(provider)}</span>
+        <span className="min-w-0 flex-1 truncate">{shortLabel(provider)}</span>
       </button>
     )
   }
   /** One named group of tiles; one column under 360px, so a long name is not clipped. */
   const group = (label: string, items: ProviderInfo[]) => items.length > 0 && (
     <div className="mt-3">
-      <p className="mb-1.5 text-meta font-medium text-(--color-text-muted)">{label}</p>
+      <p className="mb-1.5 text-meta text-(--color-text-muted)">{label}</p>
       <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2" role="group" aria-label={label}>
         {items.map(tile)}
       </div>
@@ -205,7 +205,7 @@ export function ModelSetupCard({
     <section
       aria-label="Connect a model"
       data-testid="model-setup-card"
-      className="w-full rounded-sm border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left"
+      className="w-full rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left"
     >
       <h2 className="text-xs font-semibold text-(--color-text)">{title}</h2>
       <p className="mt-0.5 text-xs text-(--color-text-muted)">{subtitle}</p>
@@ -217,21 +217,21 @@ export function ModelSetupCard({
             return (
               <li
                 key={item.provider.id}
-                className="flex items-center gap-2.5 rounded-sm bg-(--color-success-subtle) px-2.5 py-2"
+                className="flex items-center gap-2.5 rounded-control bg-(--color-success-subtle) px-2.5 py-2"
               >
                 {/* Green text (not the solid state hue) on the green wash: AA. */}
                 <CheckCircle2 size={14} className="shrink-0 text-(--accent-green-text)" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-(--accent-green-text)">{text.title}</p>
+                  <p className="truncate text-xs text-(--accent-green-text)">{text.title}</p>
                   <p className="text-meta text-(--color-text-2)">{text.detail}</p>
                 </div>
                 <Button
                   size="sm"
                   variant="primary"
+                  pending={pending === item.provider.id}
                   disabled={pending !== null}
                   onClick={() => { void handleUse(item.provider) }}
                 >
-                  {pending === item.provider.id && <Loader2 className="animate-spin" aria-hidden="true" />}
                   {`Use ${shortLabel(item.provider)}`}
                 </Button>
               </li>
@@ -244,8 +244,8 @@ export function ModelSetupCard({
       {!needsProvider && group(signIns.length > 0 ? 'Or paste an API key' : 'Paste an API key', keys)}
 
       {selected && selected.kind === 'api_key' && (
-        <form onSubmit={(event) => { void handleConnect(event) }} className="mt-2 rounded-sm bg-(--bg-page) p-2.5">
-          <label htmlFor="model-setup-key" className="mb-1 block text-xs font-medium text-(--color-text)">
+        <form onSubmit={(event) => { void handleConnect(event) }} className="mt-2 rounded-control bg-(--bg-page) p-2.5">
+          <label htmlFor="model-setup-key" className="mb-1 block text-xs text-(--color-text)">
             {selected.credentials[0]?.label ?? `${shortLabel(selected)} API key`}
           </label>
           <div className="flex gap-1.5">
@@ -262,8 +262,7 @@ export function ModelSetupCard({
               aria-describedby={error ? 'model-setup-error' : 'model-setup-hint'}
               className="font-mono"
             />
-            <Button type="submit" size="sm" variant="primary" disabled={!apiKey.trim() || pending !== null}>
-              {pending === selected.id && <Loader2 className="animate-spin" aria-hidden="true" />}
+            <Button type="submit" size="sm" variant="primary" pending={pending === selected.id} disabled={!apiKey.trim() || pending !== null}>
               Connect
             </Button>
           </div>
@@ -272,14 +271,15 @@ export function ModelSetupCard({
             {selected.docs_url && (
               <>
                 {' '}
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="xs"
+                  className="relative touch-hit h-auto px-0!"
                   onClick={() => { void openExternalUrl(selected.docs_url) }}
-                  className="inline-flex items-center gap-0.5 text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current"
                 >
                   Get a key
-                  <ExternalLink size={12} aria-hidden="true" />
-                </button>
+                </Button>
               </>
             )}
           </p>
@@ -297,11 +297,10 @@ export function ModelSetupCard({
         <div className="mt-3">
           <p className="text-xs text-(--color-text-muted)">Start {needsProvider.label}, then check again.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="primary" disabled={pending !== null} onClick={() => { void handleCheck() }}>
-              {pending === CHECKING && <Loader2 className="animate-spin" aria-hidden="true" />}
+            <Button size="sm" variant="primary" pending={pending === CHECKING} disabled={pending !== null} onClick={() => { void handleCheck() }}>
               Check again
             </Button>
-            {stillOff && <p role="status" className="text-xs text-(--color-text-muted)">{needsProvider.label} is not answering yet.</p>}
+            {stillOff && <p role="status" className="text-xs text-(--color-text-muted)">Can't reach {needsProvider.label} yet.</p>}
           </div>
         </div>
       )}

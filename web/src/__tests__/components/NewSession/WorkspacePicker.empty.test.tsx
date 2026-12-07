@@ -10,7 +10,7 @@ afterEach(() => {
 })
 
 describe('WorkspacePicker empty filter', () => {
-  it('says "No project matches" as plain text, and still offers Open workspace…', async () => {
+  it('says "No workspace matches" as plain text, and still offers Open workspace…', async () => {
     const user = userEvent.setup()
     render(
       <WorkspacePicker
@@ -23,12 +23,12 @@ describe('WorkspacePicker empty filter', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Project: app. Change project' }))
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Filter projects' }), { target: { value: 'zzz' } })
+    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Filter workspaces' }), { target: { value: 'zzz' } })
 
-    const list = screen.getByRole('listbox', { name: 'Projects' })
+    const list = screen.getByRole('listbox', { name: 'Workspaces' })
     // Sentence case, no trailing period, at row scale.
-    const title = within(list).getByText('No project matches')
+    const title = within(list).getByText('No workspace matches')
     expect(title.querySelector('svg')).toBeNull()
     expect(within(list).getByRole('option', { name: 'Open workspace…' })).toBeTruthy()
   })

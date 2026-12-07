@@ -26,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCode } from '@/components/ui/inline-code'
 import { useSettingsDraft } from '@/components/settings/useSettingsDraft'
 import { describePattern, folderPattern } from '@/components/settings/blocked-patterns'
 import { loadWorkspaceBrowser, shouldUseServerWorkspaceBrowser, type WorkspaceBrowserState } from '@/components/Sidebar/browser'
@@ -162,13 +163,13 @@ export function BlockedFilesSettingsPage() {
         description={
           <>
             A pattern is matched against a file&apos;s full path.{' '}
-            <code className="rounded-xs bg-(--bg-key) px-1 font-mono">*</code> stands for any text, folders included.
+            <InlineCode>*</InlineCode> stands for any text, folders included.
           </>
         }
         flush
       >
         {offered.map((example) => (
-          <PanelRow key={example} inline label={describePattern(example)} description={<code className="font-mono">{example}</code>}>
+          <PanelRow key={example} inline label={describePattern(example)} description={<InlineCode>{example}</InlineCode>}>
             <Button size="sm" variant="secondary" onClick={() => add(example)} aria-label={`Add “${example}”`}>
               <Plus size={12} aria-hidden="true" />
               Add

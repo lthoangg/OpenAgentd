@@ -88,7 +88,7 @@ function PluginRow({ plugin }: { plugin: PluginStatus }) {
       {(plugin.provider || plugin.hooks.length > 0) && (
         <p className={cn('flex flex-wrap gap-x-3 gap-y-0.5', TEXT.hint)}>
           {plugin.provider && (
-            <span>Provider: <span className="font-mono text-(--color-text)">{plugin.provider}</span></span>
+            <span>Provider: <InlineCode>{plugin.provider}</InlineCode></span>
           )}
           {plugin.hooks.length > 0 && (
             <span>

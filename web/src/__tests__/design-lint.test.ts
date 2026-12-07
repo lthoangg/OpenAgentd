@@ -415,6 +415,15 @@ describe('design lint', () => {
     expect(css).toMatch(/--default-transition-timing-function:\s*var\(--ease-in-out\);/)
   })
 
+  // 7.1 impeccable: a tool row in the transcript came in on an overshooting
+  // spring. The CSS keyframes keep to the same rule as the source.
+  it('overshoot-on-screen in the CSS: only small controls animate on a spring', () => {
+    const css = readFileSync(join(SRC, 'index.css'), 'utf8')
+    const springy = [...css.matchAll(/animation:\s*([\w-]+)[^;]*var\(--ease-spring-(?:soft|snappy)\)/g)].map(([, name]) => name)
+    // A swapped icon, and the card that follows a dragged file.
+    expect(springy).toEqual(['drag-card-enter', 'oa-icon-in'])
+  })
+
   // Rulebook 5: header, overlay and find-bar chrome draws its icon actions
   // with Button / CloseButton, never a hand-rolled <button>.
   it('primitive-chrome: headers, overlay headers and find bars use Button and CloseButton only', () => {

@@ -1096,7 +1096,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   to   { transform: translateY(0);   opacity: 1; }
 }
 .tool-row-enter {
-  animation: tool-row-enter var(--motion-base) var(--ease-spring-soft);
+  animation: tool-row-enter var(--motion-base) var(--ease-out);
 }
 
 /* Done pulse — server confirmed persistence (opacity only, no color flash). */

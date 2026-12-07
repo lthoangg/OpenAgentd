@@ -27,7 +27,7 @@
  * text (`TerminalTextView`) for the platform's own selection.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { MessageSquarePlus } from 'lucide-react'
@@ -51,6 +51,7 @@ import { TerminalMoreSheet } from './TerminalMoreSheet'
 import { TerminalTextView } from './TerminalTextView'
 import { addTerminalSelectionToChat, copyTerminalSelection, pasteIntoTerminal } from './terminal-actions'
 import type { TerminalMenuAction } from './terminal-menu'
+import { MENU_CLOSED, terminalMenuStep } from './terminal-menu-state'
 import { stickyModifierTransform, type StickyModifiers } from './terminal-modifiers'
 import { terminalBufferText, type TerminalText } from './terminal-text'
 import { useTerminalAutoFocus } from './use-terminal-autofocus'
@@ -86,15 +87,12 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const { resolved } = useThemePreference()
   const textSize = useDisplayPrefsStore((s) => s.textSize)
   const terminalFontPx = useDisplayPrefsStore((s) => s.terminalFontPx)
-  const [actionSheetOpen, setActionSheetOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
-  // The keyboard was up when More opened: a key from it gives it back.
-  const moreWithKeyboardRef = useRef(false)
-  const [contextMenuAt, setContextMenuAt] = useState<{ x: number; y: number } | null>(null)
+  // The one open menu: the touch action sheet, More's keys, or the pointer menu (terminal-menu-state).
+  const [terminalMenu, sendMenu] = useReducer(terminalMenuStep, MENU_CLOSED)
   const [textSnapshot, setTextSnapshot] = useState<TerminalText | null>(null)
-  const [findOpen, setFindOpen] = useState(false)
-  const [findSeed, setFindSeed] = useState('')
-  const [findSignal, setFindSignal] = useState(0)
+  // The find bar while it shows: the query it opened on, and a count that
+  // takes the focus back to it when it is asked for again.
+  const [find, setFind] = useState<{ seed: string; signal: number } | null>(null)
   const [hasSelection, setHasSelection] = useState(false)
   const workspace = meta?.contextKey ?? null
 
@@ -199,13 +197,12 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     const term = getTerminalRuntime(sessionId)?.handle?.term
     const selected = term?.hasSelection() ? term.getSelection() : ''
     // A one-line selection seeds the query, as in an editor.
-    setFindSeed(selected !== '' && selected.length <= 200 && !selected.includes('\n') ? selected : '')
-    setFindOpen(true)
-    setFindSignal((n) => n + 1)
+    const seed = selected !== '' && selected.length <= 200 && !selected.includes('\n') ? selected : ''
+    setFind((open) => ({ seed, signal: (open?.signal ?? 0) + 1 }))
   }, [sessionId])
 
   const closeFind = useCallback(() => {
-    setFindOpen(false)
+    setFind(null)
     getTerminalRuntime(sessionId)?.handle?.term.focus()
   }, [sessionId])
 
@@ -266,20 +263,20 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     if (active instanceof HTMLElement && rootRef.current?.contains(active)) active.blur()
   }, [])
 
-  const openMore = useCallback(() => {
-    moreWithKeyboardRef.current = keyboardOpen
-    setMoreOpen(true)
-  }, [keyboardOpen])
+  const openMore = useCallback(() => sendMenu({ type: 'openMore', withKeyboard: keyboardOpen }), [keyboardOpen])
+  // A More key closes the sheet as it is pressed; this render's state still
+  // says whether the keyboard was up when it opened.
+  const moreGivesKeyboardBack = terminalMenu.kind === 'more' && terminalMenu.withKeyboard
 
   const sendFromMore = useCallback((data: string) => {
     useTerminalStore.getState().sendInput(sessionId, data)
-    if (moreWithKeyboardRef.current) showKeyboard()
-  }, [sessionId, showKeyboard])
+    if (moreGivesKeyboardBack) showKeyboard()
+  }, [moreGivesKeyboardBack, sessionId, showKeyboard])
 
   const toggleAltFromMore = useCallback(() => {
     setModifiers({ ...modifiersRef.current, alt: !modifiersRef.current.alt })
-    if (moreWithKeyboardRef.current) showKeyboard()
-  }, [setModifiers, showKeyboard])
+    if (moreGivesKeyboardBack) showKeyboard()
+  }, [moreGivesKeyboardBack, setModifiers, showKeyboard])
 
   const reconnect = useCallback(() => {
     useTerminalStore.getState().reconnect(sessionId)
@@ -288,7 +285,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   // Touch gestures on the surface, on a phone and on a tablet however wide
   // (a mouse never counts): the long press opens the terminal menu.
   const touchMenu = isMobile || touchFirst
-  const openMenu = useCallback(() => setActionSheetOpen(true), [])
+  const openMenu = useCallback(() => sendMenu({ type: 'openActions' }), [])
   useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, onMenu: openMenu })
 
   const addToChat = useCallback(() => {
@@ -361,7 +358,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             // pointer: the terminal's menu, not the webview's menu for
             // xterm's hidden input.
             event.preventDefault()
-            if (!touchMenu) setContextMenuAt({ x: event.clientX, y: event.clientY })
+            if (!touchMenu) sendMenu({ type: 'openContext', at: { x: event.clientX, y: event.clientY } })
           }}
         />
         {textSnapshot && (
@@ -372,19 +369,19 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             onClose={closeTextView}
           />
         )}
-        {((findOpen && search) || (!isMobile && !findOpen && hasSelection)) && (
+        {((find && search) || (!isMobile && !find && hasSelection)) && (
           <div className={cn('absolute z-20 flex flex-col items-end gap-1', isMobile ? 'inset-x-1 top-1' : 'right-4 top-2')}>
-            {findOpen && search && (
+            {find && search && (
               <TerminalFindBar
                 search={search}
                 theme={resolved}
                 onClose={closeFind}
-                initialQuery={findSeed}
-                focusSignal={findSignal}
+                initialQuery={find.seed}
+                focusSignal={find.signal}
                 wide={isMobile}
               />
             )}
-            {!isMobile && !findOpen && hasSelection && (
+            {!isMobile && !find && hasSelection && (
               <Button
                 type="button"
                 size="sm"
@@ -438,23 +435,23 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       )}
 
       <TerminalActionSheet
-        open={actionSheetOpen}
-        onClose={() => setActionSheetOpen(false)}
+        open={terminalMenu.kind === 'actions'}
+        onClose={() => sendMenu({ type: 'close' })}
         onAction={runMenuAction}
       />
       <TerminalMoreSheet
-        open={moreOpen}
-        onClose={() => setMoreOpen(false)}
+        open={terminalMenu.kind === 'more'}
+        onClose={() => sendMenu({ type: 'close' })}
         onKey={sendFromMore}
         altArmed={modifiers.alt}
         onAltToggle={toggleAltFromMore}
         fontPx={terminalFontPx}
         onResetFont={() => useDisplayPrefsStore.getState().setTerminalFontPx(null)}
       />
-      {contextMenuAt && (
+      {terminalMenu.kind === 'context' && (
         <TerminalContextMenu
-          at={contextMenuAt}
-          onDismiss={() => setContextMenuAt(null)}
+          at={terminalMenu.at}
+          onDismiss={() => sendMenu({ type: 'close' })}
           hasSelection={getTerminalRuntime(sessionId)?.handle?.term.hasSelection() ?? hasSelection}
           os={getPlatform().os}
           onAction={runMenuAction}

@@ -264,6 +264,23 @@ describe('phone: key bar and command field', () => {
     act(() => { typed?.('b') })
     expect(sent).toEqual(['\x1b[Z', '\x1bb'])
   })
+
+  it('a key from More gives the keyboard back only when it was up as More opened', async () => {
+    device('phone')
+    await openTerminal()
+    term.focus.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'More keys' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Shift+Tab' }))
+    expect(term.focus).not.toHaveBeenCalled()
+
+    act(() => keyboard(true))
+    await wait(0)
+    fireEvent.click(screen.getByRole('button', { name: 'More keys' }))
+    // The keyboard goes down as the sheet takes the screen; More still remembers it was up.
+    act(() => keyboard(false))
+    fireEvent.click(await screen.findByRole('button', { name: 'Shift+Tab' }))
+    expect(term.focus).toHaveBeenCalled()
+  })
 })
 
 describe('phone: touch gestures on the terminal', () => {

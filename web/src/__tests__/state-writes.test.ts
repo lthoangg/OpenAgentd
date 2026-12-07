@@ -379,6 +379,23 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'terminal menu': {
+    file: 'components/Terminal/terminal-menu-state.ts',
+    // Held by ``useReducer(terminalMenuStep)`` in ``TerminalView``.
+    fields: ['terminalMenu'],
+    initial: [],
+    heldIn: {
+      file: 'components/Terminal/TerminalView.tsx',
+      siblings: {
+        modifiers: 'the armed Ctrl and Alt keys, mirrored from modifiersRef for drawing',
+        focusWithin: 'whether focus is inside the terminal: a fact of the page',
+        commandFieldOn: 'whether the command field shows under the key bar: a saved toggle',
+        textSnapshot: "the text Select text shows over the terminal: a target, opened from the menu after it closed",
+        find: 'the find bar while it shows, with its first query: an inline bar beside any menu',
+        hasSelection: "whether the terminal has a selection: xterm's state, mirrored",
+      },
+    },
+  },
 }
 
 /**

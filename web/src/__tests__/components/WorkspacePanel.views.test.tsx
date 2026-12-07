@@ -8,7 +8,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { gitDiffResponse } from '../git-diff-mock'
-import type React from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -29,14 +28,6 @@ mock.module('@/api/terminal', () => ({
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
   getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-mock.module('framer-motion', () => ({
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-  },
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
 }))
 
 const TASK: ScheduledTaskResponse = {

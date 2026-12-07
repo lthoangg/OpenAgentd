@@ -1,40 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
-
-// Strip framer-motion's real animation/drag machinery down to plain DOM
-// nodes. Without this, AnimatePresence keeps a "removed" toast mounted
-// during its exit transition, which races with the fake timers below and
-// has nothing to do with the auto-dismiss/status-message behavior under
-// test here.
-mock.module('framer-motion', () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: ({
-      children,
-      style: _style,
-      variants: _variants,
-      initial: _initial,
-      animate: _animate,
-      exit: _exit,
-      layout: _layout,
-      drag: _drag,
-      dragConstraints: _dragConstraints,
-      dragElastic: _dragElastic,
-      dragMomentum: _dragMomentum,
-      onDragEnd: _onDragEnd,
-      whileDrag: _whileDrag,
-      ...rest
-    }: Record<string, unknown> & { children?: React.ReactNode }) => <div {...rest}>{children}</div>,
-  },
-  useMotionValue: () => ({ get: () => 0, set: () => {} }),
-  useTransform: () => 1,
-  useReducedMotion: () => false,
-}))
 
 // Deterministic fake timers — see App.bootstrap.test.tsx for the same
 // pattern. Bun's test runner has no built-in jest-style fake timer API.

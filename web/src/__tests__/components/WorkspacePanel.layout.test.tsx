@@ -21,23 +21,6 @@ mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
   getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
 }))
-// The mocked aside does not animate; it keeps the inline style the panel
-// sets (desktop widths are a straight cut, not a tween), its ref and the
-// width target a neighbour sizes itself by.
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel, style, ref, 'data-panel-target-width': target }: {
-      children: React.ReactNode
-      className?: string
-      'aria-label'?: string
-      style?: React.CSSProperties
-      ref?: React.Ref<HTMLElement>
-      'data-panel-target-width'?: number
-    }) => <aside ref={ref} className={className} aria-label={ariaLabel} style={style} data-panel-target-width={target}>{children}</aside>,
-  },
-}))
 
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })

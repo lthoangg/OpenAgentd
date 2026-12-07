@@ -21,14 +21,6 @@ mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
   getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
 }))
-mock.module('framer-motion', () => ({
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-  },
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-}))
 
 type Interceptor = { beforeAsyncRequest?: (args: { request: Request }) => Promise<Response | void> }
 const happyDOM = (window as unknown as { happyDOM?: { settings: { fetch: { interceptor: Interceptor | null } } } }).happyDOM

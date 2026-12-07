@@ -8,7 +8,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
-import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -51,15 +50,6 @@ mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
   getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-  },
 }))
 mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise(() => {})) }))
 

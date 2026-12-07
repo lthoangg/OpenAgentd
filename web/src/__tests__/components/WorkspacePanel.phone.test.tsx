@@ -8,7 +8,6 @@
  * tablet keep the drawer under the header they had before.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -29,20 +28,6 @@ mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: false, os: 'ios', isMacOverlay: false, isFullscreen: false }),
   getPlatform: () => ({ isTauri: false, os: 'ios', isMacOverlay: false, isFullscreen: false }),
-}))
-// The mocked aside does not animate; it keeps every attribute and style the
-// panel sets, so the drawer driver can find and move it.
-mock.module('framer-motion', () => ({
-  motion: {
-    aside: ({ children, initial: _initial, animate: _animate, exit: _exit, transition: _transition, ...props }: Record<string, unknown> & { children: React.ReactNode }) => (
-      <aside {...props}>{children}</aside>
-    ),
-    // The "+" action sheet (BottomSheet).
-    div: ({ children, initial: _initial, animate: _animate, exit: _exit, transition: _transition, ref, ...props }: Record<string, unknown> & { children: React.ReactNode; ref?: React.Ref<HTMLDivElement> }) => (
-      <div ref={ref} {...props}>{children}</div>
-    ),
-  },
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
 }))
 
 let frames: Array<(now: number) => void> = []

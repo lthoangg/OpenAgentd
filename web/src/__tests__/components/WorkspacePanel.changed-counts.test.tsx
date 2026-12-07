@@ -9,7 +9,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
-import type React from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
@@ -38,15 +37,6 @@ const diffResponse = { workspace: WORKSPACE, is_git_repo: true, diff: DIFF, untr
 
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-      <aside className={className}>{children}</aside>
-    ),
-  },
-}))
 mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise(() => {})) }))
 
 beforeEach(() => {

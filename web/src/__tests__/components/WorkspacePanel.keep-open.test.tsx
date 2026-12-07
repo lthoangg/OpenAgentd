@@ -37,15 +37,6 @@ mock.module('@/lib/pdfjs-loader', () => ({
     }),
   }),
 }))
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-  },
-}))
 
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })

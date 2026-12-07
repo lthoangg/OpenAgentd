@@ -19,13 +19,6 @@ import { cleanup, render } from '@testing-library/react'
 // named imports off the mocked module's keys.
 mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('framer-motion', () => ({
-  motion: {
-    aside: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-      <aside className={className}>{children}</aside>
-    ),
-  },
-}))
 
 afterEach(cleanup)
 

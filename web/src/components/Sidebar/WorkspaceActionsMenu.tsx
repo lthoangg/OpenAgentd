@@ -21,7 +21,7 @@ import {
   ContextMenu,
   ContextMenuSeparator,
 } from '@/components/ui/context-menu'
-import { MenuShortcut } from './MenuShortcut'
+import { MenuShortcut } from '@/components/ui/kbd'
 import { WorkspaceGroupToggles } from './WorkspaceGroupToggles'
 import { copyText } from '@/lib/copy-text'
 

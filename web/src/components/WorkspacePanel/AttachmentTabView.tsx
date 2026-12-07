@@ -10,7 +10,7 @@ import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { FileLightboxGeneric, triggerDownload, type FileLightboxItem } from '../FileLightbox'
 import { PdfDocumentViewer } from '../PdfDocumentViewer'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 
 function ImageView({ item }: { item: FileLightboxItem }) {
@@ -20,7 +20,7 @@ function ImageView({ item }: { item: FileLightboxItem }) {
   if (error) {
     return (
       <div className="flex h-full items-center justify-center">
-        <DockLoadError message="Couldn't load the image." onRetry={() => { setError(false); setAttempt((n) => n + 1) }} />
+        <LoadError message="Couldn't load the image." onRetry={() => { setError(false); setAttempt((n) => n + 1) }} className="m-3" />
       </div>
     )
   }

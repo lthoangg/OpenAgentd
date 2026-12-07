@@ -7,7 +7,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
-import { MenuShortcut } from '@/components/Sidebar/MenuShortcut'
+import { MenuShortcut } from '@/components/ui/kbd'
 
 /** A key in the menu's key line, drawn as the command palette draws its keys. */
 const MENU_KEY_CLASS = 'rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text-muted)'

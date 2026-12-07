@@ -9,7 +9,7 @@ import { FileTypeIcon } from '../FileTypeIcon'
 import { cn } from '@/lib/utils'
 import { ChangeCounts } from './ChangeCounts'
 import type { ChangedFileInfo, DiffFileSection } from './diff-helpers'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 
 /**
@@ -96,7 +96,7 @@ export function CommitDetail({
     const refetch = commitDiff.refetch
     if (!refetch) return <p role="alert" className="py-2 text-xs md:text-meta text-(--color-error)">Couldn&apos;t load commit changes.</p>
     // The card around it already insets the content.
-    return <DockLoadError message="Couldn't load commit changes." onRetry={() => void refetch()} retrying={commitDiff.isFetching} className="py-2" />
+    return <LoadError message="Couldn't load commit changes." onRetry={() => void refetch()} retrying={commitDiff.isFetching} className="my-2" />
   }
 
   if (commitChangedFiles.length === 0) {

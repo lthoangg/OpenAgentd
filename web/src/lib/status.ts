@@ -33,4 +33,9 @@ export const STATUS = {
   error: { label: 'Error', tone: 'error' },
   ready: { label: 'Ready', tone: 'success' },
   connected: { label: 'Connected', tone: 'success' },
+  // Whether a computer answers: one set of words for the sidebar foot, the
+  // phone's server page, Devices and the tray (it once read Online,
+  // Unreachable, Not answering and Can't reach in four places).
+  connecting: { label: 'Connecting…', tone: 'info', spinner: true },
+  unreachable: { label: "Can't reach", tone: 'error' },
 } as const satisfies Record<string, StatusView>

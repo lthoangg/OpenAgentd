@@ -23,7 +23,7 @@ import { useStopCommand } from '@/queries/useSessionsQuery'
 import { collapseCarriageReturns } from '@/utils/command-output-text'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 import { useCommandOutput, type CommandInfo } from './useCommandOutput'
 
@@ -101,7 +101,7 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
   if (out.missing) {
     body = <p className="p-4 text-xs text-(--color-text-muted)">This command is not part of the chat any more.</p>
   } else if (!info && out.error) {
-    body = <div className="flex h-full items-center justify-center"><DockLoadError message="Couldn't load the command's output." onRetry={out.refresh} /></div>
+    body = <div className="flex h-full items-center justify-center"><LoadError message="Couldn't load the command's output." onRetry={out.refresh} className="m-3" /></div>
   } else if (!info) {
     body = <DockLinesSkeleton label="Loading the command's output" />
   } else {

@@ -99,6 +99,7 @@ import { walkSidebarRows } from './Sidebar/rowKeys'
 import { useSidebarFrame } from './Sidebar/useSidebarFrame'
 import { useSessionSearchOpen } from './Sidebar/useSessionSearchOpen'
 import { LocateFolderDialog, useLocateFolder } from './Sidebar/LocateFolder'
+import { MenuShortcut } from '@/components/ui/kbd'
 
 // Hiding undoes from the toast for as long as a delete does.
 const WORKSPACE_HIDE_UNDO_MS = 10_000
@@ -618,9 +619,7 @@ export function Sidebar({
         >
           <SquarePen size={13} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
           <span className="min-w-0 flex-1 truncate">New chat</span>
-          <kbd aria-hidden="true" className="shrink-0 font-sans text-meta font-normal text-(--color-text-muted) pointer-coarse:hidden">
-            {shortcutLabel(APP_SHORTCUTS.newSession, os)}
-          </kbd>
+          <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
         </button>
       </div>
       )}

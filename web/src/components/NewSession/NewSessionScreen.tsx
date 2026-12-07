@@ -23,7 +23,7 @@ import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/a
 import { queryKeys } from '@/queries/keys'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { DockLoadError } from '../WorkspacePanel/DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { WorkspacePicker } from './WorkspacePicker'
 import { computerMidSentence } from '@/lib/app-backend'
 
@@ -72,7 +72,7 @@ export function NewSessionScreen({
   // A failed load is not "no projects": say so (DESIGN.md → Rulebook 10). The
   // picker still opens, so Open workspace… stays in reach.
   const treeError = treeFailed && !tree
-    ? <DockLoadError message="Couldn't load folders." onRetry={() => { void refetchTree() }} retrying={treeFetching} className="" />
+    ? <LoadError message="Couldn't load folders." onRetry={() => { void refetchTree() }} retrying={treeFetching} />
     : null
   const { name: computer } = useComputerName()
 

@@ -29,7 +29,7 @@ import { LongPressButton } from '@/components/ui/long-press-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { dockTabButtonClass, dockTabClass } from '@/components/WorkspacePanel/dock-tab-styles'
 import { DockTabCloseButton } from '@/components/WorkspacePanel/DockTabCloseButton'
-import { MenuKeys } from '@/components/WorkspacePanel/MenuKeys'
+import { MenuShortcut } from '@/components/ui/kbd'
 import { getPlatform, type OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { isMenuKey, isRenameKey, menuPointFor } from '@/lib/focus/item-keys'
@@ -182,7 +182,7 @@ export function TerminalTabButton({
           >
             <Pencil size={12} aria-hidden="true" />
             <span className="flex-1">Rename</span>
-            <MenuKeys>F2</MenuKeys>
+            <MenuShortcut>F2</MenuShortcut>
           </button>
           <button
             type="button"
@@ -207,7 +207,7 @@ export function TerminalTabButton({
           >
             <X size={12} aria-hidden="true" />
             <span className="flex-1">Close</span>
-            <MenuKeys>{shortcutLabel(APP_SHORTCUTS.closeTab, os)}</MenuKeys>
+            <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.closeTab, os)}</MenuShortcut>
           </button>
           {extraMenuItems && (
             <>

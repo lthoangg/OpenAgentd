@@ -50,7 +50,7 @@ import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { planTitle } from '../ActivePlanSection'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 
 const NOW_CLASS: Record<GoalTone, string> = {
@@ -332,7 +332,7 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
   return (
     <div className="flex h-full min-h-0 flex-col" data-goal-tab>
       {sessionId && !data && isError ? (
-        <DockLoadError message="Couldn't load the goal." onRetry={() => void refetch()} retrying={isFetching} />
+        <LoadError message="Couldn't load the goal." onRetry={() => void refetch()} retrying={isFetching} className="m-3" />
       ) : !sessionId || (!goal && !isLoading) ? (
         <EmptyState icon={Target} title="No result yet" body={NO_GOAL_BODY} />
       ) : !goal ? (

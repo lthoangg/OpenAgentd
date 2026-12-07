@@ -12,7 +12,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { groupColor } from './groupColor'
-import { MenuShortcut } from './MenuShortcut'
+import { MenuShortcut } from '@/components/ui/kbd'
 
 function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
   return (

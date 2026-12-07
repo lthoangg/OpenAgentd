@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Collapsible } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CopyButton } from './CopyButton'
+import { CopyButton } from '@/components/ui/copy-button'
 import { truncateForDisplay, parsePartialJSON } from './displayText'
 
 interface ReadViewProps {

@@ -26,7 +26,7 @@ import { WORKSPACE_DIFF_STALE_MS, workspaceChangesQueryOptions, workspaceFileDif
 import { changedFilesFromResponse, fileDiffBody } from './diff-helpers'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { ChangeCounts } from './ChangeCounts'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DiffSkeleton } from './DiffSkeleton'
 import { DockRefreshButton } from './DockRefreshButton'
 
@@ -155,7 +155,7 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
         {diff.isLoading ? (
           <DiffSkeleton />
         ) : diff.isError ? (
-          <DockLoadError message="Couldn't load the diff." onRetry={() => void diff.refetch()} retrying={diff.isFetching} />
+          <LoadError message="Couldn't load the diff." onRetry={() => void diff.refetch()} retrying={diff.isFetching} className="m-3" />
         ) : fileDiff ? (
           <>
             {diff.data?.truncated && (

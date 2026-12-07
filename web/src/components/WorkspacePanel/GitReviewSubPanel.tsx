@@ -15,7 +15,7 @@ import { WORKSPACE_DIFF_STALE_MS, workspaceFileDiffQueryOptions } from '@/querie
 import type { WorkspaceChangesResponse, WorkspaceFileInfo } from '@/api/types'
 import { ChangeCounts } from './ChangeCounts'
 import { type ChangedFileInfo, fileDiffBody } from './diff-helpers'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DiffSkeleton } from './DiffSkeleton'
 import { DockRowsSkeleton } from './DockSkeleton'
 
@@ -64,7 +64,7 @@ function ChangedFileDiff({ workspace, path }: { workspace: string; path: string 
   const body = useMemo(() => fileDiffBody(diff.data, path), [diff.data, path])
   if (diff.isLoading) return <DiffSkeleton />
   if (diff.isError) {
-    return <DockLoadError message="Couldn't load the diff." onRetry={() => void diff.refetch()} retrying={diff.isFetching} />
+    return <LoadError message="Couldn't load the diff." onRetry={() => void diff.refetch()} retrying={diff.isFetching} className="m-3" />
   }
   if (!body) return <p className="px-3 py-3 text-xs text-(--color-text-subtle)">No diff body for this file.</p>
   return (
@@ -208,7 +208,7 @@ function GitReviewSubPanelView({
   if (changes.isError) {
     const refetch = changes.refetch
     if (!refetch) return <DockListNotice tone="error">Couldn&apos;t load changed files.</DockListNotice>
-    return <DockLoadError message="Couldn't load changed files." onRetry={() => void refetch()} retrying={changes.isFetching} />
+    return <LoadError message="Couldn't load changed files." onRetry={() => void refetch()} retrying={changes.isFetching} className="m-3" />
   }
   if (!changes.data?.is_git_repo) {
     // The Git toolbar (with its Refresh) shows only inside a repository, so the

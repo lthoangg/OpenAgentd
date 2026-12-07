@@ -49,7 +49,7 @@ import {
 import { MOVE_TAB_LEFT_CHORD, MOVE_TAB_RIGHT_CHORD, type DockTab, dockTabLabel, dockTabTooltip, isViewTab } from './dock-tabs'
 import type { DockOpenItem } from './DockLauncher'
 import { DockTabCloseButton } from './DockTabCloseButton'
-import { MenuKeys } from './MenuKeys'
+import { MenuShortcut } from '@/components/ui/kbd'
 import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
@@ -184,7 +184,7 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
     >
       {icon ?? <span className="w-3" aria-hidden="true" />}
       <span className="flex-1">{label}</span>
-      {shortcut && <MenuKeys>{shortcut}</MenuKeys>}
+      {shortcut && <MenuShortcut>{shortcut}</MenuShortcut>}
     </button>
   )
   const groups: ReactNode[][] = [
@@ -512,7 +512,7 @@ export function DockTabBar({
                 onClick={() => { setListMenuAt(null); onActivate(tab.id) }}
               >
                 <span className={cn('min-w-0 flex-1 truncate', !isViewTab(tab) && 'font-mono', tab.id === previewTabId && 'italic')}>{tab.title}</span>
-                {keys && <MenuKeys>{keys}</MenuKeys>}
+                {keys && <MenuShortcut>{keys}</MenuShortcut>}
                 {tab.id === activeTabId && <Check size={12} className="shrink-0" aria-hidden="true" />}
               </button>
             )

@@ -1,7 +1,7 @@
 import { TerminalSquare } from 'lucide-react'
 
 import { isShellLanguage, requestTerminalRun, useTerminalRunAvailable } from '@/lib/terminal-run'
-import { COPY_BUTTON_CLASS, CopyButton } from './ToolCall/CopyButton'
+import { COPY_BUTTON_CLASS, CopyButton } from '@/components/ui/copy-button'
 
 interface CodeBlockProps {
   children: React.ReactNode

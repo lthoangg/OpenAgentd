@@ -7,7 +7,7 @@
 import { Fragment } from 'react'
 
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
-import { MenuKeys } from '@/components/WorkspacePanel/MenuKeys'
+import { MenuShortcut } from '@/components/ui/kbd'
 import type { OS } from '@/hooks/use-platform'
 import { terminalMenuItems, type TerminalMenuAction } from './terminal-menu'
 
@@ -37,7 +37,7 @@ export function TerminalContextMenu({ at, onDismiss, hasSelection, os, onAction 
           >
             <Icon size={12} aria-hidden="true" />
             <span className="flex-1">{label}</span>
-            {keys && <MenuKeys>{keys}</MenuKeys>}
+            {keys && <MenuShortcut>{keys}</MenuShortcut>}
           </button>
         </Fragment>
       ))}

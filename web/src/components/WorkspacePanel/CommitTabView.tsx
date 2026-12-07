@@ -25,7 +25,7 @@ import {
   safeDecodeURIComponent,
 } from './diff-helpers'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 
 /** Larger commits open collapsed so the tab paints without every patch. */
@@ -122,7 +122,7 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
       {commitDiff.isLoading ? (
         <DockRowsSkeleton label="Loading commit changes" rows={3} />
       ) : commitDiff.isError ? (
-        <DockLoadError message="Couldn't load commit changes." onRetry={() => void commitDiff.refetch()} retrying={commitDiff.isFetching} />
+        <LoadError message="Couldn't load commit changes." onRetry={() => void commitDiff.refetch()} retrying={commitDiff.isFetching} className="m-3" />
       ) : files.length === 0 ? (
         <p className="px-3 py-4 text-xs text-(--color-text-subtle)">No files changed in this commit.</p>
       ) : (

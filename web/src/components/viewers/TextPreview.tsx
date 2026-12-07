@@ -18,7 +18,7 @@ import { highlightLinesAsync, plainLines, SYNC_HIGHLIGHT_BYTES } from '@/utils/h
 import { MarkdownBlock } from '@/utils/markdown'
 import { parseFrontmatter } from '../file-viewer/frontmatter'
 import { FrontmatterTable } from '../file-viewer/FrontmatterTable'
-import { DockLoadError } from '../WorkspacePanel/DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DeletedFilePreview } from './DeletedFilePreview'
 import { extOf, MAX_TEXT_PREVIEW_BYTES } from './file-kind'
 import type { MarkdownView } from './file-kind'
@@ -364,13 +364,14 @@ export function TextPreview({
   if (error) {
     if (error.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
     return (
-      <DockLoadError
+      <LoadError
         message="Couldn't load the file."
         onRetry={() => {
           setError(null)
           setLoading(true)
           setAttempt((n) => n + 1)
         }}
+        className="m-3"
       />
     )
   }

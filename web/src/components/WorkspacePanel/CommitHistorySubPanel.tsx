@@ -16,7 +16,7 @@ import {
 } from './diff-helpers'
 import { CommitDetail } from './CommitDetail'
 import { DOCK_ROW_ACTION_CLASS } from './dock-tab-styles'
-import { DockLoadError } from './DockLoadError'
+import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 import { DockListNotice } from './GitReviewSubPanel'
 
@@ -112,10 +112,11 @@ function CommitHistorySubPanelView({
     const refetch = gitHistory.refetch
     if (!refetch) return <DockListNotice tone="error">Couldn&apos;t load commit history.</DockListNotice>
     return (
-      <DockLoadError
+      <LoadError
         message="Couldn't load commit history."
         onRetry={() => void refetch()}
         retrying={gitHistory.isFetching}
+        className="m-3"
       />
     )
   }

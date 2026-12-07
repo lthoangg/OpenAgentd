@@ -11,7 +11,7 @@ import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
 import { PHONE_LABELS, type DockOpenItem } from './DockLauncher'
-import { MenuKeys } from './MenuKeys'
+import { MenuShortcut } from '@/components/ui/kbd'
 
 /** Width the menu is laid out for, so it opens right-aligned under its button. */
 export const OPEN_MENU_WIDTH = 192
@@ -40,7 +40,7 @@ export function DockOpenMenu({ at, items, onDismiss }: {
             onClick={() => { onDismiss(); item.run() }}
           >
             <span className="flex-1">{item.label}</span>
-            {item.shortcut && <MenuKeys>{item.shortcut}</MenuKeys>}
+            {item.shortcut && <MenuShortcut>{item.shortcut}</MenuShortcut>}
             {item.open && <Check size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
           </button>
         </Fragment>

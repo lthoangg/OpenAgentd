@@ -7,11 +7,12 @@
 import { useEffect } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { LoadingSplash } from '@/components/LoadingSplash'
-import { SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 
+/** The six pages and the pages under them; an editor needs its item, so links never name one. */
 function sectionFrom(value: unknown): SettingsSection | undefined {
-  return SETTINGS_SECTIONS.find((s) => s.id === value)?.id
+  return SETTINGS_SECTIONS.find((s) => s.id === value)?.id ?? SETTINGS_PAGES.find((p) => p.id === value)?.id
 }
 
 export function SettingsPage() {

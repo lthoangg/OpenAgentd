@@ -65,8 +65,7 @@ import { workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { KeepGoingTurns } from '../PlanReview/KeepGoingControl'
-import { PlanApproveButtons, planApprovalKeysHint } from '../PlanReview/PlanApproveButtons'
-import { usePlatform } from '@/hooks/use-platform'
+import { PlanApproveButtons } from '../PlanReview/PlanApproveButtons'
 import { PlanCommentsSendRow, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
 import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
@@ -177,7 +176,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // Mobile reviews dock the Comment action and the composer in the footer,
   // where they sit on the soft keyboard; the footer compacts while it is up.
   const mobile = useIsMobile()
-  const { os } = usePlatform()
   const keyboardOpen = useKeyboardOpen()
   const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, onOpenFile, onOpenPreview), [workspace, onOpenFile, onOpenPreview])
@@ -338,8 +336,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       : comments.length || commentsInChat
         ? UNSENT_COMMENTS_HINT
         : null
-  // The composer card's hint (the keys) on a keyboard; a phone says how to answer instead.
-  const footerHint = approveHint ?? decision.keepGoingTurnsProblem ?? (mobile ? REPLY_HINT : planApprovalKeysHint(os, decision.canKeepGoing))
+  // How to comment, at every width: selecting text is the only way in. The
+  // keys that answer are on the composer card beside the plan.
+  const footerHint = approveHint ?? decision.keepGoingTurnsProblem ?? REPLY_HINT
 
   const startEditing = () => {
     moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })

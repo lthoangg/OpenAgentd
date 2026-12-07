@@ -5,8 +5,8 @@
  * the real turn count in its name. Settings → Chats' "keep going by
  * default" makes the keep-going answer the main (primary) one; otherwise
  * Approve is. ⌘↵ approves and ⌘⇧↵ keeps going wherever the review is open
- * (the composer card owns the keys); `planApprovalKeysHint` says so in
- * both places.
+ * (the composer card owns the keys and says so with `planApprovalKeysHint`;
+ * the Plan tab's footer says how to comment instead).
  */
 import { Button } from '@/components/ui/button'
 import type { OS } from '@/hooks/use-platform'
@@ -14,7 +14,7 @@ import { formatChord } from '@/lib/keyboard/chord'
 import { cn } from '@/lib/utils'
 import type { PlanDecision } from './usePlanDecision'
 
-/** "⌘↵ approves · ⌘⇧↵ keeps going": the one hint under both decks. */
+/** "⌘↵ approves · ⌘⇧↵ keeps going", under the composer card's answers. */
 export function planApprovalKeysHint(os: OS, canKeepGoing: boolean): string {
   const yes = `${formatChord({ key: 'Enter', mod: true }, os)} approves`
   return canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes

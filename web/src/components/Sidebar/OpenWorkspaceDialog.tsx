@@ -8,10 +8,12 @@
  * user has trusted it ("Let agents work in …?").
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Folder } from 'lucide-react'
+import { CornerLeftUp, Folder } from 'lucide-react'
 import { workspaceLabel } from '@/utils/workspace'
 import { Button } from '@/components/ui/button'
+import { LIST_ROW_GEOMETRY, listRowSurface, listRowText } from '@/components/ui/list-row'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   Dialog,
@@ -206,9 +208,7 @@ export function OpenWorkspaceDialog({
                 brings back files they edited, up to 2 MB each.
               </DialogDescription>
             </DialogHeader>
-            <div className="rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2">
-              <p className="break-all font-mono text-xs text-(--color-text-muted)">{trustWorkspace}</p>
-            </div>
+            <p className="break-all font-mono text-xs text-(--color-text-muted)">{trustWorkspace}</p>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setTrustWorkspace(null)}>Back</Button>
               <Button variant="primary" type="button" onClick={confirmTrustedWorkspace}>Allow and open</Button>
@@ -224,17 +224,15 @@ export function OpenWorkspaceDialog({
             </DialogHeader>
             <div className="min-w-0 space-y-2">
               {selectedWorkspace && (
-                <div className="min-w-0 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2">
-                  <p className="min-w-0 font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]" title={selectedWorkspace}>
-                    {selectedWorkspace}
-                  </p>
-                </div>
+                <p className="min-w-0 font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]" title={selectedWorkspace}>
+                  {selectedWorkspace}
+                </p>
               )}
-              {error && <p className="text-xs text-(--color-error)">{error}</p>}
+              {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button variant="primary" type="button" disabled={loading} onClick={() => { void open() }}>
+              <Button variant="primary" type="button" pending={loading} onClick={() => { void open() }}>
                 {loading ? 'Opening…' : 'Choose folder…'}
               </Button>
             </DialogFooter>
@@ -246,19 +244,20 @@ export function OpenWorkspaceDialog({
               <DialogDescription>Choose a workspace folder on the server.</DialogDescription>
             </DialogHeader>
             <div className="min-w-0 space-y-2">
-              <div className="min-w-0 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2">
-                <p className="min-w-0 font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]" title={browserPath ?? undefined}>
-                  {browserPath ?? 'Loading folders…'}
-                </p>
-              </div>
-              <div className="max-h-64 space-y-1 scroll-y rounded-sm border border-(--color-border) bg-(--bg-card) p-1">
+              {/* The folder on screen, then its folders as list rows between
+                  two hairlines: a list in the dialog, not a card inside it. */}
+              <p className="min-w-0 font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]" title={browserPath ?? undefined}>
+                {browserPath ?? 'Loading folders…'}
+              </p>
+              <div data-folder-list="" className="max-h-64 space-y-px scroll-y border-y border-(--color-border-subtle) py-1">
                 {parentPath && (
                   <button
                     type="button"
-                    className="w-full rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
+                    className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
                     onClick={() => void loadBrowser(parentPath)}
                   >
-                    ..
+                    <CornerLeftUp size={12} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate">Up one folder</span>
                   </button>
                 )}
                 {loading && dirs.length === 0 && (
@@ -275,15 +274,15 @@ export function OpenWorkspaceDialog({
                   <button
                     type="button"
                     key={dir.path}
-                    className="flex w-full min-w-0 items-center gap-2 rounded-xs px-2 py-1.5 text-left text-sm hover:bg-(--color-fill-hover)"
+                    className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
                     onClick={() => void loadBrowser(dir.path)}
                   >
-                    <Folder size={14} className="shrink-0" />
+                    <Folder size={12} className="shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">{dir.name}</span>
                   </button>
                 ))}
               </div>
-              {error && <p className="text-xs text-(--color-error)">{error}</p>}
+              {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>

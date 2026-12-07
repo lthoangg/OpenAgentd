@@ -3,10 +3,13 @@
  * (``openagentd/<name>``, as the server derives it) and is shown as a line;
  * "Change" opens a field for the case where it should differ.
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 
-const INPUT_CLASS = 'min-h-9 w-full min-w-0 rounded-sm border border-(--color-border) bg-(--bg-page) px-2.5 py-1 font-mono text-xs text-(--color-text) outline-none transition-colors placeholder:text-(--color-text-muted) focus:outline-none focus:border-(--color-text-subtle) md:min-h-8 max-md:pointer-coarse:text-base'
+/** Names and branches are typed as code; 16px on a touch phone so iOS does not zoom. */
+const INPUT_CLASS = 'font-mono max-md:pointer-coarse:text-base'
 
 /** The branch the server gives a worktree named ``name`` when none is sent (``worktrees.rs``: slug, then ``openagentd/``). */
 export function defaultWorktreeBranch(name: string): string {
@@ -24,36 +27,35 @@ export function WorktreeFields({ name, branch, onNameChange, onBranchChange }: {
   const [editingBranch, setEditingBranch] = useState(branch !== '')
   const derived = defaultWorktreeBranch(name)
 
+  const nameId = useId()
+  const branchId = useId()
+
   return (
-    <div className="space-y-2.5">
-      <label className="block space-y-1 text-xs font-medium text-(--color-text-2)">
-        <span>Name</span>
-        <input
+    <div className="space-y-3">
+      <Field label="Name" htmlFor={nameId}>
+        <Input
+          id={nameId}
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
           placeholder="feature-login"
-          autoCorrect="off"
-          autoCapitalize="off"
           spellCheck={false}
           className={INPUT_CLASS}
           maxLength={80}
           autoFocus
         />
-      </label>
+      </Field>
       {editingBranch ? (
-        <label className="block space-y-1 text-xs font-medium text-(--color-text-2)">
-          <span>Branch</span>
-          <input
+        <Field label="Branch" htmlFor={branchId}>
+          <Input
+            id={branchId}
             value={branch}
             onChange={(e) => onBranchChange(e.target.value)}
             placeholder={derived}
-            autoCorrect="off"
-            autoCapitalize="off"
             spellCheck={false}
             className={INPUT_CLASS}
             maxLength={255}
           />
-        </label>
+        </Field>
       ) : (
         <p className="flex min-w-0 items-center gap-2 text-xs text-(--color-text-muted)">
           <span className="shrink-0">Branch</span>

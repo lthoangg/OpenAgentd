@@ -2,9 +2,9 @@
 // Compiler skipped; compiling it is a change of its own to verify.
 'use no memo'
 /** The worktree dialogs: Create worktree and Rename worktree. */
-import { Folder } from 'lucide-react'
 import { workspaceLabel } from '@/utils/workspace'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Dialog,
@@ -32,35 +32,32 @@ export function CreateWorktreeDialog({ worktrees, error }: { worktrees: Worktree
               Isolated copy of {worktreeTarget ? workspaceLabel(worktreeTarget) : 'this workspace'}.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2.5">
-            <div className="rounded-sm border border-(--color-border) bg-(--bg-page) px-2.5 py-1.5">
-              <div className="mb-0.5 flex items-center gap-1.5 label-caps text-(--color-text-subtle)">
-                <Folder size={12} aria-hidden="true" />
-                Source workspace
-              </div>
-              {worktreeTarget ? (
+          <div className="space-y-3">
+            {/* Where the copy comes from: one line under the title, the full
+                path in its tooltip. */}
+            {worktreeTarget && (
+              <p className="flex min-w-0 items-baseline gap-2 text-xs text-(--color-text-muted)">
+                <span className="shrink-0">From</span>
                 <Tooltip className="min-w-0">
                   <TooltipTrigger
                     className="min-w-0"
-                    render={<p className="truncate font-mono text-meta text-(--color-text-muted)">{worktreeTarget}</p>}
+                    render={<span data-worktree-source="" className="block truncate font-mono text-(--color-text-2)">{worktreeTarget}</span>}
                   />
                   <TooltipContent>{worktreeTarget}</TooltipContent>
                 </Tooltip>
-              ) : (
-                <p className="truncate font-mono text-meta text-(--color-text-muted)" />
-              )}
-            </div>
+              </p>
+            )}
             <WorktreeFields
               name={worktreeName}
               branch={worktreeBranch}
               onNameChange={setWorktreeName}
               onBranchChange={setWorktreeBranch}
             />
-            {error && <p className="mt-2 text-xs text-(--color-error)">{error}</p>}
+            {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={closeWorktreeDialog}>Cancel</Button>
-            <Button variant="primary" type="submit" disabled={worktreeLoading}>
+            <Button variant="primary" type="submit" pending={worktreeLoading}>
               {worktreeLoading ? 'Creating…' : 'Create and open'}
             </Button>
           </DialogFooter>
@@ -94,22 +91,20 @@ export function RenameWorktreeDialog({ worktrees, error }: { worktrees: Worktree
             )}
           </DialogHeader>
           <div>
-            <input
+            <Input
               ref={worktreeEditInputRef}
               value={worktreeEditTitle}
               onChange={(e) => setWorktreeEditTitle(e.target.value)}
-              autoCorrect="off"
-              autoCapitalize="off"
               spellCheck={false}
-              className="min-h-9 w-full min-w-0 rounded-sm border border-(--color-border) bg-(--bg-page) px-2.5 py-1 text-xs text-(--color-text) outline-none transition-colors focus:outline-none focus:border-(--color-text-subtle) md:min-h-8 max-md:pointer-coarse:text-base"
+              className="max-md:pointer-coarse:text-base"
               aria-label="Worktree title"
               maxLength={255}
             />
-            {error && <p className="mt-2 text-xs text-(--color-error)">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-xs text-(--color-error)">{error}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={closeWorktreeDialog}>Cancel</Button>
-            <Button variant="primary" type="submit" disabled={!worktreeEditTitle.trim() || worktreeEditLoading}>
+            <Button variant="primary" type="submit" disabled={!worktreeEditTitle.trim()} pending={worktreeEditLoading}>
               {worktreeEditLoading ? 'Saving…' : 'Save'}
             </Button>
           </DialogFooter>

@@ -130,6 +130,8 @@ describe('Sidebar workspace trust flow', () => {
     await renderSidebar()
 
     expect(await screen.findByText('Workspace does not exist')).toBeTruthy()
+    // Announced, not only painted red.
+    expect(screen.getByText('Workspace does not exist').getAttribute('role')).toBe('alert')
     expect(screen.queryByRole('heading', { name: 'Let agents work in project?' })).toBeNull()
     expect(navigate).not.toHaveBeenCalled()
     expect(loadLastWorkspace()).toBeNull()
@@ -143,6 +145,9 @@ describe('Sidebar workspace trust flow', () => {
 
     expect(dialogOpen).not.toHaveBeenCalled()
     expect(await screen.findByText('/repo/project')).toBeTruthy()
+    // The way up is named in words, a list row like the folders under it.
+    expect(screen.getByRole('button', { name: 'Up one folder' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '..' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: /open this folder/i }))
 

@@ -504,6 +504,21 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'tray reading': {
+    file: 'tray/tray-reading-state.ts',
+    // A ref, so ``load`` reads it as it is now without changing; ``reading`` mirrors it.
+    fields: ['trayReading.current'],
+    initial: [],
+    heldIn: {
+      file: 'tray/TrayPopup.tsx',
+      siblings: {
+        selectedServer: 'the server picked: a choice, which the shell may replace with Auto',
+        menuOpen: 'whether the server menu is open: a toggle',
+        activeOption: "the server menu's highlighted row: a cursor",
+        reading: 'the mirror of trayReading.current for drawing, set only by move',
+      },
+    },
+  },
 }
 
 /**

@@ -9,6 +9,7 @@ import { ServerPicker } from './ServerPicker'
 import { TRAY_STATUS_LABEL, failureReason, providerView, trayStatus } from './providerView'
 import { ariaShortcut, holdsShortcutModifier, shortcutLabel } from './shortcuts'
 import { type TrayServerOption, type TrayUsageResult, formatCheckedAt } from './usage'
+import { AUTO_SERVER, isRefreshing, NOT_READ, switchingTo as switchingToOf, trayReadingMachine, type TrayReadingEvent } from './tray-reading-state'
 
 const USAGE_COMMAND = 'get_tray_usage_summary'
 const ACTION_COMMAND = 'tray_action'
@@ -19,8 +20,6 @@ const PET_SETTINGS_COMMAND = 'pet_settings'
 const CHECKED_TICK_MS = 30_000
 /** Stable empty list, so hooks keyed on the servers don't rerun every render. */
 const NO_SERVERS: TrayServerOption[] = []
-/** The picker's first option: the server the app is on. */
-const AUTO_SERVER = 'auto'
 
 /** Native menu commands (desktop/src-tauri/src/menu.rs), plus the popup's own ``hide``. */
 type TrayAction = 'show' | 'settings' | 'quit' | 'usage_manage' | 'toggle_pet' | 'hide'
@@ -88,61 +87,48 @@ function usePetEnabled(): boolean | null {
 }
 
 export function TrayPopup() {
-  const [result, setResult] = useState<TrayUsageResult | null>(null)
-  /** The IPC call itself failed (the command answers server errors in ``result.error``). */
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedServer, setSelectedServer] = useState(AUTO_SERVER)
-  /**
-   * The name of a server just picked, until its reading arrives. Meanwhile
-   * the popup shows placeholders under it: never the last server's numbers.
-   */
-  const [switchingTo, setSwitchingTo] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeOption, setActiveOption] = useState(0)
-  const [refreshing, setRefreshing] = useState(false)
   const [, setClock] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
   /** The server to read, for `load`, which must not change with it (one read per pick). */
   const selectedRef = useRef(AUTO_SERVER)
-  /** The newest request; an answer to an older one is dropped. */
-  const requestRef = useRef(0)
-  /** `switchingTo`, for `load`. */
-  const switchRef = useRef<string | null>(null)
+  // The reading and the read on its way (tray-reading-state). A ref, so
+  // `load` reads it as it is now without changing; ``reading`` mirrors it.
+  const trayReading = useRef(NOT_READ)
+  const [reading, setReading] = useState(NOT_READ)
+  const move = useCallback((event: TrayReadingEvent) => {
+    trayReading.current = trayReadingMachine.transition(trayReading.current, event)
+    setReading(trayReading.current)
+  }, [])
+  const result = reading.last.result
+  /** The IPC call itself failed (the command answers server errors in ``result.error``). */
+  const loadError = reading.last.error
+  const switchingTo = switchingToOf(reading)
+  const refreshing = isRefreshing(reading)
   const petEnabled = usePetEnabled()
 
-  const load = useCallback(async (force = false) => {
-    const request = ++requestRef.current
+  /** Starts a read (``read`` or ``switch``) and hands its answer, tagged with its request, to the machine. */
+  const request = useCallback(async (event: Extract<TrayReadingEvent, { type: 'read' | 'switch' }>) => {
+    move(event)
+    const n = trayReading.current.n
+    const force = event.type === 'read' && event.force
     const targetServer = selectedRef.current
     try {
-      const data = await invoke<TrayUsageResult>(USAGE_COMMAND, { force, targetServer })
-      if (request !== requestRef.current) return
-      setResult(data)
-      setLoadError(null)
+      const result = await invoke<TrayUsageResult>(USAGE_COMMAND, { force, targetServer })
+      const newest = n === trayReading.current.n
+      move({ type: 'answered', n, result })
       // The shell reads Auto instead when the picked server is gone.
-      if (data.selected_server_id && data.selected_server_id !== targetServer) {
-        selectedRef.current = data.selected_server_id
-        setSelectedServer(data.selected_server_id)
+      if (newest && result.selected_server_id && result.selected_server_id !== targetServer) {
+        selectedRef.current = result.selected_server_id
+        setSelectedServer(result.selected_server_id)
       }
     } catch (err) {
-      if (request !== requestRef.current) return
-      const reason = errorText(err)
-      const name = switchRef.current
-      // Nothing was read from the picked server: say so under its name,
-      // with nothing left of the last one's reading.
-      if (name !== null) {
-        setResult((last) => last && {
-          ...last,
-          summary: null,
-          error: reason,
-          server_name: name,
-          server_id: targetServer === AUTO_SERVER ? last.server_id : targetServer,
-        })
-      }
-      setLoadError(reason)
+      move({ type: 'failed', n, reason: errorText(err) })
     }
-    switchRef.current = null
-    setSwitchingTo(null)
-  }, [])
+  }, [move])
+  const load = useCallback((force = false) => request({ type: 'read', force }), [request])
 
   useEffect(() => {
     void load()
@@ -151,10 +137,9 @@ export function TrayPopup() {
   useShellEvent(TRAY_REFRESH_EVENT, reload)
 
   const refresh = useCallback(() => {
-    if (refreshing) return
-    setRefreshing(true)
-    void load(true).finally(() => setRefreshing(false))
-  }, [load, refreshing])
+    if (isRefreshing(trayReading.current)) return
+    void load(true)
+  }, [load])
 
   const servers = result?.servers ?? NO_SERVERS
 
@@ -169,11 +154,8 @@ export function TrayPopup() {
     const option = servers.find((server) => server.id === id)
     selectedRef.current = id
     setSelectedServer(id)
-    switchRef.current = option ? optionName(option) : '…'
-    setSwitchingTo(switchRef.current)
-    setLoadError(null)
-    void load()
-  }, [load, servers])
+    void request({ type: 'switch', to: option ? optionName(option) : '…', target: id })
+  }, [request, servers])
 
   // The popup owns its keys, so the hints it shows are true wherever focus
   // sits. Claiming a key here also keeps the native menu's accelerator for

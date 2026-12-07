@@ -19,6 +19,7 @@ import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { shortcutHelp, type ShortcutHelpGroup } from '@/lib/keyboard/help'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 
 /** The groups with what matches ``query``: an area's name keeps the whole area. */
 function filterGroups(groups: ShortcutHelpGroup[], query: string): ShortcutHelpGroup[] {
@@ -38,7 +39,7 @@ function filterGroups(groups: ShortcutHelpGroup[], query: string): ShortcutHelpG
 }
 
 export function KeyboardShortcutsSheet() {
-  const open = useUIStore((s) => s.shortcutsHelpOpen)
+  const open = useUIStore((s) => isOverlayOpen(s, 'shortcutsHelp'))
   const close = useUIStore((s) => s.closeShortcutsHelp)
   const { os, isTauri } = usePlatform()
   const isPhone = useIsPhone()

@@ -350,6 +350,21 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
   },
+  // overlays
+  overlay: {
+    file: 'stores/overlay-state.ts',
+    // The one surface over the app (``useUIStore``); it starts with none open.
+    fields: ['uiOverlay'],
+    initial: [],
+    initialValues: ['NO_OVERLAY'],
+  },
+  'overlay request': {
+    file: 'stores/overlay-request-state.ts',
+    // A surface asked for before the chat view can place it (``useUIStore``).
+    fields: ['overlayRequest'],
+    initial: [],
+    initialValues: ['NO_OVERLAY_REQUEST'],
+  },
 }
 
 /**

@@ -21,6 +21,7 @@ import { useAgentsQuery } from '@/queries/useAgentsQuery'
 import { useMcpServersQuery } from '@/queries/useMcpQuery'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen, plusMenuSectionOf } from '@/stores/overlay-state'
 import { useMcpAttention } from './useMcpAttention'
 
 // The server list shows only once "+" is open: it loads while the app is idle
@@ -59,8 +60,8 @@ export interface PlusMenuProps {
 
 export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuestion = false, hasSnippets = true }: PlusMenuProps) {
   const isMobile = useIsMobile()
-  const open = useUIStore((s) => s.plusMenuOpen)
-  const section = useUIStore((s) => s.plusMenuSection)
+  const open = useUIStore((s) => isOverlayOpen(s, 'plusMenu'))
+  const section = useUIStore((s) => plusMenuSectionOf(s.uiOverlay))
   const attention = useMcpAttention(workspace)
   const attentionId = useId()
   const setOpen = (next: boolean) => {

@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SCHEDULER_LINK_SETTLE_MS, useOverlayState, type UseOverlayStateArgs } from '@/components/AgentChatView/useOverlayState'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { useFakeTimers } from '../../fake-timers'
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -53,11 +54,8 @@ function renderWithLateWorkspace() {
 
 beforeEach(() => {
   useUIStore.setState({
-    schedulerOpen: false,
-    runPickerOpen: false,
-    paletteOpen: false,
-    quickOpenOpen: false,
-    schedulerOpenPending: false,
+    uiOverlay: { kind: 'none' },
+    overlayRequest: { kind: 'none' },
     scheduledTaskFocus: null,
   })
 })
@@ -74,7 +72,7 @@ describe('scheduled tasks on desktop with a workspace', () => {
 
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
     // The Schedule tab reads the task from the store when it mounts.
     expect(useUIStore.getState().scheduledTaskFocus).toBe('task-3')
   })
@@ -89,7 +87,7 @@ describe('scheduled tasks on desktop with a workspace', () => {
     act(() => result.current.handleToggleScheduler())
     expect(result.current.workspacePanel).toBeNull()
     expect(args.toggleScheduler).not.toHaveBeenCalled()
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
   })
 
   it('takes the /scheduler link to the tab, on the linked task', () => {
@@ -98,18 +96,18 @@ describe('scheduled tasks on desktop with a workspace', () => {
     act(() => useUIStore.getState().requestSchedulerOpen('task-9'))
 
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
     expect(useUIStore.getState().scheduledTaskFocus).toBe('task-9')
   })
 
   it('closes an overlay that was open when the tab opens, so the two are never up together', () => {
     const { result } = renderOverlay()
-    act(() => useUIStore.setState({ schedulerOpen: true }))
+    act(() => useUIStore.setState({ uiOverlay: { kind: 'scheduler' } }))
 
     act(() => dispatchAppEvent(APP_EVENTS.openScheduler))
 
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
   })
 })
 
@@ -123,7 +121,7 @@ describe('scheduled tasks without a workspace', () => {
     })
 
     expect(args.toggleScheduler).toHaveBeenCalledTimes(1)
-    expect(useUIStore.getState().schedulerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
     expect(result.current.dockViewRequest).toBeNull()
     expect(result.current.workspacePanel).toBeNull()
     expect(useUIStore.getState().scheduledTaskFocus).toBe('task-3')
@@ -134,7 +132,7 @@ describe('scheduled tasks without a workspace', () => {
 
     act(() => result.current.handleToggleScheduler())
     expect(args.toggleScheduler).toHaveBeenCalledTimes(1)
-    expect(useUIStore.getState().schedulerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
   })
 })
 
@@ -146,22 +144,22 @@ describe('a /scheduler link before the workspace is known', () => {
       act(() => useUIStore.getState().requestSchedulerOpen('task-9'))
 
       // Nothing opens yet: the bare route is still restoring the last workspace.
-      expect(useUIStore.getState().schedulerOpen).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
       expect(result.current.dockViewRequest).toBeNull()
-      expect(useUIStore.getState().schedulerOpenPending).toBe(true)
+      expect(useUIStore.getState().overlayRequest.kind === 'scheduler').toBe(true)
 
       act(() => timers.tick(SCHEDULER_LINK_SETTLE_MS - 100))
       rerender({ workspace: '/repo/project' })
 
       expect(result.current.workspacePanel).toBe('changed')
       expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-      expect(useUIStore.getState().schedulerOpen).toBe(false)
-      expect(useUIStore.getState().schedulerOpenPending).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
+      expect(useUIStore.getState().overlayRequest.kind === 'scheduler').toBe(false)
       expect(useUIStore.getState().scheduledTaskFocus).toBe('task-9')
 
       // The settle timer is gone with it: no overlay later either.
       act(() => timers.tick(SCHEDULER_LINK_SETTLE_MS * 2))
-      expect(useUIStore.getState().schedulerOpen).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
     } finally {
       timers.restore()
     }
@@ -172,13 +170,13 @@ describe('a /scheduler link before the workspace is known', () => {
     try {
       const { result, toggleScheduler } = renderWithLateWorkspace()
       act(() => useUIStore.getState().requestSchedulerOpen('task-9'))
-      expect(useUIStore.getState().schedulerOpen).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
 
       act(() => timers.tick(SCHEDULER_LINK_SETTLE_MS))
 
       expect(toggleScheduler).toHaveBeenCalledTimes(1)
-      expect(useUIStore.getState().schedulerOpen).toBe(true)
-      expect(useUIStore.getState().schedulerOpenPending).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
+      expect(useUIStore.getState().overlayRequest.kind === 'scheduler').toBe(false)
       expect(result.current.dockViewRequest).toBeNull()
       expect(useUIStore.getState().scheduledTaskFocus).toBe('task-9')
     } finally {
@@ -192,12 +190,26 @@ describe('scheduled tasks on a phone', () => {
     const withWorkspace = renderOverlay({ isMobile: true })
     act(() => dispatchAppEvent(APP_EVENTS.openScheduler))
     expect(withWorkspace.result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
     cleanup()
 
     const without = renderOverlay({ isMobile: true, workspace: null })
     act(() => dispatchAppEvent(APP_EVENTS.openScheduler))
     expect(without.args.toggleScheduler).toHaveBeenCalledTimes(1)
-    expect(useUIStore.getState().schedulerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
+  })
+
+  it('a /scheduler link opens the sheet over Chats at once: a phone never restores a workspace to wait for', () => {
+    const timers = useFakeTimers()
+    try {
+      renderOverlay({ isMobile: true, workspace: null })
+      act(() => useUIStore.getState().requestSchedulerOpen('task-3'))
+
+      expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
+      expect(useUIStore.getState().overlayRequest.kind).toBe('none')
+      expect(useUIStore.getState().scheduledTaskFocus).toBe('task-3')
+    } finally {
+      timers.restore()
+    }
   })
 })

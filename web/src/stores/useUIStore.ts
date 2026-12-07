@@ -4,11 +4,26 @@
  * shared store lets shortcuts and command palette items coordinate modal
  * visibility from one path.
  *
- * Mirrors the size and shape of ``useToastStore`` — Zustand + immer, no
- * persistence, no derived selectors.
+ * Which surface floats over the app is one machine field, ``uiOverlay``
+ * (``overlay-state.ts``): opening one replaces the one that was. A surface
+ * asked for before the chat view can place it is another, ``overlayRequest``
+ * (``overlay-request-state.ts``). Read them with ``isOverlayOpen`` and the
+ * ``…Of`` selectors (``overlay-state.ts``), never as stored flags.
  */
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
+import {
+  NO_OVERLAY,
+  coversSettings,
+  overlayMachine,
+  type Overlay,
+  type OverlayEvent,
+  type PlusMenuSection,
+  type RunPickerFocus,
+} from './overlay-state'
+import { NO_OVERLAY_REQUEST, overlayRequestMachine, type AskedOverlay, type OverlayRequest } from './overlay-request-state'
+
+export type { PlusMenuSection, RunPickerFocus }
 
 /**
  * Weak back-reference to closeSettings, set by useSettingsStore at module
@@ -21,29 +36,8 @@ export function _registerCloseSettings(fn: () => void): void {
 }
 
 interface UIStore {
-  schedulerOpen: boolean
-  /**
-   * The run picker (model, thinking, account) over the composer's run chip;
-   * ⇧⌘A, ``/model``, ``/think`` and the palette open it.
-   */
-  runPickerOpen: boolean
-  /** Where the run picker puts focus as it opens. */
-  runPickerFocus: RunPickerFocus
-  /** The composer's "+" menu; ``plusMenuSection`` scrolls it to a part (``/mcp``). */
-  plusMenuOpen: boolean
-  plusMenuSection: PlusMenuSection | null
-  paletteOpen: boolean
-  /** Ids of the palette pages it opens on, outermost first; empty for the root list. */
-  palettePage: string[]
-  /** Bumped when the palette opens at a page, so an open palette remounts there. */
-  paletteKey: number
-  quickOpenOpen: boolean
-  /** What Quick Open searches for as it opens; empty from its shortcut. */
-  quickOpenQuery: string
-  /** Telemetry overlay (mounted at the app root, reachable from any route). */
-  telemetryOpen: boolean
-  /** Keyboard Shortcuts sheet (app root). */
-  shortcutsHelpOpen: boolean
+  /** The one surface open over the app, if any; changed only through ``overlayMachine``. */
+  uiOverlay: Overlay
   /**
    * Task the scheduler should open on next (a sidebar click), or
    * ``NEW_SCHEDULED_TASK`` for its create form; taken once.
@@ -51,19 +45,17 @@ interface UIStore {
   scheduledTaskFocus: string | null
   focusScheduledTask: (taskId: string | null) => void
   /**
-   * A deep link asked for the scheduler. Kept until the chat view takes it,
-   * because on a cold start the link arrives before that view mounts.
+   * A surface asked for (a deep link, Usage from anywhere), kept until the
+   * chat view takes it, because on a cold start the ask arrives before that
+   * view mounts; changed only through ``overlayRequestMachine``.
    */
-  schedulerOpenPending: boolean
-  /** Open the scheduler (on ``taskId`` when set) once the chat view can. */
+  overlayRequest: OverlayRequest
+  /** Ask for the scheduler (on ``taskId`` when set) once the chat view can open it. */
   requestSchedulerOpen: (taskId: string | null) => void
-  /** Clear a pending scheduler request; true when there was one. */
-  takeSchedulerOpenRequest: () => boolean
-  /** Usage was asked for: the chat view opens its canvas tab, or the overlay without a workspace. */
-  usageOpenPending: boolean
+  /** Ask for Usage: the chat view opens its canvas tab, or the overlay without a workspace. */
   requestUsageOpen: () => void
-  /** Clear a pending Usage request; true when there was one. */
-  takeUsageOpenRequest: () => boolean
+  /** Take the pending request, once; ``null`` when there is none (another view took it). */
+  takeOverlayRequest: () => AskedOverlay | null
   /**
    * Text a deep link (``openagentd://new?prompt=…``) asked to put in a new
    * draft's composer in ``workspace``. Kept until that draft's composer
@@ -78,6 +70,7 @@ interface UIStore {
   toggleRunPicker: () => void
   /** Open the run picker focused on ``focus`` (stays open when it already is). */
   openRunPicker: (focus?: RunPickerFocus) => void
+  /** The composer's "+" menu; ``section`` scrolls it to a part (``/mcp``). */
   openPlusMenu: (section?: PlusMenuSection | null) => void
   closePlusMenu: () => void
   togglePalette: () => void
@@ -101,221 +94,72 @@ interface UIStore {
   closeAll: () => void
 }
 
-export type RunPickerFocus = 'model' | 'thinking'
-export type PlusMenuSection = 'mcp'
 /** ``scheduledTaskFocus`` value that opens the scheduler's create form. */
 export const NEW_SCHEDULED_TASK = ':new'
 
 export const useUIStore = create<UIStore>()(
-  immer((set, get) => ({
-    schedulerOpen: false,
-    runPickerOpen: false,
-    runPickerFocus: 'model',
-    plusMenuOpen: false,
-    plusMenuSection: null,
-    paletteOpen: false,
-    palettePage: [],
-    paletteKey: 0,
-    quickOpenOpen: false,
-    quickOpenQuery: '',
-    telemetryOpen: false,
-    shortcutsHelpOpen: false,
-    scheduledTaskFocus: null,
-    focusScheduledTask: (taskId) => set((state) => { state.scheduledTaskFocus = taskId }),
-    schedulerOpenPending: false,
-    requestSchedulerOpen: (taskId) => set((state) => {
-      state.scheduledTaskFocus = taskId
-      state.schedulerOpenPending = true
-    }),
-    takeSchedulerOpenRequest: () => {
-      if (!get().schedulerOpenPending) return false
-      set((state) => { state.schedulerOpenPending = false })
-      return true
-    },
-    usageOpenPending: false,
-    requestUsageOpen: () => {
-      // Usage comes forward wherever it opens: the other surfaces step aside.
-      set((state) => {
-        state.usageOpenPending = true
-        state.schedulerOpen = false
-        state.runPickerOpen = false
-        state.paletteOpen = false
-        state.quickOpenOpen = false
-        state.shortcutsHelpOpen = false
-      })
-      _closeSettings?.()
-    },
-    takeUsageOpenRequest: () => {
-      if (!get().usageOpenPending) return false
-      set((state) => { state.usageOpenPending = false })
-      return true
-    },
-    composerPrefill: null,
-    requestComposerPrefill: (workspace, text) => set((state) => {
-      state.composerPrefill = { workspace, text }
-    }),
-    takeComposerPrefill: (workspace) => {
-      const pending = get().composerPrefill
-      if (!pending || pending.workspace !== workspace) return null
-      set((state) => { state.composerPrefill = null })
-      return pending.text
-    },
-    toggleScheduler: () => {
-      set((state) => {
-        const nextOpen = !state.schedulerOpen
-        state.schedulerOpen = nextOpen
-        if (nextOpen) {
-          state.runPickerOpen = false
-          state.paletteOpen = false
-          state.quickOpenOpen = false
-          state.telemetryOpen = false
-          state.shortcutsHelpOpen = false
-        }
-      })
-      if (useUIStore.getState().schedulerOpen) _closeSettings?.()
-    },
-    toggleRunPicker: () => {
-      set((state) => {
-        const nextOpen = !state.runPickerOpen
-        state.runPickerOpen = nextOpen
-        if (nextOpen) {
-          state.runPickerFocus = 'model'
-          state.plusMenuOpen = false
-          state.schedulerOpen = false
-          state.paletteOpen = false
-          state.quickOpenOpen = false
-          state.telemetryOpen = false
-          state.shortcutsHelpOpen = false
-        }
-      })
-      if (useUIStore.getState().runPickerOpen) _closeSettings?.()
-    },
-    openRunPicker: (focus = 'model') => {
-      set((state) => {
-        state.runPickerOpen = true
-        state.runPickerFocus = focus
-        state.plusMenuOpen = false
-        state.schedulerOpen = false
-        state.paletteOpen = false
-        state.quickOpenOpen = false
-        state.telemetryOpen = false
-        state.shortcutsHelpOpen = false
-      })
-      _closeSettings?.()
-    },
-    openPlusMenu: (section = null) => {
-      set((state) => {
-        state.plusMenuOpen = true
-        state.plusMenuSection = section
-        state.runPickerOpen = false
-      })
-    },
-    closePlusMenu: () => set((state) => {
-      state.plusMenuOpen = false
-      state.plusMenuSection = null
-    }),
-    togglePalette: () => {
-      set((state) => {
-        const nextOpen = !state.paletteOpen
-        state.paletteOpen = nextOpen
-        if (nextOpen) {
-          state.palettePage = []
-          state.schedulerOpen = false
-          state.runPickerOpen = false
-          state.quickOpenOpen = false
-          state.telemetryOpen = false
-          state.shortcutsHelpOpen = false
-        }
-      })
-      if (useUIStore.getState().paletteOpen) _closeSettings?.()
-    },
-    openPaletteAt: (page) => {
-      set((state) => {
-        const samePage = state.palettePage.length === page.length && state.palettePage.every((id, i) => id === page[i])
-        if (state.paletteOpen && samePage) {
-          state.paletteOpen = false
-          return
-        }
-        state.paletteOpen = true
-        state.palettePage = page
-        state.paletteKey += 1
-        state.schedulerOpen = false
-        state.runPickerOpen = false
-        state.quickOpenOpen = false
-        state.telemetryOpen = false
-        state.shortcutsHelpOpen = false
-      })
-      if (useUIStore.getState().paletteOpen) _closeSettings?.()
-    },
-    toggleQuickOpen: () => {
-      set((state) => {
-        const nextOpen = !state.quickOpenOpen
-        state.quickOpenOpen = nextOpen
-        if (nextOpen) {
-          state.quickOpenQuery = ''
-          state.schedulerOpen = false
-          state.runPickerOpen = false
-          state.paletteOpen = false
-          state.telemetryOpen = false
-          state.shortcutsHelpOpen = false
-        }
-      })
-      if (useUIStore.getState().quickOpenOpen) _closeSettings?.()
-    },
-    openQuickOpen: (query) => {
-      set((state) => {
-        state.quickOpenOpen = true
-        state.quickOpenQuery = query
-        state.schedulerOpen = false
-        state.runPickerOpen = false
-        state.paletteOpen = false
-        state.telemetryOpen = false
-        state.shortcutsHelpOpen = false
-      })
-      _closeSettings?.()
-    },
-    openTelemetry: () => {
-      set((state) => {
-        state.telemetryOpen = true
-        state.schedulerOpen = false
-        state.runPickerOpen = false
-        state.paletteOpen = false
-        state.quickOpenOpen = false
-        state.shortcutsHelpOpen = false
-      })
-      _closeSettings?.()
-    },
-    toggleTelemetry: () => {
-      if (get().telemetryOpen) get().closeTelemetry()
-      else get().openTelemetry()
-    },
-    toggleShortcutsHelp: () => {
-      set((state) => {
-        const nextOpen = !state.shortcutsHelpOpen
-        state.shortcutsHelpOpen = nextOpen
-        if (nextOpen) {
-          state.schedulerOpen = false
-          state.runPickerOpen = false
-          state.paletteOpen = false
-          state.quickOpenOpen = false
-          state.telemetryOpen = false
-        }
-      })
-      if (useUIStore.getState().shortcutsHelpOpen) _closeSettings?.()
-    },
-    closeShortcutsHelp: () => set((state) => { state.shortcutsHelpOpen = false }),
-    closeScheduler: () => set((state) => { state.schedulerOpen = false }),
-    closeRunPicker: () => set((state) => { state.runPickerOpen = false }),
-    closePalette: () => set((state) => { state.paletteOpen = false }),
-    closeQuickOpen: () => set((state) => { state.quickOpenOpen = false }),
-    closeTelemetry: () => set((state) => { state.telemetryOpen = false }),
-    closeAll: () => set((state) => {
-      state.schedulerOpen = false
-      state.runPickerOpen = false
-      state.paletteOpen = false
-      state.quickOpenOpen = false
-      state.telemetryOpen = false
-      state.shortcutsHelpOpen = false
-    }),
-  }))
+  immer((set, get) => {
+    /** The one way the overlay changes; a surface that now covers Settings closes it. */
+    const move = (event: OverlayEvent) => {
+      const before = get().uiOverlay
+      set((state) => { state.uiOverlay = overlayMachine.transition(state.uiOverlay, event) })
+      const after = get().uiOverlay
+      if (after !== before && coversSettings(after)) _closeSettings?.()
+    }
+    const request = (asked: AskedOverlay) => set((state) => {
+      state.overlayRequest = overlayRequestMachine.transition(state.overlayRequest, { type: 'requested', request: asked })
+    })
+    return {
+      uiOverlay: NO_OVERLAY,
+      scheduledTaskFocus: null,
+      focusScheduledTask: (taskId) => set((state) => { state.scheduledTaskFocus = taskId }),
+      overlayRequest: NO_OVERLAY_REQUEST,
+      requestSchedulerOpen: (taskId) => request({ kind: 'scheduler', taskId }),
+      requestUsageOpen: () => {
+        request({ kind: 'usage' })
+        move({ type: 'usageRequested' })
+        // Usage comes forward wherever it opens, over Settings too.
+        _closeSettings?.()
+      },
+      takeOverlayRequest: () => {
+        const asked = get().overlayRequest
+        if (asked.kind === 'none' || !overlayRequestMachine.can(asked, { type: 'taken' })) return null
+        set((state) => {
+          state.overlayRequest = overlayRequestMachine.transition(state.overlayRequest, { type: 'taken' })
+          // The link's task, if any, is where the scheduler opens.
+          if (asked.kind === 'scheduler') state.scheduledTaskFocus = asked.taskId
+        })
+        return asked
+      },
+      composerPrefill: null,
+      requestComposerPrefill: (workspace, text) => set((state) => {
+        state.composerPrefill = { workspace, text }
+      }),
+      takeComposerPrefill: (workspace) => {
+        const pending = get().composerPrefill
+        if (!pending || pending.workspace !== workspace) return null
+        set((state) => { state.composerPrefill = null })
+        return pending.text
+      },
+      toggleScheduler: () => move({ type: 'toggle', to: { kind: 'scheduler' } }),
+      toggleRunPicker: () => move({ type: 'toggle', to: { kind: 'runPicker', focus: 'model' } }),
+      openRunPicker: (focus = 'model') => move({ type: 'open', to: { kind: 'runPicker', focus } }),
+      openPlusMenu: (section = null) => move({ type: 'open', to: { kind: 'plusMenu', section } }),
+      closePlusMenu: () => move({ type: 'close', kind: 'plusMenu' }),
+      togglePalette: () => move({ type: 'toggle', to: { kind: 'palette', page: [] } }),
+      openPaletteAt: (page) => move({ type: 'openPaletteAt', page }),
+      toggleQuickOpen: () => move({ type: 'toggle', to: { kind: 'quickOpen', query: '' } }),
+      openQuickOpen: (query) => move({ type: 'open', to: { kind: 'quickOpen', query } }),
+      openTelemetry: () => move({ type: 'open', to: { kind: 'telemetry' } }),
+      toggleTelemetry: () => move({ type: 'toggle', to: { kind: 'telemetry' } }),
+      toggleShortcutsHelp: () => move({ type: 'toggle', to: { kind: 'shortcutsHelp' } }),
+      closeShortcutsHelp: () => move({ type: 'close', kind: 'shortcutsHelp' }),
+      closeScheduler: () => move({ type: 'close', kind: 'scheduler' }),
+      closeRunPicker: () => move({ type: 'close', kind: 'runPicker' }),
+      closePalette: () => move({ type: 'close', kind: 'palette' }),
+      closeQuickOpen: () => move({ type: 'close', kind: 'quickOpen' }),
+      closeTelemetry: () => move({ type: 'close', kind: 'telemetry' }),
+      closeAll: () => move({ type: 'closeAll' }),
+    }
+  })
 )

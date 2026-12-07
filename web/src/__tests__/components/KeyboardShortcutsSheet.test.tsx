@@ -6,6 +6,7 @@ import { getPlatform } from '@/hooks/use-platform'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { useAppShortcut } from '@/lib/keyboard/hooks'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 
 const MOD = getPlatform().os === 'macos' ? { metaKey: true } : { ctrlKey: true }
 const press = (init: KeyboardEventInit) => act(() => {
@@ -40,18 +41,18 @@ describe('KeyboardShortcutsSheet', () => {
     act(() => useUIStore.getState().toggleShortcutsHelp())
     await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })
     press({ key: 'Escape' })
-    await waitFor(() => expect(useUIStore.getState().shortcutsHelpOpen).toBe(false))
+    await waitFor(() => expect(isOverlayOpen(useUIStore.getState(), 'shortcutsHelp')).toBe(false))
     act(() => useUIStore.getState().toggleShortcutsHelp())
     await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })
     press({ key: '/', ...MOD })
-    expect(useUIStore.getState().shortcutsHelpOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'shortcutsHelp')).toBe(false)
   })
 
   it('gives way to the palette like the other overlays', () => {
     act(() => useUIStore.getState().toggleShortcutsHelp())
     act(() => useUIStore.getState().togglePalette())
-    expect(useUIStore.getState().shortcutsHelpOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'shortcutsHelp')).toBe(false)
     act(() => useUIStore.getState().toggleShortcutsHelp())
-    expect(useUIStore.getState().paletteOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'palette')).toBe(false)
   })
 })

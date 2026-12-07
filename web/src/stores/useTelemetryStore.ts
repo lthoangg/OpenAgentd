@@ -1,8 +1,8 @@
 /**
  * useTelemetryStore — what the telemetry overlay shows.
  *
- * Visibility lives in ``useUIStore.telemetryOpen`` alongside the other
- * mutually exclusive overlays; this store keeps the view: time range,
+ * Whether it shows is ``useUIStore.uiOverlay`` (one surface over the app at
+ * a time, ``overlay-state.ts``); this store keeps the view: time range,
  * filters, "failed only", and the open trace. Only the range persists —
  * filters point at workspaces and models that may be gone next launch, and
  * an open trace should not reappear after a reload.

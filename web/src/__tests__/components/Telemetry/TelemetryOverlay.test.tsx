@@ -19,11 +19,12 @@ mock.module('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 import { TelemetryOverlay } from '@/components/Telemetry/TelemetryOverlay'
 import { openTelemetry as askForUsage, useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 
 /** Usage with no workspace: the chat view hands the request to this overlay. */
 function openTelemetry(options: Parameters<typeof askForUsage>[0] = {}) {
   askForUsage(options)
-  useUIStore.getState().takeUsageOpenRequest()
+  useUIStore.getState().takeOverlayRequest()
   useUIStore.getState().openTelemetry()
 }
 
@@ -76,7 +77,7 @@ afterEach(() => {
   if (originalFetch) globalThis.fetch = originalFetch
   originalFetch = undefined
   server.close()
-  useUIStore.setState({ telemetryOpen: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
   useTelemetryStore.setState({ days: 7, workspace: null, model: null, session: null, errorsOnly: false, traceId: null, spanId: null })
   localStorage.removeItem('oa.telemetry.v1')
 })
@@ -111,7 +112,7 @@ describe('TelemetryOverlay', () => {
     expect(backdrop).not.toBeNull()
     fireEvent.click(backdrop as HTMLElement)
 
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
   })
 
   it('renders nothing until opened, then the overview', async () => {
@@ -145,7 +146,7 @@ describe('TelemetryOverlay', () => {
     await screen.findByText('No usage yet')
 
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
   })
 
   it('Escape and Back leave a trace before closing', async () => {
@@ -156,7 +157,7 @@ describe('TelemetryOverlay', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(useTelemetryStore.getState().traceId).toBeNull()
-    expect(useUIStore.getState().telemetryOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(true)
 
     act(() => useTelemetryStore.getState().openTrace('trace-9'))
     await user.click(screen.getByRole('button', { name: 'Back to usage' }))
@@ -181,14 +182,14 @@ describe('TelemetryOverlay', () => {
     act(() => useTelemetryStore.getState().selectSpan('run'))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(useTelemetryStore.getState()).toMatchObject({ spanId: null, traceId: 'trace-9' })
-    expect(useUIStore.getState().telemetryOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(true)
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(useTelemetryStore.getState().traceId).toBeNull()
-    expect(useUIStore.getState().telemetryOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(true)
 
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
   })
 
   it('the close button closes from any view', async () => {
@@ -196,7 +197,7 @@ describe('TelemetryOverlay', () => {
     renderOverlay()
     act(() => openTelemetry({ traceId: 'trace-9' }))
     await user.click(screen.getByRole('button', { name: 'Close usage' }))
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
   })
 
   it('"Open chat" closes the overlay and routes to the session', async () => {
@@ -205,7 +206,7 @@ describe('TelemetryOverlay', () => {
     act(() => openTelemetry({ traceId: 'trace-9' }))
 
     await user.click(await screen.findByRole('button', { name: 'Open chat' }))
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'sess-9' } }))
   })
 })

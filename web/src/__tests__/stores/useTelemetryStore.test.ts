@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { isTelemetryRange, openTelemetry, useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 
 afterEach(() => {
   useTelemetryStore.setState({ days: 7, workspace: null, model: null, session: null, errorsOnly: false, traceId: null, spanId: null })
-  useUIStore.setState({ telemetryOpen: false, schedulerOpen: false, usageOpenPending: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' }, overlayRequest: { kind: 'none' } })
   useSettingsStore.getState().closeSettings()
   localStorage.removeItem('oa.telemetry.v1')
 })
@@ -14,7 +15,7 @@ afterEach(() => {
 describe('useTelemetryStore', () => {
   it('openTelemetry asks for Usage on the requested range and trace', () => {
     openTelemetry({ days: 30, traceId: 'trace-1' })
-    expect(useUIStore.getState().usageOpenPending).toBe(true)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
     expect(useTelemetryStore.getState()).toMatchObject({ days: 30, traceId: 'trace-1' })
   })
 
@@ -71,13 +72,13 @@ describe('useTelemetryStore', () => {
     useSettingsStore.getState().openSettings()
     openTelemetry()
     expect(useSettingsStore.getState().open).toBe(false)
-    expect(useUIStore.getState().usageOpenPending).toBe(true)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
   })
 
   it('opening Settings closes telemetry', () => {
     useUIStore.getState().openTelemetry()
     useSettingsStore.getState().openSettings()
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
   })
 
   it('clearFilters resets workspace, model, session, and failed-only', () => {

@@ -76,9 +76,8 @@ mock.module('@/components/composer/ContextMeter', () => ({
 
 mock.module('@/stores/useUIStore', () => ({
   useUIStore: (selector: (state: Record<string, unknown>) => unknown) => selector({
-    schedulerOpen: false,
-    runPickerOpen: false,
-    paletteOpen: false,
+    uiOverlay: { kind: 'none' },
+    overlayRequest: { kind: 'none' },
     toggleScheduler: () => {},
     toggleRunPicker: () => {},
     togglePalette: () => {},

@@ -21,6 +21,7 @@ import type { UseOverlayStateArgs } from '@/components/AgentChatView/useOverlayS
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import type { PendingQuestion } from '@/api/question-types'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 
@@ -42,7 +43,7 @@ function renderOverlay(overrides: Partial<UseOverlayStateArgs> = {}) {
 }
 
 beforeEach(() => {
-  useUIStore.setState({ schedulerOpen: false, runPickerOpen: false, paletteOpen: false, quickOpenOpen: false })
+  useUIStore.setState({ uiOverlay: { kind: 'none' } })
   useAgentStore.setState({ questionCard: questionCardOf(null) })
   useBtwStore.setState({ sessions: {} })
 })
@@ -89,7 +90,7 @@ describe('useOverlayState dock views', () => {
     act(() => result.current.handleToggleScheduler())
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 2 })
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
   })
 
   it('has no tasks popover on mobile (the list stays in the thread) but opens the scheduler in the dock sheet', () => {
@@ -102,7 +103,7 @@ describe('useOverlayState dock views', () => {
 
     act(() => result.current.handleToggleScheduler())
     expect(args.toggleScheduler).not.toHaveBeenCalled()
-    expect(useUIStore.getState().schedulerOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
 
@@ -117,7 +118,7 @@ describe('useOverlayState dock views', () => {
 
     act(() => result.current.handleToggleScheduler())
     expect(args.toggleScheduler).toHaveBeenCalledTimes(1)
-    expect(useUIStore.getState().schedulerOpen).toBe(true)
+    expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
   })
 
   it('falls back to the overlay on desktop without a workspace', () => {

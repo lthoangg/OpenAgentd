@@ -16,6 +16,7 @@ import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { queryKeys } from '@/queries/keys'
 import type { SessionGoal, SessionPlan } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
@@ -204,7 +205,7 @@ describe('Review dock "+" menu', () => {
   // the right edge), the empty launcher opens each in one tap and the "+"
   // menu, beside open tabs, in two.
   describe('on a phone, without the More sheet', () => {
-    beforeEach(() => useUIStore.setState({ quickOpenOpen: false }))
+    beforeEach(() => useUIStore.setState({ uiOverlay: { kind: 'none' } }))
 
     it('opens find file and terminal from the empty launcher in one tap', async () => {
       await renderPanel({ mobile: true, plan: null })
@@ -212,7 +213,7 @@ describe('Review dock "+" menu', () => {
       const launcher = () => screen.getByRole('group', { name: 'Open in canvas' })
 
       await user.click(within(launcher()).getByRole('button', { name: /^Find file…/ }))
-      expect(useUIStore.getState().quickOpenOpen).toBe(true)
+      expect(isOverlayOpen(useUIStore.getState(), 'quickOpen')).toBe(true)
 
       await user.click(within(launcher()).getByRole('button', { name: 'Terminal' }))
       expect(screen.getByRole('button', { name: /^Close Terminal 1/ })).toBeTruthy()
@@ -236,7 +237,7 @@ describe('Review dock "+" menu', () => {
       expect(screen.getByRole('button', { name: 'Automations' }).getAttribute('aria-current')).toBe('true')
 
       await user.click(within(await openMenu()).getByRole('menuitem', { name: 'Find file…' }))
-      expect(useUIStore.getState().quickOpenOpen).toBe(true)
+      expect(isOverlayOpen(useUIStore.getState(), 'quickOpen')).toBe(true)
     })
   })
 

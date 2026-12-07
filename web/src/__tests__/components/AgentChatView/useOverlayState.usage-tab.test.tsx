@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SCHEDULER_LINK_SETTLE_MS, useOverlayState } from '@/components/AgentChatView/useOverlayState'
 import { openTelemetry, useTelemetryStore } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen } from '@/stores/overlay-state'
 import { USAGE_TAB, dockTabLabel, viewTab } from '@/components/WorkspacePanel/dock-tabs'
 import { dockOpenItems } from '@/components/WorkspacePanel/DockLauncher'
 import { useFakeTimers } from '../../fake-timers'
@@ -37,7 +38,7 @@ function renderOverlay(workspace: string | null, isMobile = false) {
 }
 
 beforeEach(() => {
-  useUIStore.setState({ telemetryOpen: false, usageOpenPending: false, schedulerOpen: false, paletteOpen: false })
+  useUIStore.setState({ overlayRequest: { kind: 'none' }, uiOverlay: { kind: 'none' } })
   useTelemetryStore.setState({ days: 30, traceId: null, session: null })
 })
 afterEach(cleanup)
@@ -56,8 +57,8 @@ describe('the Usage tab', () => {
 
     expect(result.current.workspacePanel).toBe('changed')
     expect(result.current.dockViewRequest).toEqual({ view: 'usage', key: 1 })
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
-    expect(useUIStore.getState().usageOpenPending).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
+    expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(false)
     expect(useTelemetryStore.getState().days).toBe(7)
   })
 
@@ -65,7 +66,7 @@ describe('the Usage tab', () => {
     const { result } = renderOverlay('/repo/project', true)
     act(() => openTelemetry())
     expect(result.current.dockViewRequest).toEqual({ view: 'usage', key: 1 })
-    expect(useUIStore.getState().telemetryOpen).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
   })
 
   it('waits for a workspace being restored, then opens the tab', () => {
@@ -74,14 +75,14 @@ describe('the Usage tab', () => {
       const { result, rerender } = renderOverlay(null)
       act(() => openTelemetry({ days: 7 }))
       expect(result.current.dockViewRequest).toBeNull()
-      expect(useUIStore.getState().telemetryOpen).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
 
       act(() => timers.tick(SCHEDULER_LINK_SETTLE_MS - 100))
       rerender({ ws: '/repo/project' })
       expect(result.current.dockViewRequest).toEqual({ view: 'usage', key: 1 })
 
       act(() => timers.tick(SCHEDULER_LINK_SETTLE_MS * 2))
-      expect(useUIStore.getState().telemetryOpen).toBe(false)
+      expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(false)
     } finally {
       timers.restore()
     }
@@ -93,7 +94,21 @@ describe('the Usage tab', () => {
       const { result } = renderOverlay(null)
       act(() => openTelemetry())
       act(() => timers.tick(SCHEDULER_LINK_SETTLE_MS))
-      expect(useUIStore.getState().telemetryOpen).toBe(true)
+      expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(true)
+      expect(result.current.dockViewRequest).toBeNull()
+    } finally {
+      timers.restore()
+    }
+  })
+
+  it('opens the sheet over Chats at once on a phone: a phone never restores a workspace to wait for', () => {
+    const timers = useFakeTimers()
+    try {
+      const { result } = renderOverlay(null, true)
+      act(() => openTelemetry({ days: 30 }))
+
+      expect(isOverlayOpen(useUIStore.getState(), 'telemetry')).toBe(true)
+      expect(useUIStore.getState().overlayRequest.kind).toBe('none')
       expect(result.current.dockViewRequest).toBeNull()
     } finally {
       timers.restore()

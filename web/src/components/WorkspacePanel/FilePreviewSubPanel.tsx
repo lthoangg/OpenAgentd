@@ -8,7 +8,6 @@ import { LongPressButton } from '@/components/ui/long-press-button'
 import { FilePreviewContent, CopyFileButton, canCopyFileContents } from '../FileViewerPanel'
 import { isMarkdownFile, type MarkdownView } from '../viewers/file-kind'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
-import { FileTypeIcon } from '../FileTypeIcon'
 import { copyText } from '@/lib/copy-text'
 import { cn } from '@/lib/utils'
 import { downloadWorkspaceFile } from '@/lib/workspace-download'
@@ -194,7 +193,6 @@ export function FilePreviewSubPanel({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) pr-1 pl-3">
-        <FileTypeIcon name={file.name || file.path} size={13} />
         <FilePathLabel workspace={workspace} path={file.path} mobile={mobile} />
         {file.size > 0 && (
           <span className="hidden shrink-0 font-mono text-meta text-(--color-text-subtle) md:inline">{formatBytes(file.size)}</span>

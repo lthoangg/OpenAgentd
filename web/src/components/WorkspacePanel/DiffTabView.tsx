@@ -22,7 +22,6 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { DiffPreview } from '../viewers/DiffPreview'
-import { FileTypeIcon } from '../FileTypeIcon'
 import { WORKSPACE_DIFF_STALE_MS, workspaceChangesQueryOptions, workspaceFileDiffQueryOptions } from '@/queries/workspace-git'
 import { changedFilesFromResponse, fileDiffBody } from './diff-helpers'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
@@ -75,7 +74,6 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) pr-1 pl-3">
-        <FileTypeIcon name={path} size={13} />
         <Tooltip className="min-w-0 flex-1">
           <TooltipTrigger
             className="min-w-0 flex-1"

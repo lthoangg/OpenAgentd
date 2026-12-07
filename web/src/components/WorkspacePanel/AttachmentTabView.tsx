@@ -8,7 +8,6 @@ import { Download, ExternalLink } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { FileLightboxGeneric, triggerDownload, type FileLightboxItem } from '../FileLightbox'
-import { FileTypeIcon } from '../FileTypeIcon'
 import { PdfDocumentViewer } from '../PdfDocumentViewer'
 import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { DockLoadError } from './DockLoadError'
@@ -103,7 +102,6 @@ export function AttachmentTabView({ item }: { item: FileLightboxItem }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) pr-1 pl-3">
-        <FileTypeIcon name={item.name} size={13} />
         <p className="min-w-0 flex-1 truncate font-mono text-xs text-(--color-text)" title={item.name}>{item.name}</p>
         <div className="flex shrink-0 items-center gap-0.5">
           {/* A link, as in the lightbox, so the shell's link handling applies. */}

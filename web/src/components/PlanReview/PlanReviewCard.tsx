@@ -213,15 +213,35 @@ export function PlanReviewCard({
   const comments = commentCount(state)
   const canOpen = state.kind !== 'submitting' && state.kind !== 'not_submitted' && state.kind !== 'merged' && state.kind !== 'failed'
 
-  return (
-    <div
-      data-question-waiting={open ? '' : undefined}
-      className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}
-    >
-      <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium text-(--color-text-muted)">
-        Plan review
-        {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
+  const title = (
+    <div className="flex items-center gap-1.5 text-xs font-medium text-(--color-text-muted)">
+      Plan review
+      {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
+    </div>
+  )
+  const openPlan = canOpen && (
+    <Button type="button" variant="ghost" size="xs" className="shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
+      Open plan
+    </Button>
+  )
+
+  if (open) {
+    // The chat box below holds the decision (ComposerPlanReview) with the
+    // plan's title, so the thread keeps one line: where the plan came in.
+    return (
+      <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
+        <div className="flex min-h-9 items-center gap-3 py-1 pr-1.5 pl-3">
+          {title}
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-(--accent-orange-text)">{stateLabel(state)}</span>
+          {openPlan}
+        </div>
       </div>
+    )
+  }
+
+  return (
+    <div className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
+      <div className="px-3 pt-2 pb-1">{title}</div>
       <div className="flex items-start gap-3 px-3 pb-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span
@@ -239,11 +259,7 @@ export function PlanReviewCard({
           {state.kind === 'changes' && state.feedback && <ReviewFeedback feedback={state.feedback} />}
           {summary && <span className="text-xs leading-relaxed break-words text-(--color-text-muted)">{summary}</span>}
         </div>
-        {canOpen && (
-          <Button type="button" variant="ghost" size="xs" className="shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
-            Open plan
-          </Button>
-        )}
+        {openPlan}
       </div>
     </div>
   )

@@ -27,6 +27,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - A plan's card has Reply in chat, Approve and **Approve and keep going**
     (`⌘↵` approves, `⌘⇧↵` approves and keeps going). It waits for the plan to
     load, so it arrives with the plan's name and its answers at once.
+    Meanwhile the plan review in the thread is one line with **Open plan**.
   - `esc` `esc` stops a run: the first press says "esc again to stop".
   - A message sent while a question waits asks before it replaces the
     question.

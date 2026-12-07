@@ -83,7 +83,7 @@ afterEach(() => {
 })
 
 describe('PlanReviewCard', () => {
-  it('waits for the review and opens the plan while its review is open', () => {
+  it('shrinks to one line while its review is open, since the chat box holds the decision', () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const opened = mock(() => {})
     window.addEventListener(APP_EVENTS.openPlan, opened)
@@ -92,13 +92,23 @@ describe('PlanReviewCard', () => {
       <PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={PLACEHOLDER} done />,
     )
 
-    expect(screen.getByText('Needs you · a plan to review')).toBeTruthy()
-    expect(screen.getByText('rev 3')).toBeTruthy()
-    expect(screen.getByText('Adds the plan tab')).toBeTruthy()
-    expect(container.querySelector('[data-question-waiting]')).not.toBeNull()
+    const frame = container.querySelector('[data-question-waiting]') as HTMLElement
+    expect(frame).not.toBeNull()
+    // One row: the title, the revision, the wait and Open plan. The plan's
+    // title, Approve and Reply in chat are in the chat box below.
+    expect(frame.children).toHaveLength(1)
+    expect(frame.textContent).toBe('Plan reviewrev 3Needs you · a plan to reviewOpen plan')
+    expect(screen.queryByText('Adds the plan tab')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open plan' }))
     expect(opened).toHaveBeenCalledTimes(1)
     window.removeEventListener(APP_EVENTS.openPlan, opened)
+  })
+
+  it('keeps the full card while waiting on a review this client has not loaded', () => {
+    const { container } = render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={PLACEHOLDER} done />)
+    expect(screen.getByText('Needs you · a plan to review')).toBeTruthy()
+    expect(screen.getByText('Adds the plan tab')).toBeTruthy()
+    expect(container.querySelector('[data-question-waiting]')).toBeNull()
   })
 
   it('never shows the placeholder written for the model', () => {

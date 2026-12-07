@@ -50,8 +50,9 @@ and replies in the chat.
   card right after the `plan` call must wait for it, not for "A plan to
   review".
 
-- The pinned bar's text "Needs you · a plan to review" also shows on the
-  transcript card; take the first match.
+- The text "Needs you · a plan to review" shows on the transcript card,
+  one line while the review is open, and in the Result tab; take the first
+  match.
 - On a phone the closed plan page parks beside the screen. Anything that
   calls `scrollIntoView` on an element in it scrolls `<body>` and slides the
   chat sideways; the journey waits 400 ms after **Reply in chat** and checks

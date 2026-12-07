@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createRef } from "react"
 import { InputComposer } from "@/components/InputComposer"
+import { renderComposer } from "@/__tests__/helpers/comp-am/composer"
 import type { InputComposerHandle } from "@/components/InputComposer"
 import { composeWithDesignFeedback, type DesignFeedback } from "@/lib/design-feedback"
 import { composeWithPlanComments, type PlanCommentsBlock } from "@/components/PlanReview/plan-comments-block"
@@ -108,9 +109,7 @@ describe("InputComposer — pure logic helpers", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("InputComposer — submit", () => {
   it("paints the visible text at the textarea's own size, so the caret stays on it as the text grows", async () => {
-    const user = userEvent.setup()
-    const { container } = render(<InputComposer onSubmit={() => {}} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, container, textarea } = renderComposer()
     await user.type(textarea, "a long line of text")
     // The textarea's glyphs are transparent; the mirror behind it paints
     // them. A size the mirror lacks (16px on a phone, against iOS zoom)
@@ -123,19 +122,16 @@ describe("InputComposer — submit", () => {
   })
 
   it("calls onSubmit with trimmed text on Enter", async () => {
-    const user = userEvent.setup()
     let submitted = ""
-    render(<InputComposer onSubmit={(t) => { submitted = t }} />)
+    const { user } = renderComposer({ onSubmit: (t) => { submitted = t } })
     await user.type(screen.getByLabelText("Message input"), "  hello world  ")
     await user.keyboard("{Enter}")
     expect(submitted).toBe("hello world")
   })
 
   it("does not submit on Shift+Enter", async () => {
-    const user = userEvent.setup()
     let count = 0
-    render(<InputComposer onSubmit={() => { count++ }} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, textarea } = renderComposer({ onSubmit: () => { count++ } })
     await user.type(textarea, "line1")
     await user.keyboard("{Shift>}{Enter}{/Shift}")
     expect(count).toBe(0)
@@ -144,20 +140,16 @@ describe("InputComposer — submit", () => {
 
   it("does not submit on Enter on mobile", async () => {
     isMobile = true
-    const user = userEvent.setup()
     let count = 0
-    render(<InputComposer onSubmit={() => { count++ }} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, textarea } = renderComposer({ onSubmit: () => { count++ } })
     await user.type(textarea, "line1")
     await user.keyboard("{Enter}")
     expect(count).toBe(0)
   })
 
   it("does not submit when empty or whitespace-only", async () => {
-    const user = userEvent.setup()
     let count = 0
-    render(<InputComposer onSubmit={() => { count++ }} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, textarea } = renderComposer({ onSubmit: () => { count++ } })
     await user.keyboard("{Enter}")
     await user.type(textarea, "   ")
     await user.keyboard("{Enter}")
@@ -165,17 +157,15 @@ describe("InputComposer — submit", () => {
   })
 
   it("submits a queued follow-up while streaming", async () => {
-    const user = userEvent.setup()
     let submitted = ""
-    render(<InputComposer onSubmit={(t) => { submitted = t }} isStreaming={true} />)
+    const { user } = renderComposer({ onSubmit: (t) => { submitted = t }, isStreaming: true })
     await user.type(screen.getByLabelText("Message input"), "follow-up")
     await user.keyboard("{Enter}")
     expect(submitted).toBe("follow-up")
   })
 
   it("clears input and files after submit", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
+    const { user } = renderComposer()
     const file = new File([""], "notes.txt", { type: "text/plain" })
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file)
     expect(screen.getByText("notes.txt")).toBeTruthy()
@@ -186,9 +176,8 @@ describe("InputComposer — submit", () => {
   })
 
   it("passes files to onSubmit", async () => {
-    const user = userEvent.setup()
     let capturedFiles: File[] | undefined
-    render(<InputComposer onSubmit={(_msg, files) => { capturedFiles = files }} />)
+    const { user } = renderComposer({ onSubmit: (_msg, files) => { capturedFiles = files } })
     const file = new File([""], "notes.txt", { type: "text/plain" })
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file)
     await user.type(screen.getByLabelText("Message input"), "send")
@@ -217,8 +206,7 @@ describe("InputComposer — placeholder and disabled state", () => {
   })
 
   it("send button disabled with no text, enabled once text is typed", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
+    const { user } = renderComposer()
     const btn = screen.getByLabelText("Send message")
     expect(btn.hasAttribute("disabled")).toBe(true)
     await user.type(screen.getByLabelText("Message input"), "hi")
@@ -237,9 +225,7 @@ describe("InputComposer — placeholder and disabled state", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("InputComposer — input history", () => {
   it("navigates local history with arrow keys from an empty input", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer()
     await user.type(textarea, "first")
     await user.keyboard("{Enter}")
     await user.type(textarea, "second")
@@ -256,9 +242,7 @@ describe("InputComposer — input history", () => {
   })
 
   it("does not enter history when a draft is present", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer()
     await user.type(textarea, "previous")
     await user.keyboard("{Enter}")
     await user.type(textarea, "draft")
@@ -267,9 +251,7 @@ describe("InputComposer — input history", () => {
   })
 
   it("navigates supplied historyPrompts", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} historyPrompts={["newer", "older"]} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ historyPrompts: ["newer", "older"] })
     await user.click(textarea)
     await user.keyboard("{ArrowUp}")
     expect(textarea.value).toBe("newer")
@@ -293,9 +275,7 @@ describe("InputComposer — input history", () => {
   })
 
   it("does not hijack modified arrow keys", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} historyPrompts={["persisted"]} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ historyPrompts: ["persisted"] })
     await user.click(textarea)
     await user.keyboard("{Control>}{ArrowUp}{/Control}")
     expect(textarea.value).toBe("")
@@ -346,9 +326,7 @@ describe("InputComposer — slash commands", () => {
   })
 
   it("leaves a line-break input alone when no menu is open", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} slashCommands={[{ id: "new", label: "New", description: "" }]} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ slashCommands: [{ id: "new", label: "New", description: "" }] })
     await user.type(textarea, "hello")
     const ret = new InputEvent("beforeinput", { inputType: "insertLineBreak", bubbles: true, cancelable: true })
     act(() => { textarea.dispatchEvent(ret) })
@@ -383,8 +361,7 @@ describe("InputComposer — slash commands", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("InputComposer — file attachment", () => {
   it("shows a preview after upload (text, image, audio, video, zip)", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
+    const { user } = renderComposer()
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
 
     // text
@@ -413,8 +390,7 @@ describe("InputComposer — file attachment", () => {
   })
 
   it("removes a file when the remove button is clicked", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
+    const { user } = renderComposer()
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File([""], "notes.txt", { type: "text/plain" }))
     expect(screen.getByText("notes.txt")).toBeTruthy()
     await user.click(screen.getByLabelText("Remove file"))
@@ -422,8 +398,7 @@ describe("InputComposer — file attachment", () => {
   })
 
   it("removes only the targeted image when multiple are attached", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
+    const { user } = renderComposer()
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(input, [new File([""], "keep.png", { type: "image/png" }), new File([""], "remove.png", { type: "image/png" })])
     await user.click(screen.getAllByLabelText("Remove image")[1])
@@ -450,8 +425,7 @@ describe("InputComposer — long drafts", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("InputComposer — send and stop buttons", () => {
   it("fills Send with the inverted send pill once there is text", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
+    const { user } = renderComposer()
     await user.type(screen.getByLabelText("Message input"), "hi")
 
     const send = screen.getByLabelText("Send message")
@@ -826,9 +800,7 @@ describe("InputComposer — height reset after submit", () => {
   }
 
   it("clears multiline content after submit", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer()
     const restore = stubScrollHeight(textarea, 72)
     await user.type(textarea, "line one\nline two\nline three")
     act(() => { fireEvent.input(textarea) })

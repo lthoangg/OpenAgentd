@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { runOf } from '@/stores/useAgentStore/run-state'
-import { linkOf } from '@/stores/useAgentStore/link-state'
-import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
+import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/tool-events"
 
 /**
  * todo_manage tool rendering and todos-event tests.
@@ -24,44 +22,8 @@ import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
  * by the cache-invalidation-bridge tests).
  */
 
-/**
- * Helper to prime a tool block by firing tool_call and tool_start events.
- * This creates the block that tool_end will later complete.
- */
-function primeBlock(
-  agent: string,
-  toolName: string,
-  toolCallId: string,
-  args: Record<string, unknown>,
-) {
-  const state = useAgentStore.getState()
-  state._handleSSEEvent("tool_call", { name: toolName, agent, tool_call_id: toolCallId })
-  state._handleSSEEvent("tool_start", {
-    name: toolName,
-    agent,
-    tool_call_id: toolCallId,
-    arguments: JSON.stringify(args),
-  })
-}
-
 describe("useAgentStore — todo_manage rendering and event emission", () => {
-  beforeEach(() => {
-    useAgentStore.setState({
-      agentStreams: {},
-      leadName: null,
-      agentNames: [],
-      liveAgentNames: null,
-      sidebarOpen: false,
-      sessionId: "sess-123",
-      sessionTitle: null,
-      sessionRun: runOf(false),
-      streamLink: linkOf(false),
-      failureSlots: NO_FAILURES,
-      _pendingMessages: [],
-      _sessionGeneration: 0,
-      cacheInvalidations: [],
-    })
-  })
+  beforeEach(() => resetToolStore({ sessionId: "sess-123" }))
 
   // ── tool_call rendering ──────────────────────────────────────────────────
 
@@ -196,12 +158,7 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
       const block = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(block.toolDone).toBe(false)
 
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        result: "[task_1] [in_progress] (high) claimed=lead Do the thing",
-      })
+      endTool("lead", "todo_manage", "tc-todo-1", "[task_1] [in_progress] (high) claimed=lead Do the thing")
 
       const updatedBlock = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(updatedBlock.toolDone).toBe(true)
@@ -215,12 +172,7 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
       const block = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(block.toolDone).toBe(false)
 
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "web_search",
-        tool_call_id: "tc-search-1",
-        result: "search results here",
-      })
+      endTool("lead", "web_search", "tc-search-1", "search results here")
 
       const updatedBlock = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(updatedBlock.toolDone).toBe(true)
@@ -232,12 +184,7 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
 
   describe("tool_end event: todos event emission", () => {
     it("emits todos event when tool_end fires with name: 'todo_manage'", () => {
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        result: "Todo created",
-      })
+      endTool("lead", "todo_manage", "tc-todo-1", "Todo created")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([
         { kind: "todos", sessionId: "sess-123" },
       ])
@@ -245,12 +192,7 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
 
     it("uses the correct sessionId from store state", () => {
       useAgentStore.setState({ sessionId: "sess-custom-456" })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        result: "Todo updated",
-      })
+      endTool("lead", "todo_manage", "tc-todo-1", "Todo updated")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([
         { kind: "todos", sessionId: "sess-custom-456" },
       ])
@@ -258,28 +200,13 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
 
     it("does NOT emit todos when sessionId is null", () => {
       useAgentStore.setState({ sessionId: null })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        result: "Todo created",
-      })
+      endTool("lead", "todo_manage", "tc-todo-1", "Todo created")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([])
     })
 
     it("queues one event per todo_manage mutation in sequence", () => {
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        result: "Todo 1 created",
-      })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-2",
-        result: "Todo 2 updated",
-      })
+      endTool("lead", "todo_manage", "tc-todo-1", "Todo 1 created")
+      endTool("lead", "todo_manage", "tc-todo-2", "Todo 2 updated")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([
         { kind: "todos", sessionId: "sess-123" },
         { kind: "todos", sessionId: "sess-123" },
@@ -288,23 +215,13 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
 
     it("emits NOTHING when tool_end fires with a non-todo tool (no path match)", () => {
       primeBlock("lead", "web_search", "tc-search-1", { q: "test" })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "web_search",
-        tool_call_id: "tc-search-1",
-        result: "search results",
-      })
+      endTool("lead", "web_search", "tc-search-1", "search results")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([])
     })
 
     it("emits scheduler event (not todos) for schedule_task", () => {
       primeBlock("lead", "schedule_task", "tc-sched-1", { task: "daily_standup" })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "schedule_task",
-        tool_call_id: "tc-sched-1",
-        result: "Task scheduled",
-      })
+      endTool("lead", "schedule_task", "tc-sched-1", "Task scheduled")
       // schedule_task emits scheduler, not todos
       expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
     })
@@ -314,23 +231,13 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
   describe("session plan refresh", () => {
     it("queues a plan invalidation when the plan tool finishes", () => {
       primeBlock("lead", "plan", "tc-plan-1", { action: "write", content: "# Plan" })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "plan",
-        tool_call_id: "tc-plan-1",
-        result: "Plan saved as revision 1 (1 line) at plan.md.",
-      })
+      endTool("lead", "plan", "tc-plan-1", "Plan saved as revision 1 (1 line) at plan.md.")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "plan", sessionId: "sess-123" }])
     })
 
     it("also refreshes the task board when a new plan starts", () => {
       primeBlock("lead", "plan", "tc-plan-2", { action: "new", content: "# Next" })
-      useAgentStore.getState()._handleSSEEvent("tool_end", {
-        agent: "lead",
-        name: "plan",
-        tool_call_id: "tc-plan-2",
-        result: "Started a new plan as revision 1 (1 line) at plan.md.",
-      })
+      endTool("lead", "plan", "tc-plan-2", "Started a new plan as revision 1 (1 line) at plan.md.")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([
         { kind: "plan", sessionId: "sess-123" },
         { kind: "todos", sessionId: "sess-123" },

@@ -235,13 +235,13 @@ export function InputComposerSuggestions({
 
   // A phone: 44pt rows in body size, a name over a two-line description (mockup J3).
   const optionClass = (active: boolean) =>
-    `flex w-full items-center rounded-xs px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs'} ${
+    `flex w-full items-center rounded-control px-2 text-left transition-colors ${isPhone ? 'min-h-11 py-2 text-sm' : 'py-1.5 text-xs'} ${
       active ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)'
     }`
 
   const categoryBadge = (category?: string) =>
     category ? (
-      <span className="shrink-0 rounded-xs border border-(--color-border) bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">
+      <span className="shrink-0 rounded-full bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">
         {category}
       </span>
     ) : null
@@ -266,7 +266,7 @@ export function InputComposerSuggestions({
         {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
           if (cmd.isSeparator) {
             return (
-              <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs font-medium text-(--color-text-muted)">{cmd.label}</div>
+              <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs text-(--color-text-muted)">{cmd.label}</div>
             )
           }
           const idx = menu.selectable.findIndex((item) => item.id === cmd.id)
@@ -351,7 +351,7 @@ export function InputComposerSuggestions({
                 <span className="flex min-w-0 flex-1 items-baseline gap-2 font-mono text-xs">
                   <span
                     data-mention-name=""
-                    className={`max-w-full shrink-0 truncate font-medium ${ref.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}
+                    className={`max-w-full shrink-0 truncate ${ref.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}
                   >
                     {basename}{isDir && '/'}
                   </span>

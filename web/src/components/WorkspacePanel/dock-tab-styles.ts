@@ -48,15 +48,3 @@ export const DOCK_TAB_LIFTED_CLASS = 'shadow-(--shadow-depth) bg-(--bg-card) tex
  * the same as the pane's ⋯ menu), the muted ink and the hover wash.
  */
 export const DOCK_TAB_CLOSE_CLASS = 'mr-1 pointer-coarse:mr-0 pointer-coarse:size-9'
-
-/**
- * Icon-only action in the tab bar or a view toolbar. On touch it stays 28px
- * so it fits the 32px toolbar; ``touch-hit`` grows its hit area to 36px. The
- * tab bar (39px on touch) adds ``pointer-coarse:size-9`` back.
- */
-export const DOCK_ACTION_BUTTON_CLASS =
-  'relative touch-hit flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) disabled:cursor-not-allowed disabled:opacity-40 md:h-7 md:w-7 pointer-coarse:size-7'
-
-/** Hover-revealed row action inside a list row (24px; 36px on touch, the phone's control step on a phone). */
-export const DOCK_ROW_ACTION_CLASS =
-  'flex size-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-subtle) hover:bg-(--bg-card) hover:text-(--color-text) pointer-coarse:size-9 phone:size-(--phone-control)'

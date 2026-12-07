@@ -11,6 +11,8 @@
 import { useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
@@ -81,15 +83,97 @@ export function FilterBar({
   const isPhone = useIsPhone()
   const [sheetOpen, setSheetOpen] = useState(false)
 
+  // One set of filters, drawn in the bar on a wide screen and in a sheet on a phone.
+  const filters = (
+    <>
+      {facets === null ? (
+        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by workspace or model.</span>
+      ) : null}
+
+      {workspaces.length > 0 && (
+        <Dropdown
+          aria-label="Workspace"
+          value={workspace ?? ALL}
+          onValueChange={(value) => onWorkspaceChange(value === ALL ? null : value)}
+          renderValue={(value, label) => (
+            <>
+              <span className="text-(--color-text-muted)">Workspace:</span>
+              <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
+            </>
+          )}
+          trigger="All workspaces"
+          className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
+        >
+          <DropdownItem value={ALL}>All workspaces</DropdownItem>
+          {workspaces.map((path) => (
+            <DropdownItem key={path} value={path} title={path}>
+              {workspaceName(path)}
+            </DropdownItem>
+          ))}
+        </Dropdown>
+      )}
+
+      {models.length > 0 && (
+        <Dropdown
+          aria-label="Model"
+          value={model ?? ALL}
+          onValueChange={(value) => onModelChange(value === ALL ? null : value)}
+          renderValue={(value, label) => (
+            <>
+              <span className="text-(--color-text-muted)">Model:</span>
+              <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
+            </>
+          )}
+          trigger="All models"
+          className="h-7 max-w-64 shrink-0 text-xs pointer-coarse:min-h-9"
+        >
+          <DropdownItem value={ALL}>All models</DropdownItem>
+          {models.map((pm) => (
+            <DropdownItem key={pm} value={pm} title={pm}>
+              <ModelName id={pm} />
+            </DropdownItem>
+          ))}
+        </Dropdown>
+      )}
+
+      {session !== null && (
+        <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-control bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text) pointer-coarse:min-h-9">
+          <span className="text-(--color-text-muted)">Chat</span>
+          {sessionLabel ? <span className="min-w-0 truncate">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the chat's title" tone="filled" className="h-3 w-20" />}
+          <IconButton label="Remove chat filter" size="xs" onClick={() => onSessionChange(null)}>
+            <X aria-hidden="true" />
+          </IconButton>
+        </span>
+      )}
+
+      {onErrorsOnlyChange && (
+        <Button
+          size="sm"
+          variant="quiet"
+          aria-pressed={errorsOnly}
+          onClick={() => onErrorsOnlyChange(!errorsOnly)}
+          className={cn('h-7 shrink-0 pointer-coarse:min-h-9', errorsOnly && 'bg-(--bg-key) text-(--color-text)')}
+        >
+          Failed only
+        </Button>
+      )}
+
+      {filtered && (
+        <Button size="sm" variant="quiet" onClick={onClear} className="h-7 shrink-0 pointer-coarse:min-h-9">
+          Clear filters
+        </Button>
+      )}
+    </>
+  )
+
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--color-border) px-3 py-2 sm:px-4">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--color-border-subtle) px-3 py-2 sm:px-4">
       <span className="text-meta text-(--color-text-subtle) max-sm:sr-only" aria-hidden="true">Range</span>
       <SegmentedControl
         label="Time range"
         size="sm"
         value={String(days)}
         onChange={(next) => onDaysChange(Number(next) as TelemetryRange)}
-        itemClassName="font-mono"
         tooltipSide="bottom"
         options={TELEMETRY_RANGES.map((range) => ({
           value: String(range),
@@ -101,206 +185,23 @@ export function FilterBar({
       {isPhone ? (
         // A phone keeps the range in the bar and gathers the rest in a sheet (mockup J9).
         <>
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant={filtered ? 'secondary' : 'quiet'}
             onClick={() => setSheetOpen(true)}
             aria-haspopup="dialog"
-            className={cn('h-9 shrink-0 rounded-sm px-3 text-xs transition-colors', filtered ? 'bg-(--bg-key) text-(--color-text)' : 'text-(--color-text-muted)')}
+            className="shrink-0"
           >
             {activeCount > 0 ? `Filters · ${activeCount}` : 'Filters'}
-          </button>
+          </Button>
           <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Usage filters">
             <div data-usage-filters="" className="flex flex-col items-start gap-3 px-4 pb-4">
-      {facets === null ? (
-        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by project or model.</span>
-      ) : null}
-
-      {workspaces.length > 0 && (
-        <Dropdown
-          aria-label="Project"
-          value={workspace ?? ALL}
-          onValueChange={(value) => onWorkspaceChange(value === ALL ? null : value)}
-          renderValue={(value, label) => (
-            <>
-              <span className="text-(--color-text-muted)">Project:</span>
-              <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
-            </>
-          )}
-          trigger="All workspaces"
-          className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
-        >
-          <DropdownItem value={ALL}>All projects</DropdownItem>
-          {workspaces.map((path) => (
-            <DropdownItem key={path} value={path} title={path}>
-              {workspaceName(path)}
-            </DropdownItem>
-          ))}
-        </Dropdown>
-      )}
-
-      {models.length > 0 && (
-        <Dropdown
-          aria-label="Model"
-          value={model ?? ALL}
-          onValueChange={(value) => onModelChange(value === ALL ? null : value)}
-          renderValue={(value, label) => (
-            <>
-              <span className="text-(--color-text-muted)">Model:</span>
-              <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
-            </>
-          )}
-          trigger="All models"
-          className="h-7 max-w-64 shrink-0 text-xs pointer-coarse:min-h-9"
-        >
-          <DropdownItem value={ALL}>All models</DropdownItem>
-          {models.map((pm) => (
-            <DropdownItem key={pm} value={pm} title={pm}>
-              <ModelName id={pm} />
-            </DropdownItem>
-          ))}
-        </Dropdown>
-      )}
-
-      {session !== null && (
-        <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-sm bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text)">
-          <span className="text-(--color-text-muted)">Chat</span>
-          {sessionLabel ? <span className="min-w-0 truncate font-medium">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the chat's title" tone="filled" className="h-3 w-20" />}
-          <button
-            type="button"
-            onClick={() => onSessionChange(null)}
-            aria-label="Remove chat filter"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:size-9"
-          >
-            <X size={12} aria-hidden="true" />
-          </button>
-        </span>
-      )}
-
-      {onErrorsOnlyChange && (
-        <button
-          type="button"
-          aria-pressed={errorsOnly}
-          onClick={() => onErrorsOnlyChange(!errorsOnly)}
-          className={cn(
-            'h-7 shrink-0 rounded-sm px-2.5 text-xs transition-colors pointer-coarse:min-h-9',
-            'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--focus-ring)',
-            errorsOnly
-              ? 'bg-(--color-error-subtle) text-(--color-error)'
-              : 'bg-(--bg-key) text-(--color-text-muted) hover:bg-(--color-fill-key-hover) hover:text-(--color-text)',
-          )}
-        >
-          Failed only
-        </button>
-      )}
-
-      {filtered && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="h-7 shrink-0 rounded-sm px-2 text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
-        >
-          Clear filters
-        </button>
-      )}
-
+              {filters}
             </div>
           </BottomSheet>
         </>
       ) : (
-        <>
-      {facets === null ? (
-        <span className="text-meta text-(--color-text-subtle)">Update the server to filter by project or model.</span>
-      ) : null}
-
-      {workspaces.length > 0 && (
-        <Dropdown
-          aria-label="Project"
-          value={workspace ?? ALL}
-          onValueChange={(value) => onWorkspaceChange(value === ALL ? null : value)}
-          renderValue={(value, label) => (
-            <>
-              <span className="text-(--color-text-muted)">Project:</span>
-              <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
-            </>
-          )}
-          trigger="All workspaces"
-          className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
-        >
-          <DropdownItem value={ALL}>All projects</DropdownItem>
-          {workspaces.map((path) => (
-            <DropdownItem key={path} value={path} title={path}>
-              {workspaceName(path)}
-            </DropdownItem>
-          ))}
-        </Dropdown>
-      )}
-
-      {models.length > 0 && (
-        <Dropdown
-          aria-label="Model"
-          value={model ?? ALL}
-          onValueChange={(value) => onModelChange(value === ALL ? null : value)}
-          renderValue={(value, label) => (
-            <>
-              <span className="text-(--color-text-muted)">Model:</span>
-              <span className="min-w-0 truncate">{value === ALL ? 'All' : label}</span>
-            </>
-          )}
-          trigger="All models"
-          className="h-7 max-w-64 shrink-0 text-xs pointer-coarse:min-h-9"
-        >
-          <DropdownItem value={ALL}>All models</DropdownItem>
-          {models.map((pm) => (
-            <DropdownItem key={pm} value={pm} title={pm}>
-              <ModelName id={pm} />
-            </DropdownItem>
-          ))}
-        </Dropdown>
-      )}
-
-      {session !== null && (
-        <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-sm bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text)">
-          <span className="text-(--color-text-muted)">Chat</span>
-          {sessionLabel ? <span className="min-w-0 truncate font-medium">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the chat's title" tone="filled" className="h-3 w-20" />}
-          <button
-            type="button"
-            onClick={() => onSessionChange(null)}
-            aria-label="Remove chat filter"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) pointer-coarse:size-9"
-          >
-            <X size={12} aria-hidden="true" />
-          </button>
-        </span>
-      )}
-
-      {onErrorsOnlyChange && (
-        <button
-          type="button"
-          aria-pressed={errorsOnly}
-          onClick={() => onErrorsOnlyChange(!errorsOnly)}
-          className={cn(
-            'h-7 shrink-0 rounded-sm px-2.5 text-xs transition-colors pointer-coarse:min-h-9',
-            'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--focus-ring)',
-            errorsOnly
-              ? 'bg-(--color-error-subtle) text-(--color-error)'
-              : 'bg-(--bg-key) text-(--color-text-muted) hover:bg-(--color-fill-key-hover) hover:text-(--color-text)',
-          )}
-        >
-          Failed only
-        </button>
-      )}
-
-      {filtered && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="h-7 shrink-0 rounded-sm px-2 text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-coarse:min-h-9"
-        >
-          Clear filters
-        </button>
-      )}
-
-        </>
+        filters
       )}
 
       <div className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center" aria-live="polite">

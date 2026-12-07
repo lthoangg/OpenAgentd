@@ -8,8 +8,8 @@ import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { DOCK_ACTION_BUTTON_CLASS, DOCK_ROW_ACTION_CLASS, DOCK_TAB_CLOSE_CLASS } from '@/components/WorkspacePanel/dock-tab-styles'
-import { rowChipClass } from '@/components/ui/list-row'
+import { DOCK_TAB_CLOSE_CLASS } from '@/components/WorkspacePanel/dock-tab-styles'
+import { ROW_ACTION, rowChipClass } from '@/components/ui/list-row'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
 import { segmentedItemClass, segmentedTrackClass } from '@/components/ui/segmented-control'
 
@@ -22,7 +22,7 @@ describe('coarse-pointer touch targets', () => {
   })
 
   it('grows dock row actions and the tab close control on touch', () => {
-    expect(DOCK_ROW_ACTION_CLASS).toContain('pointer-coarse:size-9')
+    expect(ROW_ACTION).toContain('pointer-coarse:size-9')
     expect(DOCK_TAB_CLOSE_CLASS).toContain('pointer-coarse:size-9')
   })
 
@@ -51,22 +51,19 @@ describe('coarse-pointer touch targets', () => {
     expect(tabs).toMatch(/sm: '[^']*pointer-coarse:data-\[orientation=horizontal\]:h-7[ ']/)
   })
 
-  it('keeps sm segmented controls and toolbar icon actions inside the 32px toolbar on touch', () => {
-    // 28px, like sm tabs. Icon actions keep a 36px hit area via ``touch-hit``.
+  it('keeps sm segmented controls inside the 32px toolbar on touch', () => {
+    // 28px, like sm tabs. Toolbar icon actions are the shared IconButton, which takes Button's touch floor.
     const track = segmentedTrackClass({ size: 'sm' })
     expect(track).toContain('pointer-coarse:h-7')
     expect(track).not.toContain('pointer-coarse:h-auto')
     const item = segmentedItemClass({ active: false, size: 'sm' })
     expect(item).not.toContain('pointer-coarse:min-h-9')
-    expect(DOCK_ACTION_BUTTON_CLASS).toContain('pointer-coarse:size-7')
-    expect(DOCK_ACTION_BUTTON_CLASS).not.toContain('pointer-coarse:size-9')
-    expect(DOCK_ACTION_BUTTON_CLASS).toContain('touch-hit')
   })
 
   it('grows the small controls found in the phone audit to 36px on touch', () => {
     const src = (rel: string) => readFileSync(fileURLToPath(new URL(`../../components/${rel}`, import.meta.url)), 'utf8')
     const cases: Array<[string, RegExp]> = [
-      ['Telemetry/SessionHeader.tsx', /pointer-coarse:h-9"[\s\S]{0,80}Open chat/],
+      // Telemetry/SessionHeader.tsx: Open chat is a Button, which carries the 36px floor.
       ['settings/WorkspaceGroupsSettings.tsx', /aria-label=\{`Remove \$\{repo\.name\} from[\s\S]{0,300}className="[^"]*pointer-coarse:size-9/],
       ['settings/pages/settings.models/CredentialList.tsx', /aria-label=\{`New name for[\s\S]{0,300}className="[^"]*pointer-coarse:h-9/],
       // Review panel views (audit R10-R12): scheduler ⋯, preview address, model list controls.

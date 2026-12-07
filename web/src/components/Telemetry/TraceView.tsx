@@ -4,8 +4,11 @@
  * it (over it on phones).
  */
 import { useMemo, type ReactNode } from 'react'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { Check, Copy } from 'lucide-react'
+import { SearchX } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { LoadError } from '@/components/ui/load-error'
 import { StatusChip } from '@/components/ui/chip'
 import { STATUS } from '@/lib/status'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,9 +22,6 @@ import { traceSummary, workspaceName } from './model'
 import { ModelId, shortDateTime } from './ModelId'
 import { SpanDetailPanel } from './SpanDetailPanel'
 import { Waterfall } from './Waterfall'
-
-const ACTION_CLASS =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-(--bg-key) px-2.5 text-xs text-(--color-text-2) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-3'
 
 function Fact({ label, children, title, className }: { label: ReactNode; children: ReactNode; title?: string; className?: string }) {
   return (
@@ -43,16 +43,12 @@ export function TraceView({
   onOpenSession?: (sessionId: string) => void
 }) {
   const isMobile = useIsMobile()
-  const { data, isPending, isError, refetch } = useTraceDetailQuery(traceId, days)
+  const { data, isPending, isError, isFetching, refetch } = useTraceDetailQuery(traceId, days)
   const selectedSpanId = useTelemetryStore((s) => s.spanId)
   const setSelectedSpanId = useTelemetryStore((s) => s.selectSpan)
   const setDays = useTelemetryStore((s) => s.setDays)
-  // The id stays visible when the clipboard is unavailable (insecure context).
-  const { copied, copy } = useCopyFeedback(2000)
   const summary = useMemo(() => (data ? traceSummary(data.spans) : null), [data])
   const selectedSpan = data?.spans.find((s) => s.span_id === selectedSpanId) ?? null
-
-  const copyTraceId = () => copy(traceId)
 
   if (isPending) {
     return (
@@ -64,31 +60,23 @@ export function TraceView({
   }
 
   if (isError) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-        <p className="text-sm font-medium text-(--color-text)">Couldn't load this turn</p>
-        <button type="button" onClick={() => void refetch()} className={ACTION_CLASS}>
-          Retry
-        </button>
-      </div>
-    )
+    return <LoadError message="Couldn't load this turn." onRetry={() => void refetch()} retrying={isFetching} className="m-3 sm:m-4" />
   }
 
   if (!data || !summary) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-        <p className="text-sm font-medium text-(--color-text)">Trace not found</p>
-        <p className="max-w-[48ch] text-xs text-(--color-text-muted)">
-          {days < 90
-            ? `It isn't in the last ${days === 1 ? '24 hours' : `${days} days`}. It may be older, or already removed by Settings → Chats.`
-            : 'It may have been removed by Settings → Chats.'}
-        </p>
-        {days < 90 && (
-          <button type="button" onClick={() => setDays(90)} className={ACTION_CLASS}>
+      <EmptyState
+        icon={SearchX}
+        title="Trace not found"
+        body={days < 90
+          ? `It isn't in the last ${days === 1 ? '24 hours' : `${days} days`}. It may be older, or already removed by Settings → Chats.`
+          : 'It may have been removed by Settings → Chats.'}
+        action={days < 90 && (
+          <Button size="sm" variant="secondary" onClick={() => setDays(90)}>
             Search the last 90 days
-          </button>
+          </Button>
         )}
-      </div>
+      />
     )
   }
 
@@ -97,37 +85,32 @@ export function TraceView({
       <div className="@container flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 truncate text-xs text-(--color-text-muted)">
-            {summary.agentName && <span className="font-mono font-medium text-(--color-text)">{summary.agentName}</span>}
+            {summary.agentName && <span className="font-mono text-(--color-text)">{summary.agentName}</span>}
             {summary.agentName && ' · '}
             {shortDateTime(summary.startMs)}
           </p>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void copyTraceId()}
-              className={ACTION_CLASS}
-              aria-label={copied ? 'Trace ID copied' : 'Copy trace ID'}
-              title={`Copy trace ID ${traceId}`}
-            >
-              {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-              {copied ? 'Copied' : <span className="font-mono">trace {formatShortId(traceId)}</span>}
-            </button>
+            {/* The id stays readable when the clipboard is unavailable (an insecure context). */}
+            <span data-trace-id className="flex items-center gap-0.5 font-mono text-meta text-(--color-text-muted)" title={traceId}>
+              trace {formatShortId(traceId)}
+              <CopyButton label="Copy trace ID" text={traceId} size="toolbar" />
+            </span>
             {summary.sessionId && onOpenSession && (
-              <button type="button" onClick={() => onOpenSession(summary.sessionId!)} className={ACTION_CLASS}>
+              <Button size="sm" variant="secondary" onClick={() => onOpenSession(summary.sessionId!)}>
                 Open chat
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
         <dl
           aria-label="Turn summary"
-          className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-sm border border-(--color-border) bg-(--color-border) @xl:grid-cols-4 @5xl:grid-cols-7"
+          className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--color-border-subtle) @xl:grid-cols-4 @5xl:grid-cols-7"
         >
           <Fact label="Started" title={formatFullDateTime(new Date(summary.startMs))}>
             {shortDateTime(summary.startMs)}
           </Fact>
-          <Fact label="Project" title={summary.workspace ?? undefined}>
+          <Fact label="Workspace" title={summary.workspace ?? undefined}>
             {summary.workspace === undefined ? '-' : workspaceName(summary.workspace)}
           </Fact>
           <Fact label="Model" title={summary.providerModel ?? undefined}>

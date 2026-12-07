@@ -9,14 +9,14 @@ export function TelemetrySkeleton({ withFilterBar = true }: { withFilterBar?: bo
   return (
     <div aria-busy="true" aria-label="Loading usage" className="oa-fade-in-late flex min-h-0 flex-1 flex-col">
       {withFilterBar && (
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-(--color-border) px-3 sm:px-4">
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-(--color-border-subtle) px-3 sm:px-4">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-6 w-28" />
           <Skeleton className="h-6 w-28" />
         </div>
       )}
       <div className="flex flex-col gap-4 p-3 sm:p-4">
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-(--color-border) md:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-surface border border-(--color-border-subtle) md:grid-cols-4 xl:grid-cols-7">
           {Array.from({ length: 7 }, (_, i) => (
             <div
               key={i}

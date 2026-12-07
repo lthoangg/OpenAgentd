@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { ROW_ACTION } from '@/components/ui/list-row'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { cn } from '@/lib/utils'
 import type { GitCommit } from '@/api/types'
@@ -15,7 +16,6 @@ import {
   safeDecodeURIComponent,
 } from './diff-helpers'
 import { CommitDetail } from './CommitDetail'
-import { DOCK_ROW_ACTION_CLASS } from './dock-tab-styles'
 import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 import { DockListNotice } from './GitReviewSubPanel'
@@ -290,7 +290,7 @@ const CommitRow = memo(function CommitRow({
             <button
               type="button"
               onClick={() => openCommitTab(commit)}
-              className={DOCK_ROW_ACTION_CLASS}
+              className={ROW_ACTION}
               aria-label={`Open commit ${commit.short_sha} in tab`}
               title="Open in tab"
             >

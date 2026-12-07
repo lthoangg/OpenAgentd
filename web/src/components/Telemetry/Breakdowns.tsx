@@ -67,7 +67,7 @@ function BreakdownTable({
     <div style={{ '--breakdown-cols': template } as React.CSSProperties}>
       <div
         aria-hidden="true"
-        className="hidden gap-x-3 border-b border-(--color-border)/60 px-3 py-1.5 text-meta font-medium text-(--color-text-muted) sm:grid sm:[grid-template-columns:var(--breakdown-cols)]"
+        className="hidden gap-x-3 border-b border-(--color-border-subtle) px-3 py-1.5 text-meta text-(--color-text-muted) sm:grid sm:[grid-template-columns:var(--breakdown-cols)]"
       >
         <span>{nameHeader}</span>
         {columns.map((c) => <span key={c.label} className="text-right whitespace-nowrap">{c.header}</span>)}
@@ -131,7 +131,7 @@ function BreakdownRow({
                     ? 'text-(--color-text-muted)'
                     : m.tone === 'zero'
                       ? 'text-(--color-text-subtle)'
-                      : 'font-medium text-(--color-text)',
+                      : 'text-(--color-text)',
               )}
             >
               <span className="font-sans text-(--color-text-subtle) sm:sr-only">{columns[i]?.label} </span>
@@ -183,7 +183,7 @@ function ShowAllButton({ expanded, total, noun, onToggle }: { expanded: boolean;
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="w-full border-t border-(--color-border) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9"
+      className="w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9"
     >
       {expanded ? 'Show fewer' : `Show all ${total} ${noun}`}
     </button>
@@ -239,7 +239,7 @@ export function SessionsCard({
             <BreakdownRow
               key={row.session_id}
               label={
-                <span className={cn('font-medium', row.deleted && 'text-(--color-text-muted)')}>{sessionName(row)}</span>
+                <span className={cn(row.deleted && 'text-(--color-text-muted)')}>{sessionName(row)}</span>
               }
               detail={`${where}${timeAgo(row.last_active_ms, now)}`}
               metrics={metrics}
@@ -279,12 +279,12 @@ export function WorkspacesCard({
   ]
   return (
     <SectionCard>
-      <Header title="Projects" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
-      <BreakdownTable nameHeader="Project" columns={columns} filterable>
+      <Header title="Workspaces" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
+      <BreakdownTable nameHeader="Workspace" columns={columns} filterable>
         {rows.map((row) => {
           const path = row.workspace
           const detail = path === null
-            ? 'Turns from before projects were tracked, or from deleted chats'
+            ? 'Turns from before workspaces were tracked, or from deleted chats'
             : isChatWorkspacePath(path) ? undefined : <span className="font-mono" title={path}>{tailPath(path)}</span>
           const metrics: Metric[] = [
             { value: formatCompact(row.turns), tone: 'muted' },
@@ -294,7 +294,7 @@ export function WorkspacesCard({
           return (
             <BreakdownRow
               key={path ?? '__unrecorded__'}
-              label={<span className="font-medium">{path === null ? 'Unknown project' : workspaceName(path)}</span>}
+              label={<span>{workspaceName(path)}</span>}
               detail={detail}
               columns={columns}
               filterable
@@ -302,7 +302,7 @@ export function WorkspacesCard({
               share={byCost ? sharePct(row.estimated_cost_usd, totalSpend) : sharePct(row.turns, totalTurns)}
               shareTitle={byCost ? 'Share of total spend' : 'Share of all turns'}
               onSelect={path === null ? undefined : () => onSelect(path)}
-              selectHint="show only this project"
+              selectHint="show only this workspace"
             />
           )
         })}
@@ -353,7 +353,7 @@ export function ModelsCard({
             return (
               <BreakdownRow
                 key={row.provider_model}
-                label={<ModelId id={row.provider_model} className="font-medium" />}
+                label={<ModelId id={row.provider_model} />}
                 columns={columns}
                 filterable={anyFilterable}
                 metrics={metrics}

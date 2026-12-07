@@ -39,7 +39,7 @@ import {
   type GoalSessionState,
   type GoalTone,
 } from '@/lib/goal'
-import { nextTask, planStatus, type PlanStatus } from '@/lib/plan'
+import { nextTask, planStatus, planStatusTone, type PlanStatus } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
 import { formatDurationWords, formatRelativeDate } from '@/utils/format'
@@ -65,17 +65,11 @@ const NO_GOAL_BODY = 'Approve a plan with Keep going until done and the agent wo
 /** Files named in What changed before the rest fold into "+N more". */
 const SHOWN_FILES = 3
 
-const PLAN_PILL_CLASS: Partial<Record<PlanStatus, string>> = {
-  approved: 'bg-(--accent-green-soft) text-(--accent-green-text)',
-  done: 'bg-(--accent-green-soft) text-(--accent-green-text)',
-  review: 'bg-(--accent-orange-soft) text-(--accent-orange-text)',
-}
-
 function NowLine({ now }: { now: GoalNow }) {
   return (
-    <div role="status" data-goal-now={now.tone} className={cn('rounded-sm border px-3 py-2.5', NOW_CLASS[now.tone])}>
+    <div role="status" data-goal-now={now.tone} className={cn('rounded-surface border px-3 py-2.5', NOW_CLASS[now.tone])}>
       <div className="min-w-0">
-        <p className="text-sm font-medium leading-snug">{now.text}</p>
+        <p className="text-sm font-semibold leading-snug">{now.text}</p>
         {now.note && <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-2)">{now.note}</p>}
       </div>
     </div>
@@ -146,11 +140,9 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
   return (
     <section aria-label="Plan" className="flex flex-col gap-1.5" data-goal-plan={status}>
       <h3 className="text-xs text-(--color-text-muted)">Plan</h3>
-      <div className="flex items-center gap-2 rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
+      <div className="flex items-center gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-(--color-text)" title={title}>{title}</span>
-        <span className={cn('shrink-0 rounded-full px-2 py-px text-meta font-medium', PLAN_PILL_CLASS[status] ?? 'bg-(--bg-key) text-(--color-text-2)')}>
-          {label}
-        </span>
+        <Chip tone={planStatusTone(status)}>{label}</Chip>
         {onOpenPlan && (
           <Button type="button" size="xs" variant="quiet" onClick={onOpenPlan}>
             Open plan
@@ -269,7 +261,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
       </div>
       {note && (
         <section aria-label={note.title} className="border-t border-(--color-border-subtle) pt-3 leading-relaxed text-(--color-text-2)">
-          <h3 className="mb-0.5 text-meta font-medium text-(--color-text-muted)">{note.title}</h3>
+          <h3 className="mb-0.5 text-meta text-(--color-text-muted)">{note.title}</h3>
           <p className="break-words selectable-text"><InlineCodeText text={note.text} /></p>
           {note.detail && <p className="mt-1 whitespace-pre-wrap break-words text-(--color-text) selectable-text"><InlineCodeText text={note.detail} /></p>}
         </section>
@@ -316,6 +308,10 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
   const evidence = useClaimEvidence()
   const pushToast = useToastStore((s) => s.push)
   const [confirmingClear, setConfirmingClear] = useState(false)
+  // Fade the body in only when it takes the loading lines' place. A goal
+  // already loaded as the tab opens shows at once: a fade from opacity 0
+  // with nothing to cross from read as a blank pane (Drive, stage-canvas).
+  const [fadeIn] = useState(() => !goal)
 
   const runAction = (action: GoalAction) => {
     if (!sessionId) return
@@ -339,7 +335,7 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
         <DockLinesSkeleton label="Loading the goal" className="px-4 py-4" />
       ) : (
         // The body replaces the loading lines in place: a crossfade at `fast` (DESIGN.md → Motion).
-        <div ref={scrollRef} data-result-body="" className="oa-stage-fade min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+        <div ref={scrollRef} data-result-body="" className={cn(fadeIn && 'oa-stage-fade', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y')}>
           <div className="mx-auto max-w-xl px-4 py-4 pb-safe">
             <GoalStatusPanel
               goal={goal}

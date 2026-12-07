@@ -2,30 +2,16 @@
  * DockActionMenus — the review dock's per-row action surfaces.
  *
  * Desktop: right-click menus anchored at the pointer. Phone: long-press (or
- * ⋯) opens the app's ActionSheet with the same choices. Both route into the panel's
+ * ⋯) opens the app's ActionSheet with the same choices. Both are words only. Both route into the panel's
  * handlers; this module only renders. The discard confirmation lives here
  * too because both surfaces open it: a confirm dialog has no ×, Cancel
  * dismisses it, and the destructive action is never the default.
  */
 import { useState } from 'react'
-import { Copy, ExternalLink, FileDiff, FolderOpen, RotateCcw, Undo2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
-import {
-  CONTEXT_MENU_ITEM_CLASS as MENU_ITEM_CLASS,
-  CONTEXT_MENU_ITEM_DANGER_CLASS as MENU_ITEM_DANGER_CLASS,
-  ContextMenu,
-  ContextMenuSeparator,
-} from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { MenuAction } from '@/components/ui/menu-action'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { ChangedFileInfo } from './diff-helpers'
 import { copyText } from '@/lib/copy-text'
@@ -60,8 +46,8 @@ export interface DockActionMenusProps {
   onRevertCommit: (sha: string, shortSha: string) => void
   discardTarget: ChangedFileInfo | null
   setDiscardTarget: (value: ChangedFileInfo | null) => void
-  discarding: boolean
-  onConfirmDiscard: () => void
+  /** Discards ``discardTarget``; the confirmation shows it working until this settles. */
+  onConfirmDiscard: () => void | Promise<unknown>
 }
 
 const MENU_DIVIDER = <ContextMenuSeparator />
@@ -90,7 +76,6 @@ export function DockActionMenus({
   onRevertCommit,
   discardTarget,
   setDiscardTarget,
-  discarding,
   onConfirmDiscard,
 }: DockActionMenusProps) {
   const [commitConfirm, setCommitConfirm] = useState<{ kind: 'undo' } | { kind: 'revert'; sha: string; shortSha: string } | null>(null)
@@ -99,23 +84,22 @@ export function DockActionMenus({
   const file = mobileFileActions
   const fileSheetItems: ActionSheetItem[] = file
     ? [
-        ...(hasWorkingDiff(file.path) ? [{ id: 'diff', label: 'Open diff in tab', icon: FileDiff, run: () => onOpenDiffTab(file) }] : []),
-        ...(file.status !== 'D' ? [{ id: 'open', label: 'Open file', icon: FolderOpen, run: () => onOpenFile(file.path) }] : []),
-        { id: 'copy-path', label: 'Copy path', icon: Copy, run: () => copy(absoluteWorkspacePath(workspace, file.path)) },
-        { id: 'copy-relative-path', label: 'Copy relative path', icon: Copy, run: () => copy(file.path) },
-        { id: 'discard', label: 'Discard changes…', icon: Undo2, danger: true, separatorBefore: true, run: () => setDiscardTarget(file) },
+        ...(hasWorkingDiff(file.path) ? [{ id: 'diff', label: 'Open diff in tab', run: () => onOpenDiffTab(file) }] : []),
+        ...(file.status !== 'D' ? [{ id: 'open', label: 'Open file', run: () => onOpenFile(file.path) }] : []),
+        { id: 'copy-path', label: 'Copy path', run: () => copy(absoluteWorkspacePath(workspace, file.path)) },
+        { id: 'copy-relative-path', label: 'Copy relative path', run: () => copy(file.path) },
+        { id: 'discard', label: 'Discard changes…', danger: true, separatorBefore: true, run: () => setDiscardTarget(file) },
       ]
     : []
   const commit = mobileCommitActions
   const commitSheetItems: ActionSheetItem[] = commit
     ? [
-        { id: 'open', label: 'Open in tab', icon: ExternalLink, disabled: gitActionPending, run: () => onOpenCommitTab(commit.sha) },
-        { id: 'copy-id', label: 'Copy commit ID', icon: Copy, run: () => copy(commit.sha) },
-        { id: 'copy-message', label: 'Copy message', icon: Copy, run: () => copy(commit.subject) },
+        { id: 'open', label: 'Open in tab', disabled: gitActionPending, run: () => onOpenCommitTab(commit.sha) },
+        { id: 'copy-id', label: 'Copy commit ID', run: () => copy(commit.sha) },
+        { id: 'copy-message', label: 'Copy message', run: () => copy(commit.subject) },
         {
           id: 'revert',
           label: gitActionPending ? 'Reverting…' : 'Revert commit…',
-          icon: RotateCcw,
           separatorBefore: true,
           disabled: gitActionPending,
           run: () => setCommitConfirm({ kind: 'revert', sha: commit.sha, shortSha: commit.shortSha }),
@@ -124,7 +108,6 @@ export function DockActionMenus({
           ? [{
               id: 'undo',
               label: gitActionPending ? 'Undoing…' : 'Undo commit…',
-              icon: Undo2,
               danger: true,
               disabled: gitActionPending,
               run: () => setCommitConfirm({ kind: 'undo' }),
@@ -149,145 +132,54 @@ export function DockActionMenus({
         items={commitSheetItems}
       />
 
-      {desktopCommitActions && (
-        <ContextMenu
-          label={`Actions for commit ${desktopCommitActions.shortSha}`}
-          onDismiss={() => setDesktopCommitActions(null)}
-          at={desktopCommitActions}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              const c = desktopCommitActions; setDesktopCommitActions(null)
-              onOpenCommitTab(c.sha)
-            }}
-            className={MENU_ITEM_CLASS}
-          >
-            <ExternalLink size={12} aria-hidden="true" />
-            Open in tab
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { const c = desktopCommitActions; setDesktopCommitActions(null); copy(c.sha) }}
-            className={MENU_ITEM_CLASS}
-          >
-            <Copy size={12} aria-hidden="true" />
-            Copy commit ID
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { const c = desktopCommitActions; setDesktopCommitActions(null); copy(c.subject) }}
-            className={MENU_ITEM_CLASS}
-          >
-            <Copy size={12} aria-hidden="true" />
-            Copy message
-          </button>
-          {MENU_DIVIDER}
-          <button
-            type="button"
-            role="menuitem"
-            disabled={gitActionPending}
-            onClick={() => { const c = desktopCommitActions; setDesktopCommitActions(null); setCommitConfirm({ kind: 'revert', sha: c.sha, shortSha: c.shortSha }) }}
-            className={MENU_ITEM_CLASS}
-          >
-            <RotateCcw size={12} aria-hidden="true" />
-            {gitActionPending ? 'Reverting…' : 'Revert commit…'}
-          </button>
-          {isLatestCommit && (
-            <button
-              type="button"
-              role="menuitem"
+      {desktopCommitActions && (() => {
+        const c = desktopCommitActions
+        const dismiss = () => setDesktopCommitActions(null)
+        return (
+          <ContextMenu label={`Actions for commit ${c.shortSha}`} onDismiss={dismiss} at={c}>
+            <MenuAction onDismiss={dismiss} onSelect={() => onOpenCommitTab(c.sha)}>Open in tab</MenuAction>
+            <MenuAction onDismiss={dismiss} onSelect={() => copy(c.sha)}>Copy commit ID</MenuAction>
+            <MenuAction onDismiss={dismiss} onSelect={() => copy(c.subject)}>Copy message</MenuAction>
+            {MENU_DIVIDER}
+            <MenuAction
+              onDismiss={dismiss}
               disabled={gitActionPending}
-              onClick={() => { setDesktopCommitActions(null); setCommitConfirm({ kind: 'undo' }) }}
-              className={MENU_ITEM_DANGER_CLASS}
+              onSelect={() => setCommitConfirm({ kind: 'revert', sha: c.sha, shortSha: c.shortSha })}
             >
-              <Undo2 size={12} aria-hidden="true" />
-              {gitActionPending ? 'Undoing…' : 'Undo commit…'}
-            </button>
-          )}
-        </ContextMenu>
-      )}
+              {gitActionPending ? 'Reverting…' : 'Revert commit…'}
+            </MenuAction>
+            {isLatestCommit && (
+              <MenuAction onDismiss={dismiss} disabled={gitActionPending} danger onSelect={() => setCommitConfirm({ kind: 'undo' })}>
+                {gitActionPending ? 'Undoing…' : 'Undo commit…'}
+              </MenuAction>
+            )}
+          </ContextMenu>
+        )
+      })()}
 
-      {desktopFileActions && (
-        <ContextMenu
-          label={`Actions for ${desktopFileActions.file.path}`}
-          onDismiss={() => setDesktopFileActions(null)}
-          at={desktopFileActions}
-        >
-          {hasWorkingDiff(desktopFileActions.file.path) && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => { const f = desktopFileActions.file; setDesktopFileActions(null); onOpenDiffTab(f) }}
-              className={MENU_ITEM_CLASS}
-            >
-              <FileDiff size={12} aria-hidden="true" />
-              Open diff in tab
-            </button>
-          )}
-          {desktopFileActions.file.status !== 'D' && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => { const f = desktopFileActions.file; setDesktopFileActions(null); onOpenFile(f.path) }}
-              className={MENU_ITEM_CLASS}
-            >
-              <FolderOpen size={12} aria-hidden="true" />
-              Open file
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { const f = desktopFileActions.file; setDesktopFileActions(null); copy(absoluteWorkspacePath(workspace, f.path)) }}
-            className={MENU_ITEM_CLASS}
-          >
-            <Copy size={12} aria-hidden="true" />
-            Copy path
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { const f = desktopFileActions.file; setDesktopFileActions(null); copy(f.path) }}
-            className={MENU_ITEM_CLASS}
-          >
-            <Copy size={12} aria-hidden="true" />
-            Copy relative path
-          </button>
-          {MENU_DIVIDER}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => { const f = desktopFileActions.file; setDesktopFileActions(null); setDiscardTarget(f) }}
-            className={MENU_ITEM_DANGER_CLASS}
-          >
-            <Undo2 size={12} aria-hidden="true" />
-            Discard changes…
-          </button>
-        </ContextMenu>
-      )}
+      {desktopFileActions && (() => {
+        const f = desktopFileActions.file
+        const dismiss = () => setDesktopFileActions(null)
+        return (
+          <ContextMenu label={`Actions for ${f.path}`} onDismiss={dismiss} at={desktopFileActions}>
+            {hasWorkingDiff(f.path) && <MenuAction onDismiss={dismiss} onSelect={() => onOpenDiffTab(f)}>Open diff in tab</MenuAction>}
+            {f.status !== 'D' && <MenuAction onDismiss={dismiss} onSelect={() => onOpenFile(f.path)}>Open file</MenuAction>}
+            <MenuAction onDismiss={dismiss} onSelect={() => copy(absoluteWorkspacePath(workspace, f.path))}>Copy path</MenuAction>
+            <MenuAction onDismiss={dismiss} onSelect={() => copy(f.path)}>Copy relative path</MenuAction>
+            {MENU_DIVIDER}
+            <MenuAction onDismiss={dismiss} danger onSelect={() => setDiscardTarget(f)}>Discard changes…</MenuAction>
+          </ContextMenu>
+        )
+      })()}
 
-      <Dialog open={discardTarget !== null} onOpenChange={(open) => { if (!open && !discarding) setDiscardTarget(null) }}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Discard changes?</DialogTitle>
-            <DialogDescription>
-              Every change in <span className="font-mono text-(--color-text)">{discardTarget?.path}</span> goes back to the last commit. This can&apos;t be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={discarding} onClick={() => setDiscardTarget(null)}>
-              Cancel
-            </Button>
-            <Button type="button" variant="danger" disabled={discarding} onClick={onConfirmDiscard}>
-              {discarding ? 'Discarding…' : 'Discard changes'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={discardTarget !== null}
+        onOpenChange={(open) => { if (!open) setDiscardTarget(null) }}
+        title="Discard changes?"
+        description={<>Every change in <span className="font-mono text-(--color-text)">{discardTarget?.path}</span> goes back to the last commit. This can&apos;t be undone.</>}
+        confirmLabel="Discard changes"
+        onConfirm={onConfirmDiscard}
+      />
 
       <ConfirmDialog
         open={commitConfirm !== null}

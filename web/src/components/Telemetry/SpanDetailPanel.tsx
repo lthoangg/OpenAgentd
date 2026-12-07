@@ -20,7 +20,7 @@ import { copyText } from '@/lib/copy-text'
 import { SpanTypeChip } from './categories'
 import { shortDateTimeSeconds } from './ModelId'
 
-const SECTION_LABEL_CLASS = 'mb-1.5 mt-4 text-meta font-medium text-(--color-text-muted)'
+const SECTION_LABEL_CLASS = 'mb-1.5 mt-4 text-meta text-(--color-text-muted)'
 
 function Kv({ label, value, mono = true }: { label: ReactNode; value: ReactNode; mono?: boolean }) {
   return (
@@ -66,22 +66,22 @@ function AttrRow({ k, v }: { k: string; v: string }) {
 function Group({ title, count, children, collapsible = false }: { title: string; count: number; children: ReactNode; collapsible?: boolean }) {
   const header = (
     <>
-      {collapsible && <ChevronRight size={12} aria-hidden="true" className="transition-transform duration-(--motion-fast) group-open/grp:rotate-90" />}
+      {collapsible && <ChevronRight size={12} aria-hidden="true" className="transition-transform duration-(--motion-fast) ease-(--ease-out) group-open/grp:rotate-90" />}
       <span className="truncate">{title}</span>
       <span className="ml-auto font-sans text-(--color-text-subtle)">{count}</span>
     </>
   )
-  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key)/50 px-2 font-mono text-meta font-medium text-(--color-text-2)'
+  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key)/50 px-2 font-mono text-meta text-(--color-text-2)'
   if (collapsible) {
     return (
-      <details className="group/grp overflow-hidden rounded-sm border border-(--color-border-subtle)">
+      <details className="group/grp overflow-hidden rounded-surface border border-(--color-border-subtle)">
         <summary className={cn(headerClass, 'cursor-pointer list-none pointer-coarse:h-9 [&::-webkit-details-marker]:hidden')}>{header}</summary>
         <dl className="py-1">{children}</dl>
       </details>
     )
   }
   return (
-    <section className="overflow-hidden rounded-sm border border-(--color-border-subtle)">
+    <section className="overflow-hidden rounded-surface border border-(--color-border-subtle)">
       <h5 className={headerClass}>{header}</h5>
       <dl className="py-1">{children}</dl>
     </section>
@@ -133,11 +133,11 @@ export function SpanDetailPanel({
   return (
     <aside
       aria-label="Span detail"
-      className={`flex shrink-0 flex-col overflow-hidden border-l border-(--color-border) bg-(--bg-page) ${fullWidth ? 'w-full' : 'w-96'}`}
+      className={`flex shrink-0 flex-col overflow-hidden border-l border-(--color-border-subtle) bg-(--bg-page) ${fullWidth ? 'w-full' : 'w-96'}`}
     >
       {/* Keyed by span: choosing another one fades its detail in. */}
       <div key={span.span_id} className="oa-fade-in-fast flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-(--color-border) bg-(--bg-sidebar) px-3">
+      <div className="flex min-h-11 shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-sidebar) px-3">
         <SpanTypeChip category={category} error={isError} />
         <Tooltip className="min-w-0 flex-1">
           <TooltipTrigger
@@ -169,8 +169,8 @@ export function SpanDetailPanel({
         </dl>
 
         {isError && (
-          <div role="note" className="mt-3 rounded-sm bg-(--color-error-subtle) px-2.5 py-2 text-xs text-(--color-text)">
-            <span className="font-medium">This span failed</span>
+          <div role="note" className="mt-3 rounded-control bg-(--color-error-subtle) px-2.5 py-2 text-xs text-(--color-text)">
+            <span className="font-semibold">This span failed</span>
             {errorType && (
               <>
                 {': '}
@@ -183,7 +183,7 @@ export function SpanDetailPanel({
         {tokens.length > 0 && (
           <>
             <h4 className={SECTION_LABEL_CLASS}>Tokens</h4>
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-(--color-border) bg-(--color-border)">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--color-border-subtle)">
               {tokens.map((t) => (
                 <div key={t.label} className="bg-(--bg-card) px-2.5 py-1.5">
                   <dt className="text-meta text-(--color-text-muted)">{t.label}</dt>
@@ -201,7 +201,7 @@ export function SpanDetailPanel({
         )}
 
         <div className="mt-4 flex items-center justify-between">
-          <h4 className="text-meta font-medium text-(--color-text-muted)">
+          <h4 className="text-meta text-(--color-text-muted)">
             Attributes <span className="text-(--color-text-subtle)">{attrCount}</span>
           </h4>
           <Button variant="secondary" size="xs" onClick={copyJson}>

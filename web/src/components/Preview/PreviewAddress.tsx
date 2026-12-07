@@ -135,7 +135,7 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
           {suggestions.map((suggestion, index) => (
             <li key={`${suggestion.group}:${suggestion.value}`} role="presentation">
               {suggestion.group !== suggestions[index - 1]?.group && (
-                <p role="presentation" className="px-2 pt-1.5 pb-1 text-meta font-medium text-(--color-text-muted)">
+                <p role="presentation" className="px-2 pt-1.5 pb-1 text-meta text-(--color-text-muted)">
                   {GROUP_TITLE[suggestion.group]}
                 </p>
               )}

@@ -75,7 +75,7 @@ export function validateTaskValues(values: TaskFormValues): TaskFormErrors {
   const errors: TaskFormErrors = {}
   if (values.title.trim() && !slugify(values.title)) errors.title = 'The name needs at least one letter or number.'
   if (!values.workspace.trim()) errors.workspace = 'Choose a workspace.'
-  if (!values.prompt.trim()) errors.prompt = 'Say what the task should do.'
+  if (!values.prompt.trim()) errors.prompt = 'Say what the automation should do.'
   if (TIMED.includes(values.when) && !/^\d{2}:\d{2}$/.test(values.time)) errors.time = 'Choose a time.'
   if (values.when === 'once' && !values.at_datetime) errors.at_datetime = 'Choose a date and time.'
   if (values.when === 'interval' && (!Number.isInteger(values.every_seconds) || values.every_seconds <= 0)) errors.every_seconds = 'Enter a whole number above zero.'

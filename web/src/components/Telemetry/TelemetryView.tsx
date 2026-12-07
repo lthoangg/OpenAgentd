@@ -10,7 +10,10 @@
  * counts the session's sub-agent sessions in it, listed in the Sessions card.
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { Info } from 'lucide-react'
+import { ChartColumn, Info, SearchX } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { LoadError } from '@/components/ui/load-error'
 import { useInfiniteTracesQuery, useObservabilitySummaryQuery } from '@/queries'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
 import { formatShortId } from '@/utils/telemetryFormat'
@@ -27,9 +30,6 @@ import { TraceView } from './TraceView'
 
 const TURNS_PAGE_SIZE = 25
 
-const SECONDARY_BUTTON_CLASS =
-  'h-7 rounded-sm bg-(--bg-key) px-3 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none pointer-coarse:h-9'
-
 export interface TelemetryViewProps {
   /** Navigate to a session (the overlay closes itself around this). */
   onOpenSession?: (sessionId: string) => void
@@ -40,16 +40,6 @@ export function TelemetryView({ onOpenSession }: TelemetryViewProps) {
   const days = useTelemetryStore((s) => s.days)
   if (traceId) return <TraceView key={traceId} traceId={traceId} days={days} onOpenSession={onOpenSession} />
   return <OverviewPane onOpenSession={onOpenSession} />
-}
-
-function CenteredMessage({ title, body, action }: { title: string; body?: string; action?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-      <p className="text-sm font-medium text-(--color-text)">{title}</p>
-      {body && <p className="max-w-sm text-xs text-(--color-text-muted)">{body}</p>}
-      {action}
-    </div>
-  )
 }
 
 function OverviewPane({ onOpenSession }: TelemetryViewProps) {
@@ -69,7 +59,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
   const summary = useObservabilitySummaryQuery(days, { workspace, model, session })
   // The last 24 hours under the spend number; the range's own query when it is 24 hours.
   const lastDay = useObservabilitySummaryQuery(1, { workspace, model, session }, { enabled: days > 1 })
-  const [breakdown, setBreakdown] = useState<Breakdown>('projects')
+  const [breakdown, setBreakdown] = useState<Breakdown>('workspaces')
   const turns = useInfiniteTracesQuery(days, TURNS_PAGE_SIZE, { workspace, model, session, errorsOnly })
   const data = summary.data
   // Undefined until the server has answered; null when it predates filters.
@@ -85,31 +75,34 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
   let body: ReactNode
   if (!data) {
     body = summary.isError ? (
-      <CenteredMessage
-        title="Couldn't load usage"
-        body="Check the server connection, then try again."
-        action={
-          <button type="button" onClick={() => void summary.refetch()} className={SECONDARY_BUTTON_CLASS}>
-            Retry
-          </button>
-        }
+      <LoadError
+        message="Couldn't load usage. Check the server connection, then try again."
+        onRetry={() => void summary.refetch()}
+        retrying={summary.isFetching}
+        className="m-3 sm:m-4"
       />
     ) : (
       <TelemetrySkeleton withFilterBar={false} />
     )
   } else if (data.totals.turns === 0 && data.totals.llm_calls === 0 && data.totals.tool_calls === 0) {
+    // The same empty state as Automations: a chip, a title and what to do.
     body = filtered ? (
-      <CenteredMessage
+      <EmptyState
+        fill={false}
+        className="px-6 py-12"
+        icon={SearchX}
         title="No turns match these filters"
         body="Try a longer range or clear the filters."
-        action={
-          <button type="button" onClick={clearFilters} className={SECONDARY_BUTTON_CLASS}>
-            Clear filters
-          </button>
-        }
+        action={<Button size="sm" onClick={clearFilters}>Clear filters</Button>}
       />
     ) : (
-      <CenteredMessage title="No usage yet" body="Spend, turns, and traces appear here after an agent runs." />
+      <EmptyState
+        fill={false}
+        className="px-6 py-12"
+        icon={ChartColumn}
+        title="No usage yet"
+        body="Spend, turns, and traces appear here after an agent runs."
+      />
     )
   } else {
     const workspaces = data.by_workspace ?? []
@@ -121,7 +114,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
     // A one-row breakdown says nothing, so its card is hidden; say why.
     const hiddenNote = [
       workspace === null && session === null && workspaces.length === 1
-        ? `All turns are in one project (${workspaceName(workspaces[0].workspace)}).`
+        ? `All turns are in one workspace (${workspaceName(workspaces[0].workspace)}).`
         : null,
       session === null && sessions.length === 1 ? `All turns are in one chat (${sessionName(sessions[0])}).` : null,
     ].filter(Boolean).join(' ')
@@ -131,7 +124,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
           <SessionHeader sessionId={session} row={sessionRow} subAgentCount={subAgentCount} onOpenSession={onOpenSession} />
         )}
         {data.sample_ratio < 1 && (
-          <p className="flex items-start gap-2 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-2)">
+          <p className="flex items-start gap-2 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-2)">
             <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-(--color-accent)" />
             <span>
               Totals are estimates: only {Math.round(data.sample_ratio * 100)}% of activity is recorded. To record all of it, set{' '}
@@ -156,13 +149,13 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
           value={breakdown}
           onChange={setBreakdown}
           options={[
-            ...(showWorkspaces ? [{ value: 'projects' as const, label: 'Projects' }] : []),
+            ...(showWorkspaces ? [{ value: 'workspaces' as const, label: 'Workspaces' }] : []),
             ...(showSessions ? [{ value: 'chats' as const, label: 'Chats' }] : []),
             { value: 'models' as const, label: 'Models' },
             { value: 'tools' as const, label: 'Tools' },
           ]}
           render={(shown) =>
-            shown === 'projects' ? <WorkspacesCard rows={workspaces} onSelect={setWorkspace} />
+            shown === 'workspaces' ? <WorkspacesCard rows={workspaces} onSelect={setWorkspace} />
               : shown === 'chats' ? <SessionsCard rows={sessions} showWorkspace={workspace === null && session === null} selected={session} onSelect={setSession} />
                 : shown === 'models' ? <ModelsCard rows={data.by_model} filterable={filterableModels} onSelect={setModel} />
                   : <ToolsCard rows={data.by_tool} />}
@@ -211,11 +204,11 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
   )
 }
 
-type Breakdown = 'projects' | 'chats' | 'models' | 'tools'
+type Breakdown = 'workspaces' | 'chats' | 'models' | 'tools'
 
 /**
  * Where it went, one breakdown at a time (gallery page 8): a switch over
- * Projects, Chats, Models and Tools; a one-row Projects or Chats breakdown
+ * Workspaces, Chats, Models and Tools; a one-row Workspaces or Chats breakdown
  * says nothing, so it is left out. The shown card crossfades in at `fast`.
  */
 function BreakdownSwitch({

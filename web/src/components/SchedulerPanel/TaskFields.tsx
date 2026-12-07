@@ -68,7 +68,7 @@ const WEEKDAYS = [
   { value: 0, label: 'Sunday' },
 ] as const
 
-const DROPDOWN_CLASS = 'h-9 rounded-sm px-2.5 text-xs'
+const DROPDOWN_CLASS = 'h-9 rounded-control px-2.5 text-xs'
 
 /** A segment whose label shortens in a narrow pane; its name is always the full one. */
 function replyOption(value: SessionType, full: string, short: string): SegmentedOption<SessionType> {
@@ -313,7 +313,7 @@ export function TaskFields({
                 id={id('at-datetime')}
                 value={values.at_datetime}
                 onChange={(v) => set('at_datetime', v)}
-                triggerClassName="h-9 rounded-sm text-xs bg-(--bg-page)"
+                triggerClassName="h-9 rounded-control text-xs bg-(--bg-page)"
                 aria-label="Date and time"
                 aria-invalid={!!fieldErrors.at_datetime}
                 aria-describedby={id('when-hint')}

@@ -302,10 +302,7 @@ describe('PlanTabView on a phone', () => {
 
   it('keeps the turns field mounted and focused when the keyboard opens for it', async () => {
     renderTab()
-    const toggle = screen.getByRole('button', { name: 'Keep going until done' })
-    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false))
-    fireEvent.click(toggle)
-    const turns = screen.getByLabelText('Turns for this goal') as HTMLInputElement
+    const turns = await screen.findByLabelText('Turns for this goal') as HTMLInputElement
     turns.focus()
     await setKeyboardOpen(true)
 
@@ -324,9 +321,9 @@ describe('PlanTabView on a phone', () => {
     expect(deck.contains(screen.getByRole('button', { name: 'Reply in chat' }))).toBe(true)
     // With no comments it only takes the user to the chat box.
     expect((screen.getByRole('button', { name: 'Reply in chat' }) as HTMLButtonElement).disabled).toBe(false)
-    // The phone deck carries a toggle, not the worded checkbox that pushed Approve off screen.
+    // The phone deck's two answers, as the composer card's; no checkbox or toggle.
     expect(screen.queryByRole('checkbox', { name: 'Keep going until done' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Keep going until done' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep going until done' })).toBeNull()
   })
 
   it('approves in one tap', async () => {
@@ -335,13 +332,10 @@ describe('PlanTabView on a phone', () => {
     await waitFor(() => expect(answers).toHaveLength(1))
   })
 
-  it('keeps Approve short while Keep going is on; its name still says so', async () => {
+  it('keeps Approve and keep going short on the deck; its name still says the turns', async () => {
     renderTab()
-    const toggle = screen.getByRole('button', { name: 'Keep going until done' }) as HTMLButtonElement
-    await waitFor(() => expect(toggle.disabled).toBe(false))
-    fireEvent.click(toggle)
-    expect(toggle.getAttribute('aria-pressed')).toBe('true')
-    const approve = screen.getByRole('button', { name: /^Approve and keep going/ })
-    expect(approve.textContent).toBe('Approve')
+    const keepGoing = await screen.findByRole('button', { name: /^Approve and keep going \(/ })
+    expect(keepGoing.textContent).toBe('Keep going')
+    expect(keepGoing.closest('[data-review-deck]')).toBe(screen.getByRole('button', { name: 'Approve' }).closest('[data-review-deck]'))
   })
 })

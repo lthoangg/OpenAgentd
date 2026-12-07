@@ -1,0 +1,46 @@
+/**
+ * CanvasToolbar — the one header row over a canvas tab or pane (a diff, a
+ * file, an attachment, a command, the plan, Git, side questions, Usage,
+ * Automations). 32px at least (--spacing-toolbar; a touch-sized control may
+ * grow it), the subtle hairline under it and no fill of its own, so every
+ * tab opens onto its content the same way.
+ *
+ * Slots, left to right: `leading` (a Back icon button), `title` (one line,
+ * truncated, its full text as a hint), `meta` (chips and counts beside the
+ * title), `children` (anything else, such as a tab list) and `actions` (icon
+ * buttons and small buttons, packed at the end).
+ */
+import type { ComponentPropsWithRef, ReactNode } from 'react'
+
+import { cn } from '@/lib/utils'
+
+export const CANVAS_TOOLBAR_CLASS =
+  'flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) py-0.5 pr-1 pl-3'
+
+interface CanvasToolbarProps extends Omit<ComponentPropsWithRef<'div'>, 'title'> {
+  leading?: ReactNode
+  title?: ReactNode
+  /** Draw the title in mono (a path or a file name). */
+  mono?: boolean
+  meta?: ReactNode
+  actions?: ReactNode
+}
+
+export function CanvasToolbar({ leading, title, mono = false, meta, actions, children, className, ...props }: CanvasToolbarProps) {
+  return (
+    <div data-canvas-toolbar="" className={cn(CANVAS_TOOLBAR_CLASS, leading != null && 'pl-1', className)} {...props}>
+      {leading}
+      {title != null && (
+        <span
+          className={cn('min-w-0 flex-1 truncate text-xs text-(--color-text)', mono && 'font-mono')}
+          title={typeof title === 'string' ? title : undefined}
+        >
+          {title}
+        </span>
+      )}
+      {meta != null && <span className="flex shrink-0 items-center gap-1.5">{meta}</span>}
+      {children}
+      {actions != null && <span className="ml-auto flex shrink-0 items-center gap-0.5">{actions}</span>}
+    </div>
+  )
+}

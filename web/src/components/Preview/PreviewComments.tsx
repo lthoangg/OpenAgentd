@@ -67,7 +67,7 @@ export function PreviewCommentComposer({
       ref={ref}
       role="group"
       aria-label="New comment"
-      className={cn('rounded-sm border border-(--color-border) bg-(--bg-card) p-2', anchor ? 'shadow-(--shadow-depth) absolute z-20' : 'm-2 max-w-md shrink-0')}
+      className={cn('rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-2', anchor ? 'shadow-(--shadow-depth) absolute z-20' : 'm-2 max-w-md shrink-0')}
       style={anchor ? { top, left, width } : undefined}
     >
       <p className="mb-1.5 truncate border-l-2 border-(--color-border-strong) pl-2 font-mono text-meta leading-relaxed text-(--color-text-subtle)">
@@ -155,7 +155,7 @@ export function PreviewCommentList({
       {open && (
       <ul className="max-h-36 space-y-1 scroll-y overscroll-contain px-2 pb-2">
         {comments.map((comment) => (
-          <li key={comment.id} className="flex items-start gap-2 rounded-sm border border-(--color-border-subtle) bg-(--bg-input) py-1 pr-1 pl-1.5">
+          <li key={comment.id} className="flex items-start gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-input) py-1 pr-1 pl-1.5">
             <span className="mt-0.5 flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-(--color-accent) px-1 text-meta font-semibold text-(--color-text-on-accent)">
               {comment.n}
             </span>

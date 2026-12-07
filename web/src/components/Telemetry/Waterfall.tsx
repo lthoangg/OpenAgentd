@@ -133,7 +133,7 @@ export function Waterfall({
         </ul>
         {anyWait && <span className="max-md:hidden">Hatched: waiting for the first token</span>}
       </div>
-      <div className="overflow-x-auto rounded-sm border border-(--color-border) bg-(--bg-card)">
+      <div className="overflow-x-auto rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
         <div>
           <div
             className={cn(COLS, 'h-7 border-b border-(--color-border-subtle) px-3 font-mono text-meta text-(--color-text-muted) select-none')}
@@ -205,7 +205,7 @@ const WaterfallRow = memo(function WaterfallRow({
           <TooltipTrigger
             render={
               <span className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
-                <span className="truncate font-mono font-medium text-(--color-text)">{span.name}</span>
+                <span className="truncate font-mono text-(--color-text)">{span.name}</span>
                 {summary && (
                   <span className={cn('max-w-[60%] shrink-0 truncate text-meta', isError ? 'text-(--color-error)' : 'text-(--color-text-muted)')}>
                     {summary}

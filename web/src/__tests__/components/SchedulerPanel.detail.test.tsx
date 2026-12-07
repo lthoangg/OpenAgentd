@@ -52,7 +52,7 @@ function renderDetail(overrides: Partial<ScheduledTaskResponse> = {}, onClose: (
 
 /** The value beside a label in a tile or a row. */
 function tile(label: string): HTMLElement {
-  return screen.getByText(label, { selector: 'p' }).parentElement as HTMLElement
+  return screen.getByText(label, { selector: 'dt' }).parentElement as HTMLElement
 }
 function row(label: string): HTMLElement {
   return screen.getByText(label, { selector: 'span' }).parentElement as HTMLElement
@@ -168,7 +168,7 @@ describe('TaskDetailView header', () => {
 describe('TaskDetailView tiles', () => {
   it('shows Status as a chip, Last run, Next run and Runs, with no Enabled tile', () => {
     renderDetail()
-    const labels = Array.from(screen.getByRole('region', { name: 'Runs' }).querySelectorAll('p')).map((p) => p.textContent)
+    const labels = Array.from(screen.getByRole('region', { name: 'Runs' }).querySelectorAll('dt')).map((dt) => dt.textContent)
     expect(labels).toEqual(['Status', 'Last run', 'Next run', 'Runs'])
     expect(screen.queryByText('Enabled')).toBeNull()
 
@@ -252,7 +252,7 @@ describe('TaskDetailView "Runs in"', () => {
     expect(screen.getByText('Runs in')).toBeInTheDocument()
     expect(screen.queryByText('Delivery')).toBeNull()
     expect(screen.queryByText('Coding agent')).toBeNull()
-    expect(row('Project').textContent).toContain('linkly')
+    expect(row('Workspace').textContent).toContain('linkly')
     expect(within(row('Replies go to')).getByText('The same chat every time')).toBeInTheDocument()
   })
 

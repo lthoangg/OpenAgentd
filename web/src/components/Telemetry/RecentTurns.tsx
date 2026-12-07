@@ -33,7 +33,7 @@ export interface RecentTurnsProps {
   showAgent?: boolean
 }
 
-const TH = 'px-3 py-1.5 text-meta font-medium text-(--color-text-muted) whitespace-nowrap'
+const TH = 'px-3 py-1.5 text-meta text-(--color-text-muted) whitespace-nowrap'
 const TD = 'px-3 py-2 whitespace-nowrap'
 
 export function RecentTurns({
@@ -86,10 +86,10 @@ export function RecentTurns({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-130 text-xs">
               <thead>
-                <tr className="border-b border-(--color-border)/60 text-left">
+                <tr className="border-b border-(--color-border-subtle) text-left">
                   <th scope="col" className={TH}>When</th>
                   {showAgent && <th scope="col" className={TH}>Agent</th>}
-                  {showWorkspace && <th scope="col" className={TH}>Project</th>}
+                  {showWorkspace && <th scope="col" className={TH}>Workspace</th>}
                   {showModel && <th scope="col" className={TH}>Model</th>}
                   <th scope="col" className={`${TH} text-right`}>Duration</th>
                   <th scope="col" className={`${TH} text-right`}>Tokens in / out</th>
@@ -113,7 +113,7 @@ export function RecentTurns({
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-(--color-border) px-3 py-1.5 text-meta text-(--color-text-muted)">
+          <div className="flex items-center justify-between gap-2 border-t border-(--color-border-subtle) px-3 py-1.5 text-meta text-(--color-text-muted)">
             <span>
               Showing {formatCompact(turns.length)} of {formatCompact(total)} turns
             </span>

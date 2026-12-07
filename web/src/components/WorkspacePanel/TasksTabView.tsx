@@ -53,7 +53,7 @@ export function TasksTabView({ todos, sessionId, plan = null, onClearPlan, onOpe
         {planRow}
         <div role="status" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
           <ListTodo size={16} aria-hidden="true" className="text-(--color-text-subtle)" />
-          <p className="text-xs font-medium text-(--color-text-2)">
+          <p className="text-xs text-(--color-text-2)">
             {sessionId ? 'No tasks yet' : 'No active chat'}
           </p>
           <p className="max-w-64 text-xs text-(--color-text-subtle)">

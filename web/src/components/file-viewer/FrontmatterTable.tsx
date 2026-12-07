@@ -77,7 +77,7 @@ function FieldValue({ value }: { value: FrontmatterValue }) {
 
 function RawYaml({ text }: { text: string }) {
   return (
-    <pre className="max-h-48 overflow-auto rounded-sm bg-(--bg-key) px-2 py-1.5 font-mono text-xs whitespace-pre text-(--color-text-2)">
+    <pre className="max-h-48 overflow-auto rounded-control bg-(--bg-key) px-2 py-1.5 font-mono text-xs whitespace-pre text-(--color-text-2)">
       {text}
     </pre>
   )

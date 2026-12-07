@@ -4,6 +4,7 @@
  * Plan tab, the plan row and the work summary agree.
  */
 import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
+import type { ChipTone } from '@/components/ui/chip'
 
 export type PlanStatus = 'review' | 'approved' | 'changed' | 'draft' | 'done'
 
@@ -13,6 +14,17 @@ export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = {
   changed: 'Changed since approval',
   draft: 'Draft',
   done: 'Done',
+}
+
+/**
+ * The chip tone of a plan status, the same in the Plan tab, the Result tab
+ * and the plan row: awaiting review asks for a look, approved and done went
+ * well, a draft or a change since approval is neutral.
+ */
+export function planStatusTone(status: PlanStatus): ChipTone {
+  if (status === 'review') return 'warning'
+  if (status === 'approved' || status === 'done') return 'success'
+  return 'neutral'
 }
 
 /** The task board and goal a plan is read with. */

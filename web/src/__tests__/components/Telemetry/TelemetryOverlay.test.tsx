@@ -122,7 +122,7 @@ describe('TelemetryOverlay', () => {
     expect(screen.getByRole('dialog', { name: 'Usage' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Usage' })).toBeTruthy()
     // The subtitle says what the numbers cover
-    expect(screen.getByText('Last 7 days · all projects · all models')).toBeTruthy()
+    expect(screen.getByText('Last 7 days · all workspaces · all models')).toBeTruthy()
     expect(await screen.findByText('No usage yet')).toBeTruthy()
     expect(screen.queryByText('No telemetry yet')).toBeNull()
   })

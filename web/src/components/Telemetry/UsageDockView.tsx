@@ -7,8 +7,8 @@
  */
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
 import { TelemetryView } from './TelemetryView'
 
@@ -26,19 +26,14 @@ export function UsageDockView() {
       className="oa-fade-in-fast flex h-full min-h-0 flex-col"
     >
       {traceId && (
-        <div className="flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) px-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button type="button" variant="quiet" size="icon-dense" onClick={() => void stepBack()} aria-label={backLabel}>
-                  <ArrowLeft size={14} aria-hidden="true" />
-                </Button>
-              }
-            />
-            <TooltipContent>{backLabel}</TooltipContent>
-          </Tooltip>
-          <span className="text-xs font-medium text-(--color-text)">Turn</span>
-        </div>
+        <CanvasToolbar
+          title="Turn"
+          leading={
+            <IconButton label={backLabel} onClick={() => void stepBack()}>
+              <ArrowLeft aria-hidden="true" />
+            </IconButton>
+          }
+        />
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <TelemetryView onOpenSession={(sessionId) => void navigate({ to: '/$sessionId', params: { sessionId } })} />

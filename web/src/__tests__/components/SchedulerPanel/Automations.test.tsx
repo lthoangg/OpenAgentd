@@ -71,8 +71,7 @@ describe('Automations', () => {
 
   it('says what failed and how to recover when the list does not load', async () => {
     serve('error')
-    expect(await screen.findByRole('heading', { name: "Couldn't load automations" })).toBeInTheDocument()
-    expect(screen.getByText('Check that OpenAgentd is running, then try again.')).toBeInTheDocument()
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load automations. Check that OpenAgentd is running, then try again.")
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 

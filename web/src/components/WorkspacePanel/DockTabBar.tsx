@@ -26,7 +26,8 @@
  * free end opens the "+" menu there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Copy, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus, X } from 'lucide-react'
+import { Check, ChevronDown, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus } from 'lucide-react'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { TerminalTabButton } from '../Terminal/TerminalTabButton'
@@ -40,7 +41,6 @@ import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { TerminalSessionMeta } from '@/stores/useTerminalStore'
 import { SHELL_CONNECTING } from '@/stores/terminal-state'
 import {
-  DOCK_ACTION_BUTTON_CLASS,
   DOCK_TAB_LIFTED_CLASS,
   DOCK_TAB_STRIP_CLASS,
   dockTabButtonClass,
@@ -50,6 +50,7 @@ import { MOVE_TAB_LEFT_CHORD, MOVE_TAB_RIGHT_CHORD, type DockTab, dockTabLabel, 
 import type { DockOpenItem } from './DockLauncher'
 import { DockTabCloseButton } from './DockTabCloseButton'
 import { MenuShortcut } from '@/components/ui/kbd'
+import { MenuAction } from '@/components/ui/menu-action'
 import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
@@ -109,33 +110,24 @@ export interface DockTabBarProps {
   covering?: boolean
 }
 
-function ActionButton({ label, tooltip = label, onClick, children, expanded }: {
+/** An icon action at the strip's end; one that opens a menu says whether it is showing. */
+function ActionButton({ label, onClick, children, expanded }: {
   label: string
-  /** Hint text when it says more than the accessible name. */
-  tooltip?: string
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
   children: React.ReactNode
   /** Set on a button that opens a menu: whether it is showing. */
   expanded?: boolean
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            onClick={onClick}
-            className={cn(DOCK_ACTION_BUTTON_CLASS, 'pointer-coarse:size-9', expanded && 'bg-(--bg-key) text-(--color-text)')}
-            aria-label={label}
-            aria-haspopup={expanded === undefined ? undefined : 'menu'}
-            aria-expanded={expanded}
-          >
-            {children}
-          </button>
-        }
-      />
-      <TooltipContent side="bottom">{tooltip}</TooltipContent>
-    </Tooltip>
+    <IconButton
+      label={label}
+      onClick={onClick}
+      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-expanded={expanded}
+      className={cn(expanded && 'bg-(--bg-key) text-(--color-text)')}
+    >
+      {children}
+    </IconButton>
   )
 }
 
@@ -173,25 +165,16 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
   const hasRight = index >= 0 && index < tabs.length - 1
   const path = tabPath(tab, workspace)
   const changedPath = tab.type === 'diff' ? tab.path : tab.type === 'file' ? tab.file.path : null
-  const item = (label: string, run: () => void, icon?: ReactNode, disabled = false, shortcut?: string) => (
-    <button
-      key={label}
-      type="button"
-      role="menuitem"
-      disabled={disabled}
-      className={cn(CONTEXT_MENU_ITEM_CLASS, 'disabled:opacity-50')}
-      onClick={() => { dismiss(); run() }}
-    >
-      {icon ?? <span className="w-3" aria-hidden="true" />}
-      <span className="flex-1">{label}</span>
-      {shortcut && <MenuShortcut>{shortcut}</MenuShortcut>}
-    </button>
+  const item = (label: string, run: () => void, disabled = false, shortcut?: string) => (
+    <MenuAction key={label} onDismiss={dismiss} onSelect={run} disabled={disabled} shortcut={shortcut}>
+      {label}
+    </MenuAction>
   )
   const groups: ReactNode[][] = [
     [
-      onClose && item('Close', () => onClose(tab.id), <X size={12} aria-hidden="true" />, false, shortcutLabel(APP_SHORTCUTS.closeTab, os)),
-      onCloseOthers && item('Close others', () => onCloseOthers(tab.id), undefined, !hasOthers),
-      onCloseToRight && item('Close to the right', () => onCloseToRight(tab.id), undefined, !hasRight),
+      onClose && item('Close', () => onClose(tab.id), false, shortcutLabel(APP_SHORTCUTS.closeTab, os)),
+      onCloseOthers && item('Close others', () => onCloseOthers(tab.id), !hasOthers),
+      onCloseToRight && item('Close to the right', () => onCloseToRight(tab.id), !hasRight),
     ],
     [
       onCloseAll && item('Close all', () => onCloseAll(tab.id)),
@@ -200,7 +183,7 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
       preview && onKeep && item('Keep open', () => onKeep(tab.id)),
     ],
     [
-      path && item('Copy path', () => { void copyText(path) }, <Copy size={12} aria-hidden="true" />),
+      path && item('Copy path', () => { void copyText(path) }),
       changedPath && onRevealInGit && item('Reveal in Git', () => onRevealInGit(changedPath)),
     ],
   ].map((group) => group.filter(Boolean)).filter((group) => group.length > 0)
@@ -444,7 +427,7 @@ export function DockTabBar({
                     setListMenuAt({ x: rect.right - OPEN_MENU_WIDTH, y: rect.bottom + 2 })
                   }}
                   className={cn(
-                    'flex h-8 shrink-0 items-center gap-0.5 rounded-sm px-1.5 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-7 pointer-coarse:h-9',
+                    'flex h-8 shrink-0 items-center gap-0.5 rounded-control px-1.5 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-7 pointer-coarse:h-9',
                     listMenuAt !== null && 'bg-(--bg-key) text-(--color-text)',
                   )}
                   aria-label={`All tabs (${tabs.length})`}
@@ -462,7 +445,6 @@ export function DockTabBar({
         {openItems.length > 0 && (
           <ActionButton
             label="Open in canvas"
-            tooltip="Open a view, terminal, browser or file"
             expanded={openMenuAt !== null}
             onClick={(event) => setOpenMenuAt(menuPointBelow(event.currentTarget))}
           >
@@ -524,14 +506,9 @@ export function DockTabBar({
       )}
       {moreMenuAt && onRefresh && (
         <ContextMenu at={moreMenuAt} label="More actions" onDismiss={() => setMoreMenuAt(null)} className="w-48">
-          <button
-            type="button"
-            role="menuitem"
-            className={cn(CONTEXT_MENU_ITEM_CLASS, 'pointer-coarse:h-9 pointer-coarse:text-sm')}
-            onClick={() => { setMoreMenuAt(null); onRefresh() }}
-          >
-            <span className="flex-1">Refresh</span>
-          </button>
+          <MenuAction onDismiss={() => setMoreMenuAt(null)} onSelect={onRefresh} className="pointer-coarse:h-9 pointer-coarse:text-sm">
+            Refresh
+          </MenuAction>
         </ContextMenu>
       )}
       {menu && menuTab && (

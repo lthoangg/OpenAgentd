@@ -93,7 +93,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     plan (prefilled from Settings). Approving with it ticked starts a goal
     whose objective is the plan's **Done when**, and the agent keeps working
     turn after turn without a "continue" from you. The checkbox is disabled
-    while the plan has no Done when. Each goal turn names the plan file and
+    while the plan has no Done when. Since `[v3.68.0]` the Plan tab answers
+    as the composer card does: **Approve** and **Approve and keep going
+    (N turns)** side by side, the turns editable beside them, and the same
+    ⌘↵ / ⌘⇧↵ hint; the checkbox is gone, and Settings' keep-going default
+    makes **Approve and keep going** the main button. With no Done when
+    only **Approve** shows. Each goal turn names the plan file and
     the next unfinished task. Since `[v3.49.0]`, approving a new plan this way after an earlier
     goal ended starts the new goal straight away: the earlier goal's end
     note says a newer goal replaced it, not "do not continue". It stops

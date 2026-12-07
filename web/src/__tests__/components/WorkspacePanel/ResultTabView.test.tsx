@@ -333,9 +333,22 @@ describe('ResultTabView once the check is done', () => {
     expect(screen.getByRole('region', { name: 'Outcome' }).textContent).toContain('Blocked')
   })
 
-  it('crossfades its content in at fast', () => {
+  // Drive's stage-canvas shot: Result opened from the menu after Approve and
+  // keep going drew a blank pane, its body fading in from opacity 0 with
+  // nothing to cross from. A goal already loaded shows at once.
+  it('shows a goal it already has at once, with no fade from nothing', () => {
     renderTab(makeGoal())
-    expect(document.querySelector('[data-result-body]')?.classList.contains('oa-stage-fade')).toBe(true)
+    expect(document.querySelector('[data-result-body]')?.classList.contains('oa-stage-fade')).toBe(false)
+  })
+
+  it('crossfades its content in at fast when it replaces the loading lines', async () => {
+    globalThis.fetch = mock(async () => Response.json({ goal: makeGoal() })) as unknown as typeof fetch
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
+    render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
+
+    expect(screen.getByRole('status', { name: 'Loading the goal' })).toBeTruthy()
+    await waitFor(() => expect(document.querySelector('[data-result-body]')?.classList.contains('oa-stage-fade')).toBe(true))
   })
 })
 

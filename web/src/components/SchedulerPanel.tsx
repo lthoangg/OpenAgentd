@@ -171,9 +171,10 @@ export function SchedulerPanel({
               selectedTaskId={selectedTaskId}
               onSelect={handleSelectTask}
               onDeleted={handleTaskDeleted}
-              // Phones open the create form from the empty state. The desktop
-              // overlay already shows it beside an empty list: go to its title.
-              onCreate={isMobile ? handleOpenCreate : () => detailRef.current?.querySelector<HTMLElement>('#task-prompt')?.focus()}
+              retrying={tasksQuery.isFetching}
+              // A phone's header has New. The desktop overlay hides its New
+              // beside an empty list and shows the form: go to its first field.
+              onCreate={isMobile ? undefined : () => detailRef.current?.querySelector<HTMLElement>('#task-prompt')?.focus()}
             />
           </div>
         )}

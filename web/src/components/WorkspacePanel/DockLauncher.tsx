@@ -99,8 +99,6 @@ function moveBetweenRows(event: KeyboardEvent<HTMLDivElement>) {
  * hairline then tools, so nothing needs the menu while there is room to list it.
  * Opened empty, the panel puts focus on its first row (see ``WorkspacePanel``).
  */
-/** A phone names the rows by what they hold (mockup J7 7.1). */
-export const PHONE_LABELS: Record<string, string> = {}
 
 export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; phone?: boolean }) {
   if (phone) {
@@ -120,7 +118,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
                 onClick={row.run}
                 className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm text-(--color-text) transition-colors duration-(--motion-instant) active:bg-(--bg-key)"
               >
-                <span className="flex-1">{PHONE_LABELS[row.id] ?? row.label.replace(/…$/, '')}</span>
+                <span className="flex-1">{row.label.replace(/…$/, '')}</span>
                 {row.count !== undefined && row.count > 0 && (
                   <span className="text-sm tabular-nums text-(--color-text-muted)">{row.count}</span>
                 )}
@@ -135,7 +133,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
   return (
     <div data-dock-launcher className="flex h-full flex-col overflow-x-hidden overflow-y-auto px-4 pt-[12vh] pb-4 md:items-center">
       <div role="group" aria-labelledby="dock-launcher-title" onKeyDown={moveBetweenRows} className="flex w-full max-w-64 flex-col gap-0.5">
-        <h2 id="dock-launcher-title" className="mb-2 px-2 text-xs font-medium text-(--color-text-2)">
+        <h2 id="dock-launcher-title" className="mb-2 px-2 text-xs text-(--color-text-2)">
           Open in canvas
         </h2>
         {items.map((row, index) => (
@@ -147,7 +145,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
               type="button"
               aria-label={row.shortcut ? `${row.label} (${row.shortcut})` : row.label}
               onClick={row.run}
-              className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--bg-key) focus-visible:text-(--color-text) pointer-coarse:h-9"
+              className="flex h-8 w-full items-center gap-2 rounded-control px-2 text-left text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--bg-key) focus-visible:text-(--color-text) pointer-coarse:h-9"
             >
               <span className="flex-1">{row.label}</span>
               {row.shortcut && (

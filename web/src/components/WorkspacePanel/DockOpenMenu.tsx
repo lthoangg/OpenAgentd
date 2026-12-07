@@ -10,7 +10,7 @@ import { Check } from 'lucide-react'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { cn } from '@/lib/utils'
-import { PHONE_LABELS, type DockOpenItem } from './DockLauncher'
+import type { DockOpenItem } from './DockLauncher'
 import { MenuShortcut } from '@/components/ui/kbd'
 
 /** Width the menu is laid out for, so it opens right-aligned under its button. */
@@ -57,7 +57,7 @@ export function DockOpenSheet({ open, items, onClose }: {
 }) {
   const rows: ActionSheetItem[] = items.map((item, index) => ({
     id: item.id,
-    label: PHONE_LABELS[item.id] ?? item.label,
+    label: item.label,
     detail: item.count ? String(item.count) : undefined,
     checked: item.open,
     separatorBefore: index > 0 && items[index - 1].group !== item.group,

@@ -125,11 +125,11 @@ describe('SideQuestionsTabView', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('No side questions yet')
   })
 
-  it('keeps the plain Clear tooltip once there are side questions', async () => {
+  it('names the action in its tooltip once there are side questions', async () => {
     renderTab()
     await screen.findByText('question a')
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Delete side questions…' }).parentElement!)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Delete all side questions of this chat')
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Delete side questions…')
   })
 
   it('shows Thinking for the live answer, and its Stop stops it', async () => {

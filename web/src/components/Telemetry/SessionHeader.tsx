@@ -4,7 +4,7 @@
  * include the session's sub-agent sessions, so the heading says how many.
  */
 import { useState } from 'react'
-import { MessageSquare } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import type { SessionUsage } from '@/api/client'
 import { formatShortId, timeAgo } from '@/utils/telemetryFormat'
 import { sessionName, workspaceName } from './model'
@@ -48,14 +48,9 @@ export function SessionHeader({
         {row?.deleted && <p className="text-xs text-(--color-text-muted)">This session was deleted; its usage is still counted.</p>}
       </div>
       {canOpen && (
-        <button
-          type="button"
-          onClick={() => onOpenSession(sessionId)}
-          className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-(--bg-key) px-2.5 text-xs text-(--color-text-2) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9"
-        >
-          <MessageSquare size={13} aria-hidden="true" />
+        <Button size="sm" variant="secondary" className="shrink-0" onClick={() => onOpenSession(sessionId)}>
           Open chat
-        </button>
+        </Button>
       )}
     </div>
   )

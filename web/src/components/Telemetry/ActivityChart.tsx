@@ -63,7 +63,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
   return (
     // Inside the spend tile (``SpendTile``), under its numbers.
     <div className="border-t border-(--color-border-subtle)">
-      <div className="flex items-center justify-between gap-2 px-3 py-1 text-xs font-medium text-(--color-text-muted)">
+      <div className="flex items-center justify-between gap-2 px-3 py-1 text-xs text-(--color-text-muted)">
         <span>{metric === 'spend' ? 'Spend per day' : 'Turns per day'}</span>
         {hasCost && (
           <SegmentedControl
@@ -71,7 +71,6 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
             size="sm"
             value={metric}
             onChange={setChosen}
-            className="normal-case tracking-normal"
             options={METRIC_OPTIONS}
           />
         )}
@@ -92,7 +91,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
           </span>
           {metric === 'turns' && points.some((p) => p.failed > 0) && (
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-(--color-error)/70" />
+              <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-(--color-error)" />
               Failed
             </span>
           )}

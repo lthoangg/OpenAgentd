@@ -77,14 +77,14 @@ describe('scheduler overlay on phones', () => {
     expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual(['Delete…'])
   })
 
-  it('opens the create form from the empty list\'s New task action', async () => {
+  it('opens the create form from the header\'s New, the one New beside an empty list', async () => {
     renderPanel(undefined, [])
 
     expect(await screen.findByText('No automations yet')).toBeInTheDocument()
-    // The list's "+" and the empty state's action are both named for what they open.
+    // The header has New, so the empty state offers no second one.
     const buttons = screen.getAllByRole('button', { name: 'New' })
-    expect(buttons).toHaveLength(2)
-    fireEvent.click(buttons[1])
+    expect(buttons).toHaveLength(1)
+    fireEvent.click(buttons[0])
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument())
     expect(screen.queryByText('No automations yet')).toBeNull()

@@ -30,8 +30,8 @@ export default async function automations({ page, expect, step, newSessionInDemo
 
   await step("Automations that cannot be read say what failed and how to recover", async () => {
     await page.route("**/scheduler/tasks*", down)
-    panel = await openInReviewPanel("Automations", (p) => p.getByRole("heading", { name: "Couldn't load automations" }))
-    await expect(panel.getByText("Check that OpenAgentd is running, then try again.")).toBeVisible()
+    panel = await openInReviewPanel("Automations", (p) => p.getByRole("alert").filter({ hasText: "Couldn't load automations." }))
+    await expect(panel.getByRole("alert")).toHaveText("Couldn't load automations. Check that OpenAgentd is running, then try again.")
     await expect(page.getByRole("button", { name: "Automations", exact: true })).toHaveAttribute("aria-current", "true")
     await shot("error")
   })

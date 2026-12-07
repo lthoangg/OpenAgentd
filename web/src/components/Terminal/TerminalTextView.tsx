@@ -10,10 +10,10 @@
  * while it is open shows after Done.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Copy, MessageSquarePlus } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { useToastStore } from '@/stores/useToastStore'
 import { requestComposerInsert } from '@/lib/composer-insert'
 import { formatTerminalSelection } from './terminal-actions'
 import type { TerminalText } from './terminal-text'
@@ -53,9 +53,13 @@ export function TerminalTextView({ text, fontFamily, fontSize, onClose }: Termin
     return () => document.removeEventListener('selectionchange', update)
   }, [])
 
-  const onCopy = useCallback(() => {
+  const onCopy = useCallback(async () => {
     const value = selectionWithin(textRef.current)
-    if (value) void copy(value)
+    if (!value) return
+    // As the shared Copy does: a refused clipboard says so instead of failing silently.
+    if (!(await copy(value))) {
+      useToastStore.getState().push({ tone: 'error', title: "Couldn't copy", description: 'The clipboard refused it. Select the text and copy it by hand.' })
+    }
   }, [copy])
 
   const onAddToChat = useCallback(() => {
@@ -73,7 +77,7 @@ export function TerminalTextView({ text, fontFamily, fontSize, onClose }: Termin
       className="absolute inset-0 z-30 flex flex-col bg-(--color-surface)"
       data-swipe-ignore
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-(--color-border) px-2 py-1.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-(--color-border-subtle) px-2 py-1.5">
         <Button type="button" variant="quiet" onClick={onClose}>
           Done
         </Button>
@@ -83,9 +87,8 @@ export function TerminalTextView({ text, fontFamily, fontSize, onClose }: Termin
             disabled={!selected}
             // Keep the selection: a press must not collapse it before the click.
             onPointerDown={(event) => event.preventDefault()}
-            onClick={onCopy}
+            onClick={() => void onCopy()}
           >
-            <Copy aria-hidden="true" />
             {copied ? 'Copied' : 'Copy'}
           </Button>
           <Button
@@ -95,7 +98,6 @@ export function TerminalTextView({ text, fontFamily, fontSize, onClose }: Termin
             onPointerDown={(event) => event.preventDefault()}
             onClick={onAddToChat}
           >
-            <MessageSquarePlus aria-hidden="true" />
             Add to chat
           </Button>
         </div>

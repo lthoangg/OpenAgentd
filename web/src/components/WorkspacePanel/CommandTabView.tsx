@@ -7,22 +7,20 @@
  * scrolls up, and file paths and links in it open as they do in the chat.
  */
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { Check, Copy } from 'lucide-react'
 
 import { LinkifiedText, FileRefContext, type FileRefOpener } from '@/components/FileRefLink'
 import { ShellCommand } from '@/components/ToolCall/ShellCommand'
 import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
 import { Button } from '@/components/ui/button'
 import { Chip, type ChipTone } from '@/components/ui/chip'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { CopyButton } from '@/components/ui/copy-button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { formatGoalDuration } from '@/lib/goal'
 import { requestOpenWorkspaceFile } from '@/lib/open-file-request'
 import { STATUS } from '@/lib/status'
-import { cn } from '@/lib/utils'
 import { useStopCommand } from '@/queries/useSessionsQuery'
 import { collapseCarriageReturns } from '@/utils/command-output-text'
 import { workspaceRelativePath } from '@/utils/file-refs'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 import { useCommandOutput, type CommandInfo } from './useCommandOutput'
@@ -48,12 +46,12 @@ export function commandEndView(outcome: NonNullable<CommandInfo['outcome']>): { 
   }
 }
 
-function Meta({ info, grow }: { info: CommandInfo; grow: boolean }) {
+function Meta({ info }: { info: CommandInfo }) {
   const clock = useElapsedClock(typeof info.started_at === 'number' ? info.started_at * 1000 : null, info.running)
   const ran = info.outcome?.ran_seconds
   const time = info.running ? clock : typeof ran === 'number' ? `ran ${formatGoalDuration(ran)}` : null
   return (
-    <span className={cn('shrink-0 text-meta text-(--color-text-muted)', grow && 'flex-1')}>
+    <span className="shrink-0 text-meta text-(--color-text-muted)">
       {/* A phone keeps the time: the tab already names the command. */}
       <span className="max-sm:hidden">Command {info.number}{time ? ' · ' : ''}</span>
       {time}
@@ -72,7 +70,6 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
 }) {
   const out = useCommandOutput(sessionId, number, active)
   const stop = useStopCommand(sessionId)
-  const { copied, copy } = useCopyFeedback()
   const text = useMemo(() => collapseCarriageReturns(out.text), [out.text])
   const scrollRef = useRef<HTMLPreElement>(null)
   const followRef = useRef(true)
@@ -137,23 +134,24 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
 
   return (
     <div data-command-tab="" className="flex h-full min-h-0 flex-col">
-      {/* Grows past the toolbar height for a touch-sized Stop. */}
-      <div className="flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) py-0.5 pr-1.5 pl-3">
-        {name && (
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium text-(--color-text)" title={name}>{name}</span>
-          </span>
-        )}
-        {info && <Meta info={info} grow={!name} />}
-        {running && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
-        {end && <Chip tone={end.tone} mono>{end.text}</Chip>}
-        <button type="button" className={DOCK_ACTION_BUTTON_CLASS} aria-label="Copy output" title="Copy output" disabled={!text} onClick={() => copy(text)}>
-          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        </button>
-        {running && (
-          <Button type="button" size="xs" disabled={stop.isPending} aria-label={`Stop command ${number}`} onClick={onStop}>Stop</Button>
-        )}
-      </div>
+      <CanvasToolbar
+        title={name || undefined}
+        meta={
+          <>
+            {info && <Meta info={info} />}
+            {running && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
+            {end && <Chip tone={end.tone} mono>{end.text}</Chip>}
+          </>
+        }
+        actions={
+          <>
+            <CopyButton label="Copy output" size="toolbar" text={text} disabled={!text} />
+            {running && (
+              <Button type="button" size="xs" pending={stop.isPending} aria-label={`Stop command ${number}`} onClick={onStop}>Stop</Button>
+            )}
+          </>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-hidden">{body}</div>
     </div>
   )

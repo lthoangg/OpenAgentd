@@ -50,25 +50,19 @@ function reducedMotionBlock(): string {
 
 // Plan constraint (Motion): the redesign's surfaces move by the tokens, and
 // under reduced motion drop all movement but keep a ``fast`` opacity fade.
+// A stage panel moves by its column's width (ResizableAside), so outside
+// reduced motion ``data-stage-slide`` adds nothing.
 describe('stage motion (index.css)', () => {
-  it('slides a stage panel in at base on ease-out and out at fast on ease-in-out', () => {
-    const shown = ruleBody(css, '[data-stage-slide]')
-    expect(shown).toContain('transition-property: opacity, translate;')
-    expect(shown).toContain('transition-duration: var(--motion-base);')
-    expect(shown).toContain('transition-timing-function: var(--ease-out);')
-    const hidden = ruleBody(css, '[data-stage-slide="out"]')
-    expect(hidden).toContain('opacity: 0;')
-    expect(hidden).toContain('transition-duration: var(--motion-fast);')
-    expect(hidden).toContain('transition-timing-function: var(--ease-in-out);')
-    expect(ruleBody(css, '[data-stage-slide="out"][data-stage-from="left"]')).toMatch(/translate: -\d+px 0;/)
-    expect(ruleBody(css, '[data-stage-slide="out"][data-stage-from="right"]')).toMatch(/translate: \d+px 0;/)
+  it('neither fades nor nudges a stage panel with motion on: its edge carries it', () => {
+    const outside = css.replace(reducedMotionBlock(), '')
+    expect(outside).not.toContain('[data-stage-slide')
   })
 
-  it('drops the strip in at base and lifts it out at fast, on translate and opacity', () => {
+  it('drops the strip in and lifts it out at base on ease-out, the curve its row folds on', () => {
     expect(ruleBody(css, '[data-stage-drop="in"]')).toContain('animation: oa-stage-drop var(--motion-base) var(--ease-out) backwards;')
     // Its own keyframes: the in animation reversed would not restart (same
     // name), and the strip vanished at once.
-    expect(ruleBody(css, '[data-stage-drop="out"]')).toContain('animation: oa-stage-lift var(--motion-fast) var(--ease-in-out) forwards;')
+    expect(ruleBody(css, '[data-stage-drop="out"]')).toContain('animation: oa-stage-lift var(--motion-base) var(--ease-out) forwards;')
     expect(css).toMatch(/@keyframes oa-stage-drop \{\s*from \{ opacity: 0; translate: 0 -100%; \}/)
     expect(css).toMatch(/@keyframes oa-stage-lift \{\s*to \{ opacity: 0; translate: 0 -100%; \}/)
   })
@@ -84,7 +78,7 @@ describe('stage motion (index.css)', () => {
     const slide = ruleBody(block, '[data-stage-slide]')
     expect(slide).toContain('transition-property: opacity !important;')
     expect(slide).toContain('transition-duration: var(--motion-fast) !important;')
-    expect(slide).toContain('translate: none !important;')
+    expect(ruleBody(block, '[data-stage-slide="out"]')).toContain('opacity: 0;')
     expect(ruleBody(block, '[data-stage-swap="out"]')).toContain('animation-duration: var(--motion-fast) !important;')
     const drop = ruleBody(block, '[data-stage-drop]')
     expect(drop).toContain('animation-name: oa-fade-in !important;')

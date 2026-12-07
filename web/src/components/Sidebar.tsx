@@ -463,7 +463,7 @@ export function Sidebar({
       }))
     : []
 
-  const { sidebarResize, sliding, pinRows, sidebarMotion, stageSlide } = useSidebarFrame({ isMobile, isPage, desktopCollapsed, drawer, dockOpen, mobileOpen })
+  const { sidebarResize, sliding, pinRows, sidebarMotion, stageSlide, holdsGap } = useSidebarFrame({ isMobile, isPage, desktopCollapsed, drawer, dockOpen, mobileOpen })
 
   const collapseAllWorkspaces = () => {
     // Keep the active repository open so the current session stays visible.
@@ -563,9 +563,10 @@ export function Sidebar({
           // right, the panel inside it (StageLayout). A drawer floats over
           // the chat in the sidebar's place; closed it is 0 wide, hidden.
           : drawer
-            ? cn('absolute inset-y-(--spacing-stage-gap) left-(--spacing-stage-gap) z-30 flex shrink-0 flex-col overflow-hidden', stageSidebarGapClass, desktopCollapsed && !sliding && 'invisible')
+            ? cn('absolute inset-y-(--spacing-stage-gap) left-(--spacing-stage-gap) z-30 flex shrink-0 flex-col overflow-clip', stageSidebarGapClass, desktopCollapsed && !sliding && 'invisible')
             // Collapsed to 0 wide, the gap would still hold 8px of stage.
-            : cn('relative flex shrink-0 flex-col overflow-hidden', !(desktopCollapsed && !sliding) && stageSidebarGapClass)
+            // Clip, not hidden: a hidden box scrolls to show what takes focus.
+            : cn('relative flex shrink-0 flex-col overflow-clip', holdsGap && stageSidebarGapClass)
       }
       data-sidebar-drawer={drawer && !isMobile ? '' : undefined}
     >
@@ -573,7 +574,7 @@ export function Sidebar({
 
       {/* The floating panel on the desktop stage; elsewhere a plain column. */}
       <div
-        data-sidebar-panel="" data-stage-slide={stageSlide} data-stage-from={stageSlide && 'left'}
+        data-sidebar-panel="" data-stage-slide={stageSlide}
         className={cn('flex min-h-0 flex-1 flex-col', !isMobile && stagePanelClass, !isMobile && drawer && 'shadow-(--shadow-depth)', pinRows && 'shrink-0 self-end')}
         style={pinRows ? { width: sidebarResize.width - STAGE_GAP } : undefined}
       >

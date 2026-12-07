@@ -45,11 +45,17 @@ const PANEL_TARGET_ATTR = 'data-panel-target-width'
 const PANEL_SLIDE_EVENT = 'oa-panel-slide'
 
 /** A side panel showing or hiding: the sheet curve, at the ``base`` duration
- *  (DESIGN.md → Motion). Reduced motion zeroes it (index.css). */
-const PANEL_SLIDE = 'width var(--motion-base) var(--ease-sheet)'
+ *  (DESIGN.md → Motion). Reduced motion zeroes it (index.css). The padding
+ *  (the stage gap a column holds) slides with the width, so the chat beside
+ *  it never steps by the gap at either end. */
+const PANEL_SLIDE = 'width var(--motion-base) var(--ease-sheet), padding var(--motion-base) var(--ease-sheet)'
+/** A side panel hiding: quicker than it came, at ``fast``. */
+const PANEL_LEAVE = 'width var(--motion-fast) var(--ease-in-out), padding var(--motion-fast) var(--ease-in-out)'
 
 /** ``PANEL_SLIDE``'s length, for owners timing ``useToggleTween``. */
 export const PANEL_SLIDE_MS = DURATIONS_S.base * 1000
+/** ``PANEL_LEAVE``'s length. */
+export const PANEL_LEAVE_MS = DURATIONS_S.fast * 1000
 
 /**
  * ``center``'s width once the panels beside it (its siblings) finish their
@@ -125,9 +131,10 @@ interface ResizableAsideProps
    * ``tweenWidth`` (with ``instantWidth``) slides that style change with a
    * CSS transition: only while a show/hide toggle runs (``useToggleTween``),
    * never for a drag or a window resize. CSS, not a frame loop, so a hidden
-   * window still ends at the right width.
+   * window still ends at the right width. ``'leave'`` slides it at ``fast``
+   * (a panel hiding), ``true`` at ``base``.
    */
-  getMotion: (live: LiveWidth) => { animate: TargetAndTransition; transition: Transition; pinWidth?: number; instantWidth?: boolean; tweenWidth?: boolean }
+  getMotion: (live: LiveWidth) => { animate: TargetAndTransition; transition: Transition; pinWidth?: number; instantWidth?: boolean; tweenWidth?: boolean | 'leave' }
   /** Lay the children out at ``pinWidth`` rather than the tweening width. */
   pinContentWidth?: boolean
   /**
@@ -228,7 +235,7 @@ export function ResizableAside({ resize, getMotion, pinContentWidth = false, pub
         {...asideProps}
         ref={asideRef}
         data-panel-target-width={inFlow ? numericTarget : undefined}
-        style={cut ? { ...style, width: targetWidth as number | string, transition: slide ? PANEL_SLIDE : undefined } : style}
+        style={cut ? { ...style, width: targetWidth as number | string, transition: slide ? (tweenWidth === 'leave' ? PANEL_LEAVE : PANEL_SLIDE) : undefined } : style}
         animate={cut ? animateRest : animate}
         transition={transition}
       >

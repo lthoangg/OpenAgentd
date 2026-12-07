@@ -188,7 +188,7 @@ describe('ResizableAside', () => {
   // toggle, so a window resize or a drag still moves the edge at once. CSS,
   // not a frame loop, so a hidden window still ends at the right width.
   it('tweens the width with a CSS transition only while tweenWidth is set', () => {
-    const panel = (tweenWidth: boolean, width: number) => (
+    const panel = (tweenWidth: boolean | 'leave', width: number) => (
       <ResizableAside
         aria-label="Panel"
         resize={{ width: 300, min: 200, max: 500, edge: 'right', onCommit: () => {}, label: 'Resize panel' }}
@@ -203,7 +203,12 @@ describe('ResizableAside', () => {
 
     rerender(panel(true, 0))
     expect(aside.style.width).toBe('0px')
-    expect(aside.style.transition).toBe('width var(--motion-base) var(--ease-sheet)')
+    // The stage gap a column holds (its padding) slides with the width.
+    expect(aside.style.transition).toBe('width var(--motion-base) var(--ease-sheet), padding var(--motion-base) var(--ease-sheet)')
+
+    // A panel hiding leaves quicker, at fast.
+    rerender(panel('leave', 0))
+    expect(aside.style.transition).toBe('width var(--motion-fast) var(--ease-in-out), padding var(--motion-fast) var(--ease-in-out)')
 
     rerender(panel(false, 0))
     expect(aside.style.transition).toBe('')

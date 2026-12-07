@@ -548,7 +548,9 @@ export function WorkspacePanel({
       onAnimationComplete={settleToggle}
       pinContentWidth
       className={cn(
-        'fixed bottom-0 right-0 z-40 min-h-0 w-full overflow-hidden',
+        // Clip, not hidden: a hidden box still scrolls to show what takes
+        // focus, which shifted the body off the edge it rides while sliding.
+        'fixed bottom-0 right-0 z-40 min-h-0 w-full overflow-clip',
         // Desktop: a transparent column on the stage; the panel inside it
         // floats (StageLayout). A phone's page is edged by its shadow, as the
         // stack's pages are; the narrow window's drawer by its edge.
@@ -580,9 +582,8 @@ export function WorkspacePanel({
       <div
         data-review-dock
         data-dock-parked={parked || undefined}
-        // Desktop shows and hides it on transform and opacity (index.css).
+        // Reduced motion fades it as it shows and hides (index.css).
         data-stage-slide={stageSlide}
-        data-stage-from={stageSlide && 'right'}
         // Lets reading-column tabs (Plan, Side questions) drop their width cap.
         data-dock-maximized={maximizeState === true || undefined}
         inert={parked}

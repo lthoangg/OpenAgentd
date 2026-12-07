@@ -1156,35 +1156,21 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 
 /* ─────────────────────────────────────────────────────────────
  * Stage motion (design/motion.md → Stage surfaces).
- * A stage panel (the canvas, the sidebar) shows by sliding a short way in
- * from its side as it fades, at base on ease-out, and leaves quicker, at
- * fast. Only transform and opacity move: the owner gives the chat its new
- * width in one step (before the panel enters, after it has left), so the
- * chat reflows once, never per frame. ``translate``, not ``transform``,
- * which the animation library owns.
+ * A stage panel (the canvas, the sidebar) shows and hides by sliding its
+ * column's width (ResizableAside), the panel riding the moving edge and the
+ * chat following it. ``data-stage-slide`` matters only under reduced
+ * motion, where the width cuts and the panel fades at fast instead (below).
  * ───────────────────────────────────────────────────────────── */
-[data-stage-slide] {
-  transition-property: opacity, translate;
-  transition-duration: var(--motion-base);
-  transition-timing-function: var(--ease-out);
-}
-[data-stage-slide="out"] {
-  opacity: 0;
-  transition-duration: var(--motion-fast);
-  transition-timing-function: var(--ease-in-out);
-}
-[data-stage-slide="out"][data-stage-from="left"] { translate: -16px 0; }
-[data-stage-slide="out"][data-stage-from="right"] { translate: 16px 0; }
-/* The problem strip drops in from above its own row and lifts back out.
- * Its row takes the strip's height in one step (the chat moves once), and
- * only the strip moves inside it. */
+/* The problem strip drops in from above its own row and lifts back out,
+ * at base on ease-out both ways: the row opens and closes on that curve
+ * (``Collapsible``), so the strip's bottom edge rides the row's. */
 [data-stage-drop="in"] {
   animation: oa-stage-drop var(--motion-base) var(--ease-out) backwards;
 }
 /* Its own keyframes, not oa-stage-drop reversed: the same animation name
  * with a new direction does not restart, so the strip would vanish. */
 [data-stage-drop="out"] {
-  animation: oa-stage-lift var(--motion-fast) var(--ease-in-out) forwards;
+  animation: oa-stage-lift var(--motion-base) var(--ease-out) forwards;
 }
 @keyframes oa-stage-drop {
   from { opacity: 0; translate: 0 -100%; }
@@ -1242,7 +1228,10 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   [data-stage-slide] {
     transition-property: opacity !important;
     transition-duration: var(--motion-fast) !important;
-    translate: none !important;
+    transition-timing-function: var(--ease-in-out);
+  }
+  [data-stage-slide="out"] {
+    opacity: 0;
   }
   [data-stage-drop] {
     animation-name: oa-fade-in !important;

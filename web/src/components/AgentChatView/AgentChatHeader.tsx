@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
 import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
+import { useToggleTween } from '@/hooks/useToggleTween'
+import { PANEL_SLIDE_MS } from '@/components/ResizableAside'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/native-menu'
 import { MobileHeaderAction } from './MobileHeaderAction'
@@ -182,6 +184,11 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   const dockOpen = workspacePanel !== null
   const sidebarShortcut = shortcutLabel(APP_SHORTCUTS.sidebar, os)
   const dockShortcut = shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)
+  // The sidebar's buttons fold in and out of the header as it hides and
+  // shows, on its slide's timing, so the title glides with the chat panel
+  // rather than stepping once the sidebar has gone. Kept mounted while
+  // folding away.
+  const leadFolding = useToggleTween(sidebarShown, PANEL_SLIDE_MS)
 
   const leadButtons = (
     <>
@@ -226,26 +233,40 @@ export const AgentChatHeader = memo(function AgentChatHeader({
           (isMacOverlay || captionInset) && 'select-none',
         )}
       >
-        {sidebarShown ? (
-          hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} /></div>
-        ) : (
-          <div
-            data-header-lead=""
-            // The sidebar's buttons, moved here while it is hidden (⌘B). The
-            // traffic lights keep a native gap from them (they end 74px into the panel).
-            className={cn('flex shrink-0 items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
-          >
-            {hasAppMenuButton() && <AppMenuButton hidden={false} />}
-            <SidebarButtons
-              os={os}
-              hideLabel="Show sidebar"
-              onToggleSidebar={onSidebarToggle}
-              onSearch={onSearch}
-              onNewChat={onNewChat}
-              needsYouCount={needsYouCount}
-            />
-          </div>
-        )}
+        {sidebarShown && hasAppMenuButton() && <div className="flex shrink-0 items-center pl-3"><AppMenuButton hidden={false} /></div>}
+        {/* The fold: its one column slides between 0 and the buttons' width
+            (``grid-template-columns``, a small box) and clips the buttons
+            rather than squeezing them, quicker as the sidebar hides, as the
+            sidebar's own slide is. */}
+        <div
+          data-header-fold=""
+          className={cn(
+            'grid shrink-0 overflow-clip transition-[grid-template-columns,opacity]',
+            sidebarShown
+              ? 'grid-cols-[minmax(0,0fr)] opacity-0 duration-(--motion-base) ease-(--ease-sheet)'
+              : 'grid-cols-[minmax(0,1fr)] opacity-100 duration-(--motion-fast) ease-(--ease-in-out)',
+          )}
+        >
+          {(!sidebarShown || leadFolding) && (
+            <div
+              data-header-lead=""
+              inert={sidebarShown}
+              // The sidebar's buttons, moved here while it is hidden (⌘B). The
+              // traffic lights keep a native gap from them (they end 74px into the panel).
+              className={cn('flex w-max items-center gap-0.5 pr-1', isMacOverlay ? MAC_TOGGLE_INSET_CLASS : 'pl-3')}
+            >
+              {hasAppMenuButton() && <AppMenuButton hidden={false} />}
+              <SidebarButtons
+                os={os}
+                hideLabel="Show sidebar"
+                onToggleSidebar={onSidebarToggle}
+                onSearch={onSearch}
+                onNewChat={onNewChat}
+                needsYouCount={needsYouCount}
+              />
+            </div>
+          )}
+        </div>
         {/* The title over the chat, then the Review panel's cap. The command
             palette has no button: ⌘K and the View menu open it. */}
         <div data-header-main="" className="flex min-w-0 flex-1 items-stretch">

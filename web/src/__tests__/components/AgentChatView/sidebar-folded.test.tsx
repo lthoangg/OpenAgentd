@@ -61,4 +61,35 @@ describe('the sidebar folded', () => {
     expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
   })
+
+  // The buttons fold with the sidebar's slide, so the title glides with the
+  // chat panel's edge instead of stepping once the slide is over.
+  it('folds the buttons in and out on the sidebar slide, clipped, not squeezed', async () => {
+    const view = renderHeader({ sidebarShown: true })
+    const fold = document.querySelector('[data-header-fold]') as HTMLElement
+    expect(fold.className).toContain('grid-cols-[minmax(0,0fr)]')
+    expect(document.querySelector('[data-header-lead]')).toBeNull()
+
+    const client = new QueryClient()
+    const header = (shown: boolean) => (
+      <QueryClientProvider client={client}>
+        <AgentChatHeader dragHandlers={{}} isMacOverlay={false} isMobile={false} workspace="/Users/name/storefront" sessionTitle="t" onSidebarToggle={() => undefined} sessionId="session-1" workspacePanel={null} onWorkspaceFiles={() => undefined} sidebarShown={shown} />
+      </QueryClientProvider>
+    )
+    view.rerender(header(false))
+    expect(fold.className).toContain('grid-cols-[minmax(0,1fr)]')
+    expect(fold.className).toContain('duration-(--motion-fast)')
+    expect(fold.className).toContain('overflow-clip')
+    expect(document.querySelector('[data-header-lead]')!.className).toContain('w-max')
+
+    // Shown again: the buttons stay, inert, while the fold closes at base.
+    view.rerender(header(true))
+    expect(fold.className).toContain('grid-cols-[minmax(0,0fr)]')
+    expect(fold.className).toContain('duration-(--motion-base)')
+    const lead = document.querySelector('[data-header-lead]') as HTMLElement
+    expect(lead.hasAttribute('inert')).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    view.rerender(header(true))
+    expect(document.querySelector('[data-header-lead]')).toBeNull()
+  })
 })

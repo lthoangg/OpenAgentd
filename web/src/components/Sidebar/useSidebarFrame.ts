@@ -7,12 +7,11 @@
  * the phone drawer's motion.
  */
 import { useCallback } from 'react'
-import { PANEL_SLIDE_MS, type LiveWidth } from '@/components/ResizableAside'
+import { PANEL_LEAVE_MS, PANEL_SLIDE_MS, type LiveWidth } from '@/components/ResizableAside'
 import { useDrawerMotion } from '@/hooks/use-drawer-motion'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useToggleTween } from '@/hooks/useToggleTween'
 import { useViewportWidth } from '@/hooks/use-viewport-width'
-import { DURATIONS_S } from '@/lib/motion'
 import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -22,19 +21,8 @@ import {
 } from '@/lib/workbench-layout'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 
-/** Hiding: the panel leaves (``data-stage-slide="out"``) at its width this long. */
-const LEAVE_MS = DURATIONS_S.fast * 1000
-
-/**
- * Whether the sidebar's column holds its room beside the chat: at once when
- * it shows, and until its leave is over when it hides, the moment the chat
- * reflows. What sits in the chat because the sidebar is hidden (the header's
- * sidebar buttons) follows this, so it moves with the chat, not before it.
- */
-export function useSidebarHoldsRoom(shown: boolean): boolean {
-  const leaving = useToggleTween(shown, LEAVE_MS) && !shown
-  return shown || leaving
-}
+/** Hiding: the column slides shut (or, under reduced motion, the panel fades) this long. */
+const LEAVE_MS = PANEL_LEAVE_MS
 
 export function useSidebarFrame({
   isMobile,
@@ -77,30 +65,33 @@ export function useSidebarFrame({
     disabled: isMobile || desktopCollapsed,
     label: 'Resize sidebar',
   }
-  // Desktop (⌘B, and the drawer of a 1024–1279 window): the panel moves on
-  // transform and opacity (``data-stage-slide``), never its width. Showing
-  // gives the column its width at once and the panel slides in at base;
-  // hiding slides it out at fast while the column keeps its width, then
-  // drops it in one step. The chat beside it reflows once either way.
+  // Desktop (⌘B, and the drawer of a 1024–1279 window): the column slides
+  // its width, open at base and shut at fast, and the chat beside it follows
+  // the edge. The panel keeps its open width (``pinRows``, ``self-end``), so
+  // it rides the edge in and out rather than rewrapping. Under reduced
+  // motion the width cuts: hiding keeps it for fast while the panel fades
+  // (``data-stage-slide``), then drops it in one step.
   const sliding = useToggleTween(desktopCollapsed, desktopCollapsed ? LEAVE_MS : PANEL_SLIDE_MS) && !isMobile
   const leaving = sliding && desktopCollapsed
+  const reduced = prefersReducedMotion ?? false
   const pinRows = !isMobile && (desktopCollapsed || sliding)
   // The phone drawer slides by ``translate`` (and its scrim fades) through
   // ``lib/drawer-motion``: an edge swipe writes it per frame without
   // re-rendering, and a release springs on with the finger's speed. Closed
   // sits 280px out so its shadow clears the edge.
-  useDrawerMotion('sidebar', { open: mobileOpen, enabled: isMobile && !isPage, hidden: -280, reduced: prefersReducedMotion ?? false })
+  useDrawerMotion('sidebar', { open: mobileOpen, enabled: isMobile && !isPage, hidden: -280, reduced })
   const sidebarMotion = ({ width }: LiveWidth) => ({
     // The page fills its layer: no width of its own to animate.
     animate: isPage
       ? {}
       : isMobile
         ? { width: 'min(272px, calc(100vw - 2rem))' }
-        : { width: desktopCollapsed && !leaving ? 0 : width },
-    // Desktop sets the width as a style (no frame loop), in one step.
+        : { width: desktopCollapsed && !(leaving && reduced) ? 0 : width },
+    // Desktop sets the width as a style (no frame loop), sliding it with a
+    // CSS transition only while a toggle runs.
     transition: { duration: 0 },
     instantWidth: !isMobile,
-    tweenWidth: false,
+    tweenWidth: sliding && !reduced ? (leaving ? 'leave' as const : true) : false,
   })
 
   return {
@@ -110,5 +101,8 @@ export function useSidebarFrame({
     sidebarMotion,
     /** Desktop: the panel's ``data-stage-slide`` state. */
     stageSlide: isMobile ? undefined : desktopCollapsed ? 'out' as const : 'in' as const,
+    /** The column holds the stage gap at its right: while shown, and while
+     *  it fades out under reduced motion. It slides with the width. */
+    holdsGap: !desktopCollapsed || (leaving && reduced),
   }
 }

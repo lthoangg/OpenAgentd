@@ -5,11 +5,12 @@
  * Desktop geometry is the remembered canvas width in ``side`` mode (with
  * the stage gap before it, inside the column), or the whole center in
  * ``overlay`` mode (maximized, or a window too narrow for a side-by-side
- * split). Desktop sets the width as a style. Showing and hiding change it
- * in one step and move the panel on transform and opacity instead
- * (``data-stage-slide``): in at ``base`` once the chat has its new width,
- * out at ``fast`` before the chat takes the room back. Maximizing slides
- * the width; a drag-resize is instant. The mobile sheet and the phone's page
+ * split). Desktop sets the width as a style and slides it while showing
+ * (``base``), hiding (``fast``), maximizing or beside a sliding sidebar;
+ * the body keeps its open width, held to the column's edge beside the chat
+ * (the one that moves), so the panel slides in and out with it. Under
+ * reduced motion the width cuts and the panel fades (``data-stage-slide``).
+ * A drag-resize is instant. The mobile sheet and the phone's page
  * follow an edge swipe through the drawer driver instead. A closed dock
  * parks, hidden and inert, once its close tween is done.
  */
@@ -22,6 +23,7 @@ import { useElementWidth } from '@/hooks/use-element-width'
 import { useToggleTween } from '@/hooks/useToggleTween'
 import { useViewportWidth } from '@/hooks/use-viewport-width'
 import {
+  PANEL_LEAVE_MS,
   PANEL_SLIDE_MS,
   onPanelSlideBeside,
   settledWidthBesidePanels,
@@ -47,8 +49,8 @@ const PARK_AFTER_MS = 260
 const PHONE_PARK_AFTER_MS = 500
 /** px a narrow mouse window's drawer slides (the phone's page slides its whole width). */
 const DRAWER_TRAVEL_PX = 272
-/** A desktop panel's leave (``data-stage-slide="out"``): it keeps its width this long. */
-const LEAVE_MS = DURATIONS_S.fast * 1000
+/** A desktop panel's leave: its width slides shut (reduced motion: it fades at its width) this long. */
+const LEAVE_MS = PANEL_LEAVE_MS
 
 export function useDockFrame({
   open,
@@ -98,10 +100,12 @@ export function useDockFrame({
     setEntering(false)
   }, [entering])
   const shownOpen = open && !entering
-  const sliding = useToggleTween(shownOpen, PANEL_SLIDE_MS) && !mobile
-  // Closing: the panel leaves at its open width, then the width drops in one
-  // step. Opening again meanwhile turns it back from where it is.
+  const sliding = useToggleTween(shownOpen, shownOpen ? PANEL_SLIDE_MS : LEAVE_MS) && !mobile
+  // Closing: the width slides shut at fast. Under reduced motion the panel
+  // fades at its open width, then the width drops in one step. Opening
+  // again meanwhile turns it back from where it is.
   const leaving = useToggleTween(shownOpen, LEAVE_MS) && !shownOpen && !mobile
+  const reduced = prefersReducedMotion ?? false
 
   // ── Geometry ───────────────────────────────────────────────────────────────
   const dockWidth = useLayoutStore((s) => s.dockWidth)
@@ -168,7 +172,7 @@ export function useDockFrame({
     animate: phone
       ? {}
       : !shownOpen
-        ? (mobile ? { opacity: 0 } : { width: leaving ? (overlay ? layout.width : width) : 0 })
+        ? (mobile ? { opacity: 0 } : { width: leaving && reduced ? (overlay ? layout.width : width) : 0 })
         : !mobile
           ? { width: overlay ? layout.width : width }
           : { opacity: 1 },
@@ -177,7 +181,9 @@ export function useDockFrame({
     // at the column's width it overhung the gap and shifted once unpinned.
     pinWidth: !mobile && (!open || toggle.running || sliding || maximizeSliding) ? (overlay ? layout.width : width - gap) : undefined,
     instantWidth: !mobile,
-    tweenWidth: maximizeSliding || besideSliding,
+    tweenWidth: sliding && !reduced
+      ? (shownOpen ? true : 'leave' as const)
+      : maximizeSliding || besideSliding,
   })
   // The toggle is meaningless while a narrow window already forces overlay.
   const maximizeState = mobile || (overlay && !dockMaximized) ? null : dockMaximized
@@ -191,8 +197,10 @@ export function useDockFrame({
     stageSlide: mobile ? undefined : shownOpen ? 'in' as const : 'out' as const,
     dockMaximized,
     overlay,
-    /** The column holds the stage gap before the panel (beside the chat). */
-    besideGap: gap > 0,
+    /** The column holds the stage gap before the panel (beside the chat):
+     *  while open, and while it fades out under reduced motion. It slides
+     *  with the width, so the chat never steps by the gap. */
+    besideGap: gap > 0 && (shownOpen || (leaving && reduced)),
     dockResize,
     dockMotion,
     maximizeState,

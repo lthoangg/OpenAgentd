@@ -130,7 +130,8 @@ drawer and full-screen sheet.
   can be written beside the diff; maximized (`Mod+Shift+D`) it covers both.
   What it covers stays mounted, `inert`. Maximize lasts until toggled or Escape.
 - **Toggles slide, resizes do not.** Showing or hiding the sidebar or the
-  canvas slides its width (`base`, `ease-sheet`) with a CSS transition
+  canvas slides its width and the stage gap it holds (open at `base` on
+  `ease-sheet`, shut at `fast` on `ease-in-out`) with a CSS transition
   set only while the toggle runs (`useToggleTween`, `ResizableAside`
   `tweenWidth`); a drag or a window resize still moves the edge at once. The
   panel's body keeps its open width and rides the moving edge (clipped, not

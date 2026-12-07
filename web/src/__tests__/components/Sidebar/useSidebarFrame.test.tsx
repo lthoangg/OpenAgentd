@@ -8,7 +8,7 @@ describe('Sidebar workspace trust flow', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 
-  it('slides shut on desktop: the panel leaves at fast holding its width, then the chat takes the room once', async () => {
+  it('slides its width shut at fast and open at base on desktop, the rows riding the edge', async () => {
     const { Sidebar } = await import('@/components/Sidebar')
     const queryClient = new QueryClient()
     const tree = (collapsed: boolean) => (
@@ -26,28 +26,27 @@ describe('Sidebar workspace trust flow', () => {
     const open = sidebar.style.width
 
     expect(region.getAttribute('data-stage-slide')).toBe('in')
-    expect(region.getAttribute('data-stage-from')).toBe('left')
 
     await act(async () => { view!.rerender(tree(true)) })
-    // The panel fades and slides out (index.css → data-stage-slide) while
-    // the column keeps its width: the chat does not reflow per frame.
+    // The column slides its width, and the gap it holds, to 0: the chat
+    // follows the edge rather than jumping once the sidebar has gone.
     expect(region.getAttribute('data-stage-slide')).toBe('out')
-    expect(sidebar.style.width).toBe(open)
-    expect(sidebar.style.transition).toBe('')
-    // The rows keep the open width (the column less the stage gap it holds).
+    expect(sidebar.style.width).toBe('0px')
+    expect(sidebar.style.transition).toBe('width var(--motion-fast) var(--ease-in-out), padding var(--motion-fast) var(--ease-in-out)')
+    expect(sidebar.className.split(' ')).not.toContain('pr-(--spacing-stage-gap)')
+    // The rows keep the open width (the column less the stage gap it held),
+    // held to the moving edge, so they slide rather than rewrap.
     expect(region.style.width).toBe(`${parseInt(open, 10) - 8}px`)
-    // The gap stays until the slide is over.
-    expect(sidebar.className.split(' ')).toContain('pr-(--spacing-stage-gap)')
 
-    // Then the column gives its room back in one step.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(sidebar.style.width).toBe('0px')
     expect(sidebar.style.transition).toBe('')
 
-    // Shown again: the room comes back at once and the panel slides in.
+    // Shown again: the width slides back at base.
     await act(async () => { view!.rerender(tree(false)) })
     expect(sidebar.style.width).toBe(open)
-    expect(sidebar.style.transition).toBe('')
+    expect(sidebar.style.transition).toBe('width var(--motion-base) var(--ease-sheet), padding var(--motion-base) var(--ease-sheet)')
+    expect(sidebar.className.split(' ')).toContain('pr-(--spacing-stage-gap)')
     expect(region.getAttribute('data-stage-slide')).toBe('in')
   })
 

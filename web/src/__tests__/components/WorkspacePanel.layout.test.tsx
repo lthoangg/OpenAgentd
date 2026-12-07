@@ -155,7 +155,7 @@ describe('Review dock layout', () => {
     expect(dock.style.transition).toContain('width')
   })
 
-  it('slides in the first time it opens too (mounted by the toggle), the chat taking its width once', async () => {
+  it('slides in the first time it opens too (mounted by the toggle), its width easing at base', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     await act(async () => {
@@ -166,16 +166,16 @@ describe('Review dock layout', () => {
       )
     })
     const dock = screen.getByRole('complementary', { name: 'Canvas' })
-    // The chat takes its new width once; the panel slides in from the right
-    // on transform and opacity (index.css → data-stage-slide), not its width.
+    // The column slides its width (and the gap it holds) from 0, so the
+    // chat beside it follows the edge; the body keeps its open width.
     expect(dock.style.width).toBe('478px')
-    expect(dock.style.transition).toBe('')
+    expect(dock.style.transition).toBe('width var(--motion-base) var(--ease-sheet), padding var(--motion-base) var(--ease-sheet)')
     const body = dock.querySelector<HTMLElement>('[data-review-dock]')!
     expect(body.getAttribute('data-stage-slide')).toBe('in')
-    expect(body.getAttribute('data-stage-from')).toBe('right')
+    expect(body.parentElement!.style.width).toBe('470px')
   })
 
-  it('slides shut on desktop: the panel leaves at fast, then the chat takes the room once', async () => {
+  it('slides shut on desktop at fast, the body riding the edge at its open width', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const panel = (open: boolean) => (
@@ -190,15 +190,15 @@ describe('Review dock layout', () => {
 
     await act(async () => { view!.rerender(panel(false)) })
 
-    // The panel fades and slides out while it keeps its width…
     const body = dock.querySelector<HTMLElement>('[data-review-dock]')!
     expect(body.getAttribute('data-stage-slide')).toBe('out')
-    expect(dock.style.width).toBe('478px')
-    expect(dock.style.transition).toBe('')
+    expect(dock.style.width).toBe('0px')
+    expect(dock.style.transition).toBe('width var(--motion-fast) var(--ease-in-out), padding var(--motion-fast) var(--ease-in-out)')
+    // The gap goes with the width, so the chat never steps by it at the end.
+    expect(dock.className).not.toContain('pl-(--spacing-stage-gap)')
     // The body keeps the panel's open width, the column less the stage gap
     // it holds: pinned any wider, it shifted 4px once the pin let go.
     expect(body.parentElement!.style.width).toBe('470px')
-    // …then gives it back in one step: the chat reflows once, not per frame.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(dock.style.width).toBe('0px')
     expect(dock.style.transition).toBe('')
@@ -224,7 +224,7 @@ describe('Review dock layout', () => {
     await act(async () => { view!.rerender(panel(false, 880)) })
 
     expect(dock.className).toContain('md:relative')
-    expect(dock.style.width).toBe('368px')
+    expect(dock.style.width).toBe('0px')
     expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('360px')
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(dock.className).toContain('md:relative')

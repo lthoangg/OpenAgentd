@@ -18,9 +18,8 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 
 import { ProblemStrip } from '@/components/ProblemStrip'
-import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
+import { Collapsible } from '@/components/ui/collapsible'
 import { apiBaseUrl } from '@/api/base-url'
-import { DURATIONS_S } from '@/lib/motion'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { formatBackendConnectionLabel, type AppBackendStatus } from '@/lib/app-backend'
 import { connectBundledBackend, reloadForBackendSwitch } from '@/lib/backend-switch'
@@ -84,23 +83,22 @@ export function ConnectionBanner({ retry = true }: {
   }
   const strip = stripOf([...(connection ? [connection] : []), ...Object.values(published)])
   // The strip slides down and, once fixed, back up with its last words
-  // (index.css → data-stage-drop; a fast fade under reduced motion). It
-  // takes its height in one step and slides inside it, so the chat below
-  // moves once on the way in and once on the way out, never per frame.
+  // (index.css → data-stage-drop; a fast fade under reduced motion). Its
+  // row opens and closes on the same curve (``Collapsible``), so the strip
+  // rides the row's edge and the chat below moves with it, never in a jump.
   const lastStrip = useRef(strip)
   if (strip) lastStrip.current = strip
   const shownStrip = strip ?? lastStrip.current
-  const { mounted, closing } = useDeferredUnmount(strip !== null, DURATIONS_S.fast * 1000)
 
   return (
     <>
-      {mounted && shownStrip && (
-        <div className="overflow-hidden">
-          <div data-stage-drop={closing ? 'out' : 'in'} inert={closing} aria-hidden={closing || undefined}>
+      <Collapsible open={strip !== null}>
+        {shownStrip && (
+          <div data-stage-drop={strip ? 'in' : 'out'}>
             <ProblemStrip strip={shownStrip} />
           </div>
-        </div>
-      )}
+        )}
+      </Collapsible>
       {dialogOpen && (
         <Suspense fallback={null}>
           <AppBackendDialog open onOpenChange={setDialogOpen} />

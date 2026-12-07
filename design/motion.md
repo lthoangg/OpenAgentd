@@ -46,8 +46,10 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   The exceptions: the pill ↔ card morph of a fixed notice; the command
   palette's and a dialog's height following their content at `fast`
   (`hooks/useHeightGlide`, one clipped box, so the card's edge never jumps
-  per key); a switch thumb widening while pressed (a 16px box); and the
-  palette's one highlight pill gliding between rows.
+  per key); a switch thumb widening while pressed (a 16px box); the
+  palette's one highlight pill gliding between rows; and a stage panel's
+  column showing or hiding (below), whose panel keeps its width so only the
+  chat beside it relayouts.
 - **Everything that opens also closes, and can change its mind.** Popovers,
   menus and suggestion lists grow in at `base` (`fast` for small lists) from
   their anchor (`origin-*`), on the Web Animations API
@@ -132,22 +134,27 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   `glacial` (`steps(1)`, on or off, never a fade). Code blocks and tables get
   none, and it goes the moment the answer ends. Under reduced motion it stands
   still.
-- **Stage panels slide, the chat reflows once.** The canvas and the sidebar
-  (⌘B, and the drawer of a 1024 to 1279 window) show by sliding 16px in from
-  their side as they fade, on `translate` and opacity at `base` (`ease-out`),
-  and leave quicker, at `fast` (`ease-in-out`): `data-stage-slide` and
-  `data-stage-from` in `index.css`. Their column's width changes in one step,
-  before a panel enters and after it has left, so the chat beside it reflows
-  once and never per frame. Maximizing the canvas still slides its width.
-  Phone screens push and pop as before.
+- **Stage panels slide, and the chat follows their edge.** The canvas and the
+  sidebar (⌘B, and the drawer of a 1024 to 1279 window) show by sliding
+  their column's width open at `base` (`ease-sheet`) and hide by sliding it
+  shut at `fast` (`ease-in-out`), the stage gap they hold sliding with it
+  (`ResizableAside`). The panel keeps its open width, held to the moving
+  edge, so it slides in and out whole while the chat beside it narrows or
+  widens with that edge; nothing jumps at either end. The columns clip
+  (`overflow: clip`), never hide: a hidden box scrolls to show what takes
+  focus, which shifted the panel off its edge. The chat header's sidebar
+  buttons fold in and out on the same timing (a `grid-template-columns`
+  fold, clipped, never squeezed), so the title glides with the panel.
+  Maximizing the canvas slides its width the same way. Phone screens push
+  and pop as before.
 - **The composer's place crossfades.** A question, a plan to approve or a
   stopped run takes the composer's place by fading in at `fast` while the
   box fades out over it, and the two swap back the same way when the box
   returns (`data-stage-swap` `in` and `out`; never the box on its first
-  show). A plan waits for the plan to load, so its card arrives whole. The problem strip slides down at `base` and back up at `fast`
-  once the problem is fixed (`data-stage-drop`): its row takes the strip's
-  height in one step and only the strip moves inside it, so the chat moves
-  once, never per frame. "esc again to stop" and the
+  show). A plan waits for the plan to load, so its card arrives whole. The problem strip slides down, and back up once the problem is fixed, at
+  `base` on `ease-out` (`data-stage-drop`), while its row opens and closes
+  on the same curve (`ui/collapsible`): the strip rides the row's edge and
+  the chat below moves with it. "esc again to stop" and the
   thread's "Tasks N of M" fade in at `fast` (`.oa-stage-fade`, a new element
   per count). The Build/Plan chip's amber is a colour change at `instant`.
   A page that replaces the one in the Browser tab crossfades in, and the
@@ -159,7 +166,8 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   take focus as it appeared).
   Progress bars keep moving because time is literal, and spinners keep turning,
   slowly, because a frozen spinner reads as a hang.
-  The one exception is the stage's surfaces: a stage panel, a `.oa-stage-fade`
-  and a `data-stage-drop` drop all movement but keep a `fast` opacity fade, so
+  The one exception is the stage's surfaces: a stage panel (its width cuts
+  and it fades, `data-stage-slide`), a `.oa-stage-fade` and a
+  `data-stage-drop` drop all movement but keep a `fast` opacity fade, so
   they still read as arriving rather than popping in (the rules sit beside
   the global one in `index.css`).

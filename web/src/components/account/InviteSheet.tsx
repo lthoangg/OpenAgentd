@@ -14,6 +14,8 @@
  *   and added only when the person taps Add (Face ID or Touch ID, natively);
  * - when two devices prove the secret, nobody is added and the invitation
  *   is cancelled; this sheet says so and offers a new one.
+ *
+ * The invitation's lifecycle is one machine (`invite-sheet-state`).
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -23,12 +25,17 @@ import { ConnectQrCode } from '@/components/ConnectQrCode'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  cancelsOnClose,
+  INVITE_UNSTARTED,
+  inviteError,
+  invitePolled,
+  inviteSheetMachine,
+  type InviteSheetEvent,
+} from './invite-sheet-state'
 
 /** How often the sheet looks for a device that claimed the invitation. */
 export const INVITE_POLL_MS = 2000
-
-type Step = 'qr' | 'link-warning' | 'link' | 'code'
-type Outcome = 'compromised' | 'ended' | null
 
 /** What the sheet asks of the device that shows the invitation. */
 export interface InviteSheetActions {
@@ -49,51 +56,41 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
   /** A phone scans the computer instead; it never copies an invitation link. */
   allowLink?: boolean
 }) {
-  const [invite, setInvite] = useState<InviteView | null>(null)
-  const [step, setStep] = useState<Step>('qr')
-  const [candidate, setCandidate] = useState<InviteCandidate | null>(null)
-  const [outcome, setOutcome] = useState<Outcome>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [addError, setAddError] = useState<string | null>(null)
   // The latest actions, without restarting effects when a parent re-renders.
   const act = useRef(actions)
   act.current = actions
-  const added = useRef(false)
-  const started = useRef(false)
-  /** Cancelled already (closed, or left for good). */
-  const cancelled = useRef(false)
-  /** The sheet is gone: an invitation that arrives late is cancelled. */
-  const gone = useRef(false)
   const leaving = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const cancelInvite = useCallback(() => {
-    if (added.current || cancelled.current) return
-    cancelled.current = true
-    void act.current.cancel().catch(() => undefined)
+  // The invitation (invite-sheet-state). A ref, so an answer that comes
+  // after the sheet went away, or a second tap in one frame, finds where it
+  // is; ``sheet`` mirrors it for drawing.
+  const inviteSheet = useRef(INVITE_UNSTARTED)
+  const [sheet, setSheet] = useState(INVITE_UNSTARTED)
+  /** Makes a move and returns the state it left. */
+  const move = useCallback((event: InviteSheetEvent) => {
+    const from = inviteSheet.current
+    inviteSheet.current = inviteSheetMachine.transition(from, event)
+    setSheet(inviteSheet.current)
+    return from
   }, [])
 
+  const cancelInvite = useCallback(() => { void act.current.cancel().catch(() => undefined) }, [])
+
+  /** Closes the sheet's invitation, cancelling it unless it was added. */
+  const shut = useCallback(() => {
+    if (cancelsOnClose(move({ type: 'close' }))) cancelInvite()
+  }, [move, cancelInvite])
+
   const start = useCallback(() => {
-    setInvite(null)
-    setCandidate(null)
-    setOutcome(null)
-    setError(null)
-    setStep('qr')
-    cancelled.current = false
-    act.current.start().then((v) => {
-      if (gone.current) {
-        cancelled.current = false
-        cancelInvite()
-      } else setInvite(v)
-    }, (e: Error) => setError(e.message))
-  }, [cancelInvite])
+    move({ type: 'start' })
+    act.current.start().then(
+      (invite) => { if (move({ type: 'started', invite }).kind === 'closed') cancelInvite() },
+      (e: Error) => move({ type: 'start_failed', message: e.message }),
+    )
+  }, [move, cancelInvite])
 
   // Once per sheet: a strict-mode remount must not open a second invitation.
   useEffect(() => {
-    if (started.current) return
-    started.current = true
-    start()
+    if (inviteSheet.current.kind === 'unstarted') start()
   }, [start])
 
   // Leaving the sheet cancels the invitation. The cancel waits a tick, so
@@ -102,40 +99,29 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
   useEffect(() => {
     if (leaving.current) clearTimeout(leaving.current)
     leaving.current = null
-    gone.current = false
-    return () => {
-      leaving.current = setTimeout(() => {
-        gone.current = true
-        cancelInvite()
-      }, 0)
-    }
-  }, [cancelInvite])
+    return () => { leaving.current = setTimeout(shut, 0) }
+  }, [shut])
 
   // Look for a claim while an invitation is open.
+  const polled = invitePolled(sheet)
   useEffect(() => {
-    if (!invite || outcome || adding) return
+    if (!polled) return
     let stopped = false
     const look = () => {
-      act.current.poll(invite).then((poll) => {
-        if (stopped) return
-        if (poll.state === 'candidate') setCandidate(poll.candidate)
-        else if (poll.state === 'waiting') setCandidate(null)
-        else {
-          setCandidate(null)
-          setInvite(null)
-          setOutcome(poll.state)
-        }
-      }, (e: Error) => { if (!stopped) setError(e.message) })
+      act.current.poll(polled).then(
+        (poll: InvitePoll) => { if (!stopped) move({ type: 'polled', poll }) },
+        (e: Error) => { if (!stopped) move({ type: 'poll_failed', message: e.message }) },
+      )
     }
     look()
     const timer = setInterval(look, INVITE_POLL_MS)
     return () => { stopped = true; clearInterval(timer) }
-  }, [invite, outcome, adding])
+  }, [polled, move])
 
   const close = useCallback(() => {
-    cancelInvite()
+    shut()
     onClose()
-  }, [onClose, cancelInvite])
+  }, [onClose, shut])
 
   // Out of sight is out of use: the code must not outlive the screen.
   useEffect(() => {
@@ -145,38 +131,37 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
   }, [close])
 
   const confirmAdd = (c: InviteCandidate) => {
-    setAdding(true)
-    setAddError(null)
-    act.current.add(c).then((done) => {
-      setAdding(false)
-      if (done) {
-        added.current = true
-        onClose()
-      }
-    }, (e: Error) => {
-      setAdding(false)
-      setAddError(e.message)
-      // Every candidate is checked again before adding; it may have cancelled.
-      setCandidate(null)
-    })
+    // A second tap in the same frame finds Add already asked.
+    if (!inviteSheetMachine.can(inviteSheet.current, { type: 'add', candidate: c })) return
+    move({ type: 'add', candidate: c })
+    act.current.add(c).then(
+      (added) => { if (move({ type: 'add_answered', added }).kind === 'adding' && added) onClose() },
+      (e: Error) => move({ type: 'add_failed', message: e.message }),
+    )
   }
 
   const notThisOne = (c: InviteCandidate) => {
-    setCandidate(null)
-    setError(null)
-    void act.current.reject(c).catch((e: Error) => setError(e.message))
+    if (!inviteSheetMachine.can(inviteSheet.current, { type: 'reject' })) return
+    move({ type: 'reject' })
+    void act.current.reject(c).catch((e: Error) => move({ type: 'reject_failed', message: e.message }))
   }
 
   const copyLink = (link: string) => {
-    void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => undefined)
+    void navigator.clipboard?.writeText(link).then(() => move({ type: 'copied' }), () => undefined)
   }
+
+  const showing = sheet.kind === 'open' || sheet.kind === 'adding' ? sheet : null
+  const invite: InviteView | null = showing?.invite ?? null
+  const candidate = showing?.candidate ?? null
+  const adding = sheet.kind === 'adding'
+  const step = showing?.step ?? 'qr'
 
   let body: ReactNode
   let footer: ReactNode
-  if (outcome) {
+  if (sheet.kind === 'ended') {
     body = (
-      <Callout tone={outcome === 'compromised' ? 'warning' : 'info'} role="alert">
-        {outcome === 'compromised'
+      <Callout tone={sheet.end === 'compromised' ? 'warning' : 'info'} role="alert">
+        {sheet.end === 'compromised'
           ? 'Someone else has this invitation, so nobody was added and it was cancelled. Show a new one, and keep it to the device you are adding.'
           : 'This invitation expired.'}
       </Callout>
@@ -219,8 +204,8 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     )
     footer = (
       <>
-        <Button variant="secondary" onClick={() => setStep('qr')}>Back</Button>
-        <Button variant="primary" onClick={() => setStep('link')}>Show link</Button>
+        <Button variant="secondary" onClick={() => move({ type: 'go', step: 'qr' })}>Back</Button>
+        <Button variant="primary" onClick={() => move({ type: 'go', step: 'link' })}>Show link</Button>
       </>
     )
   } else if (step === 'link' && invite) {
@@ -234,8 +219,8 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     )
     footer = (
       <>
-        <Button variant="secondary" onClick={() => setStep('qr')}>Show QR code</Button>
-        <Button variant="primary" onClick={() => copyLink(invite.link)}>{copied ? 'Copied' : 'Copy link'}</Button>
+        <Button variant="secondary" onClick={() => move({ type: 'go', step: 'qr' })}>Show QR code</Button>
+        <Button variant="primary" onClick={() => copyLink(invite.link)}>{showing?.copied ? 'Copied' : 'Copy link'}</Button>
       </>
     )
   } else {
@@ -263,22 +248,20 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          {allowLink && <Button size="sm" onClick={() => setStep('link-warning')}>Can&apos;t scan? Use a link</Button>}
-          <Button size="sm" onClick={() => setStep('code')}>Use a matching code instead</Button>
+          {allowLink && <Button size="sm" onClick={() => move({ type: 'go', step: 'link-warning' })}>Can&apos;t scan? Use a link</Button>}
+          <Button size="sm" onClick={() => move({ type: 'go', step: 'code' })}>Use a matching code instead</Button>
         </div>
       </div>
-    ) : (
-      !error && (
-        <p role="status" className="flex items-center gap-2">
-          <Loader2 size={13} className="animate-spin" aria-hidden="true" />
-          Preparing an invitation…
-        </p>
-      )
+    ) : (sheet.kind === 'unstarted' || sheet.kind === 'starting') && (
+      <p role="status" className="flex items-center gap-2">
+        <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+        Preparing an invitation…
+      </p>
     )
     footer = <Button variant="secondary" onClick={close}>Cancel</Button>
   }
 
-  const failure = error ?? addError
+  const failure = inviteError(sheet)
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent size="sm">

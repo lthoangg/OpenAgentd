@@ -833,6 +833,13 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'invite sheet': {
+    file: 'components/account/invite-sheet-state.ts',
+    // A ref, so an answer after the sheet went away, or a second tap in one frame, finds it; ``sheet`` mirrors it.
+    fields: ['inviteSheet.current'],
+    initial: [],
+    heldIn: { file: 'components/account/InviteSheet.tsx', siblings: { sheet: 'the mirror of inviteSheet.current for drawing, set only by move' } },
+  },
 }
 
 /**

@@ -5,7 +5,7 @@
  * The shell's commands are faked at `invoke`.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 
 const realPlatform = await import('@/hooks/use-platform')
@@ -186,7 +186,7 @@ describe('AddDeviceSheet', () => {
     const visibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
     try {
-      document.dispatchEvent(new Event('visibilitychange'))
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
     } finally {
       if (visibility) Object.defineProperty(document, 'visibilityState', visibility)
       else delete (document as { visibilityState?: unknown }).visibilityState

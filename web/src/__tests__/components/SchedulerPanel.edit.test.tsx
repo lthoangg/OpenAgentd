@@ -12,41 +12,21 @@
  * These tests focus on UI behavior and form interactions.
  */
 
-import { afterEach, beforeEach, describe, it, expect, mock } from 'bun:test'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, it, expect } from 'bun:test'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import React from 'react'
-import { SchedulerPanel } from '@/components/SchedulerPanel'
+import { renderSchedulerPanel, scheduledTask, serveSchedulerTasks } from '@/__tests__/helpers/comp-nz/scheduler'
 import '@testing-library/jest-dom'
 
-// The panel's task-list query fires ``fetch('/api/scheduler/tasks')`` as
-// soon as it mounts. Without a stub, happy-dom forwards that to Node's
-// real ``fetch``, which attempts an actual socket connection against
-// ``http://localhost:5173`` — there is no listener in tests, so the
-// promise hangs until the OS-level connect timeout (>1 s) and the
-// default ``waitFor`` window expires before the query settles. Stubbing
-// ``fetch`` here makes failure (or success) deterministic and instant
-// so the UI fallback-state assertions stop racing the network.
+// The panel's task-list query fetches as soon as it mounts; serveSchedulerTasks
+// answers it (see its comment for why every test needs a stub).
 let originalFetch: typeof fetch | undefined
 
 beforeEach(() => {
   originalFetch = globalThis.fetch
-  // Default stub: scheduler tasks endpoint resolves to empty array so
-  // the panel reaches the "No automations yet" terminal state
-  // quickly. Individual tests override this with ``mock(...)`` when they
-  // need a different shape (e.g. the error-path test below).
-  globalThis.fetch = mock(async (...args: unknown[]) => {
-    const input = args[0] as RequestInfo | URL
-    const url = typeof input === 'string' ? input : input.toString()
-    if (url.includes('/api/scheduler/tasks')) {
-      return new Response(JSON.stringify({ tasks: [] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
-    return new Response('{}', { status: 200 })
-  }) as unknown as typeof fetch
+  // An empty list, so the panel reaches "No automations yet" quickly; tests
+  // that need another answer (the error path below) stub again.
+  serveSchedulerTasks()
 })
 
 afterEach(() => {
@@ -56,38 +36,14 @@ afterEach(() => {
   }
 })
 
-/** One automation, so the list has something to search (an empty list shows no search). */
-function serveOneTask() {
-  globalThis.fetch = mock(async (...args: unknown[]) => {
-    const input = args[0] as RequestInfo | URL
-    const url = typeof input === 'string' ? input : input.toString()
-    if (url.includes('/api/scheduler/tasks')) {
-      return new Response(JSON.stringify({ tasks: [{
-        id: 'task-1', slug: 'daily-report', name: 'Daily report', workspace: null, schedule_type: 'every',
-        at_datetime: null, every_seconds: 3600, cron_expression: null, timezone: 'UTC', prompt: 'Report',
-        session_id: null, max_runs: null, enabled: true, status: 'pending', run_count: 0, last_run_at: null,
-        last_error: null, next_fire_at: null, created_at: '2026-08-13T00:00:00Z', updated_at: '2026-08-13T00:00:00Z',
-      }] }), { headers: { 'Content-Type': 'application/json' } })
-    }
-    return new Response('{}', { status: 200 })
-  }) as unknown as typeof fetch
+/** A task with no workspace (the API sends null). */
+function dailyReport() {
+  return { ...scheduledTask({ id: 'task-1', slug: 'daily-report', name: 'Daily report', prompt: 'Report' }), workspace: null }
 }
 
-// ── Wrapper ──────────────────────────────────────────────────────────────────
-
-function renderSchedulerPanel() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <SchedulerPanel open={true} onClose={() => {}} />
-    </QueryClientProvider>
-  )
+/** One automation, so the list has something to search (an empty list shows no search). */
+function serveOneTask() {
+  serveSchedulerTasks({ tasks: [dailyReport()] })
 }
 
 // ── Tests ────────────────────────────────────────────────────────────────────
@@ -104,17 +60,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     // Override the default empty-list stub with a 500 so the query
     // settles into ``isError === true`` and the panel shows its error
     // branch (AlertCircle + "Couldn't load automations").
-    globalThis.fetch = mock(async (...args: unknown[]) => {
-      const input = args[0] as RequestInfo | URL
-      const url = typeof input === 'string' ? input : input.toString()
-      if (url.includes('/api/scheduler/tasks')) {
-        return new Response('{"detail":"boom"}', {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      }
-      return new Response('{}', { status: 200 })
-    }) as unknown as typeof fetch
+    serveSchedulerTasks({ detail: 'boom' }, 500)
 
     renderSchedulerPanel()
 
@@ -327,41 +273,8 @@ describe('SchedulerPanel — Edit Task Form', () => {
   })
 
   it('debounces task filtering while keeping the search input responsive', async () => {
-    globalThis.fetch = mock(async (...args: unknown[]) => {
-      const input = args[0] as RequestInfo | URL
-      const url = typeof input === 'string' ? input : input.toString()
-      if (url.includes('/api/scheduler/tasks')) {
-        const baseTask = {
-          id: 'task-1',
-          slug: 'daily-report',
-          name: 'Daily report',
-          workspace: null,
-          schedule_type: 'every',
-          at_datetime: null,
-          every_seconds: 3600,
-          cron_expression: null,
-          timezone: 'UTC',
-          prompt: 'Report',
-          session_id: null,
-          max_runs: null,
-          enabled: true,
-          status: 'pending',
-          run_count: 0,
-          last_run_at: null,
-          last_error: null,
-          next_fire_at: null,
-          created_at: '2026-08-13T00:00:00Z',
-          updated_at: '2026-08-13T00:00:00Z',
-        }
-        return new Response(JSON.stringify({
-          tasks: [
-            baseTask,
-            { ...baseTask, id: 'task-2', slug: 'weekly-sync', name: 'Weekly sync' },
-          ],
-        }), { headers: { 'Content-Type': 'application/json' } })
-      }
-      return new Response('{}', { status: 200 })
-    }) as unknown as typeof fetch
+    const daily = dailyReport()
+    serveSchedulerTasks({ tasks: [daily, { ...daily, id: 'task-2', slug: 'weekly-sync', name: 'Weekly sync' }] })
 
     const user = userEvent.setup({ delay: null })
     renderSchedulerPanel()

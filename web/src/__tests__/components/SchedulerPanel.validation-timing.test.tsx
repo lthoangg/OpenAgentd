@@ -3,9 +3,8 @@
  * re-checked as the field changes, with focus taken to the first problem.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ScheduledTaskResponse } from '@/api/types'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery, scheduledTask } from '@/__tests__/helpers/comp-nz/scheduler'
 import { CreateTaskForm } from '@/components/SchedulerPanel/CreateTaskForm'
 import { EditTaskForm } from '@/components/SchedulerPanel/EditTaskForm'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -20,22 +19,6 @@ mock.module('@/queries', () => ({
   useCreateScheduledTaskMutation: () => ({ mutate: createMutate, isPending: false }),
   useUpdateScheduledTaskMutation: () => ({ mutate: updateMutate, isPending: false }),
 }))
-
-function renderWithQuery(ui: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
-}
-
-function task(overrides: Partial<ScheduledTaskResponse> = {}): ScheduledTaskResponse {
-  return {
-    id: 'task-id', slug: 'existing-task', name: 'Existing task', workspace: '/repo/app',
-    schedule_type: 'every', at_datetime: null, every_seconds: 3600, cron_expression: null,
-    timezone: 'UTC', prompt: 'Existing prompt', session_id: null, max_runs: null, enabled: true,
-    status: 'pending', run_count: 0, last_run_at: null, last_error: null, next_fire_at: null,
-    created_at: '2026-08-13T00:00:00Z', updated_at: '2026-08-13T00:00:00Z',
-    ...overrides,
-  }
-}
 
 beforeEach(() => {
   createMutate.mockClear()
@@ -102,7 +85,7 @@ describe('Create task validation timing', () => {
 
 describe('Edit task validation timing', () => {
   it('focuses the broken field on save and clears the error once it is fixed', async () => {
-    renderWithQuery(<EditTaskForm task={task()} onSuccess={() => {}} onCancel={() => {}} />)
+    renderWithQuery(<EditTaskForm task={scheduledTask()} onSuccess={() => {}} onCancel={() => {}} />)
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -116,7 +99,7 @@ describe('Edit task validation timing', () => {
   })
 
   it('opens More options and focuses the field there when that is where the problem is', async () => {
-    renderWithQuery(<EditTaskForm task={task({ max_runs: 3 })} onSuccess={() => {}} onCancel={() => {}} />)
+    renderWithQuery(<EditTaskForm task={scheduledTask({ max_runs: 3 })} onSuccess={() => {}} onCancel={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
     fireEvent.change(screen.getByLabelText('Stop after'), { target: { value: '0.5' } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

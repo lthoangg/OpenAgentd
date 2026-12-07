@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ScheduledTaskResponse } from '@/api/types'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery, scheduledTask } from '@/__tests__/helpers/comp-nz/scheduler'
 import { CreateTaskForm } from '@/components/SchedulerPanel/CreateTaskForm'
 import { EditTaskForm } from '@/components/SchedulerPanel/EditTaskForm'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -22,24 +21,6 @@ mock.module('@/queries', () => ({
   useCreateScheduledTaskMutation: () => ({ mutate: createMutate, isPending: createPending }),
   useUpdateScheduledTaskMutation: () => ({ mutate: updateMutate, isPending: updatePending }),
 }))
-
-function renderWithQuery(ui: React.ReactNode) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
-}
-
-function task(overrides: Partial<ScheduledTaskResponse> = {}): ScheduledTaskResponse {
-  return {
-    id: 'task-id', slug: 'existing-task', name: 'Existing task', workspace: '/repo/app',
-    schedule_type: 'every', at_datetime: null, every_seconds: 3600, cron_expression: null,
-    timezone: 'UTC', prompt: 'Existing prompt', session_id: null, max_runs: null, enabled: true,
-    status: 'pending', run_count: 0, last_run_at: null, last_error: null, next_fire_at: null,
-    created_at: '2026-08-13T00:00:00Z', updated_at: '2026-08-13T00:00:00Z',
-    ...overrides,
-  }
-}
 
 async function chooseDropdown(triggerName: RegExp, optionLabel: RegExp) {
   fireEvent.click(screen.getByRole('button', { name: triggerName }))
@@ -188,7 +169,7 @@ describe('scheduler TanStack Form mutations', () => {
     it('says how soon a one-time task runs, in its timezone', () => {
       clock('2026-11-07T10:00:00Z')
       renderWithQuery(
-        <EditTaskForm task={task({ schedule_type: 'at', every_seconds: null, at_datetime: '2026-11-07T13:00:00Z', timezone: 'Asia/Ho_Chi_Minh' })} onSuccess={() => {}} onCancel={() => {}} />,
+        <EditTaskForm task={scheduledTask({ schedule_type: 'at', every_seconds: null, at_datetime: '2026-11-07T13:00:00Z', timezone: 'Asia/Ho_Chi_Minh' })} onSuccess={() => {}} onCancel={() => {}} />,
       )
       expect(screen.getByLabelText('When?').textContent).toBe('Once, on')
       expect(screen.getByText('Runs in 3h (Asia/Ho_Chi_Minh)')).toBeInTheDocument()
@@ -197,7 +178,7 @@ describe('scheduler TanStack Form mutations', () => {
     it('warns that a one-time task set in the past runs as soon as it is saved', () => {
       clock('2026-11-07T10:00:00Z')
       renderWithQuery(
-        <EditTaskForm task={task({ schedule_type: 'at', every_seconds: null, at_datetime: '2026-11-07T08:00:00Z' })} onSuccess={() => {}} onCancel={() => {}} />,
+        <EditTaskForm task={scheduledTask({ schedule_type: 'at', every_seconds: null, at_datetime: '2026-11-07T08:00:00Z' })} onSuccess={() => {}} onCancel={() => {}} />,
       )
       expect(screen.getByText('That time has passed: it runs as soon as you save.')).toBeInTheDocument()
     })
@@ -223,7 +204,7 @@ describe('scheduler TanStack Form mutations', () => {
   })
 
   it('keeps seconds for a task that already counts in them', async () => {
-    renderWithQuery(<EditTaskForm task={task({ every_seconds: 90 })} onSuccess={() => {}} onCancel={() => {}} />)
+    renderWithQuery(<EditTaskForm task={scheduledTask({ every_seconds: 90 })} onSuccess={() => {}} onCancel={() => {}} />)
 
     expect(screen.getByLabelText('Interval')).toHaveValue(90)
     fireEvent.click(screen.getByRole('button', { name: 'Interval unit' }))
@@ -321,7 +302,7 @@ describe('scheduler TanStack Form mutations', () => {
     })
 
     it('has no Name on Edit: a saved task keeps its name', () => {
-      renderWithQuery(<EditTaskForm task={task()} onSuccess={() => {}} onCancel={() => {}} />)
+      renderWithQuery(<EditTaskForm task={scheduledTask()} onSuccess={() => {}} onCancel={() => {}} />)
       fireEvent.click(screen.getByRole('button', { name: 'More options' }))
       expect(screen.queryByLabelText('Name')).toBeNull()
       expect(screen.getByLabelText('Stop after')).toBeInTheDocument()
@@ -329,7 +310,7 @@ describe('scheduler TanStack Form mutations', () => {
   })
 
   it('hydrates Edit, updates interval values, and sends an exact PUT body', async () => {
-    renderWithQuery(<EditTaskForm task={task()} onSuccess={() => {}} onCancel={() => {}} />)
+    renderWithQuery(<EditTaskForm task={scheduledTask()} onSuccess={() => {}} onCancel={() => {}} />)
 
     expect(screen.getByLabelText(PROMPT)).toHaveValue('Existing prompt')
     // 3600 s hydrates as 1 hours
@@ -354,7 +335,7 @@ describe('scheduler TanStack Form mutations', () => {
 
   it('opens a saved weekday schedule as "Every weekday" and says when it runs next', () => {
     renderWithQuery(
-      <EditTaskForm task={task({ schedule_type: 'cron', every_seconds: null, cron_expression: '30 8 * * 1-5' })} onSuccess={() => {}} onCancel={() => {}} />,
+      <EditTaskForm task={scheduledTask({ schedule_type: 'cron', every_seconds: null, cron_expression: '30 8 * * 1-5' })} onSuccess={() => {}} onCancel={() => {}} />,
     )
     expect(screen.getByLabelText('When?').textContent).toBe('Every weekday')
     expect(screen.getByLabelText('Time')).toHaveValue('08:30')
@@ -363,7 +344,7 @@ describe('scheduler TanStack Form mutations', () => {
   })
 
   it('announces Edit validation errors at their fields and does not mutate', () => {
-    renderWithQuery(<EditTaskForm task={task()} onSuccess={() => {}} onCancel={() => {}} />)
+    renderWithQuery(<EditTaskForm task={scheduledTask()} onSuccess={() => {}} onCancel={() => {}} />)
 
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: '' } })
@@ -381,7 +362,7 @@ describe('scheduler TanStack Form mutations', () => {
       const options = args[1] as MutationOptions
       options.onError?.(new Error('Update failed'))
     })
-    renderWithQuery(<EditTaskForm task={task()} onSuccess={() => {}} onCancel={() => {}} />)
+    renderWithQuery(<EditTaskForm task={scheduledTask()} onSuccess={() => {}} onCancel={() => {}} />)
 
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: 'Retry this draft' } })

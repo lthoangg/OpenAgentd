@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
-import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useUpdateScheduledTaskMutation } from '@/queries'
 import type { ScheduledTaskResponse } from '@/api/types'
@@ -116,17 +115,10 @@ export function EditTaskForm({
           <Button
             type="submit"
             variant="primary"
-            disabled={updateMutation.isPending}
+            pending={updateMutation.isPending}
             className="flex-1 md:min-w-28 md:flex-none"
           >
-            {updateMutation.isPending ? (
-              <>
-                <Loader2 size={13} className="animate-spin" />
-                Saving…
-              </>
-            ) : (
-              'Save'
-            )}
+            Save
           </Button>
         </div>
       </form>

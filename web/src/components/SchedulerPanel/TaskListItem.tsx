@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Loader2, MoreHorizontal, Pause, Play, Trash2, Zap } from 'lucide-react'
+import { Loader2, MoreHorizontal } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import type { ScheduledTaskResponse } from '@/api/types'
@@ -160,11 +160,11 @@ export function TaskListItem({
         onClose={() => setActionsPoint(null)}
         title={task.name}
         items={[
-          { id: 'run', label: 'Run now', icon: Zap, disabled: triggerMutation.isPending, run: triggerTask },
+          { id: 'run', label: 'Run now', disabled: triggerMutation.isPending, run: triggerTask },
           task.status === 'paused'
-            ? { id: 'resume', label: 'Resume', icon: Play, run: togglePaused }
-            : { id: 'pause', label: 'Pause', icon: Pause, run: togglePaused },
-          { id: 'delete', label: 'Delete…', icon: Trash2, danger: true, separatorBefore: true, run: () => setDeleteConfirmationOpen(true) },
+            ? { id: 'resume', label: 'Resume', run: togglePaused }
+            : { id: 'pause', label: 'Pause', run: togglePaused },
+          { id: 'delete', label: 'Delete…', danger: true, separatorBefore: true, run: () => setDeleteConfirmationOpen(true) },
         ]}
       />
     ) : actionsPoint && (

@@ -12,6 +12,7 @@ import { Stat, StatGrid } from '@/components/ui/stat'
 import { EditTaskForm } from './EditTaskForm'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { usePauseScheduledTaskMutation, useResumeScheduledTaskMutation, useTriggerScheduledTaskMutation } from '@/queries'
 import { SchedulerBackButton, useSchedulerFooterSafeArea, useSchedulerPaneHeaderClass } from './chrome'
@@ -98,9 +99,6 @@ export function TaskDetailView({
         : null
 
   const pausePending = pauseMutation.isPending || resumeMutation.isPending
-  // Buttons in words carry no icon; a spinner shows only while one works.
-  const runIcon = triggerMutation.isPending ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" /> : null
-  const pauseIcon = pausePending ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" /> : null
   const pauseLabel = task.status === 'paused' ? 'Resume' : 'Pause'
 
   return (
@@ -127,33 +125,23 @@ export function TaskDetailView({
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {!isMobile && (
-              <Button type="button" size="sm" onClick={triggerTask} disabled={triggerMutation.isPending}>
-                {runIcon}
+              <Button type="button" size="sm" onClick={triggerTask} pending={triggerMutation.isPending}>
                 Run now
               </Button>
             )}
             <Button type="button" size="sm" onClick={() => setEditing(true)}>
               Edit
             </Button>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="quiet"
-                    size="icon-sm"
-                    aria-haspopup="menu"
-                    aria-label="More actions"
-                    onClick={(event) => setActionsPoint(taskActionsMenuPoint(event.currentTarget))}
-                  >
-                    {pausePending
-                      ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" />
-                      : <MoreHorizontal size={ICON_SIZE} aria-hidden="true" />}
-                  </Button>
-                }
-              />
-              <TooltipContent>More actions</TooltipContent>
-            </Tooltip>
+            <IconButton
+              label="More actions"
+              size="md"
+              aria-haspopup="menu"
+              onClick={(event) => setActionsPoint(taskActionsMenuPoint(event.currentTarget))}
+            >
+              {pausePending
+                ? <Loader2 size={ICON_SIZE} className="animate-spin" aria-hidden="true" />
+                : <MoreHorizontal size={ICON_SIZE} aria-hidden="true" />}
+            </IconButton>
           </div>
         </div>
       </div>
@@ -225,7 +213,7 @@ export function TaskDetailView({
               role="status"
               title={stoppedByFailure ? 'Stopped: its last run failed' : 'Last run failed'}
               action={stoppedByFailure ? (
-                <Button type="button" size="sm" onClick={triggerTask} disabled={triggerMutation.isPending}>Run again</Button>
+                <Button type="button" size="sm" onClick={triggerTask} pending={triggerMutation.isPending}>Run again</Button>
               ) : undefined}
             >
               <p className="whitespace-pre-wrap break-words font-mono">{task.last_error}</p>
@@ -257,12 +245,10 @@ export function TaskDetailView({
 
       {isMobile && (
         <div className={cn('flex shrink-0 gap-2 border-t border-(--color-border-subtle) bg-(--bg-sidebar) px-4 py-3', footerSafeArea)}>
-          <Button type="button" className="flex-1" onClick={triggerTask} disabled={triggerMutation.isPending}>
-            {runIcon}
+          <Button type="button" className="flex-1" onClick={triggerTask} pending={triggerMutation.isPending}>
             Run now
           </Button>
-          <Button type="button" className="flex-1" onClick={togglePaused} disabled={pausePending} aria-label={pauseLabel}>
-            {pauseIcon}
+          <Button type="button" className="flex-1" onClick={togglePaused} pending={pausePending} aria-label={pauseLabel}>
             {pauseLabel}
           </Button>
         </div>

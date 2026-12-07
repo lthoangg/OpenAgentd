@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
-import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCreateScheduledTaskMutation, useScheduledTasksQuery } from '@/queries'
 import { Callout } from '@/components/ui/callout'
@@ -122,17 +121,10 @@ export function CreateTaskForm({
           <Button
             type="submit"
             variant="primary"
-            disabled={createMutation.isPending}
+            pending={createMutation.isPending}
             className="flex-1 md:min-w-28 md:flex-none"
           >
-            {createMutation.isPending ? (
-              <>
-                <Loader2 size={13} className="animate-spin" />
-                Saving…
-              </>
-            ) : (
-              'Save'
-            )}
+            Save
           </Button>
         </div>
       </form>

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button, buttonVariants } from '@/components/ui/button'
 import { MarkdownBlock } from '@/utils/markdown'
 import { cn } from '@/lib/utils'
-import { errorMessage } from '@/utils/errors'
+import { LoadError } from '@/components/ui/load-error'
 
 interface ReleaseNotesButtonProps {
   version: string
@@ -23,33 +23,40 @@ interface ReleaseNotesButtonProps {
 export function ReleaseNotesButton({ version, fallbackNotes, className }: ReleaseNotesButtonProps) {
   const [open, setOpen] = useState(false)
   const [notes, setNotes] = useState<ReleaseNotes | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(false)
   const bodyClipRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   useHeightGlide(bodyClipRef, bodyRef, open)
 
-  async function openNotes() {
-    setOpen(true)
-    setError(null)
+  async function loadNotes() {
+    setFailed(false)
+    setLoading(true)
     try {
       setNotes(await fetchReleaseNotes(version))
-    } catch (err) {
-      setError(errorMessage(err))
+    } catch {
+      setFailed(true)
+    } finally {
+      setLoading(false)
     }
+  }
+
+  function openNotes() {
+    setOpen(true)
+    void loadNotes()
   }
 
   return (
     <>
-      <button
+      <Button
         type="button"
-        className={cn(
-          'inline-flex cursor-pointer items-center text-xs font-medium pointer-coarse:min-h-9 phone:min-h-(--phone-control) text-(--color-accent) underline-offset-4 transition-colors hover:text-(--color-accent)/80 hover:underline focus-visible:outline-none',
-          className,
-        )}
-        onClick={() => void openNotes()}
+        variant="link"
+        size="sm"
+        className={cn('h-auto px-0 pointer-coarse:min-h-9 phone:min-h-(--phone-control)', className)}
+        onClick={openNotes}
       >
         See release notes
-      </button>
+      </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
@@ -85,9 +92,8 @@ export function ReleaseNotesButton({ version, fallbackNotes, className }: Releas
               height (useHeightGlide) rather than the centred dialog jumping. */}
           <div ref={bodyClipRef} className="overflow-hidden">
             <div ref={bodyRef} className="max-h-[24rem] scroll-y overscroll-contain touch-pan-y px-4 py-3 text-(--color-text)">
-              <MarkdownBlock
-                content={`${notes?.body ?? fallbackNotes ?? 'Loading release notes…'}${error ? `\n\nCouldn't load GitHub release notes: ${error}` : ''}`}
-              />
+              {failed && <LoadError message="Couldn't load the release notes from GitHub." onRetry={() => { void loadNotes() }} retrying={loading} className="mb-3" />}
+              <MarkdownBlock content={notes?.body ?? fallbackNotes ?? (failed ? '' : 'Loading release notes…')} />
             </div>
           </div>
         </DialogContent>

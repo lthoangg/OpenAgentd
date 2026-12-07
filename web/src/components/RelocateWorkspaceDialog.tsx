@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { loadWorkspaceBrowser } from '@/components/Sidebar/browser'
 import { pathBasename } from '@/utils/workspace'
+import { FailureLine } from '@/components/ui/failure-line'
+import { inlineFailure, type InlineFailure } from '@/lib/inline-failure'
 
 export interface RelocateWorkspaceDialogProps {
   /** The missing workspace's path; null closes the dialog. */
@@ -49,7 +51,7 @@ function parentOf(path: string): string | null {
 
 export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRelocated }: RelocateWorkspaceDialogProps) {
   const [step, setStep] = useState<Step>({ kind: 'pick' })
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<InlineFailure | null>(null)
   const [moving, setMoving] = useState(false)
   const [browser, setBrowser] = useState<{ path: string; parent: string | null; directories: Array<{ name: string; path: string }> } | null>(null)
   const [browsing, setBrowsing] = useState(false)
@@ -63,7 +65,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
     try {
       setStep({ kind: 'confirm', preview: await relocateCodingWorkspace(from, to, true) })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't use that folder")
+      setError(inlineFailure(err, "Couldn't use that folder."))
       setStep({ kind: 'pick' })
     }
   }, [from])
@@ -79,7 +81,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
         try {
           setBrowser(await loadWorkspaceBrowser(null))
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Couldn't read directory")
+          setError(inlineFailure(err, "Couldn't read that folder."))
         }
       }
     } finally {
@@ -94,7 +96,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
       const picked = await pickFolder()
       if (picked) await check(picked)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't open the folder picker")
+      setError(inlineFailure(err, "Couldn't open the folder picker."))
     }
   }, [check, pickFolder])
 
@@ -115,7 +117,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
     try {
       onRelocated(await relocateCodingWorkspace(from, step.preview.workspace))
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't move the workspace")
+      setError(inlineFailure(err, "Couldn't move the workspace."))
       setMoving(false)
     }
   }
@@ -153,7 +155,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                   {`“${pathBasename(preview.workspace)}” is already in the sidebar${preview.target_sessions > 0 ? ` with ${plural(preview.target_sessions, 'session')}` : ''}. They are merged into one workspace.`}
                 </p>
               )}
-              {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
+              <FailureLine failure={error} of="the move" />
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" disabled={moving} onClick={() => setStep({ kind: 'pick' })}>Back</Button>
@@ -172,7 +174,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
             </DialogHeader>
             {pickFolder ? (
               <div className="min-w-0 space-y-2">
-                {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
+                <FailureLine failure={error} of="the move" />
               </div>
             ) : (
               <div className="min-w-0 space-y-2">
@@ -212,7 +214,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
                     </button>
                   ))}
                 </div>
-                {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
+                <FailureLine failure={error} of="the move" />
               </div>
             )}
             <DialogFooter>

@@ -67,7 +67,10 @@ describe('ReleaseNotesButton', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /see release notes/i }))
 
-    expect(await screen.findByText(/Couldn't load GitHub release notes: offline/)).toBeInTheDocument()
+    // One failed-load strip with Retry; the raw reason is not printed into the notes.
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load the release notes from GitHub.")
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.queryByText(/offline/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Could not/)).not.toBeInTheDocument()
   })
 })

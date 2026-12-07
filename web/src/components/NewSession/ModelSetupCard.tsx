@@ -19,6 +19,7 @@ import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react'
 
 import { configureDefaultModel, listProviderModels, saveProvider, type ProviderInfo } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Input } from '@/components/ui/input'
 import { lazySurface } from '@/lib/lazy-surface'
 import { openExternalUrl } from '@/lib/open-external'
@@ -32,6 +33,7 @@ import {
 import { invalidateModelSetup } from '@/queries/model-setup'
 import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
+import { inlineFailure, type InlineFailure } from '@/lib/inline-failure'
 
 // Opened only to sign in with a subscription.
 const OAuthLoginDialog = lazySurface(
@@ -73,7 +75,7 @@ export function ModelSetupCard({
   const [selectedId, setSelectedId] = useState<string | null>(needsProvider?.kind === 'api_key' ? needsProvider.id : null)
   const [apiKey, setApiKey] = useState('')
   const [pending, setPending] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<InlineFailure | null>(null)
   const [oauthProvider, setOauthProvider] = useState<ProviderInfo | null>(null)
   /** Check again found the model's app still not answering. */
   const [stillOff, setStillOff] = useState(false)
@@ -105,7 +107,7 @@ export function ModelSetupCard({
       await invalidateModelSetup(queryClient)
       announce(provider, result.provider_model)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(inlineFailure(err, `Couldn't use ${shortLabel(provider)}. Try again, or pick another model.`))
     } finally {
       setPending(null)
     }
@@ -120,7 +122,7 @@ export function ModelSetupCard({
     try {
       const listed = await listProviderModels(selected.id, { api_key: key })
       if (listed.models.length === 0) {
-        setError(`${shortLabel(selected)} did not accept this key. Check it and try again.`)
+        setError({ sentence: `${shortLabel(selected)} did not accept this key. Check it and try again.`, raw: null })
         return
       }
       const saved = await saveProvider(selected.id, { api_key: key })
@@ -128,7 +130,7 @@ export function ModelSetupCard({
       await invalidateModelSetup(queryClient)
       announce(selected, saved.default_model ?? currentModel)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(inlineFailure(err, `Couldn't connect ${shortLabel(selected)}. Check the key and try again.`))
     } finally {
       setPending(null)
     }
@@ -145,7 +147,7 @@ export function ModelSetupCard({
       // Still here: a running app would have replaced this card.
       setStillOff(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(inlineFailure(err, "Couldn't check the models. Try again."))
     } finally {
       setPending(null)
     }
@@ -305,17 +307,20 @@ export function ModelSetupCard({
       )}
 
       {error && (
-        <p id="model-setup-error" role="alert" className="mt-2 text-xs text-(--color-error)">
-          {error}
-        </p>
+        <div className="mt-2">
+          <p id="model-setup-error" role="alert" className="text-xs text-(--color-error)">
+            {error.sentence}
+          </p>
+          <ErrorDetails of="the model setup" error={error.raw} />
+        </div>
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span>
           {needsProvider
-            ? 'Or use a different model in Settings → Models.'
+            ? 'Or use a different model in Settings → Models & keys.'
             : localRunning
-              ? 'The rest are in Settings → Models.'
+              ? 'The rest are in Settings → Models & keys.'
               : 'A model on a local server shows up here once its base URL is set.'}
         </span>
         <Button type="button" variant="link" size="xs" onClick={onOpenProviders}>

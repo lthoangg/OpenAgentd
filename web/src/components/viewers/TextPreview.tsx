@@ -3,7 +3,7 @@
  * line selection and line comments, or rendered markdown. A long file draws
  * only the lines near view (``LineWindow``).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, memo } from 'react'
 import { FileText, Plus } from 'lucide-react'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { codingWorkspaceFileUrl } from '@/api/client'
@@ -25,6 +25,7 @@ import type { MarkdownView } from './file-kind'
 import { LineWindow } from './LineWindow'
 import type { LineWindowHandle } from './LineWindow'
 import { findShortcut, ViewerFind } from './ViewerFind'
+import { FILE_TEXT_LOADING, fileTextStep, shownText } from './file-text-state'
 import type { WorkspaceFileInfo } from '@/api/types'
 
 /** Fewest characters the line-number gutter is wide; it grows for longer files. */
@@ -201,9 +202,9 @@ export function TextPreview({
 }) {
   const tooLarge = file.size > MAX_TEXT_PREVIEW_BYTES
   const rendered = markdownView === 'rendered'
-  const [content, setContent] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(!tooLarge)
+  // The file's text: loading, shown, or failed (file-text-state).
+  const [fileContents, sendFileText] = useReducer(fileTextStep, FILE_TEXT_LOADING)
+  const content = shownText(fileContents)
   // Retry on a failed load: bumping it runs the fetch again.
   const [attempt, setAttempt] = useState(0)
   const [selection, setSelection] = useState<{ anchor: number; focus: number } | null>(null)
@@ -279,17 +280,10 @@ export function TextPreview({
         return res.text()
       })
       .then((text) => {
-        if (!cancelled) {
-          setContent(text)
-          setError(null)
-          setLoading(false)
-        }
+        if (!cancelled) sendFileText({ type: 'loaded', text })
       })
       .catch((e) => {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : String(e))
-          setLoading(false)
-        }
+        if (!cancelled) sendFileText({ type: 'failed', message: e instanceof Error ? e.message : String(e) })
       })
     return () => {
       cancelled = true
@@ -360,15 +354,14 @@ export function TextPreview({
     )
   }
   // The file's lines on their way, where they will be (Rulebook 10).
-  if (loading) return <DockLinesSkeleton label="Loading file" lines={8} className="oa-fade-in-late px-4 py-3" />
-  if (error) {
-    if (error.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
+  if (fileContents.kind === 'loading') return <DockLinesSkeleton label="Loading file" lines={8} className="oa-fade-in-late px-4 py-3" />
+  if (fileContents.kind === 'failed') {
+    if (fileContents.message.includes('404')) return <EmptyState icon={FileText} title="File no longer exists" />
     return (
       <LoadError
         message="Couldn't load the file."
         onRetry={() => {
-          setError(null)
-          setLoading(true)
+          sendFileText({ type: 'retry' })
           setAttempt((n) => n + 1)
         }}
         className="m-3"

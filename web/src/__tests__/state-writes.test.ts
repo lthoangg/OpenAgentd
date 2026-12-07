@@ -415,6 +415,22 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/WorkspacePanel/useGitActions.ts', siblings: {} },
   },
+  'file text': {
+    file: 'components/viewers/file-text-state.ts',
+    // Held by ``useReducer(fileTextStep)`` in ``TextPreview``.
+    fields: ['fileContents'],
+    initial: [],
+    heldIn: {
+      file: 'components/viewers/TextPreview.tsx',
+      siblings: {
+        attempt: 'a counter Retry bumps to read the file again: a trigger for the read effect',
+        selection: 'the selected lines: a target',
+        dragging: 'whether a line-number drag is selecting: a pointer gesture',
+        findOpen: 'whether Find in file shows: a toggle',
+        asyncLines: "the worker's highlighted lines, for the text they were made from: data",
+      },
+    },
+  },
 }
 
 /**

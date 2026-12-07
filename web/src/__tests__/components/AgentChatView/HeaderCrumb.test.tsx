@@ -71,4 +71,18 @@ describe('HeaderCrumb', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Rate limits, which started this chat' }))
     expect(onOpenSession).toHaveBeenCalledWith('other-1', '/Users/name/api')
   })
+
+  it('ends on "3 changed" while the work tree has changes, which opens Changes', () => {
+    const onOpenChanges = mock(() => {})
+    const { text } = renderCrumb({ changeCount: 3, onOpenChanges })
+    expect(text()).toBe('storefront · Fix checkout total rounding · main · 3 changed')
+    fireEvent.click(screen.getByRole('button', { name: '3 changed files: open Changes' }))
+    expect(onOpenChanges).toHaveBeenCalledTimes(1)
+  })
+
+  it('says nothing of changes in a clean tree or outside git', () => {
+    expect(renderCrumb({ changeCount: 0 }).text()).toBe('storefront · Fix checkout total rounding · main')
+    cleanup()
+    expect(renderCrumb({ changeCount: 2 }, { is_git_repo: false, branch: null }).text()).toBe('storefront · Fix checkout total rounding')
+  })
 })

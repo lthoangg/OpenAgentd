@@ -15,7 +15,10 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     pinned), then Workspaces. Its header has Hide, Search and New chat; its
     foot the computer and Settings. `⌘B` hides it and puts its buttons in
     the chat header.
-  - The chat header reads workspace · chat title · repo.
+  - The chat header reads workspace · chat title · repo. With uncommitted
+    changes it ends on "· 3 changed", which opens the Changes tab, and while
+    the canvas is hidden its button carries the same count (on a phone too),
+    refreshed as each turn ends.
   - The canvas is a closable panel on the right with one tab strip. The Plan
     tab is there only while the chat has a plan.
 - **Build and Plan** `[v3.68.0]` — the two modes are called Build and Plan

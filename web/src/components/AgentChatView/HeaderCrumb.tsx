@@ -6,6 +6,7 @@
  * repository (and in Chat). A chat another chat started reads
  * ``project · parent › chat · repo``, and the parent's name opens it: the way
  * back that the "Started by" strip above the composer used to be.
+ * Uncommitted changes add ``· 3 changed``, which opens the Changes tab.
  *
  * Read-only text otherwise: sessions are renamed from the sidebar, and a
  * press on the bare line drags the window in the desktop app.
@@ -39,6 +40,10 @@ interface HeaderCrumbProps {
   /** The chat in another project that sent this one its work; wins over the parent. */
   sentFrom?: SessionSentFrom | null
   onOpenSession?: (sessionId: string, workspace: string) => void
+  /** Files changed since the last commit (the Changes tab's count); ``null`` outside git. */
+  changeCount?: number | null
+  /** Opens the Changes tab. */
+  onOpenChanges?: () => void
 }
 
 function Part({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
@@ -74,6 +79,25 @@ function ParentLink({ title, onOpen }: { title: string; onOpen?: () => void }) {
   ) : <Part>{title}</Part>
 }
 
+function ChangesLink({ count, onOpen }: { count: number; onOpen?: () => void }) {
+  const text = `${count} changed`
+  if (!onOpen) return <Part>{text}</Part>
+  const label = `${count} changed ${count === 1 ? 'file' : 'files'}: open Changes`
+  return (
+    <button
+      type="button"
+      data-header-crumb-part=""
+      data-header-changes=""
+      onClick={onOpen}
+      aria-label={label}
+      title={label}
+      className="shrink-0 rounded-xs tabular-nums underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline focus-visible:outline-none"
+    >
+      {text}
+    </button>
+  )
+}
+
 export function HeaderCrumb({
   workspace,
   projectName,
@@ -86,6 +110,8 @@ export function HeaderCrumb({
   onOpenParent,
   sentFrom = null,
   onOpenSession,
+  changeCount = null,
+  onOpenChanges,
 }: HeaderCrumbProps) {
   const repo = useRepoPart(workspace, checkoutName, isChat)
   // The parent's title, usually cached already (the sidebar, or the chat
@@ -126,6 +152,12 @@ export function HeaderCrumb({
           <Part mono>{repo}</Part>
         </>
       )}
+      {repo && changeCount ? (
+        <>
+          {SEP}
+          <ChangesLink count={changeCount} onOpen={onOpenChanges} />
+        </>
+      ) : null}
     </div>
   )
 }

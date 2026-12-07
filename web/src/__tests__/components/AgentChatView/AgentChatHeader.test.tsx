@@ -417,3 +417,56 @@ describe('AgentChatHeader', () => {
 
   })
 })
+
+describe('AgentChatHeader: uncommitted changes', () => {
+  const changes = (n: number) => ({
+    workspace: '/Users/name/Workspace A',
+    is_git_repo: true,
+    files: Array.from({ length: n }, (_, i) => ({ path: `f${i}.ts`, status: 'M', additions: 1, deletions: 0 })),
+    total: n,
+    truncated: false,
+  })
+  function renderWithChanges(n: number, overrides: Partial<ComponentProps<typeof AgentChatHeader>> = {}) {
+    const props: ComponentProps<typeof AgentChatHeader> = {
+      dragHandlers: {},
+      isMacOverlay: false,
+      isMobile: false,
+      workspace: '/Users/name/Workspace A',
+      sessionTitle: 'Fix updater restart',
+      onSidebarToggle: () => undefined,
+      sessionId: 'session-1',
+      workspacePanel: null,
+      onWorkspaceFiles: () => undefined,
+      ...overrides,
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    client.setQueryData(queryKeys.coding.status(props.workspace ?? ''), { is_git_repo: true, branch: 'main' })
+    client.setQueryData(queryKeys.coding.changes(props.workspace ?? ''), changes(n))
+    return render(<AgentChatHeader {...props} />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
+  }
+
+  it('counts them on the canvas button while the canvas is hidden, and in the line', async () => {
+    const onOpenChanges = mock(() => {})
+    const { container } = renderWithChanges(3, { onOpenChanges })
+    const canvas = screen.getByRole('button', { name: 'Canvas' })
+    expect(canvas).toHaveAttribute('aria-description', '3 changed files')
+    expect(container.querySelector('[data-canvas-change-count]')).toHaveTextContent('3')
+    await userEvent.click(screen.getByRole('button', { name: '3 changed files: open Changes' }))
+    expect(onOpenChanges).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the count from the button while the canvas shows, and with nothing changed', () => {
+    const open = renderWithChanges(3, { workspacePanel: 'changed' })
+    expect(open.container.querySelector('[data-canvas-change-count]')).toBeNull()
+    expect(open.container.querySelector('[data-header-crumb]')).toHaveTextContent('3 changed')
+    open.unmount()
+    const clean = renderWithChanges(0)
+    expect(clean.container.querySelector('[data-canvas-change-count]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Canvas' })).not.toHaveAttribute('aria-description')
+  })
+
+  it('counts them on the phone bar too', () => {
+    const { container } = renderWithChanges(2, { isMobile: true })
+    expect(container.querySelector('[data-header-cluster="end"] button')).toHaveTextContent('2')
+  })
+})

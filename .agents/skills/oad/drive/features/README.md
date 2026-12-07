@@ -16,6 +16,7 @@ view; find code paths in the source when you need them.
 | [Worktree list](worktrees.md) | `worktrees` | A worktree removed outside the app drops off while its session stays; a plain-git one is listed as external |
 | [Handing work to the team](team.md) | `team` | A delegated agent and a session on a new worktree report back to the lead, follow-ups included; each conversation's requests extend the one before (prompt cache) |
 | [canvas](review.md) | `review` | A file the agent changed shows in Git with its diff, and matches `git diff` on disk |
+| [What a turn changed](turn-changes.md) | `turn-changes` | A shell command's and a script's file edits list under each reply with line counts and open their diff, also after a reload; the canvas button and the header line count the uncommitted files, and the header's count opens Changes |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |
 | [Scheduling from the agent](schedule.md) | `schedule` | A twice-daily task the agent creates runs on this machine's clock in a fresh session each run; `trigger` from the task's own busy chat says it did not run |

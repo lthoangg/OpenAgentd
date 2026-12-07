@@ -20,6 +20,7 @@ import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/nativ
 import { MobileHeaderAction } from './MobileHeaderAction'
 import { SidebarButtons } from '@/components/Sidebar/SidebarStageHeader'
 import { HeaderCrumb } from './HeaderCrumb'
+import { useWorkspaceChangeCount } from './useWorkspaceChangeCount'
 import type { CodingWorkspaceTreeChat, SessionSentFrom } from '@/api/types'
 import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { workspaceLabel } from '@/utils/workspace'
@@ -68,6 +69,8 @@ interface AgentChatHeaderProps {
   sessionId: string | null
   workspacePanel: null | 'changed' | 'files'
   onWorkspaceFiles: () => void
+  /** Opens the Changes tab: the header's "3 changed" does. */
+  onOpenChanges?: () => void
   /** Optional plugin status chips rendered beside the topbar actions. */
   pluginStatus?: ReactNode
 }
@@ -87,22 +90,43 @@ const MAC_TOGGLE_INSET_CLASS = 'pl-[calc(var(--spacing-mac-traffic-inset)+0.5rem
  */
 const HEADER_LEAD_FOCUS = 'focus-visible:ring-inset'
 
+/** "3 changed files", for the canvas button's tip and description. */
+function changedFilesLabel(count: number): string {
+  return `${count} changed ${count === 1 ? 'file' : 'files'}`
+}
+
 /**
  * The canvas toggle at the header's end: shows or hides the canvas (⌘D).
  * Named "Canvas" and pressed while it shows; the tip says what a click does.
+ * While it is hidden and the workspace has uncommitted changes, a count on
+ * it says so (the Changes tab's count), and the tip and description name it.
  */
-function CanvasToggle({ dockOpen, onClick, os }: { dockOpen: boolean; onClick: () => void; os: OS }) {
+function CanvasToggle({ dockOpen, onClick, os, changeCount }: { dockOpen: boolean; onClick: () => void; os: OS; changeCount: number | null }) {
+  const count = !dockOpen && changeCount ? changeCount : 0
+  const changed = count > 0 ? changedFilesLabel(count) : undefined
   return (
-    <IconButton
-      label="Canvas"
-      tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`}
-      size="md"
-      pressed={dockOpen}
-      onClick={onClick}
-      className={HEADER_LEAD_FOCUS}
-    >
-      <PanelRight strokeWidth={1.8} aria-hidden="true" />
-    </IconButton>
+    <span className="relative inline-flex">
+      <IconButton
+        label="Canvas"
+        aria-description={changed}
+        tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})${changed ? ` · ${changed}` : ''}`}
+        size="md"
+        pressed={dockOpen}
+        onClick={onClick}
+        className={HEADER_LEAD_FOCUS}
+      >
+        <PanelRight strokeWidth={1.8} aria-hidden="true" />
+      </IconButton>
+      {count > 0 && (
+        <span
+          data-canvas-change-count=""
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-(--color-accent) px-1 font-mono text-meta leading-none text-(--bg-page) tabular-nums"
+        >
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -259,6 +283,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   sessionId,
   workspacePanel,
   onWorkspaceFiles,
+  onOpenChanges,
   pluginStatus,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
@@ -277,6 +302,9 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   const workspaceTooltip = isChatWorkspace ? workspaceName : workspace
   const dockOpen = workspacePanel !== null
   const sidebarShortcut = shortcutLabel(APP_SHORTCUTS.sidebar, os)
+  // The Changes tab's count: on the canvas button while the canvas is hidden,
+  // and as "3 changed" in the desktop line.
+  const changeCount = useWorkspaceChangeCount(workspace, isChatWorkspace)
 
   const leadButtons = (
     <>
@@ -349,6 +377,8 @@ export const AgentChatHeader = memo(function AgentChatHeader({
                 onOpenParent={onOpenParent}
                 sentFrom={sentFrom}
                 onOpenSession={onOpenSession}
+                changeCount={changeCount}
+                onOpenChanges={onOpenChanges}
               />
             ) : null}
           </div>
@@ -360,13 +390,14 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
             {pluginStatus}
-            {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} os={os} />}
+            {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} os={os} changeCount={changeCount} />}
           </div>
         </div>
       </header>
     )
   }
 
+  const phoneCount = workspacePanel === null && changeCount ? changeCount : 0
   const reviewAction = (
     <MobileHeaderAction
       Icon={PanelRight}
@@ -374,6 +405,8 @@ export const AgentChatHeader = memo(function AgentChatHeader({
       onClick={workspace ? onWorkspaceFiles : undefined}
       active={workspacePanel !== null}
       disabled={!workspace}
+      badge={phoneCount}
+      tooltip={phoneCount > 0 ? `Canvas · ${changedFilesLabel(phoneCount)}` : undefined}
     />
   )
 

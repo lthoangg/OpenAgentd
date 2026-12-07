@@ -75,7 +75,7 @@ describe('ProviderCard — OAuth disconnect and reconnect', () => {
     expect(chip?.getAttribute('data-tone')).toBe('success')
   })
 
-  it('shows the body only while the row is expanded, and the header toggles it', () => {
+  it('shows the body only while the row is expanded, and the header toggles it', async () => {
     renderComponent(connectedOAuthProvider, { defaultExpanded: false })
     const header = screen.getByRole('button', { name: /GitHub Copilot/ })
     expect(header.getAttribute('aria-expanded')).toBe('false')
@@ -88,7 +88,9 @@ describe('ProviderCard — OAuth disconnect and reconnect', () => {
     expect(screen.getByText('Use your Copilot subscription.')).toBeDefined()
 
     fireEvent.click(header)
-    expect(screen.queryByText('Reconnect')).toBeNull()
+    expect(header.getAttribute('aria-expanded')).toBe('false')
+    // The body folds closed (ui/collapsible), then leaves.
+    await waitFor(() => expect(screen.queryByText('Reconnect')).toBeNull())
   })
 
   it('labels the chip Not connected for an OAuth provider that is not signed in', () => {

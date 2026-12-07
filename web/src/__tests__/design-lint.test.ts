@@ -227,8 +227,6 @@ const RULES: Rule[] = [
     allow: {
       // Disabled controls (WCAG exempts them).
       'components/ui/calendar.tsx': 1,
-      // Decorative empty-state icons.
-      'components/settings/pages/settings.memory.tsx': 1,
       // A queued message, held back at 75% (ink stays above 7:1).
       'components/PendingMessageQueue.tsx': 1,
     },

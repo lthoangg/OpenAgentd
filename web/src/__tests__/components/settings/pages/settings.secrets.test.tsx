@@ -74,9 +74,9 @@ describe('SecretsSection', () => {
   it('is headed Keys the agent uses, and says what to do when there are none', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Keys the agent uses' })).toBeTruthy()
-    expect(await screen.findByText('No secrets yet')).toBeTruthy()
+    expect(await screen.findByText('No keys yet')).toBeTruthy()
     expect(screen.getByText(/When a task needs an API key/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Add secret/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add key' })).toBeTruthy()
   })
 
   it('shows one row per value, even for the same name', async () => {
@@ -86,8 +86,8 @@ describe('SecretsSection', () => {
     expect(screen.getAllByText('STRIPE_SECRET_KEY')).toHaveLength(2)
     expect(screen.getByText(/Used in: client-a/)).toBeTruthy()
     expect(screen.getByText(/Used in: client-b, gone/)).toBeTruthy()
-    expect(screen.getByText(/gone: folder missing/)).toBeTruthy()
-    expect(screen.getByText(/Used in: All projects/)).toBeTruthy()
+    expect(screen.getByText('gone: folder missing').closest('[data-slot="chip"]')).toBeTruthy()
+    expect(screen.getByText(/Used in: All workspaces/)).toBeTruthy()
     expect(screen.getByText(/from chat/)).toBeTruthy()
     expect(screen.getByText(/in Settings/)).toBeTruthy()
   })
@@ -114,12 +114,14 @@ describe('SecretsSection', () => {
     expect(JSON.stringify(Object.entries(localStorage))).not.toContain('sk_live_topsecret')
   })
 
-  it('edits the projects without sending a value', async () => {
+  it('edits the workspaces without sending a value', async () => {
     secrets = [clientA]
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: /^Edit STRIPE_SECRET_KEY/ }))
     const dialog = await screen.findByRole('dialog')
     expect((within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    const usedIn = within(dialog).getByRole('radiogroup', { name: 'Used in' })
+    expect(within(usedIn).getByRole('radio', { name: 'Some' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.change(within(dialog).getByLabelText('Folder path'), { target: { value: '/work/client-c' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add folder' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -146,8 +148,9 @@ describe('SecretsSection', () => {
 
   it('validates the name when adding, and saves from Settings', async () => {
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /Add secret/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add secret' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add key' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add key' })
+    expect(within(dialog).getByRole('radio', { name: 'All workspaces' }).getAttribute('aria-checked')).toBe('true')
     const save = within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement
 
     expect(within(dialog).getByText('UPPER_SNAKE_CASE, as your code reads it')).toBeTruthy()
@@ -168,23 +171,26 @@ describe('SecretsSection', () => {
     expect(document.body.innerHTML).not.toContain('v-123')
   })
 
-  it('asks before deleting, then deletes that value', async () => {
+  it('asks before removing, then removes that value', async () => {
     secrets = [clientA, clientB]
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete STRIPE_SECRET_KEY for client-a' }))
+    const remove = await screen.findByRole('button', { name: 'Remove STRIPE_SECRET_KEY for client-a' })
+    expect(remove.textContent).toBe('Remove…')
+    expect(remove.getAttribute('data-variant')).toBe('danger')
+    fireEvent.click(remove)
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Delete STRIPE_SECRET_KEY for client-a?')).toBeTruthy()
+    expect(within(dialog).getByText('Remove STRIPE_SECRET_KEY for client-a?')).toBeTruthy()
     expect(within(dialog).getByText(/Commands that use it will stop working/)).toBeTruthy()
     expect(deleteSecret).not.toHaveBeenCalled()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove key' }))
     await waitFor(() => expect(deleteSecret).toHaveBeenCalledWith('STRIPE_SECRET_KEY', 'v1'))
   })
 
   it('does not delete when cancelled', async () => {
     secrets = [clientA]
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /^Delete STRIPE_SECRET_KEY/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove STRIPE_SECRET_KEY/ }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

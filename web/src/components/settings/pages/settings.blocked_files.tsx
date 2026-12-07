@@ -26,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCode } from '@/components/ui/inline-code'
 import { useSettingsDraft } from '@/components/settings/useSettingsDraft'
 import { describePattern, folderPattern } from '@/components/settings/blocked-patterns'
 import { loadWorkspaceBrowser, shouldUseServerWorkspaceBrowser, type WorkspaceBrowserState } from '@/components/Sidebar/browser'
@@ -92,7 +93,7 @@ export function BlockedFilesSettingsPage() {
   }
 
   const blockFolderButton = (
-    <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => { void blockFolder() }}>
+    <Button size="sm" variant="secondary" onClick={() => { void blockFolder() }}>
       <FolderPlus size={12} aria-hidden="true" />
       Block a folder…
     </Button>
@@ -162,21 +163,21 @@ export function BlockedFilesSettingsPage() {
         description={
           <>
             A pattern is matched against a file&apos;s full path.{' '}
-            <code className="rounded-xs bg-(--bg-key) px-1 font-mono">*</code> stands for any text, folders included.
+            <InlineCode>*</InlineCode> stands for any text, folders included.
           </>
         }
         flush
       >
         {offered.map((example) => (
-          <PanelRow key={example} inline label={describePattern(example)} description={<code className="font-mono">{example}</code>}>
-            <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => add(example)} aria-label={`Add “${example}”`}>
+          <PanelRow key={example} inline label={describePattern(example)} description={<InlineCode>{example}</InlineCode>}>
+            <Button size="sm" variant="secondary" onClick={() => add(example)} aria-label={`Add “${example}”`}>
               <Plus size={12} aria-hidden="true" />
               Add
             </Button>
           </PanelRow>
         ))}
         <PanelRow inline label="A pattern of your own">
-          <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => add('')}>
+          <Button size="sm" variant="secondary" onClick={() => add('')}>
             Write your own
           </Button>
         </PanelRow>

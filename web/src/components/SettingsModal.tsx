@@ -99,7 +99,7 @@ function SidebarRow({
               'settings-rail:justify-center settings-rail:px-0',
               'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
-              active && 'bg-(--bg-key) font-medium text-(--color-text) hover:bg-(--color-fill-hover)',
+              active && 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-hover)',
             )}
           >
             <Icon size={ICON_SIZE} aria-hidden="true" className="shrink-0 settings-list:hidden" />
@@ -114,7 +114,7 @@ function SidebarRow({
         }
       />
       <TooltipContent side="right">
-        <span className="block font-medium">{item.label}</span>
+        <span className="block">{item.label}</span>
         <span className="block">{item.description}</span>
       </TooltipContent>
     </Tooltip>

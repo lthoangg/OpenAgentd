@@ -11,12 +11,13 @@
  * app's Updates section updates both, so there is no second button here.
  */
 import { useState, type ReactNode } from 'react'
-import { AlertTriangle, Check, Loader2 } from 'lucide-react'
+import { AlertTriangle, Check } from 'lucide-react'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { health } from '@/api/client'
 import type { ServerUpdateStatus } from '@/api/client/server-update'
 import { Button } from '@/components/ui/button'
+import { InlineCode } from '@/components/ui/inline-code'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { TEXT } from '@/components/settings/tokens'
 import { sessionsAtWork } from '@/lib/active-sessions'
@@ -71,8 +72,7 @@ export function ServerUpdateButton({ onRequest, ownApp = false }: { onRequest: (
   if (ownApp) return null
   if (phase.kind === 'starting' || phase.kind === 'updating') {
     return (
-      <Button size="sm" variant="secondary" disabled>
-        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+      <Button size="sm" variant="secondary" pending>
         Updating…
       </Button>
     )
@@ -155,7 +155,7 @@ export function ServerUpdateNote({ ownApp = false }: { ownApp?: boolean }) {
     return (
       <Note tone="warn">
         {phase.message}
-        {phase.log ? <> Details: <span className="font-mono break-all">{phase.log}</span> on the server.</> : null}
+        {phase.log ? <> Details: <InlineCode>{phase.log}</InlineCode> on the server.</> : null}
       </Note>
     )
   }

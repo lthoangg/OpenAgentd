@@ -178,11 +178,11 @@ describe('ModelsSettingsPage', () => {
     expect(await screen.findByText('ABCD-1234')).toBeTruthy()
     expect(screen.getByText('Enter it on GitHub to let Copilot in. Keep this window open until you have signed in.')).toBeTruthy()
     const copyCode = screen.getByLabelText('Copy code')
-    expect(copyCode.className).toContain('h-9')
-    expect(copyCode.className).toContain('w-9')
+    // Touch size comes from the one floor every Button gets on a coarse pointer (index.css).
+    expect(copyCode.getAttribute('data-slot')).toBe('button')
     fireEvent.click(copyCode)
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('ABCD-1234'))
-    expect(screen.getByRole('button', { name: 'Open the sign-in page' }).className).toContain('min-h-9')
+    expect(screen.getByRole('button', { name: 'Open the sign-in page' }).getAttribute('data-slot')).toBe('button')
     expect(screen.queryByText(/personal ChatGPT account/)).toBeNull()
   })
 
@@ -779,12 +779,11 @@ describe('ModelsSettingsPage', () => {
       useProviders([provider('Charlie', { is_disconnected: true }), provider('Delta')])
       renderPage()
       const row = await screen.findByRole('button', { name: /Charlie/ })
-      const chip = row.querySelector('[data-slot="chip"]')?.parentElement as HTMLElement
-      // One chip, placed by the row's grid: row 2 under the text, then column 2 from md.
+      const grid = row.querySelector('[data-slot="chip"]')?.parentElement?.parentElement as HTMLElement
+      // One chip, placed by the row's grid: one column (under the text) on phones, two from md.
       expect(row.querySelectorAll('[data-slot="chip"]')).toHaveLength(1)
-      expect(chip.className).toContain('row-start-2')
-      expect(chip.className).toContain('md:row-start-1')
-      expect(chip.className).toContain('md:col-start-2')
+      expect(grid.className).toContain('grid-cols-1')
+      expect(grid.className).toContain('md:grid-cols-[minmax(0,1fr)_auto]')
       // The subline is not squeezed to one truncated line on phones.
       expect((row.querySelector('[data-provider-subline]') as HTMLElement).className).toContain('md:truncate')
     })
@@ -797,10 +796,10 @@ describe('ModelsSettingsPage', () => {
       ])
       renderPage()
       const filter = await screen.findByRole('radiogroup', { name: 'Filter by status' })
-      expect(Array.from(filter.querySelectorAll('[role="radio"]')).map((el) => el.textContent)).toEqual(['All', 'Connected · 2'])
+      expect(Array.from(filter.querySelectorAll('[role="radio"]')).map((el) => el.textContent)).toEqual(['All 3', 'Connected 2'])
       expect(screen.queryByRole('button', { name: 'Filter by type' })).toBeNull()
 
-      fireEvent.click(screen.getByRole('radio', { name: 'Connected · 2' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Connected 2' }))
       expect(screen.getByRole('button', { name: /Echo/ })).toBeTruthy()
       expect(screen.queryByRole('button', { name: /Delta/ })).toBeNull()
     })
@@ -828,10 +827,10 @@ describe('ModelsSettingsPage', () => {
         }),
       )
       renderPage()
-      const callout = (await screen.findByText("Couldn't load your models")).closest('[role="alert"]') as HTMLElement
+      const callout = (await screen.findByText("Couldn't load your models.")).closest('[data-load-error]') as HTMLElement
       fireEvent.click(within(callout).getByRole('button', { name: 'Retry' }))
       expect(await screen.findByRole('button', { name: /Alpha/ })).toBeTruthy()
-      expect(screen.queryByText("Couldn't load your models")).toBeNull()
+      expect(screen.queryByText("Couldn't load your models.")).toBeNull()
     })
   })
 
@@ -869,10 +868,11 @@ describe('ModelsSettingsPage', () => {
       renderPage()
       expect(await screen.findByText('Alpha')).toBeTruthy()
 
-      expect(segments()).toEqual(['All', 'Connected · 1'])
-      expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
+      expect(segments()).toEqual(['All 4', 'Connected 1'])
+      expect(screen.getByRole('radio', { name: 'All 4' }).getAttribute('aria-checked')).toBe('true')
       expect(screen.getByRole('button', { name: '2 hidden' })).toBeTruthy()
-      expect(screen.getByText('1 connected')).toBeTruthy()
+      // The count is the segment's; the page header no longer repeats it.
+      expect(screen.queryByText('1 connected')).toBeNull()
     })
 
     it('shows only the hidden ones from the link, with a segment that says so, and All goes back', async () => {
@@ -881,18 +881,18 @@ describe('ModelsSettingsPage', () => {
       expect(await screen.findByText('Alpha')).toBeTruthy()
 
       fireEvent.click(screen.getByRole('button', { name: '2 hidden' }))
-      expect(segments()).toEqual(['All', 'Connected · 1', 'Hidden · 2'])
-      expect(screen.getByRole('radio', { name: 'Hidden · 2' }).getAttribute('aria-checked')).toBe('true')
+      expect(segments()).toEqual(['All 4', 'Connected 1', 'Hidden 2'])
+      expect(screen.getByRole('radio', { name: 'Hidden 2' }).getAttribute('aria-checked')).toBe('true')
       expect(screen.queryByRole('button', { name: '2 hidden' })).toBeNull()
       expect(screen.queryByText('Alpha')).toBeNull()
       expect(screen.queryByText('Delta')).toBeNull()
       expect(screen.getByText('Bravo')).toBeTruthy()
       expect(screen.getByText('Charlie')).toBeTruthy()
 
-      fireEvent.click(screen.getByRole('radio', { name: 'All' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'All 4' }))
       expect(screen.getByText('Alpha')).toBeTruthy()
       expect(screen.getByText('Delta')).toBeTruthy()
-      expect(segments()).toEqual(['All', 'Connected · 1'])
+      expect(segments()).toEqual(['All 4', 'Connected 1'])
     })
 
     it('composes Hidden with the search box', async () => {
@@ -901,7 +901,7 @@ describe('ModelsSettingsPage', () => {
       expect(await screen.findByText('Alpha')).toBeTruthy()
 
       fireEvent.click(screen.getByRole('button', { name: '2 hidden' }))
-      fireEvent.change(screen.getByPlaceholderText('Filter…'), { target: { value: 'brav' } })
+      fireEvent.change(screen.getByPlaceholderText('Filter providers…'), { target: { value: 'brav' } })
       expect(screen.getByText('Bravo')).toBeTruthy()
       expect(screen.queryByText('Charlie')).toBeNull()
     })

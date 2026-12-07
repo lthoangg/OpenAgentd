@@ -6,12 +6,9 @@
  * that cannot be read shows its error in its place, and the others stay.
  */
 import type { ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { combineDrafts, type DraftControls } from '@/components/settings/useSettingsDraft'
-import { Button } from '@/components/ui/button'
-import { Callout } from '@/components/ui/callout'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -32,7 +29,6 @@ export interface SettingsPart {
 
 /** A part that is still loading, or could not be read: in its own place, under its own heading. */
 function PartState({ part }: { part: SettingsPart }) {
-  const queryClient = useQueryClient()
   if (part.loading) {
     return (
       <PanelSection title={part.title}>
@@ -45,18 +41,7 @@ function PartState({ part }: { part: SettingsPart }) {
   }
   return (
     <PanelSection title={part.title}>
-      <Callout
-        tone="error"
-        role="alert"
-        title={`Couldn't load ${part.title}`}
-        action={
-          <Button size="sm" variant="secondary" onClick={() => { void queryClient.refetchQueries({ type: 'active' }) }}>
-            Retry
-          </Button>
-        }
-      >
-        {part.error instanceof Error ? part.error.message : String(part.error)}
-      </Callout>
+      <SettingsLoadError message={`Couldn't load ${part.title}.`} error={part.error} />
     </PanelSection>
   )
 }

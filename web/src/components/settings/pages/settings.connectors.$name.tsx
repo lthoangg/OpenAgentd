@@ -36,17 +36,10 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { Callout } from '@/components/ui/callout'
 import { Chip } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { INLINE_CODE, InlineCode } from '@/components/ui/inline-code'
 import { McpStatusChip } from '@/components/McpStatusChip'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { EDITOR_BODY } from '@/components/settings/tokens'
-import { SettingsSkeleton } from '@/components/settings/SettingsPage'
+import { SettingsLoadError, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import { commandLine } from '@/utils/command-line'
 import { errorMessage } from '@/utils/errors'
 import { failureToast } from '@/lib/failure-toast'
@@ -148,7 +141,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
   // A server a plugin bundle brings belongs to the bundle: it has no form, no
   // Save and no Delete here, only a way to restart it.
   const plugin = server?.plugin ?? null
-  // A server a project ships belongs to its `.agents/mcp.json` the same way,
+  // A server a workspace ships belongs to its `.agents/mcp.json` the same way,
   // and runs once the user allows it.
   const project = server?.project ?? null
   const owned = !!plugin || !!project
@@ -187,15 +180,12 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
         <div className={`${EDITOR_BODY} flex flex-col gap-8`}>
           {serverQ.isLoading && <SettingsSkeleton label="Loading connector" />}
           {serverQ.isError && (
-            <Callout
-              tone="error"
-              role="alert"
-              title={`Couldn't load ${name}`}
-              action={<Button size="sm" onClick={() => { void serverQ.refetch() }}>Retry</Button>}
-            >
-              Check that the server is running, then Retry.
-              <ErrorDetails of={name} error={errorMessage(serverQ.error)} />
-            </Callout>
+            <SettingsLoadError
+              message={`Couldn't load ${name}.`}
+              error={serverQ.error}
+              retrying={serverQ.isFetching}
+              onRetry={() => { void serverQ.refetch() }}
+            />
           )}
 
           {server && (
@@ -214,7 +204,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
                   tone="warning"
                   title="Needs sign-in"
                   action={
-                    <Button variant="secondary" size="sm" className="min-h-9 md:min-h-0"
+                    <Button variant="secondary" size="sm"
                       onClick={handleConnectOAuth} disabled={connectOAuthMut.isPending || !server.enabled}>
                       {connectOAuthMut.isPending ? 'Signing in…' : 'Sign in'}
                     </Button>
@@ -243,7 +233,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
               ) : (
                 <PanelSection title="Configuration">
                   <p className="text-xs text-(--color-text-muted)">
-                    No saved configuration found. It may have been removed from <span className="font-mono">mcp.json</span>.
+                    No saved configuration found. It may have been removed from <InlineCode>mcp.json</InlineCode>.
                   </p>
                 </PanelSection>
               )}
@@ -288,25 +278,21 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
         />
       )}
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Delete &ldquo;{name}&rdquo;?</DialogTitle>
-            <DialogDescription>It is removed from mcp.json and its tools stop working.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button type="button" variant="danger" onClick={handleDelete} disabled={deleteMut.isPending}>Delete connector</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete “${name}”?`}
+        description="It is removed from mcp.json and its tools stop working."
+        confirmLabel="Delete connector"
+        onConfirm={handleDelete}
+      />
 
       <ConfirmDialog
         open={confirmLeave}
         onOpenChange={setConfirmLeave}
-        title="Leave without saving?"
-        description={`Your edits to ${name} go back to the last saved version.`}
-        confirmLabel="Leave without saving"
+        title="Discard changes?"
+        description={`Your edits to ${name} will be lost.`}
+        confirmLabel="Discard changes"
         onConfirm={onBack}
       />
     </div>
@@ -333,14 +319,14 @@ function StatusCard({ server }: { server: NonNullable<ReturnType<typeof useMcpSe
       )}
       {server.project && (
         <PanelRow label="Source">
-          <Chip title={server.project.workspace}>from this project</Chip>
+          <Chip title={server.project.workspace}>from this workspace</Chip>
         </PanelRow>
       )}
       <PanelRow label="Started">
         <span className="text-xs text-(--color-text)">{server.started_at ? formatFullDateTime(new Date(server.started_at)) : 'Not running'}</span>
       </PanelRow>
       {server.tool_names.length > 0 && (
-        <PanelRow label={`Tools · ${server.tool_names.length}`} stack>
+        <PanelRow label={`Tools ${server.tool_names.length}`} stack>
           <div className="flex flex-wrap gap-1.5">
             {server.tool_names.map((tool) => (
               <Chip key={tool} mono>{tool}</Chip>
@@ -354,7 +340,8 @@ function StatusCard({ server }: { server: NonNullable<ReturnType<typeof useMcpSe
 
 // ── Plugin servers ───────────────────────────────────────────────────────────
 
-const CODE_LINE = 'rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta text-(--color-text) [overflow-wrap:anywhere]'
+/** A whole command or address on its own line: the app's inline code, as a block. */
+const CODE_LINE = cn(INLINE_CODE, 'self-start')
 
 /**
  * What a plugin's server runs, or connects to, as text. The bundle owns it, so
@@ -385,7 +372,7 @@ function PluginServerConfig({ server, plugin }: { server: ServerStatus; plugin: 
 // ── Manage ───────────────────────────────────────────────────────────────────
 
 /**
- * What a project's server runs, or connects to, as text: the project's
+ * What a workspace's server runs, or connects to, as text: the workspace's
  * `.agents/mcp.json` owns it. It runs once allowed, as its entry is now; a
  * changed entry asks again.
  */
@@ -443,7 +430,7 @@ function RestartCard({
   dirty: boolean
   /** The bundle that owns the server, if any. */
   plugin: string | null
-  /** The project's `.agents/mcp.json` owns the server. */
+  /** The workspace's `.agents/mcp.json` owns the server. */
   project?: boolean
   /** Sign out of a connector that is signed in. */
   signOut: { run: () => void; pending: boolean } | null
@@ -454,7 +441,7 @@ function RestartCard({
         label="Restart"
         description={
           !enabled
-            ? project ? 'Allow it first, or turn it on in the project\'s file.' : plugin ? 'Turn the plugin on in Plugins first.' : 'Turn it on and save first.'
+            ? project ? 'Allow it first, or turn it on in the workspace\'s file.' : plugin ? 'Turn the plugin on in Plugins first.' : 'Turn it on and save first.'
             : dirty
               ? 'Restart uses the saved settings. Save first to apply your edits.'
               : 'Reconnect to pick up changes or recover from an error.'
@@ -462,16 +449,16 @@ function RestartCard({
       >
         <Button
           variant="secondary" size="sm"
-          onClick={onRestart} disabled={pending || !enabled}
+          onClick={onRestart} disabled={!enabled} pending={pending}
           aria-label={pending ? 'Restarting' : 'Restart connector'}
         >
-          <RotateCw size={12} className={cn(pending && 'animate-spin')} aria-hidden="true" />
+          {!pending && <RotateCw size={12} aria-hidden="true" />}
           {pending ? 'Restarting…' : 'Restart'}
         </Button>
       </PanelRow>
       {signOut && (
         <PanelRow label="Sign out" description="Forgets this sign-in. The connector stays; sign in again to use it.">
-          <Button variant="secondary" size="sm" onClick={signOut.run} disabled={signOut.pending}>
+          <Button variant="secondary" size="sm" onClick={signOut.run} pending={signOut.pending}>
             {signOut.pending ? 'Signing out…' : 'Sign out'}
           </Button>
         </PanelRow>

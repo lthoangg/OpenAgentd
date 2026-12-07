@@ -92,8 +92,16 @@ describe('DesktopSettingsSections notch status', () => {
   it('has no notch section outside the macOS app', async () => {
     supported = false
     render(<DesktopSettingsSections />)
-    await screen.findByRole('heading', { name: /^This (Mac|PC|computer)$/ })
+    await toggle('Open at login')
     expect(screen.queryByText('Agent status in the notch')).toBeNull()
+  })
+
+  it('groups the desktop sections under "This Mac" for assistive tech, every title an h2', async () => {
+    render(<DesktopSettingsSections />)
+    await toggle('Open at login')
+    expect(screen.getByRole('region', { name: /^This (Mac|PC|computer)$/ })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /^This (Mac|PC|computer)$/ })).toBeNull()
+    for (const heading of screen.getAllByRole('heading')) expect(heading.tagName).toBe('H2')
   })
 
   it('offers Open at login with or without a notch, above it', async () => {

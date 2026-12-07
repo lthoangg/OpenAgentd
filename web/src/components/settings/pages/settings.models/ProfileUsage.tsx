@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
@@ -48,15 +48,14 @@ function UsageRefresh({ query, label, cooling, needsSignIn }: { query: UsageQuer
   const button = (
     <Button
       type="button"
-      size="xs"
+      size="sm"
       variant="quiet"
       aria-label={`Refresh usage for ${label}`}
-      disabled={busy || paused}
-      className="pointer-coarse:min-h-9"
+      disabled={paused}
+      pending={busy}
       // The one request that asks the daemon to skip its short cache.
       onClick={() => void query.refresh()}
     >
-      {busy && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
       Refresh
     </Button>
   )
@@ -115,7 +114,7 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
         tone="error"
         role="alert"
         title="Sign-in needs attention"
-        action={onReconnect ? <Button type="button" size="xs" variant="primary" onClick={onReconnect}>Reconnect</Button> : undefined}
+        action={onReconnect ? <Button type="button" size="sm" variant="primary" onClick={onReconnect}>Reconnect</Button> : undefined}
       >
         The provider asked for a new sign-in before it would report usage.
       </Callout>

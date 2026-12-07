@@ -177,7 +177,7 @@ export function OAuthLoginDialog({
                 {isWorking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
               </div>
               <div>
-                <p className="text-sm font-medium text-(--color-text)">{latest ? eventLabel(latest) : 'Starting…'}</p>
+                <p className="text-sm text-(--color-text)">{latest ? eventLabel(latest) : 'Starting…'}</p>
                 <p className="text-xs text-(--color-text-muted)">Keep this window open until it is done.</p>
               </div>
             </div>
@@ -196,7 +196,6 @@ export function OAuthLoginDialog({
                           onClick={() => { void copyDeviceCode() }}
                           variant="secondary"
                           size="icon-sm"
-                          className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0"
                           aria-label="Copy code"
                         >
                           {codeCopied ? <Check size={14} className="text-(--accent-green-text)" /> : <Copy size={14} />}
@@ -210,19 +209,19 @@ export function OAuthLoginDialog({
                   {deviceCodeHelp(provider.id)}
                 </p>
                 {deviceEvent.verification_uri && (
-                  <Button className="mt-4 min-h-9 sm:min-h-0" size="sm" onClick={() => void openExternalUrl(deviceEvent.verification_uri!)}>
+                  <Button className="mt-4" size="sm" onClick={() => void openExternalUrl(deviceEvent.verification_uri!)}>
                     Open the sign-in page
                   </Button>
                 )}
               </div>
               {provider.id === 'codex' && authMode !== 'browser' && !isSuccess && (
                 <div className="border-t border-(--color-border-subtle) bg-(--bg-page)/70 p-3 text-left sm:p-4">
-                  <p className="text-xs font-medium text-(--color-text)">Work or school account?</p>
+                  <p className="text-xs text-(--color-text)">Work or school account?</p>
                   <p className="mt-1 text-xs leading-relaxed text-(--color-text-muted)">
                     If the page says your admin must turn this kind of sign-in on, use browser sign-in instead.
                   </p>
                   <Button
-                    className="mt-3 min-h-9 w-full sm:min-h-0"
+                    className="mt-3 w-full"
                     size="sm"
                     variant="secondary"
                     onClick={() => {
@@ -257,12 +256,11 @@ export function OAuthLoginDialog({
                   .finally(() => setSubmittingCode(false))
               }}
             >
-              <label className="block text-xs font-medium text-(--color-text-muted)">
+              <label className="block text-xs text-(--color-text-muted)">
                 Paste the address or code your browser ended on
                 <Input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 min-h-9" autoComplete="off" />
               </label>
-              <Button type="submit" size="sm" className="min-h-9 w-full sm:min-h-0 sm:w-auto" disabled={!code.trim() || submittingCode}>
-                {submittingCode && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={!code.trim()} pending={submittingCode}>
                 Finish signing in
               </Button>
             </form>
@@ -273,7 +271,7 @@ export function OAuthLoginDialog({
           {error && <p className="text-sm text-(--color-error)">{error}</p>}
           {events.length > 0 && (
             <details className="rounded-sm border border-(--color-border) bg-(--bg-page) p-3">
-              <summary className="flex cursor-pointer items-center gap-2 text-xs font-medium text-(--color-text-muted)">
+              <summary className="flex cursor-pointer items-center gap-2 text-xs text-(--color-text-muted)">
                 <TerminalSquare size={13} aria-hidden="true" />
                 Technical details
               </summary>

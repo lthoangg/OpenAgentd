@@ -78,7 +78,7 @@ describe('Settings → Chats', () => {
     server.use(http.get('http://localhost/api/settings/goals', () => HttpResponse.json({ detail: 'goals are broken' }, { status: 500 })))
     renderPage()
 
-    expect(await screen.findByText("Couldn't load Goals")).toBeTruthy()
+    expect(await screen.findByText("Couldn't load Goals.")).toBeTruthy()
     // Titles, Summaries and History still load and can be changed.
     expect(await screen.findByRole('switch', { name: 'Name chats automatically' })).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Keep usage history forever' })).toBeTruthy()

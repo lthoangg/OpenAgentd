@@ -360,7 +360,7 @@ describe('connected account', () => {
     expect(await screen.findByText('Remove this device?')).toBeTruthy()
     expect(screen.getByText('It stops reaching your computers through your account.')).toBeTruthy()
     expect(ran('cloud_remove_device')).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove device' }))
     await waitFor(() => expect(ran('cloud_remove_device')).toHaveLength(1))
     expect(ran('cloud_remove_device')[0].args).toEqual({ deviceId: 'dev-linux' })
   })

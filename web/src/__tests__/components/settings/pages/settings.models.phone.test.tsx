@@ -99,7 +99,7 @@ describe('Providers on a phone', () => {
     const filter = await screen.findByRole('radiogroup', { name: 'Filter by status' })
     expect(filter.closest('[data-provider-filter]')!.className).toContain('sticky')
     const labels = Array.from(filter.querySelectorAll('[role="radio"]')).map((el) => el.textContent)
-    expect(labels).toEqual(['All', 'Connected · 1'])
+    expect(labels).toEqual(['All 3', 'Connected 1'])
     expect(screen.queryByRole('combobox', { name: 'Filter by type' })).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: '1 hidden' }))
     await waitFor(() => expect(screen.getByText('Bravo')).toBeTruthy())

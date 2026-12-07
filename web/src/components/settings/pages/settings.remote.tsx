@@ -51,6 +51,7 @@ import {
   SigningInCopy,
   UnavailableCopy,
 } from '@/components/settings/pages/remote-copy'
+import { SettingsLoadError } from '@/components/settings/SettingsPage'
 import { InvitedCopy, JoinWithLink } from '@/components/settings/pages/join-with-link'
 import {
   PAIRING_NONE,
@@ -64,6 +65,8 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Collapsible } from '@/components/ui/collapsible'
+import { InlineCode } from '@/components/ui/inline-code'
+import { FoldChevron } from '@/components/ui/link-row'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { useAppStatusWithNames } from '@/lib/account-computers'
@@ -123,13 +126,13 @@ function RolesFold({ roles, onChange, disabled }: { roles: Roles; onChange: (rol
   const words = roles.server && roles.client ? 'server and client' : roles.server ? 'server only' : 'client only'
   return (
     <div className="space-y-2">
-      <p>
-        Use as: {words} ·{' '}
-        <Button variant="link" size="sm" className="h-auto px-0!" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <p>Use as: {words}</p>
+        <Button variant="quiet" size="sm" aria-expanded={open} aria-controls="remote-roles" onClick={() => setOpen((o) => !o)}>
           {open ? 'Done' : 'Change'}
         </Button>
-      </p>
-      <Collapsible open={open}>
+      </div>
+      <Collapsible open={open} id="remote-roles">
         <RolesChoice value={roles} disabled={disabled} onChange={(next) => { if (next.server || next.client) onChange(next) }} />
       </Collapsible>
     </div>
@@ -210,10 +213,18 @@ function DevicesSection({ status, onAdd, onSignOut, busy, part = 'all', only }: 
         part={part}
         only={only}
       />
-      {part !== 'rows' && (devicesQ.error ?? remove.error) && (
-        <Callout tone="error" role="alert" title={devicesQ.error ? "Couldn't load your devices" : "Couldn't remove the device"}>
-          Check your connection, then reopen this page.
-          <ErrorDetails of={devicesQ.error ? 'your devices' : 'removing the device'} error={(devicesQ.error ?? remove.error)?.message} />
+      {part !== 'rows' && devicesQ.error && (
+        <SettingsLoadError
+          message="Couldn't load your devices."
+          error={devicesQ.error}
+          retrying={devicesQ.isFetching}
+          onRetry={() => { void devicesQ.refetch() }}
+        />
+      )}
+      {part !== 'rows' && !devicesQ.error && remove.error && (
+        <Callout tone="error" role="alert" title="Couldn't remove the device">
+          Check your connection, then try again.
+          <ErrorDetails of="removing the device" error={remove.error.message} />
         </Callout>
       )}
     </>
@@ -360,10 +371,13 @@ export function RemoteControlSection({ around }: {
                       </Button>
                     </div>
                     <RolesFold roles={roles} onChange={setRoles} disabled={busy} />
-                    <Button variant="link" size="sm" className="h-auto px-0!" aria-expanded={otherWays} onClick={() => sendPairing({ type: 'otherWays' })}>
-                      Other ways to sign in
-                    </Button>
-                    <Collapsible open={otherWays} innerClassName="space-y-4">
+                    <div>
+                      <Button variant="quiet" size="sm" className="-ml-2.5" aria-expanded={otherWays} aria-controls="remote-other-ways" onClick={() => sendPairing({ type: 'otherWays' })}>
+                        <FoldChevron open={otherWays} />
+                        Other ways to sign in
+                      </Button>
+                    </div>
+                    <Collapsible open={otherWays} id="remote-other-ways" innerClassName="space-y-4">
                       {withLink ? (
                         <JoinWithLink
                           busy={busy}
@@ -405,7 +419,7 @@ export function RemoteControlSection({ around }: {
       content = status.recovering ? (
         <PanelSection title="Recovering your account">
           <Body>
-            <p className="font-medium text-(--color-text)">Sign in in the browser to finish.</p>
+            <p className="text-(--color-text)">Sign in in the browser to finish.</p>
             <BrowserWay status={status} readOnly={readOnly} />
             {!readOnly && <div>{cancelButton}</div>}
           </Body>
@@ -417,7 +431,7 @@ export function RemoteControlSection({ around }: {
                 code is beside it, for an account that already has a phone. */}
             <div className="flex flex-wrap items-start gap-6">
               <div data-browser-way="" className="min-w-0 flex-1 basis-64 space-y-3">
-                <p className="font-medium text-(--color-text)">Sign in in your browser</p>
+                <p className="text-(--color-text)">Sign in in your browser</p>
                 <BrowserWay status={status} readOnly={readOnly} cancel={readOnly ? null : cancelButton} />
               </div>
               {status.add_link && (
@@ -495,7 +509,7 @@ export function RemoteControlSection({ around }: {
           <Body>
             {status.choices && !readOnly ? (
               <>
-                <p className="font-medium text-(--color-text)">{PICK_NUMBER}</p>
+                <p className="text-(--color-text)">{PICK_NUMBER}</p>
                 <div className="flex gap-2">
                   {status.choices.map((n) => (
                     <Button key={n} size="lg" className="min-w-14 font-mono text-base tabular-nums" disabled={busy} onClick={() => pickNumber.mutate(n)}>
@@ -578,14 +592,16 @@ export function RemoteControlSection({ around }: {
   return (
     <div data-remote-control="" className="space-y-6 md:space-y-8">
       {statusQ.error && (
-        <Callout tone="error" role="alert" title={`Couldn't load ${FEATURE_NAME}`}>
-          Check that the server is running, then reopen Settings.
-          <ErrorDetails of={FEATURE_NAME} error={statusQ.error.message} />
-        </Callout>
+        <SettingsLoadError
+          message={`Couldn't load ${FEATURE_NAME}.`}
+          error={statusQ.error}
+          retrying={statusQ.isFetching}
+          onRetry={() => { void statusQ.refetch() }}
+        />
       )}
       {readOnly && (
         <Callout tone="info" role="status">
-          {CHANGE_ON_THAT_COMPUTER} <code className="font-mono">agentd remote login</code> there.
+          {CHANGE_ON_THAT_COMPUTER} <InlineCode>agentd remote login</InlineCode> there.
         </Callout>
       )}
       {failure instanceof Error && (

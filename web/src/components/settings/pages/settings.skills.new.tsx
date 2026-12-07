@@ -7,6 +7,7 @@ import { SaveBar } from '@/components/settings/SaveBar'
 import { validateSkillDraft } from '@/components/settings/schema'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Textarea } from '@/components/ui/textarea'
+import { InlineCode } from '@/components/ui/inline-code'
 import { EDITOR_BODY } from '@/components/settings/tokens'
 import { errorMessage } from '@/utils/errors'
 import { failureToast } from '@/lib/failure-toast'
@@ -76,9 +77,9 @@ export function NewSkillPage({ onBack, onCreated }: NewSkillPageProps) {
         <div className={EDITOR_BODY}>
           <PanelSection title="Skill file" description="SKILL.md, loaded by an agent when a task needs it.">
             <p className="mb-2.5 text-meta leading-relaxed text-(--color-text-muted)">
-              The lines between the <span className="font-mono">---</span> marks at the top need <span className="font-mono">name</span> and{' '}
-              <span className="font-mono">description</span>. Name a sub-skill{' '}
-              <span className="font-mono">parent/sub</span>. The text below is what the agent reads.
+              The lines between the <InlineCode>---</InlineCode> marks at the top need <InlineCode>name</InlineCode> and{' '}
+              <InlineCode>description</InlineCode>. Name a sub-skill{' '}
+              <InlineCode>parent/sub</InlineCode>. The text below is what the agent reads.
             </p>
             <Textarea
               value={content}
@@ -90,7 +91,7 @@ export function NewSkillPage({ onBack, onCreated }: NewSkillPageProps) {
               className="min-h-96 font-mono text-code leading-relaxed"
             />
             <p className="mt-2 text-xs text-(--color-text-muted)">
-              Saved as <span className="font-mono text-(--color-text)">{name}</span>, from the <span className="font-mono">name</span> line.
+              Saved as <InlineCode>{name}</InlineCode>, from the <InlineCode>name</InlineCode> line.
             </p>
           </PanelSection>
         </div>

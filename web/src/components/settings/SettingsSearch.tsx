@@ -92,7 +92,7 @@ export function SettingsSearchResults({
               'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
             )}
           >
-            <span className="truncate text-xs font-medium text-(--color-text)">{hit.label}</span>
+            <span className="truncate text-xs text-(--color-text)">{hit.label}</span>
             <span className="truncate text-meta text-(--color-text-muted)">
               {hit.kind === 'section' ? hit.description : hit.sectionLabel}
             </span>

@@ -8,21 +8,18 @@
  */
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronRight, Puzzle } from 'lucide-react'
+import { Puzzle } from 'lucide-react'
 
 import type { PluginBundle, ServerStatus } from '@/api/client'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsListSkeleton, SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
-import { ICON_SIZE } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorDetails } from '@/components/ui/error-details'
-import { TEXT } from '@/components/ui/panel-tokens'
+import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Skeleton } from '@/components/ui/skeleton'
 import { startNewSession } from '@/lib/new-session'
-import { cn } from '@/lib/utils'
 import { CAPABILITY, useMcpServersQuery, useServerCapability, useSkillFilesQuery } from '@/queries'
 import { useChatWorkspace } from '@/queries/useChatWorkspace'
 import { useUpdateMcpServerMutation } from '@/queries/useMcpQuery'
@@ -34,6 +31,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { loadLastWorkspace } from '@/utils/workspace'
+import { plural } from '@/lib/plural'
 
 export type ExtensionKind = 'skills' | 'connectors' | 'plugins'
 type Filter = 'all' | ExtensionKind
@@ -51,7 +49,6 @@ interface ExtensionRow {
   toggle?: { on: boolean; pending: boolean; set: (on: boolean) => void }
 }
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /**
  * A failed one in one plain line: what failed and what Fix does. The raw
@@ -84,7 +81,7 @@ function pluginDetail(bundle: PluginBundle): { detail: string; failure?: string 
 
 /**
  * Fix: a new chat whose composer holds what failed, for the agent to sort
- * out. The user still presses Send. In the last project, else Chat.
+ * out. The user still presses Send. In the last workspace, else Chat.
  */
 function useFixInChat() {
   const navigate = useNavigate()
@@ -114,7 +111,7 @@ export function ExtensionsSettingsPage({
   const [filter, setFilter] = useState<Filter>(kind ?? 'all')
   const pluginsOn = useServerCapability(CAPABILITY.plugins)
   const skillsQ = useSkillFilesQuery()
-  // The open project's connectors (its `.agents/mcp.json`) list here too.
+  // The open workspace's connectors (its `.agents/mcp.json`) list here too.
   const workspace = useAgentStore((st) => st._workspace)
   const mcpQ = useMcpServersQuery({ workspace })
   const pluginsQ = usePluginsQuery(pluginsOn)
@@ -132,7 +129,7 @@ export function ExtensionsSettingsPage({
       title: srv.gallery?.name ?? srv.project?.name ?? srv.name,
       ...connectorDetail(srv),
       open: () => onOpen('connectors-edit', srv.name),
-      // A plugin's or a project's connector is switched where it comes from.
+      // A plugin's or a workspace's connector is switched where it comes from.
       toggle: srv.config && !srv.plugin && !srv.project ? {
         on: srv.enabled,
         pending: setConnector.isPending,
@@ -192,21 +189,12 @@ export function ExtensionsSettingsPage({
         ]}
       />
       {loading ? (
-        <SectionCard role="status" aria-label="Loading extensions">
-          <div className="divide-y divide-(--color-border-subtle)">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-3">
-                <Skeleton className="h-3.5 w-40" />
-                <Skeleton className="h-3 w-64 max-w-full" />
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+        <SettingsListSkeleton label="Loading extensions" />
       ) : shown.length === 0 ? (
-        <SectionCard className="border-dashed">
+        <SectionCard>
           <EmptyState
             fill={false}
-            className="px-6 py-10"
+            className="py-6"
             icon={Puzzle}
             title={filter === 'all' ? 'No extensions yet' : `No ${filter} yet`}
             body="Ask for one in any chat; it shows here when it is ready."
@@ -219,21 +207,13 @@ export function ExtensionsSettingsPage({
             {shown.map((row) => (
               <li key={row.key}>
               <div className="flex items-center gap-2 pr-3">
-                <button
-                  type="button"
+                <PanelLinkRow
+                  className="min-w-0 flex-1 pr-0"
+                  label={row.title}
+                  labelClassName={row.kind === 'skills' ? 'font-mono' : undefined}
+                  hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
                   onClick={row.open}
-                  className={cn(
-                    'group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left',
-                    'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)',
-                    'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className={cn('block truncate', TEXT.label, row.kind === 'skills' && 'font-mono')}>{row.title}</span>
-                    <span className={cn('block line-clamp-2', row.failure ? 'text-meta text-(--color-error)' : TEXT.hint)}>{row.detail}</span>
-                  </span>
-                  {!row.failure && <ChevronRight size={ICON_SIZE} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />}
-                </button>
+                />
                 {row.failure && (
                   <Button type="button" size="sm" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
                     Fix

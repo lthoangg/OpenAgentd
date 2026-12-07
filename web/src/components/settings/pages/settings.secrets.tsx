@@ -2,8 +2,8 @@
  * Settings → Models & keys, "Keys the agent uses" (today's Secrets page,
  * folded into Models & keys by the six pages): the keys the user gave the agent. The agent runs
  * commands with them without seeing them, and a connector can use one as
- * `${NAME}`. A name may hold several values, each for some projects (folders)
- * or for every project. A value is write-only: it goes up when it is saved
+ * `${NAME}`. A name may hold several values, each for some workspaces
+ * (folders) or for every workspace. A value is write-only: it goes up when it is saved
  * and is never shown again, only replaced.
  *
  * Typed values live in component state of a dialog that unmounts when it
@@ -11,7 +11,7 @@
  */
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, EyeOff, KeyRound, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, Pencil, Plus, X } from 'lucide-react'
 
 import { getCodingWorkspaceTree } from '@/api/client'
 import type { SecretEntry } from '@/api/question-types'
@@ -35,8 +35,12 @@ import { Input } from '@/components/ui/input'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/ui/panel-tokens'
-import { Callout } from '@/components/ui/callout'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Chip } from '@/components/ui/chip'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { SettingsListSkeletonRows, SettingsLoadError } from '@/components/settings/SettingsPage'
+import { failureToast } from '@/lib/failure-toast'
+import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
 
 const NAME_PATTERN = /^[A-Z_][A-Z0-9_]*$/
@@ -44,12 +48,12 @@ const ALL = '*'
 
 /** What the row says about where a value is used. */
 function usedIn(entry: SecretEntry): string {
-  return entry.all ? 'All projects' : entry.projects.map((p) => p.name).join(', ')
+  return entry.all ? 'All workspaces' : entry.projects.map((p) => p.name).join(', ')
 }
 
 /** The same, for a sentence: "for client-a". */
 function usedInSentence(entry: SecretEntry): string {
-  if (entry.all) return 'for every project'
+  if (entry.all) return 'for every workspace'
   return entry.projects.length ? `for ${usedIn(entry)}` : ''
 }
 
@@ -77,7 +81,7 @@ function useWorkspacePaths(): string[] {
 }
 
 export function SecretsSection() {
-  const { data, isLoading, error, refetch } = useSecretsQuery()
+  const { data, isLoading, isFetching, error, refetch } = useSecretsQuery()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<SecretEntry | null>(null)
   const [deleting, setDeleting] = useState<SecretEntry | null>(null)
@@ -85,9 +89,9 @@ export function SecretsSection() {
   const secrets = [...(data?.secrets ?? [])].sort((a, b) => a.name.localeCompare(b.name))
 
   const addButton = (
-    <Button size="sm" variant="secondary" className="min-h-9 md:min-h-0" onClick={() => setAdding(true)}>
+    <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
       <Plus size={12} aria-hidden="true" />
-      Add secret
+      Add key
     </Button>
   )
 
@@ -97,28 +101,18 @@ export function SecretsSection() {
         title="Keys the agent uses"
         description="It uses them in its commands without seeing them; connectors can use one as ${NAME}. A value is never shown again, only replaced."
         actions={secrets.length > 0 ? addButton : null}
-        flush={secrets.length > 0}
+        flush={isLoading || secrets.length > 0}
       >
         {isLoading ? (
-          <div role="status" aria-label="Loading keys" className="space-y-2 py-1">
-            <Skeleton className="h-3.5 w-40" />
-            <Skeleton className="h-3 w-56" />
-          </div>
+          <SettingsListSkeletonRows label="Loading keys" rows={2} />
         ) : error ? (
-          <Callout
-            tone="error"
-            role="alert"
-            title="Couldn't load the keys"
-            action={<Button size="xs" onClick={() => void refetch()}>Retry</Button>}
-          >
-            Check the server connection, then try again.
-          </Callout>
+          <SettingsLoadError message="Couldn't load the keys." error={error} retrying={isFetching} onRetry={() => void refetch()} />
         ) : secrets.length === 0 ? (
           <EmptyState
             fill={false}
-            className="py-4"
+            className="py-6"
             icon={KeyRound}
-            title="No secrets yet"
+            title="No keys yet"
             body="When a task needs an API key, the agent asks for it in the chat. You can also add one here."
             action={addButton}
           />
@@ -131,7 +125,7 @@ export function SecretsSection() {
 
       {adding && <AddSecretDialog onClose={() => setAdding(false)} />}
       {editing && <EditSecretDialog entry={editing} onClose={() => setEditing(null)} />}
-      {deleting && <DeleteSecretDialog entry={deleting} onClose={() => setDeleting(null)} />}
+      <RemoveSecretDialog entry={deleting} onClose={() => setDeleting(null)} />
     </>
   )
 }
@@ -155,14 +149,9 @@ function SecretRow({
       description={
         <>
           <span>
-            Used in: {entry.all ? 'All projects' : entry.projects.map((p) => p.name).join(', ') || 'No project'}
+            Used in: {usedIn(entry) || 'No workspace'}
             {missing.map((p) => (
-              <span
-                key={p.key}
-                className="ml-1.5 rounded-xs bg-(--bg-key) px-1 text-[0.6875rem] text-(--color-text-muted)"
-              >
-                {p.name}: folder missing
-              </span>
+              <Chip key={p.key} tone="warning" className="ml-1.5 align-middle">{p.name}: folder missing</Chip>
             ))}
           </span>
           {meta && <span className="block">{meta}</span>}
@@ -172,7 +161,6 @@ function SecretRow({
       <Button
         size="sm"
         variant="secondary"
-        className="min-h-9 md:min-h-0"
         onClick={() => onEdit(entry)}
         aria-label={`Edit ${entry.name} ${usedInSentence(entry)}`.trim()}
       >
@@ -181,53 +169,41 @@ function SecretRow({
       </Button>
       <Button
         size="sm"
-        variant="secondary"
-        className="min-h-9 text-(--color-text-muted) hover:text-(--color-error) md:min-h-0"
+        variant="danger"
         onClick={() => onDelete(entry)}
-        aria-label={`Delete ${entry.name} ${usedInSentence(entry)}`.trim()}
+        aria-label={`Remove ${entry.name} ${usedInSentence(entry)}`.trim()}
       >
-        <Trash2 size={12} aria-hidden="true" />
-        Delete
+        Remove…
       </Button>
     </PanelRow>
   )
 }
 
-// ─── Delete ─────────────────────────────────────────────────────────────────
+// ─── Remove ─────────────────────────────────────────────────────────────────
 
-function DeleteSecretDialog({ entry, onClose }: { entry: SecretEntry; onClose: () => void }) {
+function RemoveSecretDialog({ entry, onClose }: { entry: SecretEntry | null; onClose: () => void }) {
   const del = useDeleteSecretMutation()
-  const [error, setError] = useState<string | null>(null)
-  const scope = entry.all ? 'every project' : entry.projects.map((p) => p.name).join(', ')
+  const push = useToastStore((st) => st.push)
+  const scope = entry ? (entry.all ? 'every workspace' : entry.projects.map((p) => p.name).join(', ')) : ''
 
-  const confirm = async () => {
-    setError(null)
+  const remove = async () => {
+    if (!entry) return
     try {
       await del.mutateAsync({ name: entry.name, id: entry.id })
-      onClose()
     } catch (err) {
-      setError(errorMessage(err))
+      push(failureToast(`Couldn't remove ${entry.name}`, err))
     }
   }
 
   return (
-    <Dialog open onOpenChange={(next) => { if (!next && !del.isPending) onClose() }}>
-      <DialogContent showCloseButton={false} alert>
-        <DialogHeader>
-          <DialogTitle>{`Delete ${entry.name}${scope ? ` for ${scope}` : ''}?`}</DialogTitle>
-          <DialogDescription>
-            Commands that use it will stop working.
-            {error && <span role="alert" className="mt-1 block text-(--color-error)">{error}</span>}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="secondary" onClick={onClose} disabled={del.isPending}>Cancel</Button>
-          <Button type="button" variant="danger" onClick={() => { void confirm() }} disabled={del.isPending}>
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={entry !== null}
+      onOpenChange={(open) => { if (!open) onClose() }}
+      title={entry ? `Remove ${entry.name}${scope ? ` for ${scope}` : ''}?` : ''}
+      description="Commands that use it will stop working."
+      confirmLabel="Remove key"
+      onConfirm={remove}
+    />
   )
 }
 
@@ -266,7 +242,7 @@ function SecretValueField({
           type="button"
           size="sm"
           variant="secondary"
-          className="min-h-9 shrink-0 md:min-h-0"
+          className="shrink-0"
           aria-pressed={shown}
           onClick={() => setShown((s) => !s)}
         >
@@ -291,7 +267,7 @@ function scopeProjects(scope: ScopeState): string[] {
   return pending && !scope.keys.includes(pending) ? [...scope.keys, pending] : scope.keys
 }
 
-/** "Used in": every project, or these folders as removable chips. */
+/** "Used in": every workspace, or these folders as removable chips. */
 function ScopeField({
   idPrefix,
   scope,
@@ -318,26 +294,18 @@ function ScopeField({
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={`${TEXT.label} mb-2`}>Used in</legend>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="radio"
-          name={`${idPrefix}-scope`}
-          checked={scope.all}
-          onChange={() => onChange({ ...scope, all: true })}
-        />
-        All projects
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="radio"
-          name={`${idPrefix}-scope`}
-          checked={!scope.all}
-          onChange={() => onChange({ ...scope, all: false })}
-        />
-        These projects
-      </label>
+      <SegmentedControl
+        label="Used in"
+        value={scope.all ? 'all' : 'some'}
+        onChange={(next) => onChange({ ...scope, all: next === 'all' })}
+        options={[
+          { value: 'all' as const, label: 'All workspaces' },
+          { value: 'some' as const, label: 'Some' },
+        ]}
+        className="self-start"
+      />
       {!scope.all && (
-        <div className="flex min-w-0 flex-col gap-2 pl-6">
+        <div className="flex min-w-0 flex-col gap-2">
           {scope.keys.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">
               {scope.keys.map((key) => (
@@ -364,7 +332,7 @@ function ScopeField({
               aria-label="Folder path"
               list={listId}
               spellCheck={false}
-              placeholder="/path/to/project"
+              placeholder="/path/to/workspace"
               value={scope.pending}
               onChange={(e) => onChange({ ...scope, pending: e.target.value })}
               onKeyDown={(e) => {
@@ -379,7 +347,7 @@ function ScopeField({
               type="button"
               size="sm"
               variant="secondary"
-              className="min-h-9 shrink-0 md:min-h-0"
+              className="shrink-0"
               disabled={!scope.pending.trim()}
               onClick={addPending}
             >
@@ -435,7 +403,7 @@ function AddSecretDialog({ onClose }: { onClose: () => void }) {
       <DialogContent>
         <form onSubmit={(e) => { void submit(e) }} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Add secret</DialogTitle>
+            <DialogTitle>Add key</DialogTitle>
             <DialogDescription>The agent can use it in commands without seeing it.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">

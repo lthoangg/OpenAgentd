@@ -125,6 +125,43 @@ describe('ConnectorDetailPage', () => {
   })
 })
 
+describe('ConnectorDetailPage — leaving and deleting', () => {
+  const FS = {
+    name: 'filesystem', transport: 'stdio', enabled: true, state: 'ready', error: null, tool_names: [], started_at: null,
+    config: { transport: 'stdio', command: 'npx', args: ['-y', 'server'], env: {}, enabled: true },
+  }
+
+  it('asks "Discard changes?" before Back leaves edits behind', async () => {
+    server.use(http.get('http://localhost/api/mcp/servers/filesystem', () => HttpResponse.json(FS)))
+    const onBack = mock(() => {})
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={queryClient}><ConnectorDetailPage name="filesystem" onBack={onBack} /></QueryClientProvider>)
+
+    fireEvent.change(await screen.findByPlaceholderText('npx'), { target: { value: 'node' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Connectors' }))
+    expect(await screen.findByRole('dialog', { name: 'Discard changes?' })).toBeTruthy()
+    expect(onBack).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1))
+  })
+
+  it('deletes through the one danger confirm, named for what it deletes', async () => {
+    let deleted = false
+    server.use(
+      http.get('http://localhost/api/mcp/servers/filesystem', () => HttpResponse.json(FS)),
+      http.delete('http://localhost/api/mcp/servers/filesystem', () => { deleted = true; return new HttpResponse(null, { status: 204 }) }),
+    )
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete “filesystem”?' })
+    // A destructive confirm: Cancel has focus, the action is red.
+    expect(dialog.querySelector('[data-variant="danger"]')?.textContent).toBe('Delete connector')
+    fireEvent.click(screen.getByRole('button', { name: 'Delete connector' }))
+    await waitFor(() => expect(deleted).toBe(true))
+  })
+})
+
 describe('ConnectorDetailPage — a server from a plugin', () => {
   const PLUGIN_SERVER = {
     name: 'changelog-tools/github',
@@ -334,7 +371,7 @@ describe('ConnectorDetailPage — a server from the project', () => {
     serve()
     renderPage(KEY)
 
-    expect(await screen.findByText('from this project')).toBeTruthy()
+    expect(await screen.findByText('from this workspace')).toBeTruthy()
     expect(screen.getByText(/Defined in \/repo\/app\/\.agents\/mcp\.json/)).toBeTruthy()
     expect(screen.getByText('./db-mcp --ro')).toBeTruthy()
     expect(screen.queryByPlaceholderText('npx')).toBeNull()

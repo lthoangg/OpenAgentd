@@ -53,6 +53,8 @@ describe('GeneralSettingsPage — appearance', () => {
 
     const theme = screen.getByRole('radiogroup', { name: 'Theme' })
     expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true')
+    // Words only: a segment has a label, so it carries no icon.
+    expect(theme.querySelector('svg')).toBeNull()
 
     await user.click(screen.getByRole('radio', { name: 'Dark' }))
 

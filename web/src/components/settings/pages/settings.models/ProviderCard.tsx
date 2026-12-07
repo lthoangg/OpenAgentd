@@ -1,14 +1,19 @@
 import { failureToast } from '@/lib/failure-toast'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
+import { ExternalLink, ShieldCheck } from 'lucide-react'
 
 import type { ProviderInfo, ProvidersListBody } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Field } from '@/components/ui/field'
+import { InlineCode } from '@/components/ui/inline-code'
 import { Input } from '@/components/ui/input'
-import { Chip, type ChipTone } from '@/components/ui/chip'
+import { TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
+import { Chip, type ChipTone } from '@/components/ui/chip'
+import { Collapsible } from '@/components/ui/collapsible'
+import { DisclosureButton } from '@/components/ui/link-row'
 import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
 import { useToastStore } from '@/stores/useToastStore'
@@ -17,16 +22,13 @@ import { ProviderUsageBlock } from './ProfileUsage'
 import { ModelsPanel } from './ModelsPanel'
 import { OAuthLoginDialog } from './OAuthLoginDialog'
 import { CredentialList, ProviderSignInRow } from './CredentialList'
+import { plural } from '@/lib/plural'
 
 /** Kind as a person reads it in the row's subline. */
 function kindSubline(kind: ProviderInfo['kind']): string {
   if (kind === 'oauth') return 'Sign-in'
   if (kind === 'local') return 'Local server'
   return providerKindLabel(kind)
-}
-
-function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`
 }
 
 /** What a check of the credentials found; Test and the form's one button both ask for one. */
@@ -41,10 +43,37 @@ function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message: string
     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-sm bg-(--color-error-subtle) px-3 py-2">
       <p className="min-w-0 flex-1 basis-48 text-xs text-(--color-error)">{message}</p>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" size="xs" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
-        <Button type="button" size="xs" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
+        <Button type="button" size="sm" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>
+        <Button type="button" size="sm" variant="quiet" onClick={onSaveAnyway} disabled={busy}>Save anyway</Button>
       </div>
     </div>
+  )
+}
+
+/** A local or self-hosted server's address: one field wherever a provider takes one. */
+function BaseUrlField({ id, value, onChange, placeholder, required = false, invalid = false }: {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  required?: boolean
+  invalid?: boolean
+}) {
+  return (
+    <Field label="Base URL" htmlFor={id}>
+      <Input
+        id={id}
+        type="url"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoComplete="off"
+        className="h-9 font-mono text-xs"
+        spellCheck={false}
+        required={required}
+        aria-invalid={invalid || undefined}
+      />
+    </Field>
   )
 }
 
@@ -346,57 +375,51 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
 
   return (
     <div className="group" data-provider={provider.id}>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
+      <DisclosureButton
+        open={expanded}
+        controls={bodyId}
         onClick={() => setExpanded((v) => !v)}
-        // A grid, so one chip can sit under the subline on phones (giving the
-        // subline the full width) and beside the text from md.
-        className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring) md:grid-cols-[minmax(0,1fr)_auto_auto] md:px-4"
+        // A grid inside, so the chip can sit under the subline on phones (giving
+        // the subline the full width) and beside the text from md.
+        className="min-h-14 items-center px-3 py-2.5 md:px-4"
       >
-        <span className="col-start-1 row-start-1 min-w-0">
-          <span className="block truncate text-sm font-medium text-(--color-text)">{provider.label}</span>
-          <span data-provider-subline="" className="block text-xs text-(--color-text-muted) md:truncate">{subline}</span>
+        <span className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
+          <span className="min-w-0">
+            <span className="block truncate text-sm text-(--color-text)">{provider.label}</span>
+            <span data-provider-subline="" className="block text-xs text-(--color-text-muted) md:truncate">{subline}</span>
+          </span>
+          <span className="justify-self-start">
+            <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
+          </span>
         </span>
-        <span className="col-start-1 row-start-2 justify-self-start md:col-start-2 md:row-start-1">
-          <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
-        </span>
-        <ChevronRight
-          size={14}
-          aria-hidden="true"
-          className={cn('col-start-2 row-span-2 row-start-1 shrink-0 text-(--color-text-subtle) transition-transform duration-(--motion-fast) md:col-start-3 md:row-span-1', expanded && 'rotate-90')}
-        />
-      </button>
+      </DisclosureButton>
 
-      {expanded && (
-      <div id={bodyId} className="space-y-4 border-t border-(--color-border-subtle) px-3 py-4 md:px-4">
+      <Collapsible open={expanded} id={bodyId}>
+      <div className="space-y-4 border-t border-(--color-border-subtle) px-3 py-4 md:px-4">
 
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <p className="min-w-0 flex-1 basis-60 text-xs text-(--color-text-muted) leading-relaxed">{provider.description}</p>
         <div className="flex shrink-0 items-center gap-1">
           {canTestStored && (
-            <Button type="button" size="xs" variant="quiet" onClick={handleListModels} disabled={listing}>
-              {listing && <Loader2 size={12} className="mr-1 animate-spin" aria-hidden="true" />}
+            <Button type="button" size="sm" variant="quiet" onClick={handleListModels} pending={listing}>
               Test
             </Button>
           )}
           {(isConnected || isConfiguredButUnreachable) && (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="quiet"
               onClick={() => void handleDisconnect(!provider.is_disconnected)}
-              disabled={disconnectMutation.isPending}
+              pending={disconnectMutation.isPending}
             >
-              {disconnectMutation.isPending && <Loader2 size={12} className="mr-1 animate-spin" aria-hidden="true" />}
               {provider.is_disconnected ? 'Show in pickers' : 'Hide from pickers'}
             </Button>
           )}
           {provider.docs_url && (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="quiet"
               onClick={() => void openExternalUrl(provider.docs_url)}
             >
@@ -411,7 +434,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         <div className="space-y-2 pt-1">
           {hasCredentialList && <CredentialList provider={provider} />}
           {hasStoredKeys && (
-            <p className="pt-1 text-xs font-medium text-(--color-text)">Add another key</p>
+            <p className={cn('pt-1', TEXT.label)}>Add another key</p>
           )}
           <div
             className={`grid grid-cols-2 gap-2 sm:items-center ${hasStoredKeys ? 'sm:grid-cols-[minmax(120px,0.5fr)_minmax(200px,1fr)_auto]' : 'sm:grid-cols-[minmax(220px,1fr)_auto]'}`}
@@ -454,8 +477,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               className="col-span-2 w-full sm:col-span-1 sm:w-auto"
               onClick={() => { void handleSaveChecked() }}
               disabled={!canSave || saveBusy}
+              pending={saving || saveCheck.phase === 'checking'}
             >
-              {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
             </Button>
           </div>
@@ -468,36 +491,25 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
             />
           )}
           {daemon && (
-            <label className="block">
-              <span className="text-xs font-medium text-(--color-text)">Base URL</span>
-              <Input
-                type="url"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder={daemon.placeholder}
-                autoComplete="off"
-                className="mt-2 h-9 font-mono text-xs"
-                spellCheck={false}
-              />
-            </label>
+            <BaseUrlField id={`${bodyId}-base-url`} value={baseUrl} onChange={setBaseUrl} placeholder={daemon.placeholder} />
           )}
           {hasCandidateKey && saveCheck.phase === 'idle' && (
-            <p className="text-xs leading-relaxed text-(--color-text-muted)">
+            <p className={TEXT.hint}>
               The key is checked with {provider.label}, then saved.{hasStoredKeys ? ' It is tried after your other keys.' : ''}
             </p>
           )}
           {!hasCandidateKey && provider.public_access && !provider.is_configured && (
-            <p className="text-meta leading-relaxed text-(--color-text-muted)">
+            <p className={TEXT.hint}>
               Free models are available without an API key. Add a key to use paid models.
             </p>
           )}
           {!hasCandidateKey && hasStoredKeys && storedCredentials.length === 1 && !provider.env_pinned && (
-            <p className="text-meta leading-relaxed text-(--color-text-muted)">
+            <p className={TEXT.hint}>
               Add a second key to keep working when this one hits a rate limit or quota.
             </p>
           )}
           {!hasCandidateKey && provider.is_configured && !hasStoredKeys && !provider.env_pinned && (
-            <p className="text-meta leading-relaxed text-(--color-text-muted)">
+            <p className={TEXT.hint}>
               Key saved. Type a new one above only if you want to replace it.
             </p>
           )}
@@ -541,11 +553,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                 variant="quiet"
                 className="w-full sm:w-auto text-(--color-error) hover:text-(--color-error)"
                 onClick={() => setConfirmSignOut(true)}
-                disabled={disconnectOauthMutation.isPending}
+                pending={disconnectOauthMutation.isPending}
               >
-                {disconnectOauthMutation.isPending ? (
-                  <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />
-                ) : null}
                 Sign out…
               </Button>
               <ConfirmDialog
@@ -582,23 +591,17 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
       {/* ── Local server (Ollama, LM Studio, Unsloth Studio, …) — base URL required, key optional ── */}
       {isLocal && daemon && (
         <div className="space-y-2 pt-1">
-          <label className="block">
-            <span className="text-xs font-medium text-(--color-text)">Base URL</span>
+          <BaseUrlField
+            id={`${bodyId}-base-url`}
+            value={baseUrl}
+            onChange={(next) => { setBaseUrl(next); setSaveCheck({ phase: 'idle' }) }}
+            placeholder={daemon.placeholder}
+            required
+            invalid={saveCheck.phase === 'failed' && !effectiveBaseUrl}
+          />
+          <Field label="API key (optional)" htmlFor={`${bodyId}-local-key`}>
             <Input
-              type="url"
-              value={baseUrl}
-              onChange={(e) => { setBaseUrl(e.target.value); setSaveCheck({ phase: 'idle' }) }}
-              placeholder={daemon.placeholder}
-              autoComplete="off"
-              className="mt-1 h-9 font-mono text-xs"
-              spellCheck={false}
-              required
-              aria-invalid={saveCheck.phase === 'failed' && !effectiveBaseUrl ? true : undefined}
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-(--color-text)">API key <span className="font-normal text-(--color-text-muted)">(optional)</span></span>
-            <Input
+              id={`${bodyId}-local-key`}
               type="password"
               value={apiKey}
               onChange={(event) => {
@@ -608,9 +611,9 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               }}
               placeholder="Leave blank if the server needs no key"
               autoComplete="off"
-              className="mt-1 h-9 font-mono text-xs"
+              className="h-9 font-mono text-xs"
             />
-          </label>
+          </Field>
           <div className="flex justify-end">
             <Button
               type="button"
@@ -618,8 +621,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               variant="primary"
               onClick={() => { void handleSaveChecked() }}
               disabled={saveBusy || !canSave}
+              pending={saving || saveCheck.phase === 'checking'}
             >
-              {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
             </Button>
           </div>
@@ -631,8 +634,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               onSaveAnyway={() => { void handleSaveChecked({ skipCheck: true }) }}
             />
           )}
-          <p className="text-meta leading-relaxed text-(--color-text-muted)">
-            The address of the server: <span className="font-mono text-(--color-text)">http://localhost:11434/v1</span> (Ollama), <span className="font-mono text-(--color-text)">http://localhost:1234/v1</span> (LM Studio) or <span className="font-mono text-(--color-text)">http://localhost:8888/v1</span> (Unsloth Studio).
+          <p className={TEXT.hint}>
+            The address of the server: <InlineCode>http://localhost:11434/v1</InlineCode> (Ollama), <InlineCode>http://localhost:1234/v1</InlineCode> (LM Studio) or <InlineCode>http://localhost:8888/v1</InlineCode> (Unsloth Studio).
           </p>
         </div>
       )}
@@ -642,10 +645,9 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         <div className="space-y-2 pt-1">
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
             {provider.credentials.map((credential) => (
-              <div key={credential.name}>
-                <label className="block">
-                  <span className="text-xs font-medium text-(--color-text)">{credential.label}</span>
+              <Field key={credential.name} label={credential.label} htmlFor={`${bodyId}-${credential.name}`}>
                   <Input
+                    id={`${bodyId}-${credential.name}`}
                     type={credential.secret ? 'password' : 'text'}
                     value={cloudValues[credential.name] ?? provider.saved_credentials[credential.name] ?? ''}
                     onChange={(e) => {
@@ -656,12 +658,11 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                     placeholder={credential.placeholder}
                     autoComplete="off"
                     aria-describedby={credential.help ? `${bodyId}-${credential.name}-help` : undefined}
-                    className="mt-2 h-9 font-mono text-xs"
+                    className="h-9 font-mono text-xs"
                     spellCheck={false}
                   />
-                </label>
                 {credential.help && (
-                  <p id={`${bodyId}-${credential.name}-help`} className="mt-1.5 text-meta leading-relaxed text-(--color-text-muted)">
+                  <p id={`${bodyId}-${credential.name}-help`} className={TEXT.hint}>
                     {credential.help}
                     {credential.help_url && (
                       <>
@@ -678,7 +679,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                     )}
                   </p>
                 )}
-              </div>
+              </Field>
             ))}
           </div>
           <div className="flex pt-1 sm:justify-end">
@@ -689,8 +690,8 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               className="w-full sm:w-auto"
               onClick={() => { void handleSaveChecked() }}
               disabled={!canSave || saveBusy}
+              pending={saving || saveCheck.phase === 'checking'}
             >
-              {(saving || saveCheck.phase === 'checking') && <Loader2 className="h-3 w-3 animate-spin mr-1.5" aria-hidden="true" />}
               {savingLabel}
             </Button>
           </div>
@@ -703,12 +704,12 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
             />
           )}
           {hasCloudCandidate && saveCheck.phase === 'idle' && (
-            <p className="text-xs leading-relaxed text-(--color-text-muted)">
+            <p className={TEXT.hint}>
               These credentials are checked with {provider.label}, then saved.
             </p>
           )}
           {!hasCloudCandidate && provider.is_configured && (
-            <p className="text-meta leading-relaxed text-(--color-text-muted)">
+            <p className={TEXT.hint}>
               Credentials saved. Type new values above only if you want to replace them.
             </p>
           )}
@@ -750,7 +751,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         />
       )}
       </div>
-      )}
+      </Collapsible>
     </div>
   )
 }

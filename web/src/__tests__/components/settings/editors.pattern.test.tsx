@@ -25,7 +25,7 @@ describe('the Tools page', () => {
   it('has no list to pick from, no Back and no Delete', () => {
     render(<ToolsSettingsPage />)
     expect(screen.getByText('read')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Back to list' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Back to / })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull()
     expect(document.querySelector('[data-editor-delete]')).toBeNull()
   })

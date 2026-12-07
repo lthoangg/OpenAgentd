@@ -102,4 +102,11 @@ describe('Local provider card', () => {
     await waitFor(() => expect(mockListModels).toHaveBeenCalledTimes(1))
     expect(mockListModels.mock.calls[0][1]).toEqual({ api_key: '', extra: { LOCALAI_BASE_URL: 'http://localhost:11434/v1' } })
   })
+
+  it('labels its two fields the way every Settings form does', () => {
+    renderCard(localProvider())
+    expect(screen.getAllByLabelText('Base URL')).toHaveLength(1)
+    expect((screen.getByLabelText('Base URL') as HTMLInputElement).required).toBe(true)
+    expect(screen.getByLabelText('API key (optional)').getAttribute('type')).toBe('password')
+  })
 })

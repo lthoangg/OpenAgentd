@@ -40,7 +40,10 @@ import { ICON_SIZE_INLINE } from '@/components/settings/tokens'
 import { Callout } from '@/components/ui/callout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
+import { EmptyState } from '@/components/ui/empty-state'
+import { InlineCode } from '@/components/ui/inline-code'
+import { LoadError } from '@/components/ui/load-error'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { cn } from '@/lib/utils'
 import { createPortal } from 'react-dom'
@@ -81,6 +84,7 @@ export function MemorySettingsPage() {
     data: treeData,
     isLoading: treeLoading,
     isError: treeError,
+    isFetching: treeFetching,
     refetch: refetchTree,
   } = useMemoryTreeQuery()
 
@@ -89,6 +93,7 @@ export function MemorySettingsPage() {
     isLoading: fileLoading,
     isError: fileError,
     error: fileErrorValue,
+    isFetching: fileFetching,
     refetch: refetchFile,
   } = useMemoryFileQuery(selectedPath)
 
@@ -237,12 +242,8 @@ export function MemorySettingsPage() {
       description="Markdown notes and standing directives that agents share across workspaces."
       draft={draft}
       actions={
-        <Button variant="secondary" size="sm" onClick={handleRunLint} disabled={isLinting}>
-          <RefreshCw
-            size={ICON_SIZE_INLINE}
-            className={cn('shrink-0', isLinting && 'animate-spin')}
-            aria-hidden="true"
-          />
+        <Button variant="secondary" size="sm" onClick={handleRunLint} pending={isLinting}>
+          {!isLinting && <RefreshCw size={ICON_SIZE_INLINE} className="shrink-0" aria-hidden="true" />}
           {isLinting ? 'Checking…' : 'Check links'}
         </Button>
       }
@@ -260,13 +261,9 @@ export function MemorySettingsPage() {
                   ? 'All memory pages and wikilinks are valid.'
                   : `${lintFindings.length} ${lintFindings.length === 1 ? 'problem' : 'problems'} found`}
               </span>
-              <button
-                type="button"
-                onClick={() => setLintFindings(null)}
-                className="inline-flex cursor-pointer items-center text-xs font-normal underline hover:no-underline pointer-coarse:min-h-9 focus-visible:outline-none"
-              >
+              <Button variant="quiet" size="sm" className="font-normal" onClick={() => setLintFindings(null)}>
                 Dismiss
-              </button>
+              </Button>
             </span>
           }
         >
@@ -274,10 +271,8 @@ export function MemorySettingsPage() {
             <ul className="space-y-1.5">
               {lintFindings.map((f, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-1.5 leading-relaxed">
-                  <span className="font-mono font-semibold">[{f.code}]</span>
-                  <code className="rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text)">
-                    {f.path}
-                  </code>
+                  <span className="font-mono">[{f.code}]</span>
+                  <InlineCode>{f.path}</InlineCode>
                   <span>{f.message}</span>
                 </li>
               ))}
@@ -287,19 +282,14 @@ export function MemorySettingsPage() {
       )}
 
       {/* Split pane: File list + Editor */}
-      <div className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-sm border border-(--color-border) bg-(--bg-page) lg:flex-row">
+      <div data-memory-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-page) lg:flex-row">
         {/* Left pane: File list */}
         <div className="flex max-h-44 w-full shrink-0 flex-col border-b border-(--color-border) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0">
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-(--color-border-subtle) pr-2 pl-3 select-none">
-            <span className="text-xs font-medium text-(--color-text-muted)">
-              Pages <span className="tabular-nums text-(--color-text-subtle)">· {treeData?.pages.length ?? 0}</span>
+            <span className="text-xs text-(--color-text-muted)">
+              Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
             </span>
-            <Button
-              variant="quiet"
-              size="xs"
-              onClick={() => setNewFileOpen(true)}
-              className="text-(--color-text-muted) hover:text-(--color-text)"
-            >
+            <Button variant="quiet" size="sm" onClick={() => setNewFileOpen(true)}>
               <Plus size={12} aria-hidden="true" />
               New page
             </Button>
@@ -312,23 +302,20 @@ export function MemorySettingsPage() {
                 <Skeleton className="h-6 w-1/2" />
               </div>
             ) : treeError ? (
-              <div className="flex flex-col items-center gap-2 p-4 text-center" role="alert">
-                <p className="text-xs text-(--color-error)">Couldn&apos;t load memory pages.</p>
-                <Button variant="secondary" size="xs" onClick={() => { void refetchTree() }}>Retry</Button>
-              </div>
+              <LoadError message="Couldn't load memory pages." retrying={treeFetching} onRetry={() => { void refetchTree() }} />
             ) : treeData?.pages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center p-6 text-center">
-                <p className="text-xs text-(--color-text-muted)">No memory pages yet.</p>
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  onClick={() => setNewFileOpen(true)}
-                  className="mt-2.5"
-                >
-                  <Plus size={12} aria-hidden="true" />
-                  Create page
-                </Button>
-              </div>
+              <EmptyState
+                fill={false}
+                className="py-6"
+                icon={FileText}
+                title="No memory pages yet"
+                action={(
+                  <Button variant="secondary" size="sm" onClick={() => setNewFileOpen(true)}>
+                    <Plus size={12} aria-hidden="true" />
+                    Create page
+                  </Button>
+                )}
+              />
             ) : (
               treeData?.pages.map((p) => {
                 const active = selectedPath === p.path
@@ -339,10 +326,9 @@ export function MemorySettingsPage() {
                     onClick={() => { openPage(p.path); if (isPhone && !isDirty) setPhoneEditing(true) }}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'group flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-xs transition-colors pointer-coarse:h-9 pointer-coarse:text-sm',
-                      'focus-visible:outline-none',
+                      'group flex h-8 w-full items-center gap-2 rounded-control px-2.5 text-left text-xs transition-colors pointer-coarse:h-9 pointer-coarse:text-sm',
                       active
-                        ? 'bg-(--bg-key) font-medium text-(--color-text)'
+                        ? 'bg-(--bg-key) text-(--color-text)'
                         : 'text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
                     )}
                   >
@@ -369,7 +355,7 @@ export function MemorySettingsPage() {
               <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-(--color-border-subtle) pr-2 pl-4 select-none">
                 <div className="flex min-w-0 items-center gap-2 truncate">
                   <FileText size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-                  <span className="truncate font-mono text-xs font-semibold text-(--color-text)">
+                  <span className="truncate font-mono text-xs text-(--color-text)">
                     {selectedPath}
                   </span>
                   {isDirty && (
@@ -405,14 +391,13 @@ export function MemorySettingsPage() {
                   </div>
                 ) : fileError || !fileData ? (
                   <div className="p-4">
-                    <Callout
-                      tone="error"
-                      role="alert"
-                      title={`Couldn't load ${selectedPath}`}
-                      action={<Button size="sm" onClick={() => { void refetchFile() }}>Retry</Button>}
-                    >
-                      {fileErrorValue instanceof Error ? fileErrorValue.message : 'The page could not be read. Editing is off until it loads, so nothing is overwritten.'}
-                    </Callout>
+                    {/* Editing stays off until the page loads, so nothing is overwritten. */}
+                    <SettingsLoadError
+                      message={`Couldn't load ${selectedPath}.`}
+                      error={fileErrorValue}
+                      retrying={fileFetching}
+                      onRetry={() => { void refetchFile() }}
+                    />
                   </div>
                 ) : (
                   <textarea
@@ -426,17 +411,11 @@ export function MemorySettingsPage() {
               </div>
             </>
           ) : (
-            <div className="flex h-full flex-1 flex-col items-center justify-center p-6 text-center select-none">
-              <Brain
-                size={16}
-                className="mb-2 text-(--color-text-muted) opacity-30"
-                aria-hidden="true"
-              />
-              <p className="text-xs font-semibold text-(--color-text)">No page selected</p>
-              <p className="mt-1 text-meta text-(--color-text-muted)">
-                Select a memory page to edit or create a new one.
-              </p>
-            </div>
+            <EmptyState
+              icon={Brain}
+              title="No page selected"
+              body="Select a memory page to edit or create a new one."
+            />
           )}
         </div>
       </div>
@@ -559,29 +538,14 @@ export function MemorySettingsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent size="md" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>Delete this memory page?</DialogTitle>
-            <DialogDescription>
-              Agents lose{' '}
-              <code className="rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text)">
-                {selectedPath}
-              </code>
- and its notes. This can&apos;t be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setDeleteOpen(false)} disabled={deleteMut.isPending}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleDelete} disabled={deleteMut.isPending}>
-              Delete page
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete this memory page?"
+        description={<>Agents lose <InlineCode>{selectedPath}</InlineCode> and its notes. This can&apos;t be undone.</>}
+        confirmLabel="Delete page"
+        onConfirm={handleDelete}
+      />
 
       {/* New File Dialog */}
       <Dialog open={newFileOpen} onOpenChange={(open) => { setNewFileOpen(open); if (!open) setNewFileError(null) }}>
@@ -590,10 +554,7 @@ export function MemorySettingsPage() {
             <DialogTitle>New memory page</DialogTitle>
             <DialogDescription>
               Enter the page path relative to global memory (e.g.{' '}
-              <code className="rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text)">
-                topics/database.md
-              </code>
-              ).
+              <InlineCode>topics/database.md</InlineCode>).
             </DialogDescription>
           </DialogHeader>
           {/* A form, so Enter in the field creates the page as the button does. */}

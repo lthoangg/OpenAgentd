@@ -312,7 +312,7 @@ export function DeviceRows({
             )}
             {onRemove && canChange && !device.me && (
               <Button size="sm" variant="danger" aria-label={`Remove ${titleOf(device)}`} onClick={() => setRemoving(device.device_id)}>
-                Remove
+                Remove…
               </Button>
             )}
           </PanelRow>
@@ -363,7 +363,7 @@ export function DeviceRows({
             <span>{removeEffect}</span>
           </>
         )}
-        confirmLabel="Remove"
+        confirmLabel="Remove device"
         onConfirm={() => (removing && onRemove ? onRemove(removing).catch(() => undefined) : undefined)}
       />
     </>

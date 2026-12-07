@@ -59,7 +59,7 @@ function SettingControl({ id, name, prop, value, secretSet, onChange }: {
           onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value)}
         />
         {secretSet && (
-          <Button type="button" variant="quiet" size="xs" onClick={() => onChange(null)}>Clear</Button>
+          <Button type="button" variant="quiet" size="sm" onClick={() => onChange(null)}>Clear</Button>
         )}
       </div>
     )

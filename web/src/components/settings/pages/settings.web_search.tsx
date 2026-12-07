@@ -10,6 +10,7 @@ import { useId, useState, type FormEvent } from 'react'
 
 import type { WebSearchService, WebSearchSettings } from '@/api/client'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { SettingsPageLink } from '@/components/settings/SettingsPageLink'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
@@ -81,13 +82,12 @@ function KeyRow({ service, settings }: { service: WebSearchService; settings: We
             spellCheck={false}
             className="h-9 min-w-0 flex-1 basis-48 font-mono text-xs"
           />
-          <Button type="submit" size="sm" variant="primary" className="min-h-9 md:min-h-0" disabled={save.isPending || !draft.trim()}>
+          <Button type="submit" size="sm" variant="primary" disabled={save.isPending || !draft.trim()}>
             Save
           </Button>
           <Button
             type="button"
             size="sm"
-            className="min-h-9 md:min-h-0"
             disabled={test.running || !canTest}
             onClick={() => void test.run({ source: service, api_key: draft.trim() || undefined })}
           >
@@ -181,7 +181,7 @@ export function WebSearchSettingsPage() {
               {unconnected.length > 0 && (
                 <PanelRow
                   label={names(unconnected)}
-                  description="Connect one in Settings → Models to search with its built-in search, through your own key or sign-in."
+                  description={<>Connect one in <SettingsPageLink to="models" /> to search with its built-in search, through your own key or sign-in.</>}
                 />
               )}
               {data.no_search_providers.length > 0 && (

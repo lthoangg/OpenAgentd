@@ -246,16 +246,13 @@ describe('AboutSettingsPage — header', () => {
     expect(screen.getByText(/The coding agent that shows its work/i)).toBeInTheDocument()
   })
 
-  it('appends the app version to the tagline', async () => {
+  // The version once showed twice, in the tagline and under Version.
+  it('shows the tagline alone and the app version once, under Version', async () => {
     shellVersion = '1.4.0'
     renderHub({ status: 'ok', version: '1.2.3' })
-    expect(await screen.findByText(/The coding agent that shows its work · v1\.4\.0/)).toBeInTheDocument()
-  })
-
-  it('falls back to the server version when the app version is unknown', () => {
-    platform = { isTauri: false, os: 'macos' }
-    renderHub({ status: 'ok', version: '1.2.3' })
-    expect(screen.getByText(/The coding agent that shows its work · v1\.2\.3/)).toBeInTheDocument()
+    expect(await screen.findByText('v1.4.0')).toBeInTheDocument()
+    expect(screen.getByText('The coding agent that shows its work')).toBeInTheDocument()
+    expect(screen.queryAllByText(/v1\.4\.0/)).toHaveLength(1)
   })
 
   it('omits the version suffix when no version is known yet', () => {

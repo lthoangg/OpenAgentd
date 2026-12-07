@@ -39,11 +39,15 @@ let mockFileError: Error | null = null
 /** Per-path pages, for tests that open more than one; otherwise every path reads `mockFileData`. */
 let mockFiles: Record<string, FileData> | null = null
 
+let mockTreeError = false
+const mockRefetchTree = mock(() => Promise.resolve())
+
 mock.module('@/queries', () => ({
   useMemoryTreeQuery: () => ({
-    data: mockTreeData,
+    data: mockTreeError ? undefined : mockTreeData,
     isLoading: false,
-    refetch: mock(() => Promise.resolve()),
+    isError: mockTreeError,
+    refetch: mockRefetchTree,
   }),
   useMemoryFileQuery: (path: string | null) => ({
     data: mockFiles ? (path ? mockFiles[path] : undefined) : mockFileData,
@@ -86,6 +90,8 @@ describe('MemorySettingsPage', () => {
     mockSaveMutate.mockImplementation(savedPage)
     mockDeleteMutate.mockClear()
     mockFileError = null
+    mockTreeError = false
+    mockRefetchTree.mockClear()
     mockFiles = null
     mockFileData = {
       path: 'preferences.md',
@@ -101,7 +107,7 @@ describe('MemorySettingsPage', () => {
     expect(screen.getAllByText('preferences.md').length).toBeGreaterThan(0)
     expect(screen.getByText('topics/db.md')).toBeDefined()
     // The list header counts the pages
-    expect(screen.getByText('Pages', { selector: 'span' }).textContent).toBe('Pages · 2')
+    expect(screen.getByText('Pages', { selector: 'span' }).textContent).toBe('Pages 2')
   })
 
   it('starts at the same left edge as the other pages, and only extends to the right', () => {
@@ -110,7 +116,7 @@ describe('MemorySettingsPage', () => {
     // body that begins at that column's left edge and takes the rest.
     const header = screen.getByRole('heading', { level: 1, name: 'Memory' }).closest('header')?.parentElement as HTMLElement
     expect(header.className).toContain(PAGE_BODY)
-    const pane = screen.getByText('Pages', { selector: 'span' }).closest('.rounded-sm') as HTMLElement
+    const pane = screen.getByText('Pages', { selector: 'span' }).closest('[data-memory-pane]') as HTMLElement
     expect((pane.parentElement as HTMLElement).className).toContain(PAGE_BODY_WIDE)
     // The wide body measures the edge from the same column width.
     expect(PAGE_BODY).toContain('max-w-3xl')
@@ -156,13 +162,21 @@ describe('MemorySettingsPage', () => {
     })
   })
 
+  it('says the page list did not load, with Retry', () => {
+    mockTreeError = true
+    render(<MemorySettingsPage />)
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't load memory pages.")
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(mockRefetchTree).toHaveBeenCalledTimes(1)
+  })
+
   it('never saves when the page failed to load', () => {
     mockFileData = undefined
     mockFileError = new Error('read failed')
     render(<MemorySettingsPage />)
 
     expect(screen.queryByPlaceholderText('Markdown content…')).toBeNull()
-    expect(screen.getByText("Couldn't load preferences.md")).toBeDefined()
+    expect(screen.getByText("Couldn't load preferences.md.")).toBeDefined()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined()
     // Nothing to save: the save bar shows only for edits to a loaded page.
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()

@@ -35,6 +35,7 @@ import { isNewDeviceStep, NewDeviceSignIn } from '@/components/phone/NewDeviceSi
 import { thisDeviceName } from '@/lib/device-words'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
+import { SettingsLoadError } from '@/components/settings/SettingsPage'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { useAppStatusWithNames } from '@/lib/account-computers'
@@ -89,9 +90,15 @@ function DevicesSection({ signer, recovered = false, onAdd, onSignOut, busy }: {
         onSignOut={onSignOut}
         signOutDisabled={busy}
       />
-      {(devicesQ.error ?? remove.error) && (
-        <Callout tone="error" role="alert">{(devicesQ.error ?? remove.error)?.message}</Callout>
+      {devicesQ.error && (
+        <SettingsLoadError
+          message="Couldn't load your devices."
+          error={devicesQ.error}
+          retrying={devicesQ.isFetching}
+          onRetry={() => { void devicesQ.refetch() }}
+        />
       )}
+      {!devicesQ.error && remove.error && <Callout tone="error" role="alert">{remove.error.message}</Callout>}
     </>
   )
 }
@@ -178,7 +185,7 @@ export function PhoneAccountContent() {
       content = (
         <PanelSection title={status.recovering ? 'Recovering your account' : 'Signing in'}>
           <Body>
-            {status.recovering && <p className="font-medium text-(--color-text)">Sign in in the browser to finish.</p>}
+            {status.recovering && <p className="text-(--color-text)">Sign in in the browser to finish.</p>}
             <SigningInCopy url={status.url} userCode={status.user_code} fingerprint={status.fingerprint} />
             <div className="flex flex-wrap gap-2">
               {status.url.startsWith('https://') && (

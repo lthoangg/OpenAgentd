@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import type { WebSearchSettings, WebSearchSource, WebSearchTestResult } from '@/api/client'
 import { testWebSearch } from '@/api/client'
 import { ModelCombobox } from '@/components/settings/ModelCombobox'
+import { SettingsPageLink } from '@/components/settings/SettingsPageLink'
 import { Button } from '@/components/ui/button'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Chip } from '@/components/ui/chip'
@@ -126,7 +127,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         <RankBadge rank={rank} />
         <div className={cn('min-w-0 flex-1', !on && 'opacity-60')}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-(--color-text)">{source.label}</span>
+            <span className="text-xs text-(--color-text)">{source.label}</span>
             {source.cooling && on && <Chip tone="warning">{coolingText(source.cooling)}</Chip>}
           </div>
           <p className="mt-0.5 line-clamp-2 text-meta leading-snug text-(--color-text-muted) md:truncate">{describe(source)}</p>
@@ -135,9 +136,8 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
         <div className="flex shrink-0 items-center gap-2 md:gap-3">
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="quiet"
-            className="min-h-9 md:min-h-0"
             disabled={test.running || (source.kind === 'provider' && !source.model && !model)}
             onClick={() => void test.run({ source: source.id, model: source.kind === 'provider' && model ? model : undefined })}
           >
@@ -166,13 +166,13 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             disabled={saving}
           />
           <p className="text-meta text-(--color-text-subtle)">
-            {options.length ? 'A small, fast model is enough.' : `Add a ${source.provider_label ?? ''} model in Settings → Models first.`}
+            {options.length ? 'A small, fast model is enough.' : <>Add a {source.provider_label ?? ''} model in <SettingsPageLink to="models" /> first.</>}
           </p>
         </div>
       )}
       {source.kind === 'provider' && source.model && !modelOpen && (
         <div className={cn('-mt-1', INDENT)}>
-          <Button type="button" size="xs" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
+          <Button type="button" size="sm" variant="quiet" className="-ml-2" onClick={() => setModelOpen(true)}>
             Change model
           </Button>
         </div>
@@ -196,7 +196,7 @@ function RankBadge({ rank }: { rank: number | null }) {
     <span
       aria-hidden
       className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded-full text-meta font-semibold tabular-nums transition-colors',
+        'flex size-5 shrink-0 items-center justify-center rounded-full text-meta tabular-nums transition-colors',
         rank === 1
           ? 'bg-(--color-fill-selected) text-(--color-text)'
           : rank
@@ -269,7 +269,7 @@ export function SourceList({
       </ul>
       {off.length > 0 && (
         <div>
-          <p aria-hidden className="bg-(--bg-key)/40 px-3 py-1.5 text-meta font-medium text-(--color-text-muted) md:px-4">Off · not tried</p>
+          <p aria-hidden className="bg-(--bg-key)/40 px-3 py-1.5 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
           <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
             {off.map((s) => rowFor(s, null, false))}
           </ul>

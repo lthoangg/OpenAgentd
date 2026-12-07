@@ -2,46 +2,17 @@ import { describe, it, expect, afterEach, beforeEach } from "bun:test"
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ToolCall } from "@/components/ToolCall"
+import { expectPlainArg, getHeader, stubClipboard } from '@/__tests__/helpers/comp-nz/tool-call'
 import { APP_EVENTS } from "@/lib/app-events"
 
 afterEach(cleanup)
 
-// Mock clipboard — not available in Happy DOM
-beforeEach(() => {
-  Object.defineProperty(navigator, 'clipboard', {
-    value: { writeText: () => Promise.resolve() },
-    configurable: true,
-    writable: true,
-  })
-})
+// Happy DOM has no clipboard.
+beforeEach(() => stubClipboard())
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-//
-// The row is `<MetaRow title="<tool name>: <target>">` — the real tool name
-// in mono, then the target. These helpers find the row by its `title`
-// attribute (`name: headerTitle`, or just `name` when there is no target)
-// and assert the argument is rendered without italics.
-
-/** Find the row via its whole label (`${name}: ${headerTitle}`). */
-function getHeader(fullText: string): HTMLElement {
-  // Linear scan by attribute — Happy DOM rejects some CSS.escape outputs
-  // (e.g. escaped spaces/quotes), so avoid attribute selectors entirely.
-  const candidates = document.querySelectorAll("[data-tool-label]")
-  for (const node of Array.from(candidates)) {
-    if (node instanceof HTMLElement && node.getAttribute("data-tool-label") === fullText) {
-      return node
-    }
-  }
-  throw new Error(`Header with data-tool-label="${fullText}" not found`)
-}
-
-/** Assert the argument portion is present without italic markup. */
-function expectPlainArg(header: HTMLElement, arg: string) {
-  expect(header.querySelector("em")).toBeNull()
-  expect(header.textContent).toContain(arg)
-}
+// The row is `<MetaRow title="<tool name>: <target>">`: the real tool name in
+// mono, then the target. getHeader finds it by its whole label, and
+// expectPlainArg checks the argument has no italics.
 
 // ---------------------------------------------------------------------------
 // Header / status rendering

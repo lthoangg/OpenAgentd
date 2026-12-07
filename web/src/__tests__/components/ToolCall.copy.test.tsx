@@ -6,17 +6,23 @@ import { describe, it, expect, afterEach, beforeEach } from "bun:test"
 import { render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ToolCall } from "@/components/ToolCall"
+import { stubClipboard } from '@/__tests__/helpers/comp-nz/tool-call'
 
 afterEach(cleanup)
 
-// Mock clipboard — not available in Happy DOM
-beforeEach(() => {
-  Object.defineProperty(navigator, 'clipboard', {
-    value: { writeText: () => Promise.resolve() },
-    configurable: true,
-    writable: true,
-  })
-})
+// Happy DOM has no clipboard.
+beforeEach(() => stubClipboard())
+
+/** Opens the call, clicks its copy button `label`, and returns what went on the clipboard. */
+async function copyFrom(ui: React.ReactElement, label = "Copy arguments"): Promise<string> {
+  const user = userEvent.setup()
+  let copiedText = ""
+  stubClipboard(async (text) => { copiedText = text })
+  render(ui)
+  await user.click(screen.getByRole("button"))
+  await user.click(screen.getByLabelText(label))
+  return copiedText
+}
 
 // ---------------------------------------------------------------------------
 // Copy buttons
@@ -95,155 +101,55 @@ describe("ToolCall — copy formattedArgs instead of raw JSON", () => {
   })
 
   it("copies formattedArgs for remember (formatted items)", async () => {
-    const user = userEvent.setup()
-    let copiedText = ""
-    const mockWriteText = async (text: string) => {
-      copiedText = text
-    }
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: mockWriteText },
-      writable: true,
+    const args = JSON.stringify({
+      items: [
+        { category: "identity", key: "role", value: "Engineer" },
+        { category: "preference", key: "style", value: "concise" },
+      ],
     })
-
-    try {
-      const args = JSON.stringify({
-        items: [
-          { category: "identity", key: "role", value: "Engineer" },
-          { category: "preference", key: "style", value: "concise" },
-        ],
-      })
-      render(<ToolCall name="remember" args={args} done={false} />)
-      await user.click(screen.getByRole("button"))
-      const copyBtn = screen.getByLabelText("Copy arguments")
-      await user.click(copyBtn)
-      expect(copiedText).toContain("[identity] role: Engineer")
-      expect(copiedText).toContain("[preference] style: concise")
-      expect(copiedText).not.toContain("items")
-      expect(copiedText).not.toContain("category")
-    } finally {
-      Object.defineProperty(navigator, "clipboard", {
-        value: navigator.clipboard,
-        writable: true,
-      })
-    }
+    const copiedText = await copyFrom(<ToolCall name="remember" args={args} done={false} />)
+    expect(copiedText).toContain("[identity] role: Engineer")
+    expect(copiedText).toContain("[preference] style: concise")
+    expect(copiedText).not.toContain("items")
+    expect(copiedText).not.toContain("category")
   })
 
   it("copies formattedArgs for recall (filter string)", async () => {
-    const user = userEvent.setup()
-    let copiedText = ""
-    const mockWriteText = async (text: string) => {
-      copiedText = text
-    }
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: mockWriteText },
-      writable: true,
-    })
-
-    try {
-      const args = JSON.stringify({ category: "preference", key: "style" })
-      render(<ToolCall name="recall" args={args} done={false} />)
-      await user.click(screen.getByRole("button"))
-      const copyBtn = screen.getByLabelText("Copy arguments")
-      await user.click(copyBtn)
-      expect(copiedText).toBe("preference: style")
-      expect(copiedText).not.toContain("category")
-      expect(copiedText).not.toContain("key")
-    } finally {
-      Object.defineProperty(navigator, "clipboard", {
-        value: navigator.clipboard,
-        writable: true,
-      })
-    }
+    const args = JSON.stringify({ category: "preference", key: "style" })
+    const copiedText = await copyFrom(<ToolCall name="recall" args={args} done={false} />)
+    expect(copiedText).toBe("preference: style")
+    expect(copiedText).not.toContain("category")
+    expect(copiedText).not.toContain("key")
   })
 
   it("copies formattedArgs for forget (formatted items)", async () => {
-    const user = userEvent.setup()
-    let copiedText = ""
-    const mockWriteText = async (text: string) => {
-      copiedText = text
-    }
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: mockWriteText },
-      writable: true,
+    const args = JSON.stringify({
+      items: [
+        { category: "preference", key: "style" },
+        { category: "identity" },
+      ],
     })
-
-    try {
-      const args = JSON.stringify({
-        items: [
-          { category: "preference", key: "style" },
-          { category: "identity" },
-        ],
-      })
-      render(<ToolCall name="forget" args={args} done={false} />)
-      await user.click(screen.getByRole("button"))
-      const copyBtn = screen.getByLabelText("Copy arguments")
-      await user.click(copyBtn)
-      expect(copiedText).toContain("preference: style")
-      expect(copiedText).toContain("identity")
-      expect(copiedText).not.toContain("items")
-    } finally {
-      Object.defineProperty(navigator, "clipboard", {
-        value: navigator.clipboard,
-        writable: true,
-      })
-    }
+    const copiedText = await copyFrom(<ToolCall name="forget" args={args} done={false} />)
+    expect(copiedText).toContain("preference: style")
+    expect(copiedText).toContain("identity")
+    expect(copiedText).not.toContain("items")
   })
 
   it("copies full JSON for tools without custom formatting", async () => {
-    const user = userEvent.setup()
-    let copiedText = ""
-    const mockWriteText = async (text: string) => {
-      copiedText = text
-    }
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: mockWriteText },
-      writable: true,
-    })
-
-    try {
-      const args = JSON.stringify({ path: "src/main.py", offset: 10, limit: 20 })
-      render(<ToolCall name="custom_tool" args={args} done={false} />)
-      await user.click(screen.getByRole("button"))
-      const copyBtn = screen.getByLabelText("Copy arguments")
-      await user.click(copyBtn)
-      // For custom_tool, formattedArgs is the full JSON, so it should copy the JSON
-      expect(copiedText).toContain("path")
-      expect(copiedText).toContain("src/main.py")
-    } finally {
-      Object.defineProperty(navigator, "clipboard", {
-        value: navigator.clipboard,
-        writable: true,
-      })
-    }
+    const args = JSON.stringify({ path: "src/main.py", offset: 10, limit: 20 })
+    const copiedText = await copyFrom(<ToolCall name="custom_tool" args={args} done={false} />)
+    // For custom_tool, formattedArgs is the full JSON, so it should copy the JSON
+    expect(copiedText).toContain("path")
+    expect(copiedText).toContain("src/main.py")
   })
 })
 
 describe("ToolCall — getToolDisplay called before copy handlers", () => {
   it("formattedArgs is available in copy handler for shell", async () => {
-    const user = userEvent.setup()
-    let copiedText = ""
-    const mockWriteText = async (text: string) => {
-      copiedText = text
-    }
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: mockWriteText },
-      writable: true,
-    })
-
-    try {
-      const args = JSON.stringify({ command: "echo hello", description: "Print hello" })
-      render(<ToolCall name="shell" args={args} done={false} />)
-      await user.click(screen.getByRole("button"))
-      const copyBtn = screen.getByLabelText("Copy command")
-      await user.click(copyBtn)
-      // If getToolDisplay was called before copy handler, formattedArgs is in scope
-      expect(copiedText).toBe("echo hello")
-    } finally {
-      Object.defineProperty(navigator, "clipboard", {
-        value: navigator.clipboard,
-        writable: true,
-      })
-    }
+    const args = JSON.stringify({ command: "echo hello", description: "Print hello" })
+    const copiedText = await copyFrom(<ToolCall name="shell" args={args} done={false} />, "Copy command")
+    // If getToolDisplay was called before copy handler, formattedArgs is in scope
+    expect(copiedText).toBe("echo hello")
   })
 
   it("does not expose hidden web_search args to the copy handler", async () => {
@@ -263,31 +169,11 @@ describe("ToolCall — getToolDisplay called before copy handlers", () => {
   })
 
   it("formattedArgs is available in copy handler for remember", async () => {
-    const user = userEvent.setup()
-    let copiedText = ""
-    const mockWriteText = async (text: string) => {
-      copiedText = text
-    }
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: mockWriteText },
-      writable: true,
+    const args = JSON.stringify({
+      items: [{ category: "test", key: "key1", value: "val1" }],
     })
-
-    try {
-      const args = JSON.stringify({
-        items: [{ category: "test", key: "key1", value: "val1" }],
-      })
-      render(<ToolCall name="remember" args={args} done={false} />)
-      await user.click(screen.getByRole("button"))
-      const copyBtn = screen.getByLabelText("Copy arguments")
-      await user.click(copyBtn)
-      expect(copiedText).toContain("[test] key1: val1")
-    } finally {
-      Object.defineProperty(navigator, "clipboard", {
-        value: navigator.clipboard,
-        writable: true,
-      })
-    }
+    const copiedText = await copyFrom(<ToolCall name="remember" args={args} done={false} />)
+    expect(copiedText).toContain("[test] key1: val1")
   })
 
   it("displays nested JSON strings inside arguments as pretty-printed JSON and applies max-height classes", async () => {

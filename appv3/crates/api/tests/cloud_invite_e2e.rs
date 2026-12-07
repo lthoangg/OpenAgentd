@@ -13,30 +13,19 @@
 //! 5. cancel and the time limit close the invitation in the cloud;
 //! 6. the link never reaches the logs.
 
-#[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
-mod fake_cloud;
+mod cloud_host;
 
-use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use appv3_api::middleware::RelayPeer;
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use fake_cloud::Fake;
-use http_body_util::BodyExt;
-use openagentd_cloud::api::Cloud;
+use axum::http::StatusCode;
+use cloud_host::{approve_proof, cloud, from_addr, request, send, wait_for, Logs, Server, FAST, LAN, LOCAL};
 use openagentd_cloud::approval::{self, Action};
-use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, Member, Pace};
-use openagentd_cloud::keys::{DeviceKeys, Roles};
+use openagentd_cloud::flows::{self, Member};
+use openagentd_cloud::keys::Roles;
 use openagentd_cloud::recovery;
 use serde_json::{json, Value};
-use tower::ServiceExt;
 
-const FAST: Pace = Pace { every: Duration::from_millis(50), timeout: Duration::from_secs(20) };
 const KEY: [u8; approval::KEY_LEN] = [42; approval::KEY_LEN];
 
 #[derive(Clone, Copy)]
@@ -48,30 +37,15 @@ enum From {
 
 async fn call(app: &axum::Router, uri: &str, body: Option<Value>, from: From, proof: Option<String>) -> (StatusCode, Value) {
     let method = if uri.ends_with("/status") { "GET" } else { "POST" };
-    let mut builder = Request::builder().method(method).uri(uri).header("host", "localhost:8000");
-    if let Some(p) = proof {
-        builder = builder.header(approval::HEADER, p);
-    }
-    let mut req = match body {
-        Some(b) => builder.header("content-type", "application/json").body(Body::from(b.to_string())).unwrap(),
-        None => builder.body(Body::empty()).unwrap(),
-    };
-    let local: SocketAddr = "127.0.0.1:8000".parse().unwrap();
+    let mut req = request(method, uri, body, proof);
     match from {
-        From::Local => {
-            req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(local), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-        }
-        From::Lan => {
-            req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(local), remote: Some("192.168.1.20:5000".parse().unwrap()) }));
-        }
+        From::Local => from_addr(&mut req, LOCAL),
+        From::Lan => from_addr(&mut req, LAN),
         From::Relayed => {
             req.extensions_mut().insert(RelayPeer { device_id: "D-relayed".into() });
         }
     }
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let status = resp.status();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    send(app, req).await
 }
 
 fn invite_proof(id: &str) -> Option<String> {
@@ -79,19 +53,7 @@ fn invite_proof(id: &str) -> Option<String> {
 }
 
 fn add_proof(body: &Value) -> Option<String> {
-    let flag = |k: &str| body[k].as_bool().unwrap();
-    Some(approval::proof(&KEY, Action::Approve { signer: flag("signer"), server: flag("server"), client: flag("client") }, body["enrollment_id"].as_str().unwrap()))
-}
-
-async fn wait_for(app: &axum::Router, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..400 {
-        let (_, v) = call(app, "/api/cloud/status", None, From::Local, None).await;
-        if ok(&v) {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("timed out waiting for {what}");
+    Some(approve_proof(&KEY, body))
 }
 
 async fn start(app: &axum::Router) -> Value {
@@ -107,51 +69,13 @@ async fn poll(app: &axum::Router, slot: &str) -> Value {
 }
 
 fn phone(base: &str) -> Member {
-    let mut c = Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), DeviceKeys::generate(), None);
-    c.roles = Roles::CLIENT;
-    Member::new(c, None)
-}
-
-/// Every log line this test process writes.
-#[derive(Clone, Default)]
-struct Logs(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Logs {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
+    Member::new(cloud(base, Roles::CLIENT), None)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_computer_shows_an_invitation_and_adds_the_device_that_scanned_it() {
-    let logs = Logs::default();
-    let writer = logs.clone();
-    tracing_subscriber::fmt().with_max_level(tracing::Level::TRACE).with_writer(move || writer.clone()).init();
-
-    let temp = tempfile::tempdir().unwrap();
-    for (key, name) in [("CONFIG", "config"), ("DATA", "data"), ("CACHE", "cache"), ("STATE", "state"), ("WORKSPACE", "workspace")] {
-        std::fs::create_dir_all(temp.path().join(name)).unwrap();
-        std::env::set_var(format!("OPENAGENTD_{key}_DIR"), temp.path().join(name));
-    }
-    std::env::set_var("HOME", temp.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-    for key in ["OPENAGENTD_ACCESS_KEY", "OPENAGENTD_DESKTOP_TOKEN", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_ALLOW_INSECURE_LAN"] {
-        std::env::remove_var(key);
-    }
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let fake = Fake::new();
-    let base = fake.serve().await;
-    std::env::set_var("OPENAGENTD_CLOUD_API", &base);
-    std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", "https://account.openagentd.dev");
-    let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
-    let app = create_app(AppState { pool }, Policy::from_env());
-    appv3_api::cloud::install(app.clone(), 8000);
+    let logs = Logs::capture();
+    let Server { temp: _temp, fake, base, app } = cloud_host::start().await;
     appv3_api::cloud::approval::install_key(zeroize::Zeroizing::new(KEY));
 
     // 1. This server creates the account.
@@ -257,7 +181,7 @@ async fn a_computer_shows_an_invitation_and_adds_the_device_that_scanned_it() {
     assert!(!fake.0.lock().unwrap().invites.contains_key(&slot));
 
     // 6. The links never reached the logs.
-    let written = String::from_utf8_lossy(&logs.0.lock().unwrap()).to_string();
+    let written = logs.text();
     assert!(written.contains("cloud_invite_opened"), "the test sees the logs");
     assert!(!written.contains("agentd://invite"), "an invitation link was logged");
     let secret = link.split(['?', '&']).find_map(|p| p.strip_prefix("k=")).unwrap();

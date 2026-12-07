@@ -21,103 +21,31 @@
 //! 7. another computer joins by link the way `agentd cloud join` does
 //!    (`engine::join_invite`), and a relayed device cannot use the route.
 
-#[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
-mod fake_cloud;
+mod cloud_host;
 
-use std::net::SocketAddr;
 use std::time::Duration;
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use fake_cloud::Fake;
-use http_body_util::BodyExt;
-use openagentd_cloud::api::Cloud;
+use axum::http::StatusCode;
+use cloud_host::{cloud, local, relayed, wait_for, Server, ACCOUNT_PAGES, FAST};
 use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, GenesisDraft, Member, Pace};
+use openagentd_cloud::flows::{self, GenesisDraft, Member};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::letter::{self, Context, Kind};
 use openagentd_cloud::relay::{self, Join};
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tower::ServiceExt;
-
-const FAST: Pace = Pace { every: Duration::from_millis(50), timeout: Duration::from_secs(20) };
-
-async fn local(app: &axum::Router, method: &str, uri: &str) -> (StatusCode, Value) {
-    local_with(app, method, uri, None).await
-}
-
-async fn local_with(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    let builder = Request::builder().method(method).uri(uri).header("host", "localhost:8000");
-    let mut req = match body {
-        Some(b) => builder.header("content-type", "application/json").body(Body::from(b.to_string())).unwrap(),
-        None => builder.body(Body::empty()).unwrap(),
-    };
-    let addr: SocketAddr = "127.0.0.1:8000".parse().unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(addr), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let status = resp.status();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-}
-
-async fn wait_for(app: &axum::Router, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..400 {
-        let (_, v) = local(app, "GET", "/api/cloud/status").await;
-        if ok(&v) {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("timed out waiting for {what}");
-}
-
-/// One HTTP exchange through the relay, as the phone's bridge sends it.
-async fn relayed(tunnel: &relay::Tunnel, raw: &str) -> String {
-    let mut s = tunnel.session.open().unwrap();
-    s.write_all(raw.as_bytes()).await.unwrap();
-    let mut out = Vec::new();
-    tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await.expect("an answer").unwrap();
-    String::from_utf8_lossy(&out).into_owned()
-}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn phone_and_server_through_the_account() {
     // Letters wait for an unseen notification; a short wait keeps this test fast.
     appv3_api::cloud::letters::set_unseen_grace(Duration::from_millis(400));
-    let temp = tempfile::tempdir().unwrap();
-    for (key, name) in [("CONFIG", "config"), ("DATA", "data"), ("CACHE", "cache"), ("STATE", "state"), ("WORKSPACE", "workspace")] {
-        std::fs::create_dir_all(temp.path().join(name)).unwrap();
-        std::env::set_var(format!("OPENAGENTD_{key}_DIR"), temp.path().join(name));
-    }
-    std::env::set_var("HOME", temp.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-    for key in ["OPENAGENTD_ACCESS_KEY", "OPENAGENTD_DESKTOP_TOKEN", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_ALLOW_INSECURE_LAN"] {
-        std::env::remove_var(key);
-    }
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let fake = Fake::new();
-    let base = fake.serve().await;
-    // Debug builds only: point this server at the fake cloud.
-    std::env::set_var("OPENAGENTD_CLOUD_API", &base);
-    std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", "https://account.openagentd.dev");
-
-    let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
-    // A keyless server: it trusts loopback callers, so relayed requests
-    // must never look like one.
-    let app = create_app(AppState { pool }, Policy::from_env());
-    appv3_api::cloud::install(app.clone(), 8000);
-    let (_, v) = local(&app, "GET", "/api/cloud/status").await;
+    let Server { temp, fake, base, app } = cloud_host::start().await;
+    let (_, v) = local(&app, "GET", "/api/cloud/status", None).await;
     assert_eq!(v["state"], "guest", "a fresh server is a guest");
 
     // 1. The phone creates the account.
     let account = fake.new_account();
-    let mut phone = Member::new(Cloud::new(reqwest::Client::new(), Endpoints::custom(&base, "https://account.openagentd.dev"), DeviceKeys::generate(), None), None);
-    phone.cloud.roles = Roles::CLIENT;
+    let mut phone = Member::new(cloud(&base, Roles::CLIENT), None);
     let code = phone.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
     let session = flows::wait_for_session(&phone.cloud, &code).await.unwrap();
@@ -125,7 +53,7 @@ async fn phone_and_server_through_the_account() {
     flows::genesis(&mut phone, &session, GenesisDraft::new()).await.unwrap();
 
     // 2. The server signs in; the person approves its code in the browser.
-    let (s, v) = local(&app, "POST", "/api/cloud/login").await;
+    let (s, v) = local(&app, "POST", "/api/cloud/login", None).await;
     assert_eq!(s, StatusCode::OK);
     let v = if v["state"] == "signing_in" { v } else { wait_for(&app, "the user code", |v| v["state"] == "signing_in").await };
     let user_code = v["user_code"].as_str().unwrap().to_string();
@@ -172,7 +100,7 @@ async fn phone_and_server_through_the_account() {
     assert!(out.starts_with("HTTP/1.1 403"), "a relayed device cannot sign the server out: {out}");
     let out = relayed(&tunnel, "GET /api/health/live HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n").await;
     assert!(out.starts_with("HTTP/1.1 400"), "{out}");
-    let (_, v) = local(&app, "GET", "/api/cloud/status").await;
+    let (_, v) = local(&app, "GET", "/api/cloud/status", None).await;
     assert_eq!(v["sessions"], 1, "one relay session is open");
 
     // 3b. The phone previews a page of the server: it opens the preview, then
@@ -238,7 +166,7 @@ async fn phone_and_server_through_the_account() {
 
     // 4. A notification on the server reaches the phone, sealed.
     // Its title says which computer of the account it came from.
-    let (s, _) = local_with(&app, "PUT", "/api/server/name", Some(json!({"name": "studio-mini"}))).await;
+    let (s, _) = local(&app, "PUT", "/api/server/name", Some(json!({"name": "studio-mini"}))).await;
     assert_eq!(s, StatusCode::OK);
     // 4a. Seen on a screen: the phone is not told. The person looks at the
     // session, or the open phone shows its own banner for it, and that client
@@ -302,7 +230,7 @@ async fn phone_and_server_through_the_account() {
     fake.close_presence(1001);
     wait_for(&app, "reconnecting", |v| v["state"] == "connected" && v["relay"]["state"] == "connecting").await;
     for _ in 0..30 {
-        let (_, v) = local(&app, "GET", "/api/cloud/status").await;
+        let (_, v) = local(&app, "GET", "/api/cloud/status", None).await;
         assert_ne!(v["relay"]["state"], "online", "not online before the socket opened");
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
@@ -323,14 +251,14 @@ async fn phone_and_server_through_the_account() {
     assert!(!identity.exists(), "the keys are erased");
     assert!(temp.path().join("state").exists(), "local data stays");
     // Signing out again is harmless.
-    let (s, v) = local(&app, "POST", "/api/cloud/logout").await;
+    let (s, v) = local(&app, "POST", "/api/cloud/logout", None).await;
     assert_eq!((s, v["state"].as_str()), (StatusCode::OK, Some("guest")));
 
     // 6. The server joins again, by the invitation link the phone shows.
-    let (s, _) = local_with(&app, "POST", "/api/cloud/join", Some(json!({ "link": "https://example.invalid/not-a-link" }))).await;
+    let (s, _) = local(&app, "POST", "/api/cloud/join", Some(json!({ "link": "https://example.invalid/not-a-link" }))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "only an invitation link is accepted");
     let invite = flows::start_invite(&mut phone).await.unwrap();
-    let (s, v) = local_with(&app, "POST", "/api/cloud/join", Some(json!({ "link": invite.link().as_str() }))).await;
+    let (s, v) = local(&app, "POST", "/api/cloud/join", Some(json!({ "link": invite.link().as_str() }))).await;
     assert_eq!(s, StatusCode::OK);
     let v = if v["state"] == "invited" { v } else { wait_for(&app, "the claim", |v| v["state"] == "invited").await };
     let candidate = loop {
@@ -344,7 +272,7 @@ async fn phone_and_server_through_the_account() {
     assert_eq!(v["kind"].as_str(), candidate.kind.as_deref());
     // Nothing is added until the person taps Add on the phone.
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(local(&app, "GET", "/api/cloud/status").await.1["state"], "invited");
+    assert_eq!(local(&app, "GET", "/api/cloud/status", None).await.1["state"], "invited");
     flows::add_invited(&mut phone, invite, &candidate.enrollment_id, flows::Grant { signer: false, roles: Roles::BOTH }).await.unwrap();
     let v = wait_for(&app, "online again", |v| v["state"] == "connected" && v["relay"]["state"] == "online").await;
     assert_eq!(v["fingerprint"].as_str().unwrap(), candidate.fingerprint);
@@ -368,7 +296,7 @@ async fn phone_and_server_through_the_account() {
         let link = link.to_string();
         async move {
             let mut fp = None;
-            let r = appv3_api::cloud::engine::join_invite(Endpoints::custom(&base, "https://account.openagentd.dev"), reqwest::Client::new(), &link, Roles::BOTH, |e| {
+            let r = appv3_api::cloud::engine::join_invite(Endpoints::custom(&base, ACCOUNT_PAGES), reqwest::Client::new(), &link, Roles::BOTH, |e| {
                 if let appv3_api::cloud::engine::Event::Invited { fingerprint, .. } = e {
                     fp = Some(fingerprint);
                 }

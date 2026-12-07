@@ -16,84 +16,25 @@
 //! (`X-Agentd-Approval`); the test installs a key as the app would and
 //! checks that every other proof, or none, is refused with nothing written.
 
-#[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
-mod fake_cloud;
+mod cloud_host;
 
-use std::net::SocketAddr;
-use std::time::Duration;
-
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use fake_cloud::Fake;
-use http_body_util::BodyExt;
+use axum::http::StatusCode;
+use cloud_host::fake_cloud::Fake;
+use cloud_host::{approve_proof, call, call_with, cloud, local, wait_for, Server, FAST, LAN, LOCAL};
 use openagentd_cloud::api::Cloud;
 use openagentd_cloud::approval::{self, Action};
-use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, Member, Pace};
-use openagentd_cloud::keys::{DeviceKeys, Roles};
+use openagentd_cloud::flows::{self, Member};
+use openagentd_cloud::keys::Roles;
 use openagentd_cloud::recovery;
 use openagentd_cloud::relay::{self, Join, RelayError};
 use serde_json::{json, Value};
-use tower::ServiceExt;
-
-const FAST: Pace = Pace { every: Duration::from_millis(50), timeout: Duration::from_secs(20) };
 
 /// The key the desktop app would hand its server.
 const KEY: [u8; approval::KEY_LEN] = [42; approval::KEY_LEN];
 
-async fn call(app: &axum::Router, method: &str, uri: &str, body: Option<Value>, remote: &str) -> (StatusCode, Value) {
-    call_with(app, method, uri, body, remote, None).await
-}
-
-async fn call_with(app: &axum::Router, method: &str, uri: &str, body: Option<Value>, remote: &str, proof: Option<String>) -> (StatusCode, Value) {
-    let mut builder = Request::builder().method(method).uri(uri).header("host", "localhost:8000");
-    if let Some(p) = proof {
-        builder = builder.header(approval::HEADER, p);
-    }
-    let mut req = match body {
-        Some(b) => builder.header("content-type", "application/json").body(Body::from(b.to_string())).unwrap(),
-        None => builder.body(Body::empty()).unwrap(),
-    };
-    let addr: SocketAddr = "127.0.0.1:8000".parse().unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(addr), remote: Some(remote.parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let status = resp.status();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-}
-
-async fn local(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    call(app, method, uri, body, "127.0.0.1:50000").await
-}
-
 /// A local call carrying `proof`.
 async fn proved(app: &axum::Router, uri: &str, body: Value, proof: Option<String>) -> (StatusCode, Value) {
-    call_with(app, "POST", uri, Some(body), "127.0.0.1:50000", proof).await
-}
-
-/// The app's proof for a confirm body (`{enrollment_id, signer, server, client}`).
-fn approve_proof(key: &[u8; approval::KEY_LEN], body: &Value) -> String {
-    let flag = |k: &str| body[k].as_bool().unwrap();
-    approval::proof(key, Action::Approve { signer: flag("signer"), server: flag("server"), client: flag("client") }, body["enrollment_id"].as_str().unwrap())
-}
-
-async fn wait_for(app: &axum::Router, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..400 {
-        let (_, v) = local(app, "GET", "/api/cloud/status", None).await;
-        if ok(&v) {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("timed out waiting for {what}");
-}
-
-fn cloud(base: &str, roles: Roles) -> Cloud {
-    let mut c = Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), DeviceKeys::generate(), None);
-    c.roles = roles;
-    c
+    call_with(app, "POST", uri, Some(body), LOCAL, proof).await
 }
 
 /// Signs `c` in and posts its request to join; returns it with the request.
@@ -139,26 +80,7 @@ async fn approve_on_server(app: &axum::Router, m: &mut Member, req: &flows::Join
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_computer_creates_the_account_and_approves_the_others() {
-    let temp = tempfile::tempdir().unwrap();
-    for (key, name) in [("CONFIG", "config"), ("DATA", "data"), ("CACHE", "cache"), ("STATE", "state"), ("WORKSPACE", "workspace")] {
-        std::fs::create_dir_all(temp.path().join(name)).unwrap();
-        std::env::set_var(format!("OPENAGENTD_{key}_DIR"), temp.path().join(name));
-    }
-    std::env::set_var("HOME", temp.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-    for key in ["OPENAGENTD_ACCESS_KEY", "OPENAGENTD_DESKTOP_TOKEN", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_ALLOW_INSECURE_LAN"] {
-        std::env::remove_var(key);
-    }
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let fake = Fake::new();
-    let base = fake.serve().await;
-    std::env::set_var("OPENAGENTD_CLOUD_API", &base);
-    std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", "https://account.openagentd.dev");
-    let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
-    let app = create_app(AppState { pool }, Policy::from_env());
-    appv3_api::cloud::install(app.clone(), 8000);
+    let Server { temp: _temp, fake, base, app } = cloud_host::start().await;
     // A server the desktop app did not start has no key: nothing it is sent proves an approval.
     appv3_api::cloud::approval::clear_key();
     let anything = json!({ "enrollment_id": "enr_0123456789abcdef", "signer": false, "server": false, "client": true });
@@ -178,7 +100,7 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     let code = v["code"].as_str().unwrap().to_string();
     let check: Vec<usize> = v["check"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as usize).collect();
     // Another device asking this server never sees the code.
-    let (_, remote) = call(&app, "GET", "/api/cloud/status", None, "192.168.1.20:5000").await;
+    let (_, remote) = call(&app, "GET", "/api/cloud/status", None, LAN).await;
     assert_eq!(remote, json!({ "state": "recovery" }));
     let (s, _) = local(&app, "POST", "/api/cloud/recovery", Some(json!({ "first": "AAAA", "second": "BBBB" }))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "wrong groups keep the step open");
@@ -191,7 +113,7 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
 
     // 2. A phone signs in; this server approves it.
     let (mut phone, req) = ask_to_join(&fake, cloud(&base, Roles::CLIENT), &account).await;
-    let (s, rows) = call(&app, "GET", "/api/cloud/pending", None, "192.168.1.20:5000").await;
+    let (s, rows) = call(&app, "GET", "/api/cloud/pending", None, LAN).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "only this computer sees requests: {rows}");
     let (_, rows) = local(&app, "GET", "/api/cloud/pending", None).await;
     let row = rows.as_array().unwrap().iter().find(|r| r["enrollment_id"] == req.enrollment_id.as_str()).unwrap();
@@ -269,7 +191,7 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
         assert_eq!(s, StatusCode::FORBIDDEN, "{why}: {v}");
         assert_eq!(v["detail"].as_str(), Some(appv3_api::cloud::approval::PROMOTE_ELSEWHERE), "{why}");
     }
-    let (s, _) = call_with(&app, "POST", "/api/cloud/devices/approver", Some(json!({ "device_id": ci_id })), "192.168.1.20:5000", Some(promote_proof.clone())).await;
+    let (s, _) = call_with(&app, "POST", "/api/cloud/devices/approver", Some(json!({ "device_id": ci_id })), LAN, Some(promote_proof.clone())).await;
     assert_eq!(s, StatusCode::FORBIDDEN, "only this computer, proof or not");
     ci.sync().await.unwrap();
     assert!(!ci.is_signer() && fake.account(&account).version == version, "nothing was written");

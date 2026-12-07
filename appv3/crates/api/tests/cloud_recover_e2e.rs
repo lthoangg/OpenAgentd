@@ -15,77 +15,19 @@
 //!    until `POST /api/cloud/recovered/ack`;
 //! 4. recovering an account with no devices goes on to create it.
 
-#[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
-mod fake_cloud;
+mod cloud_host;
 
-use std::future::Future;
-use std::net::SocketAddr;
 use std::time::Duration;
 
-use appv3_api::cloud::engine;
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use fake_cloud::Fake;
-use http_body_util::BodyExt;
+use axum::http::StatusCode;
+use cloud_host::fake_cloud::Fake;
+use cloud_host::{add_by_invite, call, cloud, eventually, local, nudge, wait_for, Server, ACCOUNT_PAGES, FAST, LAN as REMOTE};
 use openagentd_cloud::account_state::AccountProblem;
 use openagentd_cloud::api::Cloud;
 use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, FlowError, GenesisDraft, Member, Pace};
-use openagentd_cloud::keys::{DeviceKeys, Roles};
-use serde_json::{json, Value};
-use tower::ServiceExt;
-
-const FAST: Pace = Pace { every: Duration::from_millis(50), timeout: Duration::from_secs(20) };
-const ACCOUNT_PAGES: &str = "https://account.openagentd.dev";
-const REMOTE: &str = "192.168.1.20:5000";
-
-async fn call(app: &axum::Router, method: &str, uri: &str, body: Option<Value>, remote: &str) -> (StatusCode, Value) {
-    let builder = Request::builder().method(method).uri(uri).header("host", "localhost:8000");
-    let mut req = match body {
-        Some(b) => builder.header("content-type", "application/json").body(Body::from(b.to_string())).unwrap(),
-        None => builder.body(Body::empty()).unwrap(),
-    };
-    let addr: SocketAddr = "127.0.0.1:8000".parse().unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(addr), remote: Some(remote.parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let status = resp.status();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-}
-
-async fn local(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    call(app, method, uri, body, "127.0.0.1:50000").await
-}
-
-async fn wait_for(app: &axum::Router, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..400 {
-        let (_, v) = local(app, "GET", "/api/cloud/status", None).await;
-        if ok(&v) {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("timed out waiting for {what}");
-}
-
-/// Polls `f` until it answers `Some`.
-async fn eventually<T, F: Future<Output = Option<T>>>(what: &str, mut f: impl FnMut() -> F) -> T {
-    for _ in 0..300 {
-        if let Some(v) = f().await {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("timed out waiting for {what}");
-}
-
-/// Tells the host's presence socket the roster is current: a reason for
-/// it to check in with the cloud (the test shortens the wait between two).
-fn nudge(fake: &Fake, account: &str) {
-    fake.notify_roster(fake.account(account).version, vec![]);
-}
+use openagentd_cloud::flows::{self, FlowError, GenesisDraft, Member};
+use openagentd_cloud::keys::Roles;
+use serde_json::json;
 
 /// The devices the account's stored roster lists.
 fn roster_ids(fake: &Fake, account: &str) -> Vec<String> {
@@ -93,58 +35,15 @@ fn roster_ids(fake: &Fake, account: &str) -> Vec<String> {
     r.body.devices.iter().map(|d| d.id.clone()).collect()
 }
 
-/// Adds a device to the phone's account by invitation (the way `agentd
-/// cloud join` does); answers its identity.
-async fn add_by_invite(phone: &mut Member, base: &str) -> openagentd_cloud::store::Identity {
-    let invite = flows::start_invite(phone).await.unwrap();
-    let link = invite.link().to_string();
-    let joiner = tokio::spawn({
-        let base = base.to_string();
-        async move { engine::join_invite(Endpoints::custom(&base, ACCOUNT_PAGES), reqwest::Client::new(), &link, Roles::BOTH, |_| {}).await }
-    });
-    let candidate = eventually("the claim", || async {
-        match flows::check_candidates(phone, &invite).await.unwrap() {
-            flows::Candidates::One(c) => Some(c),
-            _ => None,
-        }
-    })
-    .await;
-    flows::add_invited(phone, invite, &candidate.enrollment_id, flows::Grant { signer: false, roles: Roles::BOTH }).await.unwrap();
-    match joiner.await.unwrap().unwrap() {
-        engine::Outcome::Joined(id) => id,
-        _ => panic!("expected a join"),
-    }
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_signer_drops_departed_devices_and_the_recovery_code_brings_the_account_back() {
-    let temp = tempfile::tempdir().unwrap();
-    for (key, name) in [("CONFIG", "config"), ("DATA", "data"), ("CACHE", "cache"), ("STATE", "state"), ("WORKSPACE", "workspace")] {
-        std::fs::create_dir_all(temp.path().join(name)).unwrap();
-        std::env::set_var(format!("OPENAGENTD_{key}_DIR"), temp.path().join(name));
-    }
-    std::env::set_var("HOME", temp.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-    for key in ["OPENAGENTD_ACCESS_KEY", "OPENAGENTD_DESKTOP_TOKEN", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_ALLOW_INSECURE_LAN"] {
-        std::env::remove_var(key);
-    }
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let fake = Fake::new();
-    let base = fake.serve().await;
-    std::env::set_var("OPENAGENTD_CLOUD_API", &base);
-    std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES);
     // Check in with the cloud every moment, not every minute.
     appv3_api::cloud::set_contact_every(Duration::from_millis(300));
-    let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
-    let app = create_app(AppState { pool }, Policy::from_env());
-    appv3_api::cloud::install(app.clone(), 8000);
+    let Server { temp: _temp, fake, base, app } = cloud_host::start().await;
 
     // 1. The phone creates the account, keeping the recovery code it showed.
     let account = fake.new_account();
-    let mut phone = Member::new(Cloud::new(reqwest::Client::new(), Endpoints::custom(&base, ACCOUNT_PAGES), DeviceKeys::generate(), None), None);
-    phone.cloud.roles = Roles::CLIENT;
+    let mut phone = Member::new(cloud(&base, Roles::CLIENT), None);
     let code = phone.cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
     let session = flows::wait_for_session(&phone.cloud, &code).await.unwrap();

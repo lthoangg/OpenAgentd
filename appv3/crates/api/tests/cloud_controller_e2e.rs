@@ -20,60 +20,25 @@
 //!    over the link to the host's connector and into the preview listener;
 //! 6. closing the computer ends its bridge.
 
-#[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
-mod fake_cloud;
+mod cloud_host;
 
-use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::{Request, StatusCode};
-use fake_cloud::Fake;
-use http_body_util::BodyExt;
+use axum::http::StatusCode;
+use cloud_host::{local, relayed, wait_for, Server, ACCOUNT_PAGES, FAST};
 use openagentd_cloud::api::Cloud;
 use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, GenesisDraft, Member, Pace};
+use openagentd_cloud::flows::{self, GenesisDraft, Member};
 use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::mux::Stream;
 use openagentd_cloud::relay::{self, HostHandler, HostOptions, Join, Sessions};
 use openagentd_cloud::roster::Roster;
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tower::ServiceExt;
-
-const FAST: Pace = Pace { every: Duration::from_millis(50), timeout: Duration::from_secs(20) };
-const ACCOUNT_SITE: &str = "https://account.openagentd.dev";
-
-async fn local(app: &axum::Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    let builder = Request::builder().method(method).uri(uri).header("host", "localhost:8000");
-    let mut req = match body {
-        Some(b) => builder.header("content-type", "application/json").body(Body::from(b.to_string())).unwrap(),
-        None => builder.body(Body::empty()).unwrap(),
-    };
-    let addr: SocketAddr = "127.0.0.1:8000".parse().unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some(addr), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let status = resp.status();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-}
-
-async fn wait_for(app: &axum::Router, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..400 {
-        let (_, v) = local(app, "GET", "/api/cloud/status", None).await;
-        if ok(&v) {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("timed out waiting for {what}");
-}
 
 fn cloud(base: &str, keys: DeviceKeys, account: Option<String>) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, ACCOUNT_SITE), keys, account)
+    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, ACCOUNT_PAGES), keys, account)
 }
 
 /// The host stand-in: answers every request with what it received, or,
@@ -121,37 +86,9 @@ async fn raw(origin: &str, request: String) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// One HTTP exchange through the relay, as the phone's bridge sends it.
-async fn relayed(tunnel: &relay::Tunnel, raw: &str) -> String {
-    let mut s = tunnel.session.open().unwrap();
-    s.write_all(raw.as_bytes()).await.unwrap();
-    let mut out = Vec::new();
-    tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await.expect("an answer").unwrap();
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn this_server_opens_another_computer_of_its_account() {
-    let temp = tempfile::tempdir().unwrap();
-    for (key, name) in [("CONFIG", "config"), ("DATA", "data"), ("CACHE", "cache"), ("STATE", "state"), ("WORKSPACE", "workspace")] {
-        std::fs::create_dir_all(temp.path().join(name)).unwrap();
-        std::env::set_var(format!("OPENAGENTD_{key}_DIR"), temp.path().join(name));
-    }
-    std::env::set_var("HOME", temp.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
-    for key in ["OPENAGENTD_ACCESS_KEY", "OPENAGENTD_DESKTOP_TOKEN", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_ALLOW_INSECURE_LAN"] {
-        std::env::remove_var(key);
-    }
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let fake = Fake::new();
-    let base = fake.serve().await;
-    std::env::set_var("OPENAGENTD_CLOUD_API", &base);
-    std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_SITE);
-    let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
-    let app = create_app(AppState { pool }, Policy::from_env());
-    appv3_api::cloud::install(app.clone(), 8000);
+    let Server { temp, fake, base, app } = cloud_host::start().await;
 
     // 1. The phone creates the account.
     let account = fake.new_account();

@@ -12,8 +12,8 @@
  */
 import type { HTMLAttributes, MouseEvent, ReactNode } from 'react'
 
-/** A floating panel: 16px corners, the panel colour and a hairline edge. */
-export const stagePanelClass = 'overflow-hidden rounded-(--radius-panel) border border-(--color-border-subtle) bg-(--bg-page)'
+/** A floating panel: 16px corners, the panel colour, a hairline edge and, on paper, a faint shadow. */
+export const stagePanelClass = 'overflow-hidden rounded-(--radius-panel) border border-(--color-border-subtle) bg-(--bg-page) shadow-(--shadow-panel)'
 /** The sidebar column keeps the gap at its right, inside its width. */
 export const stageSidebarGapClass = 'pr-(--spacing-stage-gap)'
 /** The canvas column keeps the gap at its left, inside its width. */

@@ -8,45 +8,45 @@ description: >-
 
 colors:
   # ── Semantic roles (spec convention) ───────────────────────────────────────
-  primary: "#3F3429"          # Bark — UI accent / ink
-  secondary: "#6E604F"        # Sepia — muted utility text
+  primary: "#2A231C"          # Bark — UI accent / ink
+  secondary: "#6B5F51"        # Sepia — muted utility text
   tertiary: "#5AA8E2"         # Signal Blue — the logo dot and keyboard focus only
-  neutral: "#FAF6EC"          # Paper — page foundation
+  neutral: "#FBF9F5"          # Paper — page foundation
 
   # ── Surfaces ───────────────────────────────────────────────────────────────
-  bg-page: "#FAF6EC"
-  bg-sidebar: "#F5EFDD"
-  bg-card: "#FFFBF1"
-  bg-input: "#FAF6EC"
-  bg-key: "#F0E9D4"           # "Keycap" — hover/press wash, header strips
-  bg-send: "#2D241B"          # Inverted ink pill (composer send)
-  bg-tooltip: "#FFFDF7"       # Tooltip chip: a light card on paper, a raised warm tone in dark
-  surface: "#FFFDF7"
-  surface-2: "#F5EBD8"
+  bg-page: "#FBF9F5"
+  bg-sidebar: "#F5F2EC"
+  bg-card: "#FFFEFB"
+  bg-input: "#FBF9F5"
+  bg-key: "#F0ECE4"           # "Keycap" — hover/press wash, header strips
+  bg-send: "#241E18"          # Inverted ink pill (composer send)
+  bg-tooltip: "#FFFEFB"       # Tooltip chip: a light card on paper, a raised warm tone in dark
+  surface: "#FFFEFB"
+  surface-2: "#F2EDE4"
 
   # ── Selection fills ────────────────────────────────────────────────────────
-  fill-selected: "#D2C19B"    # Chosen segment, tab or option (a sand, 1.46:1 on the track)
-  on-selected: "#1A1714"
-  fill-highlight: "#EFE7D3"   # Menu row under the pointer or keyboard (a lighter wash)
-  on-highlight: "#1A1714"
-  fill-key-hover: "#E9E0C8"   # A control on the keycap wash, hovered: half way to fill-selected
+  fill-selected: "#D0C5B2"    # Chosen segment, tab or option (a sand, 1.45:1 on the track)
+  on-selected: "#1C1712"
+  fill-highlight: "#F1EDE6"   # Menu row under the pointer or keyboard (a lighter wash)
+  on-highlight: "#1C1712"
+  fill-key-hover: "#E6E0D5"   # A control on the keycap wash, hovered: half way to fill-selected
   fill-danger: "#F7DCD6"      # Highlighted destructive menu row
   on-danger: "#991B1B"
-  switch-on: "#3F3429"        # A switch that is on: the accent, as a checked box
+  switch-on: "#2A231C"        # A switch that is on: the accent, as a checked box
 
   # ── Borders ────────────────────────────────────────────────────────────────
-  border-subtle: "#E7DCBF"
-  border: "#D9CFA9"
-  border-strong: "#B8A47E"
+  border-subtle: "#E9E3D9"
+  border: "#DCD4C6"
+  border-strong: "#B3A795"
 
   # ── Text ───────────────────────────────────────────────────────────────────
-  on-surface: "#1A1714"       # Ink
-  on-surface-2: "#4B3E32"
-  on-surface-muted: "#6E604F"
-  on-surface-subtle: "#7A6A54" # AA floor against bg-page
-  on-accent: "#FFFDF7"
-  tooltip-text: "#1A1714"
-  tooltip-border: "#D9CFA9"   # A hairline edge in both themes
+  on-surface: "#1C1712"       # Ink
+  on-surface-2: "#473D33"
+  on-surface-muted: "#6B5F51"
+  on-surface-subtle: "#75685A" # AA floor against bg-page
+  on-accent: "#FFFEFB"
+  tooltip-text: "#1C1712"
+  tooltip-border: "#D6CDBE"   # A hairline edge in both themes
 
   # ── Agent identity chips ───────────────────────────────────────────────────
   accent-blue: "#5AA8E2"
@@ -72,22 +72,22 @@ colors:
   error: "#B91C1C"
   error-subtle: "rgba(185, 28, 28, 0.08)"
   error-container: "#F5E5DB"  # error-subtle flattened over bg-page
-  info: "#4B3E32"             # quiet: ink-2 on the keycap wash (not blue)
-  info-subtle: "#F0E9D4"
+  info: "#473D33"             # quiet: ink-2 on the keycap wash (not blue)
+  info-subtle: "#F0ECE4"
   diff-add-text: "#166534"
   diff-add-bg: "rgba(22, 163, 74, 0.16)"
   diff-del-text: "#991B1B"
   diff-del-bg: "rgba(185, 28, 28, 0.14)"
 
   # ── Syntax highlighting ────────────────────────────────────────────────────
-  syn-comment: "#6E604F"
+  syn-comment: "#6B5F51"
   syn-keyword: "#7C3AED"
   syn-function: "#026F9E"
   syn-variable: "#B91C1C"
   syn-string: "#15702F"
   syn-number: "#8A5A00"
   syn-type: "#A04A07"
-  syn-operator: "#4B3E32"
+  syn-operator: "#473D33"
 
   # ── Chart markers ──────────────────────────────────────────────────────────
   marker-blue: "#0284C7"

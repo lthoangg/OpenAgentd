@@ -66,7 +66,7 @@ describe('theme', () => {
     applyTheme('light')
 
     meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-openagentd-theme]')
-    expect(meta?.content).toBe('#FAF6EC')
+    expect(meta?.content).toBe('#FBF9F5')
     expect(document.documentElement.classList.contains('light')).toBe(true)
   })
 

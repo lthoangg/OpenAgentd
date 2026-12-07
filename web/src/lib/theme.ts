@@ -30,7 +30,7 @@ export function themeStorageKey(): string {
   return windowScopedKey(THEME_STORAGE_KEY)
 }
 const THEME_COLOR: Record<ResolvedTheme, string> = {
-  light: '#FAF6EC',
+  light: '#FBF9F5',
   dark: '#15110D',
 }
 

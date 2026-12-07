@@ -41,17 +41,17 @@ is "look at this" (Needs you, Plan, warnings), Error is failed.
 
 | Role | Dark | Light | Today's token |
 |---|---|---|---|
-| Stage | #0B0907 | #EDE5D0 | new |
-| Panel | #15110D | #FFFBF1 | `--bg-page` / `--bg-card` |
-| Raised | #1C1813 | #FAF6EC | `--bg-card` / `--bg-input` |
-| Wash | #2A2219 | #F0E9D4 | `--bg-key` |
-| Selected | #372D22 | #EFE7D3 | `--color-fill-highlight` |
-| Line | #2C231A | #E7DCBF | `--color-border-subtle` |
-| Line strong | #3A2F23 | #D9CFA9 | `--color-border` |
-| Ink | #F5EBD8 | #1A1714 | `--color-text` |
-| Ink 2 | #D3C5AD | #4B3E32 | `--color-text-2` |
-| Muted | #AF9F85 | #6E604F | `--color-text-muted` |
-| Primary | #F5EBD8 | #2D241B | `--bg-send` |
+| Stage | #0B0907 | #E7E2D9 | new |
+| Panel | #15110D | #FFFEFB | `--bg-page` / `--bg-card` |
+| Raised | #1C1813 | #FBF9F5 | `--bg-card` / `--bg-input` |
+| Wash | #2A2219 | #F0ECE4 | `--bg-key` |
+| Selected | #372D22 | #F1EDE6 | `--color-fill-highlight` |
+| Line | #2C231A | #E9E3D9 | `--color-border-subtle` |
+| Line strong | #3A2F23 | #DCD4C6 | `--color-border` |
+| Ink | #F5EBD8 | #1C1712 | `--color-text` |
+| Ink 2 | #D3C5AD | #473D33 | `--color-text-2` |
+| Muted | #AF9F85 | #6B5F51 | `--color-text-muted` |
+| Primary | #F5EBD8 | #241E18 | `--bg-send` |
 | Live | #7CC2F0 | #5AA8E2 | `--accent-blue` |
 | Done | #92E0B0 | #15573D | `--accent-green-text` |
 | Attention | #FCC780 | #873E05 | `--accent-orange-text` |

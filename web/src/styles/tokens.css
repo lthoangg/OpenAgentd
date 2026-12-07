@@ -50,6 +50,8 @@
 
     /* The stage behind the floating panels (design/redesign.md → Stage layout). */
     --bg-stage:          #0B0907;
+    /* The hairline already lifts a panel off the dark stage. */
+    --shadow-panel:      none;
 
     /* Surfaces
      * Same ordering as light mode, not an inversion of the tones: the sidebar
@@ -189,52 +191,55 @@
     color-scheme: light;
 
     /* The stage behind the floating panels: a deeper paper. */
-    --bg-stage:          #EDE5D0;
+    --bg-stage:          #E7E2D9;
+    /* On paper the hairline is the stage's own tone, so a faint warm shadow
+     * gives the panel the edge the dark theme gets from its border. */
+    --shadow-panel:      0 0 0 1px rgba(28, 23, 18, 0.05), 0 1px 3px rgba(28, 23, 18, 0.06);
 
     /* Surfaces */
-    --bg-page:           #FAF6EC;
-    --bg-sidebar:        #F5EFDD;
-    --bg-card:           #FFFBF1;
-    --bg-input:          #FAF6EC;
-    --bg-key:            #F0E9D4;
-    --bg-send:           #2D241B;
-    --color-surface:     #FFFDF7;
-    --color-surface-2:   #F5EBD8;
-    --color-bg-elevated: #FFFDF7;
+    --bg-page:           #FBF9F5;
+    --bg-sidebar:        #F5F2EC;
+    --bg-card:           #FFFEFB;
+    --bg-input:          #FBF9F5;
+    --bg-key:            #F0ECE4;
+    --bg-send:           #241E18;
+    --color-surface:     #FFFEFB;
+    --color-surface-2:   #F2EDE4;
+    --color-bg-elevated: #FFFEFB;
 
     /* Borders */
-    --color-border-subtle: #E7DCBF;
-    --color-border:        #D9CFA9;
-    --color-border-strong: #B8A47E;
+    --color-border-subtle: #E9E3D9;
+    --color-border:        #DCD4C6;
+    --color-border-strong: #B3A795;
 
     /* Text */
-    --color-text:           #1A1714;
-    --color-text-2:         #4B3E32;
-    --color-text-muted:     #6E604F;
-    --color-text-subtle:    #7A6A54; /* AA-compliant on --bg-page (≥4.5:1) */
-    --color-text-on-accent: #FFFDF7;
+    --color-text:           #1C1712;
+    --color-text-2:         #473D33;
+    --color-text-muted:     #6B5F51;
+    --color-text-subtle:    #75685A; /* AA-compliant on --bg-page (≥4.5:1) */
+    --color-text-on-accent: #FFFEFB;
 
     /* Accent (UI) */
-    --color-accent:  #3F3429;
+    --color-accent:  #2A231C;
     --color-overlay: rgba(26, 23, 20, 0.40);
 
     /* Selection fills (see the dark theme): a sand clearly darker than the
      * track (1.46:1) and the menu, with the ink on it. Paper stays light: no
      * Bark blocks behind a chosen segment, a menu row or a tooltip. */
-    --color-fill-selected:   #D2C19B;
-    --color-text-on-selected: #1A1714;
+    --color-fill-selected:   #D0C5B2;
+    --color-text-on-selected: #1C1712;
     /* The menu row under the pointer or keyboard: a light wash, as a native
      * list's hover, so a moving pointer does not darken every row it crosses. */
-    --color-fill-highlight:   #EFE7D3;
-    --color-text-on-highlight: #1A1714;
+    --color-fill-highlight:   #F1EDE6;
+    --color-text-on-highlight: #1C1712;
     /* A control resting on the keycap wash, hovered: half way to the chosen
      * sand, not the border sand, which is as dark as a picked option. */
-    --color-fill-key-hover:   #E9E0C8;
+    --color-fill-key-hover:   #E6E0D5;
     --color-fill-danger:     #F7DCD6;
     --color-text-on-danger:  #991B1B;
-    --bg-tooltip:            #FFFDF7;
-    --color-tooltip-text:    #1A1714;
-    --color-tooltip-border:  #D9CFA9;
+    --bg-tooltip:            #FFFEFB;
+    --color-tooltip-text:    #1C1712;
+    --color-tooltip-border:  #D6CDBE;
 
     /* Agent chips */
     --accent-blue:        #5AA8E2;
@@ -287,14 +292,14 @@
     --color-diff-del-text:  #991B1B;
 
     /* Syntax */
-    --color-syn-comment:  #6E604F;
+    --color-syn-comment:  #6B5F51;
     --color-syn-keyword:  #7C3AED;
     --color-syn-function: #026F9E;
     --color-syn-variable: #B91C1C;
     --color-syn-string:   #15702F;
     --color-syn-number:   #8A5A00;
     --color-syn-type:     #A04A07;
-    --color-syn-operator: #4B3E32;
+    --color-syn-operator: #473D33;
 
     /* Focus + depth (see dark-mode comment). Signal Blue itself is 2.4:1 on
      * paper, so the light ring takes a deeper step of the same blue: 3:1 or

@@ -44,11 +44,11 @@ const DARK: ITheme = {
 }
 
 const LIGHT: ITheme = {
-  background: '#fffdf7',
+  background: '#fffefb',
   foreground: '#1a1714',
   cursor: '#1a1714',
-  cursorAccent: '#fffdf7',
-  selectionBackground: '#d9cfa980',
+  cursorAccent: '#fffefb',
+  selectionBackground: '#dcd4c680',
   black: '#1a1714',
   brightBlack: '#6e604f',
   red: '#a71c24',
@@ -63,8 +63,8 @@ const LIGHT: ITheme = {
   brightMagenta: '#8b5cf6',
   cyan: '#0f766e',
   brightCyan: '#0d9488',
-  white: '#f5efdd',
-  brightWhite: '#fffdf7',
+  white: '#f5f2ec',
+  brightWhite: '#fffefb',
 }
 
 export const TERMINAL_THEMES: Record<TerminalResolvedTheme, ITheme> = {

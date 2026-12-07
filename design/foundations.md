@@ -7,11 +7,11 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 The palette is a warm neutral ramp — cream through sepia to ink — with color
 reserved almost entirely for *meaning*. Nothing is decorative.
 
-- **Primary (#3F3429) — "Bark."** The UI accent. Warm dark brown-grey used for
+- **Primary (#2A231C) — "Bark."** The UI accent. Warm dark brown-grey used for
   emphasis, selected states, and the inverted send action. Deliberately near-ink
   rather than a saturated brand hue: the loudest thing on screen should be the
   user's content, not the chrome.
-- **Secondary (#6E604F) — "Sepia."** Utility text: metadata, timestamps,
+- **Secondary (#6B5F51) — "Sepia."** Utility text: metadata, timestamps,
   placeholders, inactive labels. Passes AA on every paper surface.
 - **Tertiary (#5AA8E2) — "Signal Blue."** The logo's dot (the agent) and
   keyboard focus, nothing else. Blue is used for the focus ring instead of
@@ -22,17 +22,17 @@ reserved almost entirely for *meaning*. Nothing is decorative.
   selection takes `fill-selected`; hover, drag, drop and open states use the
   warm ramp. Data keeps its own hues (syntax, charts, terminal colours).
   Lint: `stray-blue`, `focus-colour-off-focus`.
-- **Neutral (#FAF6EC) — "Paper."** The page foundation. Warmer and softer than
+- **Neutral (#FBF9F5) — "Paper."** The page foundation. Warmer and softer than
   white, which keeps long agent transcripts comfortable.
 
 ### Surface ramp
 
 Surfaces step tonally, not by elevation. Cards sit *lighter* than the page:
 
-`bg-sidebar (#F5EFDD)` → `bg-page (#FAF6EC)` → `bg-card (#FFFBF1)` → `surface (#FFFDF7)`
+`bg-sidebar (#F5F2EC)` → `bg-page (#FBF9F5)` → `bg-card (#FFFEFB)` → `surface (#FFFEFB)`
 
-`bg-key (#F0E9D4)` is the "keycap" wash — hover and pressed states, the header
-strips of dense section cards, and keyboard-shortcut badges. `bg-send (#2D241B)` is the one
+`bg-key (#F0ECE4)` is the "keycap" wash — hover and pressed states, the header
+strips of dense section cards, and keyboard-shortcut badges. `bg-send (#241E18)` is the one
 inverted surface, reserved for the composer's send action.
 
 ### Selection fills
@@ -42,7 +42,7 @@ its text in `on-selected`; a tooltip is a
 `bg-tooltip` chip. The fills read **at a glance** but stay calm: a tone
 1.4–1.8:1 off the track and the menu, with the normal text colour on it, as a
 native segmented control marks its choice (a 1.2:1 step left Light / Dark /
-System looking unchosen). Paper stays light: a sand fill (`#D2C19B`, 1.46:1
+System looking unchosen). Paper stays light: a sand fill (`#D0C5B2`, 1.45:1
 on the keycap track) with ink, a pale rose for a destructive row, and a light
 tooltip card with a hairline edge; no Bark blocks. Dark is **not** the
 near-white accent (a cream block on a dark window glows brighter than the
@@ -55,14 +55,14 @@ fills light and dark fills well below the text tone, and the lint
 
 The menu row under the pointer or the keyboard takes `fill-highlight` with
 `on-highlight`: a wash softer than a chosen segment (1.12–1.35:1 on the menu;
-`#EFE7D3` on paper, `#372D22` on dark), as a native list's hover, because it
+`#F1EDE6` on paper, `#372D22` on dark), as a native list's hover, because it
 follows every pointer move and a sand block would darken each row it crosses.
 The ✓ marks the chosen row, not the fill. Increase contrast lifts it to 3:1
 like the other fills.
 
 A control resting on the keycap wash (a default or subtle button, a chip, a
 question's unchosen option, a copy button on a code block) hovers to
-`fill-key-hover`, half way between `bg-key` and `fill-selected` (`#E9E0C8` on
+`fill-key-hover`, half way between `bg-key` and `fill-selected` (`#E6E0D5` on
 paper, `#332A20` on dark), never to a border tone: the border sand is as dark
 as the chosen fill, so a hovered option looked picked. A press steps on to the
 border tone. Lint: `border-tone-hover`.
@@ -94,25 +94,25 @@ Front-matter tokens carry the canonical light values; substitute these when
 
 | Token | Light | Dark |
 |---|---|---|
-| `bg-page` / `bg-input` | `#FAF6EC` | `#15110D` |
-| `bg-sidebar` | `#F5EFDD` | `#110D0A` |
-| `bg-card` | `#FFFBF1` | `#1C1813` |
-| `bg-key` | `#F0E9D4` | `#2A2219` |
-| `bg-send` | `#2D241B` | `#F5EBD8` |
-| `fill-selected` / `on-selected` | `#D2C19B` / `#1A1714` | `#4A3C2E` / `#F5EBD8` |
-| `fill-highlight` / `on-highlight` (menu row under pointer or keyboard) | `#EFE7D3` / `#1A1714` | `#372D22` / `#F5EBD8` |
-| `fill-key-hover` (keycap control, hovered) | `#E9E0C8` | `#332A20` |
+| `bg-page` / `bg-input` | `#FBF9F5` | `#15110D` |
+| `bg-sidebar` | `#F5F2EC` | `#110D0A` |
+| `bg-card` | `#FFFEFB` | `#1C1813` |
+| `bg-key` | `#F0ECE4` | `#2A2219` |
+| `bg-send` | `#241E18` | `#F5EBD8` |
+| `fill-selected` / `on-selected` | `#D0C5B2` / `#1C1712` | `#4A3C2E` / `#F5EBD8` |
+| `fill-highlight` / `on-highlight` (menu row under pointer or keyboard) | `#F1EDE6` / `#1C1712` | `#372D22` / `#F5EBD8` |
+| `fill-key-hover` (keycap control, hovered) | `#E6E0D5` | `#332A20` |
 | `fill-danger` / `on-danger` (highlighted destructive row) | `#F7DCD6` / `#991B1B` | `#6B2724` / `#F5EBD8` |
-| `bg-tooltip` / `tooltip-text` / `tooltip-border` | `#FFFDF7` / `#1A1714` / `#D9CFA9` | `#2E251C` / `#F5EBD8` / `#4D3E2D` |
-| `switch-on` | `#3F3429` (accent; white thumb) | `#F5EBD8` (accent; near-black thumb) |
-| `surface` / `surface-2` | `#FFFDF7` / `#F5EBD8` | `#221C16` / `#2A2219` |
-| `color-bg-elevated` | `#FFFDF7` | `#221C16` |
-| `border-subtle` / `border` / `border-strong` | `#E7DCBF` / `#D9CFA9` / `#B8A47E` | `#2C231A` / `#3A2F23` / `#6A5640` |
-| `on-surface` | `#1A1714` | `#F5EBD8` |
-| `on-surface-2` | `#4B3E32` | `#D3C5AD` |
-| `on-surface-muted` | `#6E604F` | `#AF9F85` |
-| `on-surface-subtle` | `#7A6A54` | `#A4937B` |
-| `primary` (accent) | `#3F3429` | `#F5EBD8` |
+| `bg-tooltip` / `tooltip-text` / `tooltip-border` | `#FFFEFB` / `#1C1712` / `#D6CDBE` | `#2E251C` / `#F5EBD8` / `#4D3E2D` |
+| `switch-on` | `#2A231C` (accent; white thumb) | `#F5EBD8` (accent; near-black thumb) |
+| `surface` / `surface-2` | `#FFFEFB` / `#F2EDE4` | `#221C16` / `#2A2219` |
+| `color-bg-elevated` | `#FFFEFB` | `#221C16` |
+| `border-subtle` / `border` / `border-strong` | `#E9E3D9` / `#DCD4C6` / `#B3A795` | `#2C231A` / `#3A2F23` / `#6A5640` |
+| `on-surface` | `#1C1712` | `#F5EBD8` |
+| `on-surface-2` | `#473D33` | `#D3C5AD` |
+| `on-surface-muted` | `#6B5F51` | `#AF9F85` |
+| `on-surface-subtle` | `#75685A` | `#A4937B` |
+| `primary` (accent) | `#2A231C` | `#F5EBD8` |
 | `accent-blue` (solid / soft / text) | `#5AA8E2` / `#DCEEFB` / `#174A73` | `#7CC2F0` / `#1E3A52` / `#9DD0F5` |
 | `focus-ring` | `#2569A0` | `#7CC2F0` |
 | `accent-green` (solid / soft / text) | `#3DA66A` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |

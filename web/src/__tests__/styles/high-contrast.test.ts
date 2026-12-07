@@ -73,8 +73,8 @@ describe('prefers-contrast: more', () => {
   }
 
   it('leaves the regular tokens as they were', () => {
-    expect(props(baseTokens, /:root,\s*:root\.light\s*\{/)['--color-text-muted']).toBe('#6E604F')
-    expect(props(baseTokens, /:root,\s*:root\.light\s*\{/)['--color-border']).toBe('#D9CFA9')
+    expect(props(baseTokens, /:root,\s*:root\.light\s*\{/)['--color-text-muted']).toBe('#6B5F51')
+    expect(props(baseTokens, /:root,\s*:root\.light\s*\{/)['--color-border']).toBe('#DCD4C6')
     expect(props(baseTokens, /:root\.dark\s*\{/)['--color-text-muted']).toBe('#AF9F85')
     expect(props(baseTokens, /:root\.dark\s*\{/)['--color-border']).toBe('#3A2F23')
   })

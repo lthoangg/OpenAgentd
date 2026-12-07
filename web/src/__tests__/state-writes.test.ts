@@ -350,6 +350,25 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
   },
+  // ambient
+  'island presence': {
+    file: 'island/island-state.ts',
+    // Held by ``useReducer(islandPresenceStep)`` in ``Island``.
+    fields: ['presence'],
+    initial: [],
+    heldIn: {
+      file: 'island/Island.tsx',
+      siblings: {
+        status: "the shell's last snapshot of the sessions: status data",
+        geometry: "the notch's size and place: data from the shell",
+        settings: 'the island settings: data from the shell',
+        hover: 'which control the pointer is over: a pointer reading',
+        menuStatus: 'the snapshot frozen while a native menu is up; null without a menu, so one field',
+        listHeight: "the open list's measured height: a layout measure",
+        later: 'the rows put off with Later: data the user chose',
+      },
+    },
+  },
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Check, CircleAlert, Pause, WifiOff, X } from 'lucide-react'
@@ -33,6 +33,7 @@ import {
   serversWithoutLater,
   withoutLater,
 } from './status'
+import { ISLAND_HIDDEN, canvasUp, islandPresenceStep, listPinned, pillOut, wantsPill } from './island-state'
 
 const STATE_COMMAND = 'island_state'
 const FIT_COMMAND = 'island_fit'
@@ -225,16 +226,12 @@ export function Island() {
   const [hover, setHover] = useState<{ inside: boolean; hit: string | null }>(NO_HOVER)
   const [menuStatus, setMenuStatus] = useState<IslandStatus | null>(null)
   const [listHeight, setListHeight] = useState(0)
-  /** The pill is out of the notch (false while it grows out or shrinks back). */
-  const [open, setOpen] = useState(false)
-  /** The pill is shrinking back in; the canvas stays up until it has. */
-  const [closing, setClosing] = useState(false)
-  /** The list was opened by a click on the pill. */
-  const [pinned, setPinned] = useState(false)
+  /** The pill's way in and out of the notch, and a list a click opened (island-state). */
+  const [presence, send] = useReducer(islandPresenceStep, ISLAND_HIDDEN)
+  const pinned = listPinned(presence)
   /** Rows put off with "Later", by row id → what they looked like (see `rowSignature`). */
   const [later, setLater] = useState<ReadonlyMap<string, string>>(() => new Map())
   const listRef = useRef<HTMLUListElement>(null)
-  const wasVisible = useRef(false)
   /** The last snapshot seen; an older one arriving late is dropped. */
   const seenSeq = useRef<number | null>(null)
 
@@ -302,18 +299,16 @@ export function Island() {
   const hovered = menuStatus !== null || hover.inside
   const mode = islandMode(sessions, unread, hovered, settings, pinned, servers)
   const wantVisible = mode !== 'hidden'
+  // What it shows decides whether the pill is wanted; the move happens in
+  // this render, so the canvas is never asked to hide on the way to shrinking.
+  if (wantVisible !== wantsPill(presence)) send({ type: wantVisible ? 'show' : 'hide' })
 
   // The list a click opened closes again once the pointer has been away a while.
   useEffect(() => {
-    if (!pinned) return
-    if (!wantVisible) {
-      setPinned(false)
-      return
-    }
-    if (hovered) return
-    const timer = setTimeout(() => setPinned(false), PINNED_LEAVE_MS)
+    if (!pinned || hovered) return
+    const timer = setTimeout(() => send({ type: 'unpin' }), PINNED_LEAVE_MS)
     return () => clearTimeout(timer)
-  }, [pinned, hovered, wantVisible])
+  }, [pinned, hovered])
 
   // Rows that came back (changed) or went away leave nothing behind.
   useEffect(() => {
@@ -328,19 +323,12 @@ export function Island() {
   // Grow out of the notch once the canvas is up; shrink back in, then let
   // the canvas go.
   useEffect(() => {
-    if (wantVisible) {
-      wasVisible.current = true
-      setClosing(false)
-      const timer = setTimeout(() => setOpen(true), ENTER_DELAY_MS)
-      return () => clearTimeout(timer)
-    }
-    setOpen(false)
-    if (!wasVisible.current) return
-    wasVisible.current = false
-    setClosing(true)
-    const timer = setTimeout(() => setClosing(false), EXIT_MS)
+    if (presence.kind !== 'entering' && presence.kind !== 'closing') return
+    const timer = presence.kind === 'entering'
+      ? setTimeout(() => send({ type: 'entered' }), ENTER_DELAY_MS)
+      : setTimeout(() => send({ type: 'exited' }), EXIT_MS)
     return () => clearTimeout(timer)
-  }, [wantVisible])
+  }, [presence.kind])
 
   // What the pill shows while it shrinks away: the last thing it showed.
   const shown = useRef<{ mode: IslandMode; lead: string; detail: string; count: number; failed: boolean; goal: Exclude<IslandGoal['status'], 'active'> | null }>({
@@ -363,10 +351,11 @@ export function Island() {
     setListHeight(listRef.current.scrollHeight)
   }, [mode, sessions, unread, servers, moreUnread])
 
+  const open = pillOut(presence)
   const sizeMode: IslandMode = open ? mode : 'hidden'
   const width = geometry ? islandWidth(sizeMode, geometry) : 0
   const height = geometry ? islandHeight(sizeMode, geometry, listHeight) : 0
-  const visible = wantVisible || closing
+  const visible = canvasUp(presence)
 
   // Tell the shell where the pill is (its click and hover area) and whether
   // the canvas should be up. The pill is always centred on the notch.
@@ -380,7 +369,7 @@ export function Island() {
 
   const putOff = useCallback((key: string, signature: string) => {
     setLater((current) => new Map(current).set(key, signature))
-  }, [])
+  }, [setLater])
 
   const rowActions: RowActions = {
     hit,
@@ -401,8 +390,8 @@ export function Island() {
   // click on the bar goes to the session it names. Opened by a click, the
   // bar closes it again.
   const onBar = () => {
-    if (mode !== 'expanded' && !settings.expandOnHover) setPinned(true)
-    else if (pinned) setPinned(false)
+    if (mode !== 'expanded' && !settings.expandOnHover) send({ type: 'pin' })
+    else if (pinned) send({ type: 'unpin' })
     else openSession(primary)
   }
   const barAction = mode === 'expanded' ? (pinned ? 'Close the list' : 'Open in OpenAgentd') : 'Show the list'

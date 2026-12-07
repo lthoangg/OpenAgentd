@@ -399,6 +399,25 @@ describe('Island', () => {
     }
   })
 
+  // The render that stopped wanting it up told the shell to hide the canvas,
+  // and only the next one (after an effect set "closing") showed it again
+  // for the shrink: a hide and a show in one frame.
+  it('keeps the canvas up from the first frame it starts shrinking back in', async () => {
+    await mount()
+    push(status(2, [running('a', 'Refactor auth')]))
+    await waitFor(() => expect(pill().dataset.open).toBe('true'))
+    const timers = useFakeTimers()
+    try {
+      const before = fits().length
+      push(status(3, []))
+      expect(fits().slice(before).map((fit) => fit?.visible)).not.toContain(false)
+      act(() => timers.tick(1000))
+      expect(lastFit()).toMatchObject({ visible: false })
+    } finally {
+      timers.restore()
+    }
+  })
+
   it('lists what needs you, then unread sessions, then running ones, with a word on each finished or waiting row', async () => {
     await mount()
     push(status(2, [running('a', 'Docs'), waiting('w', 'Plan', 'Ship it?')], [done('d', 'Fix tooltip slide')]))

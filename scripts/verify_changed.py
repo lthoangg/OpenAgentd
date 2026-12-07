@@ -47,6 +47,8 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("mobile/src-tauri/src/**", ("verify-web",)),
     ("mobile/ios-widget/**", ("verify-web",)),
     ("mobile/android-plugin/**", ("verify-web",)),
+    # The Stage chapter: the token tests hold web/ to its values.
+    ("design/redesign.md", ("verify-web",)),
     # Files the pytest contracts in scripts/tests guard.
     ("Makefile", ("verify-scripts",)),
     ("install.sh", ("verify-scripts",)),

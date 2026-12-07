@@ -308,6 +308,10 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
   const evidence = useClaimEvidence()
   const pushToast = useToastStore((s) => s.push)
   const [confirmingClear, setConfirmingClear] = useState(false)
+  // Fade the body in only when it takes the loading lines' place. A goal
+  // already loaded as the tab opens shows at once: a fade from opacity 0
+  // with nothing to cross from read as a blank pane (Drive, stage-canvas).
+  const [fadeIn] = useState(() => !goal)
 
   const runAction = (action: GoalAction) => {
     if (!sessionId) return
@@ -331,7 +335,7 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
         <DockLinesSkeleton label="Loading the goal" className="px-4 py-4" />
       ) : (
         // The body replaces the loading lines in place: a crossfade at `fast` (DESIGN.md → Motion).
-        <div ref={scrollRef} data-result-body="" className="oa-stage-fade min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+        <div ref={scrollRef} data-result-body="" className={cn(fadeIn && 'oa-stage-fade', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y')}>
           <div className="mx-auto max-w-xl px-4 py-4 pb-safe">
             <GoalStatusPanel
               goal={goal}

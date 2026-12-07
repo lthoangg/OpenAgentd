@@ -14,7 +14,8 @@ import { ChevronRight, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { PLAN_STATUS_LABEL, planStatus, type PlanStatus } from '@/lib/plan'
+import { PLAN_STATUS_LABEL, planStatus, planStatusTone, type PlanStatus } from '@/lib/plan'
+import { Chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { formatCompactRelative, formatRelativeDate } from '@/utils/format'
 import type { SessionPlan } from '@/api/types'
@@ -34,12 +35,6 @@ export interface ActivePlanSectionProps {
   /** Colour of ``statusLabel``; the plan status's own colour by default. */
   statusClassName?: string
   className?: string
-}
-
-const STATUS_CLASS: Partial<Record<PlanStatus, string>> = {
-  approved: 'text-(--accent-green-text)',
-  done: 'text-(--accent-green-text)',
-  review: 'text-(--accent-orange-text)',
 }
 
 /** The plan's `# ` title, if it has one. */
@@ -68,7 +63,7 @@ export function ActivePlanSection({ plan, onClear, onOpen, clearing = false, sta
     setDoc(null)
   }
   const shown = status ?? planStatus(plan, false)
-  const statusClass = statusClassName ?? STATUS_CLASS[shown]
+  const tone = planStatusTone(shown)
   const statusText = statusLabel ?? PLAN_STATUS_LABEL[shown]
   const title = planTitle(plan.content)
 
@@ -76,13 +71,16 @@ export function ActivePlanSection({ plan, onClear, onOpen, clearing = false, sta
     <div className={cn('flex shrink-0 items-center gap-2 border-b border-(--color-border-subtle) px-2.5 py-1', className)} data-plan-status={shown}>
       <button type="button" aria-label="Open plan" onClick={onOpen ?? openPlan} className={SUMMARY_ROW_BUTTON_CLASS}>
         <FileText size={12} aria-hidden="true" className="shrink-0 text-(--color-text-subtle)" />
-        <span className="text-xs font-medium text-(--color-text)">Plan</span>
+        <span className="text-xs text-(--color-text)">Plan</span>
         {/* Title and status share what the 20rem popover leaves; both truncate, so a long status never pushes the row past the panel. */}
         {title && <span className="min-w-10 truncate text-xs text-(--color-text-2)" title={title}>{title}</span>}
         {plan.revision !== undefined && (
           <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">rev {plan.revision}</span>
         )}
-        {statusClass && <span data-plan-status-label title={statusText} className={cn('min-w-0 truncate text-meta font-medium', statusClass)}>{statusText}</span>}
+        {/* A caller with its own tones (the work summary's goal) keeps them; the plan's own status is a chip, as in the Plan tab. */}
+        {statusClassName
+          ? <span data-plan-status-label title={statusText} className={cn('min-w-0 truncate text-meta', statusClassName)}>{statusText}</span>
+          : (statusLabel || tone !== 'neutral') && <Chip data-plan-status-label title={statusText} tone={tone} className="min-w-0">{statusText}</Chip>}
         <span
           className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)"
           title={`Updated ${formatRelativeDate(plan.updated_at)}`}

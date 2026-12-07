@@ -32,9 +32,14 @@ import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronRight, Copy, ExternalLink, FileText, MessageSquarePlus, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
+import { ChevronRight, ExternalLink, FileText, MessageSquarePlus, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
 import type { SessionPlan, TodoItem } from '@/api/types'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
+import { CopyButton } from '@/components/ui/copy-button'
+import { IconButton } from '@/components/ui/icon-button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
+import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -45,7 +50,7 @@ import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { dismissKeyboard } from '@/hooks/use-mobile-viewport'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { planStatus, type PlanStatus } from '@/lib/plan'
+import { planStatus, planStatusTone } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
 import { queryKeys } from '@/queries/keys'
@@ -77,20 +82,11 @@ import {
 import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 /** Mirrors the server's ``PLAN_MAX_CHARS``; the feedback limit lives with the review draft. */
 export const PLAN_MAX_CHARS = 100_000
-
-const STATUS_CHIP_CLASS: Record<PlanStatus, string> = {
-  review: 'bg-(--color-warning-subtle) text-(--accent-orange-text)',
-  approved: 'bg-(--color-success-subtle) text-(--accent-green-text)',
-  done: 'bg-(--color-success-subtle) text-(--accent-green-text)',
-  changed: 'bg-(--bg-key) text-(--color-text-muted)',
-  draft: 'bg-(--bg-key) text-(--color-text-muted)',
-}
 
 const HTML_FILE = /\.html?$/i
 
@@ -120,33 +116,6 @@ interface ComposerState {
 
 function isConflict(cause: unknown): boolean {
   return typeof cause === 'object' && cause !== null && (cause as { status?: unknown }).status === 409
-}
-
-function ToolbarAction({
-  label,
-  tooltip,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string
-  tooltip?: string
-  onClick: () => void
-  disabled?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button type="button" onClick={onClick} disabled={disabled} className={DOCK_ACTION_BUTTON_CLASS} aria-label={label}>
-            {children}
-          </button>
-        }
-      />
-      <TooltipContent side="bottom">{tooltip ?? label}</TooltipContent>
-    </Tooltip>
-  )
 }
 
 export interface PlanTabViewProps {
@@ -302,13 +271,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     if (!compactFooter) setTurnsFocused(false)
   }, [compactFooter])
 
-  const [copied, setCopied] = useState(false)
+  const { copied, copy: copyToClipboard } = useCopyFeedback()
   const [confirmClear, setConfirmClear] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1500)
-    return () => clearTimeout(timer)
-  }, [copied])
 
   const content = plan?.content ?? ''
   const parts = useMemo(() => splitPlanAppendix(content), [content])
@@ -355,7 +319,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   }
 
   const status = planStatus(plan, Boolean(review), { todos, goal: goalData?.goal })
-  const chip = { label: workStatusLabel(plan, Boolean(review), { todos, goal: goalData?.goal }), className: STATUS_CHIP_CLASS[status] }
+  const chipLabel = workStatusLabel(plan, Boolean(review), { todos, goal: goalData?.goal })
   // A server without plan revisions (v2) has no edit route.
   const canEdit = plan.revision !== undefined && Boolean(sessionId)
   const unsavedEdits = hasUnsavedEdits(planEditor, plan.content)
@@ -466,7 +430,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   }
 
   const copy = () => {
-    void navigator.clipboard?.writeText(content).then(() => setCopied(true), () => {})
+    void copyToClipboard(content).then((ok) => {
+      if (!ok) useToastStore.getState().push({ tone: 'error', title: "Couldn't copy the plan" })
+    })
   }
 
   // An approved plan with a Done when and no goal on it can run as one later,
@@ -514,16 +480,14 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) pl-3 pr-1.5">
-        <span className="text-xs font-medium text-(--color-text)">Plan</span>
-        <span className={cn('inline-flex h-5 shrink-0 items-center rounded-full px-2 text-meta font-medium', chip.className)}>
-          {chip.label}
-        </span>
+      <CanvasToolbar className="pr-1.5">
+        <span className="text-xs text-(--color-text)">Plan</span>
+        <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>
         {plan.revision !== undefined && (
-          <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-subtle)">rev {plan.revision}</span>
+          <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">rev {plan.revision}</span>
         )}
         <span
-          className="hidden shrink-0 font-mono text-meta tabular-nums text-(--color-text-subtle) sm:inline"
+          className="hidden shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted) sm:inline"
           title={`Updated ${formatRelativeDate(plan.updated_at)}`}
         >
           {formatCompactRelative(plan.updated_at)}
@@ -549,7 +513,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             trigger={<MoreHorizontal size={14} aria-hidden="true" />}
             aria-label="More plan actions"
             align="end"
-            className={cn(DOCK_ACTION_BUTTON_CLASS, 'justify-center border-0 bg-transparent p-0 [&>svg]:hidden')}
+            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), '[&>svg]:hidden')}
             panelClassName="w-48"
           >
             {[
@@ -565,29 +529,25 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
           </Dropdown>
         ) : null}
         {!mobile && canEdit && !editing && (
-          <ToolbarAction label="Edit plan" onClick={startEditing}>
-            <Pencil size={14} aria-hidden="true" />
-          </ToolbarAction>
+          <IconButton label="Edit plan" onClick={startEditing}>
+            <Pencil aria-hidden="true" />
+          </IconButton>
         )}
         {!mobile && plan.workspace_path && onOpenFile && (
-          <ToolbarAction label="Open file" tooltip={plan.workspace_path} onClick={() => onOpenFile(plan.workspace_path as string)}>
-            <ExternalLink size={14} aria-hidden="true" />
-          </ToolbarAction>
+          <IconButton label="Open file" onClick={() => onOpenFile(plan.workspace_path as string)}>
+            <ExternalLink aria-hidden="true" />
+          </IconButton>
         )}
-        {!mobile && (
-          <ToolbarAction label={copied ? 'Copied' : 'Copy plan'} onClick={copy}>
-            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          </ToolbarAction>
-        )}
+        {!mobile && <CopyButton label="Copy plan" size="toolbar" text={content} />}
         {!mobile && onClearPlan && (
-          <ToolbarAction
+          <IconButton
             label="Clear plan…"
-            tooltip={review ? 'The plan is awaiting review.' : 'Stops using this plan in the chat; the file stays.'}
-            onClick={() => setConfirmClear(true)}
             disabled={Boolean(review)}
+            disabledReason="The plan is awaiting review."
+            onClick={() => setConfirmClear(true)}
           >
-            <Unlink size={14} aria-hidden="true" />
-          </ToolbarAction>
+            <Unlink aria-hidden="true" />
+          </IconButton>
         )}
         {onClearPlan && (
           <ConfirmDialog
@@ -599,7 +559,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             onConfirm={onClearPlan}
           />
         )}
-      </div>
+      </CanvasToolbar>
 
       {editing ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">

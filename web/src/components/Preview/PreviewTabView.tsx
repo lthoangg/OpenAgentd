@@ -29,7 +29,7 @@ import {
 } from 'lucide-react'
 import { useToastStore } from '@/stores/useToastStore'
 import { type PreviewInfo, type PreviewTarget, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
@@ -37,12 +37,11 @@ import { cn } from '@/lib/utils'
 import { usePlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { WORKSPACE_TREE_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
-import { DOCK_ACTION_BUTTON_CLASS } from '../WorkspacePanel/dock-tab-styles'
 import { DEVICE_PRESETS, type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { PreviewAddress } from './PreviewAddress'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { PreviewConsole } from './PreviewConsole'
-import { ToolbarButton } from './ToolbarButton'
+import { IconButton } from '@/components/ui/icon-button'
 import { useElementSize } from './use-element-size'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { useShortcut } from '@/lib/keyboard/hooks'
@@ -120,6 +119,9 @@ function siblingsSignature(files: { path: string; mtime: number }[] | undefined,
 const DESIGN_CHORD = { key: 'C', code: 'KeyC', alt: true } as const
 /** Chords the page forwards besides the app's own: Comment and ⌃Tab between tabs. */
 const PAGE_EXTRA_CHORDS = [DESIGN_CHORD, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD]
+
+/** A phone's bar tool: 44px and round, a 20px glyph (forced, or the toolbar size wins). */
+const PHONE_TOOL_CLASS = 'size-11! rounded-full! [&_svg]:size-5!'
 
 export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, onSendComments, onOpenTarget, active = true, onRequestClose }: PreviewTabViewProps) {
   const reach = previewMode()
@@ -708,6 +710,9 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     )
   }
 
+  // A phone's bottom bar: thumb-sized 44px round tools with 20px glyphs.
+  const phoneTool = phone ? PHONE_TOOL_CLASS : undefined
+
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       {/* A phone's bar is last on screen (order-last); the line sits just above it. */}
@@ -724,15 +729,15 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           phone ? 'order-last flex-wrap justify-around gap-y-1 border-t px-2 pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]' : 'border-b',
         )}
       >
-        <ToolbarButton label="Back" onClick={() => post({ type: 'history', dir: -1 })} disabled={!ready || pageDown} disabledReason={navReason('back')}>
+        <IconButton className={phoneTool} label="Back" onClick={() => post({ type: 'history', dir: -1 })} disabled={!ready || pageDown} disabledReason={navReason('back')}>
           <ArrowLeft size={14} aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton label="Forward" onClick={() => post({ type: 'history', dir: 1 })} disabled={!ready || pageDown} disabledReason={navReason('forward')}>
+        </IconButton>
+        <IconButton className={phoneTool} label="Forward" onClick={() => post({ type: 'history', dir: 1 })} disabled={!ready || pageDown} disabledReason={navReason('forward')}>
           <ArrowRight size={14} aria-hidden="true" />
-        </ToolbarButton>
-        <ToolbarButton label="Refresh" onClick={() => void reload()}>
+        </IconButton>
+        <IconButton className={phoneTool} label="Refresh" onClick={() => void reload()}>
           <RefreshCw size={14} aria-hidden="true" />
-        </ToolbarButton>
+        </IconButton>
         <PreviewAddress
           url={displayUrl}
           phone={phone}
@@ -746,7 +751,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           <span
             role="status"
             title={`The agent is using this page (${agentAction})`}
-            className="flex h-5 shrink-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-meta font-medium text-(--color-text-2)"
+            className="flex h-5 shrink-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-meta text-(--color-text-2)"
           >
             <Bot size={12} aria-hidden="true" />
             <span className="hidden @lg:inline">Agent</span>
@@ -759,12 +764,12 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           onValueChange={(value) => setDeviceId(devicePreset(value).id)}
           align="end"
           dense
-          // rounded-xs: the address bar's corners, not the form trigger's rounded-md.
+          // rounded-md: a 28px control's corner, not the form trigger's.
           // dense: 28px on touch too, so it fits the 32px toolbar.
           // A phone's button is plain like the tools beside it, and takes the
           // pressed keycap fill while a fixed size is chosen: the page is then
           // not at the phone's own width.
-          className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !size && 'bg-transparent! text-(--color-text-muted)!') : 'h-7 shrink-0 gap-1 rounded-xs px-1.5 text-meta'}
+          className={phone ? cn('h-11! shrink-0 gap-1 rounded-full! px-3 text-meta [&_svg]:size-5', !size && 'bg-transparent! text-(--color-text-muted)!') : 'h-7 shrink-0 gap-1 rounded-md px-1.5 text-meta'}
           trigger={null}
           // The icon always; the size's name once the panel has room for it.
           renderValue={() => (
@@ -781,14 +786,14 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           ))}
         </Dropdown>
         {phone && size && (
-          <ToolbarButton label={rotated ? 'Rotate back' : 'Rotate'} onClick={() => setRotated((r) => !r)}>
+          <IconButton className={phoneTool} label={rotated ? 'Rotate back' : 'Rotate'} onClick={() => setRotated((r) => !r)}>
             <RotateCw size={14} aria-hidden="true" />
-          </ToolbarButton>
+          </IconButton>
         )}
         {phone && (
-          <ToolbarButton label={designLabel} onClick={() => toggleDesignRef.current()} disabled={designDisabled} pressed={mode === 'inspect'}>
+          <IconButton className={phoneTool} label={designLabel} onClick={() => toggleDesignRef.current()} disabled={designDisabled} pressed={mode === 'inspect'}>
             <MousePointerClick size={14} aria-hidden="true" />
-          </ToolbarButton>
+          </IconButton>
         )}
         {phone ? (
           // Phones: the rarer tools share one menu, so the address keeps room.
@@ -807,7 +812,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
               </span>
             }
             // overflow-visible: the trigger's label truncates, which would cut the error count.
-            className={cn(DOCK_ACTION_BUTTON_CLASS, 'size-11! justify-center! rounded-full! border-0 bg-transparent p-0! [&>span]:justify-center [&>span]:overflow-visible [&>svg]:hidden [&_svg]:size-5')}
+            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), PHONE_TOOL_CLASS, 'p-0! [&>span]:justify-center [&>span]:overflow-visible [&>svg]:hidden')}
             panelClassName="w-56"
           >
             {[
@@ -817,12 +822,12 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           </Dropdown>
         ) : null}
         {!phone && size && (
-          <ToolbarButton label="Rotate" onClick={() => setRotated((r) => !r)} pressed={rotated}>
+          <IconButton className={phoneTool} label="Rotate" onClick={() => setRotated((r) => !r)} pressed={rotated}>
             <RotateCw size={14} aria-hidden="true" />
-          </ToolbarButton>
+          </IconButton>
         )}
         {!phone && (
-        <ToolbarButton label={consoleLabel} onClick={() => setConsoleOpen((o) => !o)} pressed={consoleOpen}>
+        <IconButton className={phoneTool} label={consoleLabel} onClick={() => setConsoleOpen((o) => !o)} pressed={consoleOpen}>
           <span className="relative">
             <SquareTerminal size={14} aria-hidden="true" />
             {errorCount > 0 && (
@@ -831,28 +836,30 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
               </span>
             )}
           </span>
-        </ToolbarButton>
+        </IconButton>
         )}
         {!phone && (
-        <ToolbarButton
+        <IconButton
+          className={phoneTool}
           label={designLabel}
           onClick={() => toggleDesignRef.current()}
           disabled={designDisabled}
           pressed={mode === 'inspect'}
         >
           <MousePointerClick size={14} aria-hidden="true" />
-        </ToolbarButton>
+        </IconButton>
         )}
         {/* A relayed page lives on this app's relay, which another browser cannot use. */}
         {!phone && (
-        <ToolbarButton
+        <IconButton
+          className={phoneTool}
           label={openLabel}
           onClick={() => pageUrl && void openExternalUrl(pageUrl)}
           disabled={openDisabled}
           disabledReason={reach === 'relay' ? undefined : 'No page loaded yet'}
         >
           <ExternalLink size={14} aria-hidden="true" />
-        </ToolbarButton>
+        </IconButton>
         )}
       </div>
       {!phone && commentingLine}

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Copy, Download, Search } from 'lucide-react'
+import { Copy, Download, RefreshCw, Search } from 'lucide-react'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/context-menu'
@@ -18,8 +20,6 @@ import { documentRefCandidates, resolveDocumentRef } from '@/utils/file-refs'
 import { formatBytes } from '@/utils/format'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { WorkspaceFileInfo } from '@/api/types'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
-import { DockRefreshButton } from './DockRefreshButton'
 import { HtmlFileFrame } from './HtmlFileFrame'
 
 interface FilePreviewSubPanelProps {
@@ -192,54 +192,41 @@ export function FilePreviewSubPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) pr-1 pl-3">
+      <CanvasToolbar
+        actions={
+          <>
+            {switchable && (
+              <SegmentedControl
+                label={markdown ? 'Markdown view' : 'Page view'}
+                size="sm"
+                value={markdownView}
+                onChange={(value) => setView({ path: file.path, value })}
+                options={MARKDOWN_VIEW_OPTIONS}
+                className="mr-1"
+              />
+            )}
+            <IconButton label={downloadLabel} disabled={deleted} onClick={() => void downloadWorkspaceFile(workspace, file)}>
+              <Download aria-hidden="true" />
+            </IconButton>
+            {canCopyFileContents(file) && <CopyFileButton workspace={workspace} file={file} />}
+            {findable && (
+              <IconButton label="Find in file" aria-keyshortcuts="Meta+F" onClick={() => setFindRequest((n) => n + 1)}>
+                <Search aria-hidden="true" />
+              </IconButton>
+            )}
+            {onRefresh && (
+              <IconButton label="Refresh file" onClick={onRefresh}>
+                <RefreshCw aria-hidden="true" />
+              </IconButton>
+            )}
+          </>
+        }
+      >
         <FilePathLabel workspace={workspace} path={file.path} mobile={mobile} />
         {file.size > 0 && (
-          <span className="hidden shrink-0 font-mono text-meta text-(--color-text-subtle) md:inline">{formatBytes(file.size)}</span>
+          <span className="hidden shrink-0 font-mono text-meta text-(--color-text-muted) md:inline">{formatBytes(file.size)}</span>
         )}
-        <div className="flex shrink-0 items-center gap-0.5">
-          {switchable && (
-            <SegmentedControl
-              label={markdown ? 'Markdown view' : 'Page view'}
-              size="sm"
-              value={markdownView}
-              onChange={(value) => setView({ path: file.path, value })}
-              options={MARKDOWN_VIEW_OPTIONS}
-              className="mr-1"
-            />
-          )}
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => void downloadWorkspaceFile(workspace, file)}
-                  disabled={deleted}
-                  aria-label={downloadLabel}
-                  className={DOCK_ACTION_BUTTON_CLASS}
-                >
-                  <Download size={14} aria-hidden="true" />
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">{downloadLabel}</TooltipContent>
-          </Tooltip>
-          {canCopyFileContents(file) && <CopyFileButton workspace={workspace} file={file} />}
-          {findable && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button type="button" onClick={() => setFindRequest((n) => n + 1)} aria-label="Find in file" aria-keyshortcuts="Meta+F" className={DOCK_ACTION_BUTTON_CLASS}>
-                    <Search size={14} aria-hidden="true" />
-                  </button>
-                }
-              />
-              <TooltipContent side="bottom">Find in file</TooltipContent>
-            </Tooltip>
-          )}
-          {onRefresh && <DockRefreshButton label="Refresh file" onClick={onRefresh} />}
-        </div>
-      </div>
+      </CanvasToolbar>
       {/* A page's Rendered and Source replace each other in place: a crossfade at `fast`
           (DESIGN.md → Motion). Markdown keeps one view, so its file is not read again. */}
       <div key={html ? markdownView : 'file'} data-file-view={html ? markdownView : undefined} className={cn('min-h-0 flex-1 overflow-hidden', html && 'oa-fade-in-fast')}>

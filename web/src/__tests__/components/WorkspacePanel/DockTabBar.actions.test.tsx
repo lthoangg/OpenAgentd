@@ -60,15 +60,14 @@ describe('tab strip actions', () => {
     expect(screen.queryByRole('button', { name: /^Refresh/ })).toBeNull()
   })
 
-  it('draws every strip action and the tab × at the same 14px, in one 28px (36px on touch) square', () => {
+  it('draws every strip action as the shared Icon button, and the tab × at the same 14px', () => {
     const { container } = renderStrip({ maximized: true, onRefresh: () => {} })
     const buttons = within(cluster(container)).getAllByRole('button')
     expect(buttons).toHaveLength(3)
     for (const button of buttons) {
+      expect(button.hasAttribute('data-icon-button')).toBe(true)
       expect(button.querySelector('svg')?.getAttribute('width')).toBe('14')
-      expect(button.className).toContain('md:h-7')
-      expect(button.className).toContain('md:w-7')
-      expect(button.className).toContain('pointer-coarse:size-9')
+      expect(button.className).toContain('size-7')
     }
     const close = container.querySelector('[data-dock-tab="a"] [data-dock-tab-close]')!
     expect(close.querySelector('svg')?.getAttribute('width')).toBe('14')

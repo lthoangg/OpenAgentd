@@ -38,11 +38,12 @@ describe('AttachmentTabView — text', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('says when the file could not be loaded', async () => {
+  it('says when the file could not be loaded, with a Retry', async () => {
     globalThis.fetch = mock(async () => new Response('gone', { status: 404 })) as unknown as typeof fetch
     render(<AttachmentTabView item={{ type: 'text', src: '/uploads/notes.txt', name: 'notes.txt' }} />)
 
-    expect(await screen.findByText('(failed to load)')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load the file.")
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
   })
 })

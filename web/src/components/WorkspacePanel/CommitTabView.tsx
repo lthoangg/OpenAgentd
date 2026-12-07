@@ -8,8 +8,8 @@
  */
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Copy } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ChevronRight } from 'lucide-react'
+import { CopyButton } from '@/components/ui/copy-button'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { DiffPreview } from '../viewers/DiffPreview'
 import { FileTypeIcon } from '../FileTypeIcon'
@@ -24,7 +24,6 @@ import {
   formatCommitTime,
   safeDecodeURIComponent,
 } from './diff-helpers'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
 
@@ -88,22 +87,8 @@ export function CommitTabView({ workspace, commit }: CommitTabViewProps) {
     <div ref={scrollRef} className="h-full min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y">
       <header className="border-b border-(--color-border-subtle) bg-(--bg-page) px-3 py-2.5">
         <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 text-xs font-medium break-words text-(--color-text)">{subject}</p>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => void navigator.clipboard?.writeText(commit.sha)}
-                  className={cn(DOCK_ACTION_BUTTON_CLASS, '-mt-1 -mr-1')}
-                  aria-label="Copy commit ID"
-                >
-                  <Copy size={14} aria-hidden="true" />
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">Copy commit ID</TooltipContent>
-          </Tooltip>
+          <p className="min-w-0 flex-1 text-xs break-words text-(--color-text)">{subject}</p>
+          <CopyButton label="Copy commit ID" size="toolbar" text={commit.sha} className="-mt-1 -mr-1" />
         </div>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta text-(--color-text-muted)">
           <span className="font-mono text-(--color-text-subtle)">{commit.short_sha}</span>

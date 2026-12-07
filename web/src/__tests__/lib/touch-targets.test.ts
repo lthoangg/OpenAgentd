@@ -148,7 +148,9 @@ describe('controls that measured under the size rule', () => {
 
   it('grows the Changes view tabs and the review tab strip to the phone step, and their bars with them', () => {
     expect(src('ui/tabs.tsx')).toMatch(/sm: '[^']*phone:data-\[orientation=horizontal\]:h-\(--phone-control\)'/)
-    expect(src('WorkspacePanel/GitViewToolbar.tsx')).toMatch(/h-\(--spacing-toolbar\)[^"]* phone:h-auto phone:py-1"/)
+    // The bar is the shared CanvasToolbar: at least the toolbar height, so it grows around the phone-sized tabs.
+    expect(src('ui/toolbar.tsx')).toMatch(/'flex min-h-\(--spacing-toolbar\) /)
+    expect(src('WorkspacePanel/GitViewToolbar.tsx')).toMatch(/<CanvasToolbar className="[^"]*phone:py-1"/)
     expect(css).toMatch(/--phone-control: var\(--oa-phone-control\);\s*\/\*[^*]*\*\/\s*--spacing-tab-bar: calc\(var\(--phone-control\) \+ 0\.5625rem\);/)
   })
 

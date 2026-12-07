@@ -9,13 +9,12 @@
  * renders the matching ``tabpanel`` using ``gitViewPanelId`` /
  * ``gitViewTabId`` so the ids line up.
  */
-import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
+import { ChevronsDownUp, ChevronsUpDown, RefreshCw } from 'lucide-react'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { cn } from '@/lib/utils'
 import { CommitSyncBadge } from './CommitDetail'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
-import { DockRefreshButton } from './DockRefreshButton'
 
 export type GitSubTab = 'changes' | 'commits'
 
@@ -59,7 +58,7 @@ export function GitViewToolbar({
   const expandLabel = allExpanded ? 'Collapse all diffs' : 'Expand all diffs'
 
   return (
-    <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) px-2 phone:h-auto phone:py-1">
+    <CanvasToolbar className="pl-2 phone:py-1">
       <Tabs
         value={subTab}
         onValueChange={(value) => {
@@ -83,28 +82,18 @@ export function GitViewToolbar({
         </TabsList>
       </Tabs>
       {/* A phone: 16px between the 28px icons, so each keeps its 44px target. */}
-      <div className="ml-auto flex shrink-0 items-center gap-1 select-none phone:gap-4">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 select-none phone:gap-4">
         {subTab === 'changes' && allExpanded !== null && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={expandLabel}
-                  onClick={onToggleExpandAll}
-                  className={DOCK_ACTION_BUTTON_CLASS}
-                >
-                  {allExpanded
-                    ? <ChevronsDownUp size={14} aria-hidden="true" />
-                    : <ChevronsUpDown size={14} aria-hidden="true" />}
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">{expandLabel}</TooltipContent>
-          </Tooltip>
+          <IconButton label={expandLabel} onClick={onToggleExpandAll}>
+            {allExpanded ? <ChevronsDownUp aria-hidden="true" /> : <ChevronsUpDown aria-hidden="true" />}
+          </IconButton>
         )}
-        {onRefresh && <DockRefreshButton label="Refresh Git status" onClick={onRefresh} />}
+        {onRefresh && (
+          <IconButton label="Refresh Git status" onClick={onRefresh}>
+            <RefreshCw aria-hidden="true" />
+          </IconButton>
+        )}
       </div>
-    </div>
+    </CanvasToolbar>
   )
 }

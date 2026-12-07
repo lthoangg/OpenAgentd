@@ -1,7 +1,7 @@
 /** Where a session plan stands, read with its task board and the goal that runs it. */
 import { describe, expect, it } from 'bun:test'
 import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
-import { nextTask, planStatus } from '@/lib/plan'
+import { nextTask, planStatus, planStatusTone } from '@/lib/plan'
 
 const PLAN: SessionPlan = {
   content: '# Ship it\n\n## Done when\n\nIt ships.',
@@ -53,5 +53,16 @@ describe('nextTask', () => {
     expect(nextTask([task('a', 'pending'), task('b', 'in_progress')])?.task_id).toBe('b')
     expect(nextTask([task('a', 'completed'), task('b', 'pending'), task('c', 'pending')])?.task_id).toBe('b')
     expect(nextTask([task('a', 'completed')])).toBeNull()
+  })
+})
+
+describe('planStatusTone', () => {
+  // The Plan tab, the Result tab and the plan row once coloured one status three ways.
+  it('gives each plan status one chip tone', () => {
+    expect(planStatusTone('review')).toBe('warning')
+    expect(planStatusTone('approved')).toBe('success')
+    expect(planStatusTone('done')).toBe('success')
+    expect(planStatusTone('changed')).toBe('neutral')
+    expect(planStatusTone('draft')).toBe('neutral')
   })
 })

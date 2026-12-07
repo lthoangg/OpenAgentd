@@ -39,7 +39,7 @@ import {
   type GoalSessionState,
   type GoalTone,
 } from '@/lib/goal'
-import { nextTask, planStatus, type PlanStatus } from '@/lib/plan'
+import { nextTask, planStatus, planStatusTone, type PlanStatus } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
 import { formatDurationWords, formatRelativeDate } from '@/utils/format'
@@ -64,12 +64,6 @@ const NOW_CLASS: Record<GoalTone, string> = {
 const NO_GOAL_BODY = 'Approve a plan with Keep going until done and the agent works through it turn after turn until a check confirms its Done when. The result shows here.'
 /** Files named in What changed before the rest fold into "+N more". */
 const SHOWN_FILES = 3
-
-const PLAN_PILL_CLASS: Partial<Record<PlanStatus, string>> = {
-  approved: 'bg-(--accent-green-soft) text-(--accent-green-text)',
-  done: 'bg-(--accent-green-soft) text-(--accent-green-text)',
-  review: 'bg-(--accent-orange-soft) text-(--accent-orange-text)',
-}
 
 function NowLine({ now }: { now: GoalNow }) {
   return (
@@ -148,9 +142,7 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
       <h3 className="text-xs text-(--color-text-muted)">Plan</h3>
       <div className="flex items-center gap-2 rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
         <span className="min-w-0 flex-1 truncate text-(--color-text)" title={title}>{title}</span>
-        <span className={cn('shrink-0 rounded-full px-2 py-px text-meta font-medium', PLAN_PILL_CLASS[status] ?? 'bg-(--bg-key) text-(--color-text-2)')}>
-          {label}
-        </span>
+        <Chip tone={planStatusTone(status)}>{label}</Chip>
         {onOpenPlan && (
           <Button type="button" size="xs" variant="quiet" onClick={onOpenPlan}>
             Open plan

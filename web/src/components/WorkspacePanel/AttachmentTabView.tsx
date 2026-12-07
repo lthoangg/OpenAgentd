@@ -5,11 +5,13 @@
  */
 import { useEffect, useState } from 'react'
 import { Download, ExternalLink } from 'lucide-react'
+import { buttonVariants } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { FileLightboxGeneric, triggerDownload, type FileLightboxItem } from '../FileLightbox'
 import { PdfDocumentViewer } from '../PdfDocumentViewer'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 
@@ -33,6 +35,9 @@ function ImageView({ item }: { item: FileLightboxItem }) {
 
 function TextView({ item }: { item: FileLightboxItem }) {
   const [content, setContent] = useState<string | null>(item.textContent ?? null)
+  const [failed, setFailed] = useState(false)
+  // Bumped by Retry so the file is fetched again.
+  const [attempt, setAttempt] = useState(0)
   // A data: URL can be the whole file; its name and size identify it well enough.
   const scrollRef = useScrollMemory<HTMLPreElement>(`attachment:${item.name}:${item.src.startsWith('data:') ? item.src.length : item.src}`)
   useEffect(() => {
@@ -41,9 +46,10 @@ function TextView({ item }: { item: FileLightboxItem }) {
     fetch(item.src)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
       .then((t) => { if (!cancelled) setContent(t) })
-      .catch(() => { if (!cancelled) setContent('(failed to load)') })
+      .catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true }
-  }, [item.src, item.textContent])
+  }, [item.src, item.textContent, attempt])
+  if (failed) return <LoadError message="Couldn't load the file." onRetry={() => { setFailed(false); setAttempt((n) => n + 1) }} className="m-3" />
   // Until the file arrives: lines where its text will be.
   if (content === null) return <DockLinesSkeleton label="Loading attachment" lines={6} className="p-4" />
   return (
@@ -82,44 +88,32 @@ function AttachmentBody({ item }: { item: FileLightboxItem }) {
   }
 }
 
-function ToolbarButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button type="button" onClick={onClick} aria-label={label} className={DOCK_ACTION_BUTTON_CLASS}>
-            {children}
-          </button>
-        }
-      />
-      <TooltipContent side="bottom">{label}</TooltipContent>
-    </Tooltip>
-  )
-}
-
 /** One 32px toolbar (name, actions) over the attachment, like a file tab. */
 export function AttachmentTabView({ item }: { item: FileLightboxItem }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) pr-1 pl-3">
-        <p className="min-w-0 flex-1 truncate font-mono text-xs text-(--color-text)" title={item.name}>{item.name}</p>
-        <div className="flex shrink-0 items-center gap-0.5">
-          {/* A link, as in the lightbox, so the shell's link handling applies. */}
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" className={DOCK_ACTION_BUTTON_CLASS}>
-                  <ExternalLink size={14} aria-hidden="true" />
-                </a>
-              }
-            />
-            <TooltipContent side="bottom">Open in new tab</TooltipContent>
-          </Tooltip>
-          <ToolbarButton label="Download file" onClick={() => void triggerDownload(item)}>
-            <Download size={14} aria-hidden="true" />
-          </ToolbarButton>
-        </div>
-      </div>
+      <CanvasToolbar
+        title={item.name}
+        mono
+        actions={
+          <>
+            {/* A link, as in the lightbox, so the shell's link handling applies. */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" className={buttonVariants({ variant: 'quiet', size: 'icon-dense' })}>
+                    <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                }
+              />
+              <TooltipContent side="bottom">Open in new tab</TooltipContent>
+            </Tooltip>
+            <IconButton label="Download file" onClick={() => void triggerDownload(item)}>
+              <Download size={14} aria-hidden="true" />
+            </IconButton>
+          </>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-hidden">
         <AttachmentBody key={item.src} item={item} />
       </div>

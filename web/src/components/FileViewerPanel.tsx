@@ -16,10 +16,11 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { useImageReveal } from '@/hooks/useImageReveal'
 import { formatBytes } from '@/utils/format'
 import { TEXT_FILE_EXTENSIONS as TEXT_EXTENSIONS } from '@/utils/file-extensions'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
+import { IconSwap } from '@/components/ui/swap'
+import { useToastStore } from '@/stores/useToastStore'
 import { isVideoSrc } from '@/utils/workspace'
 import { PdfThumbnail } from './PdfThumbnail'
-import { DOCK_ACTION_BUTTON_CLASS } from './WorkspacePanel/dock-tab-styles'
 import { DeletedFilePreview } from './viewers/DeletedFilePreview'
 import { extOf, isMarkdownFile, MAX_GUESSED_TEXT_BYTES, MAX_TEXT_PREVIEW_BYTES } from './viewers/file-kind'
 import type { MarkdownView } from './viewers/file-kind'
@@ -51,6 +52,11 @@ function kindOf(file: WorkspaceFileInfo): FileKind {
   return 'binary'
 }
 
+/**
+ * Copy a file's contents from the file tab's toolbar. The text is read when
+ * pressed, so it is busy until it arrives; like every Copy, it turns into a
+ * ✓, says "Copied", and says so in a toast when it cannot copy.
+ */
 export function CopyFileButton({ workspace, file }: { workspace: string; file: WorkspaceFileInfo }) {
   const { copied, copy } = useCopyFeedback()
   const [busy, setBusy] = useState(false)
@@ -59,35 +65,32 @@ export function CopyFileButton({ workspace, file }: { workspace: string; file: W
   const handleCopy = async () => {
     if (busy || tooLarge) return
     setBusy(true)
+    let ok = false
     try {
       const res = await fetch(codingWorkspaceFileUrl(workspace, file.path))
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      await copy(await res.text())
+      if (res.ok) ok = await copy(await res.text())
     } catch {
-      // Best-effort copy. The user can still download/open the file.
+      ok = false
     } finally {
       setBusy(false)
     }
+    if (!ok) useToastStore.getState().push({ tone: 'error', title: "Couldn't copy the file", description: 'Download it or open it instead.' })
   }
 
-  const label = tooLarge ? 'File too large to copy' : copied ? 'Copied!' : 'Copy file contents'
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            onClick={handleCopy}
-            disabled={busy || tooLarge}
-            aria-label={label}
-            className={DOCK_ACTION_BUTTON_CLASS}
-          >
-            {copied ? <Check size={14} className="text-(--accent-green-text)" /> : busy ? <Loader2 size={14} className="animate-spin" /> : <Copy size={14} />}
-          </button>
-        }
-      />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <>
+      <IconButton
+        label="Copy file contents"
+        disabled={busy || tooLarge}
+        disabledReason={tooLarge ? 'Too large to copy' : undefined}
+        onClick={() => { void handleCopy() }}
+      >
+        <IconSwap swapKey={copied ? 'copied' : busy ? 'busy' : 'copy'}>
+          {copied ? <Check className="text-(--accent-green-text)" aria-hidden="true" /> : busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        </IconSwap>
+      </IconButton>
+      <span aria-live="polite" className="sr-only">{copied ? 'Copied' : ''}</span>
+    </>
   )
 }
 

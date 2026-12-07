@@ -27,6 +27,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Copy, Maximize2, Minimize2, MoreHorizontal, PanelRight, Plus, X } from 'lucide-react'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { TerminalTabButton } from '../Terminal/TerminalTabButton'
@@ -40,7 +41,6 @@ import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { TerminalSessionMeta } from '@/stores/useTerminalStore'
 import { SHELL_CONNECTING } from '@/stores/terminal-state'
 import {
-  DOCK_ACTION_BUTTON_CLASS,
   DOCK_TAB_LIFTED_CLASS,
   DOCK_TAB_STRIP_CLASS,
   dockTabButtonClass,
@@ -109,33 +109,24 @@ export interface DockTabBarProps {
   covering?: boolean
 }
 
-function ActionButton({ label, tooltip = label, onClick, children, expanded }: {
+/** An icon action at the strip's end; one that opens a menu says whether it is showing. */
+function ActionButton({ label, onClick, children, expanded }: {
   label: string
-  /** Hint text when it says more than the accessible name. */
-  tooltip?: string
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
   children: React.ReactNode
   /** Set on a button that opens a menu: whether it is showing. */
   expanded?: boolean
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            onClick={onClick}
-            className={cn(DOCK_ACTION_BUTTON_CLASS, 'pointer-coarse:size-9', expanded && 'bg-(--bg-key) text-(--color-text)')}
-            aria-label={label}
-            aria-haspopup={expanded === undefined ? undefined : 'menu'}
-            aria-expanded={expanded}
-          >
-            {children}
-          </button>
-        }
-      />
-      <TooltipContent side="bottom">{tooltip}</TooltipContent>
-    </Tooltip>
+    <IconButton
+      label={label}
+      onClick={onClick}
+      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-expanded={expanded}
+      className={cn(expanded && 'bg-(--bg-key) text-(--color-text)')}
+    >
+      {children}
+    </IconButton>
   )
 }
 
@@ -462,7 +453,6 @@ export function DockTabBar({
         {openItems.length > 0 && (
           <ActionButton
             label="Open in canvas"
-            tooltip="Open a view, terminal, browser or file"
             expanded={openMenuAt !== null}
             onClick={(event) => setOpenMenuAt(menuPointBelow(event.currentTarget))}
           >

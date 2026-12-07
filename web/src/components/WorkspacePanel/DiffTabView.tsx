@@ -14,9 +14,10 @@
  */
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Columns2, ExternalLink, FileDiff, Search, WrapText } from 'lucide-react'
+import { Columns2, ExternalLink, FileDiff, RefreshCw, Search, WrapText } from 'lucide-react'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { useElementWidthSelect } from '@/hooks/use-element-width'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
@@ -24,11 +25,9 @@ import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { DiffPreview } from '../viewers/DiffPreview'
 import { WORKSPACE_DIFF_STALE_MS, workspaceChangesQueryOptions, workspaceFileDiffQueryOptions } from '@/queries/workspace-git'
 import { changedFilesFromResponse, fileDiffBody } from './diff-helpers'
-import { DOCK_ACTION_BUTTON_CLASS } from './dock-tab-styles'
 import { ChangeCounts } from './ChangeCounts'
 import { LoadError } from '@/components/ui/load-error'
 import { DiffSkeleton } from './DiffSkeleton'
-import { DockRefreshButton } from './DockRefreshButton'
 
 export interface DiffTabViewProps {
   workspace: string
@@ -73,83 +72,45 @@ export function DiffTabView({ workspace, path, onOpenFile, mobile = false }: Dif
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
-      <div className="flex h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) bg-(--bg-page) pr-1 pl-3">
-        <Tooltip className="min-w-0 flex-1">
-          <TooltipTrigger
-            className="min-w-0 flex-1"
-            render={<span className="truncate font-mono text-xs text-(--color-text)">{path}</span>}
-          />
-          <TooltipContent side="bottom">{path}</TooltipContent>
-        </Tooltip>
-        {changed && <ChangeCounts file={changed} />}
-        {!isPhone && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Side by side"
-                  aria-pressed={splitChosen}
-                  aria-description={splitNote}
-                  onClick={() => setDiffLayout(splitChosen ? 'unified' : 'split')}
-                  className={DOCK_ACTION_BUTTON_CLASS}
-                >
-                  <Columns2 size={14} aria-hidden="true" className={split ? 'text-(--color-text)' : undefined} />
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">{splitNote ?? (splitChosen ? 'Unified' : 'Side by side')}</TooltipContent>
-          </Tooltip>
-        )}
-        {!split && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label="Wrap lines"
-                aria-pressed={wrap}
-                onClick={() => setWrapChoice(!wrap)}
-                className={DOCK_ACTION_BUTTON_CLASS}
+      <CanvasToolbar
+        title={path}
+        mono
+        meta={changed && <ChangeCounts file={changed} />}
+        actions={
+          <>
+            {!isPhone && (
+              <IconButton
+                label="Side by side"
+                pressed={splitChosen}
+                aria-description={splitNote}
+                onClick={() => setDiffLayout(splitChosen ? 'unified' : 'split')}
               >
-                <WrapText size={14} aria-hidden="true" className={wrap ? 'text-(--color-text)' : undefined} />
-              </button>
-            }
-          />
-          <TooltipContent side="bottom">{wrap ? 'Keep lines whole' : 'Wrap lines'}</TooltipContent>
-        </Tooltip>
-        )}
-        {canOpen && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => onOpenFile(path)}
-                  className={DOCK_ACTION_BUTTON_CLASS}
-                  aria-label={`Open ${path}`}
-                >
-                  <ExternalLink size={14} aria-hidden="true" />
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">Open file</TooltipContent>
-          </Tooltip>
-        )}
-        {fileDiff && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button type="button" onClick={() => setFindRequest((n) => n + 1)} aria-label="Find in diff" aria-keyshortcuts="Meta+F" className={DOCK_ACTION_BUTTON_CLASS}>
-                  <Search size={14} aria-hidden="true" />
-                </button>
-              }
-            />
-            <TooltipContent side="bottom">Find in diff</TooltipContent>
-          </Tooltip>
-        )}
-        {mobile && <DockRefreshButton label="Refresh diff" onClick={refresh} />}
-      </div>
+                <Columns2 aria-hidden="true" />
+              </IconButton>
+            )}
+            {!split && (
+              <IconButton label="Wrap lines" pressed={wrap} onClick={() => setWrapChoice(!wrap)}>
+                <WrapText aria-hidden="true" />
+              </IconButton>
+            )}
+            {canOpen && (
+              <IconButton label={`Open ${path}`} onClick={() => onOpenFile(path)}>
+                <ExternalLink aria-hidden="true" />
+              </IconButton>
+            )}
+            {fileDiff && (
+              <IconButton label="Find in diff" aria-keyshortcuts="Meta+F" onClick={() => setFindRequest((n) => n + 1)}>
+                <Search aria-hidden="true" />
+              </IconButton>
+            )}
+            {mobile && (
+              <IconButton label="Refresh diff" onClick={refresh}>
+                <RefreshCw aria-hidden="true" />
+              </IconButton>
+            )}
+          </>
+        }
+      />
       {/* Focusable, so ⌘F reaches the diff's Find bar after a click in it. */}
       <div ref={scrollRef} tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto touch-pan-y outline-none">
         {diff.isLoading ? (

@@ -284,7 +284,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
             onClick={back}
             aria-label={`Back to models (${page.model})`}
             className={cn(
-              'inline-flex min-w-0 items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 font-medium text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none',
+              'inline-flex min-w-0 items-center gap-0.5 rounded-xs bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none',
               touch ? 'min-h-8 text-sm' : 'text-meta',
             )}
           >
@@ -414,7 +414,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
           if (group === null) return options
           return (
             <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)}>
-              <div aria-hidden="true" className="px-2 pb-0.5 pt-2 text-meta font-medium text-(--color-text-muted) select-none first:pt-1">{providerLabel(group)}</div>
+              <div aria-hidden="true" className="px-2 pb-0.5 pt-2 text-meta text-(--color-text-subtle) select-none first:pt-1">{providerLabel(group)}</div>
               {options}
             </div>
           )
@@ -538,7 +538,7 @@ function AccountList({
   }
   return (
     <div role="radiogroup" aria-label={`${providerLabel} account`} data-account-list="" className="mt-1 border-t border-(--color-border-subtle) px-1 pt-1.5">
-      <div className="px-2 pb-0.5 text-meta font-medium text-(--color-text-muted) select-none">Account</div>
+      <div className="px-2 pb-0.5 text-meta text-(--color-text-subtle) select-none">Account</div>
       {accounts.map((account) => (
         <button
           key={account.id}

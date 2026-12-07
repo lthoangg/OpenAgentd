@@ -166,7 +166,7 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
             <RunPicker settings={settings} focus={focus} onDone={() => setOpen(false)} touch />
             {mode && (
               <section aria-labelledby="run-sheet-mode" className="mt-3 flex flex-col gap-2 border-t border-(--color-border) pt-3">
-                <h3 id="run-sheet-mode" className="px-1 text-subhead font-medium text-(--color-text-2)">Mode</h3>
+                <h3 id="run-sheet-mode" className="px-1 text-meta text-(--color-text-subtle)">Mode</h3>
                 <SegmentedControl label="Mode" value={mode.value} onChange={mode.onChange} options={MODE_OPTIONS} disabled={mode.disabled} fill />
                 {mode.pending && <p className="px-1 text-meta text-(--color-text-muted)">Applies when the current turn finishes</p>}
               </section>

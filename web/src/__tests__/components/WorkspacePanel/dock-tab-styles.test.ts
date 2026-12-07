@@ -17,10 +17,10 @@ describe('Review panel tab strip', () => {
     expect(classes).not.toContain('bg-(--bg-sidebar)')
   })
 
-  it("marks the open tab like the sidebar's open session: its wash, medium weight and ink text", () => {
+  it("marks the open tab like the sidebar's open session: its wash and ink text, at the regular weight", () => {
     const active = dockTabClass(true)
     expect(active).toContain(listRowSurface(true))
-    expect(active).toContain('font-medium')
+    expect(active).not.toContain('font-medium')
     expect(active).toContain('text-(--color-text)')
     // A page-coloured pill vanished on the dark rail (1.04:1).
     expect(active).not.toContain('bg-(--bg-page)')

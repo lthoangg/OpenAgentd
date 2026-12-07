@@ -197,7 +197,7 @@ function AudioCard({ file, blobUrl, onRemove, onOpen }: CardProps) {
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"
-              render={<span className="truncate text-xs font-medium text-(--color-text) hover:underline">{displayName}</span>}
+              render={<span className="truncate text-xs text-(--color-text) hover:underline">{displayName}</span>}
             />
             <TooltipContent>{file.name}</TooltipContent>
           </Tooltip>
@@ -276,7 +276,7 @@ function TextCard({ file, onRemove, onOpen }: Omit<CardProps, 'blobUrl'> & { blo
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"
-              render={<span className="truncate text-xs font-medium text-(--color-text)">{displayName}</span>}
+              render={<span className="truncate text-xs text-(--color-text)">{displayName}</span>}
             />
             <TooltipContent>{file.name}</TooltipContent>
           </Tooltip>

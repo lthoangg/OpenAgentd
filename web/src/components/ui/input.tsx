@@ -55,7 +55,7 @@ function Input({ className, ref, ...props }: InputProps) {
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-invalid:border-(--color-error) aria-invalid:ring-2 aria-invalid:ring-(--color-error)/20',
         // File input
-        'file:border-0 file:bg-transparent file:text-xs file:font-medium file:text-(--color-text)',
+        'file:border-0 file:bg-transparent file:text-xs file:text-(--color-text)',
         className,
       )}
       {...props}

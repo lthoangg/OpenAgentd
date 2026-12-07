@@ -54,7 +54,7 @@ export function NeedFrame({ tone, caption, title, children, hint, actions, onYes
       {(caption || title) && (
         <div className={bleed ? 'px-4' : 'px-1'}>
           {caption && <div className="mb-0.5 text-meta text-(--color-text-muted)">{caption}</div>}
-          {title && <div className="text-sm leading-snug font-medium text-(--color-text) [overflow-wrap:anywhere]">{title}</div>}
+          {title && <div className="text-sm leading-snug font-semibold text-(--color-text) [overflow-wrap:anywhere]">{title}</div>}
         </div>
       )}
       {children}

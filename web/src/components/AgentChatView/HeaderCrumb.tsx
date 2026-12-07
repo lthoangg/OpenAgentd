@@ -115,7 +115,7 @@ export function HeaderCrumb({
       {sessionTitle && (
         <>
           {!parentTitle && SEP}
-          <span data-header-crumb-title="" className="flex min-w-0 font-medium text-(--color-text)">
+          <span data-header-crumb-title="" className="flex min-w-0 text-(--color-text)">
             <HeaderSessionTitle key={sessionId ?? 'new'} sessionId={sessionId} title={sessionTitle} />
           </span>
         </>

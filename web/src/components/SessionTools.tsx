@@ -77,7 +77,7 @@ function ToolRow({ name, description }: { name: string; description: string }) {
         aria-expanded={hasDesc ? open : undefined}
         className={`flex min-h-9 w-full items-center gap-3 px-4 py-2 text-left md:min-h-10 md:py-2.5 ${hasDesc ? 'cursor-pointer' : 'cursor-default'}`}
       >
-        <code className="shrink-0 font-mono text-xs font-medium text-(--color-text)">
+        <code className="shrink-0 font-mono text-xs text-(--color-text)">
           {name}
         </code>
         <span className={cn('min-w-0 flex-1 truncate', TEXT.hint)}>
@@ -105,7 +105,7 @@ function ToolGroupSection({ server, tools }: ToolGroup) {
   return (
     <div role="group" aria-label={label}>
       <div className="flex items-center gap-1 border-b border-(--color-border-subtle) bg-(--bg-key)/20 px-4 py-2">
-        <h3 className={cn('font-medium', TEXT.subtle)}>
+        <h3 className={cn(TEXT.subtle)}>
           {server === null ? 'Built-in tools' : <>Connector <span className="font-mono">{server}</span></>}
         </h3>
         <CountBadge count={tools.length} />

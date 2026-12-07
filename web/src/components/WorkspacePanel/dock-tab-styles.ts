@@ -22,7 +22,7 @@ export function dockTabClass(active: boolean): string {
     'group/tab relative flex h-full max-w-48 shrink-0 items-center rounded-sm text-xs transition-colors duration-(--motion-instant)',
     listRowSurface(active),
     active
-      ? 'font-medium text-(--color-text)'
+      ? 'text-(--color-text)'
       : 'text-(--color-text-muted) hover:text-(--color-text-2)',
   ].join(' ')
 }

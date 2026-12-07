@@ -410,9 +410,9 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
     return (
       <section aria-label="Connectors" data-mcp-servers="">
         <div className="flex items-center justify-between gap-2 py-0.5 pl-2">
-          <h3 className="text-meta font-medium text-(--color-text-muted)">
+          <h3 className="text-meta text-(--color-text-muted)">
             Connectors
-            {count > 0 && <span className="ml-1.5 font-normal text-(--color-text-subtle)">{count}</span>}
+            {count > 0 && <span className="ml-1.5 text-(--color-text-subtle)">{count}</span>}
           </h3>
           {manage}
         </div>

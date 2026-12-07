@@ -1,34 +1,24 @@
 import { mock, describe, it, expect, beforeEach } from "bun:test"
 
-const mockPostAgentChat = mock(() =>
-  Promise.resolve({ status: "ok", session_id: "team-sid" })
-) as any
-const mockPostAgentCommand = mock(() =>
-  Promise.resolve({ status: "accepted", session_id: "team-sid", command: "undo" })
-) as any
-const mockTeamStream = mock((_sid: any, _cbs: any, _signal?: any) => {}) as any
-const mockAgentStatus = mock(() =>
-  Promise.resolve({
-    lead: { name: "lead", model: "gpt-4", state: "idle" },
-    members: [],
-  })
-) as any
-const mockSessionHistory = mock(() =>
-  Promise.resolve({
-    lead: {
-      id: "lead-sess",
-      agent_name: "lead",
-      title: null,
-      created_at: null,
-      updated_at: null,
-      sub_sessions: [],
-      messages: [],
-    },
+/** A session-history page whose lead holds `messages`, plus `lead` fields (such as `revert`). */
+function history(messages: unknown[] = [], lead: Record<string, unknown> = {}) {
+  return {
+    lead: { id: "lead-sess", agent_name: "lead", title: null, created_at: null, updated_at: null, sub_sessions: [], messages, ...lead },
     members: [],
     has_more: false,
     next_cursor: null,
-  })
-) as any
+  }
+}
+const chatOk = () => Promise.resolve({ status: "ok", session_id: "team-sid" })
+const undoAccepted = () => Promise.resolve({ status: "accepted", session_id: "team-sid", command: "undo" })
+const leadOnly = () => Promise.resolve({ lead: { name: "lead", model: "gpt-4", state: "idle" }, members: [] })
+const emptyHistory = () => Promise.resolve(history())
+
+const mockPostAgentChat = mock(chatOk) as any
+const mockPostAgentCommand = mock(undoAccepted) as any
+const mockTeamStream = mock((_sid: any, _cbs: any, _signal?: any) => {}) as any
+const mockAgentStatus = mock(leadOnly) as any
+const mockSessionHistory = mock(emptyHistory) as any
 
 ;(mock as any).module("@/api/client", () => ({
   postAgentChat: mockPostAgentChat,
@@ -101,6 +91,16 @@ function makeMessageResponse(overrides: Record<string, unknown> = {}) {
   }
 }
 
+/** A history row with the four fields these tests set. */
+const row = (id: string, role: string, content: string, created_at: string) => makeMessageResponse({ id, role, content, created_at })
+/** The server accepts `command` for sess-1, answering with `fields`. */
+const answers = (command: string, fields: Record<string, unknown> = {}) => () =>
+  Promise.resolve({ status: "accepted", session_id: "sess-1", command, ...fields })
+/** Session sess-1 led by "lead", whose stream is `lead`, with `state` on top. */
+function seedLead(state: Partial<ReturnType<typeof useAgentStore.getState>>, lead: Partial<AgentStream> = {}) {
+  useAgentStore.setState({ sessionId: "sess-1", leadName: "lead", agentStreams: { lead: makeStream(lead) }, ...state })
+}
+
 const INITIAL_STATE = {
   agentStreams: {},
   leadName: null,
@@ -132,34 +132,10 @@ beforeEach(() => {
   mockAgentStatus.mockReset()
   mockSessionHistory.mockReset()
 
-  mockAgentStatus.mockImplementation(() =>
-    Promise.resolve({
-      lead: { name: "lead", model: "gpt-4", state: "idle" },
-      members: [],
-    }),
-  )
-  mockSessionHistory.mockImplementation(() =>
-    Promise.resolve({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        sub_sessions: [],
-        messages: [],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    }),
-  )
-  mockPostAgentCommand.mockImplementation(() =>
-    Promise.resolve({ status: "accepted", session_id: "team-sid", command: "undo" }),
-  )
-  mockPostAgentChat.mockImplementation(() =>
-    Promise.resolve({ status: "ok", session_id: "team-sid" }),
-  )
+  mockAgentStatus.mockImplementation(leadOnly)
+  mockSessionHistory.mockImplementation(emptyHistory)
+  mockPostAgentCommand.mockImplementation(undoAccepted)
+  mockPostAgentChat.mockImplementation(chatOk)
 })
 
 describe("splitAtBoundary", () => {
@@ -523,20 +499,13 @@ describe("splitAtBoundary", () => {
 
 describe("undoAgent — blocks while team is working (anti-ghost-block guard)", () => {
   it("sets an error and skips the POST when isAgentWorking is true", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      sessionRun: runOf(true),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          currentBlocks: [
-            block("partial", "text", "half answer", "2024-01-01T00:00:01Z"),
-          ],
-          currentText: "half answer",
-          status: "working",
-        }),
-      },
+    seedLead({ sessionRun: runOf(true) }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
+      currentBlocks: [
+        block("partial", "text", "half answer", "2024-01-01T00:00:01Z"),
+      ],
+      currentText: "half answer",
+      status: "working",
     })
 
     const result = await useAgentStore.getState().undoAgent()
@@ -556,27 +525,13 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
   })
 
   it("proceeds normally when isAgentWorking is false", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      sessionRun: runOf(false),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [
-            block("u1", "user", "first", "2024-01-01T00:00:00Z"),
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
-        }),
-      },
+    seedLead({ sessionRun: runOf(false) }, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+      ],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", { message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }) }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -590,36 +545,19 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
     // BEFORE the POST round-trip), the reducer hardening in
     // applyRevertBoundary must ensure stray SSE deltas land on a
     // clean slate instead of starting a new ghost assistant block.
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       sessionRun: runOf(false), // bypass the guard
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          currentBlocks: [
-            block("u2-opt", "user", "second", "2024-01-01T00:00:01Z"),
-            block("partial", "text", "...", "2024-01-01T00:00:01Z"),
-          ],
-          currentText: "...",
-          status: "working",
-        }),
-      },
       agentNames: ["lead"],
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
+      currentBlocks: [
+        block("u2-opt", "user", "second", "2024-01-01T00:00:01Z"),
+        block("partial", "text", "...", "2024-01-01T00:00:01Z"),
+      ],
+      currentText: "...",
+      status: "working",
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({
-          id: "u2",
-          role: "user",
-          content: "second",
-          created_at: "2024-01-01T00:00:02Z",
-        }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", { message: row("u2", "user", "second", "2024-01-01T00:00:02Z") }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -653,34 +591,16 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
 
 describe("undoAgent — local boundary application", () => {
   it("applies the new boundary locally without calling sessionHistory", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      agentStreams: {
-        lead: makeStream({
-          blocks: [
-            block("u1", "user", "first", "2024-01-01T00:00:00Z"),
-            block("a1", "text", "answer one", "2024-01-01T00:00:01Z"),
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-            block("a2", "text", "answer two", "2024-01-01T00:00:03Z"),
-          ],
-        }),
-      },
+    seedLead({}, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("a1", "text", "answer one", "2024-01-01T00:00:01Z"),
+        block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+        block("a2", "text", "answer two", "2024-01-01T00:00:03Z"),
+      ],
     })
 
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({
-          id: "u2-id",
-          role: "user",
-          content: "second",
-          created_at: "2024-01-01T00:00:02Z",
-        }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", { message: row("u2-id", "user", "second", "2024-01-01T00:00:02Z") }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -697,29 +617,17 @@ describe("undoAgent — local boundary application", () => {
   })
 
   it("undoes messages only on request and remembers the files were kept", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      revertState: revertedAt(null, false),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [
-            block("u1", "user", "first", "2024-01-01T00:00:00Z"),
-            block("a1", "text", "answer one", "2024-01-01T00:00:01Z"),
-          ],
-        }),
-      },
+    seedLead({ revertState: revertedAt(null, false) }, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("a1", "text", "answer one", "2024-01-01T00:00:01Z"),
+      ],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        keep_files: true,
-        changed_paths: { added: [], modified: [], removed: [] },
-        message: makeMessageResponse({ id: "u1-id", role: "user", content: "first", created_at: "2024-01-01T00:00:00Z" }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", {
+      keep_files: true,
+      changed_paths: { added: [], modified: [], removed: [] },
+      message: makeMessageResponse({ id: "u1-id", role: "user", content: "first", created_at: "2024-01-01T00:00:00Z" }),
+    }))
 
     await useAgentStore.getState().undoAgent({ keepFiles: true })
 
@@ -729,29 +637,13 @@ describe("undoAgent — local boundary application", () => {
   })
 
   it("queues a workspace invalidation event for the post-undo refresh", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      _workspace: "/tmp/proj",
-      agentStreams: {
-        lead: makeStream({
-          blocks: [
-            block("u1", "user", "first", "2024-01-01T00:00:00Z"),
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
-        }),
-      },
+    seedLead({ _workspace: "/tmp/proj" }, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+      ],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({
-          created_at: "2024-01-01T00:00:02Z",
-        }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", { message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }) }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -761,32 +653,20 @@ describe("undoAgent — local boundary application", () => {
   })
 
   it("emits a SCOPED coding_workspace_paths event when changed_paths is non-empty", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      _workspace: "/tmp/proj",
-      agentStreams: {
-        lead: makeStream({
-          blocks: [
-            block("u1", "user", "first", "2024-01-01T00:00:00Z"),
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-          ],
-        }),
-      },
+    seedLead({ _workspace: "/tmp/proj" }, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+      ],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
-        changed_paths: {
-          added: ["src/added.ts"],
-          modified: ["src/lib/util.ts"],
-          removed: ["dist/stale.txt"],
-        },
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", {
+      message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
+      changed_paths: {
+        added: ["src/added.ts"],
+        modified: ["src/lib/util.ts"],
+        removed: ["dist/stale.txt"],
+      },
+    }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -800,25 +680,13 @@ describe("undoAgent — local boundary application", () => {
   })
 
   it("skips invalidation when the server reports empty changed_paths", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      _workspace: "/tmp/proj",
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    seedLead({ _workspace: "/tmp/proj" }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({ created_at: "2024-01-01T00:00:00Z" }),
-        changed_paths: { added: [], modified: [], removed: [] },
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", {
+      message: makeMessageResponse({ created_at: "2024-01-01T00:00:00Z" }),
+      changed_paths: { added: [], modified: [], removed: [] },
+    }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -826,44 +694,24 @@ describe("undoAgent — local boundary application", () => {
   })
 
   it("accumulates suffix correctly across multiple consecutive undos", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      agentStreams: {
-        lead: makeStream({
-          blocks: [
-            block("u1", "user", "first", "2024-01-01T00:00:00Z"),
-            block("a1", "text", "a1", "2024-01-01T00:00:01Z"),
-            block("u2", "user", "second", "2024-01-01T00:00:02Z"),
-            block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
-            block("u3", "user", "third", "2024-01-01T00:00:04Z"),
-            block("a3", "text", "a3", "2024-01-01T00:00:05Z"),
-          ],
-        }),
-      },
+    seedLead({}, {
+      blocks: [
+        block("u1", "user", "first", "2024-01-01T00:00:00Z"),
+        block("a1", "text", "a1", "2024-01-01T00:00:01Z"),
+        block("u2", "user", "second", "2024-01-01T00:00:02Z"),
+        block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
+        block("u3", "user", "third", "2024-01-01T00:00:04Z"),
+        block("a3", "text", "a3", "2024-01-01T00:00:05Z"),
+      ],
     })
 
-    mockPostAgentCommand.mockImplementationOnce(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({ created_at: "2024-01-01T00:00:04Z" }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementationOnce(answers("undo", { message: makeMessageResponse({ created_at: "2024-01-01T00:00:04Z" }) }))
     await useAgentStore.getState().undoAgent()
     let stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "a1", "u2", "a2"])
     expect(storeHidden().map((b) => b.id)).toEqual(["u3", "a3"])
 
-    mockPostAgentCommand.mockImplementationOnce(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementationOnce(answers("undo", { message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }) }))
     await useAgentStore.getState().undoAgent()
     stream = useAgentStore.getState().agentStreams.lead
     expect(stream.blocks.map((b) => b.id)).toEqual(["u1", "a1"])
@@ -890,14 +738,7 @@ describe("undoAgent — local boundary application", () => {
       },
     })
 
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("undo", { message: makeMessageResponse({ created_at: "2024-01-01T00:00:02Z" }) }))
     await useAgentStore.getState().undoAgent()
 
     const lead = useAgentStore.getState().agentStreams.lead
@@ -908,31 +749,20 @@ describe("undoAgent — local boundary application", () => {
   })
 
   it("removes stopped-turn current blocks immediately", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-          currentBlocks: [
-            block("u2", "user", "second", "2024-01-01T00:00:01Z"),
-            block("tool", "tool", "", "2024-01-01T00:00:01Z"),
-          ],
-        }),
-      },
+    seedLead({}, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
+      currentBlocks: [
+        block("u2", "user", "second", "2024-01-01T00:00:01Z"),
+        block("tool", "tool", "", "2024-01-01T00:00:01Z"),
+      ],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "undo",
-        message: makeMessageResponse({
-          role: "user",
-          content: "second",
-          created_at: "2024-01-01T00:00:02Z",
-        }),
+    mockPostAgentCommand.mockImplementation(answers("undo", {
+      message: makeMessageResponse({
+        role: "user",
+        content: "second",
+        created_at: "2024-01-01T00:00:02Z",
       }),
-    )
+    }))
 
     await useAgentStore.getState().undoAgent()
 
@@ -945,30 +775,18 @@ describe("undoAgent — local boundary application", () => {
 
 describe("redoAgent — restores ONE undone message step", () => {
   it("advances the boundary by a single step when multiple turns are undone", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
             block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
             block("u3", "user", "third", "2024-01-01T00:00:04Z"),
             block("a3", "text", "a3", "2024-01-01T00:00:05Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
 
-    mockPostAgentCommand.mockImplementationOnce(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "redo",
-        message: makeMessageResponse({ id: "u3", created_at: "2024-01-01T00:00:04Z" }),
-      }),
-    )
+    mockPostAgentCommand.mockImplementationOnce(answers("redo", { message: makeMessageResponse({ id: "u3", created_at: "2024-01-01T00:00:04Z" }) }))
 
     const response = await useAgentStore.getState().redoAgent()
 
@@ -985,28 +803,16 @@ describe("redoAgent — restores ONE undone message step", () => {
   })
 
   it("clears boundary when redoing the final undone turn", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
             block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
 
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "redo",
-        message: null,
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("redo", { message: null }))
 
     await useAgentStore.getState().redoAgent()
 
@@ -1019,33 +825,23 @@ describe("redoAgent — restores ONE undone message step", () => {
   })
 
   it("enqueues scoped invalidation for single step changed_paths", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       _workspace: "/tmp/proj",
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
 
-    mockPostAgentCommand.mockImplementationOnce(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "redo",
-        message: null,
-        changed_paths: {
-          added: ["restored.ts"],
-          modified: [],
-          removed: [],
-        },
-      }),
-    )
+    mockPostAgentCommand.mockImplementationOnce(answers("redo", {
+      message: null,
+      changed_paths: {
+        added: ["restored.ts"],
+        modified: [],
+        removed: [],
+      },
+    }))
 
     await useAgentStore.getState().redoAgent()
 
@@ -1059,17 +855,12 @@ describe("redoAgent — restores ONE undone message step", () => {
   })
 
   it("does not touch streams when /redo fails on single step", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(null, false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
     mockPostAgentCommand.mockImplementation(() =>
       Promise.reject(new Error("network down")),
@@ -1084,17 +875,12 @@ describe("redoAgent — restores ONE undone message step", () => {
   })
 
   it("clears local revert state when the server says there is nothing to redo", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
     mockPostAgentCommand.mockImplementation(() =>
       Promise.reject(new Error("No undone message to redo.")),
@@ -1113,30 +899,18 @@ describe("redoAgent — restores ONE undone message step", () => {
 
 describe("redoAllAgent — restores ALL undone messages back to live tip", () => {
   it("calls /agent/commands with redo-all and clears boundary to tip in one step", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
             block("a2", "text", "a2", "2024-01-01T00:00:03Z"),
             block("u3", "user", "third", "2024-01-01T00:00:04Z"),
             block("a3", "text", "a3", "2024-01-01T00:00:05Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
 
-    mockPostAgentCommand.mockImplementationOnce(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "redo-all",
-        message: null,
-      }),
-    )
+    mockPostAgentCommand.mockImplementationOnce(answers("redo-all", { message: null }))
 
     await useAgentStore.getState().redoAllAgent()
 
@@ -1158,34 +932,24 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
   })
 
   it("enqueues scoped invalidation for changed_paths returned by redo-all", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       _workspace: "/tmp/proj",
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
             block("u3", "user", "third", "2024-01-01T00:00:04Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
 
-    mockPostAgentCommand.mockImplementationOnce(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "redo-all",
-        message: null,
-        changed_paths: {
-          added: ["new-file.ts"],
-          modified: ["shared.ts"],
-          removed: ["deleted.ts"],
-        },
-      }),
-    )
+    mockPostAgentCommand.mockImplementationOnce(answers("redo-all", {
+      message: null,
+      changed_paths: {
+        added: ["new-file.ts"],
+        modified: ["shared.ts"],
+        removed: ["deleted.ts"],
+      },
+    }))
 
     await useAgentStore.getState().redoAllAgent()
 
@@ -1205,27 +969,15 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
   })
 
   it("falls back to broad coding_workspace when no changed_paths arrive", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       _workspace: "/tmp/proj",
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
-    mockPostAgentCommand.mockImplementation(() =>
-      Promise.resolve({
-        status: "accepted",
-        session_id: "sess-1",
-        command: "redo-all",
-        message: null,
-      }),
-    )
+    mockPostAgentCommand.mockImplementation(answers("redo-all", { message: null }))
 
     await useAgentStore.getState().redoAllAgent()
 
@@ -1235,17 +987,12 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
   })
 
   it("does not touch streams when redo-all fails", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(null, false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
     mockPostAgentCommand.mockImplementation(() =>
       Promise.reject(new Error("network down")),
@@ -1260,17 +1007,12 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
   })
 
   it("clears local revert state when the server says there is nothing to redo", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "second", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "first", "2024-01-01T00:00:00Z")],
     })
     mockPostAgentCommand.mockImplementation(() =>
       Promise.reject(new Error("No undone message to redo.")),
@@ -1289,48 +1031,12 @@ describe("redoAllAgent — restores ALL undone messages back to live tip", () =>
 
 describe("loadSession — parses all messages and populates the hidden tail", () => {
   it("splits visible vs reverted on initial load of an already-reverted session", async () => {
-    mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          revert: { message_id: "u2" },
-          messages: [
-            makeMessageResponse({
-              id: "u1",
-              role: "user",
-              content: "first",
-              created_at: "2024-01-01T00:00:00Z",
-            }),
-            makeMessageResponse({
-              id: "a1",
-              role: "assistant",
-              content: "answer one",
-              created_at: "2024-01-01T00:00:01Z",
-            }),
-            makeMessageResponse({
-              id: "u2",
-              role: "user",
-              content: "second",
-              created_at: "2024-01-01T00:00:02Z",
-            }),
-            makeMessageResponse({
-              id: "a2",
-              role: "assistant",
-              content: "answer two",
-              created_at: "2024-01-01T00:00:03Z",
-            }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      }),
-    )
+    mockSessionHistory.mockImplementation(() => Promise.resolve(history([
+      row("u1", "user", "first", "2024-01-01T00:00:00Z"),
+      row("a1", "assistant", "answer one", "2024-01-01T00:00:01Z"),
+      row("u2", "user", "second", "2024-01-01T00:00:02Z"),
+      row("a2", "assistant", "answer two", "2024-01-01T00:00:03Z"),
+    ], { revert: { message_id: "u2" } })))
 
     await useAgentStore.getState().loadSession("sess-1")
     const stream = useAgentStore.getState().agentStreams.lead
@@ -1347,48 +1053,12 @@ describe("loadSession — parses all messages and populates the hidden tail", ()
     // When a1 and u2 (boundary target) share the same millisecond timestamp,
     // passing boundaryId ensures a1 stays visible and u2 is reverted.
     const collisionTime = "2024-01-01T00:00:02.000Z"
-    mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          revert: { message_id: "u2" },
-          messages: [
-            makeMessageResponse({
-              id: "u1",
-              role: "user",
-              content: "first",
-              created_at: "2024-01-01T00:00:00.000Z",
-            }),
-            makeMessageResponse({
-              id: "a1",
-              role: "assistant",
-              content: "answer one",
-              created_at: collisionTime,
-            }),
-            makeMessageResponse({
-              id: "u2",
-              role: "user",
-              content: "second",
-              created_at: collisionTime,
-            }),
-            makeMessageResponse({
-              id: "a2",
-              role: "assistant",
-              content: "answer two",
-              created_at: "2024-01-01T00:00:03.000Z",
-            }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      }),
-    )
+    mockSessionHistory.mockImplementation(() => Promise.resolve(history([
+      row("u1", "user", "first", "2024-01-01T00:00:00.000Z"),
+      row("a1", "assistant", "answer one", collisionTime),
+      row("u2", "user", "second", collisionTime),
+      row("a2", "assistant", "answer two", "2024-01-01T00:00:03.000Z"),
+    ], { revert: { message_id: "u2" } })))
 
     await useAgentStore.getState().loadSession("sess-1")
     const stream = useAgentStore.getState().agentStreams.lead
@@ -1411,29 +1081,9 @@ describe("loadSession — parses all messages and populates the hidden tail", ()
         }),
       },
     })
-    mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [
-            makeMessageResponse({
-              id: "u1",
-              role: "user",
-              content: "hi",
-              created_at: "2024-01-01T00:00:00Z",
-            }),
-          ],
-        },
-        members: [],
-        has_more: false,
-        next_cursor: null,
-      }),
-    )
+    mockSessionHistory.mockImplementation(() => Promise.resolve(history([
+      row("u1", "user", "hi", "2024-01-01T00:00:00Z"),
+    ])))
 
     await useAgentStore.getState().loadSession("sess-1")
     const stream = useAgentStore.getState().agentStreams.lead
@@ -1444,17 +1094,12 @@ describe("loadSession — parses all messages and populates the hidden tail", ()
 
 describe("sendMessage — clears the hidden tail and boundary", () => {
   it("drops local suffix so a stray /redo cannot resurrect deleted rows", async () => {
-    useAgentStore.setState({
-      sessionId: "sess-1",
-      leadName: "lead",
+    seedLead({
       revertState: revertedAt(new Date("2024-01-01T00:00:02Z").getTime(), false, { lead: [
             block("u2", "user", "to be deleted", "2024-01-01T00:00:02Z"),
           ] }),
-      agentStreams: {
-        lead: makeStream({
-          blocks: [block("u1", "user", "kept", "2024-01-01T00:00:00Z")],
-        }),
-      },
+    }, {
+      blocks: [block("u1", "user", "kept", "2024-01-01T00:00:00Z")],
     })
 
     await useAgentStore.getState().sendMessage("new message", undefined, { workspace: "/repo/app" })

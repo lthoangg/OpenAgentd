@@ -6,6 +6,7 @@
  * a tablet and Android keep the dialog.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, render, screen } from '@testing-library/react'
 
 import { Button } from '@/components/ui/button'
@@ -18,16 +19,7 @@ const realUserAgent = Object.getOwnPropertyDescriptor(Navigator.prototype, 'user
 
 /** A phone is narrow and touch; a tablet is touch and wide; a desktop is neither. */
 function setDevice({ touch, narrow }: { touch: boolean; narrow: boolean }) {
-  window.matchMedia = ((query: string) => ({
-    matches: (query.includes('pointer: coarse') && touch) || (query.includes('max-width') && narrow),
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia((query) => (query.includes('pointer: coarse') && touch) || (query.includes('max-width') && narrow))
 }
 const phone = () => setDevice({ touch: true, narrow: true })
 const tablet = () => setDevice({ touch: true, narrow: false })

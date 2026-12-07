@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQuery, scheduledTask } from '@/__tests__/helpers/comp-nz/scheduler'
@@ -31,16 +32,7 @@ function nextField(el: HTMLElement): Element | undefined {
 const realMatchMedia = window.matchMedia
 /** A touch screen: ``(pointer: fine)`` does not match. */
 function useTouch() {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia(() => false)
 }
 
 describe('scheduler forms on a touch keyboard: Enter moves to the next field', () => {

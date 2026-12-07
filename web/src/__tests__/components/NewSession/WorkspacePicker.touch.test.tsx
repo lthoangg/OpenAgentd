@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WorkspacePicker } from '@/components/NewSession/WorkspacePicker'
@@ -11,12 +12,7 @@ afterEach(() => {
 })
 
 function stubPointer(fine: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(pointer: fine)' ? fine : false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia((query) => query === '(pointer: fine)' ? fine : false)
 }
 
 async function openPicker() {

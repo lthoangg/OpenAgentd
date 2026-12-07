@@ -4,22 +4,14 @@
  * compact card) and the desktop card have none.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, render } from '@testing-library/react'
 import { AppOverlay, OverlayHeader } from '@/components/ui/app-overlay'
 
 const originalMatchMedia = window.matchMedia
 
 function stubMobile(matches: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: query.includes('max-width') || query.includes('pointer: coarse') || query.includes('hover: none') ? matches : false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia((query) => query.includes('max-width') || query.includes('pointer: coarse') || query.includes('hover: none') ? matches : false)
 }
 
 afterEach(() => {

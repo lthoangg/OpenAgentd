@@ -6,6 +6,7 @@
  * other row keeps the system's menu. (Copy lives in the open row's details.)
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import type { ReactElement } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
@@ -36,16 +37,7 @@ await import('@/components/ChatMenuSheet')
 
 const realMatchMedia = window.matchMedia
 function setCoarse(coarse: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: coarse && query === '(pointer: coarse)',
-    media: query,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    onchange: null,
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia((query) => coarse && query === '(pointer: coarse)')
 }
 
 const writeText = mock(async (..._args: unknown[]) => {})

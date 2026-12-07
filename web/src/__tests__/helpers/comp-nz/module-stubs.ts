@@ -24,3 +24,17 @@ export function onePagePdfjs() {
     }),
   }
 }
+
+/** A `window.matchMedia` whose lists match when `matches(query)` is true and never change. */
+export function fakeMatchMedia(matches: (query: string) => boolean): typeof window.matchMedia {
+  return ((query: string) => ({
+    matches: matches(query),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+}

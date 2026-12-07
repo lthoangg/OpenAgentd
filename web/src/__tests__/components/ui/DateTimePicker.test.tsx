@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
@@ -225,12 +226,7 @@ describe('DateTimePicker on mobile', () => {
   afterEach(() => { window.matchMedia = original })
 
   function stubMobile() {
-    window.matchMedia = ((query: string) => ({
-      matches: query.includes('max-width'),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia
+    window.matchMedia = fakeMatchMedia((query) => query.includes('max-width'))
   }
 
   it('uses a native time input and keeps the value contract', async () => {

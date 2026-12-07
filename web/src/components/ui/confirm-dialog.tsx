@@ -6,7 +6,8 @@
  *
  * Controlled: the caller owns `open`. `onConfirm` may return a promise; the
  * confirm button shows a spinner and stays disabled until it settles, and
- * the dialog closes only when it resolves.
+ * the dialog closes only when it resolves. When it rejects, the dialog stays
+ * open with the button ready again; the caller shows the failure.
  *
  * The words are the ones it opened with until it is gone: a caller's title
  * usually names the thing being confirmed, and the caller forgets that thing
@@ -43,6 +44,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string
   tone?: 'danger' | 'default'
   onConfirm: () => void | Promise<unknown>
+  /** Holds the confirm off until the caller's condition is met ("I have my recovery code"). */
+  confirmDisabled?: boolean
   /** More to read before deciding (a status line), between the words and the buttons. */
   children?: ReactNode
 }
@@ -56,6 +59,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   tone = 'danger',
   onConfirm,
+  confirmDisabled = false,
   children,
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false)
@@ -72,6 +76,8 @@ export function ConfirmDialog({
     try {
       await onConfirm()
       onOpenChange(false)
+    } catch {
+      // Stays open; the caller shows what went wrong.
     } finally {
       setPending(false)
     }
@@ -94,7 +100,7 @@ export function ConfirmDialog({
             type="button"
             variant={tone === 'danger' ? 'danger' : 'primary'}
             onClick={() => { void confirm() }}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
           >
             {pending && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
             {shown.confirmLabel}

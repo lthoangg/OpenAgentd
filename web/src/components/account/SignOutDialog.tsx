@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { deviceLabel, deviceTitles, type ComputerNames } from '@/lib/app-backend'
 
 export const SIGN_OUT_BODY = 'This device stops being reachable through your account. Local chats and settings stay.'
@@ -31,7 +30,6 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
   const [kept, setKept] = useState(false)
   const [promoting, setPromoting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
 
   if (!onlyApproverIsMe(devices)) {
     return (
@@ -49,7 +47,7 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
   const next = nextApprover(devices ?? [])
   const nextName = next ? deviceTitles(devices ?? [], names).get(next.device_id) ?? deviceLabel(next) : null
   const close = (value: boolean) => {
-    if (busy || promoting) return
+    if (promoting) return
     if (!value) {
       setKept(false)
       setError(null)
@@ -68,47 +66,31 @@ export function SignOutDialog({ open, onOpenChange, devices, names, self, onMake
       setPromoting(false)
     }
   }
-  const signOut = async () => {
-    setBusy(true)
-    try {
-      await onSignOut()
-      onOpenChange(false)
-    } catch {
-      // The page shows the failure.
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogContent size="sm" showCloseButton={false} alert={false}>
-        <DialogHeader>
-          <DialogTitle>Sign out of your account?</DialogTitle>
-          <DialogDescription>
-            This {self} is the only device that can add devices. Once it signs out, no device can add one
-            without your recovery code.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text-2)">
-          {next && onMakeApprover && (
-            <p>
-              <Button variant="primary" size="sm" disabled={promoting || busy} onClick={() => { void promote() }}>
-                <span>Let <bdi>{nextName}</bdi> add devices</span>
-              </Button>
-            </p>
-          )}
-          <label className="flex items-center gap-2">
-            <Checkbox checked={kept} onCheckedChange={setKept} disabled={busy} />
-            I have my recovery code
-          </label>
-          {error && <Callout tone="error" role="alert">{error}</Callout>}
-        </div>
-        <DialogFooter>
-          <Button variant="secondary" disabled={busy} onClick={() => close(false)}>Cancel</Button>
-          <Button variant="danger" disabled={!kept || busy || promoting} onClick={() => { void signOut() }}>Sign out anyway</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={close}
+      title="Sign out of your account?"
+      description={`This ${self} is the only device that can add devices. Once it signs out, no device can add one without your recovery code.`}
+      confirmLabel="Sign out anyway"
+      confirmDisabled={!kept || promoting}
+      // A failure keeps the dialog open; the page shows it.
+      onConfirm={onSignOut}
+    >
+      <div className="mt-4 space-y-3 text-xs leading-relaxed text-(--color-text-2)">
+        {next && onMakeApprover && (
+          <p>
+            <Button variant="primary" size="sm" pending={promoting} onClick={() => { void promote() }}>
+              <span>Let <bdi>{nextName}</bdi> add devices</span>
+            </Button>
+          </p>
+        )}
+        <label className="flex items-center gap-2">
+          <Checkbox checked={kept} onCheckedChange={setKept} />
+          I have my recovery code
+        </label>
+        {error && <Callout tone="error" role="alert">{error}</Callout>}
+      </div>
+    </ConfirmDialog>
   )
 }

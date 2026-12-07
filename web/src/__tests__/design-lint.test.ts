@@ -458,6 +458,21 @@ describe('design lint', () => {
     expect(handRolled).toEqual([])
   })
 
+  // An action that cannot be undone asks through ConfirmDialog: Cancel takes
+  // focus, the confirm is busy after one press, a phone gets the alert. Eleven
+  // hand-built copies each got a different part of that wrong.
+  it('hand-built-confirm: no dialog outside ui/ ends in its own danger button', () => {
+    const handBuilt = sourceFiles(join(SRC, 'components'))
+      .concat(sourceFiles(join(SRC, 'routes')))
+      .filter((path) => !path.includes('/components/ui/'))
+      .filter((path) => {
+        const text = readFileSync(path, 'utf8')
+        return /<DialogFooter\b[\s\S]*?variant=["']danger["'][\s\S]*?<\/DialogFooter>/.test(text)
+      })
+      .map((path) => relative(SRC, path))
+    expect(handBuilt).toEqual([])
+  })
+
   // A class or var() naming a custom property that no stylesheet or style
   // object defines resolves to nothing: a card lost its corners
   // (--radius-card), plugin dots their fill (--color-success-text), a frame

@@ -9,6 +9,20 @@ import { FileLightbox } from "@/components/LazyFileLightbox"
 beforeAll(async () => { await FileLightbox.preload() })
 afterEach(cleanup)
 
+const GALLERY = [
+  { src: "https://example.com/a.jpg", alt: "Image A" },
+  { src: "https://example.com/b.jpg", alt: "Image B" },
+  { src: "https://example.com/c.jpg", alt: "Image C" },
+]
+
+/** One open image; `onClose` defaults to a mock nobody reads. */
+const renderLightbox = (onClose = mock(() => {})) =>
+  render(<ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />)
+
+/** The first image of GALLERY, open. */
+const renderGallery = () =>
+  render(<ImageLightbox src="https://example.com/a.jpg" alt="Image A" isOpen onClose={mock(() => {})} images={GALLERY} index={0} />)
+
 describe("ImageLightbox", () => {
   // ── Rendering & Visibility ───────────────────────────────────────────────────
 
@@ -21,9 +35,7 @@ describe("ImageLightbox", () => {
   })
 
   it("renders dialog portal when isOpen is true", () => {
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
     const dialog = document.body.querySelector("[role='dialog']")
     expect(dialog).toBeTruthy()
   })
@@ -60,9 +72,7 @@ describe("ImageLightbox", () => {
   it("closes when close button is clicked", async () => {
     const user = userEvent.setup()
     const onClose = mock(() => {})
-    const { rerender } = render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />
-    )
+    const { rerender } = renderLightbox(onClose)
 
     const closeBtn = screen.getByLabelText("Close lightbox")
     await user.click(closeBtn)
@@ -79,9 +89,7 @@ describe("ImageLightbox", () => {
   it("closes when backdrop is clicked", async () => {
     const user = userEvent.setup()
     const onClose = mock(() => {})
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />
-    )
+    renderLightbox(onClose)
 
     const backdrop = document.body.querySelector("[role='dialog']") as HTMLElement
     await user.click(backdrop)
@@ -92,9 +100,7 @@ describe("ImageLightbox", () => {
   it("does not close when image is clicked (stopPropagation)", async () => {
     const user = userEvent.setup()
     const onClose = mock(() => {})
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />
-    )
+    renderLightbox(onClose)
 
     const img = screen.getByRole("img", { name: "Test" })
     await user.click(img)
@@ -104,9 +110,7 @@ describe("ImageLightbox", () => {
 
   it("closes on swipe-down touch gesture", () => {
     const onClose = mock(() => {})
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />
-    )
+    renderLightbox(onClose)
 
     const img = screen.getByRole("img", { name: "Test" }).parentElement as HTMLElement
     fireEvent.touchStart(img, { touches: [{ clientY: 10 }] })
@@ -117,9 +121,7 @@ describe("ImageLightbox", () => {
   })
 
   it("zooms image on double tap/click", () => {
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     const img = screen.getByRole("img", { name: "Test" }) as HTMLImageElement
     fireEvent.doubleClick(img.parentElement as HTMLElement)
@@ -128,9 +130,7 @@ describe("ImageLightbox", () => {
   })
 
   it("pinch-zooms image on two-finger touch move", () => {
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     const img = screen.getByRole("img", { name: "Test" }) as HTMLImageElement
     const target = img.parentElement as HTMLElement
@@ -142,9 +142,7 @@ describe("ImageLightbox", () => {
   })
 
   it("zooms image on a mobile double tap", () => {
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     const img = screen.getByRole("img", { name: "Test" }) as HTMLImageElement
     const target = img.parentElement as HTMLElement
@@ -158,9 +156,7 @@ describe("ImageLightbox", () => {
 
   it("closes when Escape key is pressed", async () => {
     const onClose = mock(() => {})
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />
-    )
+    renderLightbox(onClose)
 
     fireEvent.keyDown(document, { key: "Escape" })
 
@@ -169,9 +165,7 @@ describe("ImageLightbox", () => {
 
   it("does not close when non-Escape key is pressed", async () => {
     const onClose = mock(() => {})
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={onClose} />
-    )
+    renderLightbox(onClose)
 
     fireEvent.keyDown(document, { key: "Enter" })
 
@@ -183,9 +177,7 @@ describe("ImageLightbox", () => {
   it("locks body scroll when lightbox opens", () => {
     document.body.style.overflow = "auto"
 
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     expect(document.body.style.overflow).toBe("hidden")
 
@@ -195,9 +187,7 @@ describe("ImageLightbox", () => {
   it("restores body scroll when lightbox closes", () => {
     document.body.style.overflow = "auto"
 
-    const { rerender } = render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    const { rerender } = renderLightbox()
 
     expect(document.body.style.overflow).toBe("hidden")
 
@@ -211,9 +201,7 @@ describe("ImageLightbox", () => {
   it("restores body scroll on unmount", () => {
     document.body.style.overflow = "auto"
 
-    const { unmount } = render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    const { unmount } = renderLightbox()
 
     expect(document.body.style.overflow).toBe("hidden")
 
@@ -227,9 +215,7 @@ describe("ImageLightbox", () => {
   // The shared Tooltip: a hint on hover (after its short delay), not a hidden node in the page.
   it("hints Download on the download button on hover", async () => {
     const user = userEvent.setup()
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     await user.hover(await screen.findByLabelText("Download image"))
     const tooltip = await screen.findByRole("tooltip", {}, { timeout: 2000 })
@@ -238,9 +224,7 @@ describe("ImageLightbox", () => {
 
   it("hints Close (Esc) on the one shared close button on hover", async () => {
     const user = userEvent.setup()
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     const closeBtn = await screen.findByLabelText("Close lightbox")
     // The app's one × (CloseButton): a ghost icon button on a card tile.
@@ -304,9 +288,7 @@ describe("ImageLightbox", () => {
   // ── Accessibility ───────────────────────────────────────────────────────────
 
   it("has proper ARIA attributes on dialog", () => {
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     const dialog = document.body.querySelector("[role='dialog']") as HTMLElement
     expect(dialog?.getAttribute("aria-modal")).toBe("true")
@@ -314,9 +296,7 @@ describe("ImageLightbox", () => {
   })
 
   it("buttons have proper aria-label attributes", () => {
-    render(
-      <ImageLightbox src="https://example.com/image.jpg" alt="Test" isOpen={true} onClose={mock(() => {})} />
-    )
+    renderLightbox()
 
     const downloadBtn = screen.getByLabelText("Download image")
     const closeBtn = screen.getByLabelText("Close lightbox")
@@ -326,12 +306,6 @@ describe("ImageLightbox", () => {
   })
 
   // ── Gallery navigation ───────────────────────────────────────────────────────
-
-  const GALLERY = [
-    { src: "https://example.com/a.jpg", alt: "Image A" },
-    { src: "https://example.com/b.jpg", alt: "Image B" },
-    { src: "https://example.com/c.jpg", alt: "Image C" },
-  ]
 
   it("shows prev/next controls and a counter only for galleries", () => {
     const { rerender } = render(
@@ -349,27 +323,21 @@ describe("ImageLightbox", () => {
   })
 
   it("advances to the next image via the chevron", () => {
-    render(
-      <ImageLightbox src="https://example.com/a.jpg" alt="Image A" isOpen onClose={mock(() => {})} images={GALLERY} index={0} />
-    )
+    renderGallery()
     fireEvent.click(screen.getByLabelText("Next image"))
     expect(screen.getByText("2 / 3")).toBeTruthy()
     expect((screen.getByRole("img") as HTMLImageElement).src).toContain("b.jpg")
   })
 
   it("wraps around when navigating past the ends", () => {
-    render(
-      <ImageLightbox src="https://example.com/a.jpg" alt="Image A" isOpen onClose={mock(() => {})} images={GALLERY} index={0} />
-    )
+    renderGallery()
     // Prev from first → wraps to last.
     fireEvent.click(screen.getByLabelText("Previous image"))
     expect(screen.getByText("3 / 3")).toBeTruthy()
   })
 
   it("navigates with arrow keys", () => {
-    render(
-      <ImageLightbox src="https://example.com/a.jpg" alt="Image A" isOpen onClose={mock(() => {})} images={GALLERY} index={0} />
-    )
+    renderGallery()
     fireEvent.keyDown(document, { key: "ArrowRight" })
     expect(screen.getByText("2 / 3")).toBeTruthy()
     fireEvent.keyDown(document, { key: "ArrowLeft" })
@@ -377,9 +345,7 @@ describe("ImageLightbox", () => {
   })
 
   it("advances on a horizontal swipe-left gesture", () => {
-    render(
-      <ImageLightbox src="https://example.com/a.jpg" alt="Image A" isOpen onClose={mock(() => {})} images={GALLERY} index={0} />
-    )
+    renderGallery()
     const target = screen.getByRole("img").parentElement as HTMLElement
     fireEvent.touchStart(target, { touches: [{ clientX: 200, clientY: 100 }] })
     fireEvent.touchMove(target, { touches: [{ clientX: 100, clientY: 102 }] })

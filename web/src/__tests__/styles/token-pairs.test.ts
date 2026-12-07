@@ -180,7 +180,8 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t }) => {
   })
 
   it('draws status text and dots in the -text tones, readable on paper', () => {
-    for (const hue of ['blue', 'green', 'orange']) {
+    // Blue has no status tone: Signal Blue is the logo and keyboard focus only.
+    for (const hue of ['green', 'orange']) {
       const tone = t[`--accent-${hue}-text`]
       expect({ hue, page: contrast(tone, t['--bg-page']) >= 4.5 }).toEqual({ hue, page: true })
       expect({ hue, soft: contrast(tone, t[`--accent-${hue}-soft`]) >= 4.5 }).toEqual({ hue, soft: true })

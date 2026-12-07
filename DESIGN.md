@@ -50,8 +50,6 @@ colors:
 
   # ── Agent identity chips ───────────────────────────────────────────────────
   accent-blue: "#5AA8E2"
-  accent-blue-soft: "#DCEEFB"
-  accent-blue-text: "#174A73"
   accent-green: "#3DA66A"
   accent-green-soft: "#E2F2E5"
   accent-green-text: "#15573D"
@@ -59,9 +57,7 @@ colors:
   accent-orange-soft: "#FFF1D8"
   accent-orange-text: "#873E05"
   accent-pink: "#A21D52"
-  accent-pink-soft: "#FBE0EB"
   accent-purple: "#5A34D1"
-  accent-purple-soft: "#E8DEF8"
   accent-red: "#A71C24"
 
   # ── Semantic state ─────────────────────────────────────────────────────────
@@ -72,8 +68,6 @@ colors:
   error: "#B91C1C"
   error-subtle: "rgba(185, 28, 28, 0.08)"
   error-container: "#F5E5DB"  # error-subtle flattened over bg-page
-  info: "#473D33"             # quiet: ink-2 on the keycap wash (not blue)
-  info-subtle: "#F0ECE4"
   diff-add-text: "#166534"
   diff-add-bg: "rgba(22, 163, 74, 0.16)"
   diff-del-text: "#991B1B"
@@ -108,16 +102,16 @@ typography:
     fontSize: 48px
     fontWeight: 700
     lineHeight: 1
-  title:
+  title:                      # Settings pages, dialogs, canvas documents (design/redesign.md → Stage type)
     fontFamily: System UI
-    fontSize: 28px
-    fontWeight: 700
-    lineHeight: 1
-  heading:
+    fontSize: 15px
+    fontWeight: 600
+    lineHeight: 1.3
+  heading:                    # A section title above its card
     fontFamily: System UI
-    fontSize: 30px
-    fontWeight: 700
-    lineHeight: 1.1
+    fontSize: 13px
+    fontWeight: 600
+    lineHeight: 1.35
   body-lg:
     fontFamily: System UI
     fontSize: 16px
@@ -133,15 +127,15 @@ typography:
     fontSize: 13px
     fontWeight: 400
     lineHeight: 1.5
-  label-md:
+  label-md:                   # Labels are regular: weight 600 is for titles only
     fontFamily: System UI
     fontSize: 13px
-    fontWeight: 500
+    fontWeight: 400
     lineHeight: 1.4
   label-sm:
     fontFamily: System UI
     fontSize: 12px
-    fontWeight: 500
+    fontWeight: 400
     lineHeight: 1.35
   label-caps:
     fontFamily: System UI
@@ -175,6 +169,11 @@ rounded:
   2xl: 20px
   3xl: 24px
   4xl: 28px
+  control: 10px               # Stage shape: buttons, rows, fields, segmented tracks, strips
+  surface: 12px               # A card or surface inside a panel
+  menu: 14px                  # Menus, popovers, toasts, action sheets
+  panel: 16px                 # Stage panels, dialogs, overlays
+  composer: 18px
   full: 9999px
 
 spacing:
@@ -198,69 +197,52 @@ spacing:
   palette-max: 600px
 
 components:
-  # Controls carry no border: fills tell them apart.
-  button-default:
-    backgroundColor: "{colors.bg-key}"
-    textColor: "{colors.on-surface}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
-    height: 36px
-    padding: 12px
-  button-default-hover:       # Half way to a chosen fill; a press steps on to border-subtle
-    backgroundColor: "{colors.fill-key-hover}"
-  button-subtle:
-    backgroundColor: "{colors.bg-key}"
-    textColor: "{colors.on-surface-muted}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
+  # Controls carry no border: fills tell them apart. Four kinds and a link
+  # (design/redesign.md → Stage parts); corners from the Stage shape.
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-accent}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
     height: 36px
     padding: 12px
-  button-ghost:
+  button-secondary:
+    backgroundColor: "{colors.bg-key}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.control}"
+    height: 36px
+    padding: 12px
+  button-secondary-hover:     # Half way to a chosen fill; a press steps on to border-subtle
+    backgroundColor: "{colors.fill-key-hover}"
+  button-quiet:               # Text only; hovers to the quiet wash (--color-fill-hover, bg-key at 60%)
     backgroundColor: "{colors.bg-page}"
     textColor: "{colors.on-surface-muted}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
-  button-ghost-hover:
-    backgroundColor: "{colors.bg-key}"
-    textColor: "{colors.on-surface}"
+    rounded: "{rounded.control}"
   button-danger:
     backgroundColor: "{colors.error-container}"
     textColor: "{colors.error}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
-  button-danger-subtle:
-    backgroundColor: "{colors.bg-page}"
-    textColor: "{colors.error}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.control}"
   button-link:
     backgroundColor: "{colors.bg-card}"
     textColor: "{colors.on-surface}"   # ink, underlined in border-strong
     typography: "{typography.body-sm}"
   button-xs:
     typography: "{typography.label-sm}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.md}"
     height: 24px
     padding: 8px
   button-sm:
     typography: "{typography.body-sm}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     height: 32px
     padding: 10px
-  button-icon:
-    rounded: "{rounded.md}"
-    size: 36px
-  button-icon-sm:
-    rounded: "{rounded.sm}"
-    size: 32px
-  button-icon-xs:
-    rounded: "{rounded.xs}"
-    size: 24px
+  icon-button:                # One glyph, no words (ui/icon-button): 28px, 24 in a row, 32 in a bar
+    textColor: "{colors.on-surface-muted}"
+    rounded: "{rounded.control}"
+    size: 28px
   button-send:
     backgroundColor: "{colors.bg-send}"
     textColor: "{colors.on-accent}"
@@ -269,12 +251,12 @@ components:
   menu-panel:                 # One hairline frame; nothing inside has a border
     backgroundColor: "{colors.bg-card}"
     borderColor: "{colors.border-subtle}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.menu}"
     padding: 4px
-  menu-item:
+  menu-item:                  # Text only: no icon, a key at the end when one is wired
     textColor: "{colors.on-surface-2}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.xs}"
+    rounded: "{rounded.control}"
     height: 28px
     padding: 8px
   menu-item-highlighted:      # Pointer or keyboard: filled edge to edge with the highlight wash
@@ -282,7 +264,7 @@ components:
     textColor: "{colors.on-highlight}"
   segmented-control:          # No border, no inset: the track is the segments
     backgroundColor: "{colors.bg-key}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: 0px
   segmented-item-active:
     backgroundColor: "{colors.fill-selected}"
@@ -298,7 +280,7 @@ components:
     backgroundColor: "{colors.bg-input}"
     textColor: "{colors.on-surface}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: 10px
   input-focus:
     backgroundColor: "{colors.bg-input}"
@@ -306,20 +288,20 @@ components:
   card:
     backgroundColor: "{colors.bg-card}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.surface}"
     padding: 12px
-  card-header:                # Dense variant only (data surfaces such as Telemetry)
+  card-header:                # Dense variant only (data surfaces such as Usage)
     backgroundColor: "{colors.bg-key}"
     textColor: "{colors.on-surface-muted}"
-    typography: "{typography.label-caps}"
+    typography: "{typography.meta}"
     padding: 8px
-  panel-section-title:        # Heading above a panel card (PanelSection), set semibold
+  panel-section-title:        # Heading above a panel card (PanelSection)
     textColor: "{colors.on-surface}"
-    typography: "{typography.label-md}"
+    typography: "{typography.heading}"
   panel-card:
     backgroundColor: "{colors.bg-card}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.surface}"
     padding: 16px
   panel-row:                  # Label left, control right (PanelRow)
     textColor: "{colors.on-surface}"
@@ -333,29 +315,29 @@ components:
     backgroundColor: "{colors.bg-sidebar}"
     textColor: "{colors.on-surface-2}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     height: 28px
-  chip-agent:
-    backgroundColor: "{colors.accent-blue-soft}"
-    textColor: "{colors.accent-blue-text}"
-    typography: "{typography.label-sm}"
+  chip:                       # Neutral; the state tones swap the pair
+    backgroundColor: "{colors.bg-key}"
+    textColor: "{colors.on-surface-2}"
+    typography: "{typography.meta}"
     rounded: "{rounded.full}"
     padding: 8px
   chip-success:
     backgroundColor: "{colors.success-subtle}"
     textColor: "{colors.accent-green-text}"
-    typography: "{typography.label-sm}"
+    typography: "{typography.meta}"
     rounded: "{rounded.full}"
   chip-warning:
     backgroundColor: "{colors.warning-subtle}"
     textColor: "{colors.accent-orange-text}"
-    typography: "{typography.label-sm}"
+    typography: "{typography.meta}"
     rounded: "{rounded.full}"
-  callout-warning:            # Callout; other tones swap the semantic pair
+  callout-warning:            # Callout and LoadError strips; other tones swap the semantic pair
     backgroundColor: "{colors.warning-subtle}"
     textColor: "{colors.accent-orange-text}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: 12px
   code-block:
     backgroundColor: "{colors.surface}"
@@ -363,17 +345,22 @@ components:
     typography: "{typography.code-md}"
     rounded: "{rounded.sm}"
     padding: 12px
+  dialog:
+    backgroundColor: "{colors.bg-card}"
+    textColor: "{colors.on-surface}"
+    rounded: "{rounded.panel}"
+    padding: 16px
   overlay-modal:
     backgroundColor: "{colors.bg-page}"
     textColor: "{colors.on-surface}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.panel}"
     width: 860px
   tooltip:
     backgroundColor: "{colors.bg-tooltip}"
     textColor: "{colors.tooltip-text}"
     borderColor: "{colors.tooltip-border}"
     typography: "{typography.label-sm}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: 8px
 ---
 
@@ -478,7 +465,9 @@ citation that names nothing, so rename a rule and its citations together.
   9–10px only creates a mismatch between the class name and the result.
 - Do size reading text (messages, labels, controls) with the rem scale so it
   follows Dynamic Type on iOS; keep px sizes for dense metadata only.
-- Don't stack more than two font weights in one view.
+- Don't stack more than two font weights in one view: 600 for titles, 400 for
+  everything else; label and hint differ by colour (a phone's large title may
+  be bold, as iOS draws it).
 
 **Layout & depth**
 
@@ -486,8 +475,10 @@ citation that names nothing, so rename a rule and its citations together.
 - Do apply safe-area insets on every outermost shell and overlay.
 - Don't add a drop shadow to a non-floating element — step the surface or add a
   hairline border.
-- Don't mix radius families in one view: a `rounded-full` pill inside a
-  `rounded-lg` card is correct; `rounded-2xl` next to `rounded-sm` is not.
+- Don't mix radius families in one view: corners shrink as things nest
+  (panel 16, menu 14, surface 12, control 10, a pill for chips); a pill
+  inside a `rounded-surface` card is correct, `rounded-2xl` next to
+  `rounded-sm` is not.
 - Don't let the document scroll. Internal regions own scrolling.
 - Do put a section's title above its card on management surfaces; keep caps
   header strips for dense data surfaces.
@@ -495,8 +486,9 @@ citation that names nothing, so rename a rule and its citations together.
 
 **Interaction**
 
-- Do keep every interactive element reachable and visibly focused; replace the
-  focus ring, never remove it.
+- Do keep every interactive element reachable and visibly focused: one solid
+  2px outline in `focus-outline` on every control (index.css), never a second
+  ring of the component's own.
 - Do keep hover/press feedback on `instant` (80ms) so dense UI feels immediate.
 - Don't animate layout with `transform` — the animation library owns that
   property.

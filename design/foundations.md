@@ -102,18 +102,18 @@ Front-matter tokens carry the canonical light values; substitute these when
 | `fill-selected` / `on-selected` | `#D0C5B2` / `#1C1712` | `#4A3C2E` / `#F5EBD8` |
 | `fill-highlight` / `on-highlight` (menu row under pointer or keyboard) | `#F1EDE6` / `#1C1712` | `#372D22` / `#F5EBD8` |
 | `fill-key-hover` (keycap control, hovered) | `#E6E0D5` | `#332A20` |
+| `fill-hover` (a quiet control or row, hovered: `bg-key` at 60%; full `bg-key` under Increase contrast) | `bg-key` 60% | `bg-key` 60% |
 | `fill-danger` / `on-danger` (highlighted destructive row) | `#F7DCD6` / `#991B1B` | `#6B2724` / `#F5EBD8` |
 | `bg-tooltip` / `tooltip-text` / `tooltip-border` | `#FFFEFB` / `#1C1712` / `#D6CDBE` | `#2E251C` / `#F5EBD8` / `#4D3E2D` |
 | `switch-on` | `#2A231C` (accent; white thumb) | `#F5EBD8` (accent; near-black thumb) |
 | `surface` / `surface-2` | `#FFFEFB` / `#F2EDE4` | `#221C16` / `#2A2219` |
-| `color-bg-elevated` | `#FFFEFB` | `#221C16` |
 | `border-subtle` / `border` / `border-strong` | `#E9E3D9` / `#DCD4C6` / `#B3A795` | `#2C231A` / `#3A2F23` / `#6A5640` |
 | `on-surface` | `#1C1712` | `#F5EBD8` |
 | `on-surface-2` | `#473D33` | `#D3C5AD` |
 | `on-surface-muted` | `#6B5F51` | `#AF9F85` |
 | `on-surface-subtle` | `#75685A` | `#A4937B` |
 | `primary` (accent) | `#2A231C` | `#F5EBD8` |
-| `accent-blue` (solid / soft / text) | `#5AA8E2` / `#DCEEFB` / `#174A73` | `#7CC2F0` / `#1E3A52` / `#9DD0F5` |
+| `accent-blue` | `#5AA8E2` | `#7CC2F0` |
 | `focus-ring` | `#2569A0` | `#7CC2F0` |
 | `accent-green` (solid / soft / text) | `#3DA66A` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |
 | `accent-orange` (solid / soft / text) | `#F59E3B` / `#FFF1D8` / `#873E05` | `#FDB75D` / `#3D2D14` / `#FCC780` |
@@ -221,24 +221,24 @@ buttons (Rulebook 4; the `icon-off-scale` lint holds it).
 
 ## Shapes
 
-The shape language is **flexible softness**. Radii are proportional to element
-scale — small enough to feel precise and engineered, large enough to feel
-contemporary and approachable. The system's baseline control radius is 6px,
-buttons sit at 8px, and structural panels and modals scale up to 12px.
+The shape language is **flexible softness**, set by the Stage shape
+([`redesign.md`](redesign.md) → Stage shape and depth): corners shrink as
+things nest, so a part inside another always has the smaller corner.
 
-Radius maps to element scale, not to taste:
+- `panel` (16px) — stage panels, dialogs and every `AppOverlay`.
+- `menu` (14px) — menus, popovers, the command palette, toasts, action sheets.
+- `surface` (12px) — a card or surface inside a panel: settings groups, empty
+  states, canvas cards, the phone's grouped lists.
+- `control` (10px) — buttons, icon buttons, rows, fields, segmented tracks,
+  strips (Callout, LoadError) and menu rows.
+- `md` (8px) — 24px controls (`xs` buttons, row actions), tooltips.
+- `xs` (4px) — keycaps and inline code.
+- `full` — pills only: every chip, switches, the send button, avatars.
+- `composer` (18px) — the composer only.
 
-- `xs` (4px) — 24px controls, badges, keyboard shortcut caps, inline tags.
-- `sm` (6px) — the default. Cards, inputs, list rows, 32px controls, code blocks.
-- `md` (8px) — 36px+ buttons, icon buttons, dropdown triggers.
-- `lg` (12px) — overlays, sheets, and modals. This is the ceiling for panels; every
-  `AppOverlay` panel shares it so the whole overlay family reads as one system.
-- `xl` (16px) — larger floating popovers and content previews.
-- `2xl` (20px) — app icon and prominent media previews.
-- `full` — pills only: agent chips, status chips, avatars, the send button.
-
-`xl` through `4xl` exist for larger containers, media previews, illustration, and
-marketing surfaces.
+Write corners with these tokens (`rounded-control`, `rounded-surface`,
+`rounded-menu`, `rounded-panel`); the `px-radius` lint refuses
+`rounded-[7px]`.
 
 ## Elevation & Depth
 
@@ -292,9 +292,11 @@ closed this way.
 
 ### Focus
 
-Keyboard focus uses a solid 2px outline (`#174A73` in light mode, `#9DD0F5`
-in dark mode), with a 2px offset. Translucent `focus-ring` effects remain
-decorative supplements, not the only focus indicator. A control drawn flush
+Keyboard focus is one solid 2px outline in `--focus-outline` (`#174A73` in
+light mode, `#9DD0F5` in dark mode), with a 2px offset, drawn by index.css on
+every button, link, select, checkbox, radio and `[tabindex]`. A component never
+draws a focus ring of its own on top (lint: `focus-ring-class`); two rings in
+two blues was the old state. A control drawn flush
 in a parent that clips (a segment in its track, a tab in its strip, a menu,
 palette or list row in a scroller, a status-bar item, the header's 32px
 buttons) insets the outline 2px instead, so it is never cut to a stray bar:

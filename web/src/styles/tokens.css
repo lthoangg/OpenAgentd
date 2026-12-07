@@ -18,6 +18,11 @@
     --motion-glacial: 800ms;
     /* Attention washes that hold, then drain (an automated title landing). */
     --motion-linger:  2000ms;
+    /* The iOS soft keyboard's own time, so the shell rides up with it. */
+    --motion-keyboard: 280ms;
+    /* Ambient loops: the thinking dots and the shimmer on live words. */
+    --motion-loop:    1400ms;
+    --motion-shimmer: 1800ms;
 
     /* Easings */
     --ease-out:           cubic-bezier(0.16, 1, 0.3, 1);
@@ -26,6 +31,8 @@
     --ease-spring-snappy: cubic-bezier(0.22, 1.4, 0.36, 1);
     /* iOS sheet curve: surfaces that move with the soft keyboard or a drag. */
     --ease-sheet:         cubic-bezier(0.32, 0.72, 0, 1);
+    /* The iOS soft keyboard's curve (UIKeyboardAnimationCurve 7, measured). */
+    --ease-keyboard:      cubic-bezier(0.38, 0.7, 0.125, 1);
     --ease-linear:        linear;
 
     /* Interface type (DESIGN.md → Typography): the host OS's own UI font,
@@ -67,7 +74,6 @@
     --bg-send:           #F5EBD8;
     --color-surface:     #221C16;
     --color-surface-2:   #2A2219;
-    --color-bg-elevated: #221C16;
 
     /* Borders */
     --color-border-subtle: #2C231A;
@@ -115,8 +121,6 @@
 
     /* Agent chips */
     --accent-blue:        #7CC2F0;
-    --accent-blue-soft:   #1E3A52;
-    --accent-blue-text:   #9DD0F5;
 
     --accent-green:       #5DC487;
     --accent-green-soft:  #1F3A2A;
@@ -127,10 +131,8 @@
     --accent-orange-text: #FCC780;
 
     --accent-pink:        #F472B6;
-    --accent-pink-soft:   #3D1F2D;
 
     --accent-purple:      #A78BFA;
-    --accent-purple-soft: #2D2440;
 
     --accent-red:         #F87171;
 
@@ -145,9 +147,6 @@
     --color-marker-pink:   #F472B6;
     --color-marker-yellow: #FBBF24;
     --color-violet:        #A78BFA;
-    --color-tint-mint:     rgba(74, 222, 128, 0.15);
-    --color-tint-orange:   rgba(252, 195, 82, 0.15);
-    --color-tint-violet:   rgba(167, 139, 250, 0.15);
 
     /* Semantic state (re-use chip palette so the system stays small) */
     --color-success:        var(--accent-green);
@@ -156,10 +155,6 @@
     --color-warning-subtle: var(--accent-orange-soft);
     --color-error:          #F87171;
     --color-error-subtle:   rgba(248, 113, 113, 0.12);
-    /* Info is quiet: ink on the keycap wash. Signal Blue is the logo and
-     * keyboard focus only. */
-    --color-info:           var(--color-text-2);
-    --color-info-subtle:    var(--bg-key);
     --color-diff-add-bg:    rgba(16, 185, 129, 0.10);
     --color-diff-add-text:  #86EFAC;
     --color-diff-del-bg:    rgba(239, 68, 68, 0.10);
@@ -212,7 +207,6 @@
     --bg-send:           #241E18;
     --color-surface:     #FFFEFB;
     --color-surface-2:   #F2EDE4;
-    --color-bg-elevated: #FFFEFB;
 
     /* Borders */
     --color-border-subtle: #E9E3D9;
@@ -254,8 +248,6 @@
 
     /* Agent chips */
     --accent-blue:        #5AA8E2;
-    --accent-blue-soft:   #DCEEFB;
-    --accent-blue-text:   #174A73;
 
     --accent-green:       #3DA66A;
     --accent-green-soft:  #E2F2E5;
@@ -266,10 +258,8 @@
     --accent-orange-text: #873E05;
 
     --accent-pink:        #A21D52;
-    --accent-pink-soft:   #FBE0EB;
 
     --accent-purple:      #5A34D1;
-    --accent-purple-soft: #E8DEF8;
 
     --accent-red:         #A71C24;
 
@@ -282,9 +272,6 @@
     --color-marker-pink:   #DB2777;
     --color-marker-yellow: #B77900;
     --color-violet:        #7C3AED;
-    --color-tint-mint:     rgba(22, 163, 74, 0.10);
-    --color-tint-orange:   rgba(250, 128, 48, 0.10);
-    --color-tint-violet:   rgba(124, 58, 237, 0.10);
 
     /* Semantic */
     --color-success:        var(--accent-green);
@@ -293,10 +280,6 @@
     --color-warning-subtle: var(--accent-orange-soft);
     --color-error:          #B91C1C;
     --color-error-subtle:   rgba(185, 28, 28, 0.08);
-    /* Info is quiet: ink on the keycap wash. Signal Blue is the logo and
-     * keyboard focus only. */
-    --color-info:           var(--color-text-2);
-    --color-info-subtle:    var(--bg-key);
     --color-diff-add-bg:    rgba(22, 163, 74, 0.16);
     --color-diff-add-text:  #166534;
     --color-diff-del-bg:    rgba(185, 28, 28, 0.14);

@@ -58,8 +58,10 @@ is "look at this" (Needs you, Plan, warnings), Error is failed.
 | Error | #FCA5A5 | #991B1B | `--color-diff-del-text` |
 
 Each status colour has a soft twin for chips and strips (today's `-soft`
-tokens). Live text on paper uses `--accent-blue-text`. Focus is a 3px ring in
-Live at 25%. Diff and syntax colours stay as they are.
+tokens). Live text keeps to ink: Signal Blue is the logo and keyboard focus
+only (`stray-blue` lint). Focus is the solid 2px outline in `--focus-outline`
+([`foundations.md`](foundations.md) → Focus). Diff and syntax colours stay as
+they are.
 
 ## Stage type
 
@@ -97,7 +99,10 @@ dialogs, toasts, with a shadow). Motion keeps today's tokens
 
 ## Stage parts
 
-Today's UI primitives merge into sixteen parts. Behaviour (keys, focus, touch
+Today's UI primitives merge into sixteen parts. Done so far: Button has the
+four kinds and `pending`; Icon button (`ui/icon-button`), keys (`ui/kbd`),
+Copy (`ui/copy-button`), the failed load (`ui/load-error`) and the status dot
+(`ui/status-dot`) are one part each. Behaviour (keys, focus, touch
 sizes of at least 44 on a phone) stays as today.
 
 | Today in `web/src/components/ui/` | Becomes |

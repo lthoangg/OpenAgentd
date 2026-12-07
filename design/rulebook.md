@@ -12,7 +12,7 @@ them is: **warm paper surface · fills, not borders · muted text · keycap hove
 
 **Fewer borders, one frame at most.** Controls carry no border of their own:
 a primary action is filled with Bark (`--color-accent`), a secondary one with
-the keycap wash (`bg-key`), a ghost one is text only. In a small group (Code /
+the keycap wash (`bg-key`), a quiet one is text only. In a small group (Code /
 Plan, a question's options) the chosen item is
 filled edge to edge with `fill-selected` (a sand in light, a raised warm
 tone in dark; see Colors → Selection fills) and its text turns `on-selected`; the
@@ -43,14 +43,17 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 
 #### Rulebook 1: Titles
 
-1. **Titles.** An overlay, dialog or page title is `text-base font-semibold`.
-   A heading above a card is `TEXT.title`. A group label in a dense card or the
-   sidebar is `label-caps`.
+1. **Titles.** An overlay, dialog, page or pane title is the Title step,
+   `text-title font-semibold` (15/600; `TEXT.pageTitle`). A heading above a
+   card is `TEXT.title`. A group label in a menu, a dense card or the sidebar
+   is sentence case at the meta step (upper case lives only in the captions
+   inside an opened step).
 
 #### Rulebook 2: Weight
 
-2. **Weight.** A row has regular text and one emphasis: the open or selected
-   row is `font-medium`. Semibold is for titles only.
+2. **Weight.** Two weights in a view: 600 for titles, 400 for everything
+   else. The open or selected row is marked by its wash and ink, not a
+   heavier weight; a label and its hint differ by colour.
 
 #### Rulebook 3: Meta
 
@@ -114,13 +117,16 @@ shortcut reads `Name (⌘X)`. Dates follow Components → Dates.
 
 #### Buttons
 
-**Buttons** ship seven variants (`default`, `subtle`, `primary`, `ghost`,
-`danger`, `danger-subtle`, `link`) across nine standard sizes (`xs`, `sm`, `default`,
+**Buttons** ship four kinds and a link (`primary`, `secondary`, `quiet`,
+`danger`, `link`) across nine standard sizes (`xs`, `sm`, `default`,
 `lg`, `trigger`, `icon`, `icon-sm`, `icon-dense`, `icon-xs`). No variant has a
-border. `primary` is filled with Bark and `on-accent` text; `default` and
-`subtle` sit on the keycap wash and step one tone along the ramp on hover
-(`border-subtle` on paper, `border` on dark paper); `ghost` is text until
-hovered; `danger` is the soft error fill.
+border, and every label is regular weight. `primary` is filled with Bark and
+`on-accent` text; `secondary` sits on the keycap wash and steps half way to a
+chosen fill on hover (`fill-key-hover`); `quiet` is text until hovered
+(`fill-hover`); `danger` is the soft error fill, for anything that deletes or
+stops. `pending` shows a spinner and turns the button off until its action
+settles. A glyph with no words is `IconButton` (`ui/icon-button`), never a
+hand-rolled `<button>`.
 
 #### Button Size Metrics Binding (Strict)
 
@@ -128,15 +134,15 @@ hovered; `danger` is the soft error fill.
 
 | Size Token | Control Height | Padding | Icon Size | Label Font | Radius | Primary Use |
 |---|---|---|---|---|---|---|
-| `xs` | **24px** (`h-6`) | `px-2` | 11px | `11px` (`label-sm`) | `rounded-xs` (4px) | Inline table actions, compact badges |
-| `sm` | **32px** (`h-8`) | `px-2.5` | 13px | `12px` (`body-sm`) | `rounded-sm` (6px) | Toolbar actions, form secondary buttons |
-| `default` | **36px** (`h-9`) | `px-3` | 14px | `12px` (`body-sm`) | `rounded-md` (8px) | Standard form buttons, dialog triggers |
-| `lg` | **40px** (`h-10`) | `px-4` | 16px | `14px` (`body-md`) | `rounded-md` (8px) | Modal primary actions, main CTA |
-| `trigger` | **auto** | `px-2 py-1` | 11px | `12px` (`body-sm`) | `rounded-md` (8px) | Dropdown & select trigger |
-| `icon-xs` | **24×24px** | `p-0` | 11px | — | `rounded-xs` (4px) | Inline row utilities (copy, delete) |
-| `icon-sm` | **32×32px** | `p-0` | 13px | — | `rounded-sm` (6px) | Toolbar icon buttons |
-| `icon-dense` | **28×28px** | `p-0` | 14px | — | `rounded-sm` (6px) | Panel-header and detail-pane actions (close, back) |
-| `icon` | **36×36px** | `p-0` | 14px | — | `rounded-md` (8px) | Standard standalone icon actions |
+| `xs` | **24px** (`h-6`) | `px-2` | 12px | `11px` (`label-sm`) | `rounded-md` (8px) | Inline table actions, compact badges |
+| `sm` | **32px** (`h-8`) | `px-2.5` | 14px | `12px` (`body-sm`) | `rounded-control` (10px) | Panel and toolbar actions, form secondary buttons |
+| `default` | **36px** (`h-9`) | `px-3` | 14px | `12px` (`body-sm`) | `rounded-control` (10px) | Standard form buttons, dialog triggers |
+| `lg` | **40px** (`h-10`) | `px-4` | 16px | `14px` (`body-md`) | `rounded-control` (10px) | Modal primary actions, main CTA |
+| `trigger` | **auto** | `px-2 py-1` | 12px | `12px` (`body-sm`) | `rounded-control` (10px) | Dropdown & select trigger |
+| `icon-xs` | **24×24px** | `p-0` | 12px | — | `rounded-md` (8px) | `IconButton size="xs"`: inside a row |
+| `icon-sm` | **32×32px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton size="md"`: a bar beside 32px controls |
+| `icon-dense` | **28×28px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton` (default): toolbars, headers, find bars |
+| `icon` | **36×36px** | `p-0` | 14px | — | `rounded-control` (10px) | Standard standalone icon actions |
 
 #### Phone scale
 
@@ -190,8 +196,8 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 #### Floating Menus & Context Menus
 
 **Floating Menus & Context Menus** (`ui/menu-styles.ts` — dropdowns, context menus and hand-built listboxes all import it):
-- **Panel**: `rounded-md`, one 1px `border-(--color-border-subtle)` hairline, `bg-(--bg-card)`, `p-1`, `shadow-depth`.
-- **Items**: `rounded-xs`, 28px height (`px-2 py-1.5`), `text-xs`, text `on-surface-2`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
+- **Panel**: `rounded-menu` (14px), one 1px `border-(--color-border-subtle)` hairline, `bg-(--bg-card)`, `p-1`, `shadow-depth`.
+- **Items**: text only (no icon; a check for a chosen option, a `MenuShortcut` key at the end), `rounded-control`, 28px height (`px-2 py-1.5`), `text-xs`, text `on-surface-2`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
 - **Keyed lists** (`oa-menu-item-keyed`, the command palette): only the row the list marks active (`data-highlighted`) fills; a real mouse move makes a row active (`hoverIntent`), a pointer resting over the list lights nothing, so ↑/↓ never leave two rows lit. Palette rows have no border.
 - **Destructive Items** (`MENU_ITEM_DANGER`): `text-(--color-error)`; highlighted, the fill turns `fill-danger` and the text turns `on-danger`.
 - **Ours in every shell**: context menus, dropdowns and pickers are drawn by the page in the desktop and phone apps too, never handed to the OS menu, an iOS action sheet or an Android dialog. Native is the feel (a menu opens at the pointer, arrow keys move, Escape returns focus to the opener), not the OS widget, so every menu in the app looks alike. Only the window's menu bar (the macOS menu bar; ☰ on Windows and Linux) belongs to the shell.
@@ -200,8 +206,8 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 #### Segmented Controls & Connected Tabs
 
 **Segmented Controls & Connected Tabs**:
-- **Track**: `rounded-sm`, `bg-(--bg-key)`, no border and no padding, `overflow-hidden`: the segments are the track.
-- **Active Segment**: filled with `fill-selected` edge to edge (a sand in light, a raised warm tone in dark), `text-(--color-text-on-selected)`, `font-medium`. Nothing else marks it: no border, no inner card, no shadow.
+- **Track**: `rounded-control`, `bg-(--bg-key)`, no border and no padding, `overflow-hidden`: the segments are the track.
+- **Active Segment**: filled with `fill-selected` edge to edge (a sand in light, a raised warm tone in dark), `text-(--color-text-on-selected)`, regular weight. Nothing else marks it: no border, no inner card, no shadow.
 - **Inactive Segment**: square inside the track, `text-(--color-text-muted)`, hover `text-(--color-text-2)` and a keycap step. Keyboard focus is an inset ring so it never spills past the track.
 - **Sizes**: `TabsList size="sm"` is the 24px variant for dense panel toolbars (12px label, no shadow); on touch it is 28px so it still fits the 32px toolbar (the `default` list grows to 42px on touch).
 - **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`). The composer's Code / Plan is not one: it is a single toggle button (Composer and run deck). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
@@ -216,7 +222,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 - **Overflow**: when the strip cannot show every tab, a `N ⌄` button lists them all (`menuitemradio`, the open one checked).
 - **Menu** (right-click, Shift+F10), in groups: Close, Close others, Close to the right | Close all | Keep open, Split right, Split down, Move to next pane | Copy path, Show in Changes. The close items act on the tab's own pane; Close all closes the pane with them. Left and up splits, and moving along the strip, are the drag's and the keys' (`⌃⌥←/↑`, `⌥⇧←/→`).
 - **Stepping**: `Ctrl+Tab` / `Ctrl+Shift+Tab` everywhere, plus the platform's pair: `⌘⇧]` / `⌘⇧[` on macOS, `Ctrl+PageDown` / `Ctrl+PageUp` elsewhere.
-- **Active Tab**: the sidebar's current-row wash (`listRowSurface(true)`, `bg-key` at 60%), `font-medium`, `text-(--color-text)`. No coloured edge, no border. In a pane without focus (with several on screen) it steps back to a 35% wash and `text-2`; nothing on the strip fades.
+- **Active Tab**: the sidebar's current-row wash (`listRowSurface(true)`, full `bg-key`), `text-(--color-text)`. No coloured edge, no border. In a pane without focus (with several on screen) it steps back to a 35% wash and `text-2`; nothing on the strip fades.
 - **Inactive Tab**: no fill, `text-(--color-text-muted)`, the sidebar row's hover wash.
 - **Close**: a sibling `<button>` (never nested in the tab button), always visible: full strength on the open tab, dimmed on the others; middle-click also closes.
 - **Semantics**: tabs are buttons with `aria-current`, not an ARIA `tablist` — terminal tabs carry their own context menu and sheet.
@@ -226,12 +232,12 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 **Badges & Counters**:
 - **Agent / Status Chip**: `rounded-full`, 20px height, `px-2 py-0.5`, `label-sm` (11px).
 - **Counter / Sync Badge**: `rounded-full`, `bg-(--bg-key)`, `text-(--color-text-muted)` (subtle text never sits on a wash), JetBrains Mono `text-meta`, `px-1.5 py-0.5`.
-- **Kbd Shortcut Badge**: `rounded-xs`, `bg-(--bg-key)`, no border, JetBrains Mono `text-meta`, `px-1.5 py-0.5`.
+- **Kbd Shortcut Badge**: `Kbd` (`ui/kbd`): `rounded-xs`, `bg-(--bg-key)`, no border, JetBrains Mono `text-meta`, 20px tall. A menu row's key is `MenuShortcut`, plain muted text; a hint row under a list is `KeyHints`.
 
 #### Chips
 
 **Chips** (`ui/chip.tsx`): the one small label for states, identifiers and
-tags. 18px, `rounded-xs`, `text-meta`, tones `neutral | info | success |
+tags. 18px, a pill (`rounded-full`), `text-meta` regular, tones `neutral | info | success |
 warning | error`, soft fills only (there is no outlined chip). Mono for identifiers and numbers (`exit 1`,
 `429 rate_limit`), sans for words (`not yet`, `Vision`). A status chip always
 carries text, never colour alone; `spinner` marks a live state and `dot` one
@@ -301,14 +307,14 @@ The sidebar has its own section header (below).
 
 **Overlays & Dialogs** come in two `AppOverlay` geometries — `modal` (centered card,
 capped at `overlay-max`) and `palette` (compact 600px search card) — plus `Dialog`
-for confirmations. All are `position: fixed`, share `rounded-lg` (12px — the panel
-ceiling) and a 1px border, and go edge-to-edge below 768px. Mobile drawers (the
+for confirmations. All are `position: fixed`, share `rounded-panel` (16px, the
+Stage's panel and dialog corner; the palette is a menu, 14px) and a 1px border, and go edge-to-edge below 768px. Mobile drawers (the
 session sidebar, chat actions, the dock sheet) slide from an edge over the same
 scrim.
 
-Modal panels open with an `OverlayHeader`: a 44px `bg-sidebar` strip with an
-optional 14px icon, the title (`text-base`, semibold), an optional one-line
-subtitle, actions, and a ghost `icon-sm` close button ("Close (Esc)").
+Modal panels open with an `OverlayHeader`: a 44px `bg-sidebar` strip with the
+title (the Title step, `text-title` semibold) and no icon, an optional one-line
+subtitle, actions, and a quiet `icon-sm` close button ("Close (Esc)").
 
 `Dialog` width and padding are props (`size="xs|sm|md|lg|none"`,
 `padding="default|compact|none"`), not className overrides: `cn` does not merge
@@ -316,7 +322,7 @@ classes, so a wider `sm:max-w-*` never beat the default. `DialogFooter` reads th
 panel padding: it bleeds to the panel edges and sits the same distance below
 the body (16px, or 12px when `compact`); `none` panels lay out their own. The
 footer has no border and no fill of its own. Button order follows the host OS
-(`data-button-order`): Cancel (`default`) then the confirm action (`primary`,
+(`data-button-order`): Cancel (`secondary`) then the confirm action (`primary`,
 or `danger` when destructive) on macOS, iOS and Linux; the confirm action first
 on Windows. Enter is the confirm action, Esc is Cancel, and a destructive
 action is never the default button.

@@ -69,7 +69,6 @@
  * The palette and motion tokens are in styles/tokens.css.
  * ───────────────────────────────────────────────────────────── */
 @theme inline {
-    --font-heading: var(--font-sans);
     --font-sans: var(--font-ui);
     --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', 'Courier New', monospace;
 
@@ -91,15 +90,9 @@
     --radius-surface: 12px;
     --radius-control: 10px;
 
-    /* Stage layout (design/redesign.md → Stage layout). */
+    /* Stage layout (design/redesign.md → Stage layout). The panel sizes and
+     * limits live in lib/workbench-layout.ts, the one source. */
     --spacing-stage-gap: 0.5rem;     /* 8px between panels and around the edge */
-    --spacing-sidebar: 16.75rem;     /* 268px */
-    --spacing-sidebar-min: 13.75rem; /* 220px */
-    --spacing-sidebar-max: 22.5rem;  /* 360px */
-    --spacing-chat-min: 32.5rem;     /* 520px */
-    --spacing-chat-text: 47.5rem;    /* 760px text column */
-    --spacing-canvas: 29.375rem;     /* 470px */
-    --spacing-canvas-min: 22.5rem;   /* 360px; the most is 60% of the window */
 
     /* App header: 36 px shared bar. The traffic-light inset is measured
      * from the stage panel's left edge (8 px in from the window): the
@@ -536,10 +529,6 @@ html[data-mobile-shell] .mobile-safe-header {
   top: calc(var(--spacing-app-header) + env(safe-area-inset-top, 0px));
 }
 
-.mobile-safe-notch-top {
-  top: env(safe-area-inset-top, 0px);
-}
-
 .mobile-safe-overlay {
   padding-top: env(safe-area-inset-top, 0px);
   padding-right: env(safe-area-inset-right, 0px);
@@ -868,9 +857,9 @@ html[data-mobile-shell][data-vp-rise] .mobile-viewport,
 html[data-mobile-shell][data-vp-rise] .app-overlay-modal[data-overlay-level="app"],
 html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   transition:
-    height 280ms cubic-bezier(0.38, 0.7, 0.125, 1),
-    bottom 280ms cubic-bezier(0.38, 0.7, 0.125, 1),
-    max-height 280ms cubic-bezier(0.38, 0.7, 0.125, 1);
+    height var(--motion-keyboard) var(--ease-keyboard),
+    bottom var(--motion-keyboard) var(--ease-keyboard),
+    max-height var(--motion-keyboard) var(--ease-keyboard);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1086,7 +1075,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   50%      { opacity: 1; }
 }
 .thinking-dot {
-  animation: thinking-dot 1400ms var(--ease-in-out) infinite;
+  animation: thinking-dot var(--motion-loop) var(--ease-in-out) infinite;
 }
 
 /* Tool-call row — dispatched tool just joined the transcript. */
@@ -1096,15 +1085,6 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 }
 .tool-row-enter {
   animation: tool-row-enter var(--motion-base) var(--ease-out);
-}
-
-/* Done pulse — server confirmed persistence (opacity only, no color flash). */
-@keyframes done-pulse {
-  from { opacity: 0.6; }
-  to   { opacity: 1; }
-}
-.done-pulse {
-  animation: done-pulse var(--motion-base) var(--ease-out);
 }
 
 /* Seal pulse — the logo's dot breathes while the app loads (loaders only;
@@ -1253,19 +1233,6 @@ html[data-app-hidden="true"] *,
 html[data-app-hidden="true"] *::before,
 html[data-app-hidden="true"] *::after {
   animation-play-state: paused !important;
-}
-
-/* ─────────────────────────────────────────────────────────────
- * Drag and drop panel styles
- * ───────────────────────────────────────────────────────────── */
-.panel-dragging {
-  opacity: 0.45;
-  cursor: grabbing;
-}
-.panel-drop-target {
-  outline: 2px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
-  outline-offset: -2px;
-  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1572,7 +1539,7 @@ html[data-app-hidden="true"] *::after {
   background-position: 100% 0;
   -webkit-background-clip: text;
   background-clip: text;
-  animation: oa-shimmer 1800ms linear infinite;
+  animation: oa-shimmer var(--motion-shimmer) var(--ease-linear) infinite;
 }
 /* A finished task's strike: a 1px line drawn left to right through the
  * words (a background, so it follows wrapped lines in reading order). */

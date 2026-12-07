@@ -1,12 +1,12 @@
 /**
  * The confirmation before a scheduled task is deleted, shared by the task
- * list's row menu and the task's own detail header. A confirm has no ×:
- * Cancel dismisses, and the action is a verb and a noun.
+ * list's row menu and the task's own detail header. The shared ConfirmDialog:
+ * no ×, Cancel dismisses, and Delete shows it is working until the server
+ * answers. A refused delete says so in a toast.
  */
-import { Loader2 } from 'lucide-react'
 import type { ScheduledTaskResponse } from '@/api/types'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { pushFailureToast } from '@/lib/failure-toast'
 import { useDeleteScheduledTaskMutation } from '@/queries'
 
 export function DeleteTaskDialog({
@@ -22,34 +22,24 @@ export function DeleteTaskDialog({
   onDeleted: () => void
 }) {
   const deleteMutation = useDeleteScheduledTaskMutation()
-  const deleteTask = () => {
-    deleteMutation.mutate(task.slug, {
-      onSuccess: () => {
-        onOpenChange(false)
-        onDeleted()
-      },
-    })
+  const deleteTask = async () => {
+    try {
+      await deleteMutation.mutateAsync(task.slug)
+    } catch (err) {
+      pushFailureToast("Couldn't delete the automation", err)
+      return
+    }
+    onDeleted()
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Delete this automation?</DialogTitle>
-          <DialogDescription>
-            &ldquo;{task.name}&rdquo; will be permanently deleted. This can't be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="button" variant="danger" onClick={deleteTask} disabled={deleteMutation.isPending}>
-            {deleteMutation.isPending && <Loader2 size={13} className="animate-spin" />}
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Delete this automation?"
+      description={<>&ldquo;{task.name}&rdquo; will be permanently deleted. This can&apos;t be undone.</>}
+      confirmLabel="Delete"
+      onConfirm={deleteTask}
+    />
   )
 }

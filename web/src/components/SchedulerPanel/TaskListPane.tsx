@@ -4,9 +4,10 @@
  */
 import { useState } from 'react'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
-import { AlertCircle, Clock } from 'lucide-react'
+import { Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { LoadError } from '@/components/ui/load-error'
 import { SearchBar } from '@/components/ui/search-bar'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ScheduledTaskResponse } from '@/api/types'
@@ -22,14 +23,17 @@ export interface TaskListPaneProps {
   tasks: ScheduledTaskResponse[]
   isLoading: boolean
   isError: boolean
-  /** Refetch after a failed load; shows a Retry under the error. */
+  /** Refetch after a failed load; shows a Retry beside the error. */
   onRetry?: () => void
+  /** A refetch after a failure is on its way: Retry shows it is working. */
+  retrying?: boolean
   selectedTaskId: string | null
   onSelect: (id: string) => void
   onDeleted: (id: string) => void
   /**
-   * The empty state's "New" action: opens the create form, or, where the
-   * form is already beside the list, moves focus to it.
+   * The empty state's "New" action, for a host with no New of its own in
+   * view: opens the create form, or, where the form is already beside the
+   * list, moves focus to it. A host whose toolbar has New passes none.
    */
   onCreate?: () => void
   /** Debounce key; distinct per host so two mounted lists never share one. */
@@ -41,6 +45,7 @@ export function TaskListPane({
   isLoading,
   isError,
   onRetry,
+  retrying = false,
   selectedTaskId,
   onSelect,
   onDeleted,
@@ -84,14 +89,11 @@ export function TaskListPane({
         {isLoading ? (
           <TaskListSkeleton />
         ) : isError ? (
-          <EmptyState
-            fill={false}
-            tone="error"
-            className="px-6 py-12"
-            icon={AlertCircle}
-            title="Couldn't load automations"
-            body="Check that OpenAgentd is running, then try again."
-            action={onRetry ? <Button size="sm" onClick={onRetry}>Retry</Button> : undefined}
+          <LoadError
+            message="Couldn't load automations. Check that OpenAgentd is running, then try again."
+            onRetry={onRetry}
+            retrying={retrying}
+            className="m-3"
           />
         ) : filteredTasks.length === 0 ? (
           <EmptyState

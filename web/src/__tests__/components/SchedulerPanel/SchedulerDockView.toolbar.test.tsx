@@ -30,7 +30,7 @@ describe('SchedulerDockView toolbar', () => {
     // ``Button`` carries the 36px touch minimum (index.css: [data-slot="button"]).
     expect(button.getAttribute('data-slot')).toBe('button')
     expect(button.className).not.toMatch(/(^|\s)border(-\w+)?(\s|$)/)
-    const bar = button.parentElement as HTMLElement
+    const bar = button.closest('[data-canvas-toolbar]') as HTMLElement
     expect(bar.className).toContain('min-h-(--spacing-toolbar)')
     expect(bar.className).not.toMatch(/(^|\s)h-\(--spacing-toolbar\)/)
   })

@@ -6,10 +6,10 @@
  * Schedule tab. Pane headers sit on the overlay's rail tone, but on the page
  * tone in the dock so the active editor tab opens onto its content.
  */
-import { Button } from '@/components/ui/button'
 import { createContext, useContext } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
+import { CANVAS_TOOLBAR_CLASS } from '@/components/ui/toolbar'
 import { useIsMobile } from '@/hooks/use-mobile'
 
 export type SchedulerChrome = 'overlay' | 'dock'
@@ -20,10 +20,14 @@ export function useSchedulerChrome(): SchedulerChrome {
   return useContext(SchedulerChromeContext)
 }
 
-/** Class for a detail / form pane header in the current host. */
+/**
+ * Class for a detail / form pane header in the current host. In the canvas
+ * it is the shared toolbar row (no fill, the subtle hairline), grown around a
+ * title and its schedule line; its one child fills the row.
+ */
 export function useSchedulerPaneHeaderClass(): string {
   return useSchedulerChrome() === 'dock'
-    ? 'border-b border-(--color-border-subtle) bg-(--bg-page) px-4 py-2.5'
+    ? `${CANVAS_TOOLBAR_CLASS} py-1.5 [&>*]:min-w-0 [&>*]:flex-1`
     : 'border-b border-(--color-border) bg-(--bg-sidebar) px-4 py-3 @xl:px-6'
 }
 
@@ -41,15 +45,8 @@ export function useSchedulerFooterSafeArea(): string {
 /** Leading back control for stacked (list → detail) hosts. */
 export function SchedulerBackButton({ onClick, label = 'Back to automations' }: { onClick: () => void; label?: string }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button type="button" variant="quiet" size="icon-dense" className="-ml-1" onClick={onClick} aria-label={label}>
-            <ArrowLeft size={14} aria-hidden="true" />
-          </Button>
-        }
-      />
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <IconButton label={label} className="-ml-1" onClick={onClick}>
+      <ArrowLeft aria-hidden="true" />
+    </IconButton>
   )
 }

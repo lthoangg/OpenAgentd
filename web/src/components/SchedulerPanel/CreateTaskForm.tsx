@@ -71,7 +71,7 @@ export function CreateTaskForm({
         onSuccess()
       },
       onError: (err) => {
-        setError(err instanceof Error ? err.message : "Couldn't create task")
+        setError(err instanceof Error ? err.message : "Couldn't create the automation")
       },
     })
   }
@@ -89,7 +89,7 @@ export function CreateTaskForm({
         <div className={headerClass}>
           <div className="flex items-center gap-2">
             {onBack && <SchedulerBackButton onClick={onBack} />}
-            <h2 className="text-base font-semibold tracking-tight text-(--color-text)">New automation</h2>
+            <h2 className="text-title font-semibold text-(--color-text)">New automation</h2>
           </div>
         </div>
       )}

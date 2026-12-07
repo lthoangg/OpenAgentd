@@ -308,7 +308,7 @@ describe('scheduler TanStack Form mutations', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(createMutate).not.toHaveBeenCalled()
       expect(screen.getByLabelText(PROMPT)).toHaveAttribute('aria-invalid', 'true')
-      expect(screen.getByText('Say what the task should do.')).toBeInTheDocument()
+      expect(screen.getByText('Say what the automation should do.')).toBeInTheDocument()
 
       // Fixed there, with a problem left on More options: that page opens.
       fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Go' } })
@@ -373,7 +373,7 @@ describe('scheduler TanStack Form mutations', () => {
     expect(prompt).toHaveAttribute('aria-invalid', 'true')
     expect(prompt).toHaveAttribute('aria-describedby', 'edit-task-prompt-error')
     expect(screen.getByRole('alert')).toHaveTextContent('Please correct the highlighted fields.')
-    expect(screen.getByText('Say what the task should do.')).toBeInTheDocument()
+    expect(screen.getByText('Say what the automation should do.')).toBeInTheDocument()
   })
 
   it('preserves an Edit draft and exposes API failures as an alert', async () => {

@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { Loader2, MoreHorizontal } from 'lucide-react'
 import type { ScheduledTaskResponse } from '@/api/types'
 import { formatRelativeDate, isoToWallClock } from '@/utils/format'
@@ -8,6 +7,8 @@ import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { formatScheduleLabel, isCronLabel, lastRunLabel, nextRunLabel, sentenceCase, taskState } from './utils'
 import { previewCron } from './cron'
 import { Chip } from '@/components/ui/chip'
+import { CopyButton } from '@/components/ui/copy-button'
+import { Stat, StatGrid } from '@/components/ui/stat'
 import { EditTaskForm } from './EditTaskForm'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { Button } from '@/components/ui/button'
@@ -43,7 +44,6 @@ export function TaskDetailView({
   hostTitled?: boolean
 }) {
   const [editing, setEditing] = useState(false)
-  const { copied: copiedPrompt, copy } = useCopyFeedback(2000)
   const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false)
   const [actionsPoint, setActionsPoint] = useState<{ x: number; y: number } | null>(null)
   const currentSessionId = useAgentStore((state) => state.sessionId)
@@ -64,7 +64,6 @@ export function TaskDetailView({
     if (task.status === 'paused') resumeMutation.mutate(task.slug)
     else pauseMutation.mutate(task.slug)
   }
-  const handleCopyPrompt = () => copy(task.prompt)
 
   if (editing) {
     return (
@@ -116,7 +115,7 @@ export function TaskDetailView({
           <div className="min-w-48 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {!hostTitled && (
-                <h2 className="truncate text-base font-semibold tracking-tight text-(--color-text)">{task.name}</h2>
+                <h2 className="truncate text-title font-semibold text-(--color-text)">{task.name}</h2>
               )}
               {showSlug && (
                 <Chip mono title="Slug: the name the agent's schedule tool uses">
@@ -164,9 +163,7 @@ export function TaskDetailView({
         <PanelSection
           title="Does"
           actions={
-            <Button type="button" variant="quiet" size="sm" onClick={handleCopyPrompt} aria-label="Copy prompt">
-              {copiedPrompt ? 'Copied' : 'Copy'}
-            </Button>
+            <CopyButton label="Copy prompt" text={task.prompt} size="toolbar" />
           }
         >
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-(--color-text)">
@@ -175,7 +172,7 @@ export function TaskDetailView({
         </PanelSection>
 
         <PanelSection title="Runs in" flush>
-          <DetailRow label="Project" long>
+          <DetailRow label="Workspace" long>
             {!task.workspace ? (
               // A task saved before workspaces were required.
               'Not set'
@@ -238,22 +235,22 @@ export function TaskDetailView({
         {/* Runs: status, last and next run, and the count (gallery page 8). */}
         <section aria-labelledby="automation-runs" className="space-y-2 md:space-y-3">
           <h2 id="automation-runs" className={TEXT.title}>Runs</h2>
-          <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
-          <StatTile label="Status">
-            <Chip tone={state.tone} spinner={state.spinner}>
-              {state.label}
-            </Chip>
-          </StatTile>
-          <StatTile label="Last run" title={task.last_run_at ? formatRelativeDate(task.last_run_at) : undefined}>
-            {task.last_run_at ? lastRunLabel(task).replace('Last run ', '') : 'Not yet'}
-          </StatTile>
-          <StatTile label="Next run" title={task.next_fire_at ? formatRelativeDate(task.next_fire_at) : undefined}>
-            {nextRun ? nextRun.replace('Next run ', '') : 'None scheduled'}
-          </StatTile>
-          <StatTile label="Runs">
-            {task.max_runs ? `${task.run_count} of ${task.max_runs}` : task.run_count}
-          </StatTile>
-          </div>
+          <StatGrid aria-labelledby="automation-runs" className="grid-cols-2 @xl:grid-cols-4">
+            <Stat label="Status">
+              <Chip tone={state.tone} spinner={state.spinner}>
+                {state.label}
+              </Chip>
+            </Stat>
+            <Stat label="Last run" title={task.last_run_at ? formatRelativeDate(task.last_run_at) : undefined}>
+              <span className="text-sm">{task.last_run_at ? lastRunLabel(task).replace('Last run ', '') : 'Not yet'}</span>
+            </Stat>
+            <Stat label="Next run" title={task.next_fire_at ? formatRelativeDate(task.next_fire_at) : undefined}>
+              <span className="text-sm">{nextRun ? nextRun.replace('Next run ', '') : 'None scheduled'}</span>
+            </Stat>
+            <Stat label="Runs">
+              <span className="text-sm tabular-nums">{task.max_runs ? `${task.run_count} of ${task.max_runs}` : task.run_count}</span>
+            </Stat>
+          </StatGrid>
         </section>
 
       </div>
@@ -305,15 +302,6 @@ function DetailRow({ label, long = false, children }: { label: string; long?: bo
     >
       <span className={cn('shrink-0', TEXT.hint)}>{label}</span>
       <span className={cn('min-w-0', long ? 'max-w-full md:text-right' : 'text-right', TEXT.label)}>{children}</span>
-    </div>
-  )
-}
-
-function StatTile({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
-  return (
-    <div className="rounded-sm border border-(--color-border) bg-(--bg-card) p-3.5" title={title}>
-      <p className={TEXT.hint}>{label}</p>
-      <div className="mt-1 text-sm font-semibold text-(--color-text)">{children}</div>
     </div>
   )
 }

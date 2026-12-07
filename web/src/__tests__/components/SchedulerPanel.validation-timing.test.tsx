@@ -53,7 +53,7 @@ describe('Create task validation timing', () => {
     fireEvent.change(prompt, { target: { value: 'Draft' } })
     fireEvent.change(prompt, { target: { value: '' } })
 
-    expect(screen.queryByText('Say what the task should do.')).toBeNull()
+    expect(screen.queryByText('Say what the automation should do.')).toBeNull()
     expect(prompt).toHaveAttribute('aria-invalid', 'false')
   })
 
@@ -62,7 +62,7 @@ describe('Create task validation timing', () => {
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(screen.getByText('Say what the task should do.')).toBeInTheDocument()
+    expect(screen.getByText('Say what the automation should do.')).toBeInTheDocument()
     expect(screen.getByText('Choose a time.')).toBeInTheDocument()
     await waitFor(() => expect(document.activeElement === screen.getByLabelText(PROMPT)).toBe(true))
     expect(createMutate).not.toHaveBeenCalled()
@@ -76,7 +76,7 @@ describe('Create task validation timing', () => {
     const prompt = screen.getByLabelText(PROMPT)
     fireEvent.change(prompt, { target: { value: 'Write the nightly report' } })
 
-    expect(screen.queryByText('Say what the task should do.')).toBeNull()
+    expect(screen.queryByText('Say what the automation should do.')).toBeNull()
     expect(prompt).toHaveAttribute('aria-invalid', 'false')
     expect(screen.getByText('Choose a time.')).toBeInTheDocument()
   })
@@ -88,7 +88,7 @@ describe('Create task validation timing', () => {
     fireEvent.change(prompt, { target: { value: 'Write the nightly report' } })
     fireEvent.change(prompt, { target: { value: '' } })
 
-    expect(screen.getByText('Say what the task should do.')).toBeInTheDocument()
+    expect(screen.getByText('Say what the automation should do.')).toBeInTheDocument()
   })
 
   it('labels the last field\'s Enter key "done"', () => {
@@ -110,7 +110,7 @@ describe('Edit task validation timing', () => {
     await waitFor(() => expect(document.activeElement === prompt).toBe(true))
     fireEvent.change(prompt, { target: { value: 'Fixed prompt' } })
 
-    expect(screen.queryByText('Say what the task should do.')).toBeNull()
+    expect(screen.queryByText('Say what the automation should do.')).toBeNull()
     expect(prompt).toHaveAttribute('aria-invalid', 'false')
     expect(updateMutate).not.toHaveBeenCalled()
   })

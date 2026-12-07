@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { CanvasToolbar } from '@/components/ui/toolbar'
 import { useScheduledTasksQuery } from '@/queries'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { NEW_SCHEDULED_TASK, useUIStore } from '@/stores/useUIStore'
@@ -77,29 +78,34 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
           </div>
         ) : (
           <div key="list" data-pane="list" className="oa-fade-in-fast flex min-h-0 flex-1 flex-col">
-            {/* min-h, not h: on touch the 36px New button grows the bar. */}
-            <div className="flex min-h-(--spacing-toolbar) shrink-0 items-center gap-2 border-b border-(--color-border-subtle) py-1.5 pr-1 pl-3">
+            {/* The toolbar's New is the one way to a new automation: the empty list offers none of its own. */}
+            <CanvasToolbar
+              className="py-1.5"
+              actions={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => {
+                    setSelectedTaskId(null)
+                    setPane('create')
+                  }}
+                >
+                  New
+                </Button>
+              }
+            >
               <p className="min-w-0 flex-1 text-xs text-(--color-text-muted)">
                 On {computerMidSentence(computer)}. They run while it is awake, with or without a window.
               </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="xs"
-                onClick={() => {
-                  setSelectedTaskId(null)
-                  setPane('create')
-                }}
-              >
-                New
-              </Button>
-            </div>
+            </CanvasToolbar>
             <div className="flex min-h-0 flex-1 flex-col">
               <TaskListPane
                 tasks={tasks}
                 isLoading={tasksQuery.isLoading}
                 isError={tasksQuery.isError}
                 onRetry={() => void refetch()}
+                retrying={tasksQuery.isFetching}
                 selectedTaskId={selectedTaskId}
                 onSelect={(id) => {
                   setSelectedTaskId(id)
@@ -107,10 +113,6 @@ export function SchedulerDockView({ contextWorkspace }: { contextWorkspace: stri
                 }}
                 onDeleted={(id) => {
                   if (selectedTaskId === id) backToList()
-                }}
-                onCreate={() => {
-                  setSelectedTaskId(null)
-                  setPane('create')
                 }}
                 searchKey="scheduler-dock-task-search"
               />

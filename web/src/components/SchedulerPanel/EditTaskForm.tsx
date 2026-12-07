@@ -62,7 +62,7 @@ export function EditTaskForm({
     }
     updateMutation.mutate(
       { slug: task.slug, body: toUpdatePayload(submitValues, localTz, currentSessionId) },
-      { onSuccess, onError: (err) => setError(err instanceof Error ? err.message : "Couldn't update task") },
+      { onSuccess, onError: (err) => setError(err instanceof Error ? err.message : "Couldn't update the automation") },
     )
   }
 

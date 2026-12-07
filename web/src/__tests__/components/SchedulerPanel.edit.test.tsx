@@ -102,7 +102,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     renderSchedulerPanel()
 
     await waitFor(() => {
-      expect(screen.getByText("Couldn't load automations")).toBeInTheDocument()
+      expect(screen.getByText(/^Couldn't load automations\./)).toBeInTheDocument()
     })
     // The empty-state copy must NOT also be rendered — error and empty
     // are mutually exclusive branches in the component.
@@ -117,7 +117,7 @@ describe('SchedulerPanel — Edit Task Form', () => {
     await waitFor(() => {
       expect(screen.getByText(/No automations yet/i)).toBeInTheDocument()
     })
-    expect(screen.queryByText("Couldn't load automations")).toBeNull()
+    expect(screen.queryByText(/^Couldn't load automations\./)).toBeNull()
   })
 
   it('has no create button in the header while the form is open; the empty list offers "New"', async () => {

@@ -39,7 +39,7 @@ describe('TaskListPane', () => {
   it("says \"Couldn't load automations\" with Retry", () => {
     const onRetry = mock(() => {})
     renderPane({ isError: true, onRetry })
-    expect(screen.getByText("Couldn't load automations")).toBeInTheDocument()
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't load automations. Check that OpenAgentd is running, then try again.")
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })

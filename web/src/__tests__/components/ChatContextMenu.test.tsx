@@ -5,14 +5,12 @@
  * same menu as the desktop app (touch: ``ChatContextMenu.touch.test.tsx``).
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ContentBlock } from '@/api/types'
 
 const platform = { isTauri: true, os: 'macos', isMacOverlay: false }
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => platform,
-  getPlatform: () => platform,
-}))
+mockPlatform(() => platform)
 const { AgentView } = await import('@/components/AgentView')
 const { UserBubble } = await import('@/components/AgentView/UserBubble')
 

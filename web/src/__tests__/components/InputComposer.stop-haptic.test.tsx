@@ -1,5 +1,6 @@
 /** On a phone, Stop answers the tap with a medium haptic: a firmer act than Send (Phone system). */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 const haptics: string[] = []
@@ -11,10 +12,7 @@ mock.module('@/lib/haptics', () => ({
   haptic: () => haptics.push('haptic'),
 }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 
 const { InputComposer } = await import('@/components/InputComposer')
 

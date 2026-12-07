@@ -4,16 +4,14 @@
  * app shortcut shows it; and the menu ends with the keys that drive it.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 
 import { InputComposer } from '@/components/InputComposer'
 import type { FileRef } from '@/components/InputComposer'

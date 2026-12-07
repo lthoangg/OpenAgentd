@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
+import { mockPlatform } from "@/__tests__/helpers/comp-am/platform"
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createRef } from "react"
@@ -24,10 +25,7 @@ mock.module("@/hooks/use-mobile", () => ({
 
 const mockOS = "macos"
 
-mock.module("@/hooks/use-platform", () => ({
-  usePlatform: () => ({ isTauri: false, os: mockOS, isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: mockOS, isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: mockOS, isMacOverlay: false }))
 
 beforeEach(() => {
   isMobile = false

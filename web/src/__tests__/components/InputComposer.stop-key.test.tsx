@@ -3,14 +3,12 @@
  * seconds, the second stops; an open menu takes the esc first.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useFakeTimers } from '../fake-timers'
 
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 
 const { InputComposer } = await import('@/components/InputComposer')
 const { _resetKeyboardForTests } = await import('@/lib/keyboard/dispatcher')

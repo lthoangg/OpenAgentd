@@ -4,15 +4,13 @@
  * reduced motion the new icon only fades in at fast (``oa-stage-fade``).
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { cleanup, render, screen } from '@testing-library/react'
 
 let reduced = false
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => reduced }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 
 const { InputComposer } = await import('@/components/InputComposer')
 

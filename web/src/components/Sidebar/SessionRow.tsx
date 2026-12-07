@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
-import { ArrowUpRight, Bot, MoreHorizontal, Pin, PinOff, SquarePen, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Bot, MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react'
 import { useSessionTeamQuery } from '@/queries/useSessionsQuery'
 import type { SessionResponse, TeamMember } from '@/api/types'
 import { teamStatusView } from '@/components/ToolCall/teamStatus'
@@ -694,9 +694,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
       aria-current="page"
       className={`${LIST_ROW_GEOMETRY} ${listRowSurface(true)} ${listRowText(true)}`}
     >
-      <span className="flex size-3 shrink-0 items-center justify-center text-(--color-text-muted)" aria-hidden="true">
-        <SquarePen size={12} />
-      </span>
+      <span className="size-3 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate font-medium">New chat</span>
       {label && <span className="max-w-[40%] shrink-0 truncate font-mono text-meta text-(--color-text-muted)">{label}</span>}
     </div>

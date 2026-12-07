@@ -578,6 +578,7 @@ describe('DraftSessionRow', () => {
     expect(title.className).toContain('font-medium')
     expect(title.className).not.toContain('italic')
     expect(title.className).not.toContain('font-semibold')
-    expect(container.querySelector('svg')?.getAttribute('width')).toBe('12')
+    // Chat rows have no icon; the empty slot keeps "New chat" in line with them.
+    expect(container.querySelector('svg')).toBeNull()
   })
 })

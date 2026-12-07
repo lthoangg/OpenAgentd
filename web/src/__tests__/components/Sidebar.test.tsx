@@ -5,6 +5,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import {
   cleanupSidebarHarness,
+  codingSession,
   deleteSessionMutate,
   fx,
   invokeMock,
@@ -12,9 +13,9 @@ import {
   renderSidebarForSessions,
   renderSidebarWithProps,
   resetSidebarHarness,
+  seedSessions,
   setSessionPinnedMutate,
   workspaceTreeResponse,
-  type TestSession,
 } from './Sidebar/harness'
 
 describe('Sidebar workspace trust flow', () => {
@@ -299,27 +300,10 @@ describe('Sidebar workspace trust flow', () => {
   })
 
   it('marks a session that finished while you were elsewhere as unread', async () => {
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Current session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-      {
-        id: 'session-2',
-        title: 'Finished elsewhere',
-        agent_name: 'lead',
-        created_at: '2026-05-12T00:00:00Z',
-        updated_at: '2026-05-12T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(
+      codingSession('session-1', 'Current session'),
+      codingSession('session-2', 'Finished elsewhere', {}, '2026-05-12T00:00:00Z'),
+    )
     useUnreadStore.setState({ ids: ['session-2'] })
 
     await renderSidebarForSessions('session-1')
@@ -329,30 +313,10 @@ describe('Sidebar workspace trust flow', () => {
   })
 
   it('shows a waiting or running state instead of the unread mark', async () => {
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Waiting session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-        running: true,
-        needs_input: true,
-      },
-      {
-        id: 'session-2',
-        title: 'Running session',
-        agent_name: 'lead',
-        created_at: '2026-05-12T00:00:00Z',
-        updated_at: '2026-05-12T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-        running: true,
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(
+      codingSession('session-1', 'Waiting session', { running: true, needs_input: true }),
+      codingSession('session-2', 'Running session', { running: true }, '2026-05-12T00:00:00Z'),
+    )
     useUnreadStore.setState({ ids: ['session-1', 'session-2'] })
 
     await renderSidebarForSessions(undefined)
@@ -363,16 +327,7 @@ describe('Sidebar workspace trust flow', () => {
   })
 
   describe('sections and view options', () => {
-    const projectSession = (id: string, title: string, extra: Partial<TestSession> = {}): TestSession => ({
-      id,
-      title,
-      agent_name: 'lead',
-      created_at: '2026-05-13T00:00:00Z',
-      updated_at: '2026-05-13T00:00:00Z',
-      mode: 'coding',
-      workspace: '/repo/project',
-      ...extra,
-    })
+    const projectSession = codingSession
 
     beforeEach(async () => {
       const { useSidebarViewStore } = await import('@/stores/useSidebarViewStore')
@@ -380,8 +335,7 @@ describe('Sidebar workspace trust flow', () => {
     })
 
     it('has New chat only in the sidebar header in Project mode, and keeps Collapse all in View options', async () => {
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
       await renderSidebarForSessions('session-1')
 
       // One entry per place: the header's button, not the section header.
@@ -394,8 +348,7 @@ describe('Sidebar workspace trust flow', () => {
     it('switches to a flat list in Status mode', async () => {
       const { useSidebarViewStore } = await import('@/stores/useSidebarViewStore')
       useSidebarViewStore.setState({ groupBy: 'status' })
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
       fx.allSessionsData = [projectSession('session-2', 'Flat row')]
 
       await renderSidebarForSessions('session-1')
@@ -409,8 +362,7 @@ describe('Sidebar workspace trust flow', () => {
     it('shows icon-only Settings and Usage, plus the named computer, in the mobile drawer footer', async () => {
       fx.isMobile = true
       fx.platformOs = 'ios'
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 
@@ -425,8 +377,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('opens the command palette from the mobile drawer footer, closing the drawer first', async () => {
       fx.isMobile = true
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
       const calls: string[] = []
 
       await renderSidebarWithProps({
@@ -445,8 +396,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('opens the titled action sheet from a session row More button in a phone browser', async () => {
       fx.isMobile = true
-      fx.sessionsData = [projectSession('session-1', 'A session title far too long for a phone row')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'A session title far too long for a phone row'))
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 
@@ -467,8 +417,7 @@ describe('Sidebar workspace trust flow', () => {
       fx.isMobile = true
       fx.isTauri = true
       fx.platformOs = 'android'
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
       fireEvent.click(screen.getByRole('button', { name: 'More actions for Feature' }))
@@ -485,8 +434,7 @@ describe('Sidebar workspace trust flow', () => {
       fx.isMobile = true
       fx.isTauri = true
       fx.platformOs = 'ios'
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
       fireEvent.click(screen.getByRole('button', { name: 'More actions for Feature' }))
@@ -501,8 +449,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('lists pinned sessions above the tree and unpins from the row menu', async () => {
       fx.pinnedSessionsData = [projectSession('pinned-1', 'Pinned review', { pinned_at: '2026-10-18T00:00:00Z' })]
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
@@ -519,8 +466,7 @@ describe('Sidebar workspace trust flow', () => {
     it('lists the session actions in one order and pins from the context menu', async () => {
       fx.isTauri = true
       fx.platformOs = 'macos'
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
@@ -548,8 +494,7 @@ describe('Sidebar workspace trust flow', () => {
       const openMenu = async () => {
         fx.isTauri = false
         fx.platformOs = os
-        fx.sessionsData = [projectSession('session-1', 'Feature')]
-        fx.workspaceSessionsData = fx.sessionsData
+        seedSessions(projectSession('session-1', 'Feature'))
         await renderSidebarForSessions('session-1')
         const row = screen.getByRole('button', { name: /^Feature/ })
         fireEvent.contextMenu(row)
@@ -581,8 +526,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('shows no key hints in the phone sheet, which has no keyboard to press them on', async () => {
       fx.isMobile = true
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
       fireEvent.click(screen.getByRole('button', { name: 'More actions for Feature' }))
@@ -615,8 +559,7 @@ describe('Sidebar workspace trust flow', () => {
     })
 
     it('shows the Groups block in a workspace menu once a group exists', async () => {
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
       fx.workspaceGroupsData = [{ id: 'g-web', name: 'web', brief: null }]
 
       await renderSidebarForSessions('session-1')
@@ -662,8 +605,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('has no new-window entry outside the app', async () => {
       fx.isTauri = false
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
@@ -673,8 +615,7 @@ describe('Sidebar workspace trust flow', () => {
     })
 
     it('pins from the row action left of More', async () => {
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
@@ -690,8 +631,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('offers Delete but not Rename for a subagent', async () => {
       const child = projectSession('child-1', 'explorer#1: Map the repo', { agent_name: 'explorer#1', parent_session_id: 'session-1' })
-      fx.sessionsData = [projectSession('session-1', 'Feature', { subagents: [child] })]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature', { subagents: [child] }))
 
       await renderSidebarForSessions('session-1')
 
@@ -705,8 +645,7 @@ describe('Sidebar workspace trust flow', () => {
     it('lists a session another workspace ran under its sender, and its mark opens the sender', async () => {
       const from = { session_id: 'session-1', workspace: '/repo/project', title: 'Orders API' }
       const infra = projectSession('infra-1', 'Orders table', { workspace: '/repo/infra', running: true, sent_from: from })
-      fx.sessionsData = [projectSession('session-1', 'Orders API', { linked_sessions: [infra] }), infra]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Orders API', { linked_sessions: [infra] }), infra)
 
       await renderSidebarForSessions('session-1')
 
@@ -722,8 +661,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('unpins a pinned session from its row action', async () => {
       fx.pinnedSessionsData = [projectSession('pinned-1', 'Pinned review', { pinned_at: '2026-10-18T00:00:00Z' })]
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
@@ -737,8 +675,7 @@ describe('Sidebar workspace trust flow', () => {
     it('keeps pinning behind long-press on mobile', async () => {
       fx.isMobile = true
       fx.platformOs = 'ios'
-      fx.sessionsData = [projectSession('session-1', 'Feature')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 

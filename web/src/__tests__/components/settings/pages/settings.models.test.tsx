@@ -6,7 +6,12 @@ import { http, HttpResponse } from 'msw'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
 import { eagerlyWarmProviderModels } from '@/components/settings/pages/settings.models/eagerModels'
 import { queryKeys } from '@/queries'
-import { providerRow, providersHandler, renderModelsPage as renderPage, useModelsPageServer } from '@/__tests__/helpers/settings/models-page'
+import {
+  providerRow,
+  providersHandler,
+  renderModelsPage as renderPage,
+  useModelsPageServer,
+} from '@/__tests__/helpers/settings/models-page'
 import { renderWithQuery, testQueryClient } from '@/__tests__/helpers/settings/query'
 
 const server = useModelsPageServer({ defaultUsage: true, stubBrowser: true })

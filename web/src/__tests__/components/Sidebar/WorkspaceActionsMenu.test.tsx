@@ -8,15 +8,17 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import {
-  WORKTREE_CHIP,
   cleanupSidebarHarness,
+  codingSession,
   fx,
   navigate,
   renderSidebar,
   renderSidebarForSessions,
   renderSidebarWithProps,
   resetSidebarHarness,
+  seedSessions,
   type TestSession,
+  WORKTREE_CHIP,
 } from './harness'
 import { runOf } from '@/stores/useAgentStore/run-state'
 
@@ -26,18 +28,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('hides a main repository from the sidebar without deleting it', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Main session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Main session'))
     localStorage.setItem('oa-coding-workspaces', JSON.stringify([{ id: 'main', path: '/repo/project', createdAt: '2026-05-01T00:00:00Z' }]))
 
     await renderSidebarForSessions('session-1')
@@ -59,10 +50,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('says a workspace was hidden and how to bring it back, with Undo that shows it again', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Main session', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Main session'))
     useToastStore.setState({ toasts: [] })
 
     await renderSidebarForSessions('session-1')
@@ -98,8 +86,7 @@ describe('Sidebar workspace trust flow', () => {
     }
 
     it('drops the repository row once the backend has hidden it', async () => {
-      fx.sessionsData = [session('session-1', '/repo/project'), session('session-2', '/repo/other')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(session('session-1', '/repo/project'), session('session-2', '/repo/other'))
       // The tree was fetched moments ago, so a cached copy is still fresh.
       await renderSidebarWithProps({ currentSessionId: 'session-2', workspace: '/repo/other' })
       await waitFor(() => expect(screen.getByLabelText('Actions for project')).toBeTruthy())
@@ -112,8 +99,7 @@ describe('Sidebar workspace trust flow', () => {
     })
 
     it('forgets the removed workspace before leaving it, so the empty route cannot reopen it', async () => {
-      fx.sessionsData = [session('session-1', '/repo/project')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(session('session-1', '/repo/project'))
       saveLastWorkspace('/repo/project')
       // The empty route restores the last workspace the moment it renders.
       let lastWorkspaceAtNavigation: string | null | undefined
@@ -129,8 +115,7 @@ describe('Sidebar workspace trust flow', () => {
     })
 
     it('hides the repository worktrees too, which would otherwise keep it listed', async () => {
-      fx.sessionsData = [session('session-1', '/repo/project'), session('session-2', '/repo/other')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(session('session-1', '/repo/project'), session('session-2', '/repo/other'))
       fx.worktreesByRepo = { '/repo/project': [{ path: '/data/worktrees/project/task-a', name: 'task-a', managed: true }] }
       await renderSidebarWithProps({ currentSessionId: 'session-2', workspace: '/repo/other' })
       await waitFor(() => expect(screen.getByLabelText('Actions for project')).toBeTruthy())
@@ -144,8 +129,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('lists a hidden workspace again once reopening it has un-hidden it', async () => {
       const user = userEvent.setup()
-      fx.sessionsData = [session('session-1', '/repo/project')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(session('session-1', '/repo/project'))
       fx.hiddenWorkspacePaths = new Set(['/repo/project'])
 
       await renderSidebar()
@@ -158,8 +142,7 @@ describe('Sidebar workspace trust flow', () => {
     })
 
     it('follows workspace-tree refreshes made outside the sidebar', async () => {
-      fx.sessionsData = [session('session-1', '/repo/project')]
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions(session('session-1', '/repo/project'))
       fx.hiddenWorkspacePaths = new Set(['/repo/project'])
       const { Sidebar } = await import('@/components/Sidebar')
       const queryClient = new QueryClient()
@@ -186,18 +169,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('opens a draft from the workspace menu without creating a session', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: null,
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', null))
     useAgentStore.setState({
       sessionId: 'session-1',
       sessionRun: runOf(false),
@@ -231,18 +203,7 @@ describe('Sidebar workspace trust flow', () => {
     const writeText = mock(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Feature session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Feature session'))
 
     await renderSidebarForSessions('session-1')
 
@@ -256,10 +217,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('toggles a repository\'s groups from its actions menu and links to group settings', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Feature', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Feature'))
     fx.workspaceGroupsData = [
       { id: 'g-acme', name: 'acme', brief: null },
       { id: 'g-shared', name: 'shared', brief: null },

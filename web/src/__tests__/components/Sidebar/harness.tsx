@@ -44,6 +44,18 @@ export type TestSession = {
   linked_sessions?: TestSession[]
 }
 
+/** A coding session of the lead agent in `/repo/project`, created and last updated `at`. */
+export const codingSession = (id: string, title: string | null, extra: Partial<TestSession> = {}, at = '2026-05-13T00:00:00Z'): TestSession => ({
+  id,
+  title,
+  agent_name: 'lead',
+  created_at: at,
+  updated_at: at,
+  mode: 'coding',
+  workspace: '/repo/project',
+  ...extra,
+})
+
 /** What the mocks below and the test's backend answer with; each test sets its own. */
 export const fx = {
   isTauri: true,
@@ -307,6 +319,12 @@ mock.module('@/queries/useSessionsQuery', () => ({
     isError: false,
   }),
 }))
+
+/** The same sessions in the sidebar's list and the workspace's. */
+export function seedSessions(...rows: TestSession[]) {
+  fx.sessionsData = rows
+  fx.workspaceSessionsData = fx.sessionsData
+}
 
 export function resetSidebarHarness() {
   localStorage.clear()

@@ -6,7 +6,12 @@ import { describe, expect, it, mock } from 'bun:test'
 
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => true }))
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { providerRow as provider, providersHandler, renderModelsPage as renderPage, useModelsPageServer } from '@/__tests__/helpers/settings/models-page'
+import {
+  providerRow as provider,
+  providersHandler,
+  renderModelsPage as renderPage,
+  useModelsPageServer,
+} from '@/__tests__/helpers/settings/models-page'
 
 const server = useModelsPageServer({ defaultUsage: true, stubBrowser: true })
 

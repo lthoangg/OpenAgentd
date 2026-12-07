@@ -1,9 +1,9 @@
 ---
-title: "Features: The app: Review panel"
-description: "The Review panel: panes and views, Git, files, the file viewer, previews and tasks."
+title: "Features: The app: Canvas"
+description: "The canvas (the Review panel before v3.68.0): its tabs and views, Git, files, the file viewer, the Browser tab and tasks."
 ---
 
-# The app: Review panel
+# The app: Canvas
 
 Part of the [feature catalogue](../features.md), under *1. The desktop coding workspace*. The index explains the version tags.
 
@@ -14,44 +14,25 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   opening one no longer redraws the whole list, and a commit that touches
   more than 100 files lists the first 100 with **Show more files**, so long
   histories and huge commits open without freezing the panel.
-- **Review panel panes, as in an editor** `[v3.40.0]`:
+- **The canvas beside the chat** `[v3.40.0, updated v3.68.0]` (called the Review panel before v3.68.0):
   - There is no bottom dock: the sidebar sits left (`⌘B`/`Ctrl+B`) and the
-    Review panel right (`⌘D`/`Ctrl+D`), full window height. The header keeps
+    canvas right (`⌘D`/`Ctrl+D`), full window height. The header keeps
     one button for each.
-  - On desktop the sidebar and the Review panel run up to the top of the
+  - On desktop the sidebar and the canvas run up to the top of the
     window, as in a native app: the header splits where they do, with the
     sidebar toggle (and, on macOS, the window buttons, with a native gap
     before the toggle) over the sidebar, the title right after the toggle
     (it stays put when the sidebar opens or closes `[v3.43.0]`), and the
-    Task list and Review panel buttons over the panel. The header reads as
+    Task list and canvas buttons over the panel. The header reads as
     one bar: no lines between those parts, and one line under all of it,
     over the sidebar too. The split follows a drag or a slide. The
-    Review panel's tab strip shares the sidebar's tone, and its open tab is
+    canvas's tab strip shares the sidebar's tone, and its open tab is
     marked the way the sidebar marks the open session.
-  - **Split Review Panel Right** (`⌘\`/`Ctrl+\`) and **Split Review Panel
-    Down** (`⌘⇧\`/`Ctrl+Shift+\`) split the pane you are in, as often as
-    there is room; each pane has its own tabs. The new pane is empty and lists
-    what it can open. A pane too small for two says so instead of splitting.
-    Drag the line between two panes to resize them, or double-click it to
-    share the room evenly; closing a pane's last tab closes the pane.
-  - With several panes, the one you are in is plain to see: the tabs and
-    buttons of every other pane fade to half, as an inactive window's title
-    bar does, so it is clear where `⌘W`, `⌘1`–`⌘9` and a newly opened file
-    go. A click into a web preview page focuses its pane too.
-  - Drag a tab to another pane's tab strip to move it there, onto the middle
-    of a pane to add it to that pane, or onto a pane's edge to split that pane
-    with the tab in the new half; the place it will land lights up as you
-    drag. Escape puts it back. The tab menu does the same with Split Right,
-    Split Left, Split Up, Split Down and Move to Next Pane, and a web preview
-    keeps its page and comments when its tab moves.
-  - **⌃⌥ + arrow** (`Ctrl+Alt` + arrow on Windows and Linux)
-    sends the focused tab left, right, up or down: the pane splits on that
-    side with the tab in the new half, or, when it is its pane's only tab,
-    the tab joins the pane on that side (with no pane there, an empty one
-    opens, as with `⌘\`). The keys work from the composer and from a
-    terminal too, and the tab menu shows them beside its four splits.
-  - A terminal is a tab like any other: it opens in the pane you are in,
-    beside its files, and a split puts a diff and a shell side by side.
+  - **Split panes** *(deprecated in v3.68.0: the canvas has one tab strip.
+    `⌘\` and `⌘⇧\`, `⌃⌥` + arrow, dragging a tab to another pane and the tab
+    menu's Split and Move to Next Pane are gone; a layout saved with several
+    panes opens as one strip with all its tabs)*.
+  - A terminal is a tab like any other: it opens beside the open tab.
     There is no terminal pane under the others any more, and nothing hides
     one. Terminals have no key: **Open Terminal** in the command palette
     (and the View menu) shows the last terminal, or starts a shell when
@@ -65,33 +46,31 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     preview tab that the next one replaces; double-click it or choose **Keep
     Open** to keep it. When the strip is full, a tab count lists every tab.
     The tab menu has, in groups, Close, Close Others, Close to the
-    Left, Close to the Right, Close All (the pane goes with its tabs); Keep
-    Open, Split Right, Split Left, Split Up, Split Down, Move to Next Pane,
-    Move Left, Move Right; Copy Path and Reveal in Git.
+    Left, Close to the Right, Close All; Keep Open, Move Left, Move Right;
+    Copy Path and Reveal in Git.
   - Closing the open tab goes back to the tab you used before it
-    in that pane (it used to show its right neighbour); a double-click or
+    (it used to show its right neighbour); a double-click or
     right-click on the free end of a tab strip opens its **+** menu where the
     pointer is; and besides `⌃Tab`/`⌃⇧Tab`, `⌘⇧]`/`⌘⇧[` on macOS and
     `Ctrl+PageDown`/`Ctrl+PageUp` on Windows and Linux step through the
-    focused pane's tabs (in the desktop app; browsers keep these keys).
-  - Each session remembers its own panes and tabs, so switching back shows
+    tabs (in the desktop app; browsers keep these keys).
+  - Each session remembers its own tabs, so switching back shows
     the same diff and plan; terminals belong to the workspace; whether the
     panel is open, and its sizes, belong to the window. **Reset Layout** in
     the palette puts the sizes back.
-  - In a narrow desktop window the sidebar and the Review panel still sit
+  - In a narrow desktop window the sidebar and the canvas still sit
     beside the chat while they fit (the panel down to 740px of chat and
     panel together); with the panel open and no room left, the sidebar opens
     as a drawer over the chat `[v3.40.0]`. On a touch tablet the sidebar is a
     drawer below 1180px, and when the chat and the panel share less than
-    860px (an 820px tablet in portrait) the Review panel covers the
+    860px (an 820px tablet in portrait) the canvas covers the
     transcript but not the composer, so you can write while reading a diff;
     maximized
     (`⌘⇧D`/`Ctrl+Shift+D`) it covers both until you restore it or press
-    Escape. Maximizing grows the whole panel with every pane in it; before,
-    with several panes only the focused one showed.
-  - Showing or hiding the sidebar or the Review panel slides it in or out
+    Escape.
+  - Showing or hiding the sidebar or the canvas slides it in or out
     (a quarter second); its rows ride the moving edge instead of rewrapping,
-    and the composer keeps its focus and draft. With the Review panel open,
+    and the composer keeps its focus and draft. With the canvas open,
     the panel slides to its new width alongside the sidebar, so the chat
     between them moves in one motion. Dragging an edge or resizing
     the window still moves it at once. Workspace session lists, a session's
@@ -102,8 +81,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - **Find in Session** (`⌘F`/`Ctrl+F` while in the chat) searches the
     loaded conversation, with the match count and ↑/↓ to step through.
   - `F6` / `Shift+F6` move between the sidebar, the transcript, the composer,
-    each Review panel group and the status bar.
-- **Review panel views** `[v3.40.0]`:
+    the canvas and the status bar.
+- **canvas views** `[v3.40.0]`:
   - **Changes**: a click on a row shows its diff in place, and **Open diff
     in tab** is in its menu.
     Every row has **⋯** with the same items as right-click and the
@@ -251,5 +230,5 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   workspace panel open in the shared full-screen lightbox on click
   `[v1.93.1]`; videos play inline in the panel with native controls
   (including fullscreen) instead of opening the lightbox `[v3.14.0]`.
-- **Todos panel** `[since v1.0]` — task board with a topbar progress badge
+- **Todos panel** `[since v1.0]` *(deprecated in v3.68.0: the task list stays in the thread as the todo step's result, with "Tasks 2 of 5" on the working row; with a plan it is in the Plan tab)* — task board with a topbar progress badge
   `<finished>/<total>` `[v1.17.0]`. Live invalidation.

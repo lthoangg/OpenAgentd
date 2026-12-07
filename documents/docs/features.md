@@ -43,10 +43,11 @@ run from the terminal (the native Rust binary since v3.0.0).
 - [Engine, speed and connection](features/app-engine.md) — The Rust backend, startup and streaming speed, the connection to the server, crash recovery, versions and in-app updates.
 - [Other computers and remote control](features/app-remote-access.md) — Reaching a server from another device: the server list, network access, access keys, and remote control.
 - [Settings](features/app-settings.md) — The Settings dialog: its pages, search, and how changes are saved.
-- [Chat and transcript](features/app-transcript.md) — Reading a session: the transcript, replies as they stream, Markdown, tool rows, Plan and Code modes, and questions from the agent.
+- [Chat and transcript](features/app-transcript.md) — Reading a session: the transcript, replies as they stream, Markdown, tool rows, Build and Plan modes, and questions from the agent.
 - [Composer](features/app-composer.md) — Writing a message: the composer, the run controls under it, attachments, mentions, slash commands and drafts.
 - [Sidebar, palette and shortcuts](features/app-navigation.md) — Finding and switching: the sidebar, the command palette, keyboard shortcuts, native menus, windows and session titles.
-- [Review panel](features/app-review-panel.md) — The Review panel: panes and views, Git, files, the file viewer, previews and tasks.
+- [The Stage](features/app-stage.md) — The v3.68.0 redesign: sidebar, chat and canvas, the composer that answers, the words, motion, and what was cut.
+- [Canvas](features/app-review-panel.md) — The canvas (the Review panel before v3.68.0): its tabs and views, Git, files, the file viewer, the Browser tab and tasks.
 - [Look, motion and accessibility](features/app-look-and-feel.md) — How the app looks and moves: type and contrast, borders, motion, feedback, Simple and Full detail, and wording.
 - [Phones and tablets](features/app-phone.md) — The phone layout and the iOS and Android apps: navigation, typing, widgets, and store channels.
 - [Desktop shell](features/app-desktop.md) — The desktop app: windows, notifications, the tray, the notch and the pet.

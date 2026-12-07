@@ -264,7 +264,7 @@ agent against it.
   the mobile app, and pinning does not change a session's place in Recent
   activity. **Unpin** puts it back in its list. The section folds and hides
   when nothing is pinned.
-- **New-session screen** `[v3.18.0, updated v3.20.0, v3.22.0]` — **New session** (the folder's **+**,
+- **New-session screen** `[v3.18.0, updated v3.20.0, v3.22.0, v3.68.0]` (since v3.68.0 called New chat, and just the composer under "project on computer") — **New session** (the folder's **+**,
   `⌘N` / `Ctrl+N`, the palette, `/new`) opens a draft at `/?workspace=<path>`
   instead of creating an empty session: nothing is saved until the first
   message, which creates the session and swaps the URL for its id, so an
@@ -352,7 +352,7 @@ agent against it.
   in the dock (macOS and Linux) and on iOS once notifications are allowed,
   and prefixes the browser tab title, e.g.
   `(2) app - Fix updater restart`.
-- **Scheduled in the sidebar** `[v3.0.0]` — the bottom of the coding sidebar
+- **Scheduled in the sidebar** `[v3.0.0]` *(deprecated in v3.68.0: automations open as the canvas's Automations tab, from + or ⌘K)* — the bottom of the coding sidebar
   lists the next five enabled scheduled tasks, soonest first, each with its next
   run time (`18:05`, `Wed 09:00`, or `20/03`). Clicking a task opens the
   scheduler on that task, and clicking the **Scheduled** header opens the full
@@ -614,7 +614,7 @@ agent against it.
     closed) shows "Terminal 1 · Command finished" with **Show**, which brings
     that terminal up. Only the open workspace's terminals, and not on
     Windows, which does not say when a command runs.
-- **Workspace status card** `[v1.18.0]` — empty coding sessions show the
+- **Workspace status card** `[v1.18.0]` *(deprecated in v3.68.0: a new chat is just the composer under "project on computer"; recent chats are in the sidebar)* — empty coding sessions show the
   workspace path, branch, dirty state, last commit instead of the old
   agent-selection fallback. Since `[v3.0.0]` the card shows the workspace
   name and path, then its recent sessions by last activity (status, title,

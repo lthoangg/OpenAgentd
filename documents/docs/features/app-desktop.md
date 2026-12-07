@@ -140,8 +140,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Settings.
   - On Windows and Linux the menu bar is hidden: **☰** at the left of the
     header, or tapping Alt, opens the application menu. Its View menu has
-    Toggle Sidebar, Review Panel, Split Review Panel Right and Down, Open Terminal,
-    Maximize Review Panel,
+    Toggle Sidebar, Canvas, Open Terminal, Maximize Canvas (Split Review
+    Panel Right and Down *(deprecated in v3.68.0)*),
     Model and Thinking…, Text Size and Reset Layout
     (macOS has them in its menu bar), and Quick Open is now **Find File…**.
     Its shortcuts (`Ctrl+Q`, `Ctrl+=`, `Ctrl+Shift+N`…) work in every
@@ -193,7 +193,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     new blocks: the turns are folded, so the count said nothing.
   - The header's workspace and title stay right after the sidebar toggle
     whether the sidebar is open or not.
-  - In a narrow window with the Review panel open, the sidebar opens as a
+  - In a narrow window with the canvas open, the sidebar opens as a
     drawer over the chat and the panel without moving them, and its scrim
     dims the panel too (a click there closes the drawer, even with the panel
     maximized). The panel used to cover the chat while the drawer was open
@@ -276,9 +276,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     folder merges in, git links in the worktrees are repaired, and the move
     waits while a session there is running.
   - Model pickers name the provider once, as a group header.
-  - The Review panel's tab strip keeps +, Maximize and a ⋯ menu.
+  - The canvas's tab strip keeps +, Maximize and a ⋯ menu.
     Menus show their keys (F2, ⌫, ⌘W).
-  - Scheduled tasks open as a Review panel tab, with an overlay only when no
+  - Scheduled tasks open as a canvas tab, with an overlay only when no
     workspace is open.
   - Settings and Usage use the same overlay frame as every other panel.
 - **A desktop app that keeps what needs you in sight** `[v3.49.0]`. The
@@ -345,7 +345,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Settings** for a server the app cannot sign in to), and reads **Signed
     in to {server}** once it is connected, so you no longer have to find
     Settings → Connectors from the agent's reply.
-  - A view that fails to render (a session's transcript, the Review panel)
+  - A view that fails to render (a session's transcript, the canvas)
     shows **Couldn't show this view** with **Try again** and **Copy error
     details** in its place, while the header, sidebar and status bar keep
     working; opening another session clears it. Any other screen's error
@@ -372,7 +372,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - A diff tab's **Side by side** toggle lays the old file beside the new
     one: each removed line sits next to the line that replaced it, context
     on both sides, each column wrapping on its own. The choice is kept for
-    every diff tab. While the Review panel is too narrow for two columns
+    every diff tab. While the canvas is too narrow for two columns
     the diff stays unified and the toggle says so; maximizing or widening
     the panel brings the columns back.
 - **macOS overlay + Tauri drag region** `[since v1.0]` — the header doubles as the

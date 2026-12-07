@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "bun:test"
 import { render, screen, cleanup } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
-import { InputComposer } from "@/components/InputComposer"
+import { InputComposer, type InputComposerProps } from "@/components/InputComposer"
+import { renderComposer } from "@/__tests__/helpers/comp-am/composer"
 
 afterEach(cleanup)
 
@@ -31,16 +31,23 @@ function findInputPillWrapper(): HTMLElement | null {
   return textarea.parentElement?.parentElement ?? null
 }
 
+/** Renders the composer with `props` and uploads `files` through its hidden file input. */
+async function uploadInto(props: Partial<InputComposerProps>, files: File | File[]) {
+  const { user } = renderComposer(props)
+  await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, files)
+}
+
+/** Whether `el` or one of its ancestors carries `cls`. */
+function hasAncestorClass(el: HTMLElement, cls: string): boolean {
+  for (let current: HTMLElement | null = el; current; current = current.parentElement) {
+    if (typeof current.className === "string" && current.className.includes(cls)) return true
+  }
+  return false
+}
+
 describe("InputComposer.filesBelow", () => {
   it("renders file preview above input by default (filesBelow=false)", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} />)
-
-    // Upload a file using userEvent.upload
-    const file = new File(["test content"], "notes.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, file)
+    await uploadInto({}, new File(["test content"], "notes.txt", { type: "text/plain" }))
 
     // Wait for file to appear
     const fileText = await screen.findByText("notes.txt")
@@ -54,14 +61,7 @@ describe("InputComposer.filesBelow", () => {
   })
 
   it("renders file preview below input when filesBelow={true}", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} filesBelow={true} />)
-
-    // Upload a file
-    const file = new File(["test content"], "notes.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, file)
+    await uploadInto({ filesBelow: true }, new File(["test content"], "notes.txt", { type: "text/plain" }))
 
     // Wait for file to appear
     const fileText = await screen.findByText("notes.txt")
@@ -75,61 +75,23 @@ describe("InputComposer.filesBelow", () => {
   })
 
   it("applies mb-3 margin class when filesBelow={false}", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} filesBelow={false} />)
-
-    // Upload a file
-    const file = new File(["test content"], "notes.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, file)
+    await uploadInto({ filesBelow: false }, new File(["test content"], "notes.txt", { type: "text/plain" }))
 
     const fileText = await screen.findByText("notes.txt")
-    let current: HTMLElement | null = fileText
-    let foundMargin = false
-    while (current) {
-      if (current.className && typeof current.className === "string" && current.className.includes("mb-3")) {
-        foundMargin = true
-        break
-      }
-      current = current.parentElement
-    }
-    expect(foundMargin).toBe(true)
+    expect(hasAncestorClass(fileText, "mb-3")).toBe(true)
   })
 
   it("applies mt-3 margin class when filesBelow={true}", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} filesBelow={true} />)
-
-    // Upload a file
-    const file = new File(["test content"], "notes.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, file)
+    await uploadInto({ filesBelow: true }, new File(["test content"], "notes.txt", { type: "text/plain" }))
 
     const fileText = await screen.findByText("notes.txt")
-    let current: HTMLElement | null = fileText
-    let foundMargin = false
-    while (current) {
-      if (current.className && typeof current.className === "string" && current.className.includes("mt-3")) {
-        foundMargin = true
-        break
-      }
-      current = current.parentElement
-    }
-    expect(foundMargin).toBe(true)
+    expect(hasAncestorClass(fileText, "mt-3")).toBe(true)
   })
 
   it("renders previews row with flex-nowrap and w-max classes", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} />)
-
-    // Upload 2 files
     const file1 = new File(["content1"], "file1.txt", { type: "text/plain" })
     const file2 = new File(["content2"], "file2.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, [file1, file2])
+    await uploadInto({}, [file1, file2])
 
     // Find the inner row by looking for the element with flex-nowrap
     await screen.findByText("file1.txt")
@@ -149,14 +111,7 @@ describe("InputComposer.filesBelow", () => {
   })
 
   it("wraps previews in a horizontally scrollable container", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} />)
-
-    // Upload a file
-    const file = new File(["test"], "test.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, file)
+    await uploadInto({}, new File(["test"], "test.txt", { type: "text/plain" }))
 
     await screen.findByText("test.txt")
     let scrollContainer: HTMLElement | null = null
@@ -174,18 +129,12 @@ describe("InputComposer.filesBelow", () => {
   })
 
   it("wraps each preview item in shrink-0 container", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} />)
-
-    // Upload 3 files
     const files = [
       new File(["1"], "file1.txt", { type: "text/plain" }),
       new File(["2"], "file2.txt", { type: "text/plain" }),
       new File(["3"], "file3.txt", { type: "text/plain" }),
     ]
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, files)
+    await uploadInto({}, files)
 
     await screen.findByText("file1.txt")
     const shrinkWrappers = document.querySelectorAll("div[class*='shrink-0']")
@@ -209,14 +158,7 @@ describe("InputComposer.filesBelow", () => {
   })
 
   it("maintains DOM order: input → preview when filesBelow={true}", async () => {
-    const user = userEvent.setup()
-    const onSubmit = () => {}
-    render(<InputComposer onSubmit={onSubmit} filesBelow={true} />)
-
-    // Upload a file
-    const file = new File(["test"], "test.txt", { type: "text/plain" })
-    const hiddenInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await user.upload(hiddenInput, file)
+    await uploadInto({ filesBelow: true }, new File(["test"], "test.txt", { type: "text/plain" }))
 
     const fileText = await screen.findByText("test.txt")
     const previewWrapper = findPreviewWrapper(fileText)

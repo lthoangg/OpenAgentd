@@ -11,97 +11,47 @@ import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { useSessionWork } from '@/components/AgentChatView/useSessionWork'
 import type { SessionGoal } from '@/api/types'
-import { runOf } from '@/stores/useAgentStore/run-state'
-import { linkOf } from '@/stores/useAgentStore/link-state'
-import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
-import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
-import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
+import { agentStoreModule, chatAgentState, mockChatViewModules } from '@/__tests__/helpers/chatview/chat-view-mocks'
 
 const clears: string[] = []
 let clearFails = false
 const toasts: Array<{ title: string }> = []
 let goal: SessionGoal | null = null
 
-mock.module('@tanstack/react-router', () => ({
-  useNavigate: () => mock(() => Promise.resolve()),
-}))
-mock.module('@tanstack/react-query', () => ({
-  QueryClient: class {},
-  useQueryClient: () => ({}),
-  useQuery: () => ({ data: undefined, isLoading: false }),
-  useInfiniteQuery: () => ({ data: undefined, isLoading: false }),
-  QueryClientProvider: ({ children }: { children: unknown }) => children,
-}))
-mock.module('@/queries/useTodosQuery', () => ({
-  useTodosQuery: (sessionId: string | null) => ({ data: { todos: sessionId ? [{ task_id: 't1', content: 'Write the test', status: 'in_progress' }] : [] } }),
-}))
-mock.module('@/queries/useSessionPlanQuery', () => ({
-  useSessionPlanQuery: () => ({ data: { plan: '# Ship it' } }),
-  useClearSessionPlanMutation: () => ({
-    mutate: (sessionId: string, options: { onError: (err: unknown) => void }) => {
-      clears.push(sessionId)
-      if (clearFails) options.onError(new Error('disk full'))
-    },
-  }),
-}))
-mock.module('@/queries/useSessionGoalQuery', () => ({
-  useSessionGoalQuery: () => ({ data: goal ? { goal } : undefined }),
-  useGoalActionMutation: () => ({ mutate: () => {} }),
-  useGoalControls: () => undefined,
-}))
-mock.module('@/queries', () => ({ useProvidersQuery: () => ({ data: { providers: [] } }) }))
-mock.module('@/queries/useCommandsQuery', () => ({ useCommandsQuery: () => ({ data: { commands: [] } }) }))
-mock.module('@/queries/useSnippetsQuery', () => ({ useSnippetsQuery: () => ({ data: { snippets: [] } }) }))
-mock.module('@/queries/useAgentsQuery', () => ({
-  useAgentsQuery: () => ({ data: { agents: [{ name: 'code', capabilities: undefined }] }, isLoading: false }),
-}))
-mock.module('@/queries/useFileRefsQuery', () => ({ useFileRefsQuery: () => ({ refs: [] }) }))
-mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({ usePlatform: () => ({ isMacOverlay: false, os: 'linux' }) }))
-mock.module('@/hooks/use-tauri-drag', () => ({ useTauriDrag: () => ({}) }))
-mock.module('@/hooks/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: () => {} }))
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: (selector: (state: Record<string, unknown>) => unknown) => selector({
-    uiOverlay: { kind: 'none' },
-    overlayRequest: { kind: 'none' },
-    toggleScheduler: () => {},
-    toggleRunPicker: () => {},
-    closeScheduler: () => {},
-    closeRunPicker: () => {},
-  }),
-}))
-// Selector-aware on purpose: components read this store as
-// ``useToastStore((s) => s.push)``, so a mock that ignores the selector hands
-// back the state object where a function is expected.
-mock.module('@/stores/useToastStore', () => ({
-  useToastStore: (selector: (s: { push: (toast: { title: string }) => void }) => unknown) => selector({ push: (toast) => { toasts.push(toast) } }),
-}))
-mock.module('@/stores/cache-invalidation-bridge', () => ({ prependSession: () => {}, prependWorkspaceSession: () => {} }))
-mock.module('@/api/client', () => ({
-  listCodingWorkspaceFiles: async () => [],
-  getCodingWorkspaceTree: async () => ({ repositories: [], groups: [] }),
-  setCodingWorkspaceVisibility: async () => ({}),
-  renderCommand: async () => ({ content: '' }),
-  renderSnippet: async () => ({ content: '' }),
-  resolveApiUrl: () => null,
-  resolveSession: async () => ({ id: 'new-session', created: true }),
-}))
-mock.module('@/utils/workspace', () => ({ saveLastWorkspace: () => {}, removeWorkspace: () => {}, workspaceLabel: (workspace: string) => workspace, sameWorkspacePath: (a: string, b: string) => a === b, getChatWorkspaceEntry: () => null, setChatWorkspaceEntry: () => {} }))
-mock.module('@/lib/tray', () => ({ setTraySession: () => {} }))
-mock.module('@/components/AgentView', () => ({ AgentView: () => null }))
-mock.module('@/components/Sidebar', () => ({ Sidebar: () => null }))
-mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }))
 mock.module('framer-motion', () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
-mock.module('@/components/AgentChatView/AgentChatHeader', () => ({
-  AgentChatHeader: () => <header data-testid="header">header</header>,
-}))
-mock.module('@/components/AgentChatView/AgentChatPanels', () => ({
-  AgentChatPanels: () => <section data-testid="panels" />,
-}))
-mock.module('@/components/AgentChatView/useAgentCommands', () => ({ useAgentCommands: () => [] }))
-mock.module('@/components/AgentChatView/usePaletteSwitchCommands', () => ({ usePaletteSwitchCommands: () => [] }))
+mockChatViewModules({
+  '@/queries/useTodosQuery': () => ({
+    useTodosQuery: (sessionId: string | null) => ({ data: { todos: sessionId ? [{ task_id: 't1', content: 'Write the test', status: 'in_progress' }] : [] } }),
+  }),
+  '@/queries/useSessionPlanQuery': () => ({
+    useSessionPlanQuery: () => ({ data: { plan: '# Ship it' } }),
+    useClearSessionPlanMutation: () => ({
+      mutate: (sessionId: string, options: { onError: (err: unknown) => void }) => {
+        clears.push(sessionId)
+        if (clearFails) options.onError(new Error('disk full'))
+      },
+    }),
+  }),
+  '@/queries/useSessionGoalQuery': () => ({
+    useSessionGoalQuery: () => ({ data: goal ? { goal } : undefined }),
+    useGoalActionMutation: () => ({ mutate: () => {} }),
+    useGoalControls: () => undefined,
+  }),
+  // Selector-aware on purpose: components read this store as
+  // ``useToastStore((s) => s.push)``, so a mock that ignores the selector hands
+  // back the state object where a function is expected.
+  '@/stores/useToastStore': () => ({
+    useToastStore: (selector: (s: { push: (toast: { title: string }) => void }) => unknown) => selector({ push: (toast) => { toasts.push(toast) } }),
+  }),
+  '@/components/AgentChatView/AgentChatHeader': () => ({
+    AgentChatHeader: () => <header data-testid="header">header</header>,
+  }),
+  '@/components/AgentChatView/AgentChatPanels': () => ({
+    AgentChatPanels: () => <section data-testid="panels" />,
+  }),
+})
 
 // Stands in for the composer: a submit button that fires ``onSubmit`` exactly
 // as the real bar does, plus the restore entry point under test.
@@ -127,46 +77,7 @@ mock.module('@/components/composer/Composer', () => ({
   }),
 }))
 
-mock.module('@/stores/useAgentStore', () => {
-  const state = {
-    connectStream: () => null,
-    disconnect: () => {},
-    loadAgentStatus: async () => {},
-    loadSession: async () => {},
-    sendMessage: async () => true,
-    beginResolvedSession: () => {},
-    consumeResolvedSessionReady: () => false,
-    setActiveAgent: () => {},
-    setSessionModelSettings: () => {},
-    setupRequired: null,
-    dismissSetupRequired: () => {},
-    activeAgent: 'code',
-    agentStreams: { lead: { blocks: [], currentBlocks: [], status: 'idle', lastError: null, usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 } } },
-    agentNames: ['lead'],
-    sessionRun: runOf(false),
-    questionCard: { kind: 'none' as const },
-    isContinuing: false,
-    sessionId: 'test-session',
-    sessionTitle: null,
-    sessionModel: null,
-    sessionThinkingLevel: null,
-    sessionFastMode: false,
-    leadName: 'lead',
-    streamLink: linkOf(false),
-    modeSwitch: MODE_SETTLED,
-    revertState: REVERT_LIVE,
-    queuedCancels: NO_QUEUED_CHANGES,
-  }
-  return {
-    useAgentStore: Object.assign(
-      (selector: (draft: typeof state) => unknown) => selector(state),
-      {
-        getState: () => state,
-        setState: (partial: Partial<typeof state>) => Object.assign(state, partial),
-      },
-    ),
-  }
-})
+mock.module('@/stores/useAgentStore', () => agentStoreModule(chatAgentState({ sendMessage: async () => true })))
 
 const activeGoal: SessionGoal = {
   id: 'g1',

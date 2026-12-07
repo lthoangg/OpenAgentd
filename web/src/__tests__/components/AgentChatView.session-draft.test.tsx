@@ -2,82 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 import { forwardRef, useEffect, useImperativeHandle } from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
-import { runOf } from '@/stores/useAgentStore/run-state'
-import { linkOf } from '@/stores/useAgentStore/link-state'
-import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
-import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
-import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
+import { agentStoreModule, chatAgentState, mockChatViewModules, resolvingSession } from '@/__tests__/helpers/chatview/chat-view-mocks'
 
 let latestOnValueChange: ((value: string) => void) | undefined
 let latestOnSlashCommand: ((id: string) => void) | undefined
 const setValueMock = mock(() => {})
 const setFilesMock = mock(() => {})
 
-mock.module('@tanstack/react-router', () => ({
-  useNavigate: () => mock(() => Promise.resolve()),
-}))
-
-mock.module('@tanstack/react-query', () => ({
-  QueryClient: class {},
-  useQueryClient: () => ({}),
-  useQuery: () => ({ data: undefined, isLoading: false }),
-  useInfiniteQuery: () => ({ data: undefined, isLoading: false }),
-  QueryClientProvider: ({ children }: { children: unknown }) => children,
-}))
-
-mock.module('@/queries/useTodosQuery', () => ({ useTodosQuery: () => ({ data: { todos: [] } }) }))
-mock.module('@/queries/useSessionPlanQuery', () => ({
-  useSessionPlanQuery: () => ({ data: { plan: null } }),
-  useClearSessionPlanMutation: () => ({ mutate: () => {} }),
-}))
-mock.module('@/queries/useSessionGoalQuery', () => ({
-  useSessionGoalQuery: () => ({ data: undefined }),
-  useGoalActionMutation: () => ({ mutate: () => {} }),
-  useGoalControls: () => undefined,
-}))
-mock.module('@/queries', () => ({
-  useProvidersQuery: () => ({ data: { providers: [] } }),
-}))
-mock.module('@/queries/useCommandsQuery', () => ({ useCommandsQuery: () => ({ data: { commands: [] } }) }))
-mock.module('@/queries/useSnippetsQuery', () => ({ useSnippetsQuery: () => ({ data: { snippets: [] } }) }))
-mock.module('@/queries/useAgentsQuery', () => ({
-  useAgentsQuery: () => ({ data: { agents: [{ name: 'code', capabilities: undefined }] }, isLoading: false }),
-}))
-mock.module('@/queries/useFileRefsQuery', () => ({ useFileRefsQuery: () => ({ refs: [] }) }))
-mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({ usePlatform: () => ({ isMacOverlay: false, os: 'linux' }) }))
-mock.module('@/hooks/use-tauri-drag', () => ({ useTauriDrag: () => ({}) }))
-mock.module('@/hooks/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: () => {} }))
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: (selector: (state: Record<string, unknown>) => unknown) => selector({
-    uiOverlay: { kind: 'none' },
-    overlayRequest: { kind: 'none' },
-    toggleScheduler: () => {},
-    toggleRunPicker: () => {},
-    closeScheduler: () => {},
-    closeRunPicker: () => {},
-  }),
-}))
-mock.module('@/stores/useToastStore', () => ({ useToastStore: () => ({ push: () => {} }) }))
-mock.module('@/stores/cache-invalidation-bridge', () => ({ prependSession: () => {}, prependWorkspaceSession: () => {} }))
-mock.module('@/api/client', () => ({
-  listCodingWorkspaceFiles: async () => [],
-  getCodingWorkspaceTree: async () => ({ repositories: [], groups: [] }),
-  setCodingWorkspaceVisibility: async () => ({}),
-  renderCommand: async () => ({ content: '' }),
-  renderSnippet: async () => ({ content: '' }),
-  resolveApiUrl: () => null,
-  resolveSession: async () => ({ id: 'new-session', created: true }),
-}))
-mock.module('@/utils/workspace', () => ({ saveLastWorkspace: () => {}, removeWorkspace: () => {}, workspaceLabel: (workspace: string) => workspace, sameWorkspacePath: (a: string, b: string) => a === b, getChatWorkspaceEntry: () => null, setChatWorkspaceEntry: () => {} }))
-mock.module('@/lib/tray', () => ({ setTraySession: () => {} }))
-mock.module('@/components/AgentView', () => ({ AgentView: () => null }))
-mock.module('@/components/Sidebar', () => ({ Sidebar: () => null }))
-mock.module('@/components/WorkspacePanel', () => ({ WorkspacePanel: () => null }))
-mock.module('@/components/AgentChatView/AgentChatHeader', () => ({ AgentChatHeader: () => null }))
-mock.module('@/components/AgentChatView/AgentChatPanels', () => ({ AgentChatPanels: () => null }))
-mock.module('@/components/AgentChatView/useAgentCommands', () => ({ useAgentCommands: () => [] }))
-mock.module('@/components/AgentChatView/usePaletteSwitchCommands', () => ({ usePaletteSwitchCommands: () => [] }))
+mockChatViewModules()
 mock.module('@/components/composer/Composer', () => ({
   Composer: forwardRef<
     { setValue: (value: string) => void; setFiles: (files: File[]) => void },
@@ -100,55 +32,8 @@ mock.module('@/components/composer/Composer', () => ({
 }))
 
 mock.module('@/stores/useAgentStore', () => {
-  const listeners = new Set<(next: typeof state, prev: typeof state) => void>()
-  const state = {
-    connectStream: () => null,
-    disconnect: () => {},
-    loadAgentStatus: async () => {},
-    loadSession: async () => {},
-    sendMessage: async () => {},
-    beginResolvedSession: (sessionId: string | null) => { state.sessionId = sessionId },
-    newSession: () => { state.sessionId = null },
-    isEmptyIdleSession: () => false,
-    consumeResolvedSessionReady: () => false,
-    setActiveAgent: () => {},
-    setSessionModelSettings: () => {},
-    setupRequired: null,
-    dismissSetupRequired: () => {},
-    activeAgent: 'code',
-    agentStreams: { lead: { blocks: [], currentBlocks: [], status: 'idle', lastError: null, usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 } } },
-    agentNames: ['lead'],
-    sessionRun: runOf(false),
-    questionCard: { kind: 'none' as const },
-    isContinuing: false,
-    sessionId: null as string | null,
-    sessionTitle: null,
-    sessionModel: null,
-    sessionThinkingLevel: null,
-    sessionFastMode: false,
-    leadName: 'lead',
-    streamLink: linkOf(false),
-    modeSwitch: MODE_SETTLED,
-    revertState: REVERT_LIVE,
-    queuedCancels: NO_QUEUED_CHANGES,
-  }
-  return {
-    useAgentStore: Object.assign(
-      (selector: (draft: typeof state) => unknown) => selector(state),
-      {
-        getState: () => state,
-        setState: (partial: Partial<typeof state>) => {
-          const prev = { ...state }
-          Object.assign(state, partial)
-          for (const listener of listeners) listener(state, prev)
-        },
-        subscribe: (listener: (next: typeof state, prev: typeof state) => void) => {
-          listeners.add(listener)
-          return () => listeners.delete(listener)
-        },
-      },
-    ),
-  }
+  const state = chatAgentState({ sessionId: null as string | null })
+  return agentStoreModule(Object.assign(state, resolvingSession(state)), { subscribe: true })
 })
 
 const { useAgentStore } = await import('@/stores/useAgentStore')

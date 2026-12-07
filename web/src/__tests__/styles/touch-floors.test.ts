@@ -3,21 +3,10 @@
  * 44px for a primary button on a phone.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { blockFrom, readSrc, stripComments } from '@/__tests__/helpers/rest/css'
 
-const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-
-function block(media: string): string {
-  const at = css.indexOf(`@media ${media} {`)
-  if (at < 0) return ''
-  let depth = 0
-  for (let i = css.indexOf('{', at); i < css.length; i++) {
-    if (css[i] === '{') depth++
-    if (css[i] === '}' && --depth === 0) return css.slice(at, i + 1)
-  }
-  return ''
-}
+const css = stripComments(readSrc('index.css'))
+const block = (media: string) => blockFrom(css, css.indexOf(`@media ${media} {`))
 
 describe('touch floors', () => {
   it('gives every button 36px on a touch screen', () => {

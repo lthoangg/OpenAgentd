@@ -4,10 +4,9 @@
  * does not apply the stylesheet, so this guards the rules themselves.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 
-const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readSrc('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** Every declaration block whose selector list has `selector` as one item
  *  (so `.tool-desc .oa-prose h3`, a different surface, does not count). */

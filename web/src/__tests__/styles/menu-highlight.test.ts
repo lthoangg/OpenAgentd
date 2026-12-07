@@ -6,10 +6,9 @@
  * ↑/↓ move the highlight.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 
-const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readSrc('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
 describe('menu highlight', () => {
   it('washes the marked row with the highlight fill, not the stronger selection fill', () => {

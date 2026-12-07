@@ -11,6 +11,7 @@ import { describe, expect, it } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { compile } from '@tailwindcss/node'
+import { blockFrom } from '@/__tests__/helpers/rest/css'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const css = read('../../index.css').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -24,16 +25,7 @@ const topLevelAt = (media: string) => {
   return at < 0 ? -1 : at + 1
 }
 
-function block(media: string): string {
-  const at = topLevelAt(media)
-  if (at < 0) return ''
-  let depth = 0
-  for (let i = css.indexOf('{', at); i < css.length; i++) {
-    if (css[i] === '{') depth++
-    if (css[i] === '}' && --depth === 0) return css.slice(at, i + 1)
-  }
-  return ''
-}
+const block = (media: string) => blockFrom(css, topLevelAt(media))
 
 describe('phone scale', () => {
   const phone = block(PHONE)

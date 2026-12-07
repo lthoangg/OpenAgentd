@@ -4,32 +4,14 @@
  * colours and timings.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { offTokenLines as offTokenLinesIn, pxOf, readSrc, ruleDeclarations } from '@/__tests__/helpers/rest/css'
 import { BUBBLE_ROOM } from '@/pet/bubbles'
 
-const CSS = readFileSync(fileURLToPath(new URL('../../pet/pet.css', import.meta.url)), 'utf8')
-const PET = readFileSync(fileURLToPath(new URL('../../pet/Pet.tsx', import.meta.url)), 'utf8')
+const CSS = readSrc('pet/pet.css')
+const PET = readSrc('pet/Pet.tsx')
 
-const START = '/* ── Pet-only values'
-const END = '/* ── End pet-only values'
-
-function offTokenLines(css: string): string[] {
-  const start = css.indexOf(START)
-  const end = css.indexOf(END)
-  const outside = start >= 0 && end > start ? css.slice(0, start) + css.slice(end) : css
-  return outside
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .filter((line) =>
-      /#[0-9a-f]{3,8}\b/i.test(line)
-      || /\b(?:rgba?|hsla?)\(/i.test(line)
-      || /cubic-bezier\(/i.test(line)
-      || /transition:\s*all\b/i.test(line)
-      || /(?<![\w.-])\d*\.?\d+m?s\b/.test(line),
-    )
-    .map((line) => line.trim())
-}
+// Unlike the tray and the island, no literal duration passes here, 0.01ms included.
+const offTokenLines = (css: string) => offTokenLinesIn(css, 'Pet', { allowSnap: false })
 
 describe('pet.css', () => {
   it('takes its palette and motion from styles/tokens.css', () => {
@@ -79,15 +61,8 @@ describe('pet.css', () => {
 })
 
 /** The declarations of every rule written for exactly `selector`. */
-function block(selector: string): string {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return [...CSS.matchAll(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('\n')
-}
-
-function px(selector: string, property: string): number | null {
-  const match = new RegExp(`(?:^|[\\s;])${property}:\\s*([\\d.]+)px`).exec(block(selector))
-  return match ? Number(match[1]) : null
-}
+const block = (selector: string) => ruleDeclarations(CSS, selector)
+const px = (selector: string, property: string) => pxOf(CSS, selector, property)
 
 describe('pet.css sizes', () => {
   // Six waiting questions and a few unread ran the list off the top of the

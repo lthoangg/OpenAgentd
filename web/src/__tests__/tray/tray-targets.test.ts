@@ -3,20 +3,10 @@
  * control is at least 28px high now, and the text is 12px.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { pxOf, readSrc } from '@/__tests__/helpers/rest/css'
 
-const CSS = readFileSync(fileURLToPath(new URL('../../tray/tray.css', import.meta.url)), 'utf8')
-
-function block(selector: string): string {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return [...CSS.matchAll(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('\n')
-}
-
-function px(selector: string, property: string): number | null {
-  const match = new RegExp(`(?:^|[\\s;])${property}:\\s*([\\d.]+)px`).exec(block(selector))
-  return match ? Number(match[1]) : null
-}
+const CSS = readSrc('tray/tray.css')
+const px = (selector: string, property: string) => pxOf(CSS, selector, property)
 
 describe('tray.css targets and text', () => {
   it('makes every button at least 28px', () => {

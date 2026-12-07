@@ -7,10 +7,9 @@
  * WebKit, and the focus was dropped.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 
-const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+const css = readSrc('index.css')
 
 function reducedMotionReset(): string {
   const match = css.match(/@media \(prefers-reduced-motion: reduce\) \{\s*\*,\s*\*::before,\s*\*::after \{([^}]*)\}/)

@@ -6,6 +6,7 @@
  * state added on one side cannot be silently ignored by the other.
  */
 import { describe, expect, it } from 'bun:test'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { SESSION_STATUSES } from '@/stores/useAgentStore/types'
@@ -15,7 +16,7 @@ const contract = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../../../appv3/crates/agent/data/session_states.json', import.meta.url)), 'utf8'),
 ) as { agent_status: string[]; activity: string[] }
 
-const handler = readFileSync(fileURLToPath(new URL('../../stores/useAgentStore/sse-agent-status.ts', import.meta.url)), 'utf8')
+const handler = readSrc('stores/useAgentStore/sse-agent-status.ts')
 
 describe('session states contract (appv3/crates/agent/data/session_states.json)', () => {
   it('types exactly the states the backend sends', () => {

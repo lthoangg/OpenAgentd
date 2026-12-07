@@ -4,30 +4,10 @@
  * washes, the spinner track) may hold raw colours.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { offTokenLines as offTokenLinesIn, readSrc } from '@/__tests__/helpers/rest/css'
 
-const CSS = readFileSync(fileURLToPath(new URL('../../island/island.css', import.meta.url)), 'utf8')
-
-const START = '/* ── Island-only values'
-const END = '/* ── End island-only values'
-
-function offTokenLines(css: string): string[] {
-  const start = css.indexOf(START)
-  const end = css.indexOf(END)
-  const outside = start >= 0 && end > start ? css.slice(0, start) + css.slice(end) : css
-  return outside
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .filter((line) =>
-      /#[0-9a-f]{3,8}\b/i.test(line)
-      || /\b(?:rgba?|hsla?)\(/i.test(line)
-      || /cubic-bezier\(/i.test(line)
-      || /transition:\s*all\b/i.test(line)
-      || /(?<![\w.-])(?!0\.01ms)\d*\.?\d+m?s\b/.test(line),
-    )
-    .map((line) => line.trim())
-}
+const CSS = readSrc('island/island.css')
+const offTokenLines = (css: string) => offTokenLinesIn(css, 'Island')
 
 describe('island.css', () => {
   it('takes its palette and motion from styles/tokens.css', () => {

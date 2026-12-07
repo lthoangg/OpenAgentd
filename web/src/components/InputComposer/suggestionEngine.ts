@@ -171,7 +171,8 @@ export function useInputComposerSuggestionEngine({
       if (el) {
         requestAnimationFrame(() => {
           el.focus()
-          el.setSelectionRange(next.length, next.length)
+          // Keys typed before this frame have moved the caret on already.
+          if (el.value === next) el.setSelectionRange(next.length, next.length)
           resize()
         })
       }

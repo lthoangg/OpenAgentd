@@ -66,6 +66,21 @@ describe("a skill's actions after /name", () => {
     expect(options().some((o) => o.getAttribute('aria-selected') === 'true')).toBe(false)
   })
 
+  it('leaves the caret alone when keys arrive before the pick settles', async () => {
+    const { user, input } = setup()
+    const frames: FrameRequestCallback[] = []
+    const raf = window.requestAnimationFrame
+    window.requestAnimationFrame = (cb) => frames.push(cb)
+    try {
+      await user.type(input, '/desi{Enter}po')
+      for (const cb of frames.splice(0)) cb(0)
+    } finally {
+      window.requestAnimationFrame = raf
+    }
+    expect(input.value).toBe('/design po')
+    expect(input.selectionStart).toBe('/design po'.length)
+  })
+
   it('narrows as you type, and Enter fills in the action', async () => {
     const { user, input, onSubmit } = setup()
     await user.type(input, '/design po')

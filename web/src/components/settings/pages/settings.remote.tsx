@@ -128,7 +128,7 @@ function RolesFold({ roles, onChange, disabled }: { roles: Roles; onChange: (rol
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-2">
         <p>Use as: {words}</p>
-        <Button variant="quiet" size="sm" aria-expanded={open} aria-controls="remote-roles" onClick={() => setOpen((o) => !o)}>
+        <Button variant="link" size="sm" className="h-auto px-0" aria-expanded={open} aria-controls="remote-roles" onClick={() => setOpen((o) => !o)}>
           {open ? 'Done' : 'Change'}
         </Button>
       </div>

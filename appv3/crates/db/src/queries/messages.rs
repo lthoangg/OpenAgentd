@@ -487,67 +487,6 @@ pub async fn session_usage_totals_many(pool: &DbPool, session_ids: &[&str]) -> R
     Ok(out)
 }
 
-/// Newest row cursor `(seq, id)` of a session.
-pub async fn get_history_cursor(pool: &DbPool, session_id: &str) -> Result<Option<(i64, String)>> {
-    Ok(sqlx::query_as::<_, (i64, String)>("SELECT seq, id FROM session_messages WHERE session_id = ? ORDER BY seq DESC, id DESC LIMIT 1")
-        .bind(db_id(session_id))
-        .fetch_optional(pool)
-        .await?)
-}
-
-/// Anchor a fresh summary so it covers
-/// all but the last `keep_last_n` window rows. Returns rows covered.
-pub async fn exclude_messages_before_summary(pool: &DbPool, session_id: &str, summary_id: &str, keep_last_n: i64) -> Result<i64> {
-    let sid = db_id(session_id);
-    let Some(summary) = get_message(pool, summary_id).await? else { return Ok(0) };
-    if summary.session_id != sid {
-        return Ok(0);
-    }
-    let previous = get_active_summary(pool, &sid, None).await?;
-    let mut cond = String::from("session_id = ? AND kind IN ('chat', 'note') AND (seq, id) < (?, ?)");
-    let restrict = previous.as_ref().filter(|p| p.id != summary.id).cloned();
-    if restrict.is_some() {
-        cond.push_str(" AND (pinned = 1 OR (seq, id) >= (?, ?))");
-    }
-    let count_sql = format!("SELECT COUNT(*) FROM session_messages WHERE {cond}");
-    let mut count_q = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(&*count_sql)).bind(sid.clone()).bind(summary.seq).bind(summary.id.clone());
-    if let Some(p) = &restrict {
-        count_q = count_q.bind(p.seq).bind(p.id.clone());
-    }
-    let total_before = count_q.fetch_one(pool).await?;
-
-    let mut new_seq = summary.seq;
-    if keep_last_n > 0 && total_before > 0 {
-        let offset = keep_last_n.min(total_before) - 1;
-        let kept_sql = format!("SELECT * FROM session_messages WHERE {cond} ORDER BY seq DESC, id DESC LIMIT 1 OFFSET {offset}");
-        let mut kept_q = sqlx::query_as::<_, SessionMessage>(sqlx::AssertSqlSafe(&*kept_sql)).bind(sid.clone()).bind(summary.seq).bind(summary.id.clone());
-        if let Some(p) = &restrict {
-            kept_q = kept_q.bind(p.seq).bind(p.id.clone());
-        }
-        let first_kept = kept_q.fetch_optional(pool).await?;
-        if let Some(fk) = first_kept {
-            let prev: Option<i64> = sqlx::query_scalar("SELECT MAX(seq) FROM session_messages WHERE session_id = ? AND seq < ?").bind(&sid).bind(fk.seq).fetch_one(pool).await?;
-            new_seq = seq_between(prev.unwrap_or(0), fk.seq);
-            sqlx::query("UPDATE session_messages SET seq = ? WHERE id = ?").bind(new_seq).bind(&summary.id).execute(pool).await?;
-        }
-    }
-    let covered = if keep_last_n <= 0 { total_before } else { (total_before - keep_last_n).max(0) };
-    sqlx::query(
-        "UPDATE session_messages SET pinned = 0 WHERE session_id = ? AND pinned = 1 \
-         AND (seq < ? OR (seq = ? AND id < ?))",
-    )
-    .bind(&sid)
-    .bind(new_seq)
-    .bind(new_seq)
-    .bind(&summary.id)
-    .execute(pool)
-    .await?;
-    if covered > 0 {
-        bump_history_revision(pool, &sid, true).await?;
-    }
-    Ok(covered)
-}
-
 // ── Queue ────────────────────────────────────────────────────────────────────
 
 /// Save a user message in the queue.

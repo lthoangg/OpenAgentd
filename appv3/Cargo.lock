@@ -396,7 +396,6 @@ dependencies = [
  "oxc_span",
  "oxc_transformer",
  "rquickjs",
- "serde",
  "serde_json",
  "tempfile",
  "tokio",
@@ -417,13 +416,10 @@ dependencies = [
 name = "appv3-luauplugin"
 version = "3.67.0"
 dependencies = [
- "appv3-core",
  "appv3-plugin-host",
  "appv3-plugins",
  "async-trait",
- "dunce",
  "mlua",
- "serde",
  "serde_json",
  "tempfile",
  "tokio",

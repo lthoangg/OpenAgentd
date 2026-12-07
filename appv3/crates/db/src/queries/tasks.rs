@@ -13,10 +13,6 @@ pub async fn get_task_by_slug(pool: &DbPool, slug: &str) -> Result<Option<Schedu
     Ok(sqlx::query_as::<_, ScheduledTask>("SELECT * FROM scheduled_task WHERE slug = ?").bind(slug).fetch_optional(pool).await?)
 }
 
-pub async fn get_task_by_name(pool: &DbPool, name: &str) -> Result<Option<ScheduledTask>> {
-    Ok(sqlx::query_as::<_, ScheduledTask>("SELECT * FROM scheduled_task WHERE name = ?").bind(name).fetch_optional(pool).await?)
-}
-
 pub async fn get_task(pool: &DbPool, id: &str) -> Result<Option<ScheduledTask>> {
     Ok(sqlx::query_as::<_, ScheduledTask>("SELECT * FROM scheduled_task WHERE id = ?").bind(db_id(id)).fetch_optional(pool).await?)
 }

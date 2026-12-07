@@ -14,7 +14,6 @@ appv3-core.workspace = true
 appv3-plugin-host.workspace = true
 appv3-plugins.workspace = true
 tokio.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 futures.workspace = true

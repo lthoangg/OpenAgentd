@@ -154,11 +154,6 @@ pub async fn get_user_path(force_refresh: bool) -> String {
     p
 }
 
-/// Test seam: pre-seed (or clear) the cached login-shell PATH.
-pub async fn set_cached_user_path(p: Option<String>) {
-    *user_path_cache().lock().await = p;
-}
-
 // ── project root / detection ────────────────────────────────────────────────
 
 pub fn find_project_root(file_path: &Path, workspace_root: &Path, lang_id: &str) -> PathBuf {

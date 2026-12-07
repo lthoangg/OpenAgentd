@@ -829,12 +829,6 @@ impl AgentSession {
         self.handle_stop_with(true, StopCause::User).await
     }
 
-    /// Stop the turn because the server shuts down: as [`Self::handle_stop`],
-    /// with the shutdown token.
-    pub async fn handle_stop_for_shutdown(&self) -> bool {
-        self.handle_stop_with(false, StopCause::Shutdown).await
-    }
-
     async fn handle_stop_with(&self, keep_goal: bool, cause: StopCause) -> bool {
         let sid = self.session_id();
         // Ownership, not the status, says a turn is alive: Stop reads idle

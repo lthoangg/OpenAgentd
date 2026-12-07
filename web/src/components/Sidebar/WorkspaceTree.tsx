@@ -133,7 +133,7 @@ export function WorkspaceTree({
       sessionsByWorkspace,
     ),
   ]
-  // The phone's Chats lists projects that have chats (gallery page 5). With
+  // The phone's Chats lists workspaces that have chats (gallery page 5). With
   // none anywhere, it says what to do instead of a bare heading.
   const noChatsOnPhone = isMobile && noChats && sourceWorkspaces.length > 0
 

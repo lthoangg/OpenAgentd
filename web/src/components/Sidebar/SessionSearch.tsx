@@ -148,7 +148,7 @@ export function SessionSearch({
           <button
             type="button"
             onClick={onClose}
-            className="flex min-h-(--phone-control) shrink-0 items-center px-1 text-sm text-(--color-accent) animate-in fade-in-0 slide-in-from-right-3 animation-duration-(--motion-base) ease-(--ease-out) active:opacity-60"
+            className="flex min-h-(--phone-control) shrink-0 items-center px-1 text-sm text-(--color-accent) animate-in fade-in-0 slide-in-from-right-3 animation-duration-(--motion-base) ease-(--ease-out) transition-transform pointer-coarse:active:scale-95"
           >
             Cancel
           </button>

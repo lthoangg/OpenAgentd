@@ -130,7 +130,7 @@ export function WorkspaceSessionList({
       )}
       {workspaceSessions.length === 0 && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
-        // ``data-workspace-empty``: the phone hides the whole project (index.css).
+        // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
         <div data-workspace-empty="" className="contents">
           <EmptyState compact icon={MessageCircle} title="No chats yet" className="px-1.5 py-1" />
         </div>

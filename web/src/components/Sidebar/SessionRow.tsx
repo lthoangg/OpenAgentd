@@ -474,7 +474,7 @@ function SessionRowView({
                 e,
               )
             }}
-            className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-xs font-mono text-meta text-(--color-text-muted) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+            className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-md font-mono text-meta text-(--color-text-muted) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
             aria-label={`Open the chat that sent this, in ${sentFromName}`}
             title={`Sent from ${sentFrom.title ? `"${sentFrom.title}" in ` : ''}${sentFromName}`}
           >

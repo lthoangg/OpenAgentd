@@ -4,46 +4,54 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 
 ## Sidebar sections
 
-**Sidebar sections.** **New session** (⌘N) sits atop the sidebar, outside the
-scroller, so starting is always one click. Below it the session list scrolls
-(Pinned, Needs you and the sessions), and its header sticks to the top so its
-actions stay in reach. Scheduled sits pinned at the bottom, outside that
-scroller, with no rule above it, and scrolls on its own past 224px
-(`max-h-56`). Every section uses one header (`Sidebar/SidebarHeading.tsx`): the
-name in sentence case, `text-xs` medium muted, a count, and a chevron that is
+**Sidebar sections.** On the desktop stage the sidebar's header holds Hide
+sidebar, Search (the command palette) and **New chat** (⌘N), and its foot
+the computer (a status dot and the shared word: Connected, Connecting…,
+Can't reach) and Settings (`Sidebar/SidebarFoot.tsx`). A narrow window's
+drawer keeps a **New chat** row atop the list instead, and the same foot
+with the command palette and Usage beside Settings. Between them the
+session list scrolls (Needs you, Pinned, then Workspaces), and the
+Workspaces header sticks to the top so its actions stay in reach. Automations
+live in the canvas and on the phone's Chats screen, not in the sidebar.
+Every section uses one header (`Sidebar/SidebarHeading.tsx`): the name in
+sentence case, `text-xs` semibold muted, a count, and a chevron that is
 always visible when the section folds. Needs you counts in a warning chip
 with words ("2 waiting"), so colour is never the only signal. Sections are
-separated by their headers, not by rules. Scheduled appears with the first
-task and stays while any task exists, with a **+** for a new task and an
-empty row ("Nothing due") when none is due; with no task there is no heading. The list's header
-holds the icon actions (`md:` 24px, 36px on touch): Search and **View
-options** (which holds Collapse all and Open workspace…). The workspace tree
-shows placeholder rows while it first loads and an error with **Retry** when
-it fails; "No workspaces yet" means the tree loaded empty.
+separated by their headers, not by rules. The Workspaces header holds the
+icon buttons (`IconButton`): Search chats and **View options** (which holds
+Collapse all and Open workspace…). The workspace tree shows placeholder rows
+while it first loads and the one load error (`LoadError`, "Couldn't load
+workspaces." and Retry) when it fails; "No workspaces yet" means the tree
+loaded empty.
 
 ## Workspace rows
 
 **Workspace rows** split in two: the chevron folds the list, the name opens
 the workspace's latest session (a draft when it has none). The workspace on
 screen just unfolds. From the keyboard ←/→ on the name fold, so the chevron
-is not a Tab stop. The active workspace's name is medium weight in ink.
+is not a Tab stop. The active workspace's name is in ink, at the row's one
+weight; a row's hover and press wash is the list row's (`listRowSurface`).
 
 ## Session menu
 
 **Session menu.** ⋯, right-click and the phone's long-press sheet show one
-list in one order: Open in new window (desktop app), Rename (F2), Pin, then a
-separator and Delete session… (⌫). A key a row answers to is shown beside
-its item, in every menu (`MenuShortcut`).
+list in one order, in words only: Open in new window (desktop app), Rename,
+Pin, then a separator and Delete chat (Delete chat… while it is working,
+since that one asks first). Rows take no keys of their own, so the menu shows
+none; a menu whose item does have a key shows it (`MenuShortcut`). Every
+phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
+44px rows, a check on the chosen row, red for the destructive one.
 
 ## Header
 
-**Header.** Desktop: the sidebar button on the left, then workspace · session
-title; Tasks and canvas on the right. The command palette has no
+**Header.** Desktop: the sidebar's buttons on the left while the sidebar is
+hidden, then workspace · session title; the canvas toggle on the right. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
 title. A delegated session's title is read-only, like its sidebar row. A narrow mouse window keeps the sidebar toggle,
-the title over its workspace, Tasks and canvas; a phone's bar is
-‹ Sessions, the title, Tasks and canvas (Mobile shell). Every header
+the title over its workspace, and canvas; a phone's bar is
+‹ Chats, the title, and canvas (Mobile shell). Tasks open from the command
+palette and the canvas. Every header
 control is 36px on touch and the phone's control step on a phone (40px at
 Default), with a 44px touch area.
 
@@ -65,7 +73,7 @@ Files, which the arrow keys walk as one list. ⌘P opens it on Files
 widens it to every group, and a leading ">" keeps to commands. A page that is
 still loading shows a Loading… row, never "Nothing here yet". The field is
 16px on phones, so iOS does not zoom on focus.
-View options is a context menu of `menuitemradio` groups (Group by, Sort by)
+View options is a context menu of `menuitemradio` groups (Group by, and Workspace group in the Workspace view)
 and a `menuitemcheckbox` (Show details); it stays open while choices apply.
 Rows in flat views and Pinned name their workspace in mono 11px subtle text,
 which gives way first when the row is narrow.
@@ -73,7 +81,7 @@ which gives way first when the row is narrow.
 ## Sidebar row actions
 
 **Sidebar row actions** share one style (`ROW_ACTION` in `ui/list-row.ts`):
-24px, borderless, `rounded-xs`, subtle glyph, keycap wash on hover, the
+24px, borderless, `rounded-md`, subtle glyph, keycap wash on hover, the
 global focus ring, 36px on touch. They take the place of the row's meta (age,
 tags) on hover or keyboard focus and hold no room at rest, so titles and
 folder names keep the row; touch shows them always, except Pin, which stays

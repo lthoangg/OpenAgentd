@@ -78,7 +78,7 @@ function SessionsServerLine({ onOpenServers }: { onOpenServers: () => void }) {
       onClick={onOpenServers}
       data-sessions-server=""
       aria-label={`${name}, ${reachabilityLabel(state).replace(/…$/, '')}. Show computers`}
-      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center rounded-control px-4 text-left text-subhead text-(--color-text-muted) transition-opacity active:opacity-50 focus-visible:outline-none"
+      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center rounded-control px-4 text-left text-subhead text-(--color-text-muted) transition-transform duration-(--motion-instant) pointer-coarse:active:scale-[0.98] focus-visible:outline-none"
     >
       <StatusDot state={state} showLabel />
     </button>

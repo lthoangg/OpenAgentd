@@ -120,7 +120,9 @@ Each `run` writes to `.openagentd/drive/<UTC time>/` (git-ignored):
 - `model-requests.jsonl`: every request the app sent to the model.
 
 `run` prints one `PASS` or `FAIL` line per journey and width and exits 1 when
-any failed. Quote those lines and the evidence folder when you report.
+any failed. After each journey it deletes the chats that journey left waiting
+on the user (a plan to review, a question) and says how many, so "Needs you"
+stays short for the journeys after it. Quote those lines and the evidence folder when you report.
 
 ## Cleanup
 

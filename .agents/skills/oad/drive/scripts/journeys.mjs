@@ -57,7 +57,24 @@ async function seedSession(message, fields = {}) {
   throw new Error(`session ${id} was still running after 30 s`)
 }
 
+/** Chats running or waiting on the user, from the "Needs you" list. */
+async function activeSessions() {
+  return (await api("GET", "/agent/sessions?active=true")).data ?? []
+}
+
+/**
+ * Delete the chats a journey left waiting on the user (a plan to review, a
+ * question), so "Needs you" does not pile up across a run and slow or
+ * crowd the journeys after it. Chats from before the journey stay.
+ */
+async function settle(before) {
+  const left = (await activeSessions()).filter((s) => s.needs_input && !before.has(s.id))
+  for (const s of left) await api("DELETE", `/agent/sessions/${s.id}`).catch(() => {})
+  return left.length
+}
+
 async function runJourney(browser, name, run, width, report) {
+  const waitingBefore = new Set((await activeSessions().catch(() => [])).map((s) => s.id))
   const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "reduce", deviceScaleFactor: 1 })
   // Headless screenshots miss xterm's WebGL canvas; without WebGL it uses the DOM renderer.
   await context.addInitScript(() => {
@@ -195,6 +212,8 @@ async function runJourney(browser, name, run, width, report) {
     entry.error = String(error).split("\n").slice(0, 8).join("\n")
   } finally {
     await context.close()
+    const settled = await settle(waitingBefore).catch(() => 0)
+    if (settled) console.log(`  (deleted ${settled} chat${settled === 1 ? "" : "s"} ${name} @ ${width} left waiting)`)
   }
   console.log(`  ${entry.ok ? "PASS" : "FAIL"}  ${name} @ ${width}${entry.ok ? "" : `\n        ${entry.error.replace(/\n/g, "\n        ")}`}`)
 }

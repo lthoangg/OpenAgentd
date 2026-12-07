@@ -29,7 +29,7 @@
 import { useState, useRef, useEffect, useCallback, useId, useMemo } from 'react'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import fuzzysort from 'fuzzysort'
-import { Search, CornerDownLeft, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Search, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { PaletteLoadingRow } from '@/components/PaletteLoadingRow'
 import { AppOverlay } from '@/components/ui/app-overlay'
 import { Kbd, KeyHints } from '@/components/ui/kbd'
@@ -792,7 +792,6 @@ function FileRow({ file, idx, isActive, onRun, onActivate }: FileRowProps) {
           </span>
         )}
       </div>
-      {isActive && <CornerDownLeft size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
     </button>
   )
 }
@@ -836,11 +835,9 @@ function CommandRow({ cmd, idx, isActive, onRun, onActivate, words = [] }: Comma
         {cmd.shortcut && (
           <Kbd>{cmd.shortcut}</Kbd>
         )}
-        {cmd.page ? (
-          <ChevronRight size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-        ) : isActive && (
-          <CornerDownLeft size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-        )}
+        {/* No ↵ on the lit row: the footer says "↵ run" once, and a glyph that
+            comes and goes moved each row's key as the highlight passed. */}
+        {cmd.page && <ChevronRight size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />}
       </div>
     </button>
   )

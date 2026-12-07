@@ -409,6 +409,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleOpenPlan,
     hasPlan: Boolean(plan),
     planAwaitingReview,
+    hasTasks: todos.length > 0,
     handleOpenPreview: workspace && previewsAvailable() ? handleOpenNewPreview : undefined,
     handleOpenSideQuestions,
     goal: paletteGoal,

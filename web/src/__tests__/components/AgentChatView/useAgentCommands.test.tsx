@@ -60,7 +60,7 @@ describe("useAgentCommands — shortcut labels", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     expect(byId(result.current, "new-chat").shortcut).toBe("Ctrl+N")
     expect(byId(result.current, "agent-info").shortcut).toBe("Ctrl+.")
-    expect(byId(result.current, "todos").shortcut).toBeUndefined()
+    expect(result.current.find((c) => c.id === "todos")).toBeUndefined()
     expect(byId(result.current, "workspace-files").shortcut).toBe("Ctrl+D")
     expect(byId(result.current, "scheduled-tasks").shortcut).toBeUndefined()
     expect(byId(result.current, "collapse-sidebar").shortcut).toBe("Ctrl+B")
@@ -93,7 +93,8 @@ describe("useAgentCommands — shortcut labels", () => {
 
   it("Tasks runs the shared tasks toggle (dock tab or popover)", () => {
     const toggleTasks = mock(() => {})
-    const { result } = renderHook(() => useAgentCommands(makeArgs({ toggleTasks })))
+    const { result } = renderHook(() => useAgentCommands(makeArgs({ toggleTasks, hasTasks: true })))
+    expect(byId(result.current, "todos").shortcut).toBeUndefined()
     expect(byId(result.current, "todos").label).toBe("Tasks")
     expect(byId(result.current, "todos").description).toBe("The agent's task list and progress")
     byId(result.current, "todos").action()
@@ -113,14 +114,15 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
   })
 
-  it("lists Open plan before there is a plan, saying how one starts", () => {
-    const handleOpenPlan = mock(() => {})
-    const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan, hasPlan: false })))
-    const cmd = byId(result.current, "open-plan")
-    expect(cmd.label).toBe("Open plan")
-    expect(cmd.description).toBe("No plan yet · in Plan the agent writes one here")
-    cmd.action()
-    expect(handleOpenPlan).toHaveBeenCalledTimes(1)
+  it("lists no Open plan or Tasks before the chat has one: an entry that only explains is absent", () => {
+    const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan: () => {}, hasPlan: false, hasTasks: false })))
+    expect(result.current.find((c) => c.id === "open-plan")).toBeUndefined()
+    expect(result.current.find((c) => c.id === "todos")).toBeUndefined()
+  })
+
+  it("lists Open plan while a plan waits for review, even before it is saved", () => {
+    const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan: () => {}, hasPlan: false, planAwaitingReview: true })))
+    expect(byId(result.current, "open-plan").description).toMatch(/^Needs you/)
   })
 
   it("says when the plan is waiting for review", () => {

@@ -291,6 +291,27 @@ describe('the account’s computers on the desktop', () => {
     expect(reloads).toBe(0)
   })
 
+  it('opens a computer once when Use is pressed twice, and clears the last failure on the next try', async () => {
+    let fail = true
+    shell({
+      cloud_open_computer: () => {
+        if (fail) throw 'This computer is offline, or not signed in to your account.'
+        return { status: ON_LINUX, via: 'account' }
+      },
+    })
+    page()
+    const use = await screen.findByRole('button', { name: 'Use Windows · 1111 2222' })
+    fireEvent.click(use)
+    fireEvent.click(use)
+    expect(await screen.findByText('This computer is offline, or not signed in to your account.')).toBeTruthy()
+    expect(ran('cloud_open_computer')).toHaveLength(1)
+
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Use Windows · 1111 2222' }))
+    await waitFor(() => expect(screen.queryByText('This computer is offline, or not signed in to your account.')).toBeNull())
+    await waitFor(() => expect(reloads).toBe(1))
+  })
+
   it('says OpenAgentd is stopped on this computer, and starts it', async () => {
     backend = app({ sidecar_running: false })
     shell({ app_start_bundled_backend: () => { backend = app() } })

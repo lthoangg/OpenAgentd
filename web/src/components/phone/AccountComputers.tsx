@@ -37,7 +37,9 @@
  * the screen is up and visible. A row is In use when the app is on its
  * bridge.
  */
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
+import { approverPromotionMachine, PROMOTION_IDLE, type ApproverPromotionEvent } from './approver-promotion-state'
+import { computerRowsMachine, openingDevice, ROWS_IDLE, rowsError, type ComputerRowsEvent } from './computer-rows-state'
 import { Laptop } from 'lucide-react'
 
 import { deviceLabel, isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
@@ -127,27 +129,41 @@ export function AccountComputerRows({
   onMakeApprover?: (deviceId: string) => Promise<unknown>
 }) {
   const touch = useTouchFirst()
-  const [opening, setOpening] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [starting, setStarting] = useState(false)
+  // Starting the built-in server or opening a computer (computer-rows-state).
+  // A ref, so a second press in the same frame finds the first running;
+  // ``rowsView`` mirrors it for drawing.
+  const rowsAction = useRef(ROWS_IDLE)
+  const [rowsView, setRowsView] = useState(ROWS_IDLE)
+  const moveRows = (event: ComputerRowsEvent) => {
+    rowsAction.current = computerRowsMachine.transition(rowsAction.current, event)
+    setRowsView(rowsAction.current)
+  }
+  const opening = openingDevice(rowsView)
+  const error = rowsError(rowsView)
+  const starting = rowsView.kind === 'starting'
   // Details stays on its computer while the dialog closes.
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [sheet, setSheet] = useState<AccountComputer | null>(null)
   const [removing, setRemoving] = useState<AccountComputer | null>(null)
-  const [promoting, setPromoting] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
+  // Let it add devices, in Details (approver-promotion-state), held as above.
+  const promotion = useRef(PROMOTION_IDLE)
+  const [promotionView, setPromotionView] = useState(PROMOTION_IDLE)
+  const movePromotion = (event: ApproverPromotionEvent) => {
+    promotion.current = approverPromotionMachine.transition(promotion.current, event)
+    setPromotionView(promotion.current)
+  }
+  const promoting = promotionView.kind === 'promoting'
+  const actionError = promotionView.kind === 'failed' ? promotionView.error : null
   if (builtinStopped) {
     const start = async () => {
-      if (!onStartBuiltin) return
-      setStarting(true)
-      setError(null)
+      if (!onStartBuiltin || !computerRowsMachine.can(rowsAction.current, { type: 'start' })) return
+      moveRows({ type: 'start' })
       try {
         await onStartBuiltin()
+        moveRows({ type: 'started' })
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
-      } finally {
-        setStarting(false)
+        moveRows({ type: 'failed', error: err instanceof Error ? err.message : String(err) })
       }
     }
     const stopped = (
@@ -195,19 +211,20 @@ export function AccountComputerRows({
   }
 
   const open = async (computer: AccountComputer) => {
-    setOpening(computer.device.device_id)
-    setError(null)
+    const deviceId = computer.device.device_id
+    if (!computerRowsMachine.can(rowsAction.current, { type: 'open', deviceId })) return
+    moveRows({ type: 'open', deviceId })
     const result = await connectAccountComputer({
-      deviceId: computer.device.device_id,
+      deviceId,
       label: computer.label,
       currentBaseUrl: currentBackendOrigin(app),
     })
-    setOpening(null)
     if (!result.ok) {
       // Back on the switching screen: the list is as it was, free to pick another.
-      if (!result.cancelled) setError(result.error)
+      moveRows(result.cancelled ? { type: 'open_cancelled' } : { type: 'failed', error: result.error })
       return
     }
+    moveRows({ type: 'opened' })
     if (result.reload) reloadForBackendSwitch()
     // The same server, answering again: go on to its Sessions.
     else onOpenSessions?.()
@@ -308,11 +325,13 @@ export function AccountComputerRows({
                   size="sm"
                   disabled={promoting}
                   onClick={() => {
-                    setPromoting(true)
-                    setActionError(null)
+                    if (!approverPromotionMachine.can(promotion.current, { type: 'promote' })) return
+                    movePromotion({ type: 'promote' })
                     onMakeApprover(detailed.device.device_id)
-                      .catch((err: unknown) => setActionError(`Couldn't let it add devices: ${err instanceof Error ? err.message : String(err)}. Try again.`))
-                      .finally(() => setPromoting(false))
+                      .then(
+                        () => movePromotion({ type: 'promoted' }),
+                        (err: unknown) => movePromotion({ type: 'failed', error: `Couldn't let it add devices: ${err instanceof Error ? err.message : String(err)}. Try again.` }),
+                      )
                   }}
                 >
                   {promoting ? 'Letting it add devices…' : 'Let it add devices'}

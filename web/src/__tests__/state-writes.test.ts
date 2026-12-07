@@ -429,6 +429,39 @@ export const MACHINES: Record<string, MachineEntry> = {
       },
     },
   },
+  'computer rows': {
+    file: 'components/phone/computer-rows-state.ts',
+    // A ref, so a second press in one frame finds the first running; ``rowsView`` mirrors it.
+    fields: ['rowsAction.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/AccountComputers.tsx',
+      siblings: {
+        rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
+        detailsId: 'which computer Details is on: a target, kept while it closes',
+        detailsOpen: 'whether Details is open: a toggle',
+        sheet: "the row whose action sheet is open on touch: a target",
+        removing: 'the computer the removal question is about: a target',
+        promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
+      },
+    },
+  },
+  'approver promotion': {
+    file: 'components/phone/approver-promotion-state.ts',
+    fields: ['promotion.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/AccountComputers.tsx',
+      siblings: {
+        rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
+        detailsId: 'which computer Details is on: a target, kept while it closes',
+        detailsOpen: 'whether Details is open: a toggle',
+        sheet: "the row whose action sheet is open on touch: a target",
+        removing: 'the computer the removal question is about: a target',
+        promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
+      },
+    },
+  },
 }
 
 /**

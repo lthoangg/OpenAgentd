@@ -143,25 +143,26 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(handleOpenGit).toHaveBeenCalledTimes(1)
   })
 
-  it("lists one Goal entry that opens the Goal tab, and none without a goal", () => {
+  // Step 6.4: there is no Goal tab; the goal's check shows in the Result tab.
+  it("lists one Result entry that opens the Result tab, and none without a workspace", () => {
     const onShow = mock(() => {})
-    const goalEntries = (goal?: { onShow: () => void; active: boolean }) =>
-      renderHook(() => useAgentCommands(makeArgs({ goal }))).result.current.filter((c) => c.id.startsWith("goal-"))
+    const resultEntries = (goal?: { onShow: () => void; active: boolean }) =>
+      renderHook(() => useAgentCommands(makeArgs({ goal }))).result.current.filter((c) => c.id.startsWith("result-") || c.id.startsWith("goal-"))
 
-    expect(goalEntries(undefined)).toEqual([])
+    expect(resultEntries(undefined)).toEqual([])
 
-    const [entry, ...rest] = goalEntries({ onShow, active: true })
+    const [entry, ...rest] = resultEntries({ onShow, active: true })
     expect(rest).toEqual([])
-    expect([entry.id, entry.label]).toEqual(["goal-open", "Goal"])
-    expect(entry.description).toBe("Progress, limits, and the last completion check")
+    expect([entry.id, entry.label]).toEqual(["result-open", "Result"])
+    expect(entry.description).toBe("The goal's check, its evidence and what changed")
     entry.action()
     expect(onShow).toHaveBeenCalledTimes(1)
   })
 
-  it("lists Goal before there is a goal, saying how one starts", () => {
+  it("lists Result before there is a goal, saying how one starts", () => {
     const onShow = mock(() => {})
     const { result } = renderHook(() => useAgentCommands(makeArgs({ goal: { onShow, active: false } })))
-    const entry = byId(result.current, "goal-open")
+    const entry = byId(result.current, "result-open")
     expect(entry.description).toBe("No goal yet · approve a plan with Keep going until done")
     entry.action()
     expect(onShow).toHaveBeenCalledTimes(1)

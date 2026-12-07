@@ -275,6 +275,8 @@ describe('PlanReviewCard — look', () => {
     const title = screen.getByText('Plan review')
     expect(title.querySelector('svg')).toBeNull()
     expect(title.previousElementSibling).toBeNull()
+    // Sentence case, no tracked caps (step 6.4).
+    expect(title.className).not.toContain('label-caps')
   })
 
   it('reads the requested changes, the state and the summary at 12px', () => {

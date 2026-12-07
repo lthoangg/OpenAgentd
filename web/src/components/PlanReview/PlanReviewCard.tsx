@@ -218,9 +218,9 @@ export function PlanReviewCard({
       data-question-waiting={open ? '' : undefined}
       className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}
     >
-      <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 label-caps text-(--color-text-muted)">
+      <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium text-(--color-text-muted)">
         Plan review
-        {revision !== null && <span className="font-mono tracking-normal normal-case tabular-nums">rev {revision}</span>}
+        {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
       </div>
       <div className="flex items-start gap-3 px-3 pb-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">

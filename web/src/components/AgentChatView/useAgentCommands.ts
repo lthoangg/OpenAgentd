@@ -72,18 +72,18 @@ interface UseAgentCommandsArgs {
 }
 
 /**
- * The palette's one goal entry: it opens the Goal tab, where the goal's
- * actions are. Listed before a goal exists too, so it can be found; the tab's
- * empty state then says how a goal starts.
+ * The palette's one goal entry: it opens the Result tab, where the goal's
+ * check, its evidence and what changed are. Listed before a goal exists too,
+ * so it can be found; it then says how a goal starts.
  */
 function goalCommands(goal: UseAgentCommandsArgs['goal']): Command[] {
   if (!goal) return []
   return [{
-    id: 'goal-open',
+    id: 'result-open',
     group: 'View',
-    label: 'Goal',
-    description: goal.active ? 'Progress, limits, and the last completion check' : 'No goal yet · approve a plan with Keep going until done',
-    keywords: 'goal objective loop continue autonomous pause resume clear',
+    label: 'Result',
+    description: goal.active ? "The goal's check, its evidence and what changed" : 'No goal yet · approve a plan with Keep going until done',
+    keywords: 'goal result check evidence objective loop continue autonomous pause resume clear',
     action: goal.onShow,
   }]
 }

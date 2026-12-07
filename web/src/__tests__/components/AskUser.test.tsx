@@ -635,6 +635,8 @@ describe('AskUser — card label', () => {
     render(<AskUser toolCallId="call-1" />)
 
     expect(screen.getByText('Needs you · a question')).toBeInTheDocument()
+    // Sentence case, no tracked caps (step 6.4: one uppercase style is gone from the transcript).
+    expect(screen.getByText('Needs you · a question').className).not.toContain('label-caps')
     expect(screen.getByRole('radio', { name: /pnpm/ })).toBeInTheDocument()
     expect(screen.queryByText('Asking…')).toBeNull()
     useAgentStore.setState({ sessionRun: runOf(false), agentStreams: {} })

@@ -132,6 +132,14 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   `glacial` (`steps(1)`, on or off, never a fade). Code blocks and tables get
   none, and it goes the moment the answer ends. Under reduced motion it stands
   still.
+- **Stage panels slide, the chat reflows once.** The canvas and the sidebar
+  (⌘B, and the drawer of a 1024 to 1279 window) show by sliding 16px in from
+  their side as they fade, on `translate` and opacity at `base` (`ease-out`),
+  and leave quicker, at `fast` (`ease-in-out`): `data-stage-slide` and
+  `data-stage-from` in `index.css`. Their column's width changes in one step,
+  before a panel enters and after it has left, so the chat beside it reflows
+  once and never per frame. Maximizing the canvas still slides its width.
+  Phone screens push and pop as before.
 - **Reduced motion snaps.** Every animation drops to ~0ms and transitions are
   off (`0s`, not a tiny duration: an element that declares no transition has
   `transition-property: all`, so any duration turned every change, inherited
@@ -139,3 +147,7 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   take focus as it appeared).
   Progress bars keep moving because time is literal, and spinners keep turning,
   slowly, because a frozen spinner reads as a hang.
+  The one exception is the stage's surfaces: a stage panel, a `.oa-stage-fade`
+  and a `data-stage-fold` drop all movement but keep a `fast` opacity fade, so
+  they still read as arriving rather than popping in (the rules sit beside
+  the global one in `index.css`).

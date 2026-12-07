@@ -8,7 +8,7 @@ describe('Sidebar workspace trust flow', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 
-  it('slides shut on desktop: a short width tween, its rows held at their width and riding the edge', async () => {
+  it('slides shut on desktop: the panel leaves at fast holding its width, then the chat takes the room once', async () => {
     const { Sidebar } = await import('@/components/Sidebar')
     const queryClient = new QueryClient()
     const tree = (collapsed: boolean) => (
@@ -25,16 +25,30 @@ describe('Sidebar workspace trust flow', () => {
     expect(region.style.width).toBe('')
     const open = sidebar.style.width
 
+    expect(region.getAttribute('data-stage-slide')).toBe('in')
+    expect(region.getAttribute('data-stage-from')).toBe('left')
+
     await act(async () => { view!.rerender(tree(true)) })
-    expect(sidebar.style.width).toBe('0px')
-    expect(sidebar.style.transition).toContain('width')
-    // The rows keep the open width (the column less the stage gap it holds)
-    // and sit at the moving edge, so they slide out with it instead of
-    // rewrapping every frame.
+    // The panel fades and slides out (index.css → data-stage-slide) while
+    // the column keeps its width: the chat does not reflow per frame.
+    expect(region.getAttribute('data-stage-slide')).toBe('out')
+    expect(sidebar.style.width).toBe(open)
+    expect(sidebar.style.transition).toBe('')
+    // The rows keep the open width (the column less the stage gap it holds).
     expect(region.style.width).toBe(`${parseInt(open, 10) - 8}px`)
-    expect(region.className).toContain('self-end')
     // The gap stays until the slide is over.
     expect(sidebar.className.split(' ')).toContain('pr-(--spacing-stage-gap)')
+
+    // Then the column gives its room back in one step.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
+    expect(sidebar.style.width).toBe('0px')
+    expect(sidebar.style.transition).toBe('')
+
+    // Shown again: the room comes back at once and the panel slides in.
+    await act(async () => { view!.rerender(tree(false)) })
+    expect(sidebar.style.width).toBe(open)
+    expect(sidebar.style.transition).toBe('')
+    expect(region.getAttribute('data-stage-slide')).toBe('in')
   })
 
   it('re-clamps the resize bounds when the window shrinks, not only on the next unrelated render', async () => {

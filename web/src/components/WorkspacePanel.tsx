@@ -282,6 +282,7 @@ export function WorkspacePanel({
     dockResize,
     dockMotion,
     maximizeState,
+    stageSlide,
   } = useDockFrame({ open, mobile, phone, slideIn, centerRef, centerWidth, prefersReducedMotion })
   // Where focus lands as the dock covers the chat or opens empty (useDockOpenFocus.ts).
   useDockOpenFocus({
@@ -579,6 +580,9 @@ export function WorkspacePanel({
       <div
         data-review-dock
         data-dock-parked={parked || undefined}
+        // Desktop shows and hides it on transform and opacity (index.css).
+        data-stage-slide={stageSlide}
+        data-stage-from={stageSlide && 'right'}
         // Lets reading-column tabs (Plan, Side questions) drop their width cap.
         data-dock-maximized={maximizeState === true || undefined}
         inert={parked}

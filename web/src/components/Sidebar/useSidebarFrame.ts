@@ -12,6 +12,7 @@ import { useDrawerMotion } from '@/hooks/use-drawer-motion'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useToggleTween } from '@/hooks/useToggleTween'
 import { useViewportWidth } from '@/hooks/use-viewport-width'
+import { DURATIONS_S } from '@/lib/motion'
 import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MIN_WIDTH,
@@ -20,6 +21,9 @@ import {
   sidebarMaxWidth,
 } from '@/lib/workbench-layout'
 import { useLayoutStore } from '@/stores/useLayoutStore'
+
+/** Hiding: the panel leaves (``data-stage-slide="out"``) at its width this long. */
+const LEAVE_MS = DURATIONS_S.fast * 1000
 
 export function useSidebarFrame({
   isMobile,
@@ -62,10 +66,13 @@ export function useSidebarFrame({
     disabled: isMobile || desktopCollapsed,
     label: 'Resize sidebar',
   }
-  // Desktop: showing or hiding slides the width (a CSS transition, only for
-  // the toggle); the rows keep the open width and ride the moving edge, so
-  // they slide rather than rewrap every frame.
-  const sliding = useToggleTween(desktopCollapsed, PANEL_SLIDE_MS) && !isMobile
+  // Desktop (⌘B, and the drawer of a 1024–1279 window): the panel moves on
+  // transform and opacity (``data-stage-slide``), never its width. Showing
+  // gives the column its width at once and the panel slides in at base;
+  // hiding slides it out at fast while the column keeps its width, then
+  // drops it in one step. The chat beside it reflows once either way.
+  const sliding = useToggleTween(desktopCollapsed, desktopCollapsed ? LEAVE_MS : PANEL_SLIDE_MS) && !isMobile
+  const leaving = sliding && desktopCollapsed
   const pinRows = !isMobile && (desktopCollapsed || sliding)
   // The phone drawer slides by ``translate`` (and its scrim fades) through
   // ``lib/drawer-motion``: an edge swipe writes it per frame without
@@ -78,13 +85,19 @@ export function useSidebarFrame({
       ? {}
       : isMobile
         ? { width: 'min(272px, calc(100vw - 2rem))' }
-        : { width: desktopCollapsed ? 0 : width },
-    // Desktop sets the width as a style (no frame loop), sliding it only
-    // while a toggle runs.
+        : { width: desktopCollapsed && !leaving ? 0 : width },
+    // Desktop sets the width as a style (no frame loop), in one step.
     transition: { duration: 0 },
     instantWidth: !isMobile,
-    tweenWidth: sliding,
+    tweenWidth: false,
   })
 
-  return { sidebarResize, sliding, pinRows, sidebarMotion }
+  return {
+    sidebarResize,
+    sliding,
+    pinRows,
+    sidebarMotion,
+    /** Desktop: the panel's ``data-stage-slide`` state. */
+    stageSlide: isMobile ? undefined : desktopCollapsed ? 'out' as const : 'in' as const,
+  }
 }

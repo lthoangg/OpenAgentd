@@ -463,7 +463,7 @@ export function Sidebar({
       }))
     : []
 
-  const { sidebarResize, sliding, pinRows, sidebarMotion } = useSidebarFrame({ isMobile, isPage, desktopCollapsed, drawer, dockOpen, mobileOpen })
+  const { sidebarResize, sliding, pinRows, sidebarMotion, stageSlide } = useSidebarFrame({ isMobile, isPage, desktopCollapsed, drawer, dockOpen, mobileOpen })
 
   const collapseAllWorkspaces = () => {
     // Keep the active repository open so the current session stays visible.
@@ -573,7 +573,7 @@ export function Sidebar({
 
       {/* The floating panel on the desktop stage; elsewhere a plain column. */}
       <div
-        data-sidebar-panel=""
+        data-sidebar-panel="" data-stage-slide={stageSlide} data-stage-from={stageSlide && 'left'}
         className={cn('flex min-h-0 flex-1 flex-col', !isMobile && stagePanelClass, !isMobile && drawer && 'shadow-(--shadow-depth)', pinRows && 'shrink-0 self-end')}
         style={pinRows ? { width: sidebarResize.width - STAGE_GAP } : undefined}
       >

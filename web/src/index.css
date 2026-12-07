@@ -1153,9 +1153,39 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
 }
 
 /* ─────────────────────────────────────────────────────────────
+ * Stage motion (design/motion.md → Stage surfaces).
+ * A stage panel (the canvas, the sidebar) shows by sliding a short way in
+ * from its side as it fades, at base on ease-out, and leaves quicker, at
+ * fast. Only transform and opacity move: the owner gives the chat its new
+ * width in one step (before the panel enters, after it has left), so the
+ * chat reflows once, never per frame. ``translate``, not ``transform``,
+ * which the animation library owns.
+ * ───────────────────────────────────────────────────────────── */
+[data-stage-slide] {
+  transition-property: opacity, translate;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--ease-out);
+}
+[data-stage-slide="out"] {
+  opacity: 0;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-in-out);
+}
+[data-stage-slide="out"][data-stage-from="left"] { translate: -16px 0; }
+[data-stage-slide="out"][data-stage-from="right"] { translate: 16px 0; }
+/* A surface that takes another's place (a question in the composer's, the
+ * box coming back, a new Browser page, the Result tab) fades in at fast. */
+.oa-stage-fade {
+  animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
+}
+
+/* ─────────────────────────────────────────────────────────────
  * prefers-reduced-motion — honor system-wide.
  * Progress bars keep animating (time is literal); spinners keep turning,
  * slowly, since a frozen one reads as a hang; everything else snaps.
+ * The one exception: stage surfaces (above, and a ``data-stage-fold``)
+ * drop all movement but keep a fast opacity fade, so a panel or a strip
+ * still reads as arriving rather than popping in.
  * Transitions are off (0s), not shortened: an element that declares none has
  * `transition-property: all`, so any duration made every change a
  * transition, inherited visibility included, and a popover shown and then
@@ -1177,6 +1207,18 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   .oa-loading-bar {
     animation-duration: 2.4s !important;
     animation-iteration-count: infinite !important;
+  }
+  [data-stage-slide] {
+    transition-property: opacity !important;
+    transition-duration: var(--motion-fast) !important;
+    translate: none !important;
+  }
+  [data-stage-fold] {
+    transition-property: opacity !important;
+    transition-duration: var(--motion-fast) !important;
+  }
+  .oa-stage-fade {
+    animation-duration: var(--motion-fast) !important;
   }
 }
 

@@ -5,9 +5,11 @@
  * Desktop geometry is the remembered canvas width in ``side`` mode (with
  * the stage gap before it, inside the column), or the whole center in
  * ``overlay`` mode (maximized, or a window too narrow for a side-by-side
- * split). Desktop sets the width as a style and
- * slides it only while showing, hiding, maximizing or beside a sliding
- * sidebar; a drag-resize is instant. The mobile sheet and the phone's page
+ * split). Desktop sets the width as a style. Showing and hiding change it
+ * in one step and move the panel on transform and opacity instead
+ * (``data-stage-slide``): in at ``base`` once the chat has its new width,
+ * out at ``fast`` before the chat takes the room back. Maximizing slides
+ * the width; a drag-resize is instant. The mobile sheet and the phone's page
  * follow an edge swipe through the drawer driver instead. A closed dock
  * parks, hidden and inert, once its close tween is done.
  */
@@ -45,6 +47,8 @@ const PARK_AFTER_MS = 260
 const PHONE_PARK_AFTER_MS = 500
 /** px a narrow mouse window's drawer slides (the phone's page slides its whole width). */
 const DRAWER_TRAVEL_PX = 272
+/** A desktop panel's leave (``data-stage-slide="out"``): it keeps its width this long. */
+const LEAVE_MS = DURATIONS_S.fast * 1000
 
 export function useDockFrame({
   open,
@@ -95,6 +99,9 @@ export function useDockFrame({
   }, [entering])
   const shownOpen = open && !entering
   const sliding = useToggleTween(shownOpen, PANEL_SLIDE_MS) && !mobile
+  // Closing: the panel leaves at its open width, then the width drops in one
+  // step. Opening again meanwhile turns it back from where it is.
+  const leaving = useToggleTween(shownOpen, LEAVE_MS) && !shownOpen && !mobile
 
   // ── Geometry ───────────────────────────────────────────────────────────────
   const dockWidth = useLayoutStore((s) => s.dockWidth)
@@ -159,14 +166,14 @@ export function useDockFrame({
     animate: phone
       ? {}
       : !shownOpen
-        ? (mobile ? { opacity: 0 } : { width: 0 })
+        ? (mobile ? { opacity: 0 } : { width: leaving ? (overlay ? layout.width : width) : 0 })
         : !mobile
           ? { width: overlay ? layout.width : width }
           : { opacity: 1 },
     transition: { duration: !mobile || isResizing || prefersReducedMotion ? 0.01 : DURATIONS_S.base, ease: EASINGS.inOut },
     pinWidth: !mobile && (!open || toggle.running || sliding || maximizeSliding) ? (overlay ? layout.width : width) : undefined,
     instantWidth: !mobile,
-    tweenWidth: sliding || maximizeSliding || besideSliding,
+    tweenWidth: maximizeSliding || besideSliding,
   })
   // The toggle is meaningless while a narrow window already forces overlay.
   const maximizeState = mobile || (overlay && !dockMaximized) ? null : dockMaximized
@@ -176,6 +183,8 @@ export function useDockFrame({
     settleToggle,
     shownOpen,
     sliding,
+    /** Desktop: the panel's ``data-stage-slide`` state. */
+    stageSlide: mobile ? undefined : shownOpen ? 'in' as const : 'out' as const,
     dockMaximized,
     overlay,
     /** The column holds the stage gap before the panel (beside the chat). */

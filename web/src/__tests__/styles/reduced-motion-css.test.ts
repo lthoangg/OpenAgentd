@@ -28,3 +28,55 @@ describe('prefers-reduced-motion reset (index.css)', () => {
     expect(reducedMotionReset()).toContain('animation-duration: 0.01ms !important;')
   })
 })
+
+/** The body of the first rule for ``selector`` in ``source``. */
+function ruleBody(source: string, selector: string): string {
+  const at = source.indexOf(`${selector} {`)
+  if (at < 0) return ''
+  const open = source.indexOf('{', at)
+  return source.slice(open + 1, source.indexOf('}', open))
+}
+
+/** The reduced-motion block that holds the global reset, whole. */
+function reducedMotionBlock(): string {
+  const start = css.search(/@media \(prefers-reduced-motion: reduce\) \{\s*\*,/)
+  let depth = 0
+  for (let i = css.indexOf('{', start); i < css.length; i++) {
+    if (css[i] === '{') depth++
+    if (css[i] === '}' && --depth === 0) return css.slice(start, i + 1)
+  }
+  return ''
+}
+
+// Plan constraint (Motion): the redesign's surfaces move by the tokens, and
+// under reduced motion drop all movement but keep a ``fast`` opacity fade.
+describe('stage motion (index.css)', () => {
+  it('slides a stage panel in at base on ease-out and out at fast on ease-in-out', () => {
+    const shown = ruleBody(css, '[data-stage-slide]')
+    expect(shown).toContain('transition-property: opacity, translate;')
+    expect(shown).toContain('transition-duration: var(--motion-base);')
+    expect(shown).toContain('transition-timing-function: var(--ease-out);')
+    const hidden = ruleBody(css, '[data-stage-slide="out"]')
+    expect(hidden).toContain('opacity: 0;')
+    expect(hidden).toContain('transition-duration: var(--motion-fast);')
+    expect(hidden).toContain('transition-timing-function: var(--ease-in-out);')
+    expect(ruleBody(css, '[data-stage-slide="out"][data-stage-from="left"]')).toMatch(/translate: -\d+px 0;/)
+    expect(ruleBody(css, '[data-stage-slide="out"][data-stage-from="right"]')).toMatch(/translate: \d+px 0;/)
+  })
+
+  it('fades a surface that takes another\'s place in at fast', () => {
+    expect(ruleBody(css, '.oa-stage-fade')).toContain('animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;')
+  })
+
+  it('keeps only a fast opacity fade under reduced motion, next to the global reset', () => {
+    const block = reducedMotionBlock()
+    const slide = ruleBody(block, '[data-stage-slide]')
+    expect(slide).toContain('transition-property: opacity !important;')
+    expect(slide).toContain('transition-duration: var(--motion-fast) !important;')
+    expect(slide).toContain('translate: none !important;')
+    expect(ruleBody(block, '.oa-stage-fade')).toContain('animation-duration: var(--motion-fast) !important;')
+    const fold = ruleBody(block, '[data-stage-fold]')
+    expect(fold).toContain('transition-property: opacity !important;')
+    expect(fold).toContain('transition-duration: var(--motion-fast) !important;')
+  })
+})

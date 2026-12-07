@@ -21,7 +21,7 @@ futures.workspace = true
 rquickjs = { version = "0.14", features = ["futures", "loader"] }
 oxc_allocator = "0.160"
 oxc_ast = "0.160"
-oxc_codegen = "0.160"
+oxc_codegen = "0.161"
 oxc_diagnostics = "0.160"
 oxc_parser = "0.160"
 oxc_semantic = "0.160"

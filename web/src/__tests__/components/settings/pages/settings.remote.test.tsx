@@ -545,13 +545,13 @@ describe('RemoteSettingsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByText('Sign out of your account?')).toBeTruthy()
-    expect(screen.getByText('This device stops being reachable through your account. Local sessions and settings stay.')).toBeTruthy()
+    expect(screen.getByText('This device stops being reachable through your account. Local chats and settings stay.')).toBeTruthy()
     expect(posts).toBe(0)
 
     const confirm = screen.getAllByRole('button', { name: 'Sign out' }).at(-1)
     if (!confirm) throw new Error('no confirm button')
     fireEvent.click(confirm)
-    expect(await screen.findByText(/Signed out\. Local sessions and settings are unchanged\./)).toBeTruthy()
+    expect(await screen.findByText(/Signed out\. Local chats and settings are unchanged\./)).toBeTruthy()
     expect(posts).toBe(1)
   })
 
@@ -622,7 +622,7 @@ describe('RemoteSettingsPage', () => {
     ['join_ended', 'Not added: it was cancelled or already used. Try again.', 'Sign in'],
     ['confirm_mismatch', /the answer didn't match/, 'Sign in'],
     ['invite_invalid', 'That is not an invitation link. Copy it again from the inviting device.', 'Sign in'],
-    ['signed_out', 'Signed out. Local sessions and settings are unchanged.', 'Sign in'],
+    ['signed_out', 'Signed out. Local chats and settings are unchanged.', 'Sign in'],
     ['rate_limited', 'OpenAgentd is getting too many requests from this network. Try again in a few minutes.', 'Sign in'],
     ['too_many_pending', '3 devices are already waiting to join; wait a few minutes or turn them down on a device that can add devices.', 'Sign in'],
     ['device_limit', 'Your account has 10 devices; remove one first.', 'Sign in'],

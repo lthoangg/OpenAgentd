@@ -1,5 +1,5 @@
 /**
- * The command palette's Switch Workspace/Session…: a list of workspaces, each
+ * The command palette's Switch Workspace/Chat…: a list of workspaces, each
  * opening its sessions, with New Session on top.
  *
  * Pure so the list is testable from plain query data; ``usePaletteSwitchCommands``
@@ -89,7 +89,7 @@ function sessionPage(
     .sort(byUrgency)
     .map((s): Command => ({
       id: `session:${s.id}`,
-      label: s.title?.trim() || 'Untitled session',
+      label: s.title?.trim() || 'Untitled chat',
       description: sessionDescription(s, now),
       status: stateOf(s),
       action: () => handlers.openSession(s),
@@ -97,7 +97,7 @@ function sessionPage(
   return [
     {
       id: `new-session:${path}`,
-      label: 'New Session',
+      label: 'New Chat',
       description: `Start a fresh conversation in ${label}`,
       browseOnly: true,
       // Not a session: an empty mark slot, so its title lines up with theirs.
@@ -150,7 +150,7 @@ function workspaceCommands(input: SwitchCommandsInput, handlers: SwitchCommandHa
         description: isCurrent(r.path) ? `Current workspace · ${where}` : where,
         status: state,
         page: {
-          placeholder: `Search sessions in ${r.label}…`,
+          placeholder: `Search chats in ${r.label}…`,
           commands: sessionPage(r.path, r.label, input, handlers, now),
           loading: sameWorkspacePath(input.loadingWorkspace, r.path),
         },
@@ -165,9 +165,9 @@ export function buildSwitchCommands(input: SwitchCommandsInput, handlers: Switch
   if (workspaces.length === 0) return []
   const commands: Command[] = [{
     id: SWITCH_COMMAND_ID,
-    group: 'Session',
-    label: 'Switch Workspace/Session…',
-    description: 'Pick a workspace, then one of its sessions or a new one',
+    group: 'Chat',
+    label: 'Switch Workspace/Chat…',
+    description: 'Pick a workspace, then one of its chats or a new one',
     keywords: 'session workspace repository worktree chat',
     shortcut: input.shortcuts?.switchWorkspace,
     page: { placeholder: 'Search workspaces…', commands: workspaces },
@@ -179,9 +179,9 @@ export function buildSwitchCommands(input: SwitchCommandsInput, handlers: Switch
   if (current.page && sameWorkspacePath(current.id.slice('workspace:'.length), input.currentWorkspace)) {
     commands.push({
       id: WORKSPACE_SESSIONS_COMMAND_ID,
-      group: 'Session',
-      label: 'Sessions in This Workspace…',
-      description: `Open a session in ${current.label} or start a new one`,
+      group: 'Chat',
+      label: 'Chats in This Workspace…',
+      description: `Open a chat in ${current.label} or start a new one`,
       keywords: 'switch session recent current workspace',
       shortcut: input.shortcuts?.workspaceSessions,
       page: current.page,

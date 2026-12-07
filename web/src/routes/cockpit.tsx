@@ -66,7 +66,7 @@ function AgentLayoutBase() {
   // The session a draft's first message just created. The router lands on
   // its id before the session list refetch or `getSession` knows it, and a
   // `null` workspace in that gap unmounts the chat, the composer and the
-  // dock behind an "Opening session…" spinner.
+  // dock behind an "Opening chat…" spinner.
   const [adopted, setAdopted] = useState<{ id: string; workspace: string } | null>(null)
   const adoptedWorkspace = sessionId && adopted?.id === sessionId ? adopted.workspace : null
   const workspace = sessionId

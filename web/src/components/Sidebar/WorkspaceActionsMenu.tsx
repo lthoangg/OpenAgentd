@@ -25,7 +25,7 @@ import { MenuShortcut } from './MenuShortcut'
 import { WorkspaceGroupToggles } from './WorkspaceGroupToggles'
 import { copyText } from '@/lib/copy-text'
 
-/** Who a workspace menu is for. ``path`` is the repository; "New session" starts in ``sessionPath``, the checkout its list shows. */
+/** Who a workspace menu is for. ``path`` is the repository; "New chat" starts in ``sessionPath``, the checkout its list shows. */
 export interface WorkspaceMenuTarget {
   path: string
   sessionPath: string
@@ -85,7 +85,7 @@ export function WorkspaceActionsSheet({
             }}
           >
             <Plus size={16} aria-hidden="true" />
-            New session
+            New chat
           </button>
           {/* Chat's root is the home directory — the path is noise there,
               and there is no repository to act on. */}
@@ -202,7 +202,7 @@ export function WorkspaceActionsContextMenu({
           }}
         >
           <Plus size={12} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">New session</span>
+          <span className="min-w-0 flex-1 truncate">New chat</span>
           {desktopWorkspaceActions.sessionPath === activeWorkspace && (
             <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
           )}

@@ -115,9 +115,9 @@ export function useAgentCommands({
   const { os, isTauri } = usePlatform()
   const router = useRouter()
   return useMemo<Command[]>(() => [
-    { id: 'new-chat', group: 'Session', label: 'New Session', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
+    { id: 'new-chat', group: 'Chat', label: 'New Chat', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
     ...goalCommands(goal),
-    { id: 'agent-info',       group: 'Session',    label: 'Model and Thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
+    { id: 'agent-info',       group: 'Chat',    label: 'Model and Thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
     { id: 'todos',            group: 'View',       label: 'Tasks',          description: "The agent's task list and progress", keywords: 'todos task list progress', action: toggleTasks },
     ...(handleOpenPlan
       ? [{
@@ -126,7 +126,7 @@ export function useAgentCommands({
           label: 'Open Plan',
           description: planAwaitingReview
             ? 'Needs you · approve, or reply in chat with changes'
-            : hasPlan ? "View or edit this session's plan" : 'No plan yet · in Plan the agent writes one here',
+            : hasPlan ? "View or edit this chat's plan" : 'No plan yet · in Plan the agent writes one here',
           keywords: 'plan review approve request changes reply comment',
           action: handleOpenPlan,
         }]
@@ -137,7 +137,7 @@ export function useAgentCommands({
           id: 'side-questions',
           group: 'View' as const,
           label: 'Side Questions',
-          description: 'Reopen this session\'s /btw questions and answers',
+          description: 'Reopen this chat\'s /btw questions and answers',
           keywords: 'btw by the way aside side question answer',
           action: handleOpenSideQuestions,
         }]
@@ -149,9 +149,9 @@ export function useAgentCommands({
       ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize Canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
       : []),
     ...(handleFindInSession
-      ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in Session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
+      ? [{ id: 'find-in-session', group: 'Chat' as const, label: 'Find in Chat', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
       : []),
-    { id: 'collapse-sidebar', group: 'View', label: 'Toggle Sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
+    { id: 'collapse-sidebar', group: 'View', label: 'Toggle Sidebar', description: 'Collapse or expand workspaces and chats', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
     { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', action: toggleScheduler },
     ...(handleOpenPreview
       ? [{
@@ -166,7 +166,7 @@ export function useAgentCommands({
     { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: 'The last terminal, or a new shell in the workspace (runs on the connected server)', keywords: 'shell console', action: handleOpenTerminal },
     { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcutLabel(KEYS.settings, os), action: () => openSettings('models') },
     { id: 'open-workspace', group: 'Navigation', label: 'Open Workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcutLabel(KEYS.openWorkspace, os), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
-    { id: 'next-needs-you', group: 'Navigation', label: 'Next Session That Needs You', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
+    { id: 'next-needs-you', group: 'Navigation', label: 'Next Chat That Needs You', description: 'Jump to the next chat waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
     { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by project and model', keywords: 'telemetry usage spend cost traces', action: () => openTelemetry() },
     // Remote control's one home: opens the page, starts nothing.
     { id: 'go-devices', group: 'Navigation', label: 'Open Devices', description: 'Computers, Remote control and the local network', keywords: 'connect your phone pair qr account mobile remote control iphone scan sign in add a device switch computer server', action: () => openSettings('switch_computer') },

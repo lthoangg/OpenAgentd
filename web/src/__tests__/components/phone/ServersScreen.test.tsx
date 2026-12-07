@@ -60,7 +60,7 @@ describe('ServersScreen', () => {
     render(<ServersScreen active onOpenSessions={onOpenSessions} />)
     await screen.findByText('Home Mac')
 
-    fireEvent.click(within(rowOf('Home Mac')).getByRole('button', { name: 'Open sessions on Home Mac' }))
+    fireEvent.click(within(rowOf('Home Mac')).getByRole('button', { name: 'Open chats on Home Mac' }))
     expect(onOpenSessions).toHaveBeenCalledTimes(1)
 
     const work = rowOf('Work server')

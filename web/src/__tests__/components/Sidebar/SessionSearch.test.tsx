@@ -45,13 +45,13 @@ describe('SessionSearch — no matches', () => {
 
     const results = screen.getByRole('region', { name: 'Search results' })
     // An empty state at row scale: straight quotes, no trailing period.
-    const title = within(results).getByText('No sessions match "migration"')
+    const title = within(results).getByText('No chats match "migration"')
     expect(title.closest('[data-empty-state="compact"]')).toBeTruthy()
 
     fireEvent.click(within(results).getByRole('button', { name: 'Clear search' }))
     expect((input as HTMLInputElement).value).toBe('')
     expect(document.activeElement).toBe(input)
-    expect(within(results).queryByText(/No sessions match/)).toBeNull()
+    expect(within(results).queryByText(/No chats match/)).toBeNull()
   })
 
   it('still closes the search on Escape', () => {
@@ -70,8 +70,8 @@ describe('SessionSearch — before typing', () => {
     render(<SessionSearch cancel focusKey={0} workspaceName={(path) => path} onSessionSelect={() => {}} onClose={() => {}} />)
 
     const recent = screen.getByRole('list', { name: 'Recently opened' })
-    expect(within(recent).getByRole('img', { name: 'Unread session' })).toBeTruthy()
-    expect(within(recent).getByRole('img', { name: 'Session failed' })).toBeTruthy()
+    expect(within(recent).getByRole('img', { name: 'Unread chat' })).toBeTruthy()
+    expect(within(recent).getByRole('img', { name: 'Chat failed' })).toBeTruthy()
   })
 
   it('lists recently opened sessions on the phone (with Cancel), not an empty pane', () => {

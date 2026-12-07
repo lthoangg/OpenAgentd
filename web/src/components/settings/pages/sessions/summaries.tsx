@@ -1,5 +1,5 @@
 /**
- * Settings → Sessions → Summaries: when long sessions are summarized
+ * Settings → Chats → Summaries: when long sessions are summarized
  * (compacted) to fit the model's context window, including idle compaction.
  */
 import {
@@ -77,14 +77,14 @@ export function useSummariesPart(): SettingsPart {
 
   return {
     draft: { ...draft, canSave: draft.canSave && !thresholdError && !idlePercentError },
-    saveBlockedReason: thresholdError ? 'Fix the summary threshold to save.' : idlePercentError ? 'Fix how full an idle session must be to save.' : null,
+    saveBlockedReason: thresholdError ? 'Fix the summary threshold to save.' : idlePercentError ? 'Fix how full an idle chat must be to save.' : null,
     title: 'Summaries',
     loading: summarizationQ.isLoading,
     error: summarizationQ.error,
     body: (
       <PanelSection key="summaries" title="Summaries" flush>
         <PanelRow
-          label="Summarize when a session reaches"
+          label="Summarize when a chat reaches"
           htmlFor="context-threshold"
           inline
           description={`Empty means 90% of what the model can hold.${threshold !== null && Number.isFinite(threshold) && threshold > 0 ? ` Now ${threshold.toLocaleString('en-US')} tokens.` : ''}`}
@@ -96,14 +96,14 @@ export function useSummariesPart(): SettingsPart {
             min={1}
             step={1000}
             placeholder="Auto"
-            aria-label="Summarize when a session reaches"
+            aria-label="Summarize when a chat reaches"
             value={threshold === null ? '' : String(threshold)}
             onChange={(e) => draft.patch({ prompt_token_threshold: parseOptionalInt(e.target.value) })}
             className="h-9 w-32! no-spin text-right font-mono tabular-nums"
           />
           <span className="text-xs text-(--color-text-2)">tokens</span>
         </PanelRow>
-        <PanelRow label="Summarize idle sessions" htmlFor="context-idle" description="After 4½ idle minutes. One extra model call.">
+        <PanelRow label="Summarize idle chats" htmlFor="context-idle" description="After 4½ idle minutes. One extra model call.">
           <Switch
             id="context-idle"
             checked={idleCompaction}

@@ -21,10 +21,10 @@ export function sessionStatus(session: SessionResponse, unread: boolean, failed 
 }
 
 const DEFAULT_LABELS: Record<Exclude<SessionStatus, 'idle'>, string> = {
-  needs_input: 'Session needs your input',
-  running: 'Session running',
-  unread: 'Unread session',
-  failed: 'Session failed',
+  needs_input: 'Chat needs your input',
+  running: 'Chat running',
+  unread: 'Unread chat',
+  failed: 'Chat failed',
 }
 
 /**

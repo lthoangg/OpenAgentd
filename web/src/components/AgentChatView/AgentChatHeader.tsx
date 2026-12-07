@@ -345,7 +345,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
               ) : (
                 <>
                   <span className="truncate text-sm font-semibold text-(--color-text)">
-                    {sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'}
+                    {sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled chat' : 'New chat'}
                   </span>
                   <span className="truncate text-meta text-(--color-text-muted)">{workspaceName}</span>
                 </>
@@ -370,10 +370,10 @@ export const AgentChatHeader = memo(function AgentChatHeader({
  */
 /**
  * The title's place while the session is on its way (Rulebook 10): a bar of
- * the title's height, not "Choose a workspace" or "Untitled session".
+ * the title's height, not "Choose a workspace" or "Untitled chat".
  */
 function TitlePlaceholder() {
-  return <Skeleton role="status" aria-label="Loading the session's title" data-title-placeholder="" className="my-0.5 h-3.5 w-32 max-w-full" />
+  return <Skeleton role="status" aria-label="Loading the chat's title" data-title-placeholder="" className="my-0.5 h-3.5 w-32 max-w-full" />
 }
 
 function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
@@ -396,7 +396,7 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
     ? <TitlePlaceholder />
     : !workspace
     ? 'Choose a workspace'
-    : sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'
+    : sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled chat' : 'New chat'
   return (
     <>
       <PhoneNavBar
@@ -409,7 +409,7 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
             variant="ghost"
             data-session-info-trigger=""
             onClick={() => setInfoOpen(true)}
-            aria-label="Session info"
+            aria-label="Chat info"
             // The bar's own title type: the button only adds the tap. No
             // phone button floor (``min-h-0!``): its 40px box under the
             // workspace line pushed the title up and the bar taller, and the
@@ -430,11 +430,11 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
           </div>
         )}
       />
-      <BottomSheet open={infoOpen} onClose={() => setInfoOpen(false)} label="Session info">
+      <BottomSheet open={infoOpen} onClose={() => setInfoOpen(false)} label="Chat info">
         <dl data-session-info="" className="flex flex-col px-4 pb-4 text-sm">
           <div className="flex min-h-11 items-center justify-between gap-4 border-b border-(--color-border) last:border-b-0">
             <dt className="text-(--color-text-muted)">Title</dt>
-            <dd className="min-w-0 truncate text-(--color-text)">{sessionTitle || 'Untitled session'}</dd>
+            <dd className="min-w-0 truncate text-(--color-text)">{sessionTitle || 'Untitled chat'}</dd>
           </div>
           {workspace && (
             <div className="flex min-h-11 items-center justify-between gap-4 border-b border-(--color-border) last:border-b-0">

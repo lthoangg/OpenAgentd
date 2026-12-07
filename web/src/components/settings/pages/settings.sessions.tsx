@@ -1,5 +1,5 @@
 /**
- * Settings → Sessions: names, summaries, goals and history on one page (they
+ * Settings → Chats: names, summaries, goals and history on one page (they
  * were four: Session titles, Context, Goals, Retention). Each heading is the
  * anchor its old section id opens (`useSettingsStore`).
  */

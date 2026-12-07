@@ -41,7 +41,7 @@ describe('the Stage sidebar', () => {
     expect(screen.queryByText('Scheduled')).toBeNull()
   })
 
-  it('holds Hide, Search and New chat in its header, and no New session row', async () => {
+  it('holds Hide, Search and New chat in its header, and no New chat row', async () => {
     const onCollapse = mock(() => {})
     const onOpenPalette = mock(() => {})
     const onNewSession = mock(() => {})
@@ -57,7 +57,8 @@ describe('the Stage sidebar', () => {
     expect(onCollapse).toHaveBeenCalledTimes(1)
     expect(onOpenPalette).toHaveBeenCalledTimes(1)
     expect(onNewSession).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
+    // The header's is the only New chat: no New chat row in the list.
+    expect(screen.getAllByRole('button', { name: 'New chat' })).toHaveLength(1)
   })
 
   it('ends with the computer and Settings', async () => {
@@ -77,7 +78,7 @@ describe('a row\'s mark', () => {
       return html
     }
     // The spinner (lucide's, stood in for here) and never the dot.
-    expect(glyphs('running')).toContain('aria-label="Session running"')
+    expect(glyphs('running')).toContain('aria-label="Chat running"')
     expect(glyphs('running')).not.toContain('rounded-full')
     expect(glyphs('unread')).toContain('rounded-full')
     // A failed turn is a turn that ended while you were elsewhere: the dot.

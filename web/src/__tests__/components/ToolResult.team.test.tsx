@@ -121,7 +121,7 @@ describe('agent rows with the live roster', () => {
     // The result said stopped (when the call ran); the roster says it works again.
     withClient(qc, <ToolResult toolName="team" result="agent#1 stopped. It sends no report." />)
 
-    const row = screen.getByRole('button', { name: 'Open agent#1 session, Running' })
+    const row = screen.getByRole('button', { name: 'Open agent#1 chat, Running' })
     expect(row.querySelector('[data-subagent-elapsed]')?.textContent).toBe('00:30')
     fireEvent.click(row)
     // Its own workspace, which may not be the open session's.
@@ -140,7 +140,7 @@ describe('agent rows with the live roster', () => {
     const done = newClient()
     roster(done, 'lead-1', [member({ status: 'answered', running: false })])
     withClient(done, <ToolResult toolName="team" result="Message delivered to agent#1; it is working on it." />)
-    expect(screen.getByRole('button', { name: 'Open agent#1 session, Done' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#1 chat, Done' })).toBeTruthy()
     expect(document.querySelector('[data-subagent-elapsed]')).toBeNull()
   })
 
@@ -149,7 +149,7 @@ describe('agent rows with the live roster', () => {
     useAgentStore.setState({ sessionId: 'lead-1' })
     roster(qc, 'lead-1', [member({ handle: 'agent#2', status: 'stalled', running: false })])
     withClient(qc, <ToolResult toolName="team" result={`Message delivered to agent#1 (session ${SUB}).`} />)
-    expect(screen.getByRole('button', { name: 'Open agent#2 session, Stalled' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#2 chat, Stalled' })).toBeTruthy()
   })
 
   it('fall back to the call\'s own words without a roster', () => {
@@ -173,7 +173,7 @@ describe('agent rows with the live roster', () => {
     roster(qc, 'lead-1', [member({ status: 'answered', running: false })])
     const list = `Your team (handle in workspace: status):\n- agent#1 in 'infra': working; session ${SUB}`
     withClient(qc, <ToolResult toolName="team" result={list} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open agent#1 session, Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent#1 chat, Done' }))
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
   })
 
@@ -183,7 +183,7 @@ describe('agent rows with the live roster', () => {
     roster(qc, 'lead-1', [member({ handle: 'researcher#1', status: 'answered', running: false })])
     const list = `Your team (handle (profile) in workspace: status):\n- researcher#1 (researcher) in 'infra': working; session ${SUB}`
     withClient(qc, <ToolResult toolName="team" result={list} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open researcher#1 session, Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open researcher#1 chat, Done' }))
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
   })
 })

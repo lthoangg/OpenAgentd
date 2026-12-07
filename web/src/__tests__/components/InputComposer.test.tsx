@@ -56,7 +56,7 @@ describe("InputComposer — pure logic helpers", () => {
   it("filterSlashCommands finds a command by an earlier name, which is not shown", () => {
     const commands = [
       { id: "summarize", label: "Summarize", description: "Summarize earlier messages to make room", aliases: ["compact"] },
-      { id: "new", label: "New session", description: "Start a new session" },
+      { id: "new", label: "New chat", description: "Start a new chat" },
     ]
     expect(filterSlashCommands(commands, "comp").map((c) => c.id)).toEqual(["summarize"])
     expect(filterSlashCommands(commands, "compact").map((c) => c.id)).toEqual(["summarize"])

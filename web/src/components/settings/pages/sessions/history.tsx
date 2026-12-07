@@ -1,5 +1,5 @@
 /**
- * Settings → Sessions → History: how many days local traces are kept.
+ * Settings → Chats → History: how many days local traces are kept.
  * A daily sweep deletes older files; saving a new value sweeps right away.
  * "Keep forever" stores 0 (the server's "never delete").
  */

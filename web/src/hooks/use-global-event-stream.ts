@@ -467,7 +467,7 @@ async function handleEvent(
       markSessionRunning(queryClient, sessionId, true, true, 'needs_input')
       // Phones: a light tap says an agent stopped for you (no-op elsewhere).
       if (!replayed) haptic('tick')
-      // The card for the session on screen arrives on its own feed. If that
+      // The card for the chat on screen arrives on its own feed. If that
       // feed missed it, this is the one signal left: fetch it.
       const metadata = event.metadata as Record<string, unknown> | undefined
       const questionId = typeof metadata?.question_id === 'string' ? metadata.question_id : null

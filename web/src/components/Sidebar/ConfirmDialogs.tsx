@@ -59,7 +59,7 @@ export function SidebarConfirmDialogs({
       >
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Delete this session?</DialogTitle>
+            <DialogTitle>Delete this chat?</DialogTitle>
             <DialogDescription>
               The agent in &quot;{deleteTarget?.title || 'Untitled'}&quot; is still working. Deleting stops it
               and deletes the session&apos;s messages.
@@ -67,7 +67,7 @@ export function SidebarConfirmDialogs({
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="default" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button type="button" variant="danger" onClick={onConfirmSessionDelete}>Delete session</Button>
+            <Button type="button" variant="danger" onClick={onConfirmSessionDelete}>Delete chat</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -34,7 +34,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
     // the palette, and ⌘⇧F searches the sidebar.
     if (phone) await page.getByRole("button", { name: "Search chats" }).click()
     else await page.keyboard.press("ControlOrMeta+Shift+F")
-    await page.getByRole("searchbox", { name: "Search sessions" }).fill("Bravo cleanup " + run)
+    await page.getByRole("searchbox", { name: "Search chats" }).fill("Bravo cleanup " + run)
     const results = page.getByRole("region", { name: "Search results" })
     await expect(results.getByRole("button", { name: new RegExp(`^${bravo}`) })).toBeVisible()
     await expect(results.getByRole("button", { name: new RegExp(`^${alpha}`) })).toHaveCount(0)
@@ -57,7 +57,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
       await list.getByRole("button", { name: `More actions for ${alpha}`, exact: true }).click()
       await page.getByRole("menuitem", { name: "Rename", exact: true }).click()
     }
-    const title = page.getByRole("textbox", { name: "Session title" })
+    const title = page.getByRole("textbox", { name: "Chat title" })
     await title.fill(renamed)
     await title.press("Enter")
     await expect(list.getByRole("button", { name: renamed, exact: true })).toBeVisible()

@@ -1,5 +1,5 @@
 /**
- * Settings → Sessions → Goals: defaults for the goal an approved plan runs ("Keep going
+ * Settings → Chats → Goals: defaults for the goal an approved plan runs ("Keep going
  * until done"): whether the plan review starts with Keep going ticked, how
  * many turns a goal may take (the review can change them for one plan), and
  * whether goal turns may ask the user questions. A goal has no token budget. The

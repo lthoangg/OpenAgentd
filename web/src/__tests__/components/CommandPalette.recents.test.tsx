@@ -9,7 +9,7 @@ import { CommandPalette, type Command, type PaletteSessions } from '@/components
 import { PALETTE_RECENTS_KEY } from '@/lib/palette-recents'
 
 const COMMANDS: Command[] = [
-  { id: 'new-chat', label: 'New Chat', group: 'Session', action: () => {} },
+  { id: 'new-chat', label: 'New Chat', group: 'Chat', action: () => {} },
   { id: 'toggle-sidebar', label: 'Toggle Sidebar', group: 'View', action: () => {} },
   { id: 'agent-info', label: 'Agent Info', group: 'View', action: () => {} },
 ]

@@ -121,7 +121,7 @@ export function parseDeepLinkUrl(urlStr: string): DeepLinkParsed {
       return server ? { kind: 'navigate', path: target, server } : { kind: 'navigate', path: target || '/' }
     }
 
-    // `/` reopens the last session, so a widget's "New session" needs its own host.
+    // `/` reopens the last session, so a widget's "New chat" needs its own host.
     if (host === 'new' && pathname === '') {
       const workspace = nonEmptyParam(url, 'workspace')
       const prompt = url.searchParams.get('prompt')

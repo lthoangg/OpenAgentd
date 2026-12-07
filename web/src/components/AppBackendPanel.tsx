@@ -587,7 +587,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
   /** Sessions ›, on the row in use when a host can go back to its list. */
   // Touch: a tap on the row opens it (``onOpen``), so no Sessions or Use button.
   const openInUse = (label: string) => onOpenInUse && !touch ? (
-    <Button type="button" variant="subtle" size="sm" aria-label={`Open sessions on ${label}`} onClick={onOpenInUse} data-open-in-use="">
+    <Button type="button" variant="subtle" size="sm" aria-label={`Open chats on ${label}`} onClick={onOpenInUse} data-open-in-use="">
       Sessions
       <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
     </Button>

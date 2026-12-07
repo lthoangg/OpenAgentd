@@ -29,7 +29,7 @@ export default async function devicesLastApprover(ctx) {
     cloud.on["POST /logout"] = () => ({ state: "guest", notice: "signed_out" })
     await confirm.getByRole("checkbox", { name: "I have my recovery code" }).click()
     await confirm.getByRole("button", { name: "Sign out anyway" }).click()
-    await expect(dialog.getByText("Signed out. Local sessions and settings are unchanged.")).toBeVisible()
+    await expect(dialog.getByText("Signed out. Local chats and settings are unchanged.")).toBeVisible()
     expect(cloud.calls.filter((c) => c.key === "POST /logout")).toHaveLength(1)
   })
 }

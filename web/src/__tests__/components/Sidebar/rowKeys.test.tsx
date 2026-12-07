@@ -39,7 +39,7 @@ describe('Sidebar workspace trust flow', () => {
         row('First'),
         row('Second'),
         screen.getByLabelText('Open workspace project'),
-        screen.getByLabelText('Pin session First'),
+        screen.getByLabelText('Pin chat First'),
         screen.getByLabelText('More actions for First'),
         screen.getByLabelText('Actions for project'),
       ]) expect(el.tabIndex).toBe(0)
@@ -73,7 +73,7 @@ describe('Sidebar workspace trust flow', () => {
       await user.keyboard('{ContextMenu}')
       expect(screen.queryByRole('menu')).toBeNull()
       await user.keyboard('{F2}')
-      expect(screen.queryByLabelText('Session title')).toBeNull()
+      expect(screen.queryByLabelText('Chat title')).toBeNull()
       await user.keyboard('{Delete}')
       await user.keyboard('{Meta>}{Backspace}{/Meta}')
       await user.keyboard('{Control>}{Backspace}{/Control}')
@@ -127,7 +127,7 @@ describe('Sidebar workspace trust flow', () => {
       await renderSidebarForSessions('session-1')
       fireEvent.contextMenu(row('Second'))
       await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Rename' }))
-      const input = screen.getByLabelText('Session title')
+      const input = screen.getByLabelText('Chat title')
       input.focus()
       await user.keyboard('{ArrowUp}')
       expect(document.activeElement).toBe(input)

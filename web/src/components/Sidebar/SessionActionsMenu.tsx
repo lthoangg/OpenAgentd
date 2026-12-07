@@ -49,7 +49,7 @@ export function SessionActionsMenu({ actions }: { actions: SessionActions }) {
         open={mobileSessionActions !== null}
         onClose={() => setMobileSessionActions(null)}
         title={mobileSessionActions?.session.title || 'Untitled'}
-        description="Choose a session action."
+        description="Choose a chat action."
         items={mobileSessionActions ? sessionMenuActions(mobileSessionActions.session) : []}
       />
     </>

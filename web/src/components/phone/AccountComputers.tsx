@@ -239,7 +239,7 @@ export function AccountComputerRows({
             >
               {inUse ? (
                 touch ? null : (
-                  <Button type="button" variant="subtle" size="sm" aria-label={`Open sessions on ${computer.label}`} onClick={onOpenSessions}>
+                  <Button type="button" variant="subtle" size="sm" aria-label={`Open chats on ${computer.label}`} onClick={onOpenSessions}>
                     Sessions
                   </Button>
                 )

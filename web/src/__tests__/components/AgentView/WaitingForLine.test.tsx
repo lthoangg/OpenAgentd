@@ -36,12 +36,12 @@ const list = () => screen.queryByRole('dialog', { name: 'Waiting for' })
 describe('WaitingForLine', () => {
   it('counts every session it handed work to, in any workspace, and says how many need you', () => {
     renderLine([WORKER, EXPLORER, CLOUD])
-    expect(line()?.textContent).toBe('Waiting for 3 sessions · 1 needs you')
+    expect(line()?.textContent).toBe('Waiting for 3 chats · 1 needs you')
   })
 
   it('reads in the singular for one session', () => {
     renderLine([WORKER])
-    expect(line()?.textContent).toBe('Waiting for 1 session')
+    expect(line()?.textContent).toBe('Waiting for 1 chat')
   })
 
   it('shows nothing when the session waits for nothing', () => {
@@ -61,7 +61,7 @@ describe('WaitingForLine', () => {
 
   it('leaves idle sessions out of the count and the list', () => {
     renderLine([WORKER, IDLE, CLOUD])
-    expect(line()?.textContent).toBe('Waiting for 2 sessions · 1 needs you')
+    expect(line()?.textContent).toBe('Waiting for 2 chats · 1 needs you')
     fireEvent.click(line()!)
     expect(list()?.textContent).not.toContain('Finished the audit')
   })
@@ -75,7 +75,7 @@ describe('WaitingForLine', () => {
     const { client } = renderLine([WORKER, EXPLORER])
     fireEvent.click(line()!)
     act(() => client.setQueryData(queryKeys.session.waiting('lead-1'), { items: [WORKER, { ...EXPLORER, state: 'idle' }] }))
-    await waitFor(() => expect(line()?.textContent).toBe('Waiting for 1 session'))
+    await waitFor(() => expect(line()?.textContent).toBe('Waiting for 1 chat'))
     expect(within(list()!).getAllByRole('button').map((row) => row.textContent)).toEqual(['Port the settings testsworker#1Running'])
   })
 
@@ -115,12 +115,12 @@ describe('WaitingForLine', () => {
   it('names a session that has no title yet', () => {
     renderLine([{ ...CLOUD, title: null, state: 'working' }])
     fireEvent.click(line()!)
-    expect(screen.getByRole('button', { name: /Untitled session/ }).textContent).toBe('Untitled sessioncode#1Running')
+    expect(screen.getByRole('button', { name: /Untitled chat/ }).textContent).toBe('Untitled chatcode#1Running')
   })
 
   it('counts a background command the session waits for beside its sessions', () => {
     renderLine([WORKER, BUILD, SERVER])
-    expect(line()?.textContent).toBe('Waiting for 1 session and 1 command')
+    expect(line()?.textContent).toBe('Waiting for 1 chat and 1 command')
   })
 
   it('does not say it waits for a server: it only says it runs', () => {

@@ -129,7 +129,7 @@ export function SessionSearch({
           wrapperClassName={cancel ? 'min-w-0 flex-1' : undefined}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Search sessions"
+          placeholder="Search chats"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.preventDefault()
@@ -171,7 +171,7 @@ export function SessionSearch({
           <EmptyState
             compact
             icon={Search}
-            title={`No sessions match "${query}"`}
+            title={`No chats match "${query}"`}
             className="px-1.5 py-1"
             action={(
               <button
@@ -206,7 +206,7 @@ export function SessionSearch({
                     <h3 className="truncate pl-6 pr-1.5 pt-2 pb-1 text-meta font-medium text-(--color-text-subtle)">
                       {name} · {group.sessions.length}
                     </h3>
-                    <ul aria-label={`${name}, ${plural(group.sessions.length, 'session')}`} className="space-y-px">
+                    <ul aria-label={`${name}, ${plural(group.sessions.length, 'chat')}`} className="space-y-px">
                       {group.sessions.map(renderGroupedRow)}
                     </ul>
                   </section>

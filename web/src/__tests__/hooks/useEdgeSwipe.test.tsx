@@ -383,7 +383,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('ignores a close-gesture that starts on a data-swipe-ignore overlay stacked on the open drawer', () => {
-    // Regression: a confirmation dialog/action-sheet (e.g. "Delete session")
+    // Regression: a confirmation dialog/action-sheet (e.g. "Delete chat")
     // rendered on top of an already-open drawer must not let a drag on it
     // be read as a swipe-to-close for the drawer underneath.
     const onClose = mock(() => undefined)

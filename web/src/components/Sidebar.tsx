@@ -108,11 +108,11 @@ interface SidebarProps {
   workspace?: string | null
   /**
    * The workspace of the new-session draft on screen (nothing saved yet),
-   * shown as a "New session" row atop its list.
+   * shown as a "New chat" row atop its list.
    */
   draftWorkspace?: string | null
   /**
-   * Start a new session the way ⌘N does (the chat's own handler, which also
+   * Start a new chat the way ⌘N does (the chat's own handler, which also
    * clears the composer). Without it the sidebar opens a draft itself.
    */
   onNewSession?: () => void
@@ -251,7 +251,7 @@ export function Sidebar({
     onOpen: (path) => { void openFolderDraft(path) },
   })
   const { searchOpen, setSearchOpen, searchFocusKey, searchButtonRef, openSessionSearch, closeSessionSearch } = useSessionSearchOpen(searchSessionsKey)
-  // Workspace action menus act on the repository (``path``); "New session"
+  // Workspace action menus act on the repository (``path``); "New chat"
   // starts in the checkout its list shows (``sessionPath``).
   const [desktopWorkspaceActions, setDesktopWorkspaceActions] = useState<{ path: string; sessionPath: string; x: number; y: number } | null>(null)
   const [mobileWorkspaceActions, setMobileWorkspaceActions] = useState<{ path: string; sessionPath: string; kind: 'main' | 'chat' } | null>(null)
@@ -317,7 +317,7 @@ export function Sidebar({
     requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('focus-chat-input')))
   }
 
-  // "New session" atop the sidebar does what ⌘N does: the chat's handler
+  // "New chat" atop the sidebar does what ⌘N does: the chat's handler
   // when there is one, else a draft in the current workspace (or Chat).
   // An empty draft already on screen stays; its composer takes focus.
   const startSessionFromSidebar = () => {
@@ -367,7 +367,7 @@ export function Sidebar({
         // (DESIGN.md → Rulebook 10).
         useToastStore.getState().push({
           tone: 'error',
-          title: "Couldn't open the last session",
+          title: "Couldn't open the last chat",
           description: failureSentence(err),
           action: { label: 'Retry', onAction: () => { void openWorkspaceLatest(path, listPaths, sessionTarget) } },
         })
@@ -426,7 +426,7 @@ export function Sidebar({
     const toastId = pushToast({
       tone: 'info',
       title: `Hid ${workspaceLabel(path)} from the sidebar`,
-      description: 'Its sessions are kept. Open workspace… brings it back.',
+      description: 'Its chats are kept. Open workspace… brings it back.',
       action: {
         label: 'Undo',
         onAction: () => {
@@ -616,7 +616,7 @@ export function Sidebar({
           className={`${listRowClass()} font-medium`}
         >
           <SquarePen size={13} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
-          <span className="min-w-0 flex-1 truncate">New session</span>
+          <span className="min-w-0 flex-1 truncate">New chat</span>
           <kbd aria-hidden="true" className="shrink-0 font-sans text-meta font-normal text-(--color-text-muted) pointer-coarse:hidden">
             {shortcutLabel(APP_SHORTCUTS.newSession, os)}
           </kbd>

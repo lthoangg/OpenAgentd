@@ -49,7 +49,7 @@ describe('Sidebar workspace trust flow', () => {
 
     // Desktop opens it with ⌘⇧F (its header's Search is the palette).
     await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', searchSessionsKey: 1 })
-    const input = await screen.findByRole('searchbox', { name: 'Search sessions' })
+    const input = await screen.findByRole('searchbox', { name: 'Search chats' })
     await waitFor(() => expect(document.activeElement).toBe(input))
     await user.type(input, 'MIGR')
 
@@ -71,19 +71,19 @@ describe('Sidebar workspace trust flow', () => {
     fx.isMobile = true
     await renderSidebarWithProps({ mobileOpen: true })
 
-    await user.click(screen.getByRole('button', { name: 'Search sessions' }))
-    const input = await screen.findByRole('searchbox', { name: 'Search sessions' })
+    await user.click(screen.getByRole('button', { name: 'Search chats' }))
+    const input = await screen.findByRole('searchbox', { name: 'Search chats' })
     await waitFor(() => expect(document.activeElement).toBe(input))
 
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('searchbox')).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Search sessions' })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Search chats' })))
   })
 
   it('opens session search, focused, when the app asks for it (⌘⇧F)', async () => {
     await renderSidebarWithProps({ workspace: '/repo/project', searchSessionsKey: 1 })
 
-    const input = await screen.findByRole('searchbox', { name: 'Search sessions' })
+    const input = await screen.findByRole('searchbox', { name: 'Search chats' })
     await waitFor(() => expect(document.activeElement).toBe(input))
   })
 })

@@ -45,7 +45,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
   }, [newestKey, newestQuestion])
 
   if (!sessionId) {
-    return <EmptyState icon={MessageCircleQuestion} title="No session yet" body="Start a conversation, then ask a side question with /btw." />
+    return <EmptyState icon={MessageCircleQuestion} title="No chat yet" body="Start a conversation, then ask a side question with /btw." />
   }
   const store = useBtwStore.getState()
 
@@ -80,13 +80,13 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
               </Button>
             }
           />
-          <TooltipContent side="bottom">{exchanges.length === 0 ? 'No side questions yet' : 'Delete all side questions of this session'}</TooltipContent>
+          <TooltipContent side="bottom">{exchanges.length === 0 ? 'No side questions yet' : 'Delete all side questions of this chat'}</TooltipContent>
         </Tooltip>
         <ConfirmDialog
           open={confirmClear}
           onOpenChange={setConfirmClear}
           title="Delete all side questions?"
-          description="Every side question and answer of this session is deleted. They were never part of the chat, and this can't be undone."
+          description="Every side question and answer of this chat is deleted. They were never part of the chat, and this can't be undone."
           confirmLabel="Delete side questions"
           onConfirm={onClear}
         />

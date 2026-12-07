@@ -27,8 +27,8 @@ const NOTCH_OPTIONS: ReadonlyArray<{ key: Exclude<keyof IslandSettings, 'enabled
   },
   {
     key: 'showFinished',
-    label: 'Keep finished sessions until opened',
-    description: 'Show "Done" (or "Failed") until you open the session or dismiss it.',
+    label: 'Keep finished chats until opened',
+    description: 'Show "Done" (or "Failed") until you open the chat or dismiss it.',
   },
   {
     key: 'expandOnHover',

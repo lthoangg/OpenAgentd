@@ -7,7 +7,7 @@
  * Whenever it is on, the approve label says so and how many turns
  * (``Approve and keep going (10 turns)``): a multi-turn run is never behind
  * a bare "Approve". The tick and the turns last for the review's lifetime
- * (the Plan tab may unmount and come back), starting from Settings → Sessions.
+ * (the Plan tab may unmount and come back), starting from Settings → Chats.
  */
 import { create } from 'zustand'
 
@@ -94,7 +94,7 @@ export function usePlanDecision({
     error: resolver.error,
     canKeepGoing,
     keepGoing,
-    /** Turns a goal starts with when the reader changes nothing (Settings → Sessions). */
+    /** Turns a goal starts with when the reader changes nothing (Settings → Chats). */
     defaultTurns,
     setKeepGoing: (next: boolean) => choose({ keepGoing: next }),
     turnsText,

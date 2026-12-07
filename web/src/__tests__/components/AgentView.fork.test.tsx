@@ -70,7 +70,7 @@ describe('AgentView — forked session', () => {
     const opened: [string, string][] = []
     view(FORKED, client(), (id, workspace) => opened.push([id, workspace]))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open the session this was forked from: Map the auth code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open the chat this was forked from: Map the auth code' }))
     expect(opened).toEqual([[SENDER, '/r/app']])
   })
 

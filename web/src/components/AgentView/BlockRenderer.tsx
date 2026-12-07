@@ -169,7 +169,7 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       let message = 'Provider status updated.'
       if (status === 'pin_released') {
         // The locked account was removed or turned off: the session follows the provider's choice.
-        message = customMsg || "The account this session started on is gone, so it uses the provider's next available account."
+        message = customMsg || "The account this chat started on is gone, so it uses the provider's next available account."
       }
       return <p className="rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 text-xs text-(--color-text-muted)">{message}</p>
     }

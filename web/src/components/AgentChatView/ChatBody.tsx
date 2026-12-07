@@ -72,7 +72,7 @@ export function ChatBody({
 }: ChatBodyProps) {
   if (sessionNotFound && !workspace) return <SessionNotFound />
   if (isSessionLoading && !chatOnScreen) {
-    return <OpeningScreen title={isChatWorkspace ? 'Opening chat…' : 'Opening session…'} withComposer={openingWithComposer} />
+    return <OpeningScreen title={isChatWorkspace ? 'Opening chat…' : 'Opening chat…'} withComposer={openingWithComposer} />
   }
   if (workspace && agentRegistryLoading && !chatOnScreen) {
     return <OpeningScreen title={isChatWorkspace ? 'Opening chat…' : 'Opening workspace…'} withComposer={openingWithComposer} />

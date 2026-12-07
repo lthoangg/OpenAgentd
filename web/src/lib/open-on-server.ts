@@ -33,7 +33,7 @@ async function fail(error: string): Promise<OpenOutcome> {
     import('@/stores/useToastStore'),
     import('@/stores/useServersScreenStore'),
   ])
-  useToastStore.getState().push({ tone: 'error', title: "Couldn't open that session", description: error })
+  useToastStore.getState().push({ tone: 'error', title: "Couldn't open that chat", description: error })
   openServersScreen()
   return 'failed'
 }
@@ -44,7 +44,7 @@ async function fail(error: string): Promise<OpenOutcome> {
  * nothing on another server, so nothing is opened: say so and show Servers.
  */
 export function sessionServerUnknown(): Promise<OpenOutcome> {
-  return fail('This app no longer knows which computer that session is on. Choose the computer, then open the session from its list.')
+  return fail('This app no longer knows which computer that chat is on. Choose the computer, then open the chat from its list.')
 }
 
 async function afterSwitch(

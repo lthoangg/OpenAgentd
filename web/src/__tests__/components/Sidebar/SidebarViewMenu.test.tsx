@@ -25,10 +25,10 @@ function renderHeader(groupBy: SidebarGroupBy = 'project', workspaceGroups: Arra
 }
 
 describe('SidebarSectionHeader', () => {
-  it('names the tree Workspaces and keeps Collapse all to it, in View options', async () => {
+  it('names the tree Projects and keeps Collapse all to it, in View options', async () => {
     const user = userEvent.setup()
     renderHeader('project')
-    expect(screen.getByText('Workspaces')).toBeTruthy()
+    expect(screen.getByText('Projects')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'View options' }))
     const menu = screen.getByRole('menu', { name: 'View options' })
     expect(within(menu).getByRole('menuitem', { name: 'Collapse all workspaces' })).toBeTruthy()
@@ -37,13 +37,13 @@ describe('SidebarSectionHeader', () => {
 
   it('has no New session button: sessions start from a folder, ⌘N or the palette', () => {
     renderHeader('project')
-    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
   })
 
-  it('names a flat view Sessions, with no Collapse all', async () => {
+  it('names a flat view Chats, with no Collapse all', async () => {
     const user = userEvent.setup()
     renderHeader('date')
-    expect(screen.getByText('Sessions')).toBeTruthy()
+    expect(screen.getByText('Chats')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'View options' }))
     expect(screen.queryByRole('menuitem', { name: 'Collapse all workspaces' })).toBeNull()
   })

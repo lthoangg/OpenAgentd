@@ -1,4 +1,4 @@
-/** Settings → Sessions: four small pages on one, under one save bar. */
+/** Settings → Chats: four small pages on one, under one save bar. */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -73,14 +73,14 @@ function renderPage() {
   return render(<QueryClientProvider client={queryClient}><SessionsSettingsPage /></QueryClientProvider>)
 }
 
-describe('Settings → Sessions', () => {
+describe('Settings → Chats', () => {
   it('keeps the other parts when one cannot be read, and says which one failed', async () => {
     server.use(http.get('http://localhost/api/settings/goals', () => HttpResponse.json({ detail: 'goals are broken' }, { status: 500 })))
     renderPage()
 
     expect(await screen.findByText("Couldn't load Goals")).toBeTruthy()
     // Titles, Summaries and History still load and can be changed.
-    expect(await screen.findByRole('switch', { name: 'Name sessions automatically' })).toBeTruthy()
+    expect(await screen.findByRole('switch', { name: 'Name chats automatically' })).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Keep usage history forever' })).toBeTruthy()
     expect(screen.queryByRole('switch', { name: 'Keep going after approval' })).toBeNull()
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Titles', 'Summaries', 'Goals', 'History'])
@@ -88,9 +88,9 @@ describe('Settings → Sessions', () => {
 
   it('says why Save is off when a summary field is wrong', async () => {
     renderPage()
-    fireEvent.click(await screen.findByRole('switch', { name: 'Summarize idle sessions' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Summarize idle chats' }))
     fireEvent.change(await screen.findByRole('spinbutton', { name: /Only once it is this full/ }), { target: { value: '150' } })
-    expect(await screen.findByText('Fix how full an idle session must be to save.')).toBeTruthy()
+    expect(await screen.findByText('Fix how full an idle chat must be to save.')).toBeTruthy()
   })
 
   it('holds what were four pages under four headings, in order', async () => {
@@ -121,7 +121,7 @@ describe('Settings → Sessions', () => {
     const keepGoing = await screen.findByRole('switch', { name: 'Keep going after approval' })
     await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('false'))
     fireEvent.click(keepGoing)
-    fireEvent.click(screen.getByRole('switch', { name: 'Summarize idle sessions' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Summarize idle chats' }))
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
     await waitFor(() => expect([...saved].sort()).toEqual(['goals', 'summarization']))
@@ -132,7 +132,7 @@ describe('Settings → Sessions', () => {
 
     const keepGoing = await screen.findByRole('switch', { name: 'Keep going after approval' })
     await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('false'))
-    fireEvent.change(screen.getByLabelText('Summarize when a session reaches'), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Summarize when a chat reaches'), { target: { value: '0' } })
     expect(await screen.findByText('A whole number of tokens, or empty for Auto.')).toBeTruthy()
 
     fireEvent.click(keepGoing)

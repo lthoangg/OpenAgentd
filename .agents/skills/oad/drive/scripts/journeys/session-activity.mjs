@@ -22,7 +22,7 @@ export default async function sessionActivity({ page, expect, step, seedSession,
     if (await expand.isVisible()) await expand.click()
     await expect(row()).toBeVisible()
     await expect(mark("Session running")).toBeVisible()
-    await expect(mark("Unread session")).toHaveCount(0)
+    await expect(mark("Unread chat")).toHaveCount(0)
     expect((await api("GET", `/agent/sessions/${id}/waiting`)).items.map((i) => [i.kind, i.waited])).toEqual([["command", true]])
   })
 
@@ -31,7 +31,7 @@ export default async function sessionActivity({ page, expect, step, seedSession,
       const lead = await history(id)
       return !lead.running && lead.messages.some((m) => m.extra?.command_exit)
     }, { timeout: 30_000 }).toBe(true)
-    await expect(mark("Unread session")).toBeVisible({ timeout: 10_000 })
+    await expect(mark("Unread chat")).toBeVisible({ timeout: 10_000 })
     await expect(mark("Session running")).toHaveCount(0)
   })
 }

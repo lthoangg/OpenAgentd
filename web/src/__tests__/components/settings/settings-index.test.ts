@@ -77,10 +77,10 @@ describe('searchSettings', () => {
     for (const query of ['session titles', 'context', 'goals', 'retention']) {
       expect(searchSettings(query, SETTINGS_SECTIONS).find((hit) => hit.kind === 'section')).toMatchObject({ section: 'sessions', label: 'Chats' })
     }
-    expect(labelsFor('token threshold')).toContain('setting:sessions:Summarize when a session reaches')
-    expect(labelsFor('idle trigger')).toContain('setting:sessions:Summarize idle sessions')
+    expect(labelsFor('token threshold')).toContain('setting:sessions:Summarize when a chat reaches')
+    expect(labelsFor('idle trigger')).toContain('setting:sessions:Summarize idle chats')
     expect(labelsFor('keep forever')).toContain('setting:sessions:Keep usage history forever')
-    expect(labelsFor('generate titles')).toContain('setting:sessions:Name sessions automatically')
+    expect(labelsFor('generate titles')).toContain('setting:sessions:Name chats automatically')
   })
 
   it('finds the list of computers by the words the Server page used, and names each result as the page does', () => {

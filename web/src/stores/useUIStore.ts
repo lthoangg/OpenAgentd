@@ -82,7 +82,7 @@ interface UIStore {
   closePlusMenu: () => void
   togglePalette: () => void
   /**
-   * Open the palette on a page (Switch Workspace/Session…, or a workspace's
+   * Open the palette on a page (Switch Workspace/Chat…, or a workspace's
    * sessions). Closes it when it is already open on that page.
    */
   openPaletteAt: (page: string[]) => void

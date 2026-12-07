@@ -31,11 +31,11 @@ describe('WorkspaceSessionList — first load', () => {
         />
       </QueryClientProvider>,
     )
-    expect(screen.getByRole('status', { name: 'Loading sessions' })).toBeTruthy()
-    expect(screen.queryByText('No sessions yet')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading chats' })).toBeTruthy()
+    expect(screen.queryByText('No chats yet')).toBeNull()
   })
 
-  it('says "No sessions yet" as a compact empty state once the list loaded empty', async () => {
+  it('says "No chats yet" as a compact empty state once the list loaded empty', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
     render(
@@ -52,11 +52,11 @@ describe('WorkspaceSessionList — first load', () => {
     )
 
     // Sentence case, no trailing period, at row scale (no centred 48px chip).
-    const title = await screen.findByText('No sessions yet')
+    const title = await screen.findByText('No chats yet')
     const empty = title.closest('[data-empty-state="compact"]') as HTMLElement
     expect(empty).toBeTruthy()
     expect(empty.className).toContain('px-1.5')
-    expect(screen.queryByText('No sessions yet.')).toBeNull()
+    expect(screen.queryByText('No chats yet.')).toBeNull()
   })
 
   it('says how many sessions Show more adds: the next page, or fewer when that is all', () => {
@@ -603,8 +603,8 @@ describe('WorkspaceSessionList — the open session', () => {
       </QueryClientProvider>,
     )
 
-    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load sessions.")
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load chats.")
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
-    expect(screen.queryByText('No sessions yet')).toBeNull()
+    expect(screen.queryByText('No chats yet')).toBeNull()
   })
 })

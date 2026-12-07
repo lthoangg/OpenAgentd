@@ -7,7 +7,7 @@ export default async function readElsewhere({ page, expect, step, seedSession, o
   const id = await seedSession(title)
   const list = page.getByRole("complementary").first()
   const row = () => list.getByRole("button", { name: title, exact: true })
-  const unreadMark = () => list.getByRole("img", { name: "Unread session" })
+  const unreadMark = () => list.getByRole("img", { name: "Unread chat" })
   /** The demo group, expanded; it may already be. */
   const showDemo = async () => {
     const expand = list.getByRole("button", { name: "Expand workspace demo" })

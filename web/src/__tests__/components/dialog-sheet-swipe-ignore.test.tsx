@@ -27,7 +27,7 @@ describe('Dialog — data-swipe-ignore', () => {
     render(
       <Dialog open>
         <DialogContent>
-          <DialogTitle>Delete session</DialogTitle>
+          <DialogTitle>Delete chat</DialogTitle>
         </DialogContent>
       </Dialog>,
     )

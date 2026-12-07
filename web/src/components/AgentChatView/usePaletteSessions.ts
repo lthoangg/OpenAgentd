@@ -1,7 +1,7 @@
 /**
  * The command palette's Sessions group: session titles across every
  * workspace, found through the queries the sidebar already uses (the recent
- * list it shares with Switch Workspace/Session…, and its title search), so
+ * list it shares with Switch Workspace/Chat…, and its title search), so
  * the palette adds no endpoint. Picking one opens it the way those pages and
  * the sidebar do.
  */

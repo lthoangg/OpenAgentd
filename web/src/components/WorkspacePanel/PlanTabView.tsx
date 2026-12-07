@@ -14,7 +14,7 @@
  * the change by content and tells the agent once.
  *
  * Beside Approve, "Keep going until done" also starts a goal that runs the
- * plan turn after turn until a check confirms its Done when. Settings → Sessions
+ * plan turn after turn until a check confirms its Done when. Settings → Chats
  * decides whether it starts ticked and the turn count it starts with; the
  * turns can be changed here for this plan. While it is on, Approve reads
  * "Approve and keep going (N turns)".
@@ -538,7 +538,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               }
             />
             <TooltipContent side="bottom">
-              {`The agent works through the plan turn after turn until a check confirms its Done when, up to ${decision.defaultTurns} turns (Settings → Sessions).`}
+              {`The agent works through the plan turn after turn until a check confirms its Done when, up to ${decision.defaultTurns} turns (Settings → Chats).`}
             </TooltipContent>
           </Tooltip>
         )}
@@ -581,7 +581,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         {!mobile && onClearPlan && (
           <ToolbarAction
             label="Clear plan…"
-            tooltip={review ? 'The plan is awaiting review.' : 'Stops using this plan in the session; the file stays.'}
+            tooltip={review ? 'The plan is awaiting review.' : 'Stops using this plan in the chat; the file stays.'}
             onClick={() => setConfirmClear(true)}
             disabled={Boolean(review)}
           >
@@ -593,7 +593,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             open={confirmClear}
             onOpenChange={setConfirmClear}
             title="Clear this plan?"
-            description="The session stops following this plan and the agent no longer sees it. The plan file stays on disk."
+            description="The chat stops following this plan and the agent no longer sees it. The plan file stays on disk."
             confirmLabel="Clear plan"
             onConfirm={onClearPlan}
           />

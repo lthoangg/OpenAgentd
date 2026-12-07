@@ -25,14 +25,14 @@ export function SessionNotFound() {
   return (
     <EmptyState
       icon={FolderCode}
-      title="Session not found"
+      title="Chat not found"
       body="It may have been deleted, or the link is wrong."
       action={
         // A phone's way back is the Sessions list it came from. Desktop
         // can also look for the session it meant (desktop mockup 12.5).
         <div className="flex flex-wrap justify-center gap-2">
           <Button type="button" onClick={() => navigate({ to: isPhone ? '/sessions' : '/', replace: true })}>
-            {isPhone ? 'Back to Chats' : 'New session'}
+            {isPhone ? 'Back to Chats' : 'New chat'}
           </Button>
           {!isMobile && (
             <Button type="button" variant="subtle" onClick={() => dispatchAppShortcut(APP_SHORTCUTS.switchWorkspace, os)}>
@@ -47,7 +47,7 @@ export function SessionNotFound() {
 
 /**
  * A session on its way whose title is not known yet: the header holds the
- * title's place instead of saying "Choose a workspace" or "Untitled session".
+ * title's place instead of saying "Choose a workspace" or "Untitled chat".
  */
 export function useTitlePending(sessionId: string | null | undefined, sessionTitle: string | null | undefined, sessionNotFound: boolean, sessionLoading: boolean): boolean {
   const isLoadingHistory = useAgentStore((s) => s.isLoadingHistory)
@@ -84,7 +84,7 @@ export function ServerUnreachable() {
     <EmptyState
       icon={WifiOff}
       title="Can't reach the server"
-      body="This session opens once the server answers again."
+      body="This chat opens once the server answers again."
       action={
         <Button type="button" onClick={() => void queryClient.invalidateQueries()}>
           Retry
@@ -99,7 +99,7 @@ export function NoWorkspace({ onOpenFolder }: { onOpenFolder: () => void }) {
     <EmptyState
       icon={FolderCode}
       title="No workspace attached"
-      body="Open a workspace, a folder on this computer, to start a session."
+      body="Open a workspace, a folder on this computer, to start a chat."
       action={
         <Button type="button" onClick={onOpenFolder}>
           Open workspace…

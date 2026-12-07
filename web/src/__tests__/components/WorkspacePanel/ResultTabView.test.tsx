@@ -195,7 +195,7 @@ describe('ResultTabView', () => {
         { kind: 'session', session_id: 'o1', title: 'Add the route', label: 'agentd-cloud', workspace: '/r/agentd-cloud', state: 'working' },
       ],
     })
-    await waitFor(() => expect(now()?.textContent).toContain('Waiting for 2 sessions'))
+    await waitFor(() => expect(now()?.textContent).toContain('Waiting for 2 chats'))
   })
 
   it('does not count idle sessions it waits for', async () => {
@@ -206,7 +206,7 @@ describe('ResultTabView', () => {
         { kind: 'subagent', session_id: 'c2', title: 'Audit done', label: 'explorer#2', workspace: '', state: 'idle' },
       ],
     })
-    await waitFor(() => expect(now()?.textContent).toContain('Waiting for 1 session'))
+    await waitFor(() => expect(now()?.textContent).toContain('Waiting for 1 chat'))
   })
 
   it('says why a goal stopped and what the last check found', () => {

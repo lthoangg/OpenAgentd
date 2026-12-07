@@ -158,7 +158,7 @@ describe('controls that measured under the size rule', () => {
   })
 
   it('spreads the chat title over the whole title block, and a server row over its full height', () => {
-    expect(src('AgentChatView/AgentChatHeader.tsx')).toMatch(/aria-label="Session info"[\s\S]{0,900}before:absolute before:inset-0 before:-bottom-px/)
+    expect(src('AgentChatView/AgentChatHeader.tsx')).toMatch(/aria-label="Chat info"[\s\S]{0,900}before:absolute before:inset-0 before:-bottom-px/)
     expect(src('phone/PhoneNavBar.tsx')).toMatch(/data-phone-nav-title="" className=\{cn\('relative flex min-w-0 flex-col justify-center self-stretch'/)
     expect(src('servers/ServerRow.tsx')).toMatch(/onOpen && '-my-2\.5 cursor-pointer self-stretch py-2\.5 md:-my-3\.5 md:py-3\.5'/)
   })

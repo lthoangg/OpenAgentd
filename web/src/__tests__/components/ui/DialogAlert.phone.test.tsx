@@ -64,9 +64,9 @@ function confirm(props: Partial<React.ComponentProps<typeof ConfirmDialog>> = {}
     <ConfirmDialog
       open
       onOpenChange={() => {}}
-      title="Delete this session?"
+      title="Delete this chat?"
       description={'"Fix updater" and its messages are deleted for good.'}
-      confirmLabel="Delete session"
+      confirmLabel="Delete chat"
       onConfirm={() => {}}
       {...props}
     />,
@@ -90,7 +90,7 @@ describe('ConfirmDialog on a phone: an alert', () => {
     setPlatform('MacIntel')
     phone()
     confirm()
-    const title = screen.getByRole('heading', { name: 'Delete this session?' })
+    const title = screen.getByRole('heading', { name: 'Delete this chat?' })
     // text-base is 17px on a phone (index.css), text-meta 13px.
     expect(classes(title)).toEqual(expect.arrayContaining(['text-base', 'font-semibold']))
     const message = document.querySelector<HTMLElement>('[data-slot="dialog-description"]')!
@@ -104,7 +104,7 @@ describe('ConfirmDialog on a phone: an alert', () => {
     phone()
     confirm()
     const buttons = Array.from(footer().querySelectorAll('button'))
-    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Delete session'])
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Delete chat'])
     expect(footer().dataset.buttonStyle).toBe('alert')
     expect(classes(footer())).toEqual(expect.arrayContaining(['flex', 'flex-row', 'border-t']))
     expect(classes(footer())).not.toContain('flex-col-reverse')
@@ -117,7 +117,7 @@ describe('ConfirmDialog on a phone: an alert', () => {
     setPlatform('MacIntel')
     phone()
     confirm()
-    expect(screen.getByRole('button', { name: 'Delete session' }).dataset.variant).toBe('danger')
+    expect(screen.getByRole('button', { name: 'Delete chat' }).dataset.variant).toBe('danger')
     const rules = footer().className
     expect(rules).toContain('[&>[data-variant^=danger]]:text-(--color-error)!')
     expect(rules).toContain('[&>[data-slot=button]]:bg-transparent!')
@@ -255,10 +255,10 @@ describe('everything but a phone keeps the dialog', () => {
     expect(footer().dataset.buttonStyle).toBe('filled')
     expect(classes(footer())).toEqual(expect.arrayContaining(['flex-col-reverse', 'sm:flex-row', 'sm:justify-end']))
     expect(footer().className).not.toContain('border-t')
-    const title = screen.getByRole('heading', { name: 'Delete this session?' })
+    const title = screen.getByRole('heading', { name: 'Delete this chat?' })
     expect(classes(title)).toContain('leading-none')
     expect(classes(document.querySelector('[data-slot="dialog-description"]')!)).toContain('text-sm')
-    expect(screen.getByRole('button', { name: 'Delete session' }).className).toContain('bg-(--color-error-subtle)')
+    expect(screen.getByRole('button', { name: 'Delete chat' }).className).toContain('bg-(--color-error-subtle)')
   })
 
   it('keeps it on a tablet: touch, but not a phone', () => {

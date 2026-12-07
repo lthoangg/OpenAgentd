@@ -1,5 +1,5 @@
 /**
- * Palette Switch Workspace/Session… — workspaces, then a workspace's
+ * Palette Switch Workspace/Chat… — workspaces, then a workspace's
  * sessions — built from query data.
  */
 import { describe, expect, it, mock } from 'bun:test'
@@ -51,11 +51,11 @@ function byId(commands: Command[], id: string): Command {
 
 const workspaces = (commands: Command[]) => byId(commands, 'switch-workspace-session').page!.commands
 
-describe('Switch Workspace/Session…', () => {
+describe('Switch Workspace/Chat…', () => {
   it('is found by session or workspace, beside the current workspace\'s sessions', () => {
     const { commands } = build()
     expect(commands.map((c) => c.id)).toEqual(['switch-workspace-session', 'workspace-sessions'])
-    expect(commands[0].label).toBe('Switch Workspace/Session…')
+    expect(commands[0].label).toBe('Switch Workspace/Chat…')
     expect(commands[0].keywords).toContain('session')
     expect(commands[0].keywords).toContain('workspace')
   })
@@ -68,8 +68,8 @@ describe('Switch Workspace/Session…', () => {
   it('lists the current workspace\'s sessions as their own command, which loads them', () => {
     const { commands, handlers } = build({ sessions: [session('a'), session('b', { workspace: '/repo/docs' })] })
     const here = byId(commands, 'workspace-sessions')
-    expect(here.label).toBe('Sessions in This Workspace…')
-    expect(here.page!.commands.map((c) => c.label)).toEqual(['New Session', 'a'])
+    expect(here.label).toBe('Chats in This Workspace…')
+    expect(here.page!.commands.map((c) => c.label)).toEqual(['New Chat', 'a'])
     here.onOpenPage?.()
     expect(handlers.loadWorkspace).toHaveBeenCalledWith('/repo/app')
   })
@@ -132,7 +132,7 @@ describe('Switch Workspace/Session…', () => {
     const { commands, handlers } = build()
     const docs = byId(workspaces(commands), 'workspace:/repo/docs')
 
-    expect(docs.page?.placeholder).toBe('Search sessions in docs…')
+    expect(docs.page?.placeholder).toBe('Search chats in docs…')
     docs.onOpenPage?.()
     expect(handlers.loadWorkspace).toHaveBeenCalledWith('/repo/docs')
   })
@@ -155,7 +155,7 @@ describe('a workspace session page', () => {
     const { commands, handlers } = build()
     const [first] = byId(workspaces(commands), 'workspace:/repo/docs').page!.commands
 
-    expect([first.label, first.browseOnly]).toEqual(['New Session', true])
+    expect([first.label, first.browseOnly]).toEqual(['New Chat', true])
     first.action()
     expect(handlers.newSession).toHaveBeenCalledWith('/repo/docs')
   })
@@ -176,7 +176,7 @@ describe('a workspace session page', () => {
     expect(page.commands.slice(1).map((c) => [c.label, c.description])).toEqual([
       ['Plan release', 'Needs you'],
       ['Fix login', 'Running'],
-      ['Untitled session', '3h'],
+      ['Untitled chat', '3h'],
     ])
     expect(page.commands.slice(1).map((c) => c.status)).toEqual(['needs_input', 'running', 'idle'])
     page.commands[2].action()
@@ -201,6 +201,6 @@ describe('a workspace session page', () => {
     const docs = byId(workspaces(commands), 'workspace:/repo/docs').page!
     expect(docs.commands.slice(1).map((c) => c.id)).toEqual(['session:recent', 'session:older'])
     // Other workspaces keep the recent list.
-    expect(byId(workspaces(commands), 'workspace:/home/me').page!.commands.map((c) => c.label)).toEqual(['New Session'])
+    expect(byId(workspaces(commands), 'workspace:/home/me').page!.commands.map((c) => c.label)).toEqual(['New Chat'])
   })
 })

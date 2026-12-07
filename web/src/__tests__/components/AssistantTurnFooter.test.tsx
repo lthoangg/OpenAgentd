@@ -232,7 +232,7 @@ describe("AssistantTurnFooter", () => {
     expect(screen.getByText("Input tokens")).toBeTruthy()
     expect(screen.getByText("10,000")).toBeTruthy()
     expect(screen.getByText("8,000 (80%)")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Open session in Usage" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Open chat in Usage" })).toBeTruthy()
   })
 
   it("shows output tokens when the provider reports no cost", () => {

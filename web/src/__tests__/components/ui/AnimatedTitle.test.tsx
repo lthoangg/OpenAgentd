@@ -20,7 +20,7 @@ function title(text: string) {
 
 describe('AnimatedTitle', () => {
   it('writes in a title the server sent, while the old one lifts out', () => {
-    const view = render(title('New session'))
+    const view = render(title('New chat'))
     timers = useFakeTimers()
 
     markAutoTitle('s1', 'Fix the jumpy transcript')
@@ -28,20 +28,20 @@ describe('AnimatedTitle', () => {
 
     const incoming = screen.getByText('Fix the jumpy transcript')
     expect(incoming.className).toContain('oa-title-reveal')
-    const leaving = screen.getByText('New session')
+    const leaving = screen.getByText('New chat')
     expect(leaving.className).toContain('oa-title-out')
     expect(leaving.getAttribute('aria-hidden')).toBe('true')
 
     act(() => timers!.tick(300))
-    expect(screen.queryByText('New session')).toBeNull()
+    expect(screen.queryByText('New chat')).toBeNull()
   })
 
   it('swaps a title the user typed without motion', () => {
-    const view = render(title('New session'))
+    const view = render(title('New chat'))
     act(() => view.rerender(title('My own name')))
 
     expect(screen.getByText('My own name').className).not.toContain('oa-title-reveal')
-    expect(screen.queryByText('New session')).toBeNull()
+    expect(screen.queryByText('New chat')).toBeNull()
   })
 
   it('writes in a first title that mounts as it lands', () => {
@@ -67,7 +67,7 @@ describe('useTitleWash', () => {
 
   it('washes the row once when its title lands from the server, not on a typed rename', () => {
     const animate = mock(() => ({}) as Animation)
-    const view = render(<Row text="New session" />)
+    const view = render(<Row text="New chat" />)
     ;(screen.getByTestId('row') as HTMLElement).animate = animate as unknown as HTMLElement['animate']
 
     act(() => view.rerender(<Row text="Typed name" />))

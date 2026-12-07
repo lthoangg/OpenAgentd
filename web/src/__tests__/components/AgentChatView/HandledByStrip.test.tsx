@@ -24,7 +24,7 @@ describe("HandledByStrip", () => {
     const strip = screen.getByRole("status")
     expect(strip).toHaveTextContent("Handled by the agent in app")
     expect(strip).toHaveTextContent("Orders API")
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open the session handling this, in app" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the chat handling this, in app" }))
     expect(onOpen).toHaveBeenCalledWith("app-session", "/r/app")
   })
 
@@ -41,7 +41,7 @@ describe("HandledByStrip", () => {
     ))
 
     expect(screen.getByRole("status")).toHaveTextContent("Started by Fix the flaky test")
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open the session that started this: Fix the flaky test" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the chat that started this: Fix the flaky test" }))
     expect(onOpenParent).toHaveBeenCalledTimes(1)
   })
 
@@ -49,7 +49,7 @@ describe("HandledByStrip", () => {
     const onOpenParent = mock(() => {})
     render(withClient(<HandledByStrip sentFrom={null} parentSessionId="parent-2" onOpenSession={() => {}} onOpenParent={onOpenParent} />))
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open the session that started this" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the chat that started this" }))
     expect(onOpenParent).toHaveBeenCalledTimes(1)
   })
 

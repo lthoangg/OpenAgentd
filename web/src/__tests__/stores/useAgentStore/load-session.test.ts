@@ -480,7 +480,7 @@ describe("loadSession", () => {
   it("sets fallback error for non-Error throws", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject("timeout"))
     await useAgentStore.getState().loadSession("sess-1")
-    expect(failureOf(useAgentStore.getState(), 'load')).toBe("Couldn't load session")
+    expect(failureOf(useAgentStore.getState(), 'load')).toBe("Couldn't load chat")
   })
 
   // Coming back to the phone app: the real store and the real toast store,

@@ -15,7 +15,7 @@
  * ``>`` first searches commands only.
  *
  * A command with a ``page`` opens a nested list in place, which may hold
- * pages of its own (Switch Workspace/Session… → a workspace → its sessions).
+ * pages of its own (Switch Workspace/Chat… → a workspace → its sessions).
  * → opens the highlighted command's page once the caret is at the end of the
  * query; ← on an empty query steps back one level, to the command that
  * opened it.
@@ -441,7 +441,7 @@ export function CommandPalette({
       if (sessionItems) {
         const ranked = rankSessions(sessionItems, text).slice(0, MAX_SESSION_ROWS)
         const rows = cmdRows(ranked.map(sessionCommand))
-        out.push({ key: 'sessions', heading: 'Sessions', rows, loading: rows.length === 0 && sessionsLoading })
+        out.push({ key: 'sessions', heading: 'Chats', rows, loading: rows.length === 0 && sessionsLoading })
       }
       if (hasFiles && fileText) {
         const files = rankFiles(workspaceFiles, fileText, MAX_GROUPED_FILE_ROWS)
@@ -593,8 +593,8 @@ export function CommandPalette({
   // Names: the overlay is "Command palette"; ⌘P's scope is "Find file". The
   // prompt lists only what this palette can actually search.
   const allPrompt = hasFiles
-    ? hasSessions ? 'Search commands, sessions and files' : 'Search commands and files'
-    : hasSessions ? 'Search commands and sessions' : 'Search commands'
+    ? hasSessions ? 'Search commands, chats and files' : 'Search commands and files'
+    : hasSessions ? 'Search commands and chats' : 'Search commands'
   const searchLabel = page ? page.title : filesScoped ? 'Find file' : allPrompt
   const placeholder = page ? page.page.placeholder : filesScoped ? 'Find file…' : `${allPrompt}…`
   const activeRow = byIdx.get(activeIdx)

@@ -235,7 +235,7 @@ async function openSessionSheet(title: string): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByText(title).closest('button') as HTMLElement, { pointerType: 'touch', clientX: 20, clientY: 20 })
   return waitFor(
     () => {
-      const found = screen.queryByText('Choose a session action.')?.closest('[data-bottom-sheet]')
+      const found = screen.queryByText('Choose a chat action.')?.closest('[data-bottom-sheet]')
       if (!found) throw new Error('no session sheet yet')
       return found as HTMLElement
     },
@@ -290,10 +290,10 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(screen.getByText('Release notes')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open workspace project' })).toBeTruthy()
     expect(screen.getByText('Fix login redirect loop')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'View options' })).toBeTruthy()
     // The search field replaces the header's own Search icon.
-    expect(screen.queryByRole('button', { name: 'Search sessions' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Search chats' })).toHaveLength(1)
   })
 
   it('marks a workspace row when a session inside waits for you', async () => {
@@ -322,7 +322,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: '1 worktree' }))
     const sheet = document.querySelector<HTMLElement>('[data-worktree-sheet]')!
     const row = within(sheet).getByRole('radio', { name: /task-a/ })
-    expect(row.textContent).toContain('0 sessions')
+    expect(row.textContent).toContain('0 chats')
     expect(row.innerHTML).not.toContain('font-mono')
     expect(within(sheet).getByRole('button', { name: /Create worktree/ })).toBeTruthy()
   })
@@ -410,7 +410,7 @@ describe('Sidebar page mode: search', () => {
 
     fireEvent.click(field)
 
-    expect(screen.getByPlaceholderText('Search sessions')).toBeTruthy()
+    expect(screen.getByPlaceholderText('Search chats')).toBeTruthy()
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(scrollerEl(view.container)).toBeNull()
     // The small title takes over while the large one is gone.
@@ -418,7 +418,7 @@ describe('Sidebar page mode: search', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(screen.queryByPlaceholderText('Search sessions')).toBeNull()
+    expect(screen.queryByPlaceholderText('Search chats')).toBeNull()
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
     expect(view.container.querySelector('[data-sessions-page-bar]')?.hasAttribute('data-title-visible')).toBe(false)
   })
@@ -426,9 +426,9 @@ describe('Sidebar page mode: search', () => {
   it('has no Cancel in the drawer, which keeps its own Search toggle', async () => {
     await renderSidebar({ mobileOpen: true })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Search sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }))
 
-    expect(screen.getByPlaceholderText('Search sessions')).toBeTruthy()
+    expect(screen.getByPlaceholderText('Search chats')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
   })
 })
@@ -565,9 +565,9 @@ describe('Sidebar page mode: swipe actions', () => {
 
     fireEvent.click(within(swipeRow).getByRole('button', { name: 'Delete' }))
 
-    expect(screen.queryByText('Delete this session?')).toBeNull()
+    expect(screen.queryByText('Delete this chat?')).toBeNull()
     expect(deleteSessionMutate).toHaveBeenCalledTimes(1)
-    const toast = useToastStore.getState().toasts.find((t) => t.title === 'Session deleted')
+    const toast = useToastStore.getState().toasts.find((t) => t.title === 'Chat deleted')
     expect(toast?.action?.label).toBe('Undo')
   })
 
@@ -620,13 +620,13 @@ describe('Sidebar page mode: swipe actions', () => {
 
     const sheet = await waitFor(
       () => {
-        const found = screen.queryByText('Choose a session action.')?.closest('[data-bottom-sheet]')
+        const found = screen.queryByText('Choose a chat action.')?.closest('[data-bottom-sheet]')
         if (!found) throw new Error('no session sheet yet')
         return found as HTMLElement
       },
       { timeout: 1500 },
     )
-    expect(within(sheet).getByRole('button', { name: 'Delete session' })).toBeTruthy()
+    expect(within(sheet).getByRole('button', { name: 'Delete chat' })).toBeTruthy()
   })
 })
 describe('Sidebar page mode: section order', () => {
@@ -643,7 +643,7 @@ describe('Sidebar page mode: section order', () => {
     const header = view.container.querySelector('[data-sessions-page-header]') as HTMLElement
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
-    const workspaces = screen.getByRole('heading', { name: 'Workspaces' })
+    const workspaces = screen.getByRole('heading', { name: 'Projects' })
 
     // Under the large title and search field, above everything else.
     expect(before(header, needsYou)).toBe(true)
@@ -659,7 +659,7 @@ describe('Sidebar page mode: section order', () => {
     const needsYou = screen.getByRole('region', { name: 'Needs you' })
     const pinned = screen.getByRole('region', { name: 'Pinned' })
     expect(before(needsYou, pinned)).toBe(true)
-    expect(before(pinned, screen.getByRole('heading', { name: 'Workspaces' }))).toBe(true)
+    expect(before(pinned, screen.getByRole('heading', { name: 'Projects' }))).toBe(true)
   })
 
   it('lists the waiting sessions once in Status grouping, as the sidebar does', async () => {
@@ -726,7 +726,7 @@ describe('Sidebar page mode: deleting the chat kept under Sessions', () => {
     await renderPage({ currentSessionId: 's-1' })
 
     const sheet = await openSessionSheet('Fix login redirect loop')
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Delete chat' }))
 
     expect(deleteSessionMutate).toHaveBeenCalledTimes(1)
     expect(navigate).not.toHaveBeenCalled()
@@ -751,7 +751,7 @@ describe('Sidebar page mode: deleting the chat kept under Sessions', () => {
     await renderSidebar({ mobileOpen: true, currentSessionId: 's-1' })
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Fix login redirect loop' }))
-    fireEvent.click(within(screen.getByText('Choose a session action.').closest('[data-bottom-sheet]') as HTMLElement).getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(within(screen.getByText('Choose a chat action.').closest('[data-bottom-sheet]') as HTMLElement).getByRole('button', { name: 'Delete chat' }))
 
     expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 's-2' }, replace: true })
   })

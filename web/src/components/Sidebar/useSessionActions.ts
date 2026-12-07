@@ -80,16 +80,16 @@ export function useSessionActions({
     const pinned = !session.pinned_at
     setSessionPinned.mutate(
       { id: session.id, pinned },
-      { onError: () => pushToast({ tone: 'error', title: pinned ? "Couldn't pin session" : "Couldn't unpin session" }) },
+      { onError: () => pushToast({ tone: 'error', title: pinned ? "Couldn't pin chat" : "Couldn't unpin chat" }) },
     )
   }
 
   const openInNewWindow = (session: SessionResponse) => {
     openSessionInNewWindow({ session }).catch((err) => {
-      console.error("Couldn't open session in new window:", err)
+      console.error("Couldn't open chat in new window:", err)
       pushToast({
         tone: 'error',
-        title: "Couldn't open session in new window",
+        title: "Couldn't open chat in new window",
         description: sessionWindowErrorDescription(err, 'Desktop window creation failed.'),
       })
     })
@@ -124,7 +124,7 @@ export function useSessionActions({
   const handleSessionRename = (session: SessionResponse, title: string) => {    setEditingSessionId(null)
     updateSessionTitle.mutate(
       { id: session.id, title },
-      { onError: () => pushToast({ tone: 'error', title: "Couldn't rename session" }) },
+      { onError: () => pushToast({ tone: 'error', title: "Couldn't rename chat" }) },
     )
   }
 
@@ -166,7 +166,7 @@ export function useSessionActions({
       })
     }
     // The ellipsis says a dialog follows, which only a working session gets.
-    actions.push({ id: 'delete', label: sessionWorking(session) ? 'Delete session…' : 'Delete session', icon: Trash2, danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
+    actions.push({ id: 'delete', label: sessionWorking(session) ? 'Delete chat…' : 'Delete chat', icon: Trash2, danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
     return actions
   }
 
@@ -195,7 +195,7 @@ export function useSessionActions({
     const undo = new AbortController()
     const toastId = pushToast({
       tone: 'info',
-      title: 'Session deleted',
+      title: 'Chat deleted',
       description: target.title || 'Untitled',
       action: {
         label: 'Undo',
@@ -223,12 +223,12 @@ export function useSessionActions({
             if (!worktree) return
             void queryClient.invalidateQueries({ queryKey: queryKeys.coding.tree() })
             pushToast(worktree.removed
-              ? { tone: 'info', title: `Removed worktree ${worktree.name}`, description: 'Its last session was deleted.' }
-              : { tone: 'info', title: `Kept worktree ${worktree.name}`, description: `Not removed with its last session: ${worktree.reason ?? 'it holds work'}.` })
+              ? { tone: 'info', title: `Removed worktree ${worktree.name}`, description: 'Its last chat was deleted.' }
+              : { tone: 'info', title: `Kept worktree ${worktree.name}`, description: `Not removed with its last chat: ${worktree.reason ?? 'it holds work'}.` })
           },
           onError: () => {
             if (undo.signal.aborted) return
-            pushToast({ tone: 'error', title: "Couldn't delete session" })
+            pushToast({ tone: 'error', title: "Couldn't delete chat" })
           },
         },
       ),

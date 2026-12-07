@@ -63,7 +63,7 @@ describe("a team call's agent link", () => {
 
     const row = screen.getByRole('button', { name: /Expand team details/ })
     expect(row.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(screen.getByRole('button', { name: 'Open agent#1 session, Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent#1 chat, Done' }))
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/app' }])
     // The chip sits in the row line; a tap on it opens the session and leaves the row shut.
     const chip = row.querySelector('[data-row-link]') as HTMLElement
@@ -84,7 +84,7 @@ describe("a team call's agent link", () => {
       />,
       [member({ status: 'working', running: true })],
     )
-    expect(screen.getByRole('button', { name: 'Open agent#1 session, Running' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#1 chat, Running' })).toBeTruthy()
   })
 
   it('reads a running turn as Running even after the link failed (the user chats in it)', () => {
@@ -97,7 +97,7 @@ describe("a team call's agent link", () => {
       />,
       [member({ status: 'notified', running: true })],
     )
-    expect(screen.getByRole('button', { name: 'Open agent#1 session, Running' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#1 chat, Running' })).toBeTruthy()
   })
 
   it('finds an agent by the session its answer names, and shows the handle the roster knows it by', () => {
@@ -110,7 +110,7 @@ describe("a team call's agent link", () => {
       />,
       [member({ handle: 'agent#9', status: 'working', running: true })],
     )
-    expect(screen.getByRole('button', { name: 'Open agent#9 session, Running' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open agent#9 chat, Running' })).toBeTruthy()
   })
 
   it('opens an agent started in another workspace in that workspace, before the roster knows it', () => {
@@ -128,7 +128,7 @@ describe("a team call's agent link", () => {
     renderWithRoster(<ToolCall name="team" args={JSON.stringify({ workspace: 'infra', message: 'x' })} done result={STARTED_ELSEWHERE} />, [
       member({ handle: 'agent#2', workspace: '/r/infra', workspace_name: 'infra', running: true, status: 'working' }),
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'Open agent#2 session, Running' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open agent#2 chat, Running' }))
     expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }])
   })
 

@@ -1,5 +1,5 @@
 /**
- * Settings → Sessions → Titles: name each session from its first message with
+ * Settings → Chats → Titles: name each session from its first message with
  * a small model, and optionally rename it from its summary.
  */
 import { useMemo } from 'react'
@@ -53,7 +53,7 @@ export function useTitlesPart(): SettingsPart {
     normalize: normalizeTitles,
     hydrate: hydrateTitles,
     onSave: (value) => updateTitles.mutateAsync(value),
-    successTitle: 'Session title settings saved',
+    successTitle: 'Chat title settings saved',
   })
   const modelError = validateModel(draft.value.model, { validValues: textModels.map((m) => m.id) })
 
@@ -65,7 +65,7 @@ export function useTitlesPart(): SettingsPart {
     error: titlesQ.error,
     body: (
       <PanelSection key="titles" title="Titles" flush>
-        <PanelRow label="Name sessions automatically" htmlFor="titles-enabled" description="From the first message.">
+        <PanelRow label="Name chats automatically" htmlFor="titles-enabled" description="From the first message.">
           <Switch
             id="titles-enabled"
             checked={draft.value.enabled}

@@ -48,11 +48,11 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
       title: 'App',
       entries: [
         app('commandPalette', 'Command palette'),
-        app('newSession', 'New session'),
+        app('newSession', 'New chat'),
         app('quickOpen', 'Find file'),
-        app('switchWorkspace', 'Switch workspace/session'),
-        app('workspaceSessions', 'Sessions in this workspace'),
-        app('searchSessions', 'Search sessions'),
+        app('switchWorkspace', 'Switch workspace/chat'),
+        app('workspaceSessions', 'Chats in this workspace'),
+        app('searchSessions', 'Search chats'),
         app('sidebar', 'Toggle sidebar'),
         app('openWorkspace', 'Open workspace'),
         app('settings', 'Settings'),
@@ -79,7 +79,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         keys('Earlier and later sent messages', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
         keys('Previous prompt', promptKeys.previous),
         keys('Next prompt', promptKeys.next),
-        app('findInSession', 'Find in session (from the chat)'),
+        app('findInSession', 'Find in chat'),
       ],
     },
     {
@@ -109,7 +109,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
     {
       title: 'Moving around',
       entries: [
-        app('nextNeedsYou', 'Next session that needs you'),
+        app('nextNeedsYou', 'Next chat that needs you'),
         keys('Next and previous area', NEXT_REGION_CHORD, PREV_REGION_CHORD),
         keys('Next and previous control', { key: 'Tab' }, { key: 'Tab', shift: true }),
         keys('Previous and next sidebar row', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
@@ -160,7 +160,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
           title: 'From any app (when Global Shortcuts is on)',
           entries: [
             keys('Show OpenAgentd', { key: 'O', mod: true, alt: true }),
-            keys('Next session that needs you', { key: 'J', mod: true, alt: true }),
+            keys('Next chat that needs you', { key: 'J', mod: true, alt: true }),
           ],
         }]
       : []),

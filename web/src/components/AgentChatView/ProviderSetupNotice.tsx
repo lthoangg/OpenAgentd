@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 
-const DEFAULT_MESSAGE = 'Sign in or add a key once, and every session can use it.'
+const DEFAULT_MESSAGE = 'Sign in or add a key once, and every chat can use it.'
 
 /**
  * One notice for "chat cannot run until a provider is set up". It covers both
@@ -37,7 +37,7 @@ export function ProviderSetupNotice({
   const title = named ? `Connect ${named.label} to keep chatting` : 'Connect a model to start chatting'
   // A model reads `provider:model` in mono wherever it appears.
   const message = setupMessage ?? (named ? (
-    <>This session runs <span className="font-mono">{named.model}</span>, but {named.label} is not connected. Connect it, or choose another model.</>
+    <>This chat runs <span className="font-mono">{named.model}</span>, but {named.label} is not connected. Connect it, or choose another model.</>
   ) : DEFAULT_MESSAGE)
 
   return (

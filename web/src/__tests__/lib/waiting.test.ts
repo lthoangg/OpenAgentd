@@ -22,9 +22,9 @@ describe('waitingText', () => {
   const text = (items: WaitingItem[]) => waitingText(countWaiting(items))
 
   it('names what the session waits for', () => {
-    expect(text([session()])).toBe('Waiting for 1 session')
+    expect(text([session()])).toBe('Waiting for 1 chat')
     expect(text([command(1, true)])).toBe('Waiting for 1 command')
-    expect(text([session(), session('needs_input'), command(1, true), command(2, true)])).toBe('Waiting for 2 sessions and 2 commands')
+    expect(text([session(), session('needs_input'), command(1, true), command(2, true)])).toBe('Waiting for 2 chats and 2 commands')
   })
 
   it('does not call a server something it waits for', () => {

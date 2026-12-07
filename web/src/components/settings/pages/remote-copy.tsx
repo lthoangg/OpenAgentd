@@ -61,11 +61,11 @@ export const NOTICES: Record<CloudNotice, NoticeCopy> = {
   roles: { body: 'A device can only get the roles it asked for, and needs at least one.' },
   revoked: {
     title: 'This device was removed from your account.',
-    body: 'It was signed out and keeps working on its own. Your local sessions and settings are unchanged.',
+    body: 'It was signed out and keeps working on its own. Your local chats and settings are unchanged.',
   },
   deleted: {
     title: 'Account deleted.',
-    body: 'This device was signed out and keeps working on its own. Your local sessions and settings are unchanged.',
+    body: 'This device was signed out and keeps working on its own. Your local chats and settings are unchanged.',
   },
   denied: { body: 'Sign-in was denied on the account page.' },
   commit_mismatch: { body: 'Not added. Try again.' },
@@ -76,7 +76,7 @@ export const NOTICES: Record<CloudNotice, NoticeCopy> = {
   wrong_number: { body: WRONG_NUMBER, tone: 'warning' },
   invite_invalid: { body: 'That is not an invitation link. Copy it again from the inviting device.' },
   join_ended: { body: JOIN_ENDED },
-  signed_out: { body: 'Signed out. Local sessions and settings are unchanged.' },
+  signed_out: { body: 'Signed out. Local chats and settings are unchanged.' },
   rate_limited: {
     body: 'OpenAgentd is getting too many requests from this network. Try again in a few minutes.',
     tone: 'warning',

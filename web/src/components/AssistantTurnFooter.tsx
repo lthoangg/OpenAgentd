@@ -250,7 +250,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
               onClick={openInUsage}
               className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9"
             >
-              Open session in Usage
+              Open chat in Usage
             </button>
             </div>
           </BottomSheet>
@@ -290,7 +290,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
               onClick={openInUsage}
               className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring) pointer-coarse:min-h-9"
             >
-              Open session in Usage
+              Open chat in Usage
             </button>
           </PopoverContent>
         </Popover>

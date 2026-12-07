@@ -188,7 +188,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
           <Copy />
         </HeaderAction>
         {/* "…": it opens a confirmation. */}
-        <HeaderAction label="Delete side questions…" tooltip={count === 0 ? 'No side questions yet' : 'Delete all side questions of this session'} disabled={count === 0} onClick={() => setConfirmClear(true)}>
+        <HeaderAction label="Delete side questions…" tooltip={count === 0 ? 'No side questions yet' : 'Delete all side questions of this chat'} disabled={count === 0} onClick={() => setConfirmClear(true)}>
           <Trash2 />
         </HeaderAction>
         <CloseButton size="icon-xs" label="Close side questions" onClick={() => store.dismiss(sessionId)} />
@@ -227,7 +227,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
       open={confirmClear}
       onOpenChange={setConfirmClear}
       title="Delete all side questions?"
-      description="Every side question and answer of this session is deleted. They were never part of the chat, and this can't be undone."
+      description="Every side question and answer of this chat is deleted. They were never part of the chat, and this can't be undone."
       confirmLabel="Delete side questions"
       onConfirm={onClear}
     />

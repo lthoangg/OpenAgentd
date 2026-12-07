@@ -134,7 +134,7 @@ describe('Account page', () => {
     shell({ state: 'guest', notice: 'revoked', supported: true }, { cloud_sign_in: () => status })
     render(<PhoneAccountContent />)
 
-    expect(await screen.findByText('It was signed out and keeps working on its own. Your local sessions and settings are unchanged.')).toBeTruthy()
+    expect(await screen.findByText('It was signed out and keeps working on its own. Your local chats and settings are unchanged.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'First device, or no iPhone nearby? Sign in with Google' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -445,7 +445,7 @@ describe('connected account', () => {
     expect(anyway.disabled).toBe(true)
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'I have my recovery code' }))
     fireEvent.click(anyway)
-    expect(await screen.findByText('Signed out. Local sessions and settings are unchanged.')).toBeTruthy()
+    expect(await screen.findByText('Signed out. Local chats and settings are unchanged.')).toBeTruthy()
   })
 
   it('offers to let another device add devices before the only approver signs out', async () => {

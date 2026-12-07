@@ -46,7 +46,7 @@ describe('useUnreadStore', () => {
     expect(useUnreadStore.getState()).toMatchObject({ ids: ['ok'], failed: [] })
   })
 
-  it('keeps only the newest 200 sessions', () => {
+  it('keeps only the newest 200 chats', () => {
     for (let i = 0; i < 205; i += 1) useUnreadStore.getState().markUnread(`s${i}`)
     const { ids } = useUnreadStore.getState()
     expect(ids).toHaveLength(200)

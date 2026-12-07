@@ -143,7 +143,7 @@ describe('FlatSessionGroups', () => {
     })
 
     const draft = document.querySelector('[data-draft-session]')
-    expect(draft?.textContent).toContain('New session')
+    expect(draft?.textContent).toContain('New chat')
     expect(draft?.getAttribute('aria-current')).toBe('page')
     // The button's accessible name is its visible text; it is busy only while loading
     const showMore = screen.getAllByRole('button', { name: 'Show more' })
@@ -164,9 +164,9 @@ describe('FlatSessionGroups', () => {
   it('says so when there are no sessions', () => {
     setup({ groupBy: 'status', all: [] })
     // An empty state at row scale: sentence case, no trailing period.
-    expect(screen.getByText('No sessions yet').closest('[data-empty-state="compact"]')).toBeTruthy()
-    expect(screen.queryByText('No sessions yet.')).toBeNull()
-    expect(screen.queryByRole('status', { name: 'Loading sessions' })).toBeNull()
+    expect(screen.getByText('No chats yet').closest('[data-empty-state="compact"]')).toBeTruthy()
+    expect(screen.queryByText('No chats yet.')).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading chats' })).toBeNull()
   })
 
   describe('when the sessions fail to load', () => {
@@ -195,12 +195,12 @@ describe('FlatSessionGroups', () => {
       )
     }
 
-    it('says so with Retry instead of "No sessions yet", and lists them once it loads', async () => {
+    it('says so with Retry instead of "No chats yet", and lists them once it loads', async () => {
       const recover = failingBackend([session('s-1', 'First', '/repo/web', 0)])
       renderUnloaded('none')
 
-      expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load sessions.")
-      expect(screen.queryByText('No sessions yet')).toBeNull()
+      expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load chats.")
+      expect(screen.queryByText('No chats yet')).toBeNull()
 
       recover()
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -214,7 +214,7 @@ describe('FlatSessionGroups', () => {
       renderUnloaded('status', [running])
 
       const alert = await screen.findByRole('alert')
-      expect(alert.textContent).toContain("Couldn't load sessions.")
+      expect(alert.textContent).toContain("Couldn't load chats.")
       const runningGroup = screen.getByRole('region', { name: 'Running' })
       expect(within(runningGroup).getByText('Sidebar redesign')).toBeTruthy()
       expect(runningGroup.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -273,7 +273,7 @@ describe('FlatSessionGroups', () => {
     /** Titles of the list's own rows (not the ones nested under a sender). */
     const ownRows = (root: ParentNode = document) =>
       Array.from(root.querySelectorAll('[data-session-row]')).map((row) => row.querySelector('[data-sidebar-session]')?.getAttribute('title')?.split(' · ')[0])
-    const expandLinked = () => fireEvent.click(screen.getByRole('button', { name: 'Expand 2 sessions in other workspaces' }))
+    const expandLinked = () => fireEvent.click(screen.getByRole('button', { name: 'Expand 2 chats in other workspaces' }))
     const nested = () => Array.from(document.querySelectorAll('[data-linked-session]')).map((row) => row.getAttribute('data-linked-session'))
 
     for (const groupBy of ['date', 'none'] as const) {

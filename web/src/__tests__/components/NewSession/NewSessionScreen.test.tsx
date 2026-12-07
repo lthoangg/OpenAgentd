@@ -105,6 +105,8 @@ describe('NewSessionScreen', () => {
     expect(screen.getByRole('button', { name: 'Project: openagentd. Change project' }).textContent).toBe('openagentd')
     // The computer is a label, not a button.
     expect(screen.getByText(/^on /).tagName).not.toBe('BUTTON')
+    // Mid-sentence, "This computer" and "This server" read lower case.
+    expect(screen.getByText(/^on /).textContent).toMatch(/^on this (?:computer|server)$/)
     expect(screen.getByRole('textbox', { name: 'Composer' })).toBeTruthy()
     expect(screen.queryByText('main')).toBeNull()
   })

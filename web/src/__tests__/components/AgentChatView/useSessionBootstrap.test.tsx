@@ -128,7 +128,7 @@ describe('useSessionBootstrap type-to-focus', () => {
       <>
         <Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composer(insertText)} />
         <Dialog open onOpenChange={() => {}}>
-          <DialogContent><DialogTitle>Delete session?</DialogTitle><button type="button">Cancel</button></DialogContent>
+          <DialogContent><DialogTitle>Delete chat?</DialogTitle><button type="button">Cancel</button></DialogContent>
         </Dialog>
       </>,
     )

@@ -56,7 +56,7 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
 
-    expect(screen.getByLabelText('Session running')).toBeTruthy()
+    expect(screen.getByLabelText('Chat running')).toBeTruthy()
     expect(screen.getByText('Selected idle session')).toBeTruthy()
     expect(screen.getByText('Background running session')).toBeTruthy()
   })
@@ -81,7 +81,7 @@ describe('Sidebar workspace trust flow', () => {
 
     expect(screen.getByLabelText('Expand workspace project')).toBeTruthy()
     expect(screen.getByText('Background running session')).toBeTruthy()
-    expect(screen.getByLabelText('Session running')).toBeTruthy()
+    expect(screen.getByLabelText('Chat running')).toBeTruthy()
   })
 
   it('folds a workspace shut with the height motion, its rows staying until the fold ends', async () => {
@@ -132,7 +132,7 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
 
-    expect(screen.queryByLabelText('Session running')).toBeNull()
+    expect(screen.queryByLabelText('Chat running')).toBeNull()
   })
 
   /**
@@ -158,8 +158,8 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions(undefined)
 
-    expect(screen.getByLabelText('Session needs your input')).toBeTruthy()
-    expect(screen.queryByLabelText('Session running')).toBeNull()
+    expect(screen.getByLabelText('Chat needs your input')).toBeTruthy()
+    expect(screen.queryByLabelText('Chat running')).toBeNull()
   })
 
   it('loads more sessions from an explicit "Show more" row instead of a nested scroller', async () => {
@@ -378,7 +378,7 @@ describe('Sidebar workspace trust flow', () => {
 
     // No worktree/repo action menu: the chat root is not a repository.
     expect(screen.queryByLabelText('Actions for Chat')).toBeNull()
-    expect(screen.getByLabelText('New session in Chat')).toBeTruthy()
+    expect(screen.getByLabelText('New chat in Chat')).toBeTruthy()
   })
 
   // Gallery page 5: the phone's Chats lists projects that have chats. The

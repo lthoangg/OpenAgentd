@@ -37,7 +37,7 @@ export const APP_SHORTCUTS = {
   findInSession: { key: 'F' },
   quickOpen: { key: 'P', switcher: true },
   commandPalette: { key: 'K', switcher: true },
-  // The palette opened on Switch Workspace/Session…, or on the current
+  // The palette opened on Switch Workspace/Chat…, or on the current
   // workspace's sessions inside it.
   switchWorkspace: { key: 'L', switcher: true },
   workspaceSessions: { key: 'L', shift: true, switcher: true },

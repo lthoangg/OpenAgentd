@@ -63,7 +63,7 @@ describe('Sidebar workspace trust flow', () => {
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Old title'))
     await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
-    const input = screen.getByLabelText('Session title')
+    const input = screen.getByLabelText('Chat title')
     await user.clear(input)
     await user.type(input, 'New title{Enter}')
 
@@ -71,7 +71,7 @@ describe('Sidebar workspace trust flow', () => {
       { id: 'session-1', title: 'New title' },
       expect.objectContaining({ onError: expect.any(Function) }),
     )
-    expect(screen.queryByLabelText('Session title')).toBeNull()
+    expect(screen.queryByLabelText('Chat title')).toBeNull()
     expect(screen.queryByText('Edit session title')).toBeNull()
   })
 
@@ -92,7 +92,7 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.dblClick(screen.getByText('Old title'))
-    const input = screen.getByLabelText('Session title')
+    const input = screen.getByLabelText('Chat title')
     await user.clear(input)
     await user.type(input, '  New title  {Enter}')
 
@@ -120,15 +120,15 @@ describe('Sidebar workspace trust flow', () => {
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Old title'))
     await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
-    await user.clear(screen.getByLabelText('Session title'))
-    await user.type(screen.getByLabelText('Session title'), '   {Enter}')
-    expect(screen.queryByLabelText('Session title')).toBeNull()
+    await user.clear(screen.getByLabelText('Chat title'))
+    await user.type(screen.getByLabelText('Chat title'), '   {Enter}')
+    expect(screen.queryByLabelText('Chat title')).toBeNull()
 
     await user.click(screen.getByLabelText('More actions for Old title'))
     await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
-    await user.type(screen.getByLabelText('Session title'), 'Other{Escape}')
+    await user.type(screen.getByLabelText('Chat title'), 'Other{Escape}')
 
-    expect(screen.queryByLabelText('Session title')).toBeNull()
+    expect(screen.queryByLabelText('Chat title')).toBeNull()
     expect(screen.getByText('Old title')).toBeTruthy()
     expect(updateSessionTitleMutate).not.toHaveBeenCalled()
   })
@@ -159,7 +159,7 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete chat' }))
 
     expect(deleteSessionMutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'session-1', holdMs: 10000 }),
@@ -183,9 +183,9 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete chat' }))
 
-    const toast = useToastStore.getState().toasts.find((t) => t.title === 'Session deleted')
+    const toast = useToastStore.getState().toasts.find((t) => t.title === 'Chat deleted')
     expect(toast?.action?.label).toBe('Undo')
     const [target] = deleteSessionMutate.mock.calls.at(-1) as unknown as [{ undo: AbortSignal }]
     expect(target.undo.aborted).toBe(false)
@@ -206,14 +206,14 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete chat' }))
 
-    expect(screen.queryByText('Delete this session?')).toBeNull()
+    expect(screen.queryByText('Delete this chat?')).toBeNull()
     expect(deleteSessionMutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'session-1', holdMs: 10000 }),
       expect.objectContaining({ onError: expect.any(Function) }),
     )
-    const toast = useToastStore.getState().toasts.find((t) => t.title === 'Session deleted')
+    const toast = useToastStore.getState().toasts.find((t) => t.title === 'Chat deleted')
     expect(toast?.description).toBe('Delete me')
     expect(toast?.durationMs).toBe(10000)
     expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true })
@@ -229,7 +229,7 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete chat' }))
 
     const [target, options] = deleteSessionMutate.mock.calls.at(-1) as unknown as [
       { removeWorktree?: boolean },
@@ -238,12 +238,12 @@ describe('Sidebar workspace trust flow', () => {
     expect(target.removeWorktree).toBe(true)
     const titles = () => useToastStore.getState().toasts.map((t) => t.title)
     options.onSuccess({ worktree: null })
-    expect(titles()).toEqual(['Session deleted'])
+    expect(titles()).toEqual(['Chat deleted'])
     options.onSuccess({ worktree: { name: 'fix', removed: true } })
     expect(titles()).toContain('Removed worktree fix')
     options.onSuccess({ worktree: { name: 'wip', removed: false, reason: 'it has uncommitted changes' } })
     const kept = useToastStore.getState().toasts.find((t) => t.title === 'Kept worktree wip')
-    expect(kept?.description).toBe('Not removed with its last session: it has uncommitted changes.')
+    expect(kept?.description).toBe('Not removed with its last chat: it has uncommitted changes.')
   })
 
   it('asks before deleting a session whose agent is still working, since Undo does not restart it', async () => {
@@ -255,13 +255,13 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete session…' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete chat…' }))
 
     expect(deleteSessionMutate).not.toHaveBeenCalled()
-    expect(screen.getByText('Delete this session?')).toBeTruthy()
+    expect(screen.getByText('Delete this chat?')).toBeTruthy()
     expect(screen.getByText(/is still working\. Deleting stops it/)).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: 'Delete session' }))
+    await user.click(screen.getByRole('button', { name: 'Delete chat' }))
 
     expect(deleteSessionMutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'session-1', holdMs: 10000 }),

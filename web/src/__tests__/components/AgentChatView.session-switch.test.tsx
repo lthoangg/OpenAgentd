@@ -185,17 +185,17 @@ describe('AgentChatView — switching sessions', () => {
 
     expect(screen.getByTestId('transcript')).toBeTruthy()
     expect(screen.getByTestId('composer').hasAttribute('data-disabled')).toBe(true)
-    expect(screen.queryByRole('status', { name: 'Opening session…' })).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Opening chat…' })).toBeNull()
   })
 
   it('shows the conversation outline when there is no chat to keep on screen', () => {
     const { container } = render(<AgentChatView sessionId="session-b" workspace={null} sessionLoading />)
 
-    const status = screen.getByRole('status', { name: 'Opening session…' })
+    const status = screen.getByRole('status', { name: 'Opening chat…' })
     // Rulebook 10: the transcript's shape, not a spinner and a sentence.
     expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
     expect(container.querySelector('.animate-spin')).toBeNull()
-    expect(screen.queryByText('Opening session…')).toBeNull()
+    expect(screen.queryByText('Opening chat…')).toBeNull()
     expect(screen.queryByTestId('transcript')).toBeNull()
     // No workspace yet, so no real composer: its place is drawn instead.
     expect(screen.queryByTestId('composer')).toBeNull()
@@ -230,8 +230,8 @@ describe('AgentChatView — switching sessions', () => {
   it('says the session is not found instead of asking for a workspace', () => {
     render(<AgentChatView sessionId="gone" workspace={null} sessionNotFound />)
 
-    expect(screen.getByText('Session not found')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
+    expect(screen.getByText('Chat not found')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy()
     expect(screen.queryByText('No workspace attached')).toBeNull()
   })
 

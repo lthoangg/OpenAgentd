@@ -34,7 +34,7 @@ describe('errors utility', () => {
   })
 
   it('returns false for non-transient domain errors', () => {
-    expect(isTransientNetworkError(new Error('Session not found'))).toBe(false)
+    expect(isTransientNetworkError(new Error('Chat not found'))).toBe(false)
     expect(isTransientNetworkError(new Error('Invalid tool argument: path required'))).toBe(false)
     expect(isTransientNetworkError(new Error('Model not supported'))).toBe(false)
   })
@@ -65,7 +65,7 @@ describe('errors utility', () => {
     // The phone bridge answers 503 with its own sentence while the link is down.
     const linkDown = Object.assign(new Error('the link did not come up in time'), { status: 503 })
     expect(isTransientNetworkError(linkDown)).toBe(true)
-    expect(isTransientNetworkError(Object.assign(new Error('Session not found'), { status: 404 }))).toBe(false)
+    expect(isTransientNetworkError(Object.assign(new Error('Chat not found'), { status: 404 }))).toBe(false)
     expect(isTransientNetworkError(Object.assign(new Error('Internal error'), { status: 500 }))).toBe(false)
   })
 })

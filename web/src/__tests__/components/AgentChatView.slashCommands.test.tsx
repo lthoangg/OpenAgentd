@@ -167,8 +167,8 @@ describe('filterBaseSlashCommands', () => {
   it('says what each row does in the words the rest of the app uses', () => {
     const byId = Object.fromEntries(BASE_SLASH_COMMANDS.map((c) => [c.id, c.description]))
     expect(byId.summarize).toBe('Summarize earlier messages to make room')
-    expect(byId.new).toBe('Start a new session')
-    expect(byId.connectors).toBe('Connectors for this session')
+    expect(byId.new).toBe('Start a new chat')
+    expect(byId.connectors).toBe('Connectors for this chat')
   })
 
   it('does not show /init in coding mode without a workspace', () => {

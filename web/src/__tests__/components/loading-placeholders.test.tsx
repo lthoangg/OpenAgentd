@@ -26,12 +26,12 @@ const waitsABeat = (el: Element | null) => el?.classList.contains('oa-fade-in-la
 describe('loading placeholders wait a beat', () => {
   it('sidebar session skeleton', () => {
     render(<SessionRowsSkeleton />)
-    expect(waitsABeat(screen.getByRole('status', { name: 'Loading sessions' }))).toBe(true)
+    expect(waitsABeat(screen.getByRole('status', { name: 'Loading chats' }))).toBe(true)
   })
 
   it('Show more: placeholder rows where the next sessions land, not a spinner and "Loading…"', () => {
     const { container } = render(<ShowMoreRow loading count={7} onLoadMore={() => {}} />)
-    const rows = screen.getByRole('status', { name: 'Loading sessions' })
+    const rows = screen.getByRole('status', { name: 'Loading chats' })
     expect(rows.children).toHaveLength(3)
     expect(screen.queryByText('Loading…')).toBeNull()
     expect(container.querySelector('.animate-spin')).toBeNull()

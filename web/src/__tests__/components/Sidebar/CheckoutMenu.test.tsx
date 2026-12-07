@@ -85,7 +85,7 @@ describe('Sidebar workspace trust flow', () => {
     expect(fx.workspaceQueryArgs.at(-1)).toBe('/data/worktrees/project/task-a')
     // One checkout listed: the tag would only repeat the chip.
     expect(document.querySelector('[data-checkout-tag]')).toBeNull()
-    const newSession = screen.getByLabelText('New session in worktree task-a')
+    const newSession = screen.getByLabelText('New chat in worktree task-a')
     expect(newSession.className).toContain('pointer-coarse:size-9')
 
     await user.click(newSession)

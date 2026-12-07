@@ -109,13 +109,13 @@ export function ActivePlanSection({ plan, onClear, onOpen, clearing = false, sta
                 </Button>
               }
             />
-            <TooltipContent>Stops using this plan in the session; the file stays.</TooltipContent>
+            <TooltipContent>Stops using this plan in the chat; the file stays.</TooltipContent>
           </Tooltip>
           <ConfirmDialog
             open={confirmClear}
             onOpenChange={setConfirmClear}
             title="Clear this plan?"
-            description="The session stops following this plan and the agent no longer sees it. The plan file stays on disk."
+            description="The chat stops following this plan and the agent no longer sees it. The plan file stays on disk."
             confirmLabel="Clear plan"
             onConfirm={onClear}
           />

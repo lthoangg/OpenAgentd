@@ -37,7 +37,7 @@ function plural(n: number, one: string): string {
 
 /** What the session waits for (`2 sessions and 1 command`); `null` when it waits for nothing. */
 export function awaitedText(counts: WaitingCounts): string | null {
-  const parts = [counts.sessions > 0 && plural(counts.sessions, 'session'), counts.commands > 0 && plural(counts.commands, 'command')].filter(Boolean)
+  const parts = [counts.sessions > 0 && plural(counts.sessions, 'chat'), counts.commands > 0 && plural(counts.commands, 'command')].filter(Boolean)
   return parts.length > 0 ? parts.join(' and ') : null
 }
 

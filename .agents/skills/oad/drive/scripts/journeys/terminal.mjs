@@ -88,7 +88,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await expect(panel.locator(".xterm-rows")).toContainText("drive-42")
   })
 
-  await step("it ran in the session's workspace", async () => {
+  await step("it ran in the chat's workspace", async () => {
     await expect.poll(() => existsSync(`${demo}/${marker}`)).toBe(true)
   })
 

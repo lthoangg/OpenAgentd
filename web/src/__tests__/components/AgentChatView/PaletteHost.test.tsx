@@ -1,7 +1,7 @@
 /**
  * The palette's Sessions group wired to the app's data: session titles from
  * every workspace (the sidebar's recent list and title search), opened the
- * way the Switch Workspace/Session… pages open them.
+ * way the Switch Workspace/Chat… pages open them.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -67,7 +67,7 @@ function open(props: { sessionId?: string | null; onClose?: () => void } = {}) {
       <PaletteHost sessionId={props.sessionId ?? 'current'} commands={[]} onClose={props.onClose ?? (() => {})} />
     </QueryClientProvider>,
   )
-  return { user, input: screen.getByPlaceholderText('Search commands and sessions…') }
+  return { user, input: screen.getByPlaceholderText('Search commands and chats…') }
 }
 
 beforeEach(() => {
@@ -95,7 +95,7 @@ describe('PaletteHost — Sessions group', () => {
     const { user, input } = open()
 
     await user.type(input, 'login')
-    const group = await screen.findByRole('group', { name: 'Sessions' })
+    const group = await screen.findByRole('group', { name: 'Chats' })
     await within(group).findByText('Fix login bug')
 
     // The title that starts with the word first; a subagent, the open session
@@ -144,7 +144,7 @@ describe('PaletteHost — Sessions group', () => {
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
 
     await user.type(input, 'login')
-    const group = await screen.findByRole('group', { name: 'Sessions' })
+    const group = await screen.findByRole('group', { name: 'Chats' })
     await within(group).findByText('Old login chat')
     expect(within(group).queryByText('Fix login bug')).toBeNull()
 
@@ -162,7 +162,7 @@ describe('PaletteHost — Sessions group', () => {
 
     await user.type(input, 'login')
 
-    const group = await screen.findByRole('group', { name: 'Sessions' })
+    const group = await screen.findByRole('group', { name: 'Chats' })
     expect(within(group).getByRole('status', { name: 'Loading…' }).getAttribute('aria-live')).toBe('polite')
     expect(screen.queryByText(/No results match/)).toBeNull()
 

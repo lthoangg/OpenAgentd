@@ -2,7 +2,7 @@
  * /settings and /settings/<section> — deep links into Settings, which is a
  * modal: open it (on the section when it names one) and hand the URL back
  * to the workspace. Without this route "settings" read as a session id and
- * the window sat on "Opening session…".
+ * the window sat on "Opening chat…".
  */
 import { useEffect } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'

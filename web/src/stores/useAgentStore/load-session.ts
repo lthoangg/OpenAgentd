@@ -398,7 +398,7 @@ async function loadSessionImpl(
     set((draft) => {
       // A dropped connection is the banner's to report, and the reconnect
       // reloads this session: an error here stayed on screen after both.
-      if (!isTransientNetworkError(err)) applyFailure(draft, 'load', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't load session" })
+      if (!isTransientNetworkError(err)) applyFailure(draft, 'load', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't load chat" })
       draft.isLoadingHistory = false
     })
   }

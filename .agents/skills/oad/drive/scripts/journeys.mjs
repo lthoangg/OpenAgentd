@@ -90,7 +90,7 @@ async function runJourney(browser, name, run, width, report) {
       await page.goto(WEB_URL + path, { waitUntil: "load" })
     },
     /**
-     * Start a new session in the demo repository, opening the folder through
+     * Start a new chat in the demo repository, opening the folder through
      * the Open workspace dialog the first time and from the folder list after.
      */
     async newSessionInDemo() {

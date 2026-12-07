@@ -172,7 +172,7 @@ export function CheckoutMenu({
                   <span className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-sm text-(--color-text)">{row.name}</span>
                     <span className="block truncate text-meta text-(--color-text-muted)">
-                      {`${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'session' : 'sessions'}${running > 0 ? ` · ${running} running` : ''}`}
+                      {`${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'chat' : 'chats'}${running > 0 ? ` · ${running} running` : ''}`}
                     </span>
                   </span>
                   {checked && <Check size={16} aria-hidden="true" />}

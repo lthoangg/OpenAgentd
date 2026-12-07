@@ -286,7 +286,7 @@ describe('the account’s computers, in the one list', () => {
     expect(within(rowOf('Linux · 9C02 E1B7')).queryByText('In use')).toBeNull()
     expect(screen.queryByText('Not saved in this list')).toBeNull()
     expect(screen.queryByText(BRIDGE)).toBeNull()
-    fireEvent.click(within(mac).getByRole('button', { name: 'Open sessions on macOS · 3F9A 21C4' }))
+    fireEvent.click(within(mac).getByRole('button', { name: 'Open chats on macOS · 3F9A 21C4' }))
     expect(onOpenSessions).toHaveBeenCalledTimes(1)
   })
 

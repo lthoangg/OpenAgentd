@@ -182,14 +182,14 @@ export function WorkspaceTree({
 
       {!noChatsOnPhone && sourceWorkspaces.map((path) => {
         // Chat is pinned and not a repository: no worktrees, no rename, no
-        // removal — only the expand toggle and "New session" apply.
+        // removal — only the expand toggle and "New chat" apply.
         const sourceIsChat = isChatPath(path)
         const sourceLabel = sourceIsChat ? (chatWorkspace?.name ?? path) : workspaceLabel(path)
         const sourceGroups = sourceIsChat ? NO_GROUPS : groupsOf(path)
         const checkouts = repositoryCheckouts(path, workspaceByPath.get(path), removedWorktreePaths, checkoutFilter[path])
         const { worktrees, selectedWorktree } = checkouts
         const allCheckoutPaths = [path, ...worktrees.map((item) => item.path)]
-        // "New session" starts where the list points: the selected checkout.
+        // "New chat" starts where the list points: the selected checkout.
         const sessionTarget = checkouts.selected ?? path
         const sourceIsActive = path === activeWorkspace || path === activeWorktreeSource
         const sourceIsExpanded = expandedWorkspaces.has(path)
@@ -330,13 +330,13 @@ export function WorkspaceTree({
                       // Like session rows, the actions take no room at rest,
                       // so the folder name keeps the whole row.
                       className={`ml-1 ${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('')}`}
-                      aria-label={selectedWorktree ? `New session in worktree ${selectedWorktree.name}` : `New session in ${sourceLabel}`}
+                      aria-label={selectedWorktree ? `New chat in worktree ${selectedWorktree.name}` : `New chat in ${sourceLabel}`}
                     >
                       <Plus size={12} aria-hidden="true" />
                     </button>
                   }
                 />
-                <TooltipContent>{selectedWorktree ? `New session in ${selectedWorktree.name}` : 'New session'}</TooltipContent>
+                <TooltipContent>{selectedWorktree ? `New chat in ${selectedWorktree.name}` : 'New chat'}</TooltipContent>
               </Tooltip>
               {sourceIsChat ? (
                 // Chat has no actions menu; hold its slot so the + lines up

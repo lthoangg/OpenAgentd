@@ -65,7 +65,7 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "scheduled-tasks").shortcut).toBeUndefined()
     expect(byId(result.current, "collapse-sidebar").shortcut).toBe("Ctrl+B")
     expect(byId(result.current, "go-settings").shortcut).toBe("Ctrl+,")
-    expect(byId(result.current, "new-chat").label).toBe("New Session")
+    expect(byId(result.current, "new-chat").label).toBe("New Chat")
     expect(result.current.find((c) => c.id === "go-home")).toBeUndefined()
   })
 
@@ -108,7 +108,7 @@ describe("useAgentCommands — shortcut labels", () => {
     const withPlan = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan, hasPlan: true })))
     const cmd = byId(withPlan.result.current, "open-plan")
     expect(cmd.label).toBe("Open Plan")
-    expect(cmd.description).toBe("View or edit this session's plan")
+    expect(cmd.description).toBe("View or edit this chat's plan")
     cmd.action()
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
   })
@@ -263,7 +263,7 @@ describe("useAgentCommands — navigation", () => {
   it("offers the next session that needs you, with its in-app shortcut", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const cmd = byId(result.current, "next-needs-you")
-    expect(cmd.label).toBe("Next Session That Needs You")
+    expect(cmd.label).toBe("Next Chat That Needs You")
     // It runs the same openNextNeedsYou as ⌘J and the global shortcut (covered
     // in useNextNeedsYouShortcut.test.tsx); this hook test has no router to navigate.
     expect(cmd.shortcut).toMatch(/J$/)

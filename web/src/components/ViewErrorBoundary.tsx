@@ -41,7 +41,7 @@ export class ViewErrorBoundary extends Component<ViewErrorBoundaryProps, ViewErr
       <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-(--bg-page)">
         <ErrorNotice
           title="Couldn't show this view"
-          description="Something in it failed to render. The sidebar still works: try again, or open another session."
+          description="Something in it failed to render. The sidebar still works: try again, or open another chat."
           error={error}
           actions={<Button onClick={() => this.setState({ error: null })}>Retry</Button>}
         />

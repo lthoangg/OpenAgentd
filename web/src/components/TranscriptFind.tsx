@@ -136,7 +136,7 @@ export function TranscriptFind({ onClose }: { onClose: () => void }) {
   return (
     <div
       role="search"
-      aria-label="Find in session"
+      aria-label="Find in chat"
       data-find-skip=""
       className="absolute right-4 top-2 z-20 flex items-center gap-1 rounded-md border border-(--color-border-subtle) bg-(--bg-card) py-1 pl-2 pr-1 shadow-(--shadow-depth)"
     >
@@ -146,8 +146,8 @@ export function TranscriptFind({ onClose }: { onClose: () => void }) {
         value={query}
         onChange={(event) => { setQuery(event.target.value); setCurrent(0) }}
         onKeyDown={onKeyDown}
-        placeholder="Find in session"
-        aria-label="Find in session"
+        placeholder="Find in chat"
+        aria-label="Find in chat"
         autoComplete="off"
         spellCheck={false}
         className="h-7 w-48 bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none"

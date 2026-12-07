@@ -524,7 +524,7 @@ describe('PendingMessageQueue', () => {
 
       render(<PendingMessageQueue />)
 
-      const chip = screen.getByRole('button', { name: 'Open the sending session in api' })
+      const chip = screen.getByRole('button', { name: 'Open the sending chat in api' })
       expect(chip.textContent).toContain('From')
       expect(chip.textContent).toContain('api')
       expect(chip.className).toContain('pointer-coarse:min-h-9')
@@ -540,7 +540,7 @@ describe('PendingMessageQueue', () => {
   it('shows no chip for a message the user queued', () => {
     useAgentStore.setState({ sessionId: 'session-1', _pendingMessages: [{ id: 'p-1', sessionId: 'session-1', content: 'Mine' }] })
     render(<PendingMessageQueue />)
-    expect(screen.queryByRole('button', { name: /Open the sending session/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open the sending chat/ })).toBeNull()
   })
 
   // A steer left queued after a failed turn (its files are on another

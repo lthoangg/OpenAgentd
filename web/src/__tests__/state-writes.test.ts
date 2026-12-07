@@ -840,6 +840,19 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/account/InviteSheet.tsx', siblings: { sheet: 'the mirror of inviteSheet.current for drawing, set only by move' } },
   },
+  'oauth login': {
+    file: 'components/settings/pages/settings.models/oauth-login-state.ts',
+    // A ref, so the stream's callbacks read where the login is now; ``login`` mirrors it.
+    fields: ['oauthLogin.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.models/OAuthLoginDialog.tsx',
+      siblings: {
+        code: 'the address or code pasted: form input',
+        login: 'the mirror of oauthLogin.current for drawing, set only by move',
+      },
+    },
+  },
 }
 
 /**

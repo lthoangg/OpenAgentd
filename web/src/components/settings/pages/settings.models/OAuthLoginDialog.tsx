@@ -14,7 +14,18 @@ import { invalidateModelSetup } from '@/queries/model-setup'
 import { openExternalUrl } from '@/lib/open-external'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { useToastStore } from '@/stores/useToastStore'
-import { deviceCodeHelp, eventLabel, isBenignOAuthStreamClose, supportsMultipleCredentials } from './providerUtils'
+import {
+  justSignedIn,
+  loginAccount,
+  loginError,
+  loginEvents,
+  loginWorking,
+  NO_LOGIN,
+  oauthLoginMachine,
+  streamOf,
+  type OAuthLoginStep,
+} from './oauth-login-state'
+import { deviceCodeHelp, eventLabel, supportsMultipleCredentials } from './providerUtils'
 
 export function OAuthLoginDialog({
   provider,
@@ -37,37 +48,51 @@ export function OAuthLoginDialog({
    */
   renewsProviderSignIn?: boolean
 }) {
-  const [events, setEvents] = useState<OAuthLoginEvent[]>([])
-  const [error, setError] = useState<string | null>(null)
   const [code, setCode] = useState('')
   // The shared copy feedback: "Copied" for a moment, its timer stopped with the dialog.
   const { copied: codeCopied, copy } = useCopyFeedback()
-  const [authMode, setAuthMode] = useState<'device' | 'browser'>('device')
-  const [submittingCode, setSubmittingCode] = useState(false)
-  const openedUrlRef = useRef<string | null>(null)
-  const successHandledRef = useRef(false)
-  // Account the current login stream writes to. The stream reports it on its
-  // events (multi-credential plugins); until then it is the reconnect target.
-  const loginCredentialIdRef = useRef<string | undefined>(credentialId)
+  // The login (oauth-login-state). A ref, so the stream's callbacks read
+  // where it is now and a move says what it left; ``login`` mirrors it.
+  const oauthLogin = useRef(NO_LOGIN)
+  const [login, setLogin] = useState(NO_LOGIN)
+  /** Makes a move and returns the state it left. */
+  const move = useCallback((step: OAuthLoginStep) => {
+    const from = oauthLogin.current
+    oauthLogin.current = oauthLoginMachine.transition(from, step)
+    setLogin(oauthLogin.current)
+    return from
+  }, [])
+  // Each opening is a fresh attempt; closing ends it.
+  useEffect(() => {
+    if (open && oauthLogin.current.kind === 'closed') move({ type: 'open' })
+    if (!open && oauthLogin.current.kind !== 'closed') move({ type: 'close' })
+  }, [open, move])
   const queryClient = useQueryClient()
+  // Account the login writes to. The stream reports it on its events
+  // (multi-credential plugins); until then it is the reconnect target.
+  const credentialIdRef = useRef(credentialId)
+  const accountNow = useCallback(() => loginAccount(oauthLogin.current) ?? credentialIdRef.current, [])
   // Read through a ref: the login stream effect must not restart when the list
   // refreshes mid-login and this flips.
   const renewsProviderSignInRef = useRef(renewsProviderSignIn)
   useEffect(() => {
     renewsProviderSignInRef.current = renewsProviderSignIn
+    credentialIdRef.current = credentialId
   })
   // A renewed sign-in is a new reading: drop what was held for exactly that
   // account (or the provider-wide one), cooldown or sign-in block included.
   // Adding a different account touches neither.
   const renewUsage = useCallback(() => {
-    const account = loginCredentialIdRef.current
+    const account = accountNow()
     if (account) forgetProviderUsageKey(queryClient, provider.id, account)
     else if (renewsProviderSignInRef.current) forgetProviderUsageKey(queryClient, provider.id)
-  }, [queryClient, provider.id])
+  }, [queryClient, provider.id, accountNow])
+  const events = loginEvents(login)
+  const error = loginError(login)
   const latest = events.at(-1)
   const deviceEvent = events.find((event) => event.event === 'device_code')
-  const isSuccess = latest?.event === 'success'
-  const isWorking = open && !isSuccess && !error
+  const isSuccess = login.kind === 'signed-in'
+  const isWorking = loginWorking(login)
 
   const copyDeviceCode = async () => {
     if (!deviceEvent?.user_code) return
@@ -75,27 +100,25 @@ export function OAuthLoginDialog({
     await copy(deviceEvent.user_code)
   }
 
+  const stream = streamOf(login)
+  const streamN = stream?.n
+  const streamMode = stream?.mode
   useEffect(() => {
-    if (!open) return undefined
+    if (streamN === undefined) return undefined
+    const n = streamN
     const abort = new AbortController()
-    openedUrlRef.current = null
-    successHandledRef.current = false
-    loginCredentialIdRef.current = credentialId
     oauthLoginStream(
       provider.id,
       {
         onEvent: () => undefined,
-        onOAuthEvent: (event) => {
+        onOAuthEvent: (event: OAuthLoginEvent) => {
           // A late event of a superseded stream must not touch the new one.
           if (abort.signal.aborted) return
-          if (event.credential_id) loginCredentialIdRef.current = event.credential_id
-          setEvents((current) => [...current, event])
-          if (event.verification_uri && openedUrlRef.current !== event.verification_uri) {
-            openedUrlRef.current = event.verification_uri
-            void openExternalUrl(event.verification_uri)
-          }
-          if (event.event === 'success' && !successHandledRef.current) {
-            successHandledRef.current = true
+          const uri = event.verification_uri
+          const opened = uri !== undefined && loginEvents(oauthLogin.current).some((e) => e.verification_uri === uri)
+          const from = move({ type: 'event', n, event })
+          if (uri && !opened) void openExternalUrl(uri)
+          if (justSignedIn(from, oauthLogin.current)) {
             // A signed-in-again account is a new reading: drop what was held, cooldown included.
             renewUsage()
             void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providerModels(provider.id) })
@@ -120,21 +143,17 @@ export function OAuthLoginDialog({
               useToastStore.getState().push({ tone: 'success', title: `Signed in to ${provider.label}` })
             }
           }
-          if (event.event === 'failed') {
-            setError(event.message ?? "Couldn't sign in. Close this window and try once more.")
-          }
         },
         onError: (err) => {
-          if (successHandledRef.current && isBenignOAuthStreamClose(err.message)) return
-          setError(err.message)
+          if (!abort.signal.aborted) move({ type: 'stream_failed', n, message: err.message })
         },
       },
       abort.signal,
-      authMode === 'browser' ? 'browser' : undefined,
+      streamMode === 'browser' ? 'browser' : undefined,
       credentialId,
     )
     return () => abort.abort()
-  }, [authMode, credentialId, open, provider.id, provider.label, queryClient, renewUsage])
+  }, [streamN, streamMode, credentialId, provider.id, provider.label, queryClient, renewUsage, move])
 
   const hasAccounts = supportsMultipleCredentials(provider) && (provider.stored_credentials?.length ?? 0) > 0
   // The product leads: it is what the person subscribed to.
@@ -151,10 +170,7 @@ export function OAuthLoginDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) setAuthMode('device')
-        onOpenChange(nextOpen)
-      }}
+      onOpenChange={onOpenChange}
     >
       <DialogContent size="lg">
         <DialogHeader>
@@ -211,7 +227,7 @@ export function OAuthLoginDialog({
                   </Button>
                 )}
               </div>
-              {provider.id === 'codex' && authMode !== 'browser' && !isSuccess && (
+              {provider.id === 'codex' && streamMode !== 'browser' && oauthLoginMachine.can(login, { type: 'use_browser' }) && (
                 <div className="border-t border-(--color-border-subtle) bg-(--bg-page)/70 p-3 text-left sm:p-4">
                   <p className="text-xs text-(--color-text)">Work or school account?</p>
                   <p className="mt-1 text-xs leading-relaxed text-(--color-text-muted)">
@@ -221,11 +237,7 @@ export function OAuthLoginDialog({
                     className="mt-3 w-full"
                     size="sm"
                     variant="secondary"
-                    onClick={() => {
-                      setError(null)
-                      setEvents([])
-                      setAuthMode('browser')
-                    }}
+                    onClick={() => move({ type: 'use_browser' })}
                   >
                     Use browser sign-in instead
                   </Button>
@@ -238,26 +250,29 @@ export function OAuthLoginDialog({
               className="space-y-2 rounded-sm border border-(--color-border) bg-(--bg-page) p-3"
               onSubmit={(event) => {
                 event.preventDefault()
-                setSubmittingCode(true)
-                submitOAuthCallback(provider.id, code, loginCredentialIdRef.current)
-                  .then((result) => {
-                    setEvents((current) => [...current, { event: 'success', suggested_model: result.suggested_model }])
+                // A second press in the same frame finds the code already sent.
+                if (!oauthLoginMachine.can(oauthLogin.current, { type: 'submit_code' })) return
+                const n = oauthLogin.current.n
+                move({ type: 'submit_code' })
+                submitOAuthCallback(provider.id, code, accountNow()).then(
+                  (result) => {
+                    if (!justSignedIn(move({ type: 'code_accepted', n, suggested_model: result.suggested_model }), oauthLogin.current)) return
                     renewUsage()
                     void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providerModels(provider.id) })
                     void queryClient.invalidateQueries({ queryKey: queryKeys.settings.providers() })
                     void queryClient.invalidateQueries({ queryKey: queryKeys.agentFiles.registry() })
 
                     useToastStore.getState().push({ tone: 'success', title: `Signed in to ${provider.label}` })
-                  })
-                  .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-                  .finally(() => setSubmittingCode(false))
+                  },
+                  (err: unknown) => move({ type: 'code_failed', n, message: err instanceof Error ? err.message : String(err) }),
+                )
               }}
             >
               <label className="block text-xs text-(--color-text-muted)">
                 Paste the address or code your browser ended on
                 <Input value={code} onChange={(event) => setCode(event.target.value)} className="mt-1 min-h-9" autoComplete="off" />
               </label>
-              <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={!code.trim()} pending={submittingCode}>
+              <Button type="submit" size="sm" className="w-full sm:w-auto" disabled={!code.trim()} pending={login.kind === 'checking-code'}>
                 Finish signing in
               </Button>
             </form>

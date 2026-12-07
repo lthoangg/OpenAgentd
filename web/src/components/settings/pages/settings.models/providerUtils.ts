@@ -1,5 +1,4 @@
 import type { ModelCostInfo, OAuthLoginEvent, ProviderInfo } from '@/api/client'
-import { isTransientNetworkError } from '@/utils/errors'
 
 export const MODEL_LONG_PRESS_MS = 520
 export const MODEL_LONG_PRESS_MOVE_TOLERANCE = 10
@@ -132,11 +131,6 @@ export function eventLabel(event: OAuthLoginEvent): string {
   if (event.event === 'failed') return "Couldn't sign in"
   return event.message || event.event.replaceAll('_', ' ')
 }
-
-export function isBenignOAuthStreamClose(message: string): boolean {
-  return isTransientNetworkError(new Error(message))
-}
-
 
 export function deviceCodeHelp(providerId: string): string {
   if (providerId === 'codex') {

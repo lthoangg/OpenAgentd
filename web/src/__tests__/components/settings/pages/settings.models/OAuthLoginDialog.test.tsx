@@ -6,11 +6,11 @@ import { OAuthLoginDialog } from '@/components/settings/pages/settings.models/OA
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-type StreamCallbacks = { onOAuthEvent?: (event: OAuthLoginEvent) => void }
+type StreamCallbacks = { onOAuthEvent?: (event: OAuthLoginEvent) => void; onError?: (err: Error) => void }
 /** Args: providerId, callbacks, signal, mode, credentialId. */
-const streams: Array<{ callbacks: StreamCallbacks; signal: AbortSignal }> = []
+const streams: Array<{ callbacks: StreamCallbacks; signal: AbortSignal; mode: unknown }> = []
 const mockLoginStream = mock((...args: unknown[]) => {
-  streams.push({ callbacks: args[1] as StreamCallbacks, signal: args[2] as AbortSignal })
+  streams.push({ callbacks: args[1] as StreamCallbacks, signal: args[2] as AbortSignal, mode: args[3] })
 })
 const mockCallback = mock((..._args: unknown[]) => Promise.resolve({ ok: true }))
 
@@ -161,5 +161,62 @@ describe('OAuthLoginDialog: signing in, in the words of the person signing in', 
     render(<Harness p={chatgpt} credentialId="cred_1" />)
     const dialog = screen.getByRole('dialog', { name: 'Sign in to ChatGPT again' })
     expect(dialog.textContent).toContain('Sign in with the same account. This window updates when you are done.')
+  })
+})
+
+describe('OAuthLoginDialog: each attempt starts clean', () => {
+  beforeEach(() => {
+    streams.length = 0
+    mockLoginStream.mockClear()
+    mockCallback.mockClear()
+    mockCallback.mockImplementation(() => Promise.resolve({ ok: true }))
+  })
+  afterEach(cleanup)
+
+  const chatgpt: ProviderInfo = { ...provider, id: 'codex', label: 'ChatGPT' }
+
+  it('shows nothing of the last attempt when it opens again', () => {
+    const { rerender } = render(<Harness />)
+    emit(0, { event: 'started' })
+    emit(0, { event: 'failed', message: 'The provider said no.' })
+    expect(screen.getByText('The provider said no.')).toBeTruthy()
+    rerender(<Harness open={false} />)
+    rerender(<Harness open />)
+    expect(streams).toHaveLength(2)
+    expect(screen.queryByText('The provider said no.')).toBeNull()
+    expect(screen.queryByText('Technical details')).toBeNull()
+    expect(screen.getByText('Starting…')).toBeTruthy()
+  })
+
+  it('clears the device code and its error when switching to browser sign-in', () => {
+    render(<Harness p={chatgpt} />)
+    emit(0, { event: 'device_code', user_code: 'WDJB-MJHT', verification_uri: 'https://auth.example/device' })
+    act(() => streams[0].callbacks.onError?.(new Error('The device sign-in was refused.')))
+    fireEvent.click(screen.getByRole('button', { name: 'Use browser sign-in instead' }))
+    expect(streams).toHaveLength(2)
+    expect(streams[1].mode).toBe('browser')
+    expect(screen.queryByText('WDJB-MJHT')).toBeNull()
+    expect(screen.queryByText('The device sign-in was refused.')).toBeNull()
+  })
+
+  it('does not sign in the next attempt with an earlier attempt’s code answer', async () => {
+    let accept: (v: { ok: boolean }) => void = () => undefined
+    mockCallback.mockImplementation(() => new Promise((resolve) => { accept = resolve }))
+    const { rerender } = render(<Harness />)
+    emit(0, { event: 'code_required' })
+    await submitCode('c4')
+    rerender(<Harness open={false} />)
+    rerender(<Harness open />)
+    await act(async () => accept({ ok: true }))
+    expect(screen.queryByText('Signed in.')).toBeNull()
+    expect(screen.getByText('Starting…')).toBeTruthy()
+  })
+
+  it('stays signed in when the stream closes badly after success', () => {
+    render(<Harness />)
+    emit(0, { event: 'success' })
+    act(() => streams[0].callbacks.onError?.(new Error('network error')))
+    expect(screen.getByText('Signed in.')).toBeTruthy()
+    expect(screen.queryByText('network error')).toBeNull()
   })
 })

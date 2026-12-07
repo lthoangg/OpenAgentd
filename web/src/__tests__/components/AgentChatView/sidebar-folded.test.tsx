@@ -10,20 +10,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { AgentChatHeader } from '@/components/AgentChatView/AgentChatHeader'
 import { APP_SHORTCUTS } from '@/lib/app-shortcuts'
+import { headerProps } from '@/__tests__/helpers/chatview/header-props'
 
 function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>> = {}) {
-  const props: ComponentProps<typeof AgentChatHeader> = {
-    dragHandlers: {},
-    isMacOverlay: false,
-    isMobile: false,
-    workspace: '/Users/name/storefront',
-    sessionTitle: 'Fix checkout total rounding',
-    onSidebarToggle: () => undefined,
-    sessionId: 'session-1',
-    workspacePanel: null,
-    onWorkspaceFiles: () => undefined,
-    ...overrides,
-  }
+  const props = headerProps({ workspace: '/Users/name/storefront', sessionTitle: 'Fix checkout total rounding', ...overrides })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   return render(<QueryClientProvider client={client}><AgentChatHeader {...props} /></QueryClientProvider>)
 }

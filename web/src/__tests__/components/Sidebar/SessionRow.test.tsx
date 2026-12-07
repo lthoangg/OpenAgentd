@@ -380,15 +380,15 @@ describe('SessionRow weight and icons', () => {
   const idle: SessionResponse = { ...lead, subagents: undefined }
   const titleOf = () => screen.getByText('Refactor sidebar rows').parentElement as HTMLElement
 
-  it('emphasises the open row with medium weight, and no row is semibold', () => {
+  it('marks the open row with ink on its wash, not weight: every row is regular', () => {
     const { container, rerender } = render(row(() => {}, idle, { isCurrent: true }))
-    expect(titleOf().className.split(' ')).toContain('font-medium')
+    expect(titleOf().className.split(' ')).toContain('text-(--color-text)')
+    expect(container.innerHTML).not.toContain('font-medium')
     expect(container.innerHTML).not.toContain('font-semibold')
 
-    // A row that is not open is regular: one emphasis per row.
     rerender(row(() => {}, idle, { isCurrent: false }))
-    expect(titleOf().className).not.toContain('font-medium')
-    expect(container.innerHTML).not.toContain('font-semibold')
+    expect(titleOf().className.split(' ')).not.toContain('text-(--color-text)')
+    expect(container.innerHTML).not.toContain('font-medium')
   })
 
   it('draws every glyph at 12px, in the row and in its pin mark', () => {
@@ -450,10 +450,11 @@ describe('SessionRow count pills and child rows', () => {
       expect(button.className).toContain('h-(--spacing-list-row)')
       expect(button.className).toContain('text-xs')
       expect(button.className).not.toContain('h-6 ')
-      // The name is mono, medium; the title is regular, inheriting the row's text.
+      // The name is mono in ink; the title is regular, inheriting the row's text.
       const [name, title] = Array.from(button.querySelectorAll<HTMLElement>(':scope > span')).slice(-2)
-      expect(name.className).toContain('font-medium')
+      expect(name.className).not.toContain('font-medium')
       expect(name.className).toContain('font-mono')
+      expect(name.className).toContain('text-(--color-text)')
       expect(`${name.className} ${title.className}`).not.toContain('text-meta')
       expect(`${name.className} ${title.className}`).not.toContain('font-semibold')
     }
@@ -571,11 +572,11 @@ describe('SessionRow delegated sessions and the team roster', () => {
 })
 
 describe('DraftSessionRow', () => {
-  it('reads "New chat" upright in the open row\'s medium weight', () => {
+  it('reads "New chat" upright in the row\'s regular weight (two weights a view)', () => {
     const { container } = render(<DraftSessionRow label="acme" />)
 
     const title = screen.getByText('New chat')
-    expect(title.className).toContain('font-medium')
+    expect(title.className).not.toContain('font-medium')
     expect(title.className).not.toContain('italic')
     expect(title.className).not.toContain('font-semibold')
     // Chat rows have no icon; the empty slot keeps "New chat" in line with them.

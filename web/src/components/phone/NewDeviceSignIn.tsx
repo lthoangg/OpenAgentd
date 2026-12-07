@@ -116,7 +116,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (status.state === 'scanned') {
     return (
       <Body>
-        <p className="text-base font-medium text-(--color-text)">Tap Add on {phone}.</p>
+        <p className="text-base font-semibold text-(--color-text)">Tap Add on {phone}.</p>
         <p>Then pick the matching number it shows here.</p>
         <div><Button disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button></div>
       </Body>
@@ -132,7 +132,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
             <Button
               key={n}
               size="lg"
-              className="h-20 flex-1 font-mono text-3xl font-bold tabular-nums"
+              className="h-20 flex-1 font-mono text-3xl font-semibold tabular-nums"
               disabled={busy}
               onClick={() => pick.mutate(n)}
             >
@@ -168,7 +168,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (view === 'google') {
     return (
       <Body>
-        <p className="text-base font-medium text-(--color-text)">Sign in with Google</p>
+        <p className="text-base font-semibold text-(--color-text)">Sign in with Google</p>
         {signingIn ? (
           <>
             <p>

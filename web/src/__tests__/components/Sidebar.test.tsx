@@ -233,9 +233,9 @@ describe('Sidebar workspace trust flow', () => {
 
       await act(async () => { releaseTree() })
       const retry = await screen.findByRole('button', { name: 'Retry' })
-      // "Couldn't load X." with a straight apostrophe, in the compact error state.
-      expect(screen.getByText("Couldn't load workspaces.")).toBeTruthy()
-      expect(screen.getByRole('alert').querySelector('[data-empty-state="compact"]')).toBeTruthy()
+      // "Couldn't load X." with a straight apostrophe, in the one load error strip.
+      expect(screen.getByRole('alert').textContent).toBe("Couldn't load workspaces.")
+      expect(screen.getByRole('alert').closest('[data-load-error]')).toBeTruthy()
       expect(screen.queryByText('No workspaces yet')).toBeNull()
 
       failTree = false

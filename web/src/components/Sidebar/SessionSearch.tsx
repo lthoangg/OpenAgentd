@@ -148,7 +148,7 @@ export function SessionSearch({
           <button
             type="button"
             onClick={onClose}
-            className="flex min-h-(--phone-control) shrink-0 items-center px-1 text-sm font-medium text-(--color-accent) animate-in fade-in-0 slide-in-from-right-3 animation-duration-(--motion-base) ease-(--ease-out) active:opacity-60"
+            className="flex min-h-(--phone-control) shrink-0 items-center px-1 text-sm text-(--color-accent) animate-in fade-in-0 slide-in-from-right-3 animation-duration-(--motion-base) ease-(--ease-out) active:opacity-60"
           >
             Cancel
           </button>
@@ -189,7 +189,7 @@ export function SessionSearch({
         )}
         {recent.length > 0 && (
           <>
-            <h3 id="session-search-recent" className="pl-6 pr-1.5 pt-2 pb-1 text-meta font-medium text-(--color-text-subtle)">Recently opened</h3>
+            <h3 id="session-search-recent" className="pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-subtle)">Recently opened</h3>
             <ul aria-labelledby="session-search-recent" className="space-y-px">{recent.map(renderRow)}</ul>
           </>
         )}
@@ -203,7 +203,7 @@ export function SessionSearch({
                 const name = workspaceName(group.path)
                 return (
                   <section key={group.path}>
-                    <h3 className="truncate pl-6 pr-1.5 pt-2 pb-1 text-meta font-medium text-(--color-text-subtle)">
+                    <h3 className="truncate pl-6 pr-1.5 pt-2 pb-1 text-meta text-(--color-text-subtle)">
                       {name} · {group.sessions.length}
                     </h3>
                     <ul aria-label={`${name}, ${plural(group.sessions.length, 'chat')}`} className="space-y-px">

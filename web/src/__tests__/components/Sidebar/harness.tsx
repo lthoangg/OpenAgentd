@@ -232,9 +232,10 @@ mock.module('@/components/HealthDot', () => ({
 }))
 
 mock.module('@/components/ui/button', () => ({
-  Button: ({ children, variant, ...props }: React.ComponentProps<'button'> & { variant?: string }) => {
+  Button: ({ children, variant, size, pending, disabled, ...props }: React.ComponentProps<'button'> & { variant?: string; size?: string; pending?: boolean }) => {
     void variant
-    return <button {...props}>{children}</button>
+    void size
+    return <button {...props} disabled={disabled || pending}>{children}</button>
   },
   buttonVariants: () => '',
 }))

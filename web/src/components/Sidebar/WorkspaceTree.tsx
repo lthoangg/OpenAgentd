@@ -8,6 +8,7 @@
  * tree's load error, empty state, loading rows and workspace-group filter.
  */
 import type { Dispatch, SetStateAction } from 'react'
+import type { ReactNode } from 'react'
 import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
@@ -19,7 +20,8 @@ import { Button } from '@/components/ui/button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LongPressButton } from '@/components/ui/long-press-button'
-import { ROW_ACTION, ROW_TEXT_ACTION, rowActionsReveal } from '@/components/ui/list-row'
+import { LoadError } from '@/components/ui/load-error'
+import { ROW_ACTION, ROW_TEXT_ACTION, listRowSurface, rowActionsReveal } from '@/components/ui/list-row'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CountChip } from './CountChip'
@@ -28,7 +30,6 @@ import { checkoutCountLabel, orderWorkspacePaths, repositoryCheckouts, sessionAc
 import { isRemoving, type Removals } from './worktree-removal-state'
 import { MissingBadge } from './MissingBadge'
 import { SessionStatusMark } from './SessionStatusMark'
-import { SidebarLoadError } from './SidebarLoadError'
 import { TREE_INDENT_PX } from './tree-indent'
 import type { SessionActions } from './useSessionActions'
 import { NO_GROUPS, type WorkspaceTreeState } from './useWorkspaceTree'
@@ -139,11 +140,11 @@ export function WorkspaceTree({
   return (
     <div className="flex flex-1 flex-col pb-2">
       {workspaceTreeFailed && workspaceTree.length === 0 && (
-        <SidebarLoadError
-          title="Couldn't load workspaces."
+        <LoadError
+          message="Couldn't load workspaces."
           retrying={workspaceTreeRetrying}
           onRetry={() => { void refetchWorkspaceTree() }}
-          className="px-3 py-1.5"
+          className="mx-1.5 my-1"
         />
       )}
 
@@ -156,7 +157,6 @@ export function WorkspaceTree({
           className="px-3 py-3"
           action={(
             <Button type="button" size="sm" onClick={() => { onOpenWorkspace() }}>
-              <FolderPlus size={13} aria-hidden="true" />
               Open workspace…
             </Button>
           )}
@@ -165,20 +165,15 @@ export function WorkspaceTree({
 
       {activeGroupFilter && (
         // The group filter, named above the list, with a one-step way back.
-        <div className="mx-1.5 flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-subtle) pointer-coarse:h-9" data-sidebar-group-filter="">
-          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: groupColor(activeGroupFilter) }} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">
-            Group: <span className="font-mono text-(--color-text-2)">{activeGroupFilter.name}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setGroupFilter(null)}
-            className={ROW_TEXT_ACTION}
-            aria-label="Show all workspaces"
-          >
-            Show all
-          </button>
-        </div>
+        <FilterStrip
+          className="mx-1.5"
+          data-sidebar-group-filter=""
+          dot={groupColor(activeGroupFilter)}
+          prefix="Group: "
+          name={activeGroupFilter.name}
+          showAllLabel="Show all workspaces"
+          onShowAll={() => setGroupFilter(null)}
+        />
       )}
 
       {!noChatsOnPhone && sourceWorkspaces.map((path) => {
@@ -213,7 +208,7 @@ export function WorkspaceTree({
 
         return (
           <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile ? '' : undefined}>
-            <div className="group mx-1.5 flex h-(--spacing-list-row) items-center rounded-sm hover:bg-(--color-fill-hover)">
+            <div className={cn('group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control', listRowSurface())}>
               {/* The chevron folds; the name opens. Keyboard users fold with
                   ←/→ on the name, so the chevron is not a Tab stop. Its
                   padding keeps it over the session guide below. */}
@@ -222,7 +217,7 @@ export function WorkspaceTree({
                 tabIndex={-1}
                 data-sidebar-workspace-toggle=""
                 onClick={() => toggleWorkspaceExpanded(path)}
-                className="flex h-full shrink-0 items-center rounded-sm pl-1.5 pr-1 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:pr-4.75"
+                className="flex h-full shrink-0 items-center rounded-control pl-1.5 pr-1 text-(--color-text-muted) hover:text-(--color-text) pointer-coarse:pr-4.75"
                 aria-expanded={sourceIsExpanded}
                 aria-label={`${sourceIsExpanded ? 'Collapse' : 'Expand'} workspace ${sourceLabel}`}
               >
@@ -254,7 +249,7 @@ export function WorkspaceTree({
                         event.preventDefault()
                         setDesktopWorkspaceActions({ path, sessionPath: sessionTarget, x: event.clientX, y: event.clientY })
                       }}
-                      className="flex h-full min-w-0 flex-1 items-center gap-1.5 truncate rounded-sm pr-1.5 text-left text-xs"
+                      className="flex h-full min-w-0 flex-1 items-center gap-1.5 truncate rounded-control pr-1.5 text-left text-xs"
                       aria-label={`Open workspace ${sourceLabel}`}
                       aria-description={sourceIsExpanded ? 'Expanded' : 'Collapsed'}
                     >
@@ -263,7 +258,6 @@ export function WorkspaceTree({
                       <span
                         className={cn(
                           'truncate',
-                          sourceIsActive && 'font-medium',
                           sourceMissing
                             ? 'text-(--color-text-muted)'
                             : sourceIsActive ? 'text-(--color-text)' : 'text-(--color-text-2) group-hover:text-(--color-text)',
@@ -379,19 +373,11 @@ export function WorkspaceTree({
                 {checkouts.selected && sourceIsExpanded && (
                   // The active filter, named where its sessions are, with
                   // a one-step way back to every checkout.
-                  <div className="flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-subtle) pointer-coarse:h-9">
-                    <span className="min-w-0 flex-1 truncate font-mono text-(--color-text-2)">
-                      {selectedWorktree?.name ?? 'Workspace'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => selectCheckout(path, null)}
-                      className={ROW_TEXT_ACTION}
-                      aria-label={`Show all worktrees in ${sourceLabel}`}
-                    >
-                      Show all
-                    </button>
-                  </div>
+                  <FilterStrip
+                    name={selectedWorktree?.name ?? 'Main workspace'}
+                    showAllLabel={`Show all worktrees in ${sourceLabel}`}
+                    onShowAll={() => selectCheckout(path, null)}
+                  />
                 )}
                 <WorkspaceSessionList
                   path={checkouts.listPaths[0]}
@@ -422,7 +408,6 @@ export function WorkspaceTree({
           className="px-3 py-3"
           action={(
             <Button type="button" size="sm" onClick={() => { newSessionIn(chatWorkspace?.path ?? sourceWorkspaces[0]) }}>
-              <Plus size={13} aria-hidden="true" />
               Start a chat
             </Button>
           )}
@@ -460,4 +445,32 @@ export function WorkspaceTree({
 function FoldChevron({ open }: { open: boolean }) {
   const moves = useRecentInput()
   return <ChevronRight size={12} className={cn('shrink-0', moves && 'transition-transform duration-(--motion-fast)', open && 'rotate-90')} aria-hidden="true" />
+}
+
+/**
+ * A filter on the list, named where its rows are, with a one-step way back:
+ * the workspace group above the tree, a worktree atop its repository's list.
+ */
+function FilterStrip({ name, prefix, dot, showAllLabel, onShowAll, className, ...data }: {
+  name: string
+  /** Words before the name ("Group: "). */
+  prefix?: string
+  /** The group's colour, as its dot. */
+  dot?: string
+  /** The accessible name of Show all: what it shows. */
+  showAllLabel: string
+  onShowAll: () => void
+  className?: string
+} & { [key: `data-${string}`]: string }): ReactNode {
+  return (
+    <div className={cn('flex h-6 items-center gap-1.5 px-1.5 text-meta text-(--color-text-subtle) pointer-coarse:h-9', className)} {...data}>
+      {dot && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: dot }} aria-hidden="true" />}
+      <span className="min-w-0 flex-1 truncate">
+        {prefix}<span className="font-mono text-(--color-text-2)">{name}</span>
+      </span>
+      <button type="button" onClick={onShowAll} className={ROW_TEXT_ACTION} aria-label={showAllLabel}>
+        Show all
+      </button>
+    </div>
+  )
 }

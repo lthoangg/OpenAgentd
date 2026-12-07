@@ -111,7 +111,7 @@ function SwipeActions({
 }) {
   if (!actions) return <>{children}</>
   return (
-    <SwipeRow actions={actions} disabled={disabled} className="rounded-sm">
+    <SwipeRow actions={actions} disabled={disabled} className="rounded-control">
       {children}
     </SwipeRow>
   )
@@ -143,7 +143,7 @@ function LinkedSessionRow({
   const where = workspaceLabel(session.workspace ?? '')
   const stateWord = sessionStateWord(status)
   return (
-    <div data-linked-session={session.id} className={`group/sub flex h-(--spacing-list-row) items-center rounded-sm pr-1 ${listRowSurface(isCurrent)}`}>
+    <div data-linked-session={session.id} className={`group/sub flex h-(--spacing-list-row) items-center rounded-control pr-1 ${listRowSurface(isCurrent)}`}>
       <button
         type="button"
         title={[title, where, stateWord].filter(Boolean).join(' · ')}
@@ -160,7 +160,7 @@ function LinkedSessionRow({
         className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowText(isCurrent)}`}
       >
         <SessionStatusMark status={status} />
-        <span data-linked-workspace className="max-w-[45%] shrink-0 truncate font-mono font-medium text-(--color-text)">
+        <span data-linked-workspace className="max-w-[45%] shrink-0 truncate font-mono text-(--color-text)">
           {where}
         </span>
         <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -330,7 +330,7 @@ function SessionRowView({
       <div
         ref={rowRef}
         data-session-row
-        className={`group/row flex h-(--spacing-list-row) items-center rounded-sm pr-1 transition-colors duration-(--motion-instant) ${listRowSurface(isCurrent)}`}
+        className={`group/row flex h-(--spacing-list-row) items-center rounded-control pr-1 transition-colors duration-(--motion-instant) ${listRowSurface(isCurrent)}`}
       >
         {/* The title keeps its natural width (basis auto) so, when space
             runs out, the worktree tag beside it gives way first. */}
@@ -343,7 +343,7 @@ function SessionRowView({
               label="Chat title"
               onSubmit={(title) => onSessionRename(session, title)}
               onCancel={onSessionRenameCancel}
-              className="h-6 flex-1 font-medium"
+              className="h-6 flex-1"
             />
           </div>
         ) : (
@@ -381,7 +381,7 @@ function SessionRowView({
                 <AnimatedTitle
                   text={sessionTitle}
                   sessionId={session.id}
-                  className={`flex-1 ${isCurrent ? 'font-medium text-(--color-text)' : ''} ${status !== 'idle' ? 'text-(--color-text)' : ''}`}
+                  className={`flex-1 ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
                 />
                 {checkoutName && <span className="sr-only">{`, in worktree ${checkoutName}`}</span>}
                 {contextLabel && <span className="sr-only">{`, in ${contextLabel}`}</span>}
@@ -535,7 +535,7 @@ function SessionRowView({
             const subId = sub.session.id
             const isSubCurrent = subId === currentSessionId
             return (
-              <div key={subId} className={`group/sub flex h-(--spacing-list-row) items-center rounded-sm pr-1 ${listRowSurface(isSubCurrent)}`}>
+              <div key={subId} className={`group/sub flex h-(--spacing-list-row) items-center rounded-control pr-1 ${listRowSurface(isSubCurrent)}`}>
                     <button
                       type="button"
                       title={[`${sub.handle}: ${sub.title}`, sub.word].filter(Boolean).join(' · ')}
@@ -558,7 +558,7 @@ function SessionRowView({
                         label={sub.mark === 'needs_input' ? 'Agent needs you' : sub.mark === 'failed' ? 'Agent ended with an error' : 'Agent working'}
                       />
                       {/* Capped: a handle can fall back to the session id. */}
-                      <span className="max-w-[45%] shrink-0 truncate font-mono font-medium text-(--color-text)">
+                      <span className="max-w-[45%] shrink-0 truncate font-mono text-(--color-text)">
                         {sub.handle}
                       </span>
                       <span className="min-w-0 flex-1 truncate">
@@ -651,7 +651,7 @@ export function ShowMoreRow({ loading, count = null, onLoadMore }: { loading: bo
       type="button"
       onClick={() => { if (!loading) onLoadMore() }}
       disabled={loading}
-      className="flex h-6 w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) disabled:cursor-default pointer-coarse:h-(--spacing-list-row)"
+      className="flex h-6 w-full items-center gap-1.5 rounded-control px-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) disabled:cursor-default pointer-coarse:h-(--spacing-list-row)"
       aria-busy={loading || undefined}
     >
       {/* The status-mark slot, so the label lines up with the titles. */}
@@ -695,7 +695,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
       className={`${LIST_ROW_GEOMETRY} ${listRowSurface(true)} ${listRowText(true)}`}
     >
       <span className="size-3 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate font-medium">New chat</span>
+      <span className="min-w-0 flex-1 truncate">New chat</span>
       {label && <span className="max-w-[40%] shrink-0 truncate font-mono text-meta text-(--color-text-muted)">{label}</span>}
     </div>
   )

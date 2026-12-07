@@ -185,16 +185,23 @@ export function SettingsSkeleton({ label = 'Loading settings' }: { label?: strin
 /** A list still loading (providers, extensions, keys, plugins): its rows, two lines each, in its card. */
 export function SettingsListSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
   return (
-    <SectionCard role="status" aria-label={label} className="oa-fade-in-late">
-      <div className="divide-y divide-(--color-border-subtle)">
-        {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-3">
-            <Skeleton className="h-3.5 w-40" />
-            <Skeleton className="h-3 w-64 max-w-full" />
-          </div>
-        ))}
-      </div>
+    <SectionCard className="oa-fade-in-late">
+      <SettingsListSkeletonRows label={label} rows={rows} />
     </SectionCard>
+  )
+}
+
+/** The same rows, for a list whose card is already drawn (a `PanelSection`). */
+export function SettingsListSkeletonRows({ label, rows = 3 }: { label: string; rows?: number }) {
+  return (
+    <div role="status" aria-label={label} className="divide-y divide-(--color-border-subtle)">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex min-h-14 flex-col justify-center gap-1.5 px-4 py-3">
+          <Skeleton className="h-3.5 w-40" />
+          <Skeleton className="h-3 w-64 max-w-full" />
+        </div>
+      ))}
+    </div>
   )
 }
 

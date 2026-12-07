@@ -9,6 +9,7 @@ import { contentEquals } from '@/components/settings/frontmatter'
 import { validateSkillDraft } from '@/components/settings/schema'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -109,7 +110,8 @@ export function SkillEditorPage({ name, onBack }: SkillEditorPageProps) {
               title={`Couldn't load ${name}`}
               action={<Button size="sm" onClick={() => { void refetch() }}>Retry</Button>}
             >
-              {errorMessage(error)}
+              Check that the server is running, then Retry.
+              <ErrorDetails of={name} error={errorMessage(error)} />
             </Callout>
           )}
           {data && readOnly && (

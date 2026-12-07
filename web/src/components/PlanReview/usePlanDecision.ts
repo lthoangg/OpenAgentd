@@ -92,6 +92,8 @@ export function usePlanDecision({
   return {
     submitting: resolver.submitting,
     error: resolver.error,
+    /** The raw cause of ``error``, behind Details. */
+    errorDetail: resolver.errorDetail,
     canKeepGoing,
     keepGoing,
     /** Turns a goal starts with when the reader changes nothing (Settings → Chats). */

@@ -35,6 +35,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, Copy, ExternalLink, FileText, MessageSquarePlus, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
 import type { SessionPlan, TodoItem } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Textarea } from '@/components/ui/textarea'
@@ -745,7 +746,10 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               <p className="text-meta text-(--color-text-muted)">{footerHint}</p>
             )}
             {decision.error && (
-              <p role="alert" className="text-meta text-(--color-error)">{decision.error}</p>
+              <div>
+                <p role="alert" className="text-meta text-(--color-error)">{decision.error}</p>
+                <ErrorDetails of="the plan answer" error={decision.errorDetail} />
+              </div>
             )}
             <ReviewDeck className={cn('mt-0', mobile ? undefined : 'flex-wrap')}>
               {mobile ? (

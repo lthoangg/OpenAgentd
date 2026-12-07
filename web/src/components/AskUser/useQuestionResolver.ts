@@ -17,11 +17,14 @@ import {
   isSubmitting,
   questionSubmissionMachine as machine,
   submissionError,
+  submissionErrorDetail,
   type QuestionSubmissionEvent,
 } from './question-submission-state'
 
-function errorMessage(cause: unknown, fallback: string): string {
-  return cause instanceof Error && cause.message ? cause.message : fallback
+/** The raw cause of a failure, shown behind Details. */
+function causeText(cause: unknown): string | null {
+  if (cause instanceof Error && cause.message) return cause.message
+  return typeof cause === 'string' && cause ? cause : null
 }
 
 /**
@@ -93,7 +96,7 @@ export function useQuestionResolver(question: PendingQuestion | null) {
       }
       // Keep the form and the draft: the selection is still valid and the user
       // should be able to retry without re-picking anything.
-      move({ type: 'failed', message: errorMessage(cause, failure) })
+      move({ type: 'failed', message: `${failure} Try again.`, detail: causeText(cause) })
       return
     }
     move({ type: 'settled' })
@@ -101,7 +104,10 @@ export function useQuestionResolver(question: PendingQuestion | null) {
 
   return {
     submitting: isSubmitting(state),
+    /** What failed and what to do, in one line. */
     error: submissionError(state),
+    /** The raw cause, for Details. */
+    errorDetail: submissionErrorDetail(state),
     /** ``options.keepGoing``: a plan approval that also starts a goal (see ``answerQuestion``). */
     answer: (answers: string[][], options?: { keepGoing?: { maxTurns?: number } }) => {
       if (!question || !sessionId) return

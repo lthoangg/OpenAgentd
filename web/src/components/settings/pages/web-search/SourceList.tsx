@@ -11,6 +11,7 @@ import type { WebSearchSettings, WebSearchSource, WebSearchTestResult } from '@/
 import { testWebSearch } from '@/api/client'
 import { ModelCombobox } from '@/components/settings/ModelCombobox'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Chip } from '@/components/ui/chip'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
@@ -22,7 +23,12 @@ import { useDragOrder } from './useDragOrder'
 export function TestOutcome({ result }: { result: WebSearchTestResult | null }) {
   if (!result) return null
   if (!result.ok) {
-    return <p role="status" className="text-meta text-(--color-error)">✕ {result.error}</p>
+    return (
+      <div role="status">
+        <p className="text-meta text-(--color-error)">The test search failed. Check the key, then test again.</p>
+        <ErrorDetails of="the test search" error={result.error} />
+      </div>
+    )
   }
   const seconds = (result.latency_ms / 1000).toFixed(1)
   const found = result.count === 0 && result.answer ? 'an answer, no sources' : `${result.count} ${result.count === 1 ? 'result' : 'results'}`

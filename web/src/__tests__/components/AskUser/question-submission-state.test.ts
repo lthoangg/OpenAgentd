@@ -4,13 +4,14 @@ import {
   isSubmitting,
   questionSubmissionMachine as machine,
   submissionError,
+  submissionErrorDetail,
   type QuestionSubmission,
   type QuestionSubmissionEvent,
 } from '@/components/AskUser/question-submission-state'
 import { IllegalTransition } from '@/utils/machine'
 
 const STATES: QuestionSubmission[] = [NOT_SUBMITTING, { kind: 'sending' }]
-const EVENTS: QuestionSubmissionEvent[] = [{ type: 'send' }, { type: 'settled' }, { type: 'failed', message: 'x' }]
+const EVENTS: QuestionSubmissionEvent[] = [{ type: 'send' }, { type: 'settled' }, { type: 'failed', message: 'x', detail: null }]
 
 describe('question submission', () => {
   it('rejects every move the table does not list', () => {
@@ -33,8 +34,9 @@ describe('question submission', () => {
   })
 
   it('a failure keeps its message until the next send', () => {
-    const failed = machine.transition({ kind: 'sending' }, { type: 'failed', message: "Couldn't send the answer." })
-    expect(submissionError(failed)).toBe("Couldn't send the answer.")
+    const failed = machine.transition({ kind: 'sending' }, { type: 'failed', message: "Couldn't send the answer. Try again.", detail: '500: boom' })
+    expect(submissionError(failed)).toBe("Couldn't send the answer. Try again.")
+    expect(submissionErrorDetail(failed)).toBe('500: boom')
     expect(isSubmitting(failed)).toBe(false)
     const again = machine.transition(failed, { type: 'send' })
     expect(submissionError(again)).toBeNull()

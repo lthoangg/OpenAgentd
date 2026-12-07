@@ -30,6 +30,7 @@ import {
   type McpServerDraft,
 } from '@/components/settings/McpServerDraft'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { PanelSection } from '@/components/ui/panel-section'
 import { PanelRow } from '@/components/ui/panel-row'
 import { Callout } from '@/components/ui/callout'
@@ -194,7 +195,8 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
               title={`Couldn't load ${name}`}
               action={<Button size="sm" onClick={() => { void serverQ.refetch() }}>Retry</Button>}
             >
-              {errorMessage(serverQ.error)}
+              Check that the server is running, then Retry.
+              <ErrorDetails of={name} error={errorMessage(serverQ.error)} />
             </Callout>
           )}
 
@@ -203,8 +205,9 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
               <StatusCard server={server} />
 
               {server.state === 'error' && server.error && (
-                <Callout tone="error" role="alert" title="It did not start">
-                  <p className="font-mono break-words">{server.error}</p>
+                <Callout tone="error" role="alert" title={`${name} didn't start`}>
+                  Check its command and settings below, then turn it off and on again.
+                  <ErrorDetails of={name} error={server.error} />
                 </Callout>
               )}
 

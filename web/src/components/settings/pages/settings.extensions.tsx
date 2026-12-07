@@ -15,8 +15,8 @@ import { SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
 import { ICON_SIZE } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
-import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -58,10 +58,10 @@ const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
  * error (often a service's JSON) waits behind Details, and goes to the
  * agent with Fix.
  */
-function failedDetail(kind: string, error: string | null | undefined): { detail: string; failure: string } {
+function failedDetail(kind: string, error: string | null | undefined, what?: string): { detail: string; failure: string } {
   const raw = error?.trim() || "it couldn't start"
-  const what = /oauth|token|sign.?in|unauthori[sz]ed|401|403/i.test(raw) ? 'sign-in failed' : "couldn't start"
-  return { detail: `${kind} · ${what}. Fix asks the agent to sort it out.`, failure: raw }
+  const said = what ?? (/oauth|token|sign.?in|unauthori[sz]ed|401|403/i.test(raw) ? 'sign-in failed' : "couldn't start")
+  return { detail: `${kind} · ${said}. Fix asks the agent to sort it out.`, failure: raw }
 }
 
 function connectorDetail(srv: ServerStatus): { detail: string; failure?: string } {
@@ -101,29 +101,6 @@ function useFixInChat() {
     useUIStore.getState().requestComposerPrefill(workspace, text)
     startNewSession({ navigate, workspace })
   }
-}
-
-/** The raw error of a failed one, folded under its row. */
-function FailureDetails({ title, error }: { title: string; error: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="px-4 pb-3 -mt-1">
-      <Button
-        type="button"
-        variant="link"
-        size="sm"
-        className="h-auto px-0!"
-        aria-expanded={open}
-        aria-label={`Details of the error from ${title}`}
-        onClick={() => setOpen((was) => !was)}
-      >
-        {open ? 'Hide details' : 'Details'}
-      </Button>
-      <Collapsible open={open}>
-        <p className="mt-1 font-mono text-xs break-words text-(--color-text-2) select-text">{error}</p>
-      </Collapsible>
-    </div>
-  )
 }
 
 export function ExtensionsSettingsPage({
@@ -169,7 +146,9 @@ export function ExtensionsSettingsPage({
       key: `skill:${skill.name}`,
       kind: 'skills' as const,
       title: skill.name,
-      detail: `Skill · ${skill.valid ? skillSourceLabel(skill.source, skill.built_in) : `invalid: ${skill.error ?? 'check its file'}`}`,
+      ...(skill.valid
+        ? { detail: `Skill · ${skillSourceLabel(skill.source, skill.built_in)}` }
+        : failedDetail('Skill', skill.error ?? 'check its file', "its file can't be read")),
       open: () => onOpen('skills-edit', skill.name),
     })),
     ...(pluginsOn ? (pluginsQ.data?.bundles ?? []) : []).map((bundle) => ({
@@ -269,7 +248,7 @@ export function ExtensionsSettingsPage({
                   />
                 )}
               </div>
-              {row.failure && <FailureDetails title={row.title} error={row.failure} />}
+              {row.failure && <ErrorDetails of={row.title} error={row.failure} className="px-4 pb-3 -mt-1" />}
               </li>
             ))}
           </ul>

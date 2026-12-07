@@ -52,7 +52,9 @@ describe('useQuestionResolver — double tap', () => {
     const { result } = renderHook(() => useQuestionResolver(question))
     await act(async () => { result.current.answer([['Approve']]) })
     await act(async () => { release(new Response(JSON.stringify({ detail: 'boom' }), { status: 500 })) })
-    expect(result.current.error).toBeTruthy()
+    // What failed and what to do, in one line; the server's words are the detail.
+    expect(result.current.error).toBe("Couldn't send the answer. Try again.")
+    expect(result.current.errorDetail).toContain('boom')
     expect(result.current.submitting).toBe(false)
 
     await act(async () => { result.current.answer([['Approve']]) })

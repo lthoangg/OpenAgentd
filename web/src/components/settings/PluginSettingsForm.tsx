@@ -16,6 +16,7 @@ import {
 import { queryKeys } from '@/queries/keys'
 import { useToastStore } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -99,7 +100,14 @@ export function PluginSettingsForm({ plugin }: { plugin: string }) {
   })
 
   if (isLoading) return <Skeleton className="h-8 w-56" />
-  if (isError || !data) return <p className="text-xs text-(--color-error)">{errorMessage(error)}</p>
+  if (isError || !data) {
+    return (
+      <div>
+        <p className="text-xs text-(--color-error)">{`Couldn't load the settings of ${plugin}. Close and reopen this page to try again.`}</p>
+        <ErrorDetails of={plugin} error={isError ? errorMessage(error) : null} />
+      </div>
+    )
+  }
 
   const dirty = Object.keys(changes).length > 0
   return (

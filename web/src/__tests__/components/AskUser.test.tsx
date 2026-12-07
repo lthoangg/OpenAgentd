@@ -157,7 +157,10 @@ describe('AskUser — waiting state', () => {
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Network unreachable'))
+    // What failed and what to do; the cause waits behind Details.
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("Couldn't send the answer. Try again."))
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the answer' }))
+    expect(screen.getByText(/Network unreachable/)).toBeTruthy()
     expect(screen.getByRole('radio', { name: /bun/ })).toBeChecked()
   })
 

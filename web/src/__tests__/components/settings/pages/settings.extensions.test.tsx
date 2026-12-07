@@ -27,7 +27,6 @@ const server = (over: Partial<ServerStatus>): ServerStatus => ({
 function renderPage(props: Partial<Parameters<typeof ExtensionsSettingsPage>[0]> = {}, seed?: (client: QueryClient) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } })
   client.setQueryData(queryKeys.health(), { status: 'ok', capabilities: ['api.plugins'] })
-  seed?.(client)
   client.setQueryData(queryKeys.mcp.list(), {
     servers: [
       server({ name: 'github', gallery: { id: 'github', name: 'GitHub', icon: null } }),
@@ -41,6 +40,7 @@ function renderPage(props: Partial<Parameters<typeof ExtensionsSettingsPage>[0]>
     dirs: [], plugins: [], unported: [],
     bundles: [{ name: 'media', version: null, description: 'Images and video', path: '/p', enabled: true, state: 'running', errors: [], warnings: [], skills: [], mcp_servers: [], tools: [{ name: 'media/img', description: '', read_only: true }], permissions: null, has_code: true }],
   })
+  seed?.(client)
   const onOpen = mock(() => {})
   render(
     <QueryClientProvider client={client}>
@@ -104,6 +104,17 @@ describe('ExtensionsSettingsPage', () => {
     expect(within(row).queryByText(/invalid_grant/)).toBeNull()
     fireEvent.click(within(row).getByRole('button', { name: 'Details of the error from linear' }))
     expect(within(row).getByText(/invalid_grant/)).toBeInTheDocument()
+  })
+
+  it('says a skill with a broken file is invalid in one line, its error behind Details', () => {
+    renderPage({}, (client) => client.setQueryData(queryKeys.skillFiles.list(), {
+      skills: [{ name: 'broken', description: '', source: 'global-agents', built_in: false, editable: true, valid: false, error: 'YAML parse error at line 3: mapping values are not allowed' }],
+    }))
+    const row = screen.getByRole('button', { name: /^broken/ }).closest('li') as HTMLElement
+    expect(row).toHaveTextContent("Skill · its file can't be read. Fix asks the agent to sort it out.")
+    expect(within(row).queryByText(/YAML parse error/)).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Details of the error from broken' }))
+    expect(within(row).getByText(/YAML parse error/)).toBeInTheDocument()
   })
 
   it('has Fix only on a failed one, which starts a chat with the error and closes Settings', () => {

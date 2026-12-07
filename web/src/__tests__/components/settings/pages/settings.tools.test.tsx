@@ -52,6 +52,16 @@ describe('ToolsSettingsPage', () => {
     expect(screen.queryByRole('button', { name: /^shell/ })).toBeNull()
   })
 
+  it('says the tools did not load and to retry, with the raw error behind Details', () => {
+    registry = { data: undefined, isLoading: false, isError: true, error: new Error('GET /registry: 502 Bad Gateway'), refetch: () => {}, isPlaceholderData: false }
+    render(<ToolsSettingsPage />)
+    expect(screen.getByText("Couldn't load the tools")).toBeTruthy()
+    expect(screen.getByText('Check that the server is running, then Retry.')).toBeTruthy()
+    expect(screen.queryByText(/502 Bad Gateway/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the tools' }))
+    expect(screen.getByText(/502 Bad Gateway/)).toBeTruthy()
+  })
+
   it('waits for the real registry instead of showing an empty page', () => {
     registry = { data: { tools: [], skills: [], providers: [], models: [] }, isLoading: false, isError: false, isPlaceholderData: true }
     render(<ToolsSettingsPage />)

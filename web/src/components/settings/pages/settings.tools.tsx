@@ -12,6 +12,7 @@ import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { Callout } from '@/components/ui/callout'
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Collapsible } from '@/components/ui/collapsible'
 import { SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
@@ -119,7 +120,8 @@ export function ToolsSettingsPage() {
           title="Couldn't load the tools"
           action={<Button size="sm" onClick={() => { void registry.refetch() }}>Retry</Button>}
         >
-          {errorMessage(registry.error)}
+          Check that the server is running, then Retry.
+          <ErrorDetails of="the tools" error={errorMessage(registry.error)} />
         </Callout>
       ) : (
         <div className="space-y-6">

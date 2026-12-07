@@ -143,7 +143,11 @@ describe('WebSearchSettingsPage', () => {
 
     fireEvent.change(input, { target: { value: 'bad-key' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Test' }))
-    expect(await screen.findByText(/Exa rejected the API key \(HTTP 401\)/)).toBeTruthy()
+    // What failed and what to do, in one line; the service's words behind Details.
+    expect(await screen.findByText("The test search failed. Check the key, then test again.")).toBeTruthy()
+    expect(screen.queryByText(/Exa rejected the API key/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the test search' }))
+    expect(screen.getByText(/Exa rejected the API key \(HTTP 401\)/)).toBeTruthy()
 
     fireEvent.change(input, { target: { value: 'exa-good-key-9f3a' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))

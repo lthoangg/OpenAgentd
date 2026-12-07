@@ -30,6 +30,7 @@ import { flushSync } from 'react-dom'
 import { Check } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { ErrorDetails } from '@/components/ui/error-details'
 import { Textarea } from '@/components/ui/textarea'
 import { hasFinePointer } from '@/lib/pointer'
 import { cn } from '@/lib/utils'
@@ -60,6 +61,8 @@ interface QuestionCardProps {
   onSubmit: (answers: string[][]) => void
   submitting: boolean
   error: string | null
+  /** The raw cause of ``error``, behind Details. */
+  errorDetail?: string | null
   /** Rendered above the questions — the dock and the sheet frame it differently. */
   className?: string
   /** A quiet action before Back (the composer's Reply in chat). */
@@ -84,6 +87,7 @@ export function QuestionCard({
   onSubmit,
   submitting,
   error,
+  errorDetail = null,
   className,
   extraAction,
 }: QuestionCardProps) {
@@ -338,9 +342,10 @@ export function QuestionCard({
       </div>
 
       {error && (
-        <p role="alert" className="shrink-0 px-3 pb-2 text-xs text-(--color-error)">
-          {error}
-        </p>
+        <div className="shrink-0 px-3 pb-2">
+          <p role="alert" className="text-xs text-(--color-error)">{error}</p>
+          <ErrorDetails of="the answer" error={errorDetail} />
+        </div>
       )}
 
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 pb-3">

@@ -200,7 +200,7 @@ export function AskUser({
   // It is answered in the card pinned above the composer (PinnedQuestion).
   // Phone or desktop, it waits for a host to be mounted.
   const pinned = isOpen && pinHosted && pendingQuestion.kind !== 'plan_review'
-  const { submitting, error, answer, answerSecret } = useQuestionResolver(isOpen && !pinned ? pendingQuestion : null)
+  const { submitting, error, errorDetail, answer, answerSecret } = useQuestionResolver(isOpen && !pinned ? pendingQuestion : null)
 
   if (!isOpen) {
     const { waiting, body } = secret ? describeSecretResolution(resolved, result, inLiveTurn) : describeResolution(resolved, result, args, inLiveTurn)
@@ -218,6 +218,7 @@ export function AskUser({
           question={pendingQuestion}
           submitting={submitting}
           error={error}
+          errorDetail={errorDetail}
           onSubmit={answer}
         />
       )}
@@ -272,7 +273,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
   const pendingQuestion = useAgentStore(openQuestion)
   const openCallId = useAgentStore(selectOpenQuestionCallId)
   const show = pendingQuestion !== null && openCallId !== null && pendingQuestion.kind !== 'plan_review'
-  const { submitting, error, answer, answerSecret } = useQuestionResolver(show ? pendingQuestion : null)
+  const { submitting, error, errorDetail, answer, answerSecret } = useQuestionResolver(show ? pendingQuestion : null)
   if (!show) return null
   const secret = pendingQuestion.kind === 'secret_request'
   const focusIn = () => document.querySelector<HTMLElement>('[data-question-pinned] input, [data-question-pinned] button')?.focus()
@@ -295,6 +296,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
             question={pendingQuestion}
             submitting={submitting}
             error={error}
+            errorDetail={errorDetail}
             onSubmit={answer}
             extraAction={reply}
           />

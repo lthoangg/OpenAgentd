@@ -107,6 +107,14 @@ const sendButton = () => screen.getByRole('button', { name: 'Send' })
 const nextButton = () => screen.getByRole('button', { name: 'Next' })
 
 describe('QuestionCard', () => {
+  it('says a failed send in one line, with the raw cause behind Details', () => {
+    renderCard({ error: "Couldn't send the answer. Try again.", errorDetail: '500: upstream timed out' })
+    expect(screen.getByRole('alert').textContent).toBe("Couldn't send the answer. Try again.")
+    expect(screen.queryByText(/upstream timed out/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Details of the error from the answer' }))
+    expect(screen.getByText(/upstream timed out/)).toBeTruthy()
+  })
+
   it('renders the question text and its options', () => {
     renderCard()
 

@@ -42,6 +42,7 @@ import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
 import { commandLine } from '@/utils/command-line'
 import { failureToast } from '@/lib/failure-toast'
 import { cn } from '@/lib/utils'
+import { plural } from '@/lib/plural'
 
 const CODE = 'rounded-xs border border-(--color-border) bg-(--bg-key) px-1 py-0.5 font-mono text-meta text-(--color-text) [overflow-wrap:anywhere] [box-decoration-break:clone]'
 /** Inside a card the code sits on a fill: nothing in a framed container draws a second frame. */
@@ -52,7 +53,6 @@ const MONO = 'font-mono text-meta text-(--color-text) [overflow-wrap:anywhere]'
 const ADD_BUNDLE_COMMAND = 'agentd plugin add <git-url or folder>'
 const MIGRATE_COMMAND = 'agentd plugin migrate <file>'
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** A group's label, with its size once it has something in it ("Skills · 2"). */
 const counted = (label: string, n: number) => (n > 0 ? `${label} · ${n}` : label)

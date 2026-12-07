@@ -8,21 +8,19 @@
  */
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronRight, Puzzle } from 'lucide-react'
+import { Puzzle } from 'lucide-react'
 
 import type { PluginBundle, ServerStatus } from '@/api/client'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
-import { ICON_SIZE } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorDetails } from '@/components/ui/error-details'
-import { TEXT } from '@/components/ui/panel-tokens'
+import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Skeleton } from '@/components/ui/skeleton'
 import { startNewSession } from '@/lib/new-session'
-import { cn } from '@/lib/utils'
 import { CAPABILITY, useMcpServersQuery, useServerCapability, useSkillFilesQuery } from '@/queries'
 import { useChatWorkspace } from '@/queries/useChatWorkspace'
 import { useUpdateMcpServerMutation } from '@/queries/useMcpQuery'
@@ -34,6 +32,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { loadLastWorkspace } from '@/utils/workspace'
+import { plural } from '@/lib/plural'
 
 export type ExtensionKind = 'skills' | 'connectors' | 'plugins'
 type Filter = 'all' | ExtensionKind
@@ -51,7 +50,6 @@ interface ExtensionRow {
   toggle?: { on: boolean; pending: boolean; set: (on: boolean) => void }
 }
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /**
  * A failed one in one plain line: what failed and what Fix does. The raw
@@ -219,21 +217,13 @@ export function ExtensionsSettingsPage({
             {shown.map((row) => (
               <li key={row.key}>
               <div className="flex items-center gap-2 pr-3">
-                <button
-                  type="button"
+                <PanelLinkRow
+                  className="min-w-0 flex-1 pr-0"
+                  label={row.title}
+                  labelClassName={row.kind === 'skills' ? 'font-mono' : undefined}
+                  hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
                   onClick={row.open}
-                  className={cn(
-                    'group flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left',
-                    'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)',
-                    'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className={cn('block truncate', TEXT.label, row.kind === 'skills' && 'font-mono')}>{row.title}</span>
-                    <span className={cn('block line-clamp-2', row.failure ? 'text-meta text-(--color-error)' : TEXT.hint)}>{row.detail}</span>
-                  </span>
-                  {!row.failure && <ChevronRight size={ICON_SIZE} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />}
-                </button>
+                />
                 {row.failure && (
                   <Button type="button" size="sm" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
                     Fix

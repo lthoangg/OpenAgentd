@@ -90,7 +90,7 @@ export const SETTINGS_PAGES: readonly SettingsSubPageDef[] = [
   { id: 'tools', parent: 'agent', label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['built-in tools', 'capabilities'] },
   { id: 'web_search', parent: 'agent', label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'] },
   { id: 'blocked_files', parent: 'agent', label: 'Blocked files', description: "Files and folders agents can't read or change", keywords: ['denied paths', 'denied', 'deny'] },
-  { id: 'memory', parent: 'agent', label: 'Memory', description: 'Shared Markdown knowledge base' },
+  { id: 'memory', parent: 'agent', label: 'Memory', description: 'Markdown pages shared by every chat' },
   { id: 'sessions', parent: 'agent', label: 'Chats', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['sessions', 'session titles', 'context', 'goals', 'retention', 'history'] },
   { id: 'workspaces', parent: 'agent', label: 'Workspaces', description: 'Messages and groups across workspaces' },
   { id: 'skills', parent: 'extensions', label: 'Skills', description: 'Reusable instruction packs' },

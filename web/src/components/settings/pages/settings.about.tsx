@@ -4,7 +4,7 @@
  * version and its update sit on its row in Settings → Devices.
  */
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ExternalLink, Globe, MessageSquare, Shield, Users, type LucideIcon } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 
 import { PRIVACY_URL } from '@/components/AiDataConsent'
 
@@ -14,7 +14,9 @@ import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { TEXT } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
+import { Chip, type ChipTone } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
 import { Seal, Wordmark } from '@/components/brand/Logo'
 import { isMobileApp } from '@/lib/mobile-app'
@@ -33,6 +35,9 @@ const TAGLINE = 'The coding agent that shows its work'
 const WEBSITE_URL = 'https://openagentd.dev'
 const RELEASES_URL = 'https://github.com/lthoangg/openagentd/releases/latest'
 
+/** "See release notes" reads as the link it is, like every other link in Settings. */
+const RELEASE_NOTES_LINK = 'mt-1.5 underline decoration-(--color-border-strong) hover:decoration-current'
+
 function IdentityCard({ version }: { version?: string }) {
   return (
     <SectionCard>
@@ -40,10 +45,9 @@ function IdentityCard({ version }: { version?: string }) {
         <Seal size={56} className="shrink-0 text-(--color-text)" />
         <div className="min-w-0 flex-1">
           <Wordmark height={20} title="OpenAgentd" className="block text-(--color-text)" />
-          <p className={cn('mt-0.5 font-mono', TEXT.hint)}>
-            {version ? `${TAGLINE} · v${version}` : TAGLINE}
-          </p>
-          {version && <ReleaseNotesButton className="mt-2" version={version} />}
+          <p className={cn('mt-0.5', TEXT.hint)}>{TAGLINE}</p>
+          {/* The version itself is under Version, once. */}
+          {version && <ReleaseNotesButton className={RELEASE_NOTES_LINK} version={version} />}
         </div>
       </div>
     </SectionCard>
@@ -220,9 +224,7 @@ function UpdatesSection() {
         label={
           <span className="flex items-center gap-2">
             {clientLabel()}
-            <span className="rounded-xs border border-(--color-border) bg-(--bg-key) px-1.5 py-0.5 text-meta font-semibold text-(--color-text-muted) select-none">
-              {statusTitle(status)}
-            </span>
+            <Chip tone={statusChip(status).tone} spinner={statusChip(status).spinner}>{statusChip(status).label}</Chip>
           </span>
         }
         description={
@@ -235,17 +237,17 @@ function UpdatesSection() {
           </>
         }
       >
-        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void onCheck()}>
+        <Button size="sm" variant="secondary" pending={pending && action === 'check'} disabled={pending} onClick={() => void onCheck()}>
           Check for updates
         </Button>
         {status?.status === 'available' && mobile ? (
-          <Button size="sm" variant="primary" disabled={pending} onClick={() => void onDownload()}>
+          <Button size="sm" variant="primary" pending={pending && action === 'download'} disabled={pending} onClick={() => void onDownload()}>
             Download
           </Button>
         ) : null}
         {status?.status === 'downloaded' ? (
           <Button size="sm" variant="primary" disabled={pending} onClick={() => setConfirmRestart(true)}>
-            {mobile ? 'Install…' : 'Restart to update…'}
+            {mobile ? 'Install update…' : 'Restart to update…'}
           </Button>
         ) : null}
       </PanelRow>
@@ -257,7 +259,7 @@ function UpdatesSection() {
         description={mobile
           ? 'Android asks you to confirm. OpenAgentd closes while it updates; agents keep running on the server.'
           : 'OpenAgentd restarts to finish the update. Running agents stop for the restart and resume when it is back.'}
-        confirmLabel={mobile ? 'Install' : 'Restart to update'}
+        confirmLabel={mobile ? 'Install update' : 'Restart to update'}
         onConfirm={() => { void onInstall() }}
       />
     </PanelSection>
@@ -273,16 +275,18 @@ const FAILED: Record<UpdateAction, string> = {
   install: "Couldn't install the update. Quit and reopen OpenAgentd, then install again.",
 }
 
-function statusTitle(status: UpdateStatus | null): string {
-  if (!status) return 'not checked'
-  if (status.status === 'checking') return 'checking'
-  if (status.status === 'available') return 'update available'
-  if (status.status === 'downloading') return 'downloading'
-  if (status.status === 'downloaded') return 'ready'
-  if (status.status === 'installing') return 'installing'
-  if (status.status === 'up_to_date') return 'up to date'
-  if (status.status === 'error') return 'error'
-  return 'not checked'
+/** The update's state as a chip: words in sentence case, a spinner while it works. */
+function statusChip(status: UpdateStatus | null): { label: string; tone: ChipTone; spinner?: boolean } {
+  switch (status?.status) {
+    case 'checking': return { label: 'Checking…', tone: 'neutral', spinner: true }
+    case 'available': return { label: 'Update available', tone: 'warning' }
+    case 'downloading': return { label: 'Downloading…', tone: 'neutral', spinner: true }
+    case 'downloaded': return { label: 'Ready to install', tone: 'warning' }
+    case 'installing': return { label: 'Installing…', tone: 'neutral', spinner: true }
+    case 'up_to_date': return { label: 'Up to date', tone: 'success' }
+    case 'error': return { label: 'Failed', tone: 'error' }
+    default: return { label: 'Not checked', tone: 'neutral' }
+  }
 }
 
 function statusDescription(status: UpdateStatus | null, mobile = false): string {
@@ -305,35 +309,16 @@ function statusDescription(status: UpdateStatus | null, mobile = false): string 
 
 // ── Community ─────────────────────────────────────────────────────────────
 
-const COMMUNITY_LINKS: readonly { href: string; icon: LucideIcon; title: string; body: string }[] = [
-  { href: WEBSITE_URL, icon: Globe, title: 'Website', body: 'Features, downloads, and setup guides at openagentd.dev.' },
-  { href: 'https://discord.gg/cz6GQHQUMg', icon: MessageSquare, title: 'Discord server', body: 'Join the chat, ask questions, and get help from the community.' },
-  { href: 'https://www.facebook.com/groups/1256361676707935', icon: Users, title: 'Facebook group', body: 'Connect with other OpenAgentd users and maintainers on Facebook.' },
-  { href: PRIVACY_URL, icon: Shield, title: 'Privacy policy', body: 'What the apps send to your server and the AI providers it uses.' },
+const COMMUNITY_LINKS: readonly { href: string; title: string; body: string }[] = [
+  { href: WEBSITE_URL, title: 'Website', body: 'Features, downloads, and setup guides at openagentd.dev.' },
+  { href: 'https://discord.gg/cz6GQHQUMg', title: 'Discord server', body: 'Join the chat, ask questions, and get help from the community.' },
+  { href: 'https://www.facebook.com/groups/1256361676707935', title: 'Facebook group', body: 'Connect with other OpenAgentd users and maintainers on Facebook.' },
+  { href: PRIVACY_URL, title: 'Privacy policy', body: 'What the apps send to your server and the AI providers it uses.' },
 ]
 
-/** One link of Community and support: a row like every other settings row. */
-function CommunityLink({ href, icon: Icon, title, body }: (typeof COMMUNITY_LINKS)[number]) {
-  return (
-    <button
-      type="button"
-      onClick={() => void openExternalUrl(href)}
-      className={cn(
-        'flex w-full items-start gap-3 px-4 py-3 text-left sm:px-5',
-        'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover)',
-        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
-      )}
-    >
-      <Icon size={16} className="mt-0.5 shrink-0 text-(--color-text-2)" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <span className={cn('flex items-center gap-1.5', TEXT.label)}>
-          <span>{title}</span>
-          <ExternalLink size={12} className="text-(--color-text-subtle)" aria-hidden="true" />
-        </span>
-        <span className={cn('mt-0.5 block', TEXT.hint)}>{body}</span>
-      </span>
-    </button>
-  )
+/** One link of Community and support: a row like every other settings row, text only. */
+function CommunityLink({ href, title, body }: (typeof COMMUNITY_LINKS)[number]) {
+  return <PanelLinkRow external label={title} hint={body} onClick={() => void openExternalUrl(href)} />
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────

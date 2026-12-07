@@ -3,6 +3,7 @@ import { isDesktopShell } from '@/lib/desktop-shell'
 import { useDeniedPathsSettingsQuery, useMcpServersQuery, useSkillFilesQuery } from '@/queries'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 import { SETTINGS_SECTIONS, type SettingsSectionDef } from './sections'
+import { pluralOrNull } from '@/lib/plural'
 
 /**
  * The section registry minus sections whose backend capability is missing
@@ -17,8 +18,6 @@ export function useVisibleSettingsSections(): readonly SettingsSectionDef[] {
   )
 }
 
-/** "4 skills"; nothing for none, where a "0 …" would only add a word to read. */
-const counted = (n: number | undefined, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : null)
 
 /**
  * What sits beside a section's nav entry, in words ("4 skills",
@@ -36,8 +35,8 @@ export function useSettingsSectionCounts(): Partial<Record<SettingsSection, stri
   return {
     // Extensions in the sidebar: what needs you first, else nothing (its page counts each kind).
     extensions: signIn > 0 ? `${signIn} needs sign-in` : null,
-    skills: counted(skills, 'skill', 'skills'),
-    connectors: signIn > 0 ? `${signIn} needs sign-in` : counted(servers?.length, 'connector', 'connectors'),
-    blocked_files: counted(rules, 'rule', 'rules'),
+    skills: pluralOrNull(skills, 'skill'),
+    connectors: signIn > 0 ? `${signIn} needs sign-in` : pluralOrNull(servers?.length, 'connector'),
+    blocked_files: pluralOrNull(rules, 'rule'),
   }
 }

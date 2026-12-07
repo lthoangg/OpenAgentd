@@ -17,16 +17,13 @@ import { ProviderUsageBlock } from './ProfileUsage'
 import { ModelsPanel } from './ModelsPanel'
 import { OAuthLoginDialog } from './OAuthLoginDialog'
 import { CredentialList, ProviderSignInRow } from './CredentialList'
+import { plural } from '@/lib/plural'
 
 /** Kind as a person reads it in the row's subline. */
 function kindSubline(kind: ProviderInfo['kind']): string {
   if (kind === 'oauth') return 'Sign-in'
   if (kind === 'local') return 'Local server'
   return providerKindLabel(kind)
-}
-
-function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`
 }
 
 /** What a check of the credentials found; Test and the form's one button both ask for one. */

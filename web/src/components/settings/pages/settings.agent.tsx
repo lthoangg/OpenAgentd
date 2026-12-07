@@ -1,18 +1,16 @@
 /**
  * Settings → Agent (redesign 5.1, gallery page 6): what the agent may use,
- * what it remembers, and how chats are kept. Each row opens today's page
- * for it (Tools, Web search, Blocked files, Memory, Sessions, Workspaces);
- * their insides do not change. Sessions shows as two rows, its titles,
- * summaries and goals, and History, which lands on its setting.
+ * what it remembers, and how chats are kept. Each row opens the page for it
+ * (Tools, Web search, Blocked files, Memory, Chats, Workspaces) with the
+ * page's own name and description from `SETTINGS_PAGES`, so the row and the
+ * page never disagree. Chats shows as two rows, its titles, summaries and
+ * goals, and History, which lands on its setting.
  */
-import { ChevronRight } from 'lucide-react'
-
 import { SettingsPage } from '@/components/settings/SettingsPage'
-import { ICON_SIZE } from '@/components/settings/tokens'
+import { SETTINGS_PAGES } from '@/components/settings/sections'
 import { useSettingsSectionCounts } from '@/components/settings/useVisibleSections'
+import { PanelLinkRow } from '@/components/ui/link-row'
 import { PanelSection } from '@/components/ui/panel-section'
-import { TEXT } from '@/components/ui/panel-tokens'
-import { cn } from '@/lib/utils'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 
 interface AgentRow {
@@ -23,43 +21,34 @@ interface AgentRow {
   reveal?: string
 }
 
-const CAN_USE: readonly AgentRow[] = [
-  { section: 'tools', label: 'Tools', description: 'Built-in tools the agent can use' },
-  { section: 'web_search', label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order' },
-  { section: 'blocked_files', label: 'Blocked files', description: "Files and folders agents can't read or change" },
-]
+/** A page's row, in its own words. */
+function pageRow(section: SettingsSection): AgentRow {
+  const page = SETTINGS_PAGES.find((p) => p.id === section)
+  return { section, label: page?.label ?? section, description: page?.description ?? '' }
+}
+
+const CAN_USE: readonly AgentRow[] = [pageRow('tools'), pageRow('web_search'), pageRow('blocked_files')]
 
 const REMEMBERS: readonly AgentRow[] = [
-  { section: 'memory', label: 'Memory', description: 'Markdown pages shared by every chat' },
+  pageRow('memory'),
+  // Chats is one page in two rows: its naming, summaries and goals, and History.
   { section: 'sessions', label: 'Titles, summaries and goals', description: 'How chats are named, when long ones are summarized, how goals are checked' },
   { section: 'sessions', label: 'History', description: 'How long usage history is kept', reveal: 'History' },
-  { section: 'workspaces', label: 'Workspaces', description: 'Messages and groups across workspaces' },
+  pageRow('workspaces'),
 ]
 
 export function AgentSettingsPage({ onOpen }: { onOpen: (section: SettingsSection, reveal?: string) => void }) {
   const counts = useSettingsSectionCounts()
-  const row = (item: AgentRow) => {
-    // A count says more than the description where there is one ("3 rules").
-    const count = counts[item.section]
-    return (
-      <button
-        key={item.label}
-        type="button"
-        onClick={() => onOpen(item.section, item.reveal)}
-        className={cn(
-          'flex min-h-(--phone-control) w-full items-center gap-3 px-4 py-2.5 text-left',
-          'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)/60',
-          'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
-        )}
-      >
-        <span className="min-w-0 flex-1">
-          <span data-row-label="" className={cn('block truncate', TEXT.label)}>{item.label}</span>
-          <span className={cn('block line-clamp-2', TEXT.hint)}>{item.reveal || !count ? item.description : `${count} · ${item.description}`}</span>
-        </span>
-        <ChevronRight size={ICON_SIZE} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
-      </button>
-    )
-  }
+  const row = (item: AgentRow) => (
+    <PanelLinkRow
+      key={item.label}
+      label={item.label}
+      hint={item.description}
+      // A count beside the row where the page has one ("3 rules").
+      count={item.reveal ? null : counts[item.section]}
+      onClick={() => onOpen(item.section, item.reveal)}
+    />
+  )
   return (
     <SettingsPage title="Agent" description="What the agent may use, what it remembers, and how chats are kept.">
       <PanelSection title="What it can use" flush>{CAN_USE.map(row)}</PanelSection>

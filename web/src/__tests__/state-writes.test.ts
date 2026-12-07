@@ -350,6 +350,39 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
   },
+  // screens
+  'memory dialog': {
+    file: 'components/settings/pages/memory-dialog-state.ts',
+    // A ref, so a second press in one frame finds the request running; ``dialog`` mirrors it.
+    fields: ['memoryDialog.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.memory.tsx',
+      siblings: {
+        selectedPath: 'the page open in the editor: a target',
+        draftContent: "the editor's text: form input",
+        newFileName: "the New page dialog's path: form input, kept after a Cancel",
+        dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
+        phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+      },
+    },
+  },
+  'memory lint': {
+    file: 'components/settings/pages/memory-lint-state.ts',
+    // Held by ``useReducer(memoryLintStep)``.
+    fields: ['memoryLint'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.memory.tsx',
+      siblings: {
+        selectedPath: 'the page open in the editor: a target',
+        draftContent: "the editor's text: form input",
+        newFileName: "the New page dialog's path: form input, kept after a Cancel",
+        dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
+        phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+      },
+    },
+  },
 }
 
 /**

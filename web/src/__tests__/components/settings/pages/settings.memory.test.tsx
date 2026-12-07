@@ -89,6 +89,7 @@ describe('MemorySettingsPage', () => {
     // A test's rejection must not stay in place for the tests after it.
     mockSaveMutate.mockImplementation(savedPage)
     mockDeleteMutate.mockClear()
+    mockDeleteMutate.mockImplementation(async () => ({}))
     mockFileError = null
     mockTreeError = false
     mockRefetchTree.mockClear()
@@ -303,6 +304,37 @@ describe('MemorySettingsPage', () => {
 
     await waitFor(() => expect(screen.queryByText('Delete this memory page?')).toBeNull())
     expect(mockDeleteMutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows only the conflict when a delete finds the page changed (412)', async () => {
+    mockDeleteMutate.mockImplementation(async () => {
+      throw new ApiValidationError(412, 'ETag mismatch')
+    })
+    render(<MemorySettingsPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for preferences.md' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete page…' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete page' }))
+
+    expect(await screen.findByText('This page changed elsewhere')).toBeDefined()
+    await waitFor(() => expect(screen.queryByText('Delete this memory page?')).toBeNull())
+    // The delete question closing does not take the conflict with it.
+    expect(screen.getByText('This page changed elsewhere')).toBeDefined()
+  })
+
+  it('keeps the typed path after Cancel, and clears its refusal on an edit', async () => {
+    render(<MemorySettingsPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'New page' }))
+    const input = await screen.findByPlaceholderText('topics/new-page.md')
+    fireEvent.change(input, { target: { value: 'topics/db' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByRole('alert')).toBeDefined()
+    fireEvent.change(input, { target: { value: 'topics/db2' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByText('New memory page')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'New page' }))
+    expect(((await screen.findByPlaceholderText('topics/new-page.md')) as HTMLInputElement).value).toBe('topics/db2')
   })
 
   it('opens new memory page dialog and creates page', async () => {

@@ -5,7 +5,7 @@
  * opening another page, closing Settings or leaving the section with unsaved
  * edits asks first. A phone edits a page full screen, with Save in its bar.
  */
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useReducer, useRef } from 'react'
 import {
   Brain,
   FileText,
@@ -50,6 +50,16 @@ import { createPortal } from 'react-dom'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { failureToast } from '@/lib/failure-toast'
+import {
+  conflictShown,
+  deleteAsked,
+  discardTarget,
+  memoryDialogMachine,
+  newPageForm,
+  NO_MEMORY_DIALOG,
+  type MemoryDialogEvent,
+} from './memory-dialog-state'
+import { isLinting, lintFindings as lintFindingsOf, memoryLintStep, NO_MEMORY_LINT } from './memory-lint-state'
 
 /** The phone editor's formatting bar: text it wraps the selection in. */
 const MARKDOWN_TOOLS = [
@@ -65,20 +75,26 @@ export function MemorySettingsPage() {
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [draftContent, setDraftContent] = useState<string>('')
-  const [newFileOpen, setNewFileOpen] = useState(false)
   const [newFileName, setNewFileName] = useState('')
-  const [newFileError, setNewFileError] = useState<string | null>(null)
-  // A page the user asked to open while the current one has unsaved edits.
-  const [pendingPath, setPendingPath] = useState<string | null>(null)
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [conflictOpen, setConflictOpen] = useState(false)
+  // The one dialog up (memory-dialog-state). A ref, so a second press in the
+  // same frame, before the disabled button re-renders, finds the request
+  // already running; ``dialog`` mirrors it for drawing.
+  const memoryDialog = useRef(NO_MEMORY_DIALOG)
+  const [dialog, setDialog] = useState(NO_MEMORY_DIALOG)
+  const move = (event: MemoryDialogEvent) => {
+    memoryDialog.current = memoryDialogMachine.transition(memoryDialog.current, event)
+    setDialog(memoryDialog.current)
+  }
+  const newPage = newPageForm(dialog)
+  const pendingPath = discardTarget(dialog)
   // A phone edits a page full screen, Save in its bar (mockup J10 10.5).
   const isPhone = useIsPhone()
   const [phoneEditing, setPhoneEditing] = useState(false)
   const editorRef = useRef<HTMLTextAreaElement>(null)
 
-  const [isLinting, setIsLinting] = useState(false)
-  const [lintFindings, setLintFindings] = useState<MemoryFindingItem[] | null>(null)
+  const [memoryLint, sendLint] = useReducer(memoryLintStep, NO_MEMORY_LINT)
+  const linting = isLinting(memoryLint)
+  const lintFindings: MemoryFindingItem[] | null = lintFindingsOf(memoryLint)
 
   const {
     data: treeData,
@@ -129,7 +145,7 @@ export function MemorySettingsPage() {
   const openPage = (path: string) => {
     if (path === selectedPath) return
     if (isDirty) {
-      setPendingPath(path)
+      move({ type: 'ask_discard', path })
       return
     }
     selectPage(path)
@@ -152,8 +168,8 @@ export function MemorySettingsPage() {
       refetchTree()
       refetchFile()
     } catch (err) {
-      if (err instanceof ApiValidationError && err.status === 412) {
-        setConflictOpen(true)
+      if (err instanceof ApiValidationError && err.status === 412 && memoryDialogMachine.can(memoryDialog.current, { type: 'conflict' })) {
+        move({ type: 'conflict' })
       } else {
         push(failureToast("Couldn't save the page", err))
       }
@@ -169,69 +185,64 @@ export function MemorySettingsPage() {
     reset: () => { if (fileData) setDraftContent(fileData.content) },
   }
 
-  // A second press while the first request is in flight does nothing: the
-  // buttons only read as disabled once the mutation has re-rendered them.
-  const inFlight = useRef(false)
-
   const handleDelete = async () => {
-    if (!selectedPath || !fileData || inFlight.current) return
-    inFlight.current = true
+    // A second press while the first request is in flight does nothing: the
+    // buttons only read as disabled once the dialog has re-rendered them.
+    if (!selectedPath || !fileData || !memoryDialogMachine.can(memoryDialog.current, { type: 'delete' })) return
+    move({ type: 'delete' })
     try {
       await deleteMut.mutateAsync({
         path: selectedPath,
         ifMatch: fileData.etag,
       })
       push({ tone: 'success', title: `Deleted "${selectedPath}"` })
-      setDeleteOpen(false)
+      move({ type: 'deleted' })
       selectPage(null)
       refetchTree()
     } catch (err) {
       if (err instanceof ApiValidationError && err.status === 412) {
-        setConflictOpen(true)
+        move({ type: 'conflict' })
       } else {
         push(failureToast("Couldn't delete the page", err))
+        move({ type: 'delete_failed' })
       }
-    } finally {
-      inFlight.current = false
     }
   }
 
   const handleCreateNew = async () => {
     let filename = newFileName.trim()
-    if (!filename || inFlight.current) return
+    if (!filename || !memoryDialogMachine.can(memoryDialog.current, { type: 'create' })) return
     if (!filename.endsWith('.md')) filename += '.md'
     // Creating writes a starter page: never over one that exists.
     if (treeData?.pages.some((page) => page.path === filename)) {
-      setNewFileError(`${filename} already exists. Open it from the list, or choose another path.`)
+      move({ type: 'refuse', error: `${filename} already exists. Open it from the list, or choose another path.` })
       return
     }
-    inFlight.current = true
+    move({ type: 'create' })
     try {
       await saveMut.mutateAsync({
         path: filename,
         content: `# ${filename.replace('.md', '')}\n\n`,
       })
       push({ tone: 'success', title: `Created "${filename}"` })
-      setNewFileOpen(false)
+      move({ type: 'created' })
       setNewFileName('')
       selectPage(filename)
       refetchTree()
     } catch (err) {
       push(failureToast("Couldn't create the page", err))
-    } finally {
-      inFlight.current = false
+      move({ type: 'create_failed' })
     }
   }
 
   const handleRunLint = async () => {
-    setIsLinting(true)
+    sendLint({ type: 'check' })
     try {
       const report = await lintMemory()
-      setLintFindings(report.findings)
+      sendLint({ type: 'checked', findings: report.findings })
     } catch (err) {
       push(failureToast("Couldn't check links", err))
-    } finally {
-      setIsLinting(false)
+      sendLint({ type: 'check_failed' })
     }
   }
 
@@ -242,9 +253,9 @@ export function MemorySettingsPage() {
       description="Markdown notes and standing directives that agents share across workspaces."
       draft={draft}
       actions={
-        <Button variant="secondary" size="sm" onClick={handleRunLint} pending={isLinting}>
-          {!isLinting && <RefreshCw size={ICON_SIZE_INLINE} className="shrink-0" aria-hidden="true" />}
-          {isLinting ? 'Checking…' : 'Check links'}
+        <Button variant="secondary" size="sm" onClick={handleRunLint} pending={linting}>
+          {!linting && <RefreshCw size={ICON_SIZE_INLINE} className="shrink-0" aria-hidden="true" />}
+          {linting ? 'Checking…' : 'Check links'}
         </Button>
       }
     >
@@ -261,7 +272,7 @@ export function MemorySettingsPage() {
                   ? 'All memory pages and wikilinks are valid.'
                   : `${lintFindings.length} ${lintFindings.length === 1 ? 'problem' : 'problems'} found`}
               </span>
-              <Button variant="quiet" size="sm" className="font-normal" onClick={() => setLintFindings(null)}>
+              <Button variant="quiet" size="sm" className="font-normal" onClick={() => sendLint({ type: 'dismiss' })}>
                 Dismiss
               </Button>
             </span>
@@ -289,7 +300,7 @@ export function MemorySettingsPage() {
             <span className="text-xs text-(--color-text-muted)">
               Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
             </span>
-            <Button variant="quiet" size="sm" onClick={() => setNewFileOpen(true)}>
+            <Button variant="quiet" size="sm" onClick={() => move({ type: 'new_page' })}>
               <Plus size={12} aria-hidden="true" />
               New page
             </Button>
@@ -310,7 +321,7 @@ export function MemorySettingsPage() {
                 icon={FileText}
                 title="No memory pages yet"
                 action={(
-                  <Button variant="secondary" size="sm" onClick={() => setNewFileOpen(true)}>
+                  <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
                     <Plus size={12} aria-hidden="true" />
                     Create page
                   </Button>
@@ -376,7 +387,7 @@ export function MemorySettingsPage() {
                     disabled={!fileData}
                     className="h-7 min-w-0 gap-1 border-transparent bg-transparent px-2 text-xs font-normal text-(--color-text-muted) shadow-none hover:bg-(--color-fill-hover) hover:text-(--color-text)"
                   >
-                    <DropdownItem onSelect={() => setDeleteOpen(true)} className="text-(--color-error)">
+                    <DropdownItem onSelect={() => move({ type: 'ask_delete' })} className="text-(--color-error)">
                       Delete page…
                     </DropdownItem>
                   </Dropdown>
@@ -493,13 +504,13 @@ export function MemorySettingsPage() {
 
       <ConfirmDialog
         open={pendingPath !== null}
-        onOpenChange={(open) => { if (!open) setPendingPath(null) }}
+        onOpenChange={(open) => { if (!open && discardTarget(memoryDialog.current) !== null) move({ type: 'close' }) }}
         title="Discard changes?"
         description={`Your unsaved edits to ${selectedPath ?? 'this page'} will be lost.`}
         confirmLabel="Discard changes"
         onConfirm={() => {
           const next = pendingPath
-          setPendingPath(null)
+          move({ type: 'close' })
           if (next) {
             selectPage(next)
             if (isPhone) setPhoneEditing(true)
@@ -508,7 +519,7 @@ export function MemorySettingsPage() {
       />
 
       {/* Conflict Dialog (412 Precondition Failed) */}
-      <Dialog open={conflictOpen} onOpenChange={setConflictOpen}>
+      <Dialog open={conflictShown(dialog)} onOpenChange={(open) => { if (!open) move({ type: 'close' }) }}>
         <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>This page changed elsewhere</DialogTitle>
@@ -518,7 +529,7 @@ export function MemorySettingsPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button onClick={() => setConflictOpen(false)}>
+            <Button onClick={() => move({ type: 'close' })}>
               Keep my draft
             </Button>
             <Button
@@ -528,7 +539,7 @@ export function MemorySettingsPage() {
                 if (reloaded.data) {
                   setDraftContent(reloaded.data.content)
                 }
-                setConflictOpen(false)
+                if (conflictShown(memoryDialog.current)) move({ type: 'close' })
                 push({ tone: 'info', title: 'Reloaded file from disk' })
               }}
             >
@@ -539,8 +550,10 @@ export function MemorySettingsPage() {
       </Dialog>
 
       <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
+        open={deleteAsked(dialog)}
+        // It closes itself once Delete page settles: by then the dialog is
+        // closed, or it is the conflict, which this must not close.
+        onOpenChange={(open) => { if (!open && deleteAsked(memoryDialog.current)) move({ type: 'close' }) }}
         title="Delete this memory page?"
         description={<>Agents lose <InlineCode>{selectedPath}</InlineCode> and its notes. This can&apos;t be undone.</>}
         confirmLabel="Delete page"
@@ -548,7 +561,7 @@ export function MemorySettingsPage() {
       />
 
       {/* New File Dialog */}
-      <Dialog open={newFileOpen} onOpenChange={(open) => { setNewFileOpen(open); if (!open) setNewFileError(null) }}>
+      <Dialog open={newPage.open} onOpenChange={(open) => { if (!open) move({ type: 'close' }) }}>
         <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>New memory page</DialogTitle>
@@ -562,23 +575,23 @@ export function MemorySettingsPage() {
             <div className="py-2">
               <Input
                 value={newFileName}
-                onChange={(e) => { setNewFileName(e.target.value); setNewFileError(null) }}
+                onChange={(e) => { setNewFileName(e.target.value); move({ type: 'edit' }) }}
                 placeholder="topics/new-page.md"
                 aria-label="Page path"
-                aria-invalid={newFileError !== null}
-                aria-describedby={newFileError ? 'memory-new-page-error' : undefined}
+                aria-invalid={newPage.error !== null}
+                aria-describedby={newPage.error ? 'memory-new-page-error' : undefined}
                 className="font-mono text-xs"
                 enterKeyHint="done"
                 spellCheck={false}
                 autoFocus
               />
-              {newFileError && <p id="memory-new-page-error" role="alert" className="mt-2 text-meta text-(--color-error)">{newFileError}</p>}
+              {newPage.error && <p id="memory-new-page-error" role="alert" className="mt-2 text-meta text-(--color-error)">{newPage.error}</p>}
             </div>
             <DialogFooter>
-              <Button type="button" onClick={() => setNewFileOpen(false)}>
+              <Button type="button" onClick={() => move({ type: 'close' })}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={!newFileName.trim() || saveMut.isPending}>
+              <Button type="submit" variant="primary" disabled={!newFileName.trim() || newPage.creating || saveMut.isPending}>
                 Create
               </Button>
             </DialogFooter>

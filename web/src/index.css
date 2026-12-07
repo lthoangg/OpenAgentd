@@ -1110,18 +1110,6 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   animation: oa-loading-sweep 1.2s var(--ease-in-out) infinite;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * Font-weight on hover/press — signature interaction.
- * Apply to buttons, nav items, tabs, menu items. Not prose.
- * Not transitioned: animating font-weight re-lays-out the text on every
- * frame of the transition.
- * ───────────────────────────────────────────────────────────── */
-.interactive-weight {
-  font-weight: 400;
-}
-.interactive-weight:hover  { font-weight: 500; }
-.interactive-weight:active { font-weight: 600; }
-
 /* A held transcript surface (lib/chat-long-press) lifts slightly while the
  * hold runs, so the 520ms before the menu opens reads as a press taking
  * hold. Cleared the moment the hold is dropped, lifts or the menu opens;

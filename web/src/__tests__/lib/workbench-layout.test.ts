@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import {
   CHAT_MIN_WIDTH,
@@ -17,6 +19,16 @@ import {
 
 /** The stage's edges plus the gap a beside panel holds. */
 const EDGES = 2 * STAGE_GAP
+
+// The geometry measures the gap in JS; the panels draw it with the CSS
+// token. One number, or the canvas's resize edge sits off the gap it draws.
+describe('STAGE_GAP', () => {
+  it('is the gap index.css draws between panels', () => {
+    const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+    const rem = css.match(/--spacing-stage-gap:\s*([\d.]+)rem/)?.[1]
+    expect(Number(rem) * 16).toBe(STAGE_GAP)
+  })
+})
 
 describe('resolveSidebarCollapsed', () => {
   it('keeps an explicit user choice regardless of viewport', () => {

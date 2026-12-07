@@ -44,8 +44,8 @@ function Field({
   htmlFor,
 }: FieldProps) {
   // Intentionally a <div>, not a <label>. A <label> wrapper causes any
-  // click inside it to activate the first focusable control in DOM order —
-  // in MultiSelect that means clicking empty space deletes a chip. With
+  // click inside it to activate the first focusable control in DOM order:
+  // in a field of removable chips, clicking empty space deleted a chip. With
   // `htmlFor` the label is a sibling pointing at one control, which is safe.
   const labelContent = (
     <>

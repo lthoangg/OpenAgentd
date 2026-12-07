@@ -73,7 +73,6 @@ describe("scroll chaining — anchored popovers trap scroll (source)", () => {
     ["dropdown", "src/components/ui/dropdown.tsx"],
     ["input-bar suggestions", "src/components/InputComposer/suggestions.tsx"],
     ["command palette", "src/components/CommandPalette.tsx"],
-    ["multi-select", "src/components/settings/MultiSelect.tsx"],
     ["model combobox", "src/components/settings/ModelCombobox.tsx"],
   ]
 

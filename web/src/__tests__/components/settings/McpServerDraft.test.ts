@@ -108,18 +108,13 @@ describe('draftToServerBody', () => {
   it('serializes a stdio draft to ServerBody', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'filesystem',
-      transport: 'stdio',
-      enabled: true,
       command: 'npx',
       argsText: '@modelcontextprotocol/server-filesystem\n/tmp',
       envPairs: [
         { key: 'PATH', value: '/usr/bin' },
         { key: 'HOME', value: '/home/user' },
       ],
-      url: '',
-      headerPairs: [],
     }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(true)
@@ -143,13 +138,9 @@ describe('draftToServerBody', () => {
   it('serializes an http draft to ServerBody', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'remote',
       transport: 'http',
       enabled: false,
-      command: '',
-      argsText: '',
-      envPairs: [],
       url: 'https://mcp.example.com/v1',
       headerPairs: [
         { key: 'Authorization', value: 'Bearer token123' },
@@ -208,18 +199,7 @@ describe('draftToServerBody', () => {
   })
 
   it('rejects stdio draft with empty command', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test', command: '' }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -228,18 +208,7 @@ describe('draftToServerBody', () => {
   })
 
   it('rejects http draft with empty url', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test', transport: 'http', url: '' }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -248,18 +217,7 @@ describe('draftToServerBody', () => {
   })
 
   it('trims command and url whitespace', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: '  npx  ',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test', command: '  npx  ' }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(true)
     if (result.ok && result.body.transport === 'stdio') {
@@ -268,18 +226,7 @@ describe('draftToServerBody', () => {
   })
 
   it('filters empty args from argsText', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: 'arg1\n\n  \narg2',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', argsText: 'arg1\n\n  \narg2' }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(true)
     if (result.ok && result.body.transport === 'stdio') {
@@ -290,19 +237,13 @@ describe('draftToServerBody', () => {
   it('filters empty key pairs from env and headers', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'test',
-      transport: 'stdio',
-      enabled: true,
       command: 'cmd',
-      argsText: '',
       envPairs: [
         { key: 'KEY1', value: 'val1' },
         { key: '', value: 'orphan' },
         { key: 'KEY2', value: 'val2' },
       ],
-      url: '',
-      headerPairs: [],
     }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(true)
@@ -317,15 +258,12 @@ describe('draftToServerBody', () => {
   it('does not leak stdio fields into http body', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'test',
       transport: 'http',
-      enabled: true,
       command: 'should-not-appear',
       argsText: 'should-not-appear',
       envPairs: [{ key: 'SHOULD_NOT', value: 'appear' }],
       url: 'https://example.com',
-      headerPairs: [],
     }
     const result = draftToServerBody(draft)
     expect(result.ok).toBe(true)
@@ -340,13 +278,8 @@ describe('draftToServerBody', () => {
   it('does not leak http fields into stdio body', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'test',
-      transport: 'stdio',
-      enabled: true,
       command: 'cmd',
-      argsText: '',
-      envPairs: [],
       url: 'should-not-appear',
       headerPairs: [{ key: 'SHOULD_NOT', value: 'appear' }],
     }
@@ -366,15 +299,10 @@ describe('validateDraft', () => {
   it('returns null for a valid new stdio draft', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'filesystem',
-      transport: 'stdio',
-      enabled: true,
       command: 'npx',
       argsText: 'arg1\narg2',
       envPairs: [{ key: 'KEY', value: 'val' }],
-      url: '',
-      headerPairs: [],
     }
     const errors = validateDraft(draft, { isNew: true })
     expect(errors).toBeNull()
@@ -383,13 +311,8 @@ describe('validateDraft', () => {
   it('returns null for a valid new http draft', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'remote',
       transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
       url: 'https://example.com',
       headerPairs: [{ key: 'Auth', value: 'token' }],
     }
@@ -398,18 +321,7 @@ describe('validateDraft', () => {
   })
 
   it('requires name for new drafts', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: '',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), command: 'cmd' }
     const errors = validateDraft(draft, { isNew: true })
     expect(errors).toBeTruthy()
     expect(errors?.name).toContain('Name is required')
@@ -454,52 +366,19 @@ describe('validateDraft', () => {
   })
 
   it('does not require name for existing drafts (isNew=false)', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: '',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), command: 'cmd' }
     const errors = validateDraft(draft, { isNew: false })
     expect(errors?.name).toBeUndefined()
   })
 
   it('requires command for stdio transport', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test' }
     const errors = validateDraft(draft, { isNew: true })
     expect(errors?.command).toContain('Command is required')
   })
 
   it('requires url for http transport', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test', transport: 'http' }
     const errors = validateDraft(draft, { isNew: true })
     expect(errors?.url).toContain('Address is required')
   })
@@ -507,18 +386,12 @@ describe('validateDraft', () => {
   it('detects duplicate env keys', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'test',
-      transport: 'stdio',
-      enabled: true,
       command: 'cmd',
-      argsText: '',
       envPairs: [
         { key: 'KEY', value: 'val1' },
         { key: 'KEY', value: 'val2' },
       ],
-      url: '',
-      headerPairs: [],
     }
     const errors = validateDraft(draft, { isNew: true })
     expect(errors?.env).toContain('Duplicate environment variable: KEY')
@@ -527,13 +400,8 @@ describe('validateDraft', () => {
   it('detects duplicate header keys', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'test',
       transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
       url: 'https://example.com',
       headerPairs: [
         { key: 'X-Custom', value: 'val1' },
@@ -547,18 +415,12 @@ describe('validateDraft', () => {
   it('ignores empty keys when checking for duplicates', () => {
     const draft: McpServerDraft = {
       ...emptyDraft(),
-      ...emptyDraft(),
       name: 'test',
-      transport: 'stdio',
-      enabled: true,
       command: 'cmd',
-      argsText: '',
       envPairs: [
         { key: '', value: 'val1' },
         { key: '', value: 'val2' },
       ],
-      url: '',
-      headerPairs: [],
     }
     const errors = validateDraft(draft, { isNew: true })
     expect(errors?.env).toBeUndefined()
@@ -569,225 +431,55 @@ describe('validateDraft', () => {
 
 describe('draftEquals', () => {
   it('returns true for identical drafts', () => {
-    const draft: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: 'arg1\narg2',
-      envPairs: [{ key: 'KEY', value: 'val' }],
-      url: '',
-      headerPairs: [],
-    }
+    const draft: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', argsText: 'arg1\narg2', envPairs: [{ key: 'KEY', value: 'val' }] }
     expect(draftEquals(draft, draft)).toBe(true)
   })
 
   it('returns true for structurally equal drafts', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: 'arg1',
-      envPairs: [{ key: 'KEY', value: 'val' }],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: 'arg1',
-      envPairs: [{ key: 'KEY', value: 'val' }],
-      url: '',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', argsText: 'arg1', envPairs: [{ key: 'KEY', value: 'val' }] }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', argsText: 'arg1', envPairs: [{ key: 'KEY', value: 'val' }] }
     expect(draftEquals(draft1, draft2)).toBe(true)
   })
 
   it('returns false when name differs', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test1',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test2',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test1', command: 'cmd' }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test2', command: 'cmd' }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
   it('returns false when transport differs', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: 'https://example.com',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd' }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', transport: 'http', url: 'https://example.com' }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
   it('returns false when enabled differs', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: false,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd' }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', enabled: false, command: 'cmd' }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
   it('returns false when stdio command differs', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd1',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd2',
-      argsText: '',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd1' }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd2' }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
   it('returns false when stdio argsText differs', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: 'arg1',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: 'arg2',
-      envPairs: [],
-      url: '',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', argsText: 'arg1' }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', argsText: 'arg2' }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
   it('returns false when stdio envPairs differ', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [{ key: 'KEY1', value: 'val1' }],
-      url: '',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'stdio',
-      enabled: true,
-      command: 'cmd',
-      argsText: '',
-      envPairs: [{ key: 'KEY2', value: 'val2' }],
-      url: '',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', envPairs: [{ key: 'KEY1', value: 'val1' }] }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', command: 'cmd', envPairs: [{ key: 'KEY2', value: 'val2' }] }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
   it('returns false when http url differs', () => {
-    const draft1: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: 'https://example1.com',
-      headerPairs: [],
-    }
-    const draft2: McpServerDraft = {
-      ...emptyDraft(),
-      name: 'test',
-      transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
-      url: 'https://example2.com',
-      headerPairs: [],
-    }
+    const draft1: McpServerDraft = { ...emptyDraft(), name: 'test', transport: 'http', url: 'https://example1.com' }
+    const draft2: McpServerDraft = { ...emptyDraft(), name: 'test', transport: 'http', url: 'https://example2.com' }
     expect(draftEquals(draft1, draft2)).toBe(false)
   })
 
@@ -796,10 +488,6 @@ describe('draftEquals', () => {
       ...emptyDraft(),
       name: 'test',
       transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
       url: 'https://example.com',
       headerPairs: [{ key: 'Auth', value: 'token1' }],
     }
@@ -807,10 +495,6 @@ describe('draftEquals', () => {
       ...emptyDraft(),
       name: 'test',
       transport: 'http',
-      enabled: true,
-      command: '',
-      argsText: '',
-      envPairs: [],
       url: 'https://example.com',
       headerPairs: [{ key: 'Auth', value: 'token2' }],
     }

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, fireEvent, screen } from '@testing-library/react'
-import { forwardRef, useImperativeHandle } from 'react'
 import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { agentStoreModule, chatAgentState, mockChatViewModules } from '@/__tests__/helpers/chatview/chat-view-mocks'
+import { composerModule } from '@/__tests__/helpers/chatview/composer-module'
 
 const setValueMock = mock(() => {})
 const setFilesMock = mock(() => {})
@@ -15,19 +15,7 @@ mock.module('framer-motion', () => ({
     <div data-testid="presence-boundary">{children}</div>
   ),
 }))
-mock.module('@/components/composer/Composer', () => ({
-  Composer: forwardRef<
-    { setValue: (value: string) => void; setFiles: (files: File[]) => void; addFiles: (files: File[]) => void },
-    unknown
-  >(function ComposerMock(_, ref) {
-    useImperativeHandle(ref, () => ({
-      setValue: setValueMock,
-      setFiles: setFilesMock,
-      addFiles: addFilesMock,
-    }))
-    return null
-  }),
-}))
+mock.module('@/components/composer/Composer', () => composerModule({ setValue: setValueMock, setFiles: setFilesMock, addFiles: addFilesMock }))
 
 mockChatViewModules({
   '@/components/WorkspacePanel': () => ({

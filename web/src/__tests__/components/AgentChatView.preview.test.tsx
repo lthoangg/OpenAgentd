@@ -6,7 +6,6 @@
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { forwardRef, useImperativeHandle } from 'react'
 import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
@@ -14,6 +13,7 @@ import { OPEN_PREVIEW_EVENT } from '@/components/Preview/preview-events'
 import { previewsAvailable } from '@/api/preview'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import { agentStoreModule, chatAgentState, mockChatViewModules } from '@/__tests__/helpers/chatview/chat-view-mocks'
+import { composerModule } from '@/__tests__/helpers/chatview/composer-module'
 
 let composerProps: { onDesignFeedbackRemoved?: (feedback: DesignFeedback) => void } = {}
 
@@ -32,20 +32,13 @@ mock.module('framer-motion', () => ({
     <div data-testid="presence-boundary">{children}</div>
   ),
 }))
-mock.module('@/components/composer/Composer', () => ({
-  Composer: forwardRef<
-    { setValue: (value: string) => void; setFiles: (files: File[]) => void; addFiles: (files: File[]) => void },
-    unknown
-  >(function ComposerMock(props, ref) {
+mock.module('@/components/composer/Composer', () => composerModule(
+  { setValue: setValueMock, setFiles: setFilesMock, addFiles: addFilesMock },
+  (props) => {
     composerProps = props as { onDesignFeedbackRemoved?: (feedback: DesignFeedback) => void }
-    useImperativeHandle(ref, () => ({
-      setValue: setValueMock,
-      setFiles: setFilesMock,
-      addFiles: addFilesMock,
-    }))
     return <textarea aria-label="Message input" />
-  }),
-}))
+  },
+))
 
 mockChatViewModules({
   '@/components/AgentView': () => ({ AgentView: () => <button type="button">Transcript content</button> }),

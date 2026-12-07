@@ -6,12 +6,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { forwardRef, useImperativeHandle } from 'react'
 import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { agentStoreModule, chatAgentState, mockChatViewModules } from '@/__tests__/helpers/chatview/chat-view-mocks'
+import { composerModule } from '@/__tests__/helpers/chatview/composer-module'
+import { composerHandle } from '@/__tests__/helpers/chatview/composer-handle'
 
 const setValueMock = mock((..._args: unknown[]) => {})
 const setFilesMock = mock((..._args: unknown[]) => {})
@@ -33,27 +34,15 @@ mockChatViewModules({
 
 // Stands in for the composer: a submit button that fires ``onSubmit`` exactly
 // as the real bar does, plus the restore entry point under test.
-mock.module('@/components/composer/Composer', () => ({
-  Composer: forwardRef<
-    Record<string, (...args: never[]) => void>,
-    { onSubmit: (content: string, files?: File[], mentions?: string[]) => void | Promise<void> }
-  >(function ComposerMock({ onSubmit }, ref) {
-    useImperativeHandle(ref, () => ({
-      focus: () => {},
-      setValue: setValueMock,
-      appendValue: () => {},
-      insertText: () => {},
-      setFiles: setFilesMock,
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-    }))
-    return (
-      <button type="button" onClick={() => void onSubmit(submission.content, submission.files)}>
-        submit
-      </button>
-    )
-  }),
-}))
+mock.module('@/components/composer/Composer', () => composerModule(
+  composerHandle({ setValue: setValueMock, setFiles: setFilesMock }),
+  ({ onSubmit }) => (
+    <button type="button" onClick={() => void onSubmit(submission.content, submission.files)}>
+      submit
+    </button>
+  ),
+))
+
 
 mock.module('@/stores/useAgentStore', () => agentStoreModule(chatAgentState({
   sendMessage: async (content: string) => {

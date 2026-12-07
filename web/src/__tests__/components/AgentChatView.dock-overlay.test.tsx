@@ -5,11 +5,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, fireEvent, screen } from '@testing-library/react'
-import { forwardRef, useImperativeHandle } from 'react'
 import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { agentStoreModule, chatAgentState, mockChatViewModules } from '@/__tests__/helpers/chatview/chat-view-mocks'
+import { composerModule } from '@/__tests__/helpers/chatview/composer-module'
 
 let centerWidth = 1200
 mock.module('@/hooks/use-element-width', () => ({
@@ -40,19 +40,10 @@ mockChatViewModules({
       <button type="button" onClick={onWorkspaceFiles}>Toggle workspace panel</button>
     ),
   }),
-  '@/components/composer/Composer': () => ({
-    Composer: forwardRef<
-      { setValue: (value: string) => void; setFiles: (files: File[]) => void; addFiles: (files: File[]) => void },
-      unknown
-    >(function ComposerMock(_, ref) {
-      useImperativeHandle(ref, () => ({
-        setValue: setValueMock,
-        setFiles: setFilesMock,
-        addFiles: addFilesMock,
-      }))
-      return <textarea aria-label="Message input" />
-    }),
-  }),
+  '@/components/composer/Composer': () => composerModule(
+    { setValue: setValueMock, setFiles: setFilesMock, addFiles: addFilesMock },
+    () => <textarea aria-label="Message input" />,
+  ),
   '@/stores/useAgentStore': () => agentStoreModule(chatAgentState()),
 })
 

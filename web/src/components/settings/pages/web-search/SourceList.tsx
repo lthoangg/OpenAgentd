@@ -5,7 +5,7 @@
  * A provider row needs the model that searches before it can be on.
  */
 import { GripVertical } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import type { WebSearchSettings, WebSearchSource, WebSearchTestResult } from '@/api/client'
 import { testWebSearch } from '@/api/client'
@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { useRegistryQuery } from '@/queries'
 import { errorMessage } from '@/utils/errors'
+import { searchTestMachine, TEST_IDLE, type SearchTestEvent } from './search-test-state'
 import { useDragOrder } from './useDragOrder'
 
 /** What a test search found, or why it failed. */
@@ -41,20 +42,31 @@ export function TestOutcome({ result }: { result: WebSearchTestResult | null }) 
 }
 
 export function useTest() {
-  const [result, setResult] = useState<WebSearchTestResult | null>(null)
-  const [running, setRunning] = useState(false)
-  const run = async (body: Parameters<typeof testWebSearch>[0]) => {
-    setRunning(true)
-    setResult(null)
-    try {
-      setResult(await testWebSearch(body))
-    } catch (err) {
-      setResult({ ok: false, count: 0, latency_ms: 0, error: errorMessage(err), results: [] })
-    } finally {
-      setRunning(false)
-    }
+  // One test at a time (search-test-state). A ref, so a second press in the
+  // same frame finds it running; ``view`` mirrors it.
+  const searchTest = useRef(TEST_IDLE)
+  const [view, setView] = useState(TEST_IDLE)
+  const move = (event: SearchTestEvent) => {
+    searchTest.current = searchTestMachine.transition(searchTest.current, event)
+    setView(searchTest.current)
   }
-  return { result, running, run, reset: () => setResult(null) }
+  const run = async (body: Parameters<typeof testWebSearch>[0]) => {
+    if (!searchTestMachine.can(searchTest.current, { type: 'run' })) return
+    move({ type: 'run' })
+    let result: WebSearchTestResult
+    try {
+      result = await testWebSearch(body)
+    } catch (err) {
+      result = { ok: false, count: 0, latency_ms: 0, error: errorMessage(err), results: [] }
+    }
+    move({ type: 'finished', result })
+  }
+  return {
+    result: view.kind === 'done' ? view.result : null,
+    running: view.kind === 'running',
+    run,
+    reset: () => move({ type: 'reset' }),
+  }
 }
 
 function describe(s: WebSearchSource): string {

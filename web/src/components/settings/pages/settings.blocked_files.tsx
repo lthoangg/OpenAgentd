@@ -3,7 +3,7 @@
  * read or change (`.env`, a folder of keys, …). Each rule shows what it blocks
  * as a sentence, with its pattern under it; a folder is added by picking it.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Folder, FolderPlus, Plus, Shield, Trash2 } from 'lucide-react'
 
 import {
@@ -29,11 +29,12 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { InlineCode } from '@/components/ui/inline-code'
 import { useSettingsDraft } from '@/components/settings/useSettingsDraft'
 import { describePattern, folderPattern } from '@/components/settings/blocked-patterns'
-import { loadWorkspaceBrowser, shouldUseServerWorkspaceBrowser, type WorkspaceBrowserState } from '@/components/Sidebar/browser'
+import { loadWorkspaceBrowser, shouldUseServerWorkspaceBrowser } from '@/components/Sidebar/browser'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
 import { errorMessage } from '@/utils/errors'
+import { folderBrowserMachine, FOLDERS_UNREAD, type FolderBrowserEvent } from './folder-browser-state'
 
 interface DeniedPathsForm {
   denied_patterns: string[]
@@ -198,28 +199,34 @@ export function BlockedFilesSettingsPage() {
 // ─── Folder list of the computer the agents run on ─────────────────────────
 
 function BlockFolderDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (path: string) => void }) {
-  const [browser, setBrowser] = useState<WorkspaceBrowserState | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const browse = useCallback(async (path: string | null) => {
-    setLoading(true)
-    setError(null)
-    try {
-      setBrowser(await loadWorkspaceBrowser(path))
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setLoading(false)
-    }
+  // The folder shown and the one being read (folder-browser-state). A ref,
+  // so each read takes the number its answer carries; ``view`` mirrors it.
+  const folders = useRef(FOLDERS_UNREAD)
+  const [view, setView] = useState(FOLDERS_UNREAD)
+  const move = useCallback((event: FolderBrowserEvent) => {
+    folders.current = folderBrowserMachine.transition(folders.current, event)
+    setView(folders.current)
   }, [])
+  const browser = view.listing
+  const loading = view.kind === 'loading'
+  const error = view.kind === 'ready' ? view.error : null
+
+  const read = useCallback(async (event: Extract<FolderBrowserEvent, { type: 'open' | 'browse' }>, path: string | null) => {
+    move(event)
+    const n = folders.current.n
+    try {
+      move({ type: 'listed', n, listing: await loadWorkspaceBrowser(path) })
+    } catch (err) {
+      move({ type: 'failed', n, error: errorMessage(err) })
+    }
+  }, [move])
+  const browse = (path: string | null) => read({ type: 'browse' }, path)
 
   // Each open starts at the server's starting folder.
   useEffect(() => {
     if (!open) return
-    setBrowser(null)
-    void browse(null)
-  }, [open, browse])
+    void read({ type: 'open' }, null)
+  }, [open, read])
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>

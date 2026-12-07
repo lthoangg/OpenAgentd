@@ -2,15 +2,16 @@
  * "See release notes" link plus the dialog it opens (focus trap, Escape,
  * focus return), for Settings → About: its header and its Updates section.
  */
-import { useRef, useState } from 'react'
+import { useReducer, useRef, useState } from 'react'
 import { useHeightGlide } from '@/hooks/useHeightGlide'
-import { fetchReleaseNotes, type ReleaseNotes } from '@/lib/updater'
+import { fetchReleaseNotes } from '@/lib/updater'
 import { openExternalUrl } from '@/lib/open-external'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { MarkdownBlock } from '@/utils/markdown'
 import { cn } from '@/lib/utils'
 import { LoadError } from '@/components/ui/load-error'
+import { NO_RELEASE_NOTES, releaseNotesFailed, releaseNotesOf, releaseNotesStep } from './release-notes-state'
 
 interface ReleaseNotesButtonProps {
   version: string
@@ -22,22 +23,21 @@ interface ReleaseNotesButtonProps {
 
 export function ReleaseNotesButton({ version, fallbackNotes, className }: ReleaseNotesButtonProps) {
   const [open, setOpen] = useState(false)
-  const [notes, setNotes] = useState<ReleaseNotes | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [releaseNotes, send] = useReducer(releaseNotesStep, NO_RELEASE_NOTES)
+  const notes = releaseNotesOf(releaseNotes)
+  const failed = releaseNotesFailed(releaseNotes)
   const bodyClipRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   useHeightGlide(bodyClipRef, bodyRef, open)
 
   async function loadNotes() {
-    setFailed(false)
-    setLoading(true)
+    // The answer carries the request it was asked with: a late one is dropped.
+    const n = releaseNotes.n + 1
+    send({ type: 'load' })
     try {
-      setNotes(await fetchReleaseNotes(version))
+      send({ type: 'loaded', n, notes: await fetchReleaseNotes(version) })
     } catch {
-      setFailed(true)
-    } finally {
-      setLoading(false)
+      send({ type: 'failed', n })
     }
   }
 
@@ -92,7 +92,7 @@ export function ReleaseNotesButton({ version, fallbackNotes, className }: Releas
               height (useHeightGlide) rather than the centred dialog jumping. */}
           <div ref={bodyClipRef} className="overflow-hidden">
             <div ref={bodyRef} className="max-h-[24rem] scroll-y overscroll-contain touch-pan-y px-4 py-3 text-(--color-text)">
-              {failed && <LoadError message="Couldn't load the release notes from GitHub." onRetry={() => { void loadNotes() }} retrying={loading} className="mb-3" />}
+              {failed && <LoadError message="Couldn't load the release notes from GitHub." onRetry={() => { void loadNotes() }} className="mb-3" />}
               <MarkdownBlock content={notes?.body ?? fallbackNotes ?? (failed ? '' : 'Loading release notes…')} />
             </div>
           </div>

@@ -22,7 +22,7 @@
  * (`useScanAnyCode`).
  *
  * A computer's sign-in code scanned before this phone can approve devices
- * is held in memory (`pendingAdd`) while the Account sheet signs the phone
+ * is held in memory (`account-flow-state`) while the Account sheet signs the phone
  * in; once it is connected and approves devices, Add this computer opens
  * with it. It is dropped when the sign-in is cancelled, when the sheet is
  * closed before signing in, or when the phone joins without approving.
@@ -37,7 +37,7 @@
  * (``useServersScreenStore``), and before any computer answers the app
  * shows it in place of the loading screen.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import { AppBackendPanel, type AppBackendPanelControl, type AppBackendPrefill } from '@/components/AppBackendPanel'
 import { ServerRowsSkeleton } from '@/components/computers/ComputersList'
@@ -63,6 +63,8 @@ import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { usePhoneCloudStatus } from '@/queries/phone-cloud'
 import { useLargeTitleCollapse } from '@/components/Sidebar/useLargeTitleCollapse'
 import { takeServersPrefill, useServersScreenStore } from '@/stores/useServersScreenStore'
+import { ACCOUNT_CLOSED, accountFlowMachine, accountSheetOpen, pendingAddLink, type AccountFlowEvent } from './account-flow-state'
+import { NO_WELCOME, welcomeEvent, welcomeStep } from './welcome-state'
 
 /** What the Account sheet says while a scanned device waits for this phone to sign in. */
 export const ADD_AFTER_SIGN_IN = 'Sign in on this phone. Then it adds the device you scanned.'
@@ -78,12 +80,6 @@ export function welcomeTitle(self = thisDeviceName()): string {
   return `Use your computers on ${self === 'phone' ? 'this phone' : `this ${self}`}`
 }
 
-/** A scanned computer waiting for this phone to sign in. `leftGuest`: a sign-in has started. */
-interface PendingAdd {
-  link: string
-  leftGuest: boolean
-}
-
 export function ServersScreen({ active, onOpenSessions }: {
   active: boolean
   /** Back up to the Sessions of the server in use; absent before any server answers. */
@@ -91,9 +87,17 @@ export function ServersScreen({ active, onOpenSessions }: {
 }) {
   const { barRef, titleRef, onScroll } = useLargeTitleCollapse(false)
   const panel = useRef<AppBackendPanelControl>(null)
-  const [accountOpen, setAccountOpen] = useState(false)
+  // The Account sheet and what it waits for (account-flow-state). A ref, so
+  // the account's changes are read against the flow as it is now; ``flow``
+  // mirrors it for drawing.
+  const accountFlow = useRef(ACCOUNT_CLOSED)
+  const [flow, setFlow] = useState(ACCOUNT_CLOSED)
+  const move = useCallback((event: AccountFlowEvent) => {
+    accountFlow.current = accountFlowMachine.transition(accountFlow.current, event)
+    setFlow(accountFlow.current)
+  }, [])
+  const pendingAdd = pendingAddLink(flow)
   const [addComputer, setAddComputer] = useState<string | null>(null)
-  const [pendingAdd, setPendingAdd] = useState<PendingAdd | null>(null)
   const [addError, setAddError] = useState<string | null>(null)
   // "Can't add devices", with who can (named once the list is in).
   const cantAdd = useCantAddMessage()
@@ -104,25 +108,29 @@ export function ServersScreen({ active, onOpenSessions }: {
   useEffect(() => {
     if (pending) setPrefill(takeServersPrefill())
   }, [pending])
-  // A scanned invitation: the sheet shows the Joining step, and once the
-  // other device adds this phone it closes onto the account's computers.
-  const joinedByScan = useRef(false)
+  const accountStatus = usePhoneCloudStatus().data
+  const accountState = accountStatus?.state
+  const signer = accountStatus?.state === 'connected' && accountStatus.signer
+  // The account's state as a scan is made: past guest already, or not.
+  const leftGuest = accountState !== undefined && accountState !== 'guest'
+  /** The scanned computer, now that this phone is in the account: Add this computer, or why not. */
+  const addScanned = (link: string, approves: boolean) => {
+    if (approves) setAddComputer(link)
+    else setAddError(JOINED_WITHOUT_APPROVING)
+  }
   const scanner = useScanAnyCode({
     onConnect: setPrefill,
     onAddComputer: setAddComputer,
     onAddAfterSignIn: (link) => {
       setAddError(null)
-      setPendingAdd({ link, leftGuest: false })
-      setAccountOpen(true)
+      // Already in the account: nothing to sign in to first.
+      if (accountState === 'connected') addScanned(link, Boolean(signer))
+      else move({ type: 'scan_add', link, leftGuest })
     },
-    onJoining: () => {
-      joinedByScan.current = true
-      setAccountOpen(true)
-    },
+    // A scanned invitation: the sheet shows the Joining step, and once the
+    // other device adds this phone it closes onto the account's computers.
+    onJoining: () => move({ type: 'scan_invite', leftGuest: accountState !== 'guest' }),
   })
-  const accountStatus = usePhoneCloudStatus().data
-  const accountState = accountStatus?.state
-  const signer = accountStatus?.state === 'connected' && accountStatus.signer
   // A new device (no account, no computer saved by address) opens on the
   // QR code its other phone scans; "Other ways to connect" shows this screen.
   const appStatus = useAppStatusWithNames()
@@ -131,44 +139,21 @@ export function ServersScreen({ active, onOpenSessions }: {
   const welcome = isPhoneCloudShell() && supported && !otherWays && !pendingAdd && !prefill && appStatus !== null
     && appStatus.servers.length === 0 && accountState !== undefined && ON_THE_WAY.has(accountState)
   // Joined from the first screen: one line says where the computers are.
-  const [allSet, setAllSet] = useState(false)
-  const wasWelcome = useRef(false)
+  const [firstScreen, sendFirstScreen] = useReducer(welcomeStep, NO_WELCOME)
+  const firstScreenMove = welcomeEvent(firstScreen, welcome, accountState === 'connected')
+  if (firstScreenMove) sendFirstScreen(firstScreenMove)
+  const allSet = firstScreen.kind === 'all_set'
+  // The account's changes move the sheet: a join closes it, a cancelled
+  // sign-in drops the scanned computer, and once this phone is connected
+  // the scanned computer is added (or it says why not).
   useEffect(() => {
-    if (welcome) wasWelcome.current = true
-    else if (wasWelcome.current && accountState === 'connected') {
-      wasWelcome.current = false
-      setAllSet(true)
-    }
-  }, [welcome, accountState])
-  useEffect(() => {
-    if (!joinedByScan.current) return
-    if (accountState === 'connected') {
-      joinedByScan.current = false
-      setAccountOpen(false)
-    } else if (accountState === 'guest') {
-      joinedByScan.current = false
-    }
-  }, [accountState])
-  // The scanned computer, once this phone has signed in (or given up).
-  useEffect(() => {
-    if (!pendingAdd || !accountState) return
-    if (accountState === 'connected') {
-      setPendingAdd(null)
-      setAccountOpen(false)
-      if (signer) setAddComputer(pendingAdd.link)
-      else setAddError(JOINED_WITHOUT_APPROVING)
-    } else if (accountState === 'guest') {
-      // Back to guest after a sign-in started: it was cancelled or denied.
-      if (pendingAdd.leftGuest) setPendingAdd(null)
-    } else if (!pendingAdd.leftGuest) {
-      setPendingAdd({ ...pendingAdd, leftGuest: true })
-    }
-  }, [pendingAdd, accountState, signer])
-  const closeAccount = () => {
-    setAccountOpen(false)
-    // Closed before any sign-in started: the person gave up on adding it.
-    if (pendingAdd && accountState === 'guest') setPendingAdd(null)
-  }
+    if (!accountState) return
+    const waiting = pendingAddLink(accountFlow.current)
+    move({ type: 'account', state: accountState })
+    if (waiting !== null && accountState === 'connected') addScanned(waiting, Boolean(signer))
+    // Only a change of the account moves the flow (``addScanned`` only sets state).
+  }, [accountState, signer, move])
+  const closeAccount = () => move({ type: 'close', guest: accountState === 'guest' })
   const scan = canScanQr() ? () => { void scanner.scan() } : undefined
   if (welcome) {
     return (
@@ -219,11 +204,11 @@ export function ServersScreen({ active, onOpenSessions }: {
             controlRef={panel}
             onScanQr={scan}
           />
-          <AccountSection active={active} devices={devices} onOpen={() => setAccountOpen(true)} />
+          <AccountSection active={active} devices={devices} onOpen={() => move({ type: 'open' })} />
           {connected && isPhoneCloudShell() && <ConnectionDiagnosticsRow />}
         </div>
       </PullToRefresh>
-      <AccountSheet open={accountOpen} onClose={closeAccount} note={pendingAdd ? ADD_AFTER_SIGN_IN : null} />
+      <AccountSheet open={accountSheetOpen(flow)} onClose={closeAccount} note={pendingAdd ? ADD_AFTER_SIGN_IN : null} />
       {addComputer && <AddScannedSheet link={addComputer} onClose={() => setAddComputer(null)} />}
       {scanner.scanning && <QrScanOverlay onCancel={() => { void cancelQrScan() }} />}
     </div>

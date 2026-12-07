@@ -5,7 +5,7 @@
  * reach it. The switch shows what the system has, read back after each
  * change; the shell stores nothing of its own.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Callout } from '@/components/ui/callout'
 import { PanelRow } from '@/components/ui/panel-row'
@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { getPlatform } from '@/hooks/use-platform'
 import { readAutostart, setAutostart } from '@/lib/autostart-setting'
+import { AUTOSTART_READING, autostartMachine, autostartValue, type AutostartEvent } from './autostart-state'
 
 /** Where a background app is opened from, in the system's own words. */
 function openFrom(os: string): string {
@@ -23,15 +24,23 @@ function openFrom(os: string): string {
 }
 
 export function StartupSection() {
+  // What the system says, and a change on its way (autostart-state). A ref,
+  // so two flips in one frame make one change; ``view`` mirrors it.
+  const autostart = useRef(AUTOSTART_READING)
+  const [view, setView] = useState(AUTOSTART_READING)
+  const move = (event: AutostartEvent) => {
+    autostart.current = autostartMachine.transition(autostart.current, event)
+    setView(autostart.current)
+  }
   // undefined: not read yet. null: this app cannot say (an older shell).
-  const [enabled, setEnabled] = useState<boolean | null | undefined>(undefined)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const enabled = autostartValue(view)
+  const saving = view.kind === 'saving'
+  const error = view.kind === 'shown' ? view.error : null
 
   useEffect(() => {
     let cancelled = false
     void readAutostart().then((value) => {
-      if (!cancelled) setEnabled(value)
+      if (!cancelled) move({ type: 'read', value })
     })
     return () => {
       cancelled = true
@@ -51,16 +60,12 @@ export function StartupSection() {
   }
 
   const change = (want: boolean) => {
-    const previous = enabled
-    setEnabled(want)
-    setError(null)
-    setSaving(true)
-    setAutostart(want)
-      .then(setEnabled, (err: unknown) => {
-        setEnabled(previous)
-        setError(err instanceof Error ? err.message : String(err))
-      })
-      .finally(() => setSaving(false))
+    if (!autostartMachine.can(autostart.current, { type: 'change', want })) return
+    move({ type: 'change', want })
+    setAutostart(want).then(
+      (on) => move({ type: 'saved', on }),
+      (err: unknown) => move({ type: 'failed', error: err instanceof Error ? err.message : String(err) }),
+    )
   }
 
   return (

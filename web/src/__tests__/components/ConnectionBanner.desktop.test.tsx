@@ -14,9 +14,10 @@ mock.module('@/queries/useHealthQuery', () => ({
   useHealthQuery: () => ({ isSuccess: false, isError: true, isPending: false, refetch }),
   useBackendStatusQuery: () => ({ data: status }),
 }))
-const connectBundledBackend = mock(async () => ({ ok: true, status: null, reload: false }))
+type SwitchResult = { ok: true; status: null; reload: boolean } | { ok: false; cancelled: boolean; error: string }
+const connectBundledBackend = mock(async (): Promise<SwitchResult> => ({ ok: true, status: null, reload: false }))
 mock.module('@/lib/backend-switch', () => ({ connectBundledBackend, reloadForBackendSwitch: () => {} }))
-mock.module('@/components/AppBackendDialog', () => ({ AppBackendDialog: () => null }))
+mock.module('@/components/AppBackendDialog', () => ({ AppBackendDialog: () => <div>Server picker</div> }))
 
 const { ConnectionBanner } = await import('@/components/ConnectionBanner')
 const { useServersScreenStore } = await import('@/stores/useServersScreenStore')
@@ -28,6 +29,7 @@ beforeEach(() => {
   status = BUNDLED
   refetch.mockClear()
   connectBundledBackend.mockClear()
+  connectBundledBackend.mockImplementation(async () => ({ ok: true, status: null, reload: false }))
 })
 afterEach(cleanup)
 
@@ -42,6 +44,26 @@ describe('ConnectionBanner on desktop', () => {
     render(<ConnectionBanner />)
     fireEvent.click(screen.getByRole('button', { name: 'Start it' }))
     await waitFor(() => expect(connectBundledBackend).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps Start it off while it starts, and opens the picker when the start fails', async () => {
+    let fail: (result: SwitchResult) => void = () => {}
+    connectBundledBackend.mockImplementation(() => new Promise<SwitchResult>((resolve) => { fail = resolve }))
+    render(<ConnectionBanner />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start it' }))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Start it' }) as HTMLButtonElement).disabled).toBe(true))
+    expect(screen.queryByText('Server picker')).toBeNull()
+
+    fail({ ok: false, cancelled: false, error: 'no' })
+    expect(await screen.findByText('Server picker')).toBeTruthy()
+  })
+
+  it('leaves the picker closed when the person cancels the start', async () => {
+    connectBundledBackend.mockImplementation(async () => ({ ok: false, cancelled: true, error: '' }))
+    render(<ConnectionBanner />)
+    fireEvent.click(screen.getByRole('button', { name: 'Start it' }))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Start it' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByText('Server picker')).toBeNull()
   })
 
   it('offers this computer when another one is down', () => {

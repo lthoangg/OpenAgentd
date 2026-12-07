@@ -547,6 +547,292 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: { attempt: 'a counter Retry bumps to read the file again: a trigger for the read effect' },
     },
   },
+  // screens
+  'memory dialog': {
+    file: 'components/settings/pages/memory-dialog-state.ts',
+    // A ref, so a second press in one frame finds the request running; ``dialog`` mirrors it.
+    fields: ['memoryDialog.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.memory.tsx',
+      siblings: {
+        selectedPath: 'the page open in the editor: a target',
+        draftContent: "the editor's text: form input",
+        newFileName: "the New page dialog's path: form input, kept after a Cancel",
+        dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
+        phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+      },
+    },
+  },
+  'memory lint': {
+    file: 'components/settings/pages/memory-lint-state.ts',
+    // Held by ``useReducer(memoryLintStep)``.
+    fields: ['memoryLint'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.memory.tsx',
+      siblings: {
+        selectedPath: 'the page open in the editor: a target',
+        draftContent: "the editor's text: form input",
+        newFileName: "the New page dialog's path: form input, kept after a Cancel",
+        dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
+        phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+      },
+    },
+  },
+  'release notes': {
+    file: 'components/release-notes-state.ts',
+    // Held by ``useReducer(releaseNotesStep)``.
+    fields: ['releaseNotes'],
+    initial: [],
+    heldIn: { file: 'components/ReleaseNotesDialog.tsx', siblings: { open: 'whether the dialog is up: a toggle' } },
+  },
+  'connection switch': {
+    file: 'components/connection-switch-state.ts',
+    // Held by ``useReducer(connectionSwitchStep)``.
+    fields: ['connectionSwitch'],
+    initial: [],
+    heldIn: { file: 'components/ConnectionBanner.tsx', siblings: {} },
+  },
+  'account flow': {
+    file: 'components/phone/account-flow-state.ts',
+    // A ref, so the account's changes are read against the flow as it is now; ``flow`` mirrors it.
+    fields: ['accountFlow.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/ServersScreen.tsx',
+      siblings: {
+        flow: 'the mirror of accountFlow.current for drawing, set only by move',
+        addComputer: 'the scanned computer Add this computer is open on: a target',
+        addError: 'why a scanned computer was not added: a message',
+        prefill: "a connect link's address and key: form input for the add form",
+        otherWays: 'whether the first screen was set aside for the other ways: a toggle',
+      },
+    },
+  },
+  'first screen': {
+    file: 'components/phone/welcome-state.ts',
+    // Held by ``useReducer(welcomeStep)``, moved in render to follow the screen.
+    fields: ['firstScreen'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/ServersScreen.tsx',
+      siblings: {
+        flow: 'the mirror of accountFlow.current for drawing, set only by move',
+        addComputer: 'the scanned computer Add this computer is open on: a target',
+        addError: 'why a scanned computer was not added: a message',
+        prefill: "a connect link's address and key: form input for the add form",
+        otherWays: 'whether the first screen was set aside for the other ways: a toggle',
+      },
+    },
+  },
+  'computer rows': {
+    file: 'components/phone/computer-rows-state.ts',
+    // A ref, so a second press in one frame finds the first running; ``rowsView`` mirrors it.
+    fields: ['rowsAction.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/AccountComputers.tsx',
+      siblings: {
+        rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
+        detailsId: 'which computer Details is on: a target, kept while it closes',
+        detailsOpen: 'whether Details is open: a toggle',
+        sheet: "the row whose action sheet is open on touch: a target",
+        removing: 'the computer the removal question is about: a target',
+        promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
+      },
+    },
+  },
+  'approver promotion': {
+    file: 'components/phone/approver-promotion-state.ts',
+    fields: ['promotion.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/phone/AccountComputers.tsx',
+      siblings: {
+        rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
+        detailsId: 'which computer Details is on: a target, kept while it closes',
+        detailsOpen: 'whether Details is open: a toggle',
+        sheet: "the row whose action sheet is open on touch: a target",
+        removing: 'the computer the removal question is about: a target',
+        promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
+      },
+    },
+  },
+  'provider check': {
+    file: 'components/settings/pages/settings.models/provider-check-state.ts',
+    // Held by ``useReducer(providerCheckStep)``.
+    fields: ['providerCheck'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.models/ProviderCard.tsx',
+      siblings: {
+        expanded: 'whether the row is open: a toggle',
+        apiKey: 'the key typed: form input',
+        keyLabel: "the new key's name: form input",
+        baseUrl: "the server's address: form input",
+        cloudValues: 'the cloud credential fields typed: form input',
+        saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
+        oauthTarget: 'the account the sign-in dialog is for, or none: a target',
+        modelsExpanded: 'whether the models list is open: a toggle',
+        modelSearch: 'the models filter: form input',
+        confirmSignOut: 'whether the sign-out question is open: a toggle',
+      },
+    },
+  },
+  'provider save': {
+    file: 'components/settings/pages/settings.models/provider-save-state.ts',
+    // A ref, so a second Save in one frame finds the first running; ``saveView`` mirrors it.
+    fields: ['providerSave.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.models/ProviderCard.tsx',
+      siblings: {
+        expanded: 'whether the row is open: a toggle',
+        apiKey: 'the key typed: form input',
+        keyLabel: "the new key's name: form input",
+        baseUrl: "the server's address: form input",
+        cloudValues: 'the cloud credential fields typed: form input',
+        saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
+        oauthTarget: 'the account the sign-in dialog is for, or none: a target',
+        modelsExpanded: 'whether the models list is open: a toggle',
+        modelSearch: 'the models filter: form input',
+        confirmSignOut: 'whether the sign-out question is open: a toggle',
+      },
+    },
+  },
+  'tray reading': {
+    file: 'tray/tray-reading-state.ts',
+    // A ref, so ``load`` reads it as it is now without changing; ``reading`` mirrors it.
+    fields: ['trayReading.current'],
+    initial: [],
+    heldIn: {
+      file: 'tray/TrayPopup.tsx',
+      siblings: {
+        selectedServer: 'the server picked: a choice, which the shell may replace with Auto',
+        menuOpen: 'whether the server menu is open: a toggle',
+        activeOption: "the server menu's highlighted row: a cursor",
+        reading: 'the mirror of trayReading.current for drawing, set only by move',
+      },
+    },
+  },
+  'about update': {
+    file: 'components/settings/pages/about-update-state.ts',
+    // A ref, so a second press in one frame finds the first action running; ``update`` mirrors it.
+    fields: ['aboutUpdate.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/pages/settings.about.tsx',
+      siblings: {
+        update: 'the mirror of aboutUpdate.current for drawing, set only by move',
+        confirmRestart: 'whether the restart question is open: a toggle',
+      },
+    },
+  },
+  'model setup': {
+    file: 'components/NewSession/model-setup-state.ts',
+    // A ref, so a second press in one frame finds the first request running; ``setup`` mirrors it.
+    fields: ['modelSetup.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/NewSession/ModelSetupCard.tsx',
+      siblings: {
+        selectedId: 'the provider whose key form is open: a choice',
+        apiKey: 'the key typed: form input',
+        oauthProvider: 'the provider the sign-in dialog is for: a target',
+        setup: 'the mirror of modelSetup.current for drawing, set only by move',
+      },
+    },
+  },
+  'qr scan': {
+    file: 'components/phone/qr-scan-state.ts',
+    // A ref, so a second tap in one frame finds the camera up; ``view`` mirrors it.
+    fields: ['qrScan.current'],
+    initial: [],
+    heldIn: { file: 'components/phone/useScanAnyCode.ts', siblings: { view: 'the mirror of qrScan.current for drawing, set only by move' } },
+  },
+  'computer rename': {
+    file: 'components/computers/rename-state.ts',
+    fields: ['renameEdit.current'],
+    initial: [],
+    heldIn: { file: 'components/computers/ComputerDetails.tsx', siblings: { view: 'the mirror of renameEdit.current for drawing, set only by move' } },
+  },
+  'paste address': {
+    file: 'components/settings/paste-address-state.ts',
+    fields: ['pasteAddress.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/McpSignInWaiting.tsx',
+      siblings: {
+        value: 'the address pasted: form input',
+        view: 'the mirror of pasteAddress.current for drawing, set only by move',
+      },
+    },
+  },
+  autostart: {
+    file: 'components/settings/autostart-state.ts',
+    fields: ['autostart.current'],
+    initial: [],
+    heldIn: { file: 'components/settings/StartupSection.tsx', siblings: { view: 'the mirror of autostart.current for drawing, set only by move' } },
+  },
+  'folder browser': {
+    file: 'components/settings/pages/folder-browser-state.ts',
+    // A ref, so each read takes the number its answer carries; ``view`` mirrors it.
+    fields: ['folders.current'],
+    initial: [],
+    heldIn: { file: 'components/settings/pages/settings.blocked_files.tsx', siblings: { view: 'the mirror of folders.current for drawing, set only by move' } },
+  },
+  'search test': {
+    file: 'components/settings/pages/web-search/search-test-state.ts',
+    fields: ['searchTest.current'],
+    initial: [],
+    heldIn: { file: 'components/settings/pages/web-search/SourceList.tsx', siblings: { view: 'the mirror of searchTest.current for drawing, set only by move' } },
+  },
+  'open workspace': {
+    file: 'components/Sidebar/open-workspace-state.ts',
+    // A ref, so a read takes the number its answer carries; ``view`` mirrors it.
+    fields: ['openWorkspace.current'],
+    initial: [],
+    heldIn: { file: 'components/Sidebar/OpenWorkspaceDialog.tsx', siblings: { view: 'the mirror of openWorkspace.current for drawing, set only by move' } },
+  },
+  'settings draft save': {
+    file: 'components/settings/draft-save-state.ts',
+    // A ref, so ⌘S twice in one frame saves once; ``saveView`` mirrors it.
+    fields: ['draftSave.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/useSettingsDraft.ts',
+      siblings: {
+        saveView: 'the mirror of draftSave.current for drawing, set only by moveSave',
+        state: 'the server snapshot the draft is based on and the draft itself: data',
+      },
+    },
+  },
+  'group form': {
+    file: 'components/settings/group-form-state.ts',
+    // Held by ``useReducer(groupFormStep)``.
+    fields: ['groupForm'],
+    initial: [],
+    heldIn: {
+      file: 'components/settings/WorkspaceGroupsSettings.tsx',
+      siblings: {
+        confirmDelete: 'the group the delete question is about: a target',
+        error: "the last failed request's words: a message",
+      },
+    },
+  },
+  'approver handover': {
+    file: 'components/account/handover-state.ts',
+    fields: ['handover.current'],
+    initial: [],
+    heldIn: {
+      file: 'components/account/SignOutDialog.tsx',
+      siblings: {
+        kept: 'the box that says the recovery code is kept: form input',
+        view: 'the mirror of handover.current for drawing, set only by move',
+      },
+    },
+  },
 }
 
 /**

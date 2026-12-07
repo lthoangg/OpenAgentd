@@ -10,7 +10,7 @@
  * (`openagentd://connect?…`, the desktop's Network access card) fills the
  * add-server form. Anything else gets one message.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import type { AppBackendPrefill } from '@/components/AppBackendPanel'
 import { useCantAddMessage } from '@/components/phone/useCantAddMessage'
@@ -20,6 +20,7 @@ import { pickReachableUrl } from '@/hooks/useConnectLink'
 import { parseConnectLink } from '@/lib/connect-link'
 import { scanQrCode } from '@/lib/qr-scan'
 import { usePhoneCloudStatus, usePhoneJoinInvite } from '@/queries/phone-cloud'
+import { qrScanMachine, SCAN_IDLE, type QrScanEvent } from './qr-scan-state'
 
 export const NOT_A_CODE =
   "That QR code is not an OpenAgentd code. Scan the code on the new iPhone, iPad or computer, or a computer's connect code."
@@ -44,19 +45,26 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
   /** A sign-in code scanned before this phone can approve: sign in, then add it. */
   onAddAfterSignIn: (link: string) => void
 }) {
-  const [scanning, setScanning] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // The camera and what the last scan said (qr-scan-state). A ref, so a
+  // second tap in the same frame finds the camera up; ``view`` mirrors it.
+  const qrScan = useRef(SCAN_IDLE)
+  const [view, setView] = useState(SCAN_IDLE)
+  const move = (event: QrScanEvent) => {
+    qrScan.current = qrScanMachine.transition(qrScan.current, event)
+    setView(qrScan.current)
+  }
+  const error = view.kind === 'failed' ? view.error : null
   /** The shell's own words for a failed join, shown under Details. */
-  const [detail, setDetail] = useState<string | null>(null)
+  const detail = view.kind === 'failed' ? view.detail : null
   const status = usePhoneCloudStatus().data
   const join = usePhoneJoinInvite()
   const cantAdd = useCantAddMessage()
+  const setError = (message: string) => move({ type: 'failed', error: message })
 
   const scan = async () => {
-    setError(null)
-    setDetail(null)
-    setScanning(true)
-    const outcome = await scanQrCode().finally(() => setScanning(false))
+    if (!qrScanMachine.can(qrScan.current, { type: 'scan' })) return
+    move({ type: 'scan' })
+    const outcome = await scanQrCode().finally(() => move({ type: 'closed' }))
     if (outcome.kind === 'denied') {
       setError(CAMERA_OFF)
       return
@@ -82,7 +90,7 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
         setError(ALREADY_IN)
         return
       }
-      join.mutate(text, { onSuccess: onJoining, onError: (e) => { setError(JOIN_FAILED); setDetail(e.message) } })
+      join.mutate(text, { onSuccess: onJoining, onError: (e) => move({ type: 'failed', error: JOIN_FAILED, detail: e.message }) })
       return
     }
     const link = parseConnectLink(text)
@@ -96,9 +104,9 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
   // "Can't add devices" names who can once the account's list is in.
   return {
     scan,
-    scanning,
+    scanning: view.kind === 'scanning',
     error: error === CANT_ADD_DEVICES ? cantAdd : error,
     detail: error === JOIN_FAILED ? detail : null,
-    clearError: () => setError(null),
+    clearError: () => move({ type: 'clear' }),
   }
 }

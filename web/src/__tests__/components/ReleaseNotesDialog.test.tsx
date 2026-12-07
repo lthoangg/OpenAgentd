@@ -73,4 +73,17 @@ describe('ReleaseNotesButton', () => {
     expect(screen.queryByText(/offline/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Could not/)).not.toBeInTheDocument()
   })
+
+  it('shows the notes on a second open, and keeps them while it asks again', async () => {
+    render(<ReleaseNotesButton version="1.72.0" fallbackNotes="Fallback" />)
+    const trigger = screen.getByRole('button', { name: /see release notes/i })
+    await userEvent.click(trigger)
+    expect(await screen.findByText('# Release 1.72.0')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    await userEvent.click(trigger)
+    // Never the fallback over notes already read.
+    expect(screen.getByText('# Release 1.72.0')).toBeInTheDocument()
+    expect(screen.queryByText('Fallback')).not.toBeInTheDocument()
+  })
 })

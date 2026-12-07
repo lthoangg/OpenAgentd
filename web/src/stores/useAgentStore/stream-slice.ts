@@ -184,7 +184,7 @@ export const createStreamSlice: StateCreator<
     // backend precondition in AgentSession.handle_undo.
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'Cannot undo while agents are working — /stop first' } })
+        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'Cannot undo while agents are working: /stop first' } })
       })
       return
     }
@@ -236,7 +236,7 @@ export const createStreamSlice: StateCreator<
     const target = blocks[index]
     if (!target || !isDirectUserBlock(target)) return null
     if (isRunLive(get().sessionRun)) {
-      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working — /stop first' } }) })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't edit the prompt", message: 'Cannot edit while agents are working: /stop first' } }) })
       return null
     }
     // The server only steps back one prompt (or compaction) per undo, so walk
@@ -280,7 +280,7 @@ export const createStreamSlice: StateCreator<
     }
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working — /stop first' } })
+        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working: /stop first' } })
       })
       return undefined
     }
@@ -331,7 +331,7 @@ export const createStreamSlice: StateCreator<
     }
     if (isRunLive(get().sessionRun)) {
       set((draft) => {
-        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working — /stop first' } })
+        applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'Cannot redo while agents are working: /stop first' } })
       })
       return
     }

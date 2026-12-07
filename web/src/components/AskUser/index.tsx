@@ -167,10 +167,10 @@ const REASON_LABEL: Record<string, string> = {
   superseded: 'Superseded by your next message',
   expired: 'No longer relevant',
   resolved_elsewhere: 'Already resolved from another window or device',
-  refused: 'Not asked — the agent already used its one question for this turn',
+  refused: 'Not asked: the agent already used its one question for this turn',
   merged: 'Merged into the other question card',
-  failed: 'Not asked — the question failed to send, so the agent continued without it',
-  interrupted: 'Not asked — interrupted before the question went out',
+  failed: 'Not asked: the question failed to send, so the agent continued without it',
+  interrupted: 'Not asked: interrupted before the question went out',
   unrecorded: 'No answer recorded',
 }
 

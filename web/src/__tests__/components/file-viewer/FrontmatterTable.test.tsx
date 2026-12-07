@@ -31,7 +31,7 @@ describe('FrontmatterTable', () => {
       ['title', 'Notes'],
       ['tools', 'readshell'],
       ['colors', 'primary: "#000"'],
-      ['draft', '—'],
+      ['draft', ''],
     ])
     expect(container.querySelectorAll('li')).toHaveLength(2)
     expect(container.querySelector('td pre')?.textContent).toBe('primary: "#000"')

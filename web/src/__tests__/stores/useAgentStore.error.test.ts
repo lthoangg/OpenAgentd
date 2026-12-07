@@ -205,12 +205,12 @@ describe("team error toast subscriber", () => {
     expect(push).toHaveBeenCalledWith({
       tone: "error",
       title: "Couldn't undo",
-      description: "Cannot undo while agents are working — /stop first",
+      description: "Cannot undo while agents are working: /stop first",
     });
     expect(push).toHaveBeenCalledWith({
       tone: "error",
       title: "Couldn't redo",
-      description: "Cannot redo while agents are working — /stop first",
+      description: "Cannot redo while agents are working: /stop first",
     });
   });
 

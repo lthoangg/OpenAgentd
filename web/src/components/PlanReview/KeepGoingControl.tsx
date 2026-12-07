@@ -27,7 +27,7 @@ export function KeepGoingToggle({ decision }: { decision: PlanDecision }) {
       )}
     >
       <Repeat size={14} aria-hidden="true" />
-      {keepGoing && <span>{turnsText || '–'}</span>}
+      {keepGoing && turnsText && <span>{turnsText}</span>}
     </button>
   )
 }

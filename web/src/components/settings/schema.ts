@@ -49,7 +49,7 @@ export const skillNameSchema = z
 /** Skill one-line description that the agent sees when browsing skills. */
 export const skillDescriptionSchema = z
   .string()
-  .min(1, 'Required — shown to agents when they browse skills')
+  .min(1, 'Required: shown to agents when they browse skills')
   .max(500, 'Max 500 characters')
 
 export const skillFrontmatterSchema = z.object({

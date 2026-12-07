@@ -544,7 +544,7 @@ describe("undoAgent — blocks while team is working (anti-ghost-block guard)", 
     expect(result).toBeUndefined()
     expect(mockPostAgentCommand).not.toHaveBeenCalled()
     const state = useAgentStore.getState()
-    expect(failureOf(state, 'revert')).toEqual({ title: "Couldn't undo", message: "Cannot undo while agents are working — /stop first" })
+    expect(failureOf(state, 'revert')).toEqual({ title: "Couldn't undo", message: "Cannot undo while agents are working: /stop first" })
 
     // Stream untouched: no boundary applied, no scratch state cleared.
     const stream = state.agentStreams.lead

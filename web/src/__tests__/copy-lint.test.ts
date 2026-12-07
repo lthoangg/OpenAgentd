@@ -140,6 +140,27 @@ function spellingProblems(file: string, source: string): string[] {
   )
 }
 
+/**
+ * Text people read has no em or en dash (DESIGN.md): a sentence takes a colon,
+ * a comma or a full stop; a range takes a hyphen; an empty value shows nothing.
+ */
+const DASH = /[—–]/
+/** A JSX text node that is only a dash, such as an empty cell's placeholder. */
+const JSX_DASH = /(?<=>)[ \t]*[—–][ \t]*(?=<)/g
+
+function dashStrings(source: string): string[] {
+  const code = stripComments(source).replace(MODULE_PATH, '')
+  return [...new Set([...literalText(source).filter((text) => DASH.test(text)), ...(code.match(JSX_DASH) ?? [])])]
+}
+
+/** Files whose dashed literals no one reads, each with the reason. */
+const DASH_EXEMPT: Record<string, string> = {
+  'utils/team-results.ts': "a pattern for the team tool's own result text, never shown",
+  'utils/file-refs.ts': 'a pattern that reads a line range a model wrote with an en dash',
+  'utils/markdown.tsx': 'a regex holding a backtick reads to the scanner as a template that swallows comments',
+  'utils/code-highlight.ts': 'a regex holding a backtick reads to the scanner as a template that swallows comments',
+}
+
 describe('the scanner', () => {
   it('reads strings and JSX text, not comments or code', () => {
     const source = [
@@ -205,6 +226,25 @@ describe('the scanner', () => {
       'x.tsx: mode-name',
     ])
   })
+
+  it('finds a dash in strings, JSX text and a dash-only cell, not in comments', () => {
+    const source = [
+      '// a range — in a comment is fine',
+      "const hint = 'Hidden — saved'",
+      'const lines = `Lines ${a}–${b}`',
+      '<p>Standby — used later</p>',
+      "<td>{task.next ?? '—'}</td>",
+      '<span className="muted">—</span>',
+      "const ok = 'Lines 1-4'",
+    ].join('\n')
+    expect(dashStrings(source)).toEqual([
+      "'Hidden — saved'",
+      '`Lines ${a}–${b}`',
+      "'—'",
+      'Standby — used later',
+      '—',
+    ])
+  })
 })
 
 describe('wording', () => {
@@ -227,5 +267,11 @@ describe('wording', () => {
 
   it('spells a failure, a retry, no way back and an unreachable server one way', () => {
     expect(files.flatMap(({ file, source }) => spellingProblems(file, source))).toEqual([])
+  })
+
+  it('has no em or en dash in text people read', () => {
+    const problems = files.flatMap(({ file, source }) => (DASH_EXEMPT[file] ? [] : dashStrings(source).map((text) => `${file}: ${text.trim()}`)))
+    const clean = Object.keys(DASH_EXEMPT).filter((file) => !dashStrings(files.find((entry) => entry.file === file)?.source ?? '').length)
+    expect([...problems, ...clean.map((file) => `${file}: exempt but clean, delete its entry`)]).toEqual([])
   })
 })

@@ -28,7 +28,7 @@ function parseReadResult(result?: string): { label: string; body: string; startL
   const match = result.match(/^\[(\d+)-(\d+)\/(\d+)\]\n([\s\S]*)$/)
   if (!match) return { label: '', body: truncateForDisplay(result), startLine: 1 }
   return {
-    label: `Lines ${match[1]}–${match[2]} of ${match[3]}`,
+    label: `Lines ${match[1]}-${match[2]} of ${match[3]}`,
     body: truncateForDisplay(match[4]),
     startLine: Number(match[1]),
   }

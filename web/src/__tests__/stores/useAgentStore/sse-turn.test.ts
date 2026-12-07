@@ -114,7 +114,7 @@ describe("queued_turn_start: the steers a turn takes in", () => {
       _pendingMessages: [
         { id: "pm-1", sessionId: "session-a", content: "queued after undo" },
       ],
-      failureSlots: failuresWith('stream', "Cannot undo while agents are working — /stop first"),
+      failureSlots: failuresWith('stream', "Cannot undo while agents are working: /stop first"),
     })
 
     useAgentStore.getState()._handleSSEEvent("queued_turn_start", { agent: "lead", message_ids: ["pm-1"] })

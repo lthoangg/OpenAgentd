@@ -81,9 +81,9 @@ export type { TerminalClosedReason, TerminalSessionStatus, TerminalShell } from 
 export function terminalClosedMessage(reason: TerminalClosedReason | undefined): string {
   switch (reason) {
     case 'idle':
-      return 'Session ended — closed after 15 min idle'
+      return 'Session ended: closed after 15 min idle'
     case 'lost':
-      return 'Session ended — the shell is no longer running on the server'
+      return 'Session ended: the shell is no longer running on the server'
     case 'elsewhere':
       return 'Opened in another window'
     default:

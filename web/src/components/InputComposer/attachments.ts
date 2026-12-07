@@ -66,7 +66,7 @@ export function useInputComposerAttachments({ capabilities }: UseInputComposerAt
         tone: 'error',
         title: rejected.length === 1 ? 'File too large to attach' : 'Files too large to attach',
         description:
-          `${rejected.map((f) => f.name).join(', ')} — a message can carry ` +
+          `${rejected.map((f) => f.name).join(', ')}: a message can carry ` +
           `${formatBytes(MAX_TOTAL_ATTACHMENT_BYTES)} of attachments in total.`,
       })
     }

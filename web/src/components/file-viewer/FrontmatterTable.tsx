@@ -60,7 +60,7 @@ export function FrontmatterTable({ fields, raw }: { fields: FrontmatterField[] |
 function FieldValue({ value }: { value: FrontmatterValue }) {
   if (value.kind === 'raw') return <RawYaml text={value.text} />
   if (value.kind === 'list') {
-    if (value.items.length === 0) return <span className="text-(--color-text-subtle)">—</span>
+    if (value.items.length === 0) return null
     return (
       <ul className="flex flex-wrap gap-1">
         {value.items.map((item, index) => (
@@ -71,7 +71,7 @@ function FieldValue({ value }: { value: FrontmatterValue }) {
       </ul>
     )
   }
-  if (!value.text) return <span className="text-(--color-text-subtle)">—</span>
+  if (!value.text) return null
   return <span className="whitespace-pre-line break-words">{value.text}</span>
 }
 

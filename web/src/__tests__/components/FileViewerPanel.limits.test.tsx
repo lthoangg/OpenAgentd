@@ -33,7 +33,7 @@ describe('FilePreviewContent — size limits', () => {
     globalThis.fetch = mock(async () => new Response('')) as unknown as typeof fetch
     render(<FilePreviewContent workspace="/w" file={file('huge.log', 8 * MB + 1)} />)
     expect(screen.getByText('File too large to preview')).toBeTruthy()
-    expect(screen.getByText(/limit is 8(\.0)? MB/)).toBeTruthy()
+    expect(screen.getByText(/The limit is 8(\.0)? MB/)).toBeTruthy()
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 

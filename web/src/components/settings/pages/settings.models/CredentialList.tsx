@@ -81,14 +81,14 @@ function StatusChips({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
  */
 function rowCaption(c: StoredCredential, ctx: RowContext, index: number): string | null {
   if (ctx.envPinned) {
-    return `Standby — not used while ${ctx.provider.env_var || 'the environment variable'} is set.`
+    return `Standby: not used while ${ctx.provider.env_var || 'the environment variable'} is set.`
   }
-  if (c.disabled || c.status === 'disabled') return 'Hidden — saved, but not used until you show it.'
+  if (c.disabled || c.status === 'disabled') return 'Hidden: saved, but not used until you show it.'
   if (c.status === 'needs_reconnect') return `${ctx.provider.label} ended this sign-in. It is skipped until you reconnect.`
   if (c.status === 'cooling_down') return `Skipped until its limit resets; the next ${ctx.noun} is used meanwhile.`
-  if (c.in_use) return 'In use — new messages go to it until it hits its limit.'
-  if (ctx.inUseIndex >= 0 && ctx.inUseIndex > index) return `Standby — used if the ${ctx.noun} in use hits its limit.`
-  return 'Standby — used when the ones above hit their limit.'
+  if (c.in_use) return 'In use: new messages go to it until it hits its limit.'
+  if (ctx.inUseIndex >= 0 && ctx.inUseIndex > index) return `Standby: used if the ${ctx.noun} in use hits its limit.`
+  return 'Standby: used when the ones above hit their limit.'
 }
 
 /** API-key "Show usage": the provider's key-level usage under that key, opened on demand. */

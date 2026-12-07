@@ -1425,7 +1425,7 @@ describe('terminalClosedMessage', () => {
   it('says the shell ended for every reason except "another window"', () => {
     expect(terminalClosedMessage('exit')).toBe('Session ended')
     expect(terminalClosedMessage(undefined)).toBe('Session ended')
-    expect(terminalClosedMessage('idle')).toBe('Session ended — closed after 15 min idle')
+    expect(terminalClosedMessage('idle')).toBe('Session ended: closed after 15 min idle')
     expect(terminalClosedMessage('lost')).toMatch(/^Session ended/)
     expect(terminalClosedMessage('lost')).toMatch(/no longer running/)
     expect(terminalClosedMessage('elsewhere')).toBe('Opened in another window')

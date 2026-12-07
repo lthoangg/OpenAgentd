@@ -70,7 +70,7 @@ export function ScheduleTaskListResult({ result }: { result: string }) {
               <td className="px-3 py-2 align-top">{task.schedule}</td>
               <td className="px-3 py-2 align-top">{task.status}</td>
               <td className="px-3 py-2 align-top">{task.runs}</td>
-              <td className="px-3 py-2 align-top">{task.next ?? '—'}</td>
+              <td className="px-3 py-2 align-top">{task.next}</td>
             </tr>
           ))}
         </tbody>

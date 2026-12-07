@@ -186,10 +186,10 @@ describe('ProviderCard — several API keys', () => {
       ],
     })
     const list = rows('OpenAI keys')
-    expect(within(list[0]).getByText('In use — new messages go to it until it hits its limit.')).toBeTruthy()
-    expect(within(list[1]).getByText('Standby — used when the ones above hit their limit.')).toBeTruthy()
+    expect(within(list[0]).getByText('In use: new messages go to it until it hits its limit.')).toBeTruthy()
+    expect(within(list[1]).getByText('Standby: used when the ones above hit their limit.')).toBeTruthy()
     expect(within(list[2]).getByText('Skipped until its limit resets; the next key is used meanwhile.')).toBeTruthy()
-    expect(within(list[3]).getByText('Hidden — saved, but not used until you show it.')).toBeTruthy()
+    expect(within(list[3]).getByText('Hidden: saved, but not used until you show it.')).toBeTruthy()
     expect(within(list[3]).getByText('Hidden')).toBeTruthy()
     // No native title carries the explanation.
     expect(document.querySelector('[data-credential-id] [title]')).toBeNull()
@@ -200,7 +200,7 @@ describe('ProviderCard — several API keys', () => {
       ...openai,
       stored_credentials: [credential({ id: 'cred_a', label: 'Personal' }), credential({ id: 'cred_b', label: 'Work', in_use: true })],
     })
-    expect(within(rows('OpenAI keys')[0]).getByText('Standby — used if the key in use hits its limit.')).toBeTruthy()
+    expect(within(rows('OpenAI keys')[0]).getByText('Standby: used if the key in use hits its limit.')).toBeTruthy()
   })
 
   it('shows key statuses as chips', () => {
@@ -329,7 +329,7 @@ describe('ProviderCard — several API keys', () => {
     expect(within(list[0]).getByText('From environment')).toBeTruthy()
     expect(within(list[0]).getByText('Read-only')).toBeTruthy()
     expect(within(list[1]).getByText('Standby')).toBeTruthy()
-    expect(within(list[1]).getByText('Standby — not used while OPENAI_API_KEY is set.')).toBeTruthy()
+    expect(within(list[1]).getByText('Standby: not used while OPENAI_API_KEY is set.')).toBeTruthy()
     expect(within(list[1]).queryByText('In use')).toBeNull()
   })
 })
@@ -437,7 +437,7 @@ describe('ProviderCard — several OAuth accounts', () => {
     expect(within(list[0]).getByText('me@example.com')).toBeTruthy()
     expect(within(list[0]).getByText('Signed in')).toBeTruthy()
     expect(within(list[0]).getByText('In use')).toBeTruthy()
-    expect(within(list[0]).getByText('In use — new messages go to it until it hits its limit.')).toBeTruthy()
+    expect(within(list[0]).getByText('In use: new messages go to it until it hits its limit.')).toBeTruthy()
     expect(within(list[1]).getByText('Codex ended this sign-in. It is skipped until you reconnect.')).toBeTruthy()
   })
 

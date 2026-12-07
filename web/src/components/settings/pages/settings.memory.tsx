@@ -52,7 +52,7 @@ import { failureToast } from '@/lib/failure-toast'
 const MARKDOWN_TOOLS = [
   { label: 'Heading', text: '#', before: '# ', after: '' },
   { label: 'Bold', text: 'B', before: '**', after: '**' },
-  { label: 'List item', text: '–', before: '- ', after: '' },
+  { label: 'List item', text: '-', before: '- ', after: '' },
   { label: 'Code', text: '`', before: '`', after: '`' },
   { label: 'Link', text: '[ ]', before: '[', after: ']()' },
 ] as const

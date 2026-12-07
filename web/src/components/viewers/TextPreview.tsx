@@ -355,7 +355,7 @@ export function TextPreview({
       <EmptyState
         icon={FileText}
         title="File too large to preview"
-        body={`${formatBytes(file.size)} — limit is ${formatBytes(MAX_TEXT_PREVIEW_BYTES)}`}
+        body={`${formatBytes(file.size)}. The limit is ${formatBytes(MAX_TEXT_PREVIEW_BYTES)}.`}
       />
     )
   }

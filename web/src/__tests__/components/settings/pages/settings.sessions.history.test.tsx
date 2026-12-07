@@ -1,9 +1,8 @@
 /** Settings → Chats, History: how many days local traces are kept. */
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 import type { ReactNode } from 'react'
 
 mock.module('@tanstack/react-router', () => ({
@@ -23,31 +22,12 @@ function TelemetrySettingsPage() {
 }
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useSettingsServer()
 
 const TELEMETRY = { retention_days: 90, default_retention_days: 90, max_retention_days: 3650 }
 const TELEMETRY_URL = 'http://localhost/api/settings/telemetry'
-
-beforeEach(() => {
-  useToastStore.setState({ toasts: [] })
-  server.listen()
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  server.resetHandlers()
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
-})
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })

@@ -5,13 +5,12 @@
 import { afterEach, beforeEach, mock } from 'bun:test'
 import type { QueryClient } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 
 import type { ProvidersListBody } from '@/api/client'
 import { ToastStack } from '@/components/ToastStack'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
-import { useToastStore } from '@/stores/useToastStore'
 import { renderWithQuery, testQueryClient } from './query'
+import { useSettingsServer } from './server'
 
 export type ProviderRow = ProvidersListBody['providers'][number]
 
@@ -25,14 +24,12 @@ export const providerRow = (id: string, overrides: Partial<ProviderRow> = {}): P
 })
 
 /**
- * Registers this file's server lifecycle: listen before each test, relative
- * `/api` fetches sent to it, toasts cleared, and the handlers reset after.
- * `defaultUsage` answers every provider's usage with no limits; `stubBrowser`
- * replaces `window.open` and the clipboard with mocks.
+ * The Settings server lifecycle (`useSettingsServer`), plus: `defaultUsage`
+ * answers every provider's usage with no limits; `stubBrowser` replaces
+ * `window.open` and the clipboard with mocks.
  */
 export function useModelsPageServer({ defaultUsage = false, stubBrowser = false } = {}) {
-  const server = setupServer()
-  let originalFetch: typeof fetch | undefined
+  const server = useSettingsServer()
   const originalOpen = window.open
   const openMock = mock(() => null)
   if (stubBrowser) {
@@ -40,13 +37,11 @@ export function useModelsPageServer({ defaultUsage = false, stubBrowser = false 
   }
 
   beforeEach(() => {
-    useToastStore.setState({ toasts: [] })
     if (stubBrowser) {
       ;(navigator.clipboard.writeText as ReturnType<typeof mock>).mockClear()
       openMock.mockClear()
       window.open = openMock
     }
-    server.listen()
     if (defaultUsage) {
       server.use(
         http.get('http://localhost/api/settings/providers/:id/usage', ({ params }) =>
@@ -54,22 +49,10 @@ export function useModelsPageServer({ defaultUsage = false, stubBrowser = false 
         ),
       )
     }
-    originalFetch = globalThis.fetch
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-      if (typeof input === 'string' && input.startsWith('/')) {
-        return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-      }
-      return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }) as typeof fetch
   })
 
   afterEach(() => {
-    server.resetHandlers()
-    useToastStore.setState({ toasts: [] })
-    if (originalFetch) globalThis.fetch = originalFetch
-    originalFetch = undefined
     if (stubBrowser) window.open = originalOpen
-    server.close()
   })
 
   return server

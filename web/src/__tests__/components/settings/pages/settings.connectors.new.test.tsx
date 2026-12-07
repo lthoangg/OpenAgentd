@@ -1,47 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'bun:test'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 
 import { ToastStack } from '@/components/ToastStack'
-import { useToastStore } from '@/stores/useToastStore'
 import { NewConnectorPage } from '@/components/settings/pages/settings.connectors.new'
+import { renderWithQuery, testQueryClient } from '@/__tests__/helpers/settings/query'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useSettingsServer()
 
-beforeEach(() => {
-  useToastStore.setState({ toasts: [] })
-  server.listen()
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  cleanup()
-  server.resetHandlers()
-  useToastStore.setState({ toasts: [] })
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
-})
+afterEach(cleanup)
 
 function renderPage(onCreated: (name: string) => void = () => {}) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  return render(
-    <QueryClientProvider client={queryClient}>
+  return renderWithQuery(
+    <>
       <NewConnectorPage onBack={() => {}} onCreated={onCreated} />
       <ToastStack />
-    </QueryClientProvider>,
+    </>,
+    testQueryClient({}, { retry: false }),
   )
 }
 

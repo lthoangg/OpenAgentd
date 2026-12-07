@@ -1,12 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, mock } from 'bun:test'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 import type { ReactNode } from 'react'
 
 import { ToastStack } from '@/components/ToastStack'
-import { useToastStore } from '@/stores/useToastStore'
 
 mock.module('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
@@ -17,43 +14,18 @@ mock.module('@/hooks/use-mobile', () => ({
 }))
 
 import { BlockedFilesSettingsPage } from '@/components/settings/pages/settings.blocked_files'
+import { renderWithQuery, testQueryClient } from '@/__tests__/helpers/settings/query'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
-
-beforeEach(() => {
-  useToastStore.setState({ toasts: [] })
-  server.listen()
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  server.resetHandlers()
-  useToastStore.setState({ toasts: [] })
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
-})
+const server = useSettingsServer()
 
 function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-
-  return render(
-    <QueryClientProvider client={queryClient}>
+  return renderWithQuery(
+    <>
       <BlockedFilesSettingsPage />
       <ToastStack />
-    </QueryClientProvider>,
+    </>,
+    testQueryClient({}, { retry: false }),
   )
 }
 

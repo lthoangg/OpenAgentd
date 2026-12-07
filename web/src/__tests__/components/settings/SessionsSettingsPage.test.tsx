@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
 
-import { setupServer } from '@/__tests__/msw'
 
 mock.module('@tanstack/react-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
@@ -16,10 +15,9 @@ mock.module('@/hooks/use-mobile', () => ({
 }))
 
 import { SessionsSettingsPage } from '@/components/settings/pages/settings.sessions'
-import { useToastStore } from '@/stores/useToastStore'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useSettingsServer()
 
 const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: false }
 const TELEMETRY = { retention_days: 90, default_retention_days: 90, max_retention_days: 3650 }
@@ -48,25 +46,10 @@ function handlers() {
 
 beforeEach(() => {
   saved = []
-  useToastStore.setState({ toasts: [] })
-  server.listen()
   server.use(...handlers())
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
 })
 
-afterEach(() => {
-  cleanup()
-  server.resetHandlers()
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
-})
+afterEach(cleanup)
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })

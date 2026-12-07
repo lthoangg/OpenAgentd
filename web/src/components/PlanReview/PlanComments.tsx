@@ -257,3 +257,22 @@ export function showPassage(body: HTMLElement | null, scroller: HTMLElement | nu
   }
   return true
 }
+
+/**
+ * A phone: keep the passage being commented on (``quote``) in view above
+ * the docked composer, again once the keyboard has resized the plan.
+ */
+export function usePassageInView(
+  bodyRef: RefObject<HTMLElement | null>,
+  scrollRef: RefObject<HTMLElement | null>,
+  quote: string | null,
+  keyboardOpen: boolean,
+) {
+  useEffect(() => {
+    if (!quote) return
+    const frame = requestAnimationFrame(() => {
+      showPassage(bodyRef.current, scrollRef.current, quote, true)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [bodyRef, scrollRef, quote, keyboardOpen])
+}

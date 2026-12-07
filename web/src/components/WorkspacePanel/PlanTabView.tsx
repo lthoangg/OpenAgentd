@@ -60,7 +60,7 @@ import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { KeepGoingControl, KeepGoingToggle } from '../PlanReview/KeepGoingControl'
 import { PlanCommentsSendRow, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
-import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights } from '../PlanReview/PlanComments'
+import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
 import {
@@ -285,15 +285,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     if (anchor) setAnchored({ quote: composerQuote, at: anchor })
   }, [composerQuote, composerAnchored, mobile])
 
-  // Mobile: keep the passage being commented on in view above the docked
-  // composer, again once the keyboard has resized the plan.
-  useEffect(() => {
-    if (!mobile || !composerQuote) return
-    const frame = requestAnimationFrame(() => {
-      showPassage(bodyRef.current, scrollRef.current, composerQuote, true)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [mobile, composerQuote, keyboardOpen])
+  usePassageInView(bodyRef, scrollRef, mobile ? composerQuote : null, keyboardOpen)
 
   // While typing on a phone, saved comments fold into a chip.
   const [showComments, setShowComments] = useState(false)

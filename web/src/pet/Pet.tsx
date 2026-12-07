@@ -57,6 +57,7 @@ import {
   type PetView,
 } from './state'
 import { NO_ZOOM, petZoomMachine, zoomPhase, type PetZoom, type PetZoomEvent } from './pet-zoom-state'
+import { LAPTOP_AT_REST, isCarried, laptopFoldOf, petLaptopStep } from './pet-laptop-state'
 import {
   PET_SITTING,
   fallsWhenPlaced,
@@ -108,8 +109,6 @@ function reportDismissed(items: PetBubble[]): void {
   if (notificationIds.length > 0) void invoke(DISMISS_COMMAND, { notificationIds }).catch(() => {})
 }
 type PointerAt = { x: number; y: number } | null
-/** The laptop being folded before a walk, or opened after one. */
-type Fold = 'folding' | 'unfolding'
 
 export function Pet() {
   const [view, setView] = useState<PetView | null>(null)
@@ -168,7 +167,8 @@ export function Pet() {
   const [windows, setWindows] = useState<OtherWindow[]>([])
   const [dust, setDust] = useState<{ x: number; y: number; at: number } | null>(null)
   const [say, setSay] = useState<{ text: string; at: number } | null>(null)
-  const [fold, setFold] = useState<Fold | null>(null)
+  /** The laptop folded before a walk, carried, and opened after one (pet-laptop-state). */
+  const [laptop, sendLaptop] = useReducer(petLaptopStep, LAPTOP_AT_REST)
   const reducedMotion = useReducedMotion()
 
   const petRef = useRef<HTMLDivElement>(null)
@@ -395,6 +395,9 @@ export function Pet() {
   const walking = active && (pose === 'walk' || zooming)
   /** An agent runs and it is on the move: the laptop rides folded on its back. */
   const carrying = busy && (pose === 'walk' || jumping)
+  // Back from a walk with the laptop: set it down and open it. The move
+  // happens in this render, so the opening starts on the frame the walk ends.
+  if (carrying !== isCarried(laptop)) sendLaptop(carrying ? { type: 'carry' } : { type: 'putDown', unfold: pose === 'work' && !reducedMotion })
   const heldRef = useRef(held)
   // Asleep, it does not leap onto windows either.
   heldRef.current = held || pose === 'sleep'
@@ -559,31 +562,25 @@ export function Pet() {
         afterSit()
         return
       }
-      setFold('folding')
+      sendLaptop({ type: 'fold' })
       foldTimer = window.setTimeout(() => {
-        setFold(null)
+        sendLaptop({ type: 'folded' })
         afterSit()
       }, FOLD_MS)
     }, min + Math.random() * (max - min))
     return () => {
       window.clearTimeout(timer)
       window.clearTimeout(foldTimer)
-      setFold((f) => (f === 'folding' ? null : f))
+      sendLaptop({ type: 'stopFold' })
     }
   }, [sitting, settings, afterSit, busy])
 
-  // Back from a walk with the laptop: set it down and open it.
-  const wasCarryingRef = useRef(false)
+  const laptopKind = laptop.kind
   useEffect(() => {
-    const was = wasCarryingRef.current
-    wasCarryingRef.current = carrying
-    if (was && !carrying && pose === 'work' && !reducedMotion) setFold('unfolding')
-  }, [carrying, pose, reducedMotion])
-  useEffect(() => {
-    if (fold !== 'unfolding') return
-    const timer = window.setTimeout(() => setFold(null), FOLD_MS)
+    if (laptopKind !== 'unfolding') return
+    const timer = window.setTimeout(() => sendLaptop({ type: 'unfolded' }), FOLD_MS)
     return () => window.clearTimeout(timer)
-  }, [fold])
+  }, [laptopKind])
 
   // ── Drag and click ──────────────────────────────────────────────────────
   /**
@@ -715,7 +712,7 @@ export function Pet() {
     ? { left: bubbleX, top: top + petHeight + 16, ['--tail-x' as string]: tailX }
     : { left: bubbleX, bottom: height - top + 16, ['--tail-x' as string]: tailX }
   const showLaptop = carrying || pose === 'work' || pose === 'alert'
-  const laptopFold = !carrying && pose === 'work' ? fold : null
+  const laptopFold = !carrying && pose === 'work' ? laptopFoldOf(laptop) : null
   const laptopClass = carrying ? ' pet-laptop--carried' : laptopFold ? ` pet-laptop--${laptopFold}` : ''
   const petLabel = status.needsInput > 0 ? 'Desktop pet: an agent needs you' : 'Desktop pet'
 

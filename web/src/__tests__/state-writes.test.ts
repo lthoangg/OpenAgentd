@@ -78,7 +78,6 @@ const PET_SIBLINGS: Record<string, string> = {
   windows: "other apps' windows it can climb: data from the shell",
   dust: "where a landing's puff of dust is: a timed drawing",
   say: 'its reply to a poke: one value its timer clears',
-  fold: 'the laptop folding or unfolding (pet laptop takes it next)',
 }
 
 export const MACHINES: Record<string, MachineEntry> = {
@@ -400,6 +399,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     // A ref in ``Pet``, so the moves' timer chains (useMoves) and the pointer
     // read it as it is now; ``motion`` mirrors it for drawing.
     fields: ['petMotion.current'],
+    initial: [],
+    heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
+  },
+  'pet laptop': {
+    file: 'pet/pet-laptop-state.ts',
+    // Held by ``useReducer(petLaptopStep)`` in ``Pet``.
+    fields: ['laptop'],
     initial: [],
     heldIn: { file: 'pet/Pet.tsx', siblings: PET_SIBLINGS },
   },

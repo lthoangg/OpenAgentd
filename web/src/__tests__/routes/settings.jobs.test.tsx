@@ -150,13 +150,12 @@ describe('Sessions settings: Titles', () => {
 
     fireEvent.click(screen.getByRole('switch', { name: /rename after a summary/i }))
 
+    // The save bar's buttons are Buttons: the coarse-pointer floor (index.css) sizes them for touch.
     const save = await screen.findByRole('button', { name: /^save$/i })
-    expect(save.className).toContain('min-h-9')
-    expect(save.className).toContain('md:min-h-0')
+    expect(save.getAttribute('data-slot')).toBe('button')
 
     const reset = screen.getByRole('button', { name: 'Discard…' })
-    expect(reset.className).toContain('min-h-9')
-    expect(reset.className).toContain('md:min-h-0')
+    expect(reset.getAttribute('data-slot')).toBe('button')
   })
 
   it('hides the model and retitle rows while titles are off', async () => {

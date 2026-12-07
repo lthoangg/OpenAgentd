@@ -159,13 +159,9 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(onShow).toHaveBeenCalledTimes(1)
   })
 
-  it("lists Result before there is a goal, saying how one starts", () => {
-    const onShow = mock(() => {})
-    const { result } = renderHook(() => useAgentCommands(makeArgs({ goal: { onShow, active: false } })))
-    const entry = byId(result.current, "result-open")
-    expect(entry.description).toBe("No goal yet · approve a plan with Keep going until done")
-    entry.action()
-    expect(onShow).toHaveBeenCalledTimes(1)
+  it("lists no Result entry while the chat has no goal", () => {
+    const { result } = renderHook(() => useAgentCommands(makeArgs({ goal: { onShow: mock(() => {}), active: false } })))
+    expect(result.current.find((c) => c.id === "result-open")).toBeUndefined()
   })
 })
 

@@ -69,8 +69,7 @@ export function useSessionWork({ sessionId, workspace, handleOpenResult }: {
   const goal = goalData?.goal ?? null
   useResultOpensOnCheck(sessionId, goal, handleOpenResult)
   // The goal lives in the canvas's Result tab (its actions too): the palette
-  // lists one entry that opens it, even before there is a goal, so it can be
-  // found; the tab's empty state says how a goal starts.
+  // lists one entry that opens it while the chat has a goal.
   const paletteGoal = useMemo(
     () => (workspace ? { onShow: handleOpenResult, active: Boolean(goal && goal.status !== 'cleared') } : undefined),
     [workspace, goal, handleOpenResult],

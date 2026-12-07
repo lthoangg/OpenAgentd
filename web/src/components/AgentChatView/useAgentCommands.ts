@@ -32,7 +32,7 @@ import { THEME_OPTIONS } from '@/components/ThemeToggle'
 export interface UseAgentCommandsGoal {
   /** Opens the dock's Goal tab. */
   onShow: () => void
-  /** The session has a live goal; otherwise the entry says how one starts. */
+  /** The chat has a live goal; without one the palette lists no Result. */
   active: boolean
 }
 
@@ -73,16 +73,16 @@ interface UseAgentCommandsArgs {
 
 /**
  * The palette's one goal entry: it opens the Result tab, where the goal's
- * check, its evidence and what changed are. Listed before a goal exists too,
- * so it can be found; it then says how a goal starts.
+ * check, its evidence and what changed are. Only while the chat has a goal:
+ * the canvas lists no Result tab before then either.
  */
 function goalCommands(goal: UseAgentCommandsArgs['goal']): Command[] {
-  if (!goal) return []
+  if (!goal?.active) return []
   return [{
     id: 'result-open',
     group: 'View',
     label: 'Result',
-    description: goal.active ? "The goal's check, its evidence and what changed" : 'No goal yet · approve a plan with Keep going until done',
+    description: "The goal's check, its evidence and what changed",
     keywords: 'goal result check evidence objective loop continue autonomous pause resume clear',
     action: goal.onShow,
   }]

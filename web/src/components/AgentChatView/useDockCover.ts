@@ -16,6 +16,29 @@ import { useLayoutStore } from '@/stores/useLayoutStore'
 
 const isInReviewDock = (element: Element) => element.closest('[data-review-dock]') !== null
 
+/**
+ * Where the canvas stands against the chat, the one answer every flag here
+ * is read from: hidden; a phone's sheet; beside the chat; or over the whole
+ * chat, because it is maximized or because the center is too narrow for
+ * both. A narrow center wins over maximize: back to the chat must hide the
+ * canvas, since restoring it would still leave it covering.
+ */
+export type DockPlacement = 'closed' | 'sheet' | 'beside' | 'covers-maximized' | 'covers-narrow'
+
+export function dockPlacement({ open, mobile, maximized, narrow }: {
+  open: boolean
+  mobile: boolean
+  maximized: boolean
+  narrow: boolean
+}): DockPlacement {
+  if (!open) return 'closed'
+  if (mobile) return 'sheet'
+  if (narrow) return 'covers-narrow'
+  return maximized ? 'covers-maximized' : 'beside'
+}
+
+const coversChat = (placement: DockPlacement) => placement === 'covers-maximized' || placement === 'covers-narrow'
+
 export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer, closeDock }: {
   workspace: string | null
   /** The dock's open view; ``null`` while it is closed. */
@@ -55,14 +78,30 @@ export function useDockCover({ workspace, workspacePanel, isMobile, returnFocusT
   // Over a narrow chat or maximized, the canvas covers the whole chat panel,
   // composer included: one panel answers at a time, and the chat comes back
   // from the canvas's "‹ chat title". What it covers stays mounted, inert.
-  const chatCoveredByDock = !isMobile && Boolean(workspace) && workspacePanel !== null && (dockMaximized || centerTooNarrow)
+  const placement = dockPlacement({
+    open: Boolean(workspace) && workspacePanel !== null,
+    mobile: isMobile,
+    maximized: dockMaximized,
+    narrow: centerTooNarrow,
+  })
+  const chatCoveredByDock = coversChat(placement)
   // Back to the chat: a maximized canvas over a chat with room for both is
-  // restored beside it; one that covers because the window is narrow hides.
+  // restored beside it; one that covers because the window is narrow hides,
+  // and forgets a maximize, so the next open does not cover again by it.
   const backToChat = useCallback(() => {
-    const layout = useLayoutStore.getState()
-    if (layout.dockMaximized) layout.setDockMaximized(false)
-    if (centerTooNarrow) closeDock()
-  }, [centerTooNarrow, closeDock])
+    const { dockMaximized: maximized, setDockMaximized } = useLayoutStore.getState()
+    switch (placement) {
+      case 'covers-maximized':
+        setDockMaximized(false)
+        break
+      case 'covers-narrow':
+        if (maximized) setDockMaximized(false)
+        closeDock()
+        break
+      default:
+        break
+    }
+  }, [placement, closeDock])
   // The dock claims focus while it covers the chat; give it back when it
   // closes or uncovers the chat so it is never left on <body>.
   useReturnFocusFromDock({

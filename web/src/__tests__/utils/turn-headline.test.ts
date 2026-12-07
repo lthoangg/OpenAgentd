@@ -11,6 +11,12 @@ describe('turnHeadline', () => {
     expect(turnHeadline('The [docs](https://x.dev) are updated! More below.')).toBe('The docs are updated!')
   })
 
+  // 7.1 gallery shots: "max_turns" read as "maxturns" in the headline.
+  it('keeps the underscores inside a word and in code, and drops _emphasis_ marks', () => {
+    expect(turnHeadline('Renamed max_turns to `turn_limit` and `__init__` is _gone_.')).toBe('Renamed max_turns to turn_limit and __init__ is gone.')
+    expect(turnHeadline('This is __very__ done.')).toBe('This is very done.')
+  })
+
   it('does not end a sentence inside a number', () => {
     expect(turnHeadline('Upgraded to React 19.1 and fixed the tests. Next, the build.')).toBe('Upgraded to React 19.1 and fixed the tests.')
   })

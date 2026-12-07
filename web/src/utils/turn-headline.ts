@@ -5,6 +5,11 @@
  */
 export const HEADLINE_MAX = 90
 
+/** Emphasis marks outside code. An underscore inside a word (``max_turns``) is no mark, as in CommonMark. */
+function unemphasize(text: string): string {
+  return text.replace(/\*\*|\*/g, '').replace(/(^|[^\p{L}\p{N}_])__?|__?(?=$|[^\p{L}\p{N}_])/gu, '$1')
+}
+
 /** Markdown marks a headline does not show: headings, emphasis, code ticks, links, list markers. */
 function plain(text: string): string {
   return text
@@ -12,7 +17,10 @@ function plain(text: string): string {
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/gm, '')
-    .replace(/(\*\*|__|\*|_|`)/g, '')
+    // Odd pieces are code spans: their text stays as written, without ticks.
+    .split('`')
+    .map((piece, i) => (i % 2 === 1 ? piece : unemphasize(piece)))
+    .join('')
 }
 
 export function turnHeadline(answer: string, max: number = HEADLINE_MAX): string | null {

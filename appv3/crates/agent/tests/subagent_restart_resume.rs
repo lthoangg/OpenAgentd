@@ -6,39 +6,14 @@
 
 use crate::common;
 
-use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
 use appv3_agent::restart_resume::{self, CONTINUE_NOTE};
-use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
-use appv3_tools::denied::DeniedPaths;
-use appv3_tools::{Tool, ToolContext, ToolOutput};
-use std::path::Path;
 use std::sync::Arc;
 
+use common::lead::start_lead;
 use common::{wait_until, wait_until_async};
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None }).unwrap();
-}
 
 fn sent_text(messages: &[ChatMessage]) -> String {
     messages.iter().filter_map(|m| m.content()).collect::<Vec<_>>().join("\n")
@@ -48,7 +23,7 @@ fn sent_text(messages: &[ChatMessage]) -> String {
 async fn a_delegate_cut_off_by_a_restart_continues_and_answers_its_sender() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    common::setup_roots_on(root, "mock:lead");
     // The delegate runs one step, then hangs on its next model call until the
     // server stops. After the restart it continues, reports, and answers a
     // follow-up. The sender answers "mock" to whatever it reads.
@@ -59,54 +34,28 @@ async fn a_delegate_cut_off_by_a_restart_continues_and_answers_its_sender() {
         MockProvider::text("worker finished again"),
     ]));
     let lead_mock = Arc::new(MockProvider::new(vec![]));
-    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone());
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
-    let dir = root.join("project");
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    let id = uuid::Uuid::now_v7();
-    let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let ctx = ToolContext {
-        session_id: Some(sid.clone()),
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(&dir, Some(sid.clone()))),
-        workspace: Some(ws.clone()),
-        output: None,
-        metadata: Default::default(),
-        messages: None,
-    };
-    let call = |args: serde_json::Value| {
-        let (pool, sid, ctx) = (pool.clone(), sid.clone(), &ctx);
-        async move {
-            match TeamTool::new(sid, pool).run(ctx, args).await.expect("team ran") {
-                ToolOutput::Text(t) => t,
-                other => panic!("expected text, got {other:?}"),
-            }
-        }
-    };
+    let lead = start_lead(root, common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone())).await;
+    let (pool, sid) = (&lead.pool, &lead.sid);
+    let call = |args: serde_json::Value| lead.team(args);
     let calls = || worker_mock.calls.lock().unwrap().len();
 
     let started = call(serde_json::json!({"message": "run the build"})).await;
     assert!(started.starts_with("agent#1 started"), "{started}");
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
+    let link = appv3_db::get_delegation_by_handle(pool, sid, "agent#1").await.unwrap().expect("a link");
     let member_sid = appv3_db::codec::api_uuid(&link.session_id);
     wait_until_async("the delegate's hanging model call", async || calls() >= 2).await;
 
     // The server shuts down mid-task, and the next process starts with nothing in memory.
     manager::stop().await;
-    let marked = appv3_db::list_inflight_turns(&pool).await.unwrap();
+    let marked = appv3_db::list_inflight_turns(pool).await.unwrap();
     assert!(marked.iter().any(|r| appv3_db::codec::api_uuid(&r.session_id) == member_sid), "the shutdown left the delegate's turn marked");
     // A shutdown is not a stop: the link still works and the sender heard nothing.
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "working");
-    let told = appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap().iter().any(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "agent#1"));
+    assert_eq!(lead.link_status("agent#1").await, "working");
+    let told = appv3_db::llm_window_rows(pool, sid, false).await.unwrap().iter().any(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "agent#1"));
     assert!(!told, "the shutdown sent the sender a status update");
 
     // The delegate is continued like any other session, with the note.
-    let report = restart_resume::resume_after_restart(&pool).await;
+    let report = restart_resume::resume_after_restart(pool).await;
     assert!(report.continued.contains(&member_sid), "{report:?}");
     wait_until_async("the delegate's continued model call", async || calls() >= 3).await;
     let seen = sent_text(&worker_mock.calls.lock().unwrap()[2].0);
@@ -116,17 +65,17 @@ async fn a_delegate_cut_off_by_a_restart_continues_and_answers_its_sender() {
 
     // Its report reaches the sender through the link.
     wait_until_async("the delegate's report on the sender", async || {
-        appv3_db::llm_window_rows(&pool, &sid, false)
+        appv3_db::llm_window_rows(pool, sid, false)
             .await
             .unwrap()
             .iter()
             .any(|r| r.content.as_deref() == Some("worker finished") && r.extra_json().is_some_and(|e| e["from_agent"] == "agent#1" && e["reply_from"]["status"] == "completed"))
     })
     .await;
-    wait_until_async("the link to answer", async || !appv3_agent::delegation::has_waiting(&pool, &sid).await).await;
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "answered");
+    wait_until_async("the link to answer", async || !appv3_agent::delegation::has_waiting(pool, sid).await).await;
+    assert_eq!(lead.link_status("agent#1").await, "answered");
     wait_until("the sender's turn on the report", || {
-        manager::find_live_session_serving_session(&sid).is_none_or(|l| !l.is_busy())
+        manager::find_live_session_serving_session(sid).is_none_or(|l| !l.is_busy())
             && lead_mock.calls.lock().unwrap().iter().any(|(m, _, _)| sent_text(m).contains("worker finished"))
     })
     .await;
@@ -138,9 +87,9 @@ async fn a_delegate_cut_off_by_a_restart_continues_and_answers_its_sender() {
     let seen = sent_text(&worker_mock.calls.lock().unwrap()[3].0);
     assert!(seen.contains("run the build") && seen.contains("step-one-done") && seen.contains("worker finished"), "the delegate lost its transcript: {seen}");
     assert!(seen.contains("continue"), "{seen}");
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().session_id, link.session_id, "a new session was started");
+    assert_eq!(appv3_db::get_delegation_by_handle(pool, sid, "agent#1").await.unwrap().unwrap().session_id, link.session_id, "a new session was started");
     wait_until_async("the follow-up's report on the sender", async || {
-        appv3_db::llm_window_rows(&pool, &sid, false)
+        appv3_db::llm_window_rows(pool, sid, false)
             .await
             .unwrap()
             .iter()

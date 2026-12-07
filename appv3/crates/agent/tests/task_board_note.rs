@@ -7,24 +7,11 @@
 
 use crate::common;
 
-use appv3_agent::loader::ProviderFactory;
-use appv3_agent::manager;
-use appv3_agent::session::UserMessage;
 use appv3_providers::mock::MockProvider;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-fn set_threshold(tokens: i64) {
-    let mut cfg = appv3_core::runtime_settings::load_runtime_settings().unwrap();
-    cfg.summarization.prompt_token_threshold = Some(tokens);
-    appv3_core::runtime_settings::save_runtime_settings(&cfg).unwrap();
-}
-
-/// The messages of a request as `role: text`, for comparing prefixes.
-fn wire(messages: &[appv3_providers::ChatMessage]) -> Vec<String> {
-    messages.iter().map(|m| format!("{:?}: {}", std::mem::discriminant(m), m.content().unwrap_or_default())).collect()
-}
+use common::lead::{set_threshold, start_lead_in, wire};
 
 async fn the_next_turn_extends_the_request_after_the_board_note(chat: bool) {
     let tmp = tempfile::tempdir().unwrap();
@@ -46,31 +33,19 @@ async fn the_next_turn_extends_the_request_after_the_board_note(chat: bool) {
         MockProvider::text("Next answer."),
     ]));
     let unused = Arc::new(MockProvider::new(vec![]));
-    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), unused);
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory);
     let dir = if chat { appv3_core::settings::settings().chat_workspace_root() } else { root.join("project") };
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    assert_eq!(appv3_core::settings::settings().workspace_mode(Some(Path::new(&ws))), if chat { "chat" } else { "coding" });
-    let id = uuid::Uuid::now_v7();
-    let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    let session = manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let say = async |text: &str| {
-        session.handle_user_message(UserMessage { content: text.into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
-        tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("turn finishes");
-    };
+    let lead = start_lead_in(root, dir, common::CopyRouter::factory(lead_mock.clone(), unused), Default::default()).await;
+    assert_eq!(appv3_core::settings::settings().workspace_mode(Some(Path::new(&lead.ws))), if chat { "chat" } else { "coding" });
 
-    say("fix the parser").await;
+    lead.say("fix the parser").await;
     // Enough replies that chat mode keeps its last three after the summary.
-    say("one").await;
-    say("two").await;
+    lead.say("one").await;
+    lead.say("two").await;
     // The mock reports 10 prompt tokens per call: the next turn summarises before its first answer.
     set_threshold(5);
-    say("how is it going?").await;
+    lead.say("how is it going?").await;
     set_threshold(1_000_000);
-    say("and now?").await;
+    lead.say("and now?").await;
 
     let (after_summary, next) = {
         let calls = lead_mock.calls.lock().unwrap();

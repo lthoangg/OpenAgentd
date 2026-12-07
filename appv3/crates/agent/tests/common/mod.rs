@@ -2,6 +2,8 @@
 //! own binary and uses only some of them.
 #![allow(dead_code)]
 
+pub mod lead;
+
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -41,6 +43,11 @@ pub fn wait_for_file(file: &Path, then: &str) -> String {
 /// off and the agent on the mock model. Settings are
 /// process-wide, so call it once per test binary.
 pub fn setup_roots(root: &std::path::Path) {
+    setup_roots_on(root, "mock:mock");
+}
+
+/// [`setup_roots`] with the agent on `model`.
+pub fn setup_roots_on(root: &std::path::Path, model: &str) {
     for (k, d) in [
         ("OPENAGENTD_DATA_DIR", "data"),
         ("OPENAGENTD_CONFIG_DIR", "config"),
@@ -58,7 +65,7 @@ pub fn setup_roots(root: &std::path::Path) {
     std::fs::create_dir_all(root.join("config")).unwrap();
     std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some(model.into()), thinking_level: None }).unwrap();
 }
 
 /// How long a test waits for something the runtime does in the background.

@@ -5,61 +5,21 @@
 
 use crate::common;
 
-use appv3_agent::loader::ProviderFactory;
-use appv3_agent::manager;
-use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
-use appv3_tools::denied::DeniedPaths;
-use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::json;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use common::lead::{set_threshold, start_lead, start_lead_in, wire, Lead};
 use common::wait_until;
-
-struct Lead {
-    pool: appv3_db::DbPool,
-    ws: String,
-    sid: String,
-    session: Arc<AgentSession>,
-}
 
 /// A lead whose first turn has ended; its copies run on `member`.
 async fn lead_after_its_first_turn(root: &Path, member: Arc<MockProvider>) -> Lead {
     common::setup_roots(root);
-    let factory: ProviderFactory = common::CopyRouter::factory(Arc::new(MockProvider::new(vec![MockProvider::text("delegated")])), member);
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
-    let dir = root.join("project");
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    let id = uuid::Uuid::now_v7();
-    let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    let session = manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    session.handle_user_message(UserMessage { content: "build it".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
-    tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("lead turn finishes");
-    Lead { pool, ws, sid, session }
-}
-
-/// What the lead's `team` tool answers to `args`.
-async fn team(lead: &Lead, args: serde_json::Value) -> String {
-    let ctx = ToolContext {
-        session_id: Some(lead.sid.clone()),
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(Path::new(&lead.ws), Some(lead.sid.clone()))),
-        workspace: Some(lead.ws.clone()),
-        output: None,
-        metadata: Arc::new(std::sync::Mutex::new(serde_json::Map::new())),
-        messages: None,
-    };
-    match TeamTool::new(lead.sid.clone(), lead.pool.clone()).run(&ctx, args).await.expect("team ran") {
-        ToolOutput::Text(t) => t,
-        other => panic!("expected text, got {other:?}"),
-    }
+    let lead = start_lead(root, common::CopyRouter::factory(Arc::new(MockProvider::new(vec![MockProvider::text("delegated")])), member)).await;
+    lead.say("build it").await;
+    lead
 }
 
 async fn compact(lead: &Lead) {
@@ -81,7 +41,7 @@ async fn a_lead_summarised_while_a_delegate_works_is_told_who_still_works_for_it
     let tmp = tempfile::tempdir().unwrap();
     let member = Arc::new(MockProvider::new(vec![MockProvider::hang()]));
     let lead = lead_after_its_first_turn(tmp.path(), member.clone()).await;
-    let started = team(&lead, json!({"message": "Port the parser to the new API.\nKeep the tests green."})).await;
+    let started = lead.team(json!({"message": "Port the parser to the new API.\nKeep the tests green."})).await;
     assert!(started.starts_with("agent#1 started"), "{started}");
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
 
@@ -101,7 +61,7 @@ async fn a_lead_summarised_while_a_delegate_works_is_told_who_still_works_for_it
     assert!(!content.contains("Keep the tests green"), "only the first line of the task: {content}");
     assert!(content.ends_with("Do not hand this work out again or do it yourself.\n</delegated_work>"), "{content}");
 
-    team(&lead, json!({"action": "stop", "target": "agent#1"})).await;
+    lead.team(json!({"action": "stop", "target": "agent#1"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -114,17 +74,6 @@ async fn a_lead_with_nothing_out_gets_no_note() {
 
     assert_eq!(rows(&lead, None).await.len(), 1, "the lead was summarised once");
     assert!(rows(&lead, Some("<delegated_work>")).await.is_empty());
-}
-
-fn set_threshold(tokens: i64) {
-    let mut cfg = appv3_core::runtime_settings::load_runtime_settings().unwrap();
-    cfg.summarization.prompt_token_threshold = Some(tokens);
-    appv3_core::runtime_settings::save_runtime_settings(&cfg).unwrap();
-}
-
-/// The messages of a request as `role: text`, for comparing prefixes.
-fn wire(messages: &[appv3_providers::ChatMessage]) -> Vec<String> {
-    messages.iter().map(|m| format!("{:?}: {}", std::mem::discriminant(m), m.content().unwrap_or_default())).collect()
 }
 
 /// The note is written once, in the middle of a turn that goes on in memory.
@@ -147,34 +96,21 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
         MockProvider::text("Still waiting."),
         MockProvider::text("Next answer."),
     ]));
-    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), member.clone());
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
     let dir = if chat { appv3_core::settings::settings().chat_workspace_root() } else { root.join("project") };
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    assert_eq!(appv3_core::settings::settings().workspace_mode(Some(Path::new(&ws))), if chat { "chat" } else { "coding" });
-    let id = uuid::Uuid::now_v7();
-    let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    let session = manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let say = async |text: &str| {
-        session.handle_user_message(UserMessage { content: text.into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
-        tokio::time::timeout(Duration::from_secs(20), session.wait_turn_finished()).await.expect("turn finishes");
-    };
+    let lead = start_lead_in(root, dir, common::CopyRouter::factory(lead_mock.clone(), member.clone()), Default::default()).await;
+    assert_eq!(appv3_core::settings::settings().workspace_mode(Some(Path::new(&lead.ws))), if chat { "chat" } else { "coding" });
 
-    say("build it").await;
-    let lead = Lead { pool: pool.clone(), ws: ws.clone(), sid: sid.clone(), session: session.clone() };
-    team(&lead, json!({"message": "Port the parser."})).await;
+    lead.say("build it").await;
+    lead.team(json!({"message": "Port the parser."})).await;
     wait_until("the member to start", || !member.calls.lock().unwrap().is_empty()).await;
     // Enough replies that chat mode keeps its last three after the summary.
-    say("one").await;
-    say("two").await;
+    lead.say("one").await;
+    lead.say("two").await;
     // The mock reports 10 prompt tokens per call: the next turn summarises before its first answer.
     set_threshold(5);
-    say("how is it going?").await;
+    lead.say("how is it going?").await;
     set_threshold(1_000_000);
-    say("and now?").await;
+    lead.say("and now?").await;
 
     let (after_summary, next) = {
         let calls = lead_mock.calls.lock().unwrap();
@@ -185,7 +121,7 @@ async fn the_next_turn_extends_the_request_after_a_mid_turn_summary(chat: bool) 
     // Chat mode keeps its last replies after the summary; coding keeps none.
     assert_eq!(after_summary.iter().any(|m| m.ends_with(": Answer two.")), chat, "{after_summary:#?}");
     assert_eq!(next[..after_summary.len().min(next.len())], after_summary[..], "the next turn does not start with the request before it");
-    team(&lead, json!({"action": "stop", "target": "agent#1"})).await;
+    lead.team(json!({"action": "stop", "target": "agent#1"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

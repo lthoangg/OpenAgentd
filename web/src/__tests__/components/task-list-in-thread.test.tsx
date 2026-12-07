@@ -1,7 +1,8 @@
 /**
- * A task list without a plan stays in the thread: the turn's latest todo
- * step is its own row, "Tasks N of M", closed, and opens to the board. The
- * Tasks popover is gone.
+ * A task list folds with the rest of the work: the todo step is a step like
+ * any other, read as "Tasks N of M", closed, and opens to the board. While
+ * the turn works, the working row carries the count. The Tasks popover is
+ * gone.
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { existsSync } from 'node:fs'
@@ -24,11 +25,10 @@ describe('the task list in the thread', () => {
     expect(todoProgress('created task_1')).toBeNull()
   })
 
-  it('keeps the latest todo step out of the Simple fold', () => {
+  it('folds todo steps with the rest of the work', () => {
     const blocks = [tool('r1', 'read'), tool('t1', 'todo', BOARD), tool('s1', 'shell'), tool('t2', 'todo', BOARD), { id: 'a', type: 'text', content: 'done' } as ContentBlock]
     expect(readerSegments(blocks, () => false)).toEqual([
-      { kind: 'work', indices: [0, 1, 2] },
-      { kind: 'block', index: 3 },
+      { kind: 'work', indices: [0, 1, 2, 3] },
       { kind: 'block', index: 4 },
     ])
   })

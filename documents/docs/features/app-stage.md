@@ -88,8 +88,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - Split panes in the canvas: one tab strip ([Canvas](app-review-panel.md)).
   - Public sites in the Browser tab, with Settings → Browser, the site
     permission card, cookie import, downloads and sign-in popups.
-  - The Tasks popover, the Goal tab and the goal ring: the task list stays
-    in the thread, the goal's check is in the Result tab.
+  - The Tasks popover, the Goal tab and the goal ring: the task list folds
+    with the turn's steps, the goal's check is in the Result tab.
   - The phone's bottom toolbar.
   - The in-thread result card and the Done pill.
   - The sidebar's Scheduled section and the workspace status card

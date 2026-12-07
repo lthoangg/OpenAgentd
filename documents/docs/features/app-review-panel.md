@@ -230,5 +230,5 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   workspace panel open in the shared full-screen lightbox on click
   `[v1.93.1]`; videos play inline in the panel with native controls
   (including fullscreen) instead of opening the lightbox `[v3.14.0]`.
-- **Todos panel** `[since v1.0]` *(deprecated in v3.68.0: the task list stays in the thread as the todo step's result, with "Tasks 2 of 5" on the working row; with a plan it is in the Plan tab)* — task board with a topbar progress badge
+- **Todos panel** `[since v1.0]` *(deprecated in v3.68.0: the task list is a todo step folded with the turn's other steps, with "Tasks 2 of 5" on the working row; with a plan it is in the Plan tab)* — task board with a topbar progress badge
   `<finished>/<total>` `[v1.17.0]`. Live invalidation.

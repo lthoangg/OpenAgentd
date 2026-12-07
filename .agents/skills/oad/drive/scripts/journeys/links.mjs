@@ -3,8 +3,9 @@
 // Feature notes: ../../features/links.md
 export default async function links({ page, expect, step, newSessionInDemo, send, run, history, sessionId, phone }) {
   const external = `https://example.com/docs-${run}`
-  const reply = page.getByText(`Stub reply (chat): Read`, { exact: false })
-  const bubble = page.getByRole("main").getByText(`Read`, { exact: false }).first()
+  const reply = page.getByLabel("Transcript").getByText(`Stub reply (chat): Read`, { exact: false })
+  // The user's bubble: the turn's headline repeats the reply, so not "first Read on the page".
+  const bubble = page.getByLabel("Transcript").getByText(/^Read https:/)
   let local, text, frame
 
   await step("start a new session in demo", async () => {

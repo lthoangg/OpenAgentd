@@ -44,7 +44,7 @@ export default async function viewers({ page, expect, step, phone, newSessionInD
   await step("a line comment goes to the agent with its line", async () => {
     await panel.getByRole("button", { name: "Select line 52000" }).click()
     await panel.getByRole("button", { name: "Add comment for line 52000" }).click()
-    if (phone) await page.getByRole("button", { name: "Back to Chat" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Chat", exact: true }).click()
     await page.getByRole("textbox", { name: "Message input" }).pressSequentially(`check this ${run}`)
     await page.getByRole("button", { name: "Send message" }).click()
     await expect(page.getByText(`check this ${run}`).last()).toBeVisible()

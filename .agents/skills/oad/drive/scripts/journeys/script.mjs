@@ -31,7 +31,7 @@ export default async function script({ page, expect, step, newSessionInDemo, sen
 
   await step("the model calls script and the closed row shows its description and call count", async () => {
     await send(`drive:script ${code}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await unfold()
     await expect(row("Expand")).toContainText("Drive script")
     await expect(row("Expand")).toContainText("2 calls")

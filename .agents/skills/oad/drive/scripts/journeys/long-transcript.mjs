@@ -57,7 +57,7 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
   let opened = 0
   await step(`a chat of ${TURNS} turns opens at its last turn, with only the turns near it in the page`, async () => {
     await open(`/${id}`)
-    await expect(page.getByText(`Final turn ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()
     await page.waitForTimeout(1000)
     opened = await nodes()
     expect(await rowsInPage()).toBeLessThan(TURNS / 4)
@@ -67,12 +67,12 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
     await scrollUpUntil(page.getByText(`First turn ${run}: refactor billing`))
     // Once the scroll rests, the rows kept for scrolling back go too.
     await expect.poll(nodes, { timeout: 5000 }).toBeLessThan(opened * 1.5)
-    await expect(page.getByText(`Final turn ${run}`)).toHaveCount(0)
+    await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toHaveCount(0)
   })
 
   await step("Jump to latest comes back to the last turn", async () => {
     await jumpToLatest.click()
-    await expect(page.getByText(`Final turn ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()
   })
 
   if (!phone) {
@@ -100,14 +100,14 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
   await step("a reply streams in at the end after reading back", async () => {
     if (await jumpToLatest.isVisible()) await jumpToLatest.click()
     await send(`After reading back ${run}`)
-    await expect(page.getByText(`Stub reply (chat): After reading back ${run}`)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): After reading back ${run}`)).toBeVisible({ timeout: 20_000 })
   })
 
   await step("in Simple view, a fold opened near the end is still open after reading far up and back", async () => {
     await open("/settings/general")
     await page.getByRole("radiogroup", { name: "Detail" }).getByRole("radio", { name: "Simple" }).click()
     await open(`/${id}`)
-    await expect(page.getByText(`Final turn ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()
     const fold = page.getByRole("button", { name: "1 command", expanded: false }).last()
     await fold.click()
     const openFold = page.getByRole("button", { name: "1 command", expanded: true })
@@ -116,13 +116,13 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
     // Far enough up that the turn leaves the page.
     await scrollUpUntil(async () => (await page.getByText(`Run the step_${TURNS - 1} tests`).count()) === 0)
     await jumpToLatest.click()
-    await expect(page.getByText(`Final turn ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()
     await expect(openFold).toHaveCount(1)
   })
 
   await step("in Simple view, reading back to the first turn keeps the page as small", async () => {
     await open(`/${id}`)
-    await expect(page.getByText(`Final turn ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()
     await page.waitForTimeout(1000)
     const simpleOpened = await nodes()
     await scrollUpUntil(page.getByText(`First turn ${run}: refactor billing`))

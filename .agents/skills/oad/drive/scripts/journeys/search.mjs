@@ -26,7 +26,7 @@ export default async function search({ page, expect, step, newSessionInDemo, sen
 
   await step("a search with context shows the match and the lines around it", async () => {
     await send(`drive:grep {"pattern": "${needle}", "context": 2}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await openRow()
     await expect(page.getByText("1 match", { exact: true })).toBeVisible()
     await expect(page.getByText(`search-${run}.txt:3: the ${needle} line`)).toBeVisible()
@@ -50,7 +50,7 @@ export default async function search({ page, expect, step, newSessionInDemo, sen
 
   await step("a search cut at its limit says how many more matches there are and where", async () => {
     await send(`drive:grep {"pattern": "${many} ", "max_results": 3}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toHaveCount(2)
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toHaveCount(2)
     await openRow()
     await expect(page.getByText("3 matches", { exact: true })).toBeVisible()
     await expect(

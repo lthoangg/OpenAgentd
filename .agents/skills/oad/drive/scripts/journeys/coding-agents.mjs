@@ -105,7 +105,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
   await step("the agent is offered the three skills", async () => {
     await newSessionInDemo()
     await send(`hello ${run}`)
-    await expect(page.getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
     const request = JSON.stringify(modelRequests().filter((r) => r.stream && JSON.stringify(r.request).includes(`hello ${run}`)).at(-1)?.request)
     for (const cli of ["Claude Code CLI", "Codex CLI", "Antigravity CLI"]) expect(request).toContain(`Hand a coding task to the ${cli}`)
   })
@@ -114,9 +114,9 @@ export default async function codingAgents({ page, expect, step, open, send, new
     const command = `node "${script("codex", "codex.mjs")}" --cwd ../api-${run} -- "Add pagination to /users ${run}"`
     await send(background(command, `codex: pagination ${run}`))
     // The call returns at once; the agent's turn ends while Codex works.
-    await expect(page.getByText("Stub (chat): the tool finished.").last()).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").last()).toBeVisible()
     await expect(waitingLine).toBeVisible()
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 1 succeeded/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 1 succeeded/)).toBeVisible({ timeout: 20_000 })
     const card = await reportOf(1, `codex: pagination ${run}`)
     await expect(card.locator("pre")).toContainText(`Paginated /users (${run}).`)
     await expect(card.locator("pre")).toContainText(`resume: thread-${run}`)
@@ -133,7 +133,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
   await step("--resume continues the same Codex conversation", async () => {
     const command = `node "${script("codex", "codex.mjs")}" --cwd ../api-${run} --resume thread-${run} -- "Now add a test ${run}"`
     await send(background(command, `codex: test ${run}`))
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 succeeded/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 succeeded/)).toBeVisible({ timeout: 20_000 })
     const args = readFileSync(`${bin}/codex.args`, "utf8").trim().split("\n")
     expect(args.slice(-3)).toEqual(["resume", `thread-${run}`, "-"])
     const card = await reportOf(2, `codex: test ${run}`)
@@ -143,7 +143,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
 
   await step("Claude Code reviews read-only in the lead's own workspace", async () => {
     await send(background(`node "${script("claude-code", "claude.mjs")}" --mode read-only -- "Review greeting.ts ${run}"`, `claude: review ${run}`))
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 3 succeeded/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 3 succeeded/)).toBeVisible({ timeout: 20_000 })
     const args = readFileSync(`${bin}/claude.args`, "utf8").trim().split("\n")
     expect(args).toEqual(["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan"])
     expect(realpathSync(readFileSync(`${bin}/claude.cwd`, "utf8").trim())).toBe(realpathSync(demo))

@@ -94,7 +94,7 @@ export default async function team({ page, expect, step, api, history, run, newS
 
   await step("the lead answers a plain message after its delegations", async () => {
     await send(`Thanks ${run}`)
-    await expect(page.getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
     await idle(lead)
   })
 
@@ -113,7 +113,10 @@ export default async function team({ page, expect, step, api, history, run, newS
     // Cross-check: the open session is the lead's agent#1.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
     expect(team.find((m) => m.handle === "agent#1")?.session_id).toBe(sessionId())
-    await expect(page.getByRole("status").filter({ hasText: "Started by" })).toBeVisible()
+    // The phone keeps the Started by strip over the composer; the desktop
+    // header names the lead instead (HeaderCrumb).
+    if (phone) await expect(page.getByRole("status").filter({ hasText: "Started by" })).toBeVisible()
+    else await expect(page.getByRole("button", { name: new RegExp(`^Open Team check ${run}.*which started this chat$`) })).toBeVisible()
     // A fork shows its copy of the lead's conversation as one divider.
     await expect(page.getByRole("note").filter({ hasText: "Forked from" })).toBeVisible()
     await expect(page.getByRole("button", { name: new RegExp(`^Open the session this was forked from: Team check ${run}`) })).toBeVisible()
@@ -121,9 +124,9 @@ export default async function team({ page, expect, step, api, history, run, newS
   })
 
   await step("the Started by strip opens the lead again", async () => {
-    await page.getByRole("button", { name: /^Open the session that started this/ }).click()
+    await page.getByRole("button", { name: phone ? /^Open the session that started this/ : new RegExp(`^Open Team check ${run}.*which started this chat$`) }).click()
     await until("the lead to open", async () => sessionId() === lead)
-    await expect(page.getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
   })
 
   // Old local data is not migrated (plan decision 8), so a session saved by
@@ -153,7 +156,7 @@ export default async function team({ page, expect, step, api, history, run, newS
     // The report starts closed: its header opens it.
     await page.getByRole("button", { name: "Expand report from explorer#1", exact: true }).click()
     await expect(page.getByText(`Old report ${run}`)).toBeVisible()
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await expect(page.getByText("Something went wrong")).toHaveCount(0)
     await expect(page.getByText("Couldn't show this view")).toHaveCount(0)
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()

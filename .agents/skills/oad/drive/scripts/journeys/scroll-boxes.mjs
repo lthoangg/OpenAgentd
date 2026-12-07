@@ -48,7 +48,7 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
 
   await step("a shell result with a 600-character line wraps it and scrolls only up and down", async () => {
     await send(`drive:shell ${JSON.stringify({ command: `printf '%s\\n' ${shellLine}` })}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await openFolds()
     const expand = page.getByRole("button", { name: /^Expand shell details/ }).last()
     if (await expand.isVisible()) await expand.click()
@@ -62,7 +62,7 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
   await step("a background command's end report wraps its long output the same way", async () => {
     const build = { command: `sleep 1; printf '%s\\n' ${reportLine}`, background: true, wait: true, description: `Long ${run}` }
     await send(`drive:shell ${JSON.stringify(build)}`)
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command \d+/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command \d+/)).toBeVisible({ timeout: 20_000 })
     await openFolds()
     // The report starts closed: its header opens the output.
     await page.locator("[data-command-report]").filter({ hasText: `Long ${run}` }).getByRole("button", { name: /^Expand output of command \d+$/ }).click()
@@ -91,7 +91,7 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
       route.fulfill({ json: { tool_call_id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()), name: "bg", content: bgResult } }),
     )
     await open(`/${id}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await openFolds()
     await page.getByRole("button", { name: "Expand bg details" }).click()
     const output = page.locator("pre").filter({ hasText: bgLine }).last()

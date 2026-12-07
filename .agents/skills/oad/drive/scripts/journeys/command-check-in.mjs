@@ -14,13 +14,13 @@ export default async function commandCheckIn({ page, expect, step, newSessionInD
 
   await step("a long build the agent waits for starts", async () => {
     await send(`drive:shell ${JSON.stringify(build)}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await expect(waitingLine).toBeVisible()
   })
 
   await step("at the check-in the agent comes back: the build is still running, with its output so far", async () => {
     // The stub answers the check-in by quoting it: the agent read it.
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 1 is still running after/)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 1 is still running after/)).toBeVisible({ timeout: 30_000 })
     // Simple detail (the phone, first in a fresh sandbox) folds the answered
     // check-in with the turn's work: "1 command, 1 report".
     const fold = page.getByRole("button", { name: "1 command, 1 report", exact: true })

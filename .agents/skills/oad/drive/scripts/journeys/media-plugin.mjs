@@ -57,7 +57,7 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
     const prompt = `a red cube ${run}`
     const args = { action: "call", server: "openagentd-media", tool: "generate_image", arguments: { prompt, filename: `cube-${run}` } }
     await send(`drive:mcp ${JSON.stringify(args)}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
     // The file on disk is the stub's PNG.
     const file = `${demo}/cube-${run}.png`
     expect(existsSync(file)).toBe(true)

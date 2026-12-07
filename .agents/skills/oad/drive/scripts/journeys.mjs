@@ -138,9 +138,9 @@ async function runJourney(browser, name, run, width, report) {
       const launcher = panel.getByRole("button", { name: named })
       const settled = await ready(panel).or(launcher).first().waitFor({ timeout: 1500 }).then(() => true, () => false)
       if (await ready(panel).isVisible()) return panel
-      if (settled) {
-        await launcher.first().click()
-      } else {
+      // The launcher can show for a moment before a restored tab replaces it, so a launcher click that cannot land falls back to the menu.
+      const launched = settled && (await launcher.first().click({ timeout: 2000 }).then(() => true, () => false))
+      if (!launched) {
         await panel.getByRole("button", { name: "Open in Review panel", exact: true }).click()
         // A menu on desktop, a sheet of buttons on a phone.
         const menu = page.getByRole("menu", { name: "Open in Review panel" }).getByRole("menuitem", { name: named })

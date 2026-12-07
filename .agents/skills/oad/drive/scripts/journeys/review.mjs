@@ -9,7 +9,7 @@ export default async function review({ page, expect, step, newSessionInDemo, sen
     await newSessionInDemo()
     await send(`drive:shell printf '${line}\\n' > greeting.ts`)
     await expect(page.getByRole("button", { name: /^Expand shell details/ })).toBeVisible()
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
   })
 
   let panel

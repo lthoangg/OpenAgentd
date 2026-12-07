@@ -5,7 +5,7 @@
 // Feature notes: ../../features/schedule.md
 
 export default async function schedule({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId }) {
-  const finished = page.getByText("Stub (chat): the tool finished.")
+  const finished = page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")
   const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const blog = `news-blog-${run}`
   const loop = `watch-loop-${run}`

@@ -32,7 +32,7 @@ export default async function notifySeen({ page, expect, step, newSessionInDemo,
   })
 
   await step("the turn ends while the session is on screen", async () => {
-    await expect(page.getByText(`Stub reply (chat): ${text}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${text}`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
   })
 

@@ -13,7 +13,7 @@ export default async function message({ page, expect, step, newSessionInDemo, se
   })
 
   await step("the reply streams in", async () => {
-    await expect(page.getByText(`Stub reply (chat): ${text}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${text}`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible() // the turn ended: Stop is gone
   })
 
@@ -47,7 +47,7 @@ export default async function message({ page, expect, step, newSessionInDemo, se
     await expect(toast).toBeInViewport()
     await page.unroute("**/agent/commands")
     // Nothing was undone, on the screen or on the server.
-    await expect(page.getByText(`Stub reply (chat): ${text}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${text}`)).toBeVisible()
     expect((await history(sessionId())).messages.map((m) => m.role)).toEqual(["user", "assistant"])
     // The photo shows the toast once it has come in.
     await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))))

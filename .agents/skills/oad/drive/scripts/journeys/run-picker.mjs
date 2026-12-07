@@ -70,7 +70,7 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
 
   await step("the turn runs with the level picked", async () => {
     await send(`Think at ${run}`)
-    await expect(page.getByText(`Stub reply (messages): Think at ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (messages): Think at ${run}`)).toBeVisible()
     const turn = modelRequests().filter((r) => r.stream && r.protocol === "messages" && JSON.stringify(r.request.messages).includes(`Think at ${run}`))
     expect(turn.length).toBeGreaterThan(0)
     // A model newer than budget thinking (the stub is one) thinks adaptively, at the picked effort.

@@ -19,12 +19,12 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
 
   await step("text over Messages", async () => {
     await send(`Over messages at ${run}`)
-    await expect(page.getByText(`Stub reply (messages): Over messages at ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (messages): Over messages at ${run}`)).toBeVisible()
   })
 
   await step("a tool call over Messages", async () => {
     await send(`drive:shell echo messages-${run} > proto-messages-${run}.txt`)
-    await expect(page.getByText("Stub (messages): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (messages): the tool finished.")).toBeVisible()
     expect(readFileSync(`${demo}/proto-messages-${run}.txt`, "utf8").trim()).toBe(`messages-${run}`)
   })
 
@@ -34,12 +34,12 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
   await step("continue a session that uses Responses", async () => {
     seeded = await seedSession(`Seed responses at ${run}`, { model: "local:stub", thinking_level: "medium" })
     await open(`/${seeded}`)
-    await expect(page.getByText(`Stub reply (responses): Seed responses at ${run}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (responses): Seed responses at ${run}`)).toBeVisible()
   })
 
   await step("text and a tool call over Responses", async () => {
     await send(`drive:shell echo responses-${run} > proto-responses-${run}.txt`)
-    await expect(page.getByText("Stub (responses): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (responses): the tool finished.")).toBeVisible()
     expect(readFileSync(`${demo}/proto-responses-${run}.txt`, "utf8").trim()).toBe(`responses-${run}`)
   })
 

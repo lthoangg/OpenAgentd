@@ -16,7 +16,7 @@ export default async function compactionStop({ page, expect, step, newSessionInD
   await step("a first exchange", async () => {
     await newSessionInDemo()
     await send(first)
-    await expect(page.getByText(`Stub reply (chat): ${first}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${first}`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
   })
 
@@ -45,7 +45,7 @@ export default async function compactionStop({ page, expect, step, newSessionInD
   await step("the summary finishes, then the message runs", async () => {
     await expect(page.getByRole("region", { name: "Earlier messages summarized" })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("main").getByText(after, { exact: true })).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/^Stub reply \(chat\): .*Stub summary \(chat\): the session so far\./s)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByLabel("Transcript").getByText(/^Stub reply \(chat\): .*Stub summary \(chat\): the session so far\./s)).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("button", { name: "Stop generation" })).toHaveCount(0) // the turn ended
     await expect(page.getByText("Couldn't summarize earlier messages")).toHaveCount(0)
   })

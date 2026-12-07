@@ -25,12 +25,15 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
 
   await step("a click opens the session", async () => {
     await list.getByRole("button", { name: alpha, exact: true }).click()
-    await expect(page.getByText(`Stub reply (chat): ${alpha}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${alpha}`)).toBeVisible()
   })
 
   await step("search finds the other session", async () => {
     if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
-    await page.getByRole("button", { name: /^Search( sessions)?$/ }).click()
+    // The phone's Chats has a Search chats field; the desktop's Search is
+    // the palette, and ⌘⇧F searches the sidebar.
+    if (phone) await page.getByRole("button", { name: "Search chats" }).click()
+    else await page.keyboard.press("ControlOrMeta+Shift+F")
     await page.getByRole("searchbox", { name: "Search sessions" }).fill("Bravo cleanup " + run)
     const results = page.getByRole("region", { name: "Search results" })
     await expect(results.getByRole("button", { name: new RegExp(`^${bravo}`) })).toBeVisible()
@@ -39,7 +42,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
 
   await step("the result opens the session it names", async () => {
     await page.getByRole("region", { name: "Search results" }).getByRole("button", { name: new RegExp(`^${bravo}`) }).click()
-    await expect(page.getByText(`Stub reply (chat): ${bravo}`)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${bravo}`)).toBeVisible()
     expect(sessionId()).toBe(bravoId)
   })
 

@@ -9,6 +9,16 @@ const filesUnder = (dir) =>
     .filter((e) => e.isFile())
     .map((e) => `${e.parentPath ?? e.path}/${e.name}`)
 
+/** The file's bytes, or empty when the server renamed it away mid-scan (its atomic `.tmp` writes). */
+const readIfThere = (file) => {
+  try {
+    return readFileSync(file)
+  } catch (e) {
+    if (e.code === "ENOENT") return Buffer.alloc(0)
+    throw e
+  }
+}
+
 export default async function secrets({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone, open, sandbox }) {
   // A name of its own per run: a key saved by an earlier run would need no card.
   const key = `DRIVE_KEY_${run.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`
@@ -87,7 +97,7 @@ export default async function secrets({ page, expect, step, newSessionInDemo, se
     await expect.poll(() => spans().includes(shellCallId), { timeout: 15_000 }).toBe(true)
     const credentials = `${sandbox}/config/credentials.yaml`
     expect(readFileSync(credentials, "utf8").includes(value), "the scan finds the value where it is kept").toBe(true)
-    const holders = filesUnder(sandbox).filter((f) => f !== credentials && readFileSync(f).includes(value))
+    const holders = filesUnder(sandbox).filter((f) => f !== credentials && readIfThere(f).includes(value))
     expect(holders, "OTEL spans, the database and its WAL, logs, home and workspace hold no value").toEqual([])
     // The transcript a user copies or exports is the session's history.
     nowhere(JSON.stringify(await history(sid)))

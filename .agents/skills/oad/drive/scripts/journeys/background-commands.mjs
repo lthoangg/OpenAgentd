@@ -28,7 +28,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
 
   await step("a server started in the background only runs: the line does not say it waits", async () => {
     await send(`drive:shell ${JSON.stringify(server)}`)
-    await expect(page.getByText("Stub (chat): the tool finished.")).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
     await expect(runningLine).toBeVisible()
     await expect(waitingLine).toHaveCount(0)
   })
@@ -48,7 +48,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
   await step("the build ends and the agent comes back with its exit code and output", async () => {
     await page.keyboard.press("Escape")
     // The stub answers the report by quoting it: the agent read it.
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 failed: exit code 3 after/)).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 failed: exit code 3 after/)).toBeVisible({ timeout: 20_000 })
     // The agent answered the report, so in Simple detail it is work behind that answer.
     await report.or(page.getByRole("button", { name: "1 command, 1 report", exact: true })).first().waitFor()
     await openFolds()
@@ -82,7 +82,7 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     // No turn follows this end, so it shows after the answer in both styles,
     // and the answer stays where it was.
     await expect(report.getByText("stopped", { exact: true })).toBeVisible()
-    await expect(page.getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 failed/)).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\): \[shell\]:\s*\[Background command 2 failed/)).toBeVisible()
     expect((await api("GET", `/agent/sessions/${sessionId()}/waiting`)).items).toEqual([])
     // Nobody waited for it, so its end started no turn.
     expect((await history(sessionId())).running).toBe(false)

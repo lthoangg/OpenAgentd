@@ -21,6 +21,8 @@ interface DrawerMotionOptions {
   /** Signed px the drawer is translated by when shut. */
   hidden: number
   reduced: boolean
+  /** Under reduced motion fade in place at fast rather than snap (a stage surface). */
+  reducedFade?: boolean
   /**
    * Mounted open by its toggle: start shut and slide in, rather than appear in
    * place. A drawer mounted shut, or already open, is left as it is.
@@ -28,7 +30,7 @@ interface DrawerMotionOptions {
   slideIn?: boolean
 }
 
-export function useDrawerMotion(id: string, { open, enabled, hidden, reduced, slideIn = false }: DrawerMotionOptions): void {
+export function useDrawerMotion(id: string, { open, enabled, hidden, reduced, reducedFade = false, slideIn = false }: DrawerMotionOptions): void {
   const attached = useRef(false)
   // A layout effect: a drawer that mounts shut is off screen before the first paint.
   useLayoutEffect(() => {
@@ -38,7 +40,7 @@ export function useDrawerMotion(id: string, { open, enabled, hidden, reduced, sl
       attached.current = false
       return
     }
-    motion.configure({ hidden, reduced })
+    motion.configure({ hidden, reduced, reducedFade })
     const target = open ? 1 : 0
     if (attached.current) motion.settle(target)
     else if (slideIn && target === 1 && motion.progress < 1) {
@@ -48,5 +50,5 @@ export function useDrawerMotion(id: string, { open, enabled, hidden, reduced, sl
       motion.settle(1)
     } else motion.attach(target)
     attached.current = true
-  }, [id, enabled, hidden, open, reduced, slideIn])
+  }, [id, enabled, hidden, open, reduced, reducedFade, slideIn])
 }

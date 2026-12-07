@@ -151,6 +151,40 @@ describe('DrawerMotion', () => {
     expect(drawer().style.translate).toBe('-280px 0')
   })
 
+  // Step 6.6 (motion review): the phone's Review page cut in and out under
+  // reduced motion. A stage surface keeps a fast opacity fade there instead.
+  it('fades in place at fast, with no movement, under reduced motion when asked', () => {
+    const motion = getDrawerMotion('d')
+    motion.configure({ hidden: 272, reduced: true, reducedFade: true })
+    motion.attach(0)
+    expect(drawer().style.translate).toBe('272px 0')
+
+    motion.settle(1)
+    frame(0)
+    expect(drawer().style.translate).toBe('')
+    expect(Number(drawer().style.opacity)).toBeLessThan(1)
+    frame(75)
+    const mid = Number(drawer().style.opacity)
+    expect(mid).toBeGreaterThan(0)
+    expect(mid).toBeLessThan(1)
+    expect(drawer().style.translate).toBe('')
+    frame(150)
+    expect(motion.progress).toBe(1)
+    expect(drawer().style.opacity).toBe('')
+    expect(frames).toHaveLength(0)
+
+    motion.settle(0)
+    frame(200)
+    frame(275)
+    expect(drawer().style.translate).toBe('')
+    expect(Number(drawer().style.opacity)).toBeLessThan(1)
+    frame(350)
+    expect(motion.progress).toBe(0)
+    // Gone: off screen again, at full opacity for the next time.
+    expect(drawer().style.translate).toBe('272px 0')
+    expect(drawer().style.opacity).toBe('')
+  })
+
   it('ignores a repeat settle to the target it is already heading for', () => {
     const motion = getDrawerMotion('d')
     motion.configure({ hidden: -280, reduced: false })

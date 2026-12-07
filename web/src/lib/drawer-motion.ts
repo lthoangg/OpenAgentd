@@ -22,6 +22,11 @@
  * so it mounts where the finger left it.
  */
 
+import { DURATIONS_S } from '@/lib/motion'
+
+/** ms a reduced-motion fade takes (``fast``). */
+const REDUCED_FADE_MS = DURATIONS_S.fast * 1000
+
 /** Critically damped: damping = 2 * sqrt(stiffness * mass), mass 1. */
 export const DRAWER_SPRING = { stiffness: 400, damping: 40 } as const
 
@@ -154,6 +159,15 @@ export class DrawerMotion {
   private readonly spring: SpringValue
   private drawerEl: HTMLElement | null = null
   private scrimEl: HTMLElement | null = null
+  /**
+   * Reduced motion: fade in place at ``fast`` instead of snapping. For a
+   * stage surface (the phone's Review page), which keeps a short fade there.
+   */
+  private reducedFade = false
+  /** The fade under way: where it heads, and its frame. */
+  private fade: { target: number; frame: number } | null = null
+  /** The drawer's opacity was written by a fade, and is cleared after it. */
+  private wroteOpacity = false
 
   constructor(id: string) {
     this.id = id
@@ -170,19 +184,58 @@ export class DrawerMotion {
     return this.spring.reduced
   }
 
-  configure({ hidden, reduced }: { hidden: number; reduced: boolean }): void {
+  configure({ hidden, reduced, reducedFade = false }: { hidden: number; reduced: boolean; reducedFade?: boolean }): void {
     this.hidden = hidden
     this.spring.reduced = reduced
+    this.reducedFade = reducedFade
   }
 
   /** The finger moves the drawer: follow it exactly, dropping any settle in flight. */
   drag(progress: number): void {
+    this.cancelFade()
     this.spring.set(progress)
   }
 
   /** Spring to ``target`` (1 open, 0 shut) carrying ``velocity`` (progress/s). */
   settle(target: number, velocity = 0): void {
+    if (this.spring.reduced && this.reducedFade && (this.fade ? this.fade.target !== target : this.progress !== target)) {
+      this.fadeTo(target)
+      return
+    }
+    if (this.fade?.target === target) return
+    this.cancelFade()
     this.spring.settle(target, velocity)
+  }
+
+  /** Reduced motion: the drawer stays in place and fades to ``target`` at fast (ease-out). */
+  private fadeTo(target: number): void {
+    this.cancelFade()
+    this.spring.cancel()
+    const from = this.progress
+    let start: number | undefined
+    const tick = (now: number | undefined) => {
+      const time = now ?? performance.now()
+      start ??= time
+      const t = Math.min(1, (time - start) / REDUCED_FADE_MS)
+      this.spring.value = from + (target - from) * (1 - (1 - t) ** 3)
+      if (t >= 1) {
+        this.spring.value = target
+        this.fade = null
+        this.apply()
+        return
+      }
+      this.apply()
+      if (this.fade) this.fade.frame = requestAnimationFrame(tick)
+    }
+    this.fade = { target, frame: requestAnimationFrame(tick) }
+    // In place and transparent from the first paint.
+    this.apply()
+  }
+
+  private cancelFade(): void {
+    if (!this.fade) return
+    cancelAnimationFrame(this.fade.frame)
+    this.fade = null
   }
 
   /**
@@ -190,7 +243,7 @@ export class DrawerMotion {
    * is already running (the Review panel mounts mid-release).
    */
   attach(target: number): void {
-    if (this.spring.isSettlingTo(target)) {
+    if (this.spring.isSettlingTo(target) || this.fade?.target === target) {
       this.apply()
       return
     }
@@ -199,14 +252,18 @@ export class DrawerMotion {
 
   /** The drawer is no longer driven (a phone turned desktop): leave its styles alone. */
   detach(): void {
+    this.cancelFade()
     this.spring.cancel()
     this.drawerEl?.style.removeProperty('translate')
+    if (this.wroteOpacity) this.drawerEl?.style.removeProperty('opacity')
+    this.wroteOpacity = false
     this.scrimEl?.style.removeProperty('opacity')
     this.drawerEl = null
     this.scrimEl = null
   }
 
   cancel(): void {
+    this.cancelFade()
     this.spring.cancel()
   }
 
@@ -215,8 +272,15 @@ export class DrawerMotion {
     if (!this.drawerEl?.isConnected) this.drawerEl = document.querySelector<HTMLElement>(`[data-edge-drawer="${this.id}"]`)
     if (!this.scrimEl?.isConnected) this.scrimEl = document.querySelector<HTMLElement>(`[data-edge-drawer-scrim="${this.id}"]`)
     const progress = this.progress
-    if (this.drawerEl) {
+    if (this.drawerEl && this.fade) {
+      // A reduced-motion fade: in place, only its opacity changes.
+      this.drawerEl.style.translate = ''
+      this.drawerEl.style.opacity = String(progress)
+      this.wroteOpacity = true
+    } else if (this.drawerEl) {
       this.drawerEl.style.translate = progress >= 1 ? '' : `${this.hidden * (1 - progress)}px 0`
+      if (this.wroteOpacity) this.drawerEl.style.removeProperty('opacity')
+      this.wroteOpacity = false
     }
     if (this.scrimEl) this.scrimEl.style.opacity = String(progress)
   }

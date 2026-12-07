@@ -159,6 +159,8 @@ export function useDockFrame({
     enabled: mobile,
     hidden: phone ? phonePageWidth : DRAWER_TRAVEL_PX,
     reduced: prefersReducedMotion ?? false,
+    // The phone's page is a stage surface: a fast fade under reduced motion.
+    reducedFade: phone,
     slideIn: phone && slideIn,
   })
   const dockMotion = ({ width, isResizing }: LiveWidth) => ({
@@ -171,7 +173,9 @@ export function useDockFrame({
           ? { width: overlay ? layout.width : width }
           : { opacity: 1 },
     transition: { duration: !mobile || isResizing || prefersReducedMotion ? 0.01 : DURATIONS_S.base, ease: EASINGS.inOut },
-    pinWidth: !mobile && (!open || toggle.running || sliding || maximizeSliding) ? (overlay ? layout.width : width) : undefined,
+    // The body is the panel, inside the stage gap the column holds: pinned
+    // at the column's width it overhung the gap and shifted once unpinned.
+    pinWidth: !mobile && (!open || toggle.running || sliding || maximizeSliding) ? (overlay ? layout.width : width - gap) : undefined,
     instantWidth: !mobile,
     tweenWidth: maximizeSliding || besideSliding,
   })

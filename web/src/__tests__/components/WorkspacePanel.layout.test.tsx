@@ -195,7 +195,9 @@ describe('Review dock layout', () => {
     expect(body.getAttribute('data-stage-slide')).toBe('out')
     expect(dock.style.width).toBe('478px')
     expect(dock.style.transition).toBe('')
-    expect(body.parentElement!.style.width).toBe('478px')
+    // The body keeps the panel's open width, the column less the stage gap
+    // it holds: pinned any wider, it shifted 4px once the pin let go.
+    expect(body.parentElement!.style.width).toBe('470px')
     // …then gives it back in one step: the chat reflows once, not per frame.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(dock.style.width).toBe('0px')
@@ -223,7 +225,7 @@ describe('Review dock layout', () => {
 
     expect(dock.className).toContain('md:relative')
     expect(dock.style.width).toBe('368px')
-    expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('368px')
+    expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('360px')
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
     expect(dock.className).toContain('md:relative')
     expect(dock.style.width).toBe('0px')

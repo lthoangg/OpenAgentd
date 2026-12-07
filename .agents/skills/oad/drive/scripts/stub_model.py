@@ -73,8 +73,9 @@ as one JSON line.
 
 It also stands in for OpenAI Images: ``POST /v1/images/generations`` answers
 ``{"data": [{"b64_json": <a 1x1 PNG>}]}`` and is logged with
-``"protocol": "images"`` and the request's ``Authorization`` header, so a
-media plugin pointed at the stub can be checked end to end.
+``"protocol": "images"``, ``"answer": ["image", <prompt>]`` (every line has an
+``answer``) and the request's ``Authorization`` header, so a media plugin
+pointed at the stub can be checked end to end.
 """
 
 from __future__ import annotations
@@ -316,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith("/images/generations"):
             if self.log_path:
                 with self.log_path.open("a", encoding="utf-8") as log:
-                    entry = {"ts": time.time(), "protocol": "images", "authorization": self.headers.get("Authorization"), "request": body}
+                    entry = {"ts": time.time(), "protocol": "images", "answer": ["image", str(body.get("prompt", ""))], "authorization": self.headers.get("Authorization"), "request": body}
                     log.write(json.dumps(entry) + "\n")
             self._json({"created": int(time.time()), "data": [{"b64_json": PNG_1X1}]})
             return

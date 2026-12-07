@@ -126,7 +126,7 @@ async function runJourney(browser, name, run, width, report) {
       } else {
         await page.getByRole("option", { name: "Open workspace…" }).click()
         const dialog = page.getByRole("dialog", { name: "Open workspace" })
-        await dialog.getByRole("button", { name: "..", exact: true }).click() // out of the sandbox home
+        await dialog.getByRole("button", { name: "Up one folder", exact: true }).click() // out of the sandbox home
         await dialog.getByRole("button", { name: "code", exact: true }).click()
         await dialog.getByRole("button", { name: "demo", exact: true }).click()
         await expect(dialog.getByText(/\/code\/demo$/)).toBeVisible()

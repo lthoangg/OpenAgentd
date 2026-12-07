@@ -15,7 +15,7 @@
  * says that instead, with no actions. Other problems (a key that stopped
  * working, an update ready) are published to ``useProblemStripStore``.
  */
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useReducer, useRef } from 'react'
 
 import { ProblemStrip } from '@/components/ProblemStrip'
 import { Collapsible } from '@/components/ui/collapsible'
@@ -27,6 +27,7 @@ import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
 import { openServersScreen } from '@/stores/useServersScreenStore'
 import { useServerUpdateStore } from '@/stores/useServerUpdateStore'
 import { stripOf, useProblemStripStore, type Problem, type ProblemAction } from '@/stores/useProblemStripStore'
+import { CONNECTION_IDLE, connectionSwitchStep } from './connection-switch-state'
 
 // Loaded on first open: the dialog pulls in the backend-switching machinery
 // (query client, auth), which the chat view does not otherwise import. It is
@@ -49,9 +50,9 @@ export function ConnectionBanner({ retry = true }: {
   const health = useHealthQuery()
   const backendStatus = useBackendStatusQuery()
   const isPhone = useIsPhone()
-  // The dialog outlives the strip, so reconnecting mid-edit does not close it.
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [starting, setStarting] = useState(false)
+  // Starting the built-in server, or the picker (connection-switch-state).
+  const [connectionSwitch, send] = useReducer(connectionSwitchStep, CONNECTION_IDLE)
+  const starting = connectionSwitch.kind === 'starting'
   const published = useProblemStripStore((s) => s.problems)
   const status = backendStatus.data ?? null
   const label = formatBackendConnectionLabel(status, apiBaseUrl())
@@ -59,11 +60,14 @@ export function ConnectionBanner({ retry = true }: {
   const updatingTo = useServerUpdateStore((s) => (s.updatePhase.kind === 'updating' ? s.updatePhase.target : null))
 
   const switchToBuiltin = async () => {
-    setStarting(true)
+    send({ type: 'start' })
     const result = await connectBundledBackend(apiBaseUrl())
-    setStarting(false)
-    if (result.ok && result.reload) reloadForBackendSwitch()
-    else if (!result.ok && !result.cancelled) setDialogOpen(true)
+    if (result.ok) {
+      send({ type: 'started' })
+      if (result.reload) reloadForBackendSwitch()
+    } else {
+      send({ type: result.cancelled ? 'start_cancelled' : 'start_failed' })
+    }
   }
 
   let connection: Problem | null = null
@@ -73,7 +77,7 @@ export function ConnectionBanner({ retry = true }: {
     const actions: ProblemAction[] = []
     if (!isPhone && retry) actions.push({ label: 'Reconnect', quiet: true, run: () => { void health.refetch() } })
     if (builtin) actions.push({ label: builtin, disabled: starting, run: () => { void switchToBuiltin() } })
-    actions.push({ label: 'Switch computer', run: () => (isPhone ? openServersScreen() : setDialogOpen(true)) })
+    actions.push({ label: 'Switch computer', run: () => (isPhone ? openServersScreen() : send({ type: 'pick' })) })
     // A phone strip stays one line beside Switch computer, so it says less.
     connection = status?.external
       ? { severity: 'error', text: isPhone ? `${label} is offline` : `${label} is offline. Its chats can't run until it's back.`, actions }
@@ -99,9 +103,9 @@ export function ConnectionBanner({ retry = true }: {
           </div>
         )}
       </Collapsible>
-      {dialogOpen && (
+      {connectionSwitch.kind === 'picking' && (
         <Suspense fallback={null}>
-          <AppBackendDialog open onOpenChange={setDialogOpen} />
+          <AppBackendDialog open onOpenChange={(open) => { if (!open) send({ type: 'close' }) }} />
         </Suspense>
       )}
     </>

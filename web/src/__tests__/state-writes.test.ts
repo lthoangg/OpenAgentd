@@ -390,6 +390,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/ReleaseNotesDialog.tsx', siblings: { open: 'whether the dialog is up: a toggle' } },
   },
+  'connection switch': {
+    file: 'components/connection-switch-state.ts',
+    // Held by ``useReducer(connectionSwitchStep)``.
+    fields: ['connectionSwitch'],
+    initial: [],
+    heldIn: { file: 'components/ConnectionBanner.tsx', siblings: {} },
+  },
 }
 
 /**

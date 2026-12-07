@@ -160,7 +160,7 @@ export function SpanDetailPanel({
           <Kv label="Duration" value={formatMs(span.duration_ms)} />
           {offsetMs !== null && <Kv label="Starts at" value={`+${(offsetMs / 1000).toFixed(2)} s`} />}
           {speed.firstChunkMs !== null && (
-            <Kv label={<Term definition="ttft">First token (TTFT)</Term>} value={formatMs(speed.firstChunkMs)} />
+            <Kv label={<Term definition="ttft">Time to first token</Term>} value={formatMs(speed.firstChunkMs)} />
           )}
           {speed.tokensPerSecond !== null && (
             <Kv label={<Term definition="tokPerSec">Output speed</Term>} value={formatTps(speed.tokensPerSecond)} />

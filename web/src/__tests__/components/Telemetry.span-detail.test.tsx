@@ -78,8 +78,7 @@ describe('SpanDetailPanel', () => {
       />,
     )
 
-    expect(screen.getByText('First token (TTFT)')).toBeTruthy()
-    expect(screen.queryByText('First token')).toBeNull()
+    expect(screen.getByText('Time to first token')).toBeTruthy()
     expect(screen.getByText('823 ms')).toBeTruthy()
     expect(screen.getByText('Output speed')).toBeTruthy()
     expect(screen.getByText('62 tok/s')).toBeTruthy()
@@ -87,7 +86,7 @@ describe('SpanDetailPanel', () => {
 
   it('omits speed rows for spans without them', () => {
     render(<SpanDetailPanel span={span({ 'gen_ai.usage.input_tokens': 1000 })} onClose={() => {}} />)
-    expect(screen.queryByText('First token (TTFT)')).toBeNull()
+    expect(screen.queryByText('Time to first token')).toBeNull()
     expect(screen.queryByText('Output speed')).toBeNull()
   })
 

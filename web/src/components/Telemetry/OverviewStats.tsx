@@ -4,14 +4,16 @@
  * volume, and the cache hit rate (the main cost lever).
  *
  * Every tile has the same shape (DESIGN.md → Copy, "technical but
- * legible"): a label, with a dotted underline when it is a term that has a
- * definition; the main number with its percentile key and a muted unit; and
+ * legible"): a label, with a dotted underline only when it needs a
+ * definition (an estimate, a cache, a speed measured after the first token;
+ * "Turn duration" and "Time to first token" say what they are); the main number with its percentile key and a muted unit; and
  * one detail line of named pairs (`p95 35.2 s`, `in 1.5M`). Industry terms
  * stay; nothing is a bare number.
  */
 import type { ReactNode } from 'react'
 
 import { Term, TERMS } from '@/components/ui/term'
+import { cn } from '@/lib/utils'
 import { Stat, StatGrid } from '@/components/ui/stat'
 import { formatCompact, formatMs, formatPercent, formatSpend, formatTps } from '@/utils/telemetryFormat'
 import type { Headline } from './model'
@@ -22,11 +24,11 @@ function splitUnit(text: string): [string, string | null] {
   return i === -1 ? [text, null] : [text.slice(0, i), text.slice(i + 1)]
 }
 
-/** A named pair on the detail line: muted key, then the value. */
-function Pair({ k, children }: { k: string; children: ReactNode }) {
+/** A named pair on the detail line: muted key, then the value. A key in words ("slowest 5%") is in the UI font. */
+function Pair({ k, words = false, children }: { k: string; words?: boolean; children: ReactNode }) {
   return (
     <span className="whitespace-nowrap">
-      <span className="font-mono text-(--color-text-subtle)">{k}</span>{' '}
+      <span className={cn(!words && 'font-mono', 'text-(--color-text-subtle)')}>{k}</span>{' '}
       <span className="font-mono text-(--color-text-muted)">{children}</span>
     </span>
   )
@@ -61,12 +63,6 @@ function OverviewStat({
   )
 }
 
-const PERCENTILES = (
-  <>
-    <span className="font-mono">p50</span>: half are faster. <span className="font-mono">p95</span>: 95% are faster, so
-    this is the slow tail.
-  </>
-)
 
 const RANGE_NAMES: Record<number, string> = { 1: '24 hours', 7: '7 days', 30: '30 days', 90: '90 days' }
 
@@ -125,24 +121,22 @@ export function OverviewStats({ data, onShowFailed }: { data: Headline; onShowFa
       />
       <OverviewStat
         label="Turn duration"
-        definition={<><b className="font-semibold">Turn duration.</b> {TERMS.turnDuration} {PERCENTILES}</>}
         valueKey="p50"
         value={formatMs(data.turnP50)}
         detail={<Pair k="p95">{formatMs(data.turnP95)}</Pair>}
       />
       <OverviewStat
-        label="First token (TTFT)"
-        definition={<><b className="font-semibold">First token (TTFT).</b> {TERMS.ttft} {PERCENTILES}</>}
+        label="Time to first token"
         valueKey="p50"
         value={formatMs(data.ttftP50)}
         detail={data.ttftP50 > 0 ? <Pair k="p95">{formatMs(data.ttftP95)}</Pair> : 'Not measured in this range'}
       />
       <OverviewStat
         label="Output speed"
-        definition={<><b className="font-semibold">Output speed.</b> {TERMS.tokPerSec} <span className="font-mono">p5</span>: the slowest 5% of calls.</>}
+        definition={<><b className="font-semibold">Output speed.</b> {TERMS.tokPerSec}</>}
         valueKey="p50"
         value={formatTps(data.tpsP50)}
-        detail={data.tpsP50 > 0 ? <Pair k="p5">{formatTps(data.tpsP5)}</Pair> : 'Not measured in this range'}
+        detail={data.tpsP50 > 0 ? <Pair k="slowest 5%" words>{formatTps(data.tpsP5)}</Pair> : 'Not measured in this range'}
       />
       <OverviewStat
         label="Tokens"

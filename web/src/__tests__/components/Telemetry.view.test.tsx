@@ -216,7 +216,7 @@ describe('TelemetryView overview', () => {
 
     const overview = await screen.findByLabelText('Overview')
     const labels = Array.from(overview.querySelectorAll('dt')).map((dt) => dt.textContent)
-    expect(labels).toEqual(['Turns', 'Turn duration', 'First token (TTFT)', 'Output speed', 'Tokens', 'Cache hit'])
+    expect(labels).toEqual(['Turns', 'Turn duration', 'Time to first token', 'Output speed', 'Tokens', 'Cache hit'])
     const spend = screen.getByRole('region', { name: 'Spend' })
     expect(within(spend).getByText('$0.42')).toBeTruthy()
     expect(within(spend).getByText(/ per turn$/)).toBeTruthy()
@@ -285,7 +285,7 @@ describe('TelemetryView overview', () => {
     const overview = await screen.findByLabelText('Overview')
     // Each tile: label, the "p50" key before the number, the unit after it, then a detail line
     const tile = (label: string) => within(overview).getByText(label).closest('div') as HTMLElement
-    const ttft = tile('First token (TTFT)')
+    const ttft = tile('Time to first token')
     expect(within(ttft).getByText('p50')).toBeTruthy()
     expect(within(ttft).getByText('850')).toBeTruthy()
     expect(within(ttft).getByText('ms')).toBeTruthy()
@@ -296,7 +296,8 @@ describe('TelemetryView overview', () => {
     expect(within(speed).getByText('p50')).toBeTruthy()
     expect(within(speed).getByText('62')).toBeTruthy()
     expect(within(speed).getByText('tok/s')).toBeTruthy()
-    expect(within(speed).getByText('p5')).toBeTruthy()
+    // The slow tail in words: "p5" beside "p95" read as a typo.
+    expect(within(speed).getByText('slowest 5%')).toBeTruthy()
     expect(within(speed).getByText('21 tok/s')).toBeTruthy()
 
     const duration = tile('Turn duration')
@@ -762,7 +763,7 @@ describe('TelemetryView as the Usage tab', () => {
     expect(await within(spend).findByText('$0.14 in the last 24 hours')).toBeTruthy()
     expect(within(spend).getByRole('list', { name: 'Spend per day' })).toBeTruthy()
     const labels = Array.from(screen.getByLabelText('Overview').querySelectorAll('dt')).map((dt) => dt.textContent)
-    expect(labels).toEqual(['Turns', 'Turn duration', 'First token (TTFT)', 'Output speed', 'Tokens', 'Cache hit'])
+    expect(labels).toEqual(['Turns', 'Turn duration', 'Time to first token', 'Output speed', 'Tokens', 'Cache hit'])
   })
 
   it('shows one breakdown at a time behind a switch', async () => {

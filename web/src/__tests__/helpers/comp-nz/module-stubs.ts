@@ -38,3 +38,22 @@ export function fakeMatchMedia(matches: (query: string) => boolean): typeof wind
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia
 }
+
+export type TauriHandler = (args?: Record<string, unknown>) => unknown
+export type TauriCall = { command: string; args?: Record<string, unknown> }
+
+/**
+ * `@tauri-apps/api/core` whose `invoke` records each call in `calls()` and
+ * answers from `handlers()`; a command with no handler throws. Both are read
+ * per call, so a test may reassign its lists between tests.
+ */
+export function recordingInvoke(handlers: () => Record<string, TauriHandler>, calls: () => TauriCall[]) {
+  return () => ({
+    invoke: async (command: string, args?: Record<string, unknown>) => {
+      calls().push({ command, args })
+      const handler = handlers()[command]
+      if (!handler) throw new Error(`unexpected command: ${command}`)
+      return handler(args)
+    },
+  })
+}

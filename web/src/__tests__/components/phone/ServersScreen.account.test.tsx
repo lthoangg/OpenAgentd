@@ -5,6 +5,7 @@
  * as a stray 127.0.0.1 server. The shell is faked at `invoke`.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { recordingInvoke, type TauriCall, type TauriHandler } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const realPlatform = await import('@/hooks/use-platform')
@@ -20,18 +21,9 @@ mock.module('@tauri-apps/plugin-barcode-scanner', () => ({
   Format: { QRCode: 'QR_CODE' },
 }))
 
-type Handler = (args?: Record<string, unknown>) => unknown
-let handlers: Record<string, Handler> = {}
-let calls: Array<{ command: string; args?: Record<string, unknown> }> = []
-
-mock.module('@tauri-apps/api/core', () => ({
-  invoke: async (command: string, args?: Record<string, unknown>) => {
-    calls.push({ command, args })
-    const handler = handlers[command]
-    if (!handler) throw new Error(`unexpected command: ${command}`)
-    return handler(args)
-  },
-}))
+let handlers: Record<string, TauriHandler> = {}
+let calls: TauriCall[] = []
+mock.module('@tauri-apps/api/core', recordingInvoke(() => handlers, () => calls))
 
 const { ServersScreen } = await import('@/components/phone/ServersScreen')
 const { NOT_A_CODE } = await import('@/components/phone/useScanAnyCode')
@@ -72,7 +64,7 @@ function app(overrides: Partial<AppBackendStatus> = {}): AppBackendStatus {
 
 let status: PhoneCloudStatus
 
-function shell(initial: PhoneCloudStatus, extra: Record<string, Handler> = {}, backend: AppBackendStatus = app()) {
+function shell(initial: PhoneCloudStatus, extra: Record<string, TauriHandler> = {}, backend: AppBackendStatus = app()) {
   status = initial
   handlers = {
     cloud_status: () => status,

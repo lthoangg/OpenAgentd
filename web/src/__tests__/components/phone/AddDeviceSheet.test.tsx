@@ -5,6 +5,7 @@
  * The shell's commands are faked at `invoke`.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { recordingInvoke, type TauriCall, type TauriHandler } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 
@@ -25,18 +26,9 @@ mock.module('@tauri-apps/plugin-barcode-scanner', () => ({
   Format: { QRCode: 'QR_CODE' },
 }))
 
-type Handler = (args?: Record<string, unknown>) => unknown
-let handlers: Record<string, Handler> = {}
-let calls: Array<{ command: string; args?: Record<string, unknown> }> = []
-
-mock.module('@tauri-apps/api/core', () => ({
-  invoke: async (command: string, args?: Record<string, unknown>) => {
-    calls.push({ command, args })
-    const handler = handlers[command]
-    if (!handler) throw new Error(`unexpected command: ${command}`)
-    return handler(args)
-  },
-}))
+let handlers: Record<string, TauriHandler> = {}
+let calls: TauriCall[] = []
+mock.module('@tauri-apps/api/core', recordingInvoke(() => handlers, () => calls))
 
 const { AddDeviceSheet } = await import('@/components/phone/AddDeviceSheet')
 const { PhoneAccountContent } = await import('@/components/settings/pages/settings.remote.phone')

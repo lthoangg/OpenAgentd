@@ -3,24 +3,16 @@
  * The shell's commands are faked at `invoke`; a guest is never blocked.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { recordingInvoke, type TauriCall, type TauriHandler } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const realPlatform = await import('@/hooks/use-platform')
 const phone = { isTauri: true, os: 'ios', isMacOverlay: false, isFullscreen: false }
 mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: () => phone, usePlatform: () => phone }))
 
-type Handler = (args?: Record<string, unknown>) => unknown
-let handlers: Record<string, Handler> = {}
-let calls: Array<{ command: string; args?: Record<string, unknown> }> = []
-
-mock.module('@tauri-apps/api/core', () => ({
-  invoke: async (command: string, args?: Record<string, unknown>) => {
-    calls.push({ command, args })
-    const handler = handlers[command]
-    if (!handler) throw new Error(`unexpected command: ${command}`)
-    return handler(args)
-  },
-}))
+let handlers: Record<string, TauriHandler> = {}
+let calls: TauriCall[] = []
+mock.module('@tauri-apps/api/core', recordingInvoke(() => handlers, () => calls))
 
 const { ServersScreen } = await import('@/components/phone/ServersScreen')
 const { PhoneAccountContent } = await import('@/components/settings/pages/settings.remote.phone')
@@ -51,7 +43,7 @@ const MAC: DeviceRow = { device_id: 'dev-mac', fingerprint: '3F9A 21C4', signer:
 let status: PhoneCloudStatus
 
 /** The shell, answering with `status`; `extra` adds or replaces commands. */
-function shell(initial: PhoneCloudStatus, extra: Record<string, Handler> = {}) {
+function shell(initial: PhoneCloudStatus, extra: Record<string, TauriHandler> = {}) {
   status = initial
   handlers = {
     cloud_status: () => status,
@@ -586,7 +578,7 @@ describe('approval sheet', () => {
   const PENDING: PendingRow = { enrollment_id: 'enr-1', fingerprint: '9C02 E1B7', country: 'VN', created_at: Date.now() - 61_000, expires_at: null, kind: 'linux' }
 
   /** The Account page with one request waiting; `begin` is the code's arrival. */
-  async function review(extra: Record<string, Handler>) {
+  async function review(extra: Record<string, TauriHandler>) {
     shell(CONNECTED, { cloud_pending: () => [PENDING], ...extra })
     render(<PhoneAccountContent />)
     expect(await screen.findByText('Linux · 9C02 E1B7 · VN · 1 min ago')).toBeTruthy()

@@ -170,10 +170,8 @@
     --text-large-title: var(--oa-phone-title);
     --text-large-title--line-height: calc(41 / 34);
     /* Stage type (design/redesign.md → Stage type), at the Default text
-     * size: Headline 30, Title 15, Reading 14.5. Written against Default
-     * (13/12) so Compact and Large move them by the same step as the rest. */
-    --text-headline: calc(1.875rem * var(--oa-text-scale) * 12 / 13);
-    --text-headline--line-height: 1.15;
+     * size: Title 15, Reading 14.5. Written against Default (13/12) so
+     * Compact and Large move them by the same step as the rest. */
     --text-title: calc(0.9375rem * var(--oa-text-scale) * 12 / 13);
     --text-title--line-height: calc(20 / 15);
     --text-reading: calc(0.90625rem * var(--oa-text-scale) * 12 / 13);

@@ -64,11 +64,10 @@ Live at 25%. Diff and syntax colours stay as they are.
 ## Stage type
 
 The system UI font and JetBrains Mono, as today. Weight and colour make
-hierarchy; five sizes and a mono.
+hierarchy; four sizes and a mono.
 
 | Step | Size | Used for |
 |---|---|---|
-| Headline | 30 / 600 (22 in narrow panels) | The outcome of a turn |
 | Title | 15 / 600 | Settings pages, dialogs, canvas documents |
 | Reading | 14.5, line 1.65 | Answers, plans |
 | Interface | 13 | Rows, buttons, menus, tabs |

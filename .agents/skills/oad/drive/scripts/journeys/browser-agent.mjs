@@ -28,7 +28,7 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
   const url = `http://localhost:${server.address().port}/${file}`
   const host = new URL(url).host
   const frame = page.frameLocator(`iframe[title="Browser page of ${url}"]`)
-  // The answer's own paragraphs: the turn headline above the thread repeats the last one.
+  // The answer paragraphs, one per finished turn.
   const finished = (n) => expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toHaveCount(n, { timeout: 20_000 })
   /** What the model was last told by a tool. */
   const lastToolResult = () => {

@@ -15,7 +15,6 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
 
   await step("the agent opens a page and the Browser tab shows it", async () => {
     await send(`drive:browser {"action": "open", "path": "${file}"}`)
-    // The answer's paragraph, not the turn headline that repeats it.
     await expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toBeVisible()
     first = sessionId()
     if (phone) return // a phone opens it only from the tool row (see the feature's Gotchas)

@@ -4,7 +4,7 @@
 export default async function links({ page, expect, step, newSessionInDemo, send, run, history, sessionId, phone }) {
   const external = `https://example.com/docs-${run}`
   const reply = page.getByLabel("Transcript").getByText(`Stub reply (chat): Read`, { exact: false })
-  // The user's bubble: the turn's headline repeats the reply, so not "first Read on the page".
+  // The user's bubble, not the reply that quotes the same text.
   const bubble = page.getByLabel("Transcript").getByText(/^Read https:/)
   let local, text, frame
 

@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ROW_ACTION } from '@/components/ui/list-row'
+import { ROW_ACTION, listRowSurface } from '@/components/ui/list-row'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { cn } from '@/lib/utils'
 import type { GitCommit } from '@/api/types'
@@ -18,7 +18,6 @@ import {
 import { CommitDetail } from './CommitDetail'
 import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
-import { DockListNotice } from './GitReviewSubPanel'
 
 type CommitTarget = { sha: string; shortSha: string; subject: string }
 
@@ -110,7 +109,7 @@ function CommitHistorySubPanelView({
   if (gitHistory.isLoading) return <DockRowsSkeleton label="Loading commits" rows={5} twoLine />
   if (gitHistory.isError) {
     const refetch = gitHistory.refetch
-    if (!refetch) return <DockListNotice tone="error">Couldn&apos;t load commit history.</DockListNotice>
+    if (!refetch) return <LoadError message="Couldn't load commit history." className="m-3" />
     return (
       <LoadError
         message="Couldn't load commit history."
@@ -237,7 +236,7 @@ const CommitRow = memo(function CommitRow({
 
   return (
     <li data-commit-sha={commit.sha} className={cn(isExpanded && 'bg-(--bg-card)')}>
-      <div className="group/row flex items-center transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
+      <div className={cn('group/row flex items-center transition-colors duration-(--motion-instant)', listRowSurface())}>
         <LongPressButton
           type="button"
           aria-expanded={isExpanded}

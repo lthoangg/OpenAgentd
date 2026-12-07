@@ -905,7 +905,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           )}
         </div>
         {!size && resized && !pageDown && (
-          <p role="status" className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-(--bg-card) px-2 py-0.5 font-mono text-meta text-(--color-text-2) shadow-(--shadow-depth)">
+          <p role="status" className="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-fit rounded-full bg-(--bg-card) px-2 py-0.5 font-mono text-meta text-(--color-text-2) shadow-(--shadow-depth)">
             {frameCaption(stage, 1)}
           </p>
         )}

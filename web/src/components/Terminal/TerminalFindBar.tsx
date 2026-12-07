@@ -9,11 +9,12 @@
  * On a phone (``wide``) the bar spans the terminal and its field reads at
  * 16px, so iOS does not zoom the page as it takes focus.
  */
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CaseSensitive } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { FindBarButton, FindBarButtons } from '@/components/ui/find-bar-buttons'
+import { FindBar } from '@/components/ui/find-bar'
+import { FindBarButton } from '@/components/ui/find-bar-buttons'
 import { formatMatchStatus, searchDecorations, type TerminalSearch } from './terminal-search'
 import type { TerminalResolvedTheme } from './terminal-themes'
 
@@ -78,62 +79,36 @@ export function TerminalFindBar({ search, theme, onClose, initialQuery = '', foc
     else search.findNext(query, options(false))
   }
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      step(event.shiftKey)
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
-    }
-  }
-
   const status = formatMatchStatus(query, results.index, results.count)
-  const empty = query === ''
 
   return (
-    <div
-      role="search"
-      aria-label="Find in terminal"
-      className={cn(
-        'flex items-center gap-1 rounded-md border border-(--color-border-subtle) bg-(--bg-card) py-1 pl-2 pr-1 shadow-(--shadow-depth)',
-        wide && 'w-full',
-      )}
-    >
-      <input
-        ref={inputRef}
-        type="search"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value)
-          run(event.target.value, caseSensitive)
-        }}
-        onKeyDown={onKeyDown}
-        placeholder="Find in terminal"
-        aria-label="Find in terminal"
-        autoComplete="off"
-        spellCheck={false}
-        className={cn(
-          'h-7 bg-transparent text-(--color-text) placeholder-(--color-text-muted) outline-none pointer-coarse:h-9',
-          wide ? 'min-w-0 flex-1 text-base' : 'w-40 text-xs',
-        )}
-      />
-      <span role="status" className={cn('shrink-0 text-right font-mono text-meta tabular-nums text-(--color-text-muted)', wide ? 'min-w-12' : 'min-w-16', !status && 'invisible')}>
-        {status}
-      </span>
-      <FindBarButton
-        className={cn(caseSensitive && 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)')}
-        aria-label="Match case"
-        aria-pressed={caseSensitive}
-        onClick={() => {
-          setCaseSensitive(!caseSensitive)
-          run(query, !caseSensitive)
-        }}
-      >
-        <CaseSensitive size={14} aria-hidden="true" />
-      </FindBarButton>
-      <FindBarButtons onPrevious={() => step(true)} onNext={() => step(false)} onClose={onClose} stepDisabled={empty} />
-    </div>
+    <FindBar
+      label="Find in terminal"
+      query={query}
+      onQueryChange={(next) => {
+        setQuery(next)
+        run(next, caseSensitive)
+      }}
+      status={status}
+      onPrevious={() => step(true)}
+      onNext={() => step(false)}
+      onClose={onClose}
+      stepDisabled={query === ''}
+      inputRef={inputRef}
+      wide={wide}
+      tools={
+        <FindBarButton
+          className={cn(caseSensitive && 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-key-hover)')}
+          aria-label="Match case"
+          aria-pressed={caseSensitive}
+          onClick={() => {
+            setCaseSensitive(!caseSensitive)
+            run(query, !caseSensitive)
+          }}
+        >
+          <CaseSensitive size={14} aria-hidden="true" />
+        </FindBarButton>
+      }
+    />
   )
 }

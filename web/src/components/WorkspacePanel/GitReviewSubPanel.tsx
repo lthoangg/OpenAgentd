@@ -1,19 +1,18 @@
 import { memo, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, GitCompare, MoreHorizontal } from 'lucide-react'
+import { GitCompare, MoreHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ROW_ACTION } from '@/components/ui/list-row'
+import { ROW_ACTION, listRowSurface } from '@/components/ui/list-row'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { LazyDiffPreview as DiffPreview } from '../viewers/LazyDiffPreview'
-import { FileTypeIcon } from '../FileTypeIcon'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { cn } from '@/lib/utils'
 import { WORKSPACE_DIFF_STALE_MS, workspaceFileDiffQueryOptions } from '@/queries/workspace-git'
 import type { WorkspaceChangesResponse, WorkspaceFileInfo } from '@/api/types'
-import { ChangeCounts } from './ChangeCounts'
+import { CHANGED_FILE_BUTTON_CLASS, ChangedFileLine, DIFF_PEEK_CLASS } from './ChangedFileLine'
 import { type ChangedFileInfo, fileDiffBody } from './diff-helpers'
 import { LoadError } from '@/components/ui/load-error'
 import { DiffSkeleton } from './DiffSkeleton'
@@ -44,18 +43,6 @@ export interface GitReviewSubPanelProps {
   setDesktopFileActions: React.Dispatch<React.SetStateAction<{ file: ChangedFileInfo; x: number; y: number } | null>>
 }
 
-/** Empty / loading / error line for a dock list view. */
-export function DockListNotice({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'error' }) {
-  return (
-    <p
-      role={tone === 'error' ? 'alert' : undefined}
-      className={cn('px-3 py-4 text-xs', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-text-subtle)')}
-    >
-      {children}
-    </p>
-  )
-}
-
 const NOTICE_CLASS = 'border-b border-(--color-border-subtle) bg-(--color-warning-subtle) px-3 py-1.5 text-xs text-(--accent-orange-text)'
 
 /** An expanded row's diff: fetched for this file alone, only while open. */
@@ -71,7 +58,7 @@ function ChangedFileDiff({ workspace, path }: { workspace: string; path: string 
     <>
       {diff.data?.truncated && <p className={NOTICE_CLASS}>This diff is too large to show in full.</p>}
       {/* Capped peek; "Open diff in tab" (the row's menu) shows it at full height. */}
-      <div className="max-h-[70vh] min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y">
+      <div className={DIFF_PEEK_CLASS}>
         <DiffPreview diff={body} autoScroll={false} />
       </div>
     </>
@@ -104,12 +91,11 @@ const ChangedFileRow = memo(function ChangedFileRow({
   setDesktopFileActions,
 }: ChangedFileRowProps) {
   const openMenu = (x: number, y: number) => setDesktopFileActions({ file, x, y })
-  const { name, folder } = splitRepoPath(file.path)
   return (
     <li>
       {/* Row: a click shows or hides the diff in place; ⋯ (always there, any
           platform) holds the rest — the right-click menu, with Open diff in tab. */}
-      <div className="flex h-(--spacing-list-row) items-center gap-0.5 pr-1 pl-1 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)">
+      <div className={cn('flex h-(--spacing-list-row) items-center gap-0.5 pr-1 pl-1 transition-colors duration-(--motion-instant)', listRowSurface())}>
         <Tooltip className="h-full min-w-0 flex-1">
           <TooltipTrigger
             className="h-full min-w-0 flex-1"
@@ -130,28 +116,11 @@ const ChangedFileRow = memo(function ChangedFileRow({
                   const at = menuPointFor(e.currentTarget)
                   openMenu(at.clientX, at.clientY)
                 }}
-                className={cn(
-                  'flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left text-xs outline-none hover:text-(--color-text) focus-key:bg-(--bg-key)/60',
-                  selected ? 'text-(--color-accent)' : 'text-(--color-text-2)',
-                )}
+                className={cn(CHANGED_FILE_BUTTON_CLASS, selected ? 'text-(--color-accent)' : 'text-(--color-text-2)')}
                 aria-label={`${expanded ? 'Collapse' : 'Expand'} diff for ${file.path}`}
                 aria-expanded={expanded}
               >
-                <span className="grid size-5 shrink-0 place-items-center text-(--color-text-muted)" aria-hidden="true">
-                  <ChevronRight
-                    size={12}
-                    className={cn('transition-transform duration-(--motion-instant)', expanded && 'rotate-90')}
-                  />
-                </span>
-                <FileTypeIcon name={file.path} size={13} />
-                {/* The name first, its folder after it in muted text (as
-                    source control lists do): a path cut at the end hid the
-                    one part that tells the files apart. */}
-                <span className="flex min-w-0 flex-1 items-baseline gap-1.5 font-mono">
-                  <span className="max-w-full shrink-0 truncate">{name}</span>
-                  {folder && <span className="min-w-0 truncate text-meta text-(--color-text-muted)">{folder}</span>}
-                </span>
-                <ChangeCounts file={file} />
+                <ChangedFileLine file={file} expanded={expanded} />
               </LongPressButton>
             }
           />
@@ -207,7 +176,7 @@ function GitReviewSubPanelView({
   if (changes.isLoading || files.isLoading) return <DockRowsSkeleton label="Loading changed files" rows={6} />
   if (changes.isError) {
     const refetch = changes.refetch
-    if (!refetch) return <DockListNotice tone="error">Couldn&apos;t load changed files.</DockListNotice>
+    if (!refetch) return <LoadError message="Couldn't load changed files." className="m-3" />
     return <LoadError message="Couldn't load changed files." onRetry={() => void refetch()} retrying={changes.isFetching} className="m-3" />
   }
   if (!changes.data?.is_git_repo) {
@@ -254,7 +223,7 @@ function GitReviewSubPanelView({
         <button
           type="button"
           onClick={() => setShownRows((n) => n + CHANGED_ROWS_PAGE)}
-          className="flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--bg-key)/60"
+          className={cn('flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:text-(--color-text) focus-key:bg-(--bg-key)/60', listRowSurface())}
         >
           Show {Math.min(hiddenRows, CHANGED_ROWS_PAGE).toLocaleString()} more ({hiddenRows.toLocaleString()} not shown)
         </button>
@@ -265,11 +234,3 @@ function GitReviewSubPanelView({
 
 /** Memoized: the dock re-renders on every width change; the rows need not. */
 export const GitReviewSubPanel = memo(GitReviewSubPanelView)
-
-/** `a/b/c.ts` → `c.ts` in `a/b`; an untracked folder (`a/new/`) keeps its slash. */
-function splitRepoPath(path: string): { name: string; folder: string } {
-  const slash = path.endsWith('/') ? '/' : ''
-  const trimmed = slash ? path.slice(0, -1) : path
-  const at = trimmed.lastIndexOf('/')
-  return at > 0 ? { name: trimmed.slice(at + 1) + slash, folder: trimmed.slice(0, at) } : { name: path, folder: '' }
-}

@@ -8,10 +8,10 @@
  * closes. The matches on drawn rows are painted with the CSS Custom
  * Highlight API (as Find in Session does), repainted as rows scroll in.
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
-import { FindBarButtons } from '@/components/ui/find-bar-buttons'
+import { FindBar } from '@/components/ui/find-bar'
 import { findRanges } from '@/components/TranscriptFind'
 
 const MAX_MATCHES = 10_000
@@ -139,44 +139,22 @@ export function ViewerFind({ texts, root, onReveal, onClose, label, className }:
     if (count === 0) return
     setCurrent((index + delta + count) % count)
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      step(event.shiftKey ? -1 : 1)
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      onClose()
-    } else {
-      // ⌘F again selects the query, as in an editor.
-      findShortcut(() => inputRef.current?.select())(event)
-    }
-  }
   const status = query === '' ? '' : count === 0 ? 'No results' : `${index + 1} of ${count}${count >= MAX_MATCHES ? '+' : ''}`
 
   return (
-    <div
-      role="search"
-      aria-label={label}
-      data-find-skip=""
-      className={cn('z-20 flex items-center gap-1 rounded-md border border-(--color-border-subtle) bg-(--bg-card) py-1 pl-2 pr-1 font-sans shadow-(--shadow-depth)', className)}
-    >
-      <input
-        ref={inputRef}
-        type="search"
-        value={query}
-        onChange={(event) => { setQuery(event.target.value); setCurrent(0) }}
-        onKeyDown={onKeyDown}
-        placeholder={label}
-        aria-label={label}
-        autoComplete="off"
-        spellCheck={false}
-        className="h-7 w-44 min-w-0 bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none"
-      />
-      <span role="status" className={cn('min-w-16 text-right font-mono text-meta tabular-nums text-(--color-text-muted)', !status && 'invisible')}>
-        {status}
-      </span>
-      <FindBarButtons onPrevious={() => step(-1)} onNext={() => step(1)} onClose={onClose} stepDisabled={count === 0} />
-    </div>
+    <FindBar
+      label={label}
+      query={query}
+      onQueryChange={(next) => { setQuery(next); setCurrent(0) }}
+      status={status}
+      onPrevious={() => step(-1)}
+      onNext={() => step(1)}
+      onClose={onClose}
+      stepDisabled={count === 0}
+      inputRef={inputRef}
+      // ⌘F again selects the query, as in an editor.
+      onOtherKey={findShortcut(() => inputRef.current?.select())}
+      className={cn('z-20 font-sans', className)}
+    />
   )
 }

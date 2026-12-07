@@ -1,13 +1,12 @@
 import React, { memo, useCallback, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { LazyDiffPreview as DiffPreview } from '../viewers/LazyDiffPreview'
-import { FileTypeIcon } from '../FileTypeIcon'
+import { listRowSurface } from '@/components/ui/list-row'
 import { cn } from '@/lib/utils'
-import { ChangeCounts } from './ChangeCounts'
+import { CHANGED_FILE_BUTTON_CLASS, ChangedFileLine, DIFF_PEEK_CLASS } from './ChangedFileLine'
 import type { ChangedFileInfo, DiffFileSection } from './diff-helpers'
 import { LoadError } from '@/components/ui/load-error'
 import { DockRowsSkeleton } from './DockSkeleton'
@@ -94,7 +93,7 @@ export function CommitDetail({
   }
   if (commitDiff.isError) {
     const refetch = commitDiff.refetch
-    if (!refetch) return <p role="alert" className="py-2 text-xs md:text-meta text-(--color-error)">Couldn&apos;t load commit changes.</p>
+    if (!refetch) return <LoadError message="Couldn't load commit changes." className="my-2" />
     // The card around it already insets the content.
     return <LoadError message="Couldn't load commit changes." onRetry={() => void refetch()} retrying={commitDiff.isFetching} className="my-2" />
   }
@@ -107,7 +106,7 @@ export function CommitDetail({
   const nextPage = Math.min(COMMIT_FILES_PAGE, hidden)
   return (
     <>
-      <ul className="mt-1.5 divide-y divide-(--color-border-subtle) overflow-hidden rounded-sm border border-(--color-border-subtle) bg-(--bg-page)">
+      <ul className="mt-1.5 divide-y divide-(--color-border-subtle) overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page)">
         {commitChangedFiles.slice(0, shownCount).map((changedFile) => (
           <CommitFileRow
             key={changedFile.path}
@@ -176,13 +175,10 @@ const CommitFileRow = memo(function CommitFileRow({
                   })
                 }
               }}
-              className="flex h-7 w-full cursor-pointer items-center gap-1.5 px-2 text-left text-xs md:h-6 md:text-meta text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
+              className={cn(CHANGED_FILE_BUTTON_CLASS, 'h-(--spacing-list-row) w-full pr-2 text-(--color-text-2)', listRowSurface())}
               aria-expanded={expanded}
             >
-              <ChevronRight size={12} className={cn('shrink-0 text-(--color-text-subtle) transition-transform duration-(--motion-fast) ease-(--ease-out)', expanded && 'rotate-90')} aria-hidden="true" />
-              <FileTypeIcon name={changedFile.path} size={12} />
-              <span className="min-w-0 flex-1 truncate font-mono">{changedFile.path}</span>
-              <ChangeCounts file={changedFile} />
+              <ChangedFileLine file={changedFile} expanded={expanded} />
             </LongPressButton>
           }
         />
@@ -191,7 +187,7 @@ const CommitFileRow = memo(function CommitFileRow({
       <Collapsible open={expanded}>
         <div className="border-t border-(--color-border-subtle)">
           {fileDiff ? (
-            <div className="max-h-[40vh] min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y">
+            <div className={DIFF_PEEK_CLASS}>
               <DiffPreview diff={fileDiff} autoScroll={false} />
             </div>
           ) : (

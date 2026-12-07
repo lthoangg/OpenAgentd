@@ -39,6 +39,7 @@ import { previewsAvailable } from '@/api/preview'
 import { useChatPreview } from './useChatPreview'
 import { useChatPlanComments } from './useChatPlanComments'
 import { useDockCover } from './useDockCover'
+import { usePlanTabShown } from '../PlanReview/plan-surface'
 import { useSessionLinks } from './useSessionLinks'
 import { useLeadModel } from './useLeadModel'
 import { useChatSessionState } from './useChatSessionState'
@@ -425,6 +426,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     chatCoveredByDock,
     transcriptCoveredByDock,
   } = useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer })
+  // A plan review answers in one place: the Plan tab while it is on screen,
+  // the composer's card otherwise (PlanReview/plan-surface).
+  usePlanTabShown(dockViewsEnabled && workspacePanel !== null && dockActiveView === 'plan')
   // A desktop app always has a focused control: never leave focus on
   // <body>, and start in the composer once a session is on screen (with a
   // mouse or trackpad; a touch tablet waits for a tap, see useStartInComposer).

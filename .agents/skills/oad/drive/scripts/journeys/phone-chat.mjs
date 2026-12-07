@@ -63,7 +63,7 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
   const passage = `Seed the codes ${run}`
   await step("the agent submits a plan; the user comments on it in the canvas", async () => {
     await send(`drive:plan ${JSON.stringify({ action: "write", content: `# Coupons ${run}\n\n## Approach\n\n1. ${passage}\n2. Apply them before tax.\n\n**Done when:** a code takes its discount ${run}.`, submit: true })}`)
-    await page.getByRole("button", { name: "View plan" }).click()
+    await page.getByRole("button", { name: "Open plan" }).filter({ visible: true }).last().click()
     const line = page.getByText(passage, { exact: true })
     await expect(line).toBeVisible()
     await line.selectText()

@@ -1,7 +1,8 @@
 /**
- * A plan to approve, in the composer's place: Reply in chat, Approve, and
- * Approve and keep going with the real turn count. ⌘↵ approves, ⌘⇧↵
- * approves and starts the goal.
+ * A plan to approve, in the composer's place: Open plan, Reply in chat,
+ * Approve, and Approve and keep going with the real turn count. ⌘↵
+ * approves, ⌘⇧↵ approves and starts the goal. While the Plan tab is on
+ * screen it answers instead, and this is one line with no buttons.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -28,10 +29,12 @@ const { useAgentStore } = await import('@/stores/useAgentStore')
 const { resetPlanDecisionChoice } = await import('@/components/PlanReview/usePlanDecision')
 const { _resetKeyboardForTests } = await import('@/lib/keyboard/dispatcher')
 const { clearPlanReviewDrafts, writePlanReviewDraft } = await import('@/components/PlanReview/plan-comments')
+const { resetPlanSurface, usePlanSurface } = await import('@/components/PlanReview/plan-surface')
 
 beforeEach(() => {
   answer.mockClear()
   resetPlanDecisionChoice()
+  resetPlanSurface()
   useAgentStore.setState({
     sessionId: 's1',
     questionCard: questionCardOf({ id: 'q', sessionId: 's1', toolCallId: 'c', questions: [], kind: 'plan_review', planRevision: 2 } as never),
@@ -45,13 +48,44 @@ afterEach(() => {
 })
 
 describe('ComposerPlanReview', () => {
-  it('names the plan and offers the three answers, with the real turn count', () => {
+  it('names the plan in the shared words and offers Open plan and the three answers, with the real turn count', () => {
     render(<ComposerPlanReview onReply={() => {}} />)
     expect(screen.getByText('Add coupon codes')).toBeTruthy()
+    expect(screen.getByText('Needs you · plan rev 2')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open plan' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'View plan' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Reply in chat' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Approve and keep going (4 turns)' })).toBeTruthy()
     expect(screen.getByText('⌘↵ approves · ⌘⇧↵ keeps going')).toBeTruthy()
+  })
+
+  it('counts as a card on screen while mounted, so the transcript row drops its link', () => {
+    const { unmount } = render(<ComposerPlanReview onReply={() => {}} />)
+    expect(usePlanSurface.getState().cards).toBe(1)
+    unmount()
+    expect(usePlanSurface.getState().cards).toBe(0)
+  })
+
+  it('shrinks to one line with no buttons while the Plan tab answers, and the keys still answer', () => {
+    usePlanSurface.setState({ tabShown: true })
+    render(<ComposerPlanReview onReply={() => {}} />)
+    expect(screen.getByText('Needs you · plan rev 2 · open in the canvas · ⌘↵ Approve · ⌘⇧↵ Keep going')).toBeTruthy()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.getByRole('group', { name: 'Needs you · plan rev 2' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Enter', metaKey: true, shiftKey: true })
+    expect(answer).toHaveBeenCalledWith([['Approve']], { keepGoing: {} })
+  })
+
+  it('changes the turns from the keep-going button\'s own menu, so the count shows once', async () => {
+    render(<ComposerPlanReview onReply={() => {}} />)
+    expect(screen.queryByLabelText('Turns for this goal')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change turns' }))
+    const turns = await screen.findByLabelText('Turns for this goal')
+    fireEvent.change(turns, { target: { value: '9' } })
+    expect(screen.getByRole('button', { name: 'Approve and keep going (9 turns)' })).toBeTruthy()
+    // What keeping going means is said in the menu, not in a hint over the buttons.
+    expect(screen.getByRole('button', { name: 'Approve and keep going (9 turns)' }).getAttribute('title')).toBeNull()
   })
 
   it('approves with ⌘↵', () => {

@@ -15,7 +15,7 @@ and plan comments answered without leaving the plan.
 ## How to get to it (user POV)
 
 - **Phone:** open a chat; tap the model in the composer; in Plan, open the
-  plan from "View plan", select text, Comment, then Send.
+  plan from "Open plan", select text, Comment, then Send.
 
 ## Driving it with Playwright
 

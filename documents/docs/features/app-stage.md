@@ -28,6 +28,17 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     (`⌘↵` approves, `⌘⇧↵` approves and keeps going). It waits for the plan to
     load, so it arrives with the plan's name and its answers at once.
     Meanwhile the plan review in the thread is one line with **Open plan**.
+  - One place answers a plan at a time: while the Plan tab is on screen
+    beside the chat, its footer has the answers and the composer keeps one
+    line ("Needs you · plan rev 2 · open in the canvas · ⌘↵ Approve · ⌘⇧↵
+    Keep going"), so two Approve buttons are never on screen. Otherwise
+    the composer's card answers, with **Open plan** (it was **View plan**,
+    on a phone only). The thread's line, the card, the Plan tab and screen
+    readers all say **Needs you · plan rev N**, and the thread offers Open
+    plan only while nothing else shows the plan. Approve and keep going
+    shows its turns once, on the button; its ⌄ opens them to change, with
+    what keeping going means, instead of a field beside the buttons and a
+    hint over them. Reply in chat looks the same in both places.
   - `esc` `esc` stops a run: the first press says "esc again to stop".
   - A message sent while a question waits asks before it replaces the
     question.

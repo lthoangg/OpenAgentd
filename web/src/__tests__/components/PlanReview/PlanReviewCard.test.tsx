@@ -18,6 +18,7 @@ import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { clearPlanReviewDrafts } from '@/components/PlanReview/plan-comments'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision'
+import { resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
 import { APP_EVENTS } from '@/lib/app-events'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SessionPlan } from '@/api/types'
@@ -63,6 +64,7 @@ beforeEach(() => {
   clearQuestionDrafts()
   clearPlanReviewDrafts()
   resetPlanDecisionChoice()
+  resetPlanSurface()
   useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {}, markTurnResuming })
   globalThis.fetch = mock(async (input: unknown, rawInit?: unknown) => {
     const init = rawInit as RequestInit | undefined
@@ -83,7 +85,7 @@ afterEach(() => {
 })
 
 describe('PlanReviewCard', () => {
-  it('shrinks to one line while its review is open, since the chat box holds the decision', () => {
+  it('shrinks to one line while its review is open, in the shared words, since the decision is elsewhere', () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const opened = mock(() => {})
     window.addEventListener(APP_EVENTS.openPlan, opened)
@@ -94,19 +96,31 @@ describe('PlanReviewCard', () => {
 
     const frame = container.querySelector('[data-question-waiting]') as HTMLElement
     expect(frame).not.toBeNull()
-    // One row: the title, the revision, the wait and Open plan. The plan's
-    // title, Approve and Reply in chat are in the chat box below.
+    // One row: the wait, with its revision, and Open plan while nothing else
+    // shows the plan. The plan's title and its answers are in the chat box
+    // or the Plan tab.
     expect(frame.children).toHaveLength(1)
-    expect(frame.textContent).toBe('Plan reviewrev 3Needs you · a plan to reviewOpen plan')
+    expect(frame.textContent).toBe('Needs you · plan rev 3Open plan')
     expect(screen.queryByText('Adds the plan tab')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open plan' }))
     expect(opened).toHaveBeenCalledTimes(1)
     window.removeEventListener(APP_EVENTS.openPlan, opened)
   })
 
+  it('drops its Open plan while the composer card or the Plan tab shows the plan', () => {
+    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+    usePlanSurface.setState({ cards: 1 })
+    const { container, rerender } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
+    expect(container.textContent).toBe('Needs you · plan rev 3')
+    usePlanSurface.setState({ cards: 0, tabShown: true })
+    rerender(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
+  })
+
   it('keeps the full card while waiting on a review this client has not loaded', () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={PLACEHOLDER} done />)
-    expect(screen.getByText('Needs you · a plan to review')).toBeTruthy()
+    expect(screen.getByText('Needs you · plan to review')).toBeTruthy()
     expect(screen.getByText('Adds the plan tab')).toBeTruthy()
     expect(container.querySelector('[data-question-waiting]')).toBeNull()
   })
@@ -273,10 +287,9 @@ describe('PlanReviewCard — look', () => {
   const BORDER = /(?<![\w-:])border-[btlrxy](?![\w-])|(?<![\w-:])border(?![\w-])/
 
   it('has no icon before the title and one thin frame with nothing bordered inside', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    const { container } = render(<PlanReviewCard toolCallId="call-1" result="The user approved plan revision 1." done />)
 
-    const frame = container.querySelector('[data-question-waiting]') as HTMLElement
+    const frame = container.firstElementChild as HTMLElement
     expect(frame.className).toContain('border-(--color-border-subtle)')
     // The transcript's one card token: rounded-sm, not rounded-md.
     for (const token of TRANSCRIPT_CARD.split(' ')) expect(frame.className.split(/\s+/)).toContain(token)

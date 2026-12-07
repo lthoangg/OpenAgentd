@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { planReviewLabel } from '@/lib/status'
 
 export function RunStatusAnnouncer() {
   const sessionId = useAgentStore((s) => s.sessionId)
@@ -22,10 +23,9 @@ export function RunStatusAnnouncer() {
     last.current = { sessionId, working, questionId }
     if (prev.sessionId !== sessionId) return
     if (questionId && questionId !== prev.questionId) {
-      const text = question?.kind === 'plan_review'
-        ? 'Needs you · a plan to review'
-        : question?.questions[0]?.question ?? 'A question'
-      setMessage(`Needs you: ${text}`)
+      setMessage(question?.kind === 'plan_review'
+        ? planReviewLabel(question.planRevision)
+        : `Needs you: ${question?.questions[0]?.question ?? 'A question'}`)
       return
     }
     if (working !== prev.working) setMessage(working ? 'Agent is working' : 'Turn finished')

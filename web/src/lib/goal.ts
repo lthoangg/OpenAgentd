@@ -5,6 +5,7 @@
  */
 import type { ContentBlock, GoalPauseReason, SessionGoal } from '@/api/types'
 import { isRestartNoteExtra } from '@/lib/restart-note'
+import { planReviewLabel } from '@/lib/status'
 import { awaitedText } from '@/lib/waiting'
 
 /** Matches ``appv3_agent::tools::goal::UPDATE_GOAL_TOOL``. */
@@ -125,7 +126,7 @@ export function goalNow(goal: SessionGoal | null | undefined, s: GoalSessionStat
     ? `${plural(s.queuedMessages, 'queued message')} ${s.queuedMessages === 1 ? 'runs' : 'run'} before the goal's next turn.`
     : null
   if (s.waitingForUser) return { tone: 'wait', text: 'Needs you · a question', note: 'The agent asked you something. The goal goes on once you answer.' }
-  if (s.planReview) return { tone: 'wait', text: 'Needs you · a plan to review', note: 'The goal goes on once you review the plan.' }
+  if (s.planReview) return { tone: 'wait', text: planReviewLabel(null), note: 'The goal goes on once you review the plan.' }
   if (s.running) return { tone: 'active', text: `Working · turn ${goalTurnNumber(goal, true)}/${goal.max_turns}`, note: queued }
   if (s.planMode) return { tone: 'wait', text: 'Waiting for Build', note: 'The goal starts its next turn when the chat switches to Build.' }
   const commands = s.commandsAwaited ?? 0

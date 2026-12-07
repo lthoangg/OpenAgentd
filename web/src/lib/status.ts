@@ -39,3 +39,12 @@ export const STATUS = {
   connecting: { label: 'Connecting…', tone: 'info', spinner: true },
   unreachable: { label: "Can't reach", tone: 'error' },
 } as const satisfies Record<string, StatusView>
+
+/**
+ * A plan waiting for its review, in the same words on the transcript row,
+ * the composer card, the Plan tab and what a screen reader hears:
+ * "Needs you · plan rev 2".
+ */
+export function planReviewLabel(revision: number | null | undefined): string {
+  return revision != null ? `${STATUS.needsYou.label} · plan rev ${revision}` : `${STATUS.needsYou.label} · plan to review`
+}

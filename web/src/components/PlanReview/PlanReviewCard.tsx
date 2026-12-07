@@ -4,7 +4,9 @@
  *
  * It marks where the agent submitted the plan, says how the review ended, and
  * opens the plan. It never decides the review: Approve and Reply in chat
- * live in the composer's place (ComposerPlanReview) and the Plan panel. Comments sent with
+ * live in one place at a time, the composer's card (ComposerPlanReview) or
+ * the Plan tab (``plan-surface``); while either shows, the waiting row is a
+ * record with no link of its own. Comments sent with
  * Reply in chat close the review as superseded and show in the user's
  * message; an older review answered with Request changes still shows its
  * comments here.
@@ -20,12 +22,14 @@
 import { Button } from '@/components/ui/button'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
+import { planReviewLabel } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import type { AgentStoreState, ResolvedQuestion } from '@/stores/useAgentStore'
 import type { PendingQuestion } from '@/api/question-types'
 import { parsePlanReview } from './plan-comments'
+import { planOnScreen, usePlanSurface } from './plan-surface'
 
 /** Mirrors the pending-question placeholder the server writes as the result. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -110,12 +114,12 @@ export function planReviewState({
   return planReviewFromResult(text)
 }
 
-function stateLabel(state: PlanReviewState): string {
+function stateLabel(state: PlanReviewState, revision: number | null): string {
   switch (state.kind) {
     case 'submitting':
       return 'Submitting plan…'
     case 'waiting':
-      return 'Needs you · a plan to review'
+      return planReviewLabel(revision)
     case 'approved':
       return 'Approved'
     case 'changes':
@@ -204,6 +208,7 @@ export function PlanReviewCard({
 }) {
   const openReview = useAgentStore(selectOpenReview)
   const resolved = useAgentStore((state) => (toolCallId ? state.resolvedQuestions[toolCallId] : undefined))
+  const shownElsewhere = usePlanSurface(planOnScreen)
 
   const open = openReview !== null && openReview.toolCallId === toolCallId
   const state = planReviewState({ open, resolved, result, done })
@@ -226,14 +231,15 @@ export function PlanReviewCard({
   )
 
   if (open) {
-    // The chat box below holds the decision (ComposerPlanReview) with the
-    // plan's title, so the thread keeps one line: where the plan came in.
+    // The decision is in one place (the composer's card or the Plan tab), so
+    // the thread keeps one line: where the plan came in, in the same words.
+    // Its link shows only while neither place is on screen (the composer
+    // was given back with Reply in chat, and the tab is closed).
     return (
       <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
         <div className="flex min-h-9 items-center gap-3 py-1 pr-1.5 pl-3">
-          {title}
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-(--accent-orange-text)">{stateLabel(state)}</span>
-          {openPlan}
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
+          {!shownElsewhere && openPlan}
         </div>
       </div>
     )
@@ -253,7 +259,7 @@ export function PlanReviewCard({
               !waiting && state.kind !== 'approved' && state.kind !== 'submitting' && 'text-(--color-text-muted)',
             )}
           >
-            {stateLabel(state)}
+            {stateLabel(state, revision)}
             {comments > 0 && ` · ${comments} ${comments === 1 ? 'comment' : 'comments'}`}
           </span>
           {state.kind === 'changes' && state.feedback && <ReviewFeedback feedback={state.feedback} />}

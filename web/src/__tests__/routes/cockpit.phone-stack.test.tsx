@@ -7,8 +7,8 @@
  * /servers is just /.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, render } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup } from '@testing-library/react'
+import { mockCockpitSurroundings, renderLayout as renderAppLayout } from '@/__tests__/helpers/rest/cockpit'
 
 // The route the layout reads: mutated by the tests, then re-rendered.
 let params: Record<string, string> = {}
@@ -51,76 +51,17 @@ mock.module('@/components/AgentChatView', () => ({
   },
 }))
 
-const realClient = await import('@/api/client')
-mock.module('@/api/client', () => ({
-  ...realClient,
-  // The session the first message created is not fetched yet.
-  getSession: () => new Promise(() => {}),
-  validateWorkspace: async () => ({}),
-}))
 mock.module('@/components/Sidebar/workspace', () => ({ latestTopLevelSession }))
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 mock.module('@tauri-apps/api/core', () => ({ invoke }))
-mock.module('@/lib/broadcast-sync', () => ({ initBroadcastSync: () => () => {}, broadcastMessage: () => {} }))
-mock.module('@/lib/window-title', () => ({ syncDesktopWindowTitle: () => {} }))
-mock.module('@/hooks/use-needs-you-badge', () => ({ useNeedsYouBadge: () => 0, useNeedsYouCount: () => 0 }))
-const realChatWorkspace = await import('@/queries/useChatWorkspace')
-mock.module('@/queries/useChatWorkspace', () => ({ ...realChatWorkspace, useChatWorkspace: () => null }))
-mock.module('@/lib/fresh-window', () => ({ isFreshDesktopWindow: () => false, clearFreshDesktopWindow: () => {} }))
-
-mock.module('@/stores/useAgentStore', () => {
-  type State = Record<string, unknown> & { sessionId: string | null }
-  const listeners = new Set<(next: State, prev: State) => void>()
-  const state: State = {
-    sessionId: null,
-    sessionTitle: null,
-    sessionModel: null,
-    sessionThinkingLevel: null,
-    cacheInvalidations: [],
-    _workspace: null,
-    newSession: () => {},
-    beginResolvedSession: () => {},
-    _drainCacheInvalidations: () => [],
-  }
-  return {
-    useAgentStore: Object.assign(
-      (selector: (s: State) => unknown) => selector(state),
-      {
-        getState: () => state,
-        setState: (partial: Partial<State> | ((draft: State) => void)) => {
-          const prev = { ...state }
-          if (typeof partial === 'function') partial(state)
-          else Object.assign(state, partial)
-          for (const listener of listeners) listener(state, prev)
-        },
-        subscribe: (listener: (next: State, prev: State) => void) => {
-          listeners.add(listener)
-          return () => listeners.delete(listener)
-        },
-      },
-    ),
-  }
-})
+await mockCockpitSurroundings()
 
 const { useAgentStore } = await import('@/stores/useAgentStore')
 const { AppLayout } = await import('@/routes/cockpit')
 const { useLayoutStore } = await import('@/stores/useLayoutStore')
 const { handleBackPress, _resetBackHandlersForTests } = await import('@/lib/back-button')
 
-function renderLayout() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = render(
-    <QueryClientProvider client={client}>
-      <AppLayout />
-    </QueryClientProvider>,
-  )
-  const rerender = () => view.rerender(
-    <QueryClientProvider client={client}>
-      <AppLayout />
-    </QueryClientProvider>,
-  )
-  return { rerender }
-}
+const renderLayout = () => renderAppLayout(AppLayout)
 
 afterEach(cleanup)
 

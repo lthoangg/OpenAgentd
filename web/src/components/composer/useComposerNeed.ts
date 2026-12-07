@@ -8,6 +8,7 @@ import type { ContentBlock } from '@/api/types'
 import { endingProviderError } from '@/components/AgentView/provider-status'
 import { useAgentStore, type AgentStoreState } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useShallow } from 'zustand/react/shallow'
 
 export interface RunStoppedError {
@@ -55,5 +56,11 @@ function needOf(state: AgentStoreState): ComposerNeed | null {
 }
 
 export function useComposerNeed(): ComposerNeed | null {
-  return useAgentStore(useShallow(needOf))
+  const need = useAgentStore(useShallow(needOf))
+  const sessionId = useAgentStore((s) => s.sessionId)
+  // A plan waits for the plan itself, so its card arrives whole (name,
+  // answers, the keep-going turn count) and only fades in, rather than
+  // swapping its words and growing a row a frame later.
+  const planPending = useSessionPlanQuery(need?.kind === 'plan' ? sessionId : null).isPending
+  return need?.kind === 'plan' && planPending ? null : need
 }

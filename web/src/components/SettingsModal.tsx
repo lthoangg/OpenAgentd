@@ -186,9 +186,10 @@ function ModalSidebar({
         'settings-list:w-60 settings-list:px-2',
       )}
     >
-      <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="settings-rail:hidden" />
+      {/* The first group (General) has no label, so the field keeps its own gap. */}
+      <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="mb-3 settings-rail:hidden" />
       <RailSearch onOpen={onOpenHit} />
-      {search.searching && <SettingsSearchResults search={search} onOpen={onOpenHit} className="settings-rail:hidden" />}
+      {search.searching && <SettingsSearchResults search={search} onOpen={onOpenHit} className="pt-0 settings-rail:hidden" />}
       <div className={cn('flex flex-1 flex-col', search.searching && 'settings-list:hidden')}>
         {SETTINGS_GROUPS.map((group) => {
           const items = sections.filter((s) => s.group === group.id)

@@ -52,15 +52,21 @@ function PickerLike() {
   )
 }
 
+/** The picker in an open sheet; returns the sheet's onClose. */
+function renderPickerSheet() {
+  const onClose = mock(() => {})
+  render(
+    <BottomSheet open onClose={onClose} label="Model and thinking">
+      <PickerLike />
+    </BottomSheet>,
+  )
+  return onClose
+}
+
 describe('BottomSheet', () => {
   // Native sheets close from a pull anywhere on them, not only the handle.
   it('closes on a pull down from its content, the accounts under the list included', () => {
-    const onClose = mock(() => {})
-    render(
-      <BottomSheet open onClose={onClose} label="Model and thinking">
-        <PickerLike />
-      </BottomSheet>,
-    )
+    const onClose = renderPickerSheet()
     const moves = pull(screen.getByText('Account: Auto'), [300, 310, 360, 420])
     expect(onClose).toHaveBeenCalledTimes(1)
     // The pull holds the page still rather than scrolling it.
@@ -68,12 +74,7 @@ describe('BottomSheet', () => {
   })
 
   it('lets a pull scroll a list back up first, and stays open', () => {
-    const onClose = mock(() => {})
-    render(
-      <BottomSheet open onClose={onClose} label="Model and thinking">
-        <PickerLike />
-      </BottomSheet>,
-    )
+    const onClose = renderPickerSheet()
     const list = screen.getByTestId('models')
     list.scrollTop = 20
     const moves = pull(screen.getByText('model-b'), [300, 310, 360, 420])
@@ -82,12 +83,7 @@ describe('BottomSheet', () => {
   })
 
   it('stays open for a short pull let go, and leaves an upward swipe to the scroll', () => {
-    const onClose = mock(() => {})
-    render(
-      <BottomSheet open onClose={onClose} label="Model and thinking">
-        <PickerLike />
-      </BottomSheet>,
-    )
+    const onClose = renderPickerSheet()
     pull(screen.getByText('Account: Auto'), [300, 330, 340, 330])
     expect(onClose).not.toHaveBeenCalled()
     const up = pull(screen.getByText('Account: Auto'), [300, 280, 200])
@@ -137,12 +133,7 @@ describe('BottomSheet', () => {
     })
 
     it('springs back to rest, scrim and all, when a pull is let go short of closing', () => {
-      const onClose = mock(() => {})
-      render(
-        <BottomSheet open onClose={onClose} label="Model and thinking">
-          <PickerLike />
-        </BottomSheet>,
-      )
+      const onClose = renderPickerSheet()
       const sheet = sheetNamed('Model and thinking')!
       pull(screen.getByText('Account: Auto'), [300, 330, 360, 350])
       expect(onClose).not.toHaveBeenCalled()
@@ -178,12 +169,7 @@ describe('BottomSheet', () => {
     })
 
     it('a cancelled touch springs home instead of closing', () => {
-      const onClose = mock(() => {})
-      render(
-        <BottomSheet open onClose={onClose} label="Model and thinking">
-          <PickerLike />
-        </BottomSheet>,
-      )
+      const onClose = renderPickerSheet()
       const target = screen.getByText('Account: Auto')
       holdPull(target, [300, 330, 420, 480])
       target.dispatchEvent(new TouchEvent('touchcancel', { bubbles: true, touches: [] }))
@@ -193,12 +179,7 @@ describe('BottomSheet', () => {
     })
 
     it('closes from a drag on the handle, on the same y', () => {
-      const onClose = mock(() => {})
-      render(
-        <BottomSheet open onClose={onClose} label="Model and thinking">
-          <PickerLike />
-        </BottomSheet>,
-      )
+      const onClose = renderPickerSheet()
       const sheet = sheetNamed('Model and thinking')!
       const handle = handleOf()
       fireEvent.pointerDown(handle, { pointerId: 1, isPrimary: true, clientY: 100 })
@@ -211,12 +192,7 @@ describe('BottomSheet', () => {
     })
 
     it('a short handle drag springs back and stays open', () => {
-      const onClose = mock(() => {})
-      render(
-        <BottomSheet open onClose={onClose} label="Model and thinking">
-          <PickerLike />
-        </BottomSheet>,
-      )
+      const onClose = renderPickerSheet()
       const handle = handleOf()
       fireEvent.pointerDown(handle, { pointerId: 1, isPrimary: true, clientY: 100 })
       fireEvent.pointerMove(handle, { pointerId: 1, isPrimary: true, clientY: 130 })

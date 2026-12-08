@@ -1,7 +1,8 @@
 /**
  * The run picker: model, thinking level and account for the next message,
- * each saved on the session as it is picked. Models on the first page; a
- * model's levels and accounts on a second page it opens.
+ * each saved on the session as it is picked, in one pane: the models, then a
+ * footer with the checked model's Thinking and Account. Every part works from
+ * the keyboard alone.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -10,7 +11,7 @@ import type { ReactNode } from 'react'
 
 import type { ProviderInfo, ProviderUsageResponse, StoredCredential } from '@/api/client'
 import type { ModelCatalogEntry } from '@/api/types'
-import { RunPicker } from '@/components/composer/RunPicker'
+import { LEVEL_SAVE_DELAY_MS, RunPicker } from '@/components/composer/RunPicker'
 import type { RunSettings } from '@/components/composer/useRunSettings'
 import { resetHoverIntent } from '@/hooks/use-hover-intent'
 import { queryKeys } from '@/queries'
@@ -78,10 +79,16 @@ async function frame() {
 }
 
 const search = () => screen.getByRole('searchbox', { name: 'Search models' })
-const levelList = () => screen.getByRole('listbox', { name: /^Thinking for / })
-const levelNames = () => Array.from(levelList().querySelectorAll('[role="option"]')).map((o) => o.textContent)
+const thinking = () => screen.getByRole('radiogroup', { name: /^Thinking for / })
+const levelNames = () => within(thinking()).getAllByRole('radio').map((r) => r.textContent)
+const checkedLevel = () => within(thinking()).getAllByRole('radio').find((r) => r.getAttribute('aria-checked') === 'true')?.textContent
+const highlighted = () => screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted')).map((o) => o.textContent)
+/** Past the wait after the last arrow press, when a level saves. */
+async function levelSettles() {
+  await act(async () => { await new Promise((r) => setTimeout(r, LEVEL_SAVE_DELAY_MS + 50)) })
+}
 
-/** The account picker (the running model's page) with each account's usage already in the cache, so no request goes out. */
+/** The account list (the footer's Account row, opened) with each account's usage already in the cache, so no request goes out. */
 function renderAccounts(usageByAccount: Record<string, ProviderUsageResponse['limits']>) {
   const accounts = Object.keys(usageByAccount).map((id) => credential(id, id[0].toUpperCase() + id.slice(1)))
   const providerInfo = { id: 'openai', label: 'OpenAI', stored_credentials: accounts, supports_credential_usage: true } as ProviderInfo
@@ -94,6 +101,7 @@ function renderAccounts(usageByAccount: Record<string, ProviderUsageResponse['li
       <RunPicker settings={settings({ accounts, providerInfo, model: 'openai:gpt-5', provider: 'openai', thinkingLevel: null })} focus="thinking" onDone={() => {}} />
     </QueryClientProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: /^Account/ }))
   return (id: string) => screen.getByRole('radio', { name: new RegExp(id, 'i') })
 }
 
@@ -198,50 +206,183 @@ describe('RunPicker', () => {
 
   it('opens on the model that runs, not the first row', () => {
     wrap(<RunPicker settings={settings({ model: 'openai:gpt-5', provider: 'openai' })} focus="model" onDone={() => {}} />)
-    const highlighted = screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted'))
-    expect(highlighted.map((o) => o.textContent)).toEqual(['gpt-5'])
+    expect(highlighted()).toEqual(['gpt-5'])
     expect(document.getElementById(search().getAttribute('aria-activedescendant') ?? '')?.textContent).toBe('gpt-5')
   })
 
-  it('lights only the row the keys mark: a parked pointer never lights a second, on either page', () => {
+  it('lights only the row the keys mark: a parked pointer never lights a second', () => {
     // ``oa-menu-item-keyed`` turns off the CSS hover highlight (index.css), as in the palette.
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
     for (const option of screen.getAllByRole('option')) expect(option.className).toContain('oa-menu-item-keyed')
-    fireEvent.keyDown(search(), { key: 'Enter' })
-    for (const option of within(levelList()).getAllByRole('option')) expect(option.className).toContain('oa-menu-item-keyed')
   })
 
-  it('saves the highlighted model with Enter and opens its levels, without closing', async () => {
-    const onDone = mock(() => {})
-    wrap(<RunPicker settings={settings({ model: 'anthropic:opus' })} focus="model" onDone={onDone} />)
-    fireEvent.keyDown(search(), { key: 'Enter' })
-    expect(lastPatch().model).toBe('anthropic:opus')
-    expect(onDone).not.toHaveBeenCalled()
-    expect(screen.queryByRole('searchbox')).toBeNull()
-    expect(levelList().getAttribute('aria-label')).toBe('Thinking for anthropic:opus')
-    // The keys go to the level list.
-    await frame()
-    expect(document.activeElement).toBe(levelList())
-  })
-
-  it('opens the highlighted model\'s levels with → once the caret is at the end of the search', () => {
+  it('has no second page and no chevrons: nothing drills in', () => {
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    const input = search() as HTMLInputElement
-    fireEvent.change(input, { target: { value: 'gpt' } })
-    // Mid-query, → only moves the caret.
-    input.setSelectionRange(1, 1)
-    fireEvent.keyDown(input, { key: 'ArrowRight' })
-    expect(setRun).not.toHaveBeenCalled()
-    input.setSelectionRange(3, 3)
-    fireEvent.keyDown(input, { key: 'ArrowRight' })
-    expect(lastPatch().model).toBe('openai:gpt-5')
-    expect(levelNames()).toEqual(["Defaultmodel's own level", 'Minimal', 'High'])
+    expect(document.querySelector('[data-opens-page]')).toBeNull()
+    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
+    expect(screen.getByRole('listbox', { name: 'Models' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Back to models/ })).toBeNull()
   })
 
-  it('marks the models that open a page with a chevron', () => {
-    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet'), model('local:qwen', [])] })} focus="model" onDone={() => {}} />)
-    expect(screen.getByRole('option', { name: /sonnet/ }).querySelector('[data-opens-page]')).not.toBeNull()
-    expect(screen.getByRole('option', { name: /qwen/ }).querySelector('[data-opens-page]')).toBeNull()
+  describe('Thinking footer', () => {
+    it("shows the checked model's levels, the agent's own level as its default", () => {
+      wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+      expect(thinking().getAttribute('aria-label')).toBe('Thinking for anthropic:sonnet')
+      expect(levelNames()).toEqual(['Low', 'Medium', 'High'])
+      expect(checkedLevel()).toBe('Medium')
+      expect(within(thinking()).getByRole('radio', { name: "Medium, the agent's default" })).toBeTruthy()
+    })
+
+    it('leads with Default when nothing sets a level, checked while none is set', () => {
+      wrap(<RunPicker settings={settings({ thinkingLevel: null, agentThinkingLevel: null })} focus="model" onDone={() => {}} />)
+      expect(levelNames()).toEqual(['Default', 'Low', 'Medium', 'High'])
+      expect(checkedLevel()).toBe('Default')
+      expect(within(thinking()).getByRole('radio', { name: "Default, the model's own level" })).toBeTruthy()
+    })
+
+    it('names a long level short on its segment and whole for screen readers', () => {
+      wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet', ['low', 'medium', 'high', 'xhigh', 'max'])] })} focus="model" onDone={() => {}} />)
+      expect(levelNames()).toEqual(['Low', 'Medium', 'High', 'XHigh', 'Max'])
+      expect(within(thinking()).getByRole('radio', { name: 'Extra high' })).toBeTruthy()
+    })
+
+    it('follows a model clicked while the picker is open, which stays open', () => {
+      const onDone = mock(() => {})
+      wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} />)
+      fireEvent.click(screen.getByRole('option', { name: /gpt-5/ }))
+      expect(onDone).not.toHaveBeenCalled()
+      expect(thinking().getAttribute('aria-label')).toBe('Thinking for openai:gpt-5')
+      // medium is not one of gpt-5's levels: back to its own.
+      expect(levelNames()).toEqual(['Default', 'Minimal', 'High'])
+      expect(checkedLevel()).toBe('Default')
+    })
+
+    it('saves a clicked level once the wait is over, and keeps the picker open', async () => {
+      const onDone = mock(() => {})
+      wrap(<RunPicker settings={settings({ thinkingLevel: 'high', agentThinkingLevel: null })} focus="model" onDone={onDone} />)
+      fireEvent.click(within(thinking()).getByRole('radio', { name: 'Low' }))
+      expect(checkedLevel()).toBe('Low')
+      expect(setRun).not.toHaveBeenCalled()
+      await levelSettles()
+      expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: 'low' })
+      expect(onDone).not.toHaveBeenCalled()
+    })
+
+    it("stores the agent's own level, and Default, as no override", async () => {
+      wrap(<RunPicker settings={settings({ thinkingLevel: 'high' })} focus="model" onDone={() => {}} />)
+      fireEvent.click(within(thinking()).getByRole('radio', { name: /^Medium/ }))
+      await levelSettles()
+      expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: null })
+    })
+
+    it('picks by position with a digit and closes with Enter, sending the level at once', () => {
+      const onDone = mock(() => {})
+      wrap(<RunPicker settings={settings({ thinkingLevel: null, agentThinkingLevel: null })} focus="model" onDone={onDone} />)
+      const group = thinking()
+      fireEvent.keyDown(group, { key: '3' })
+      expect(checkedLevel()).toBe('High')
+      fireEvent.keyDown(group, { key: 'Enter' })
+      expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: 'high' })
+      expect(onDone).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends a level still waiting when the picker goes away (Esc, a click outside)', () => {
+      const view = wrap(<RunPicker settings={settings({ thinkingLevel: null, agentThinkingLevel: null })} focus="model" onDone={() => {}} />)
+      fireEvent.click(within(thinking()).getByRole('radio', { name: 'Low' }))
+      expect(setRun).not.toHaveBeenCalled()
+      view.unmount()
+      expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: 'low' })
+    })
+
+    it('opens /think with the keys on the checked level', async () => {
+      wrap(<RunPicker settings={settings({ thinkingLevel: 'high', agentThinkingLevel: null })} focus="thinking" onDone={() => {}} />)
+      await frame()
+      expect(document.activeElement).toBe(within(thinking()).getByRole('radio', { name: 'High' }))
+    })
+
+    it('shows no Thinking for a model without levels', () => {
+      wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet', [])] })} focus="thinking" onDone={() => {}} />)
+      expect(screen.queryByRole('radiogroup', { name: /^Thinking for / })).toBeNull()
+      expect(screen.getByRole('listbox', { name: 'Models' })).toBeTruthy()
+    })
+  })
+
+  describe('keyboard only', () => {
+    it('starts in the search, and Enter picks the highlighted model and closes', async () => {
+      const onDone = mock(() => {})
+      wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} />)
+      await frame()
+      expect(document.activeElement).toBe(search())
+      fireEvent.change(search(), { target: { value: 'gpt' } })
+      fireEvent.keyDown(search(), { key: 'Enter' })
+      expect(lastPatch().model).toBe('openai:gpt-5')
+      expect(onDone).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes on Enter without saving again when the highlighted model already runs', () => {
+      const onDone = mock(() => {})
+      wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} />)
+      fireEvent.keyDown(search(), { key: 'Enter' })
+      expect(setRun).not.toHaveBeenCalled()
+      expect(onDone).toHaveBeenCalledTimes(1)
+    })
+
+    it("steps the highlighted model's level with ⌥→ from the search, picking the model first", async () => {
+      wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+      fireEvent.change(search(), { target: { value: 'opus' } })
+      fireEvent.keyDown(search(), { key: 'ArrowRight', altKey: true })
+      expect(setRun).toHaveBeenCalledWith({ model: 'anthropic:opus', thinkingLevel: 'medium' })
+      expect(thinking().getAttribute('aria-label')).toBe('Thinking for anthropic:opus')
+      expect(checkedLevel()).toBe('High')
+      await levelSettles()
+      expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: 'high' })
+    })
+
+    it('sends one save for several arrow presses, the last level', async () => {
+      wrap(<RunPicker settings={settings({ thinkingLevel: null, agentThinkingLevel: null })} focus="model" onDone={() => {}} />)
+      for (let i = 0; i < 3; i++) fireEvent.keyDown(search(), { key: 'ArrowRight', altKey: true })
+      expect(checkedLevel()).toBe('High')
+      await levelSettles()
+      expect(setRun.mock.calls).toEqual([[{ thinkingLevel: 'high' }]])
+    })
+
+    it('steps down with ⌥← and stops at the ends', async () => {
+      wrap(<RunPicker settings={settings({ thinkingLevel: 'low', agentThinkingLevel: null })} focus="model" onDone={() => {}} />)
+      fireEvent.keyDown(search(), { key: 'ArrowLeft', altKey: true })
+      fireEvent.keyDown(search(), { key: 'ArrowLeft', altKey: true })
+      expect(checkedLevel()).toBe('Default')
+    })
+
+    it('tells a screen reader the level ⌥→ picked, since focus stays in the search', () => {
+      wrap(<RunPicker settings={settings({ thinkingLevel: 'low', agentThinkingLevel: null })} focus="model" onDone={() => {}} />)
+      fireEvent.keyDown(search(), { key: 'ArrowRight', altKey: true })
+      expect(screen.getByRole('status').textContent).toBe('Thinking: Medium')
+    })
+
+    it('saves model and level with Enter after ⌥→, at once', () => {
+      const onDone = mock(() => {})
+      wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} />)
+      fireEvent.change(search(), { target: { value: 'opus' } })
+      fireEvent.keyDown(search(), { key: 'ArrowRight', altKey: true })
+      fireEvent.keyDown(search(), { key: 'Enter' })
+      expect(setRun.mock.calls.map((call) => call[0])).toEqual([{ model: 'anthropic:opus', thinkingLevel: 'medium' }, { thinkingLevel: 'high' }])
+      expect(onDone).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves a plain → to the caret', () => {
+      wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+      fireEvent.change(search(), { target: { value: 'gpt' } })
+      fireEvent.keyDown(search(), { key: 'ArrowRight' })
+      expect(setRun).not.toHaveBeenCalled()
+    })
+
+    it('says the keys in a line at the foot, on a desktop only', () => {
+      const view = wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+      expect(document.querySelector('[data-run-picker-hint]')?.textContent).toMatch(/^↑↓ model · (⌥|Alt\+)←→ thinking · ↵ done$/)
+      view.unmount()
+      wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} touch />)
+      expect(document.querySelector('[data-run-picker-hint]')).toBeNull()
+    })
   })
 
   it('picks a model with no levels and one account and closes', () => {
@@ -250,86 +391,15 @@ describe('RunPicker', () => {
     fireEvent.click(screen.getByRole('option', { name: /qwen/ }))
     expect(lastPatch().model).toBe('local:qwen')
     expect(onDone).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('listbox', { name: /^Thinking for / })).toBeNull()
   })
 
-  it('picks a level with ↑/↓ and Enter, saves it and closes', () => {
-    const onDone = mock(() => {})
-    wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} />)
-    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
-    // Opens on the level kept from the last model.
-    const highlighted = () => levelList().querySelector('[data-highlighted]')?.textContent
-    expect(highlighted()).toBe('Medium')
-    fireEvent.keyDown(levelList(), { key: 'ArrowDown' })
-    expect(highlighted()).toBe('High')
-    fireEvent.keyDown(levelList(), { key: 'Enter' })
-    expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: 'high' })
-    expect(onDone).toHaveBeenCalledTimes(1)
-  })
-
-  it('goes back to the models with ← or Backspace, keeping the search and the model highlighted', () => {
-    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    fireEvent.change(search(), { target: { value: 'o' } })
-    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
-    fireEvent.keyDown(levelList(), { key: 'ArrowLeft' })
-    expect((search() as HTMLInputElement).value).toBe('o')
-    expect(screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted')).map((o) => o.textContent)).toEqual(['opusClaude'])
-
-    fireEvent.keyDown(search(), { key: 'Enter' })
-    fireEvent.keyDown(levelList(), { key: 'Backspace' })
-    expect(screen.getByRole('searchbox', { name: 'Search models' })).toBeTruthy()
-  })
-
-  it('goes back from the back chip, which names the model', () => {
-    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back to models (anthropic:opus)' }))
-    expect(screen.getByRole('listbox', { name: 'Models' })).toBeTruthy()
-  })
-
-  it('puts the caret at the end of the kept search on the way back, so → opens the page again', async () => {
-    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    fireEvent.change(search(), { target: { value: 'opus' } })
-    fireEvent.keyDown(search(), { key: 'Enter' })
-    fireEvent.keyDown(levelList(), { key: 'ArrowLeft' })
-    await frame()
-    const input = search() as HTMLInputElement
-    expect(document.activeElement).toBe(input)
-    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 4])
-    fireEvent.keyDown(input, { key: 'ArrowRight' })
-    expect(levelList().getAttribute('aria-label')).toBe('Thinking for anthropic:opus')
-  })
-
-  it('opens on the running model\'s levels from /think', () => {
-    wrap(<RunPicker settings={settings({ thinkingLevel: 'high', agentThinkingLevel: null })} focus="thinking" onDone={() => {}} />)
-    expect(levelList().getAttribute('aria-label')).toBe('Thinking for anthropic:sonnet')
-    expect(screen.getByRole('option', { name: /High/ }).getAttribute('aria-selected')).toBe('true')
-  })
-
-  it('keeps page 1\'s height on the levels page, so the popover does not jump', () => {
-    const { container } = wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    const root = container.querySelector('[data-run-picker]') as HTMLElement
-    root.getBoundingClientRect = () => ({ height: 300 }) as DOMRect
-    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
-    expect((container.querySelector('[data-run-picker-page="levels"]') as HTMLElement).style.minHeight).toBe('300px')
-  })
-
-  it('taps a level in the phone sheet to pick it and close, on a full-height row', () => {
-    const onDone = mock(() => {})
-    wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} touch />)
-    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
-    const low = screen.getByRole('option', { name: /Low/ })
-    expect(low.className).toContain('min-h-(--phone-control)')
-    fireEvent.click(low)
-    expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: 'low' })
-    expect(onDone).toHaveBeenCalledTimes(1)
+  it('draws full-height rows in the phone sheet', () => {
+    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} touch />)
+    expect(screen.getByRole('option', { name: /opus/ }).className).toContain('min-h-(--phone-control)')
   })
 
   it('has no Reset to default or Make default', () => {
     wrap(<RunPicker settings={settings({ model: 'anthropic:opus' })} focus="model" onDone={() => {}} />)
-    expect(screen.queryByRole('button', { name: /Reset to default/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Make default/ })).toBeNull()
-    fireEvent.keyDown(search(), { key: 'Enter' })
     expect(screen.queryByRole('button', { name: /Reset to default/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Make default/ })).toBeNull()
   })
@@ -361,24 +431,24 @@ describe('RunPicker', () => {
     expect(lastPatch().model).toBeNull()
   })
 
-  it('searches, and Enter picks the match and opens its levels', async () => {
-    const onDone = mock(() => {})
-    wrap(<RunPicker settings={settings()} focus="model" onDone={onDone} />)
-    await frame()
-    expect(document.activeElement).toBe(search())
-    fireEvent.change(search(), { target: { value: 'gpt' } })
-    fireEvent.keyDown(search(), { key: 'Enter' })
-    expect(lastPatch().model).toBe('openai:gpt-5')
-    expect(onDone).not.toHaveBeenCalled()
-    expect(levelList().getAttribute('aria-label')).toBe('Thinking for openai:gpt-5')
+  it('does not pin the agent\'s own level when going back to the agent\'s model', () => {
+    wrap(<RunPicker settings={settings({ model: 'anthropic:opus' })} focus="model" onDone={() => {}} />)
+    fireEvent.click(screen.getByRole('option', { name: /sonnet/ }))
+    expect(setRun).toHaveBeenCalledWith({ model: null, thinkingLevel: null })
+  })
+
+  it('puts the session back when a model save is refused', async () => {
+    useAgentStore.setState({ setSessionRunSettings: (async () => false) as (patch: RunSettingsPatch) => Promise<boolean> })
+    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
+    await act(async () => { await Promise.resolve() })
+    expect(screen.getByRole('option', { name: /sonnet/ }).getAttribute('aria-selected')).toBe('true')
   })
 
   // The palette, Settings' model field and the @ picker all match loosely.
   it('finds a model by a loose query, as the other pickers do', () => {
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search models' }), { target: { value: 'gpt5' } })
-
+    fireEvent.change(search(), { target: { value: 'gpt5' } })
     // Ranked results have no heading: the provider's name trails the row.
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['gpt-5OpenAI'])
   })
@@ -387,11 +457,8 @@ describe('RunPicker', () => {
     const onDone = mock(() => {})
     const models = [model('agy:antigravity-claude-opus-4-6-thinking'), model('anthropic:sonnet'), model('anthropic:opus')]
     wrap(<RunPicker settings={settings({ models })} focus="model" onDone={onDone} />)
-
     fireEvent.change(search(), { target: { value: 'opus' } })
-
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['opusClaude', 'antigravity-claude-opus-4-6-thinkingAntigravity'])
-    // No provider headings in ranked results.
     expect(document.querySelector('[role="listbox"] .select-none')).toBeNull()
     fireEvent.keyDown(search(), { key: 'Enter' })
     expect(lastPatch().model).toBe('anthropic:opus')
@@ -403,106 +470,71 @@ describe('RunPicker', () => {
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
     const list = screen.getByRole('listbox', { name: 'Models' })
     list.getBoundingClientRect = () => ({ height: 240 }) as DOMRect
-
     fireEvent.change(search(), { target: { value: 'g' } })
     fireEvent.change(search(), { target: { value: 'gpt' } })
     expect(list.style.minHeight).toBe('240px')
-
     fireEvent.change(search(), { target: { value: '' } })
     expect(list.style.minHeight).toBe('')
   })
 
-  it('offers no "Default" level on the agent\'s model while the agent sets one: its level is the default', () => {
-    wrap(<RunPicker settings={settings()} focus="thinking" onDone={() => {}} />)
-    expect(levelNames()).toEqual(['Low', 'Mediumdefault', 'High'])
-  })
+  describe('Account footer', () => {
+    const open = () => fireEvent.click(screen.getByRole('button', { name: /^Account/ }))
 
-  it('stores the agent\'s own level on its model as no override', () => {
-    wrap(<RunPicker settings={settings({ thinkingLevel: 'high' })} focus="thinking" onDone={() => {}} />)
-    fireEvent.click(screen.getByRole('option', { name: /Medium/ }))
-    expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: null })
-  })
-
-  it('names every level in full on its row', () => {
-    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet', ['low', 'medium', 'high', 'xhigh', 'max'])] })} focus="thinking" onDone={() => {}} />)
-    expect(levelNames()).toEqual(['Low', 'Mediumdefault', 'High', 'Extra high', 'Max'])
-  })
-
-  it('checks a Default row when no thinking level is set, so the page always shows what is in effect', () => {
-    wrap(<RunPicker settings={settings({ thinkingLevel: null, agentThinkingLevel: null })} focus="thinking" onDone={() => {}} />)
-    expect(levelNames()).toEqual(["Defaultmodel's own level", 'Low', 'Medium', 'High'])
-    expect(screen.getByRole('option', { name: /Default/ }).getAttribute('aria-selected')).toBe('true')
-  })
-
-  it('goes back to the model\'s own level from Default once a level was picked', () => {
-    wrap(<RunPicker settings={settings({ thinkingLevel: 'high', agentThinkingLevel: null })} focus="thinking" onDone={() => {}} />)
-    expect(screen.getByRole('option', { name: /High/ }).getAttribute('aria-selected')).toBe('true')
-    fireEvent.click(screen.getByRole('option', { name: /Default/ }))
-    expect(setRun).toHaveBeenLastCalledWith({ thinkingLevel: null })
-  })
-
-  it('has no Auto row: picking an account locks it, and a cooling account says so', () => {
-    const accounts = [credential('work', 'Work'), credential('home', 'Home', { status: 'cooling_down' })]
-    const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
-    wrap(<RunPicker settings={settings({ accounts, providerInfo, credentialId: 'work', pinnedAccount: accounts[0], inUseAccount: accounts[0] })} focus="thinking" onDone={() => {}} />)
-
-    const group = screen.getByRole('radiogroup', { name: 'Anthropic account' })
-    expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('true')
-    expect(group.textContent).toContain('Cooling down')
-    expect(screen.queryByRole('radio', { name: /Auto/ })).toBeNull()
-    expect(group.querySelector('[data-in-use]')).toBeNull()
-
-    fireEvent.click(screen.getByRole('radio', { name: /Home/ }))
-    expect(setRun).toHaveBeenLastCalledWith({ credentialId: 'home' })
-  })
-
-  it('checks the account in use when nothing is locked', () => {
-    const accounts = [credential('work', 'Work'), credential('home', 'Home', { in_use: true })]
-    const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
-    wrap(<RunPicker settings={settings({ accounts, providerInfo, inUseAccount: accounts[1] })} focus="thinking" onDone={() => {}} />)
-    expect(screen.getByRole('radio', { name: /Home/ }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('false')
-  })
-
-  it('marks the account a locked session moved to as in use, and says it goes back', () => {
-    const accounts = [credential('work', 'Work', { status: 'cooling_down' }), credential('home', 'Home')]
-    const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
-    wrap(<RunPicker settings={settings({ accounts, providerInfo, credentialId: 'work', pinnedAccount: accounts[0], inUseAccount: accounts[1] })} focus="thinking" onDone={() => {}} />)
-    expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByRole('radio', { name: /Home/ }).querySelector('[data-in-use]')?.textContent).toBe('in use')
-    expect(screen.getByText('Back on Work when its limit resets.')).toBeTruthy()
-  })
-
-  it('offers Reconnect for a signed-out account, opening Settings → Models', () => {
-    const openSettings = mock((..._args: unknown[]) => {})
-    const original = useSettingsStore.getState().openSettings
-    useSettingsStore.setState({ openSettings })
-    try {
-      const onDone = mock(() => {})
-      const accounts = [credential('work', 'Work', { status: 'needs_reconnect' })]
+    it('has no Auto row: picking an account locks it, and a cooling account says so', () => {
+      const accounts = [credential('work', 'Work'), credential('home', 'Home', { status: 'cooling_down' })]
       const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
-      wrap(<RunPicker settings={settings({ accounts, providerInfo })} focus="thinking" onDone={onDone} />)
+      wrap(<RunPicker settings={settings({ accounts, providerInfo, credentialId: 'work', pinnedAccount: accounts[0], inUseAccount: accounts[0] })} focus="model" onDone={() => {}} />)
+      expect(screen.getByRole('button', { name: /^Account/ }).textContent).toContain('Work')
+      open()
+      const group = screen.getByRole('radiogroup', { name: 'Anthropic account' })
+      expect(within(group).getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('true')
+      expect(group.textContent).toContain('Cooling down')
+      expect(screen.queryByRole('radio', { name: /Auto/ })).toBeNull()
+      expect(group.querySelector('[data-in-use]')).toBeNull()
+      fireEvent.click(within(group).getByRole('radio', { name: /Home/ }))
+      expect(setRun).toHaveBeenLastCalledWith({ credentialId: 'home' })
+    })
 
-      fireEvent.click(screen.getByRole('button', { name: 'Reconnect Work…' }))
-      expect(openSettings).toHaveBeenCalledWith('models')
-      expect(onDone).toHaveBeenCalledTimes(1)
-    } finally {
-      useSettingsStore.setState({ openSettings: original })
-    }
+    it('checks the account in use when nothing is locked', () => {
+      const accounts = [credential('work', 'Work'), credential('home', 'Home', { in_use: true })]
+      const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
+      wrap(<RunPicker settings={settings({ accounts, providerInfo, inUseAccount: accounts[1] })} focus="model" onDone={() => {}} />)
+      open()
+      expect(screen.getByRole('radio', { name: /Home/ }).getAttribute('aria-checked')).toBe('true')
+      expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('false')
+    })
+
+    it('marks the account a locked session moved to as in use, and says it goes back', () => {
+      const accounts = [credential('work', 'Work', { status: 'cooling_down' }), credential('home', 'Home')]
+      const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
+      wrap(<RunPicker settings={settings({ accounts, providerInfo, credentialId: 'work', pinnedAccount: accounts[0], inUseAccount: accounts[1] })} focus="model" onDone={() => {}} />)
+      open()
+      expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('true')
+      expect(screen.getByRole('radio', { name: /Home/ }).querySelector('[data-in-use]')?.textContent).toBe('in use')
+      expect(screen.getByText('Back on Work when its limit resets.')).toBeTruthy()
+    })
+
+    it('opens by itself with Reconnect for a signed-out account, opening Settings → Models', () => {
+      const openSettings = mock((..._args: unknown[]) => {})
+      const original = useSettingsStore.getState().openSettings
+      useSettingsStore.setState({ openSettings })
+      try {
+        const onDone = mock(() => {})
+        const accounts = [credential('work', 'Work', { status: 'needs_reconnect' }), credential('home', 'Home')]
+        const providerInfo = { id: 'anthropic', label: 'Anthropic', stored_credentials: accounts, supports_credential_usage: false } as ProviderInfo
+        wrap(<RunPicker settings={settings({ accounts, providerInfo })} focus="model" onDone={onDone} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Reconnect Work…' }))
+        expect(openSettings).toHaveBeenCalledWith('models')
+        expect(onDone).toHaveBeenCalledTimes(1)
+      } finally {
+        useSettingsStore.setState({ openSettings: original })
+      }
+    })
   })
 
   it('has no Recent group, even after models were used', () => {
     window.localStorage.setItem('oa.recentModels.v1', JSON.stringify(['openai:gpt-5']))
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    expect(screen.queryByText('Recent')).toBeNull()
-  })
-
-  it('brings back the same list after a model is clicked: the row under the pointer stays the one picked', () => {
-    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    const before = screen.getAllByRole('option').map((o) => o.textContent)
-    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
-    fireEvent.keyDown(levelList(), { key: 'ArrowLeft' })
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(before)
     expect(screen.queryByText('Recent')).toBeNull()
   })
 
@@ -516,13 +548,10 @@ describe('RunPicker', () => {
   // pointer sends a mouse move without the mouse moving.
   it('leaves the highlight to the keyboard while the pointer rests on a row', () => {
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-    const highlighted = () => screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted')).map((o) => o.textContent)
     fireEvent.mouseMove(document.body, { clientX: 30, clientY: 30 })
-
     fireEvent.mouseMove(screen.getByRole('option', { name: /gpt-5/ }), { clientX: 30, clientY: 30 })
     // Still the running model (its row also says "default").
     expect(highlighted()).toEqual(['sonnetdefault'])
-
     fireEvent.mouseMove(screen.getByRole('option', { name: /gpt-5/ }), { clientX: 32, clientY: 34 })
     expect(highlighted()).toEqual(['gpt-5'])
   })
@@ -536,8 +565,7 @@ describe('RunPicker', () => {
         <RunPicker settings={settings({ models: [model('openai:gpt-5'), model('anthropic:sonnet'), model('anthropic:opus')] })} focus="model" onDone={() => {}} />
       </QueryClientProvider>,
     )
-    const highlighted = screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted'))
-    expect(highlighted.map((o) => o.textContent)).toEqual(['opus'])
+    expect(highlighted()).toEqual(['opus'])
   })
 
   it('keeps the level while the model list is still loading and the new model\'s levels are unknown, and closes', () => {
@@ -556,17 +584,5 @@ describe('RunPicker', () => {
     view.unmount()
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
     expect(screen.getByRole('listbox', { name: 'Models' }).hasAttribute('aria-busy')).toBe(false)
-  })
-
-  it('does not pin the agent\'s own level when going back to the agent\'s model', () => {
-    wrap(<RunPicker settings={settings({ model: 'anthropic:opus' })} focus="model" onDone={() => {}} />)
-    fireEvent.click(screen.getByRole('option', { name: /sonnet/ }))
-    expect(setRun).toHaveBeenCalledWith({ model: null, thinkingLevel: null })
-  })
-
-  it('opens /think on the models when the running model has nothing to pick', () => {
-    wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet', [])] })} focus="thinking" onDone={() => {}} />)
-    expect(screen.queryByRole('listbox', { name: /^Thinking for / })).toBeNull()
-    expect(screen.getByRole('listbox', { name: 'Models' })).toBeTruthy()
   })
 })

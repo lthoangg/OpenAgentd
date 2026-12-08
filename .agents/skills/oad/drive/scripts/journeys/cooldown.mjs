@@ -12,6 +12,8 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
   const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
   const accounts = picker.getByRole("radiogroup", { name: "9Router account" })
+  // The footer's Account row names the account in use and opens the list.
+  const accountRow = picker.getByRole("button", { name: /^Account/ })
   const settings = page.getByRole("dialog", { name: "Settings" })
   const keys = settings.getByRole("list", { name: "9Router keys" })
   const keyRow = (label) => keys.getByRole("listitem").filter({ hasText: label })
@@ -29,11 +31,12 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
     await newSessionInDemo()
   })
 
-  await step("pick 9Router's stub: its page lists both keys", async () => {
+  await step("pick 9Router's stub: its Account row lists both keys", async () => {
     await chip.click()
     await picker.getByRole("searchbox", { name: "Search models" }).fill("router9:stub")
-    if (phone) await picker.getByRole("listbox", { name: "Models" }).getByRole("option").first().click()
-    else await page.keyboard.press("Enter")
+    // A click keeps the picker open while the model has more to choose.
+    await picker.getByRole("listbox", { name: "Models" }).getByRole("option").first().click()
+    await accountRow.click()
     await expect(accounts.getByRole("radio")).toHaveCount(2)
     await expect(chip).toHaveAccessibleName(/^Model router9:stub/)
     await page.keyboard.press("Escape")
@@ -49,6 +52,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
 
   await step("the picker says the first key is cooling down", async () => {
     await send("/think")
+    await accountRow.click()
     await expect(accounts.getByRole("radio", { name: new RegExp(limited) })).toContainText("Cooling down")
     await expect(accounts.getByRole("radio", { name: new RegExp(spare) })).not.toContainText("Cooling down")
   })

@@ -87,7 +87,7 @@ describe('RunPicker — provider names', () => {
     const codex = screen.getByRole('group', { name: 'Codex' })
     expect(within(codex).getAllByRole('option').map((option) => option.textContent)).toEqual(['gpt-5'])
     fireEvent.click(within(codex).getByRole('option', { name: 'gpt-5' }))
-    expect(screen.getByRole('listbox', { name: 'Thinking for codex:gpt-5' })).toBeTruthy()
+    expect(screen.getByRole('radiogroup', { name: 'Thinking for codex:gpt-5' })).toBeTruthy()
   })
 
   it('still matches a typed "provider:" to that provider\'s models, ranked, each naming its provider', () => {

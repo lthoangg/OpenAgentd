@@ -37,6 +37,16 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     with `⌘.`/`Ctrl+.` (it was `⌘⇧A`/`Ctrl+Shift+A`), `/model`, `/think`, or
     **Model and Thinking…** in the palette or the View menu. On phones it is a
     bottom sheet.
+  - `[v3.68.0]` The picker is one pane again, with no model page: the models,
+    then a footer for the checked model with its thinking levels as one row
+    of segments (**Default** first) and, with two or more accounts, the
+    account in use and its quota, which opens the account list. A click on
+    a model keeps the picker open so its level can change; Enter picks and
+    closes as before. From the search, `⌥←`/`⌥→` (`Alt+←`/`Alt+→`) step the
+    highlighted model's level, so `opus` `⌥→` `⌥→` `↵` sets both; Tab moves
+    to Thinking (←/→, Home/End, 0–9) and then to Account. Levels stepped
+    with the arrows save once, when the keys rest. `/think` opens with the
+    keys on Thinking. A hint at the foot names the keys on a desktop.
   - The picker opens on the model that runs (highlighted and scrolled into
     view, so Enter keeps it), lists each model whole as `provider:model`,
     and when neither the session nor the agent sets a thinking level it says

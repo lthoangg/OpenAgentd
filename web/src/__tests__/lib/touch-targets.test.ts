@@ -138,7 +138,7 @@ describe('controls that measured under the size rule', () => {
       ['ui/search-bar.tsx', /filled\s*\? 'flex h-\(--phone-control\) /],
       ['ui/search-bar.tsx', /md:min-h-8 pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)'/],
       ['NewSession/WorkspacePicker.tsx', /aria-label="Filter workspaces"[\s\S]{0,600}pointer-coarse:h-9 phone:h-\(--phone-control\)/],
-      ['composer/RunPicker.tsx', /'h-7 text-sm pointer-coarse:h-9'/],
+      ['composer/RunPicker.tsx', /'h-8 text-sm pointer-coarse:h-9'/],
     ]
     for (const [file, pattern] of cases) expect([file, pattern.test(src(file))]).toEqual([file, true])
   })

@@ -1,11 +1,13 @@
-// The run picker's two pages: pick a model, then its thinking level on the
-// model's own page. Keys on a desktop, taps on a phone.
+// The run picker in one pane: the models, then a footer with the checked
+// model's thinking levels. Keys on a desktop, taps on a phone.
 // Feature notes: ../../features/run-picker.md
 export default async function runPicker({ page, expect, step, phone, newSessionInDemo, send, run, modelRequests }) {
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
   const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
   const models = picker.getByRole("listbox", { name: "Models" })
-  const levels = picker.getByRole("listbox", { name: "Thinking for anthropic:stub" })
+  const search = picker.getByRole("searchbox", { name: "Search models" })
+  const levels = picker.getByRole("radiogroup", { name: "Thinking for anthropic:stub" })
+  const level = (name) => levels.getByRole("radio", { name: new RegExp(`^${name}`) })
   // Each provider's models are a group named after it: another journey's provider may list a "stub" too.
   const anthropicStub = models.getByRole("group", { name: "Anthropic Claude" }).getByRole("option", { name: "stub", exact: true })
 
@@ -18,58 +20,52 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
     // while the model list is still loading"). Fast keys beat a slow registry.
     await expect(models).not.toHaveAttribute("aria-busy", "true")
     await expect(picker.getByRole("button", { name: /Reset to default|Make default/ })).toHaveCount(0)
+    // local:stub has no levels, so there is no Thinking row yet.
+    await expect(picker.getByRole("radiogroup", { name: /^Thinking for/ })).toHaveCount(0)
   })
 
-  await step("pick the Anthropic stub: its levels open on a page of their own", async () => {
+  await step("pick the Anthropic stub: its levels show under the models, on the same pane", async () => {
     if (phone) {
       await anthropicStub.click()
+      await expect(levels).toBeVisible()
+      await expect(level("Default")).toBeChecked()
+      await level("High").click()
     } else {
-      await picker.getByRole("searchbox", { name: "Search models" }).fill("anthropic:stub")
-      await page.keyboard.press("Enter")
+      // From the search: ⌥→ picks the highlighted model, then steps its level.
+      await search.fill("anthropic:stub")
+      for (let i = 0; i < 3; i++) await page.keyboard.press("Alt+ArrowRight")
+      await expect(search).toBeFocused()
+      await expect(picker.getByRole("status")).toHaveText("Thinking: High")
     }
-    await expect(levels).toBeVisible()
-    await expect(models).toHaveCount(0)
-    await expect(levels.getByRole("option")).toHaveText([/^Default/, "Low", "Medium", "High"])
-    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub\. /)
+    await expect(models).toBeVisible()
+    await expect(levels.getByRole("radio")).toHaveText(["Default", "Low", "Medium", "High"])
+    await expect(level("High")).toBeChecked()
+    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub, thinking High\. /)
   })
 
-  await step("go back to the models, then open the page again", async () => {
-    if (phone) {
-      await picker.getByRole("button", { name: "Back to models (anthropic:stub)" }).click()
-      await expect(models).toBeVisible()
-      await anthropicStub.click()
-    } else {
-      await page.keyboard.press("ArrowLeft")
-      await expect(models).toBeVisible()
-      // The search and the highlight are as they were.
-      await expect(picker.getByRole("searchbox", { name: "Search models" })).toHaveValue("anthropic:stub")
-      await expect(models.locator("[data-highlighted]")).toHaveText(/^stub/)
-      // The keys are back in the search (a frame after the page goes).
-      await expect(picker.getByRole("searchbox", { name: "Search models" })).toBeFocused()
-      await page.keyboard.press("ArrowRight")
-    }
-    await expect(levels).toBeVisible()
-  })
-
-  await step("pick High: the picker closes and the chip names it", async () => {
-    if (phone) {
-      await levels.getByRole("option", { name: "High" }).click()
-    } else {
-      await expect(levels).toBeFocused()
-      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown")
-      await expect(levels.locator("[data-highlighted]")).toHaveText("High")
-      await page.keyboard.press("Enter")
-    }
+  await step("close it: the chip names the level", async () => {
+    await page.keyboard.press(phone ? "Escape" : "Enter")
     await expect(picker).toBeHidden()
     await expect(chip).toHaveAccessibleName(/^Model anthropic:stub, thinking High\. /)
   })
 
-  await step("/think opens on the running model's levels", async () => {
+  await step("/think opens with the running model's level in view", async () => {
     await send("/think")
     await expect(levels).toBeVisible()
-    await expect(levels.getByRole("option", { name: "High" })).toHaveAttribute("aria-selected", "true")
-    await page.keyboard.press("Escape")
+    await expect(level("High")).toBeChecked()
+    if (!phone) {
+      // The keys are on Thinking: ← and → move the level, Enter closes.
+      await expect(level("High")).toBeFocused()
+      await page.keyboard.press("ArrowLeft")
+      await expect(level("Medium")).toBeChecked()
+      await page.keyboard.press("ArrowRight")
+      await expect(level("High")).toBeChecked()
+      await page.keyboard.press("Enter")
+    } else {
+      await page.keyboard.press("Escape")
+    }
     await expect(picker).toBeHidden()
+    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub, thinking High\. /)
   })
 
   await step("the turn runs with the level picked", async () => {

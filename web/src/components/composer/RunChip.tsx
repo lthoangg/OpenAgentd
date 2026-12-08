@@ -196,8 +196,9 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
         sideOffset={8}
         role="dialog"
         aria-label="Model and thinking"
-        // Wide enough for a long `provider:model` beside "default" and its check.
-        className="w-[min(28rem,calc(100vw-1rem))] gap-0 p-1.5"
+        // Wide enough for a long `provider:model` beside "default" and its
+        // check, and for six thinking segments beside their label.
+        className="w-[min(30rem,calc(100vw-1rem))] gap-0 p-1.5"
         returnFocus={returnFocus}
       >
         <RunPicker settings={settings} focus={focus} onDone={() => setOpen(false)} />

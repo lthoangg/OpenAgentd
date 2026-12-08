@@ -1,11 +1,11 @@
 /**
- * The run picker's account list is on a model's page, under its levels, and
- * follows the model picked while the picker is open: a model from another
- * provider lists that provider's accounts at once, so one can be picked
- * without reopening the picker.
+ * The run picker's Account row sits in the footer under Thinking and follows
+ * the model picked while the picker is open: a model from another provider
+ * shows that provider's accounts at once, so one can be picked without
+ * reopening the picker.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import type { ProviderInfo, StoredCredential } from '@/api/client'
@@ -54,6 +54,7 @@ function mount(onDone = () => {}, models = [model('anthropic:sonnet'), model('co
   )
 }
 
+const accountRow = () => screen.getByRole('button', { name: /^Account/ })
 const accountList = () => screen.getByRole('radiogroup', { name: /account/ })
 const accountNames = () => within(accountList()).getAllByRole('radio').map((radio) => radio.textContent)
 
@@ -69,15 +70,26 @@ afterEach(() => {
 })
 
 describe('RunPicker — accounts follow the model', () => {
-  it("lists the new provider's accounts on its page as soon as its model is clicked", () => {
+  it('names the account in use on one row, which opens the list', () => {
     mount()
-    // The models page lists models only.
+    expect(accountRow().textContent).toContain('Claude Work')
+    expect(accountRow().getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('radiogroup', { name: /account/ })).toBeNull()
+    fireEvent.click(accountRow())
+    expect(accountList().getAttribute('aria-label')).toBe('Claude account')
+    fireEvent.click(within(accountList()).getByRole('radio', { name: /Claude Home/ }))
+    expect(useAgentStore.getState().sessionCredentialId).toBe('c2')
+  })
 
+  it("shows the new provider's accounts as soon as its model is clicked, and stays open", () => {
+    const onDone = mock(() => {})
+    mount(onDone)
     fireEvent.click(screen.getByRole('option', { name: /gpt-5/ }))
+    expect(onDone).not.toHaveBeenCalled()
 
+    expect(accountRow().textContent).toContain('Codex Team')
+    fireEvent.click(accountRow())
     expect(accountList().getAttribute('aria-label')).toBe('Codex account')
-    expect(accountNames().join('|')).toContain('Codex Team')
     expect(accountNames().join('|')).not.toContain('Claude')
     // The new provider starts on its account in use, and an account can be picked right away.
     expect(within(accountList()).getByRole('radio', { name: /Codex Team/ }).getAttribute('aria-checked')).toBe('true')
@@ -85,41 +97,21 @@ describe('RunPicker — accounts follow the model', () => {
     expect(useAgentStore.getState().sessionCredentialId).toBe('x2')
   })
 
-  it('keeps the picker open on Enter for a model of another provider, with its levels and accounts', async () => {
+  it('picks an account with Enter and closes', () => {
     const onDone = mock(() => {})
     mount(onDone)
-    const search = screen.getByRole('searchbox', { name: 'Search models' })
-    fireEvent.change(search, { target: { value: 'gpt-5' } })
-    fireEvent.keyDown(search, { key: 'Enter' })
-
-    expect(onDone).not.toHaveBeenCalled()
-    expect(useAgentStore.getState().sessionModel).toBe('codex:gpt-5')
-    expect(screen.getByRole('listbox', { name: 'Thinking for codex:gpt-5' })).toBeTruthy()
-
-    // Enter on an account picks it and closes, as Enter on a model does.
-    const personal = within(accountList()).getByRole('radio', { name: /Codex Personal/ })
-    fireEvent.keyDown(personal, { key: 'Enter' })
-    expect(useAgentStore.getState().sessionCredentialId).toBe('x2')
+    fireEvent.click(accountRow())
+    fireEvent.keyDown(within(accountList()).getByRole('radio', { name: /Claude Home/ }), { key: 'Enter' })
+    expect(useAgentStore.getState().sessionCredentialId).toBe('c2')
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it("opens the running model's page on Enter, so its account changes without changing model", () => {
+  it('keeps the picker open for a model with no levels but several accounts, showing only Account', () => {
     const onDone = mock(() => {})
-    mount(onDone)
-    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search models' }), { key: 'Enter' })
-    expect(onDone).not.toHaveBeenCalled()
-    expect(accountList().getAttribute('aria-label')).toBe('Claude account')
-    fireEvent.click(within(accountList()).getByRole('radio', { name: /Claude Home/ }))
-    expect(useAgentStore.getState().sessionCredentialId).toBe('c2')
-  })
-
-  it('opens an accounts-only page for a model with no levels, with the checked account focused', async () => {
-    mount(() => {}, [model('anthropic:sonnet'), model('codex:gpt-5', [])])
+    mount(onDone, [model('anthropic:sonnet'), model('codex:gpt-5', [])])
     fireEvent.click(screen.getByRole('option', { name: /gpt-5/ }))
-
-    expect(screen.queryByRole('listbox', { name: /^Thinking for / })).toBeNull()
-    expect(accountList().getAttribute('aria-label')).toBe('Codex account')
-    await act(async () => { await new Promise((r) => requestAnimationFrame(r)) })
-    expect(document.activeElement).toBe(within(accountList()).getByRole('radio', { name: /Codex Team/ }))
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.queryByRole('radiogroup', { name: /^Thinking for / })).toBeNull()
+    expect(accountRow().textContent).toContain('Codex Team')
   })
 })

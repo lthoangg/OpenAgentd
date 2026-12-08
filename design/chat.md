@@ -125,20 +125,24 @@ stacked chip (below) is 36px: its two lines need it.
   end, everywhere a model is named; a phone shows that end alone. Under 520px
   of composer width (container query) the chip stacks into two lines.
 - **The run picker** (⌘., `/model`, `/think`, the palette's "Model and
-  Thinking…") is one surface for all three, in two pages as the palette's
-  are. The first is the model search and list; a › marks a model with a page
-  of its own. Picking it (Enter, → at the end of the search, a click or a
-  tap) saves it and moves to that page: a "‹ model" back chip and
-  "Thinking", the model's levels as full rows (Default first while the model
-  decides, the agent's level tagged "default"; Extra high whole, the chip
-  says XHigh), then the provider's accounts with state and quota left. ↑/↓
-  and Enter pick a level and close; ← or Backspace go back with the search
-  and highlight as they were; the page keeps the first one's height.
-  `/think` opens on the running model's page. A model with no levels and
-  one account is picked and closes. No Reset or Make default: the agent's
-  own model and level save no override. A popover on desktop and tablet, a
-  bottom sheet on phones. Every pick saves on the session at once; a refused save puts the
-  previous choice back and says so. The search is borderless over a hairline
+  Thinking…") is one pane for all three: the model search and list, then a
+  footer on the sidebar wash for the checked model. Its **Thinking** row is a
+  segmented control of the model's levels (Default first while the model
+  decides, the agent's level named its default; XHigh on the segment, Extra
+  high to a screen reader); its **Account** row names the account in use
+  with its quota and opens the provider's accounts beneath it (open from
+  the start while one is signed out). A click on a model picks it and keeps
+  the picker open while it has levels or accounts; a model with neither is
+  picked and closes. Keyboard only: ↑/↓ and Enter pick a model and close;
+  ⌥←/⌥→ (Alt elsewhere) step the highlighted model's level from the search,
+  picking it first; Tab reaches Thinking (←/→, Home/End, 0–9 by position,
+  Enter closes) and then Account. A line at the foot says so on desktop.
+  `/think` opens with the keys on the checked level. A level saves 300 ms
+  after the last arrow, one save for several presses, and closing sends one
+  still waiting. No Reset or Make default: the agent's own model and level
+  save no override. A popover on desktop and tablet (30rem), a bottom sheet
+  on phones with Mode under the footer. Every pick saves on the session; a
+  refused save puts the previous choice back and says so. The search is borderless over a hairline
   like the other pickers, matches with fuzzysort and ranks in one list; the
   list keeps its height while a search narrows it, so the field never moves
   under the typing. A popover placed above its trigger is held by its bottom

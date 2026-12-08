@@ -23,8 +23,7 @@ export function ErrorDetails({ of, error, className }: {
       <Button
         type="button"
         variant="link"
-        size="sm"
-        className="h-auto px-0!"
+        size="inline"
         aria-expanded={open}
         aria-label={`Details of the error from ${of}`}
         onClick={() => setOpen((was) => !was)}

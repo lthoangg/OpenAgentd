@@ -41,7 +41,7 @@ export function pageWithErrors(errors: TaskFormErrors, page: TaskFormPage): Task
  */
 export function TaskPageButton({ page, onChange }: { page: TaskFormPage; onChange: (page: TaskFormPage) => void }) {
   return (
-    <Button type="button" variant="link" data-enter-skip="" className="mr-auto px-0" onClick={() => onChange(page === 'main' ? 'more' : 'main')}>
+    <Button type="button" variant="link" size="inline" data-enter-skip="" className="mr-auto" onClick={() => onChange(page === 'main' ? 'more' : 'main')}>
       {page === 'main' ? 'More options' : 'Back'}
     </Button>
   )
@@ -164,7 +164,8 @@ export function TaskFields({
               type="number"
               inputMode="numeric"
               min="1"
-              className={`h-9 w-24! flex-none ${FIELD_CLASS}`}
+              fullWidth={false}
+              className={`h-9 w-24 flex-none ${FIELD_CLASS}`}
               value={values.max_runs ?? ''}
               onChange={(e) => set('max_runs', e.target.value ? Number(e.target.value) : null)}
               placeholder="No limit"
@@ -287,7 +288,8 @@ export function TaskFields({
                 id={id('time')}
                 type="time"
                 enterKeyHint="next"
-                className={`h-9 w-28! flex-none tabular-nums ${FIELD_CLASS}`}
+                fullWidth={false}
+                className={`h-9 w-28 flex-none tabular-nums ${FIELD_CLASS}`}
                 value={values.time}
                 onChange={(e) => set('time', e.target.value)}
                 aria-label="Time"

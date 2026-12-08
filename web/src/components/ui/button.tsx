@@ -80,6 +80,10 @@ const SIZE = {
   // 28px desktop-dense icon action (panel headers, detail panes). Touch still
   // gets the 36px coarse-pointer floor like every other Button (index.css).
   'icon-dense': 'size-7 p-0 rounded-control',
+  // A link inside a sentence (variant="link"): no box of its own, the
+  // sentence's own size, and a touch area around it instead of the touch
+  // floor, which would stretch the line (index.css).
+  inline:   'relative touch-hit h-auto p-0 align-baseline',
 } as const
 
 // ─── buttonVariants helper (kept for external consumers) ─────────────────────
@@ -109,6 +113,7 @@ function Button({ className, variant = 'secondary', size = 'default', pending = 
       ref={ref}
       data-slot="button"
       data-variant={variant}
+      data-size={size}
       className={cn(buttonVariants({ variant, size }), className)}
       disabled={disabled || pending}
       aria-busy={pending || undefined}

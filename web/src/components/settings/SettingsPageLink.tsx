@@ -11,7 +11,7 @@ import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStor
 export function SettingsPageLink({ to }: { to: SettingsSection }) {
   const setSection = useSettingsStore((s) => s.setSection)
   return (
-    <Button variant="link" size="xs" className="h-auto px-0 align-baseline" onClick={() => setSection(to)}>
+    <Button variant="link" size="inline" onClick={() => setSection(to)}>
       {pageLabel(to)}
     </Button>
   )

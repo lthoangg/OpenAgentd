@@ -99,7 +99,8 @@ export function useSummariesPart(): SettingsPart {
             aria-label="Summarize when a chat reaches"
             value={threshold === null ? '' : String(threshold)}
             onChange={(e) => draft.patch({ prompt_token_threshold: parseOptionalInt(e.target.value) })}
-            className="h-9 w-32! no-spin text-right font-mono tabular-nums"
+            fullWidth={false}
+            className="h-9 w-32 no-spin text-right font-mono tabular-nums"
           />
           <span className="text-xs text-(--color-text-2)">tokens</span>
         </PanelRow>
@@ -130,7 +131,8 @@ export function useSummariesPart(): SettingsPart {
                 aria-label="Only once it is this full"
                 value={idlePercent === null ? '' : String(idlePercent)}
                 onChange={(e) => draft.patch({ idle_compaction_percent: parseOptionalInt(e.target.value) })}
-                className="h-9 w-20! md:w-24! no-spin text-right font-mono tabular-nums"
+                fullWidth={false}
+                className="h-9 w-20 md:w-24 no-spin text-right font-mono tabular-nums"
               />
               <span className="text-xs text-(--color-text-muted)" aria-hidden="true">%</span>
             </div>

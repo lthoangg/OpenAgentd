@@ -9,7 +9,6 @@ import { openExternalUrl } from '@/lib/open-external'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { MarkdownBlock } from '@/utils/markdown'
-import { cn } from '@/lib/utils'
 import { LoadError } from '@/components/ui/load-error'
 import { NO_RELEASE_NOTES, releaseNotesFailed, releaseNotesOf, releaseNotesStep } from './release-notes-state'
 
@@ -51,8 +50,8 @@ export function ReleaseNotesButton({ version, fallbackNotes, className }: Releas
       <Button
         type="button"
         variant="link"
-        size="sm"
-        className={cn('h-auto px-0 pointer-coarse:min-h-9 phone:min-h-(--phone-control)', className)}
+        size="inline"
+        className={className}
         onClick={openNotes}
       >
         See release notes

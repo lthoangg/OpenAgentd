@@ -1954,3 +1954,14 @@ html[data-qr-scanning] body > :not([data-qr-scan-overlay]) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
+
+/* An inline link button (Button size="inline") sits in a sentence: no touch
+   floor, which would stretch the line; ``touch-hit`` widens its target
+   instead. Last in the file, so it outranks the Android floor of equal
+   weight. */
+@media (pointer: coarse) {
+  html [data-slot="button"][data-size="inline"] {
+    min-height: 0;
+    min-width: 0;
+  }
+}

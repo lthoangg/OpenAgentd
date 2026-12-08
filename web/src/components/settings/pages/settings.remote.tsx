@@ -129,7 +129,7 @@ function RolesFold({ roles, onChange, disabled }: { roles: Roles; onChange: (rol
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-2">
         <p>Use as: {words}</p>
-        <Button variant="link" size="sm" className="h-auto px-0" aria-expanded={open} aria-controls="remote-roles" onClick={() => setOpen((o) => !o)}>
+        <Button variant="link" size="inline" aria-expanded={open} aria-controls="remote-roles" onClick={() => setOpen((o) => !o)}>
           {open ? 'Done' : 'Change'}
         </Button>
       </div>
@@ -338,7 +338,7 @@ export function RemoteControlSection({ around }: {
   }
   const lostPhone = !readOnly && (
     <p>
-      <Button variant="link" size="sm" className="h-auto px-0!" disabled={busy} onClick={useRecoveryCode}>
+      <Button variant="link" size="inline" disabled={busy} onClick={useRecoveryCode}>
         Lost your phone? Use your recovery code
       </Button>
     </p>
@@ -388,7 +388,7 @@ export function RemoteControlSection({ around }: {
                       ) : (
                         <p>
                           Have an invitation link?{' '}
-                          <Button variant="link" size="sm" className="h-auto px-0!" disabled={busy} onClick={() => sendPairing({ type: 'withLink' })}>
+                          <Button variant="link" size="inline" disabled={busy} onClick={() => sendPairing({ type: 'withLink' })}>
                             Join with a link
                           </Button>
                         </p>
@@ -402,7 +402,7 @@ export function RemoteControlSection({ around }: {
                         />
                       ) : (
                         <p>
-                          <Button variant="link" size="sm" className="h-auto px-0!" disabled={busy} onClick={() => sendPairing({ type: 'withCode', open: true })}>
+                          <Button variant="link" size="inline" disabled={busy} onClick={() => sendPairing({ type: 'withCode', open: true })}>
                             Lost your phone? Use your recovery code
                           </Button>
                         </p>
@@ -520,7 +520,7 @@ export function RemoteControlSection({ around }: {
                 </div>
                 <p>
                   No matching number on your phone?{' '}
-                  <Button variant="link" size="sm" className="h-auto px-0!" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button>
+                  <Button variant="link" size="inline" disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button>
                   : this computer joins nothing.
                 </p>
               </>

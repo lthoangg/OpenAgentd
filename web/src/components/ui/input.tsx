@@ -14,9 +14,13 @@ import { useCallback, useEffect, useRef, type ComponentPropsWithRef } from 'reac
 import { cn } from '@/lib/utils'
 import { shake } from '@/lib/shake'
 
-type InputProps = ComponentPropsWithRef<'input'>
+type InputProps = ComponentPropsWithRef<'input'> & {
+  /** Fill the row (default). `false` leaves the width to the caller's class (a
+   *  number field's `w-20`): `cn` does not merge, so w-full would fight it. */
+  fullWidth?: boolean
+}
 
-function Input({ className, ref, ...props }: InputProps) {
+function Input({ className, ref, fullWidth = true, ...props }: InputProps) {
   const inner = useRef<HTMLInputElement | null>(null)
   const setRefs = useCallback((node: HTMLInputElement | null) => {
     inner.current = node
@@ -39,7 +43,8 @@ function Input({ className, ref, ...props }: InputProps) {
       autoCorrect="off"
       className={cn(
         // Layout
-        'w-full min-w-0 rounded-control border',
+        fullWidth && 'w-full',
+        'min-w-0 rounded-control border',
         // Surface
         'border-(--color-border) bg-(--bg-input)',
         // Typography

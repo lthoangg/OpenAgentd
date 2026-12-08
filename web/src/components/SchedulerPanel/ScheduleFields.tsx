@@ -41,7 +41,8 @@ export function IntervalField({
       <Input
         id={id}
         enterKeyHint="next"
-        className={`h-9 w-20! flex-none ${FIELD_CLASS}`}
+        fullWidth={false}
+        className={`h-9 w-20 flex-none ${FIELD_CLASS}`}
         type="number"
         inputMode="numeric"
         min="1"

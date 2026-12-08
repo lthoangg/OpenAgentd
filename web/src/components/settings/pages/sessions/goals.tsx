@@ -87,7 +87,8 @@ export function useGoalsPart(): SettingsPart {
             aria-label="Turns per goal"
             value={Number.isFinite(maxTurns) ? String(maxTurns) : ''}
             onChange={(e) => draft.patch({ max_turns: parseInt(e.target.value, 10) })}
-            className="h-9 w-20! md:w-24! no-spin text-right font-mono tabular-nums"
+            fullWidth={false}
+            className="h-9 w-20 md:w-24 no-spin text-right font-mono tabular-nums"
           />
           <span className="text-xs text-(--color-text-2)">turns</span>
         </PanelRow>

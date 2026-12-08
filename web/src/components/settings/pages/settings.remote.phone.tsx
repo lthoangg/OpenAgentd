@@ -215,7 +215,7 @@ export function PhoneAccountContent() {
             )}
             {cancelButton}
             <p>
-              <Button variant="link" size="sm" className="h-auto px-0!" disabled={busy} onClick={useRecoveryCode}>
+              <Button variant="link" size="inline" disabled={busy} onClick={useRecoveryCode}>
                 Lost your phone? Use your recovery code
               </Button>
             </p>

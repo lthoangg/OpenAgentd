@@ -279,8 +279,7 @@ export function ModelSetupCard({
                 <Button
                   type="button"
                   variant="link"
-                  size="xs"
-                  className="relative touch-hit h-auto px-0!"
+                  size="inline"
                   onClick={() => { void openExternalUrl(selected.docs_url) }}
                 >
                   Get a key

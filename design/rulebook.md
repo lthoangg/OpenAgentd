@@ -119,8 +119,8 @@ shortcut reads `Name (⌘X)`. Dates follow Components → Dates.
 #### Buttons
 
 **Buttons** ship four kinds and a link (`primary`, `secondary`, `quiet`,
-`danger`, `link`) across nine standard sizes (`xs`, `sm`, `default`,
-`lg`, `trigger`, `icon`, `icon-sm`, `icon-dense`, `icon-xs`). No variant has a
+`danger`, `link`) across ten standard sizes (`xs`, `sm`, `default`,
+`lg`, `trigger`, `icon`, `icon-sm`, `icon-dense`, `icon-xs`, `inline`). No variant has a
 border, and every label is regular weight. `primary` is filled with Bark and
 `on-accent` text; `secondary` sits on the keycap wash and steps half way to a
 chosen fill on hover (`fill-key-hover`); `quiet` is text until hovered
@@ -144,6 +144,7 @@ hand-rolled `<button>`.
 | `icon-sm` | **32×32px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton size="md"`: a bar beside 32px controls |
 | `icon-dense` | **28×28px** | `p-0` | 14px | — | `rounded-control` (10px) | `IconButton` (default): toolbars, headers, find bars |
 | `icon` | **36×36px** | `p-0` | 14px | — | `rounded-control` (10px) | Standard standalone icon actions |
+| `inline` | **text** | none | — | the sentence's | none | A `link` inside a sentence; `touch-hit`, no touch floor |
 
 #### Phone scale
 

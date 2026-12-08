@@ -145,7 +145,7 @@ export function ModelsSettingsPage() {
               {statusCounts.hidden > 0 && statusFilter !== 'hidden' && (
                 <>
                   {' '}
-                  <Button variant="link" size="xs" className="h-auto px-0 align-baseline" onClick={() => setStatusFilter('hidden')}>
+                  <Button variant="link" size="inline" onClick={() => setStatusFilter('hidden')}>
                     {`${statusCounts.hidden} hidden`}
                   </Button>
                 </>

@@ -63,8 +63,8 @@ export function WorktreeFields({ name, branch, onNameChange, onBranchChange }: {
           <Button
             type="button"
             variant="link"
-            size="xs"
-            className="shrink-0 px-0"
+            size="inline"
+            className="shrink-0"
             onClick={() => { onBranchChange(derived); setEditingBranch(true) }}
           >
             Change

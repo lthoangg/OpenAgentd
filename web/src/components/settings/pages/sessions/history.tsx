@@ -106,7 +106,8 @@ export function useHistoryPart(): SettingsPart {
                   setTypedZero(next === 0)
                   draft.patch({ retention_days: next })
                 }}
-                className="h-9 w-20! md:w-24! no-spin text-right font-mono tabular-nums"
+                fullWidth={false}
+                className="h-9 w-20 md:w-24 no-spin text-right font-mono tabular-nums"
               />
               <span className="text-xs text-(--color-text-2)">days</span>
             </div>

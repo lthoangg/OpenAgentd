@@ -150,7 +150,7 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
             <>
               {candidate && asked && chosen ? (
                 <>
-                  <Button variant="link" size="sm" className="h-auto p-0" aria-expanded={details} onClick={() => setDetails((open) => !open)}>
+                  <Button variant="link" size="inline" aria-expanded={details} onClick={() => setDetails((open) => !open)}>
                     Details
                   </Button>
                   <Collapsible open={details} innerClassName="space-y-3">

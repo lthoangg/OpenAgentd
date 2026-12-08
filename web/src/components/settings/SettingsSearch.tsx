@@ -75,7 +75,7 @@ export function SettingsSearchResults({
 }) {
   if (!search.searching) return null
   if (search.hits.length === 0) {
-    return <p className={cn('px-2.5 pt-4 text-xs text-(--color-text-muted)', className)}>No settings match “{search.query.trim()}”.</p>
+    return <p className={cn('px-2.5 pt-4 text-xs text-(--color-text-muted)', className)}>No settings match "{search.query.trim()}".</p>
   }
   return (
     <ul aria-label="Search results" className={cn('flex flex-col gap-0.5 pt-2', className)}>

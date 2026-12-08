@@ -388,6 +388,12 @@ const RULES: Rule[] = [
     },
   },
   {
+    name: 'curly-quote',
+    why: 'UI text uses straight quotes and apostrophes (DESIGN.md → Rulebook 11), as the OS types them; curly ones in one string and straight in the next read as two voices',
+    pattern: /[‘’“”]/g,
+    allow: {},
+  },
+  {
     name: 'three-dot-ellipsis',
     why: 'UI text uses the ellipsis character "…", not three dots',
     // A string that reads as words and ends in "...": 'Loading release notes...'.

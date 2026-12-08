@@ -62,13 +62,13 @@ describe('Sidebar workspace trust flow', () => {
       await user.click(await waitFor(() => screen.getByLabelText('Actions for agentd')))
       await user.click(screen.getByRole('menuitem', { name: 'Locate folder…' }))
       // The server's folder browser opens in the old folder's parent.
-      const dialog = (await screen.findByText('Locate “agentd”')).closest('[data-dialog-content]') as HTMLElement
+      const dialog = (await screen.findByText('Locate "agentd"')).closest('[data-dialog-content]') as HTMLElement
       await waitFor(() => expect(calls.some((c) => c.url.includes('/workspace/browse?path=%2Frepo'))).toBe(true))
       await user.click(await within(dialog).findByRole('button', { name: 'openagentd' }))
       await user.click(within(dialog).getByRole('button', { name: 'Use this folder' }))
 
       // A dry run counts what moves; the merge is called out.
-      const confirm = await screen.findByText('Move “agentd” to this folder?')
+      const confirm = await screen.findByText('Move "agentd" to this folder?')
       const box = confirm.closest('[data-dialog-content]') as HTMLElement
       expect(calls.find((c) => c.url.includes('/relocate'))?.body).toEqual({ from: '/repo/agentd', to: '/repo', dry_run: true })
       expect(Array.from(box.querySelectorAll('[data-relocate-moves] li')).map((li) => li.textContent)).toEqual([
@@ -77,10 +77,10 @@ describe('Sidebar workspace trust flow', () => {
         '3 automations',
         'Groups: backend, release',
       ])
-      expect(box.querySelector('[data-relocate-merge]')?.textContent).toBe('“repo” is already in the sidebar with 2 sessions. They are merged into one workspace.')
+      expect(box.querySelector('[data-relocate-merge]')?.textContent).toBe('"repo" is already in the sidebar with 2 sessions. They are merged into one workspace.')
 
       await user.click(within(box).getByRole('button', { name: 'Move workspace' }))
-      await waitFor(() => expect(screen.queryByText('Move “agentd” to this folder?')).toBeNull())
+      await waitFor(() => expect(screen.queryByText('Move "agentd" to this folder?')).toBeNull())
       expect(calls.filter((c) => c.url.includes('/relocate')).at(-1)?.body).toEqual({ from: '/repo/agentd', to: '/repo', dry_run: false })
       // The saved list and the last-opened pointer follow the folder.
       const saved = JSON.parse(localStorage.getItem('oa-coding-workspaces') ?? '[]') as Array<{ id: string; path: string }>

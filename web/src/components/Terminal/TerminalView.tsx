@@ -23,7 +23,7 @@
  * the terminal owns its touches. xterm.js 6 handles none, so
  * `useTerminalTouch` does: drag scrolls, hold opens the menu, hold and drag
  * sends arrows, double tap sends Tab, pinch sizes the text. xterm selects
- * only with a mouse, so the menu's Select Text opens the output as plain
+ * only with a mouse, so the menu's Select text opens the output as plain
  * text (`TerminalTextView`) for the platform's own selection.
  */
 

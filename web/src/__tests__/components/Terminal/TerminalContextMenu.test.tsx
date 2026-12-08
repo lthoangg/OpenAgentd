@@ -13,7 +13,7 @@ describe('TerminalContextMenu', () => {
     render(<TerminalContextMenu at={{ x: 10, y: 10 }} onDismiss={onDismiss} hasSelection os="macos" onAction={onAction} />)
     const items = screen.getAllByRole('menuitem')
     expect(items.map((item) => item.textContent)).toEqual([
-      'Copy⌘C', 'Paste⌘V', 'Select All', 'Find⌘F', 'Add to chat⌘L', 'Clear',
+      'Copy⌘C', 'Paste⌘V', 'Select all', 'Find⌘F', 'Add to chat⌘L', 'Clear',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: /Clear/ }))
     expect(onDismiss).toHaveBeenCalled()

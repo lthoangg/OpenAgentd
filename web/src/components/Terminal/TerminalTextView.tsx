@@ -1,5 +1,5 @@
 /**
- * TerminalTextView — Select Text: the terminal's output as ordinary text.
+ * TerminalTextView — Select text: the terminal's output as ordinary text.
  *
  * xterm.js selects only with a mouse, so on a phone or tablet a drag scrolls
  * and only Select All works. This view, opened from the long-press menu,

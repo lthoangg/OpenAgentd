@@ -2,7 +2,7 @@
  * TerminalView end to end in the DOM: the real view (the app-wide stub is
  * bypassed with ``?real``) over the real store, with a fake xterm and socket.
  * Covers the flows a person uses: right-click with a mouse, long press then
- * Select Text on touch, the touch gestures (scroll, hold and drag, double
+ * Select text on touch, the touch gestures (scroll, hold and drag, double
  * tap, pinch), the key bar's two layouts and More, and the command field.
  */
 import '@testing-library/jest-dom'
@@ -129,8 +129,8 @@ describe('desktop: right-click in the terminal', () => {
     // The webview's own menu is suppressed.
     expect(event.defaultPrevented).toBe(true)
     expect(screen.getAllByRole('menuitem')).toHaveLength(6)
-    expect(screen.queryByRole('menuitem', { name: /Select Text/ })).toBeNull()
-    fireEvent.click(screen.getByRole('menuitem', { name: /Select All/ }))
+    expect(screen.queryByRole('menuitem', { name: /Select text/ })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Select all/ }))
     expect(term.selectAll).toHaveBeenCalled()
     expect(screen.queryByRole('menuitem')).toBeNull()
 
@@ -147,7 +147,7 @@ describe('desktop: right-click in the terminal', () => {
 })
 
 describe('phone: select part of the output', () => {
-  it('long press → Select Text → native selection → Add to chat', async () => {
+  it('long press → Select text → native selection → Add to chat', async () => {
     device('phone')
     await openTerminal()
     const surface = screen.getByTestId('terminal-surface')
@@ -156,7 +156,7 @@ describe('phone: select part of the output', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
     fireEvent.pointerUp(surface, { pointerType: 'touch' })
     // A tap of its own (a press, then the click): the release's click is swallowed.
-    const selectText = await screen.findByRole('button', { name: 'Select Text' })
+    const selectText = await screen.findByRole('button', { name: 'Select text' })
     fireEvent.pointerDown(selectText, { pointerType: 'touch' })
     fireEvent.click(selectText)
 
@@ -312,7 +312,7 @@ describe('phone: touch gestures on the terminal', () => {
     touch('pointerUp', 50, 90)
     expect(sent.length).toBeGreaterThan(0)
     expect(sent.every((data) => data === '\x1b[B')).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Select Text' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Select text' })).toBeNull()
   })
 
   it('a double tap sends Tab; taps far apart do not', async () => {

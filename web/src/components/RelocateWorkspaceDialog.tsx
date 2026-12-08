@@ -138,7 +138,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
         {preview ? (
           <>
             <DialogHeader>
-              <DialogTitle>{`Move “${label}” to this folder?`}</DialogTitle>
+              <DialogTitle>{`Move "${label}" to this folder?`}</DialogTitle>
               <DialogDescription>Everything that belonged to the old folder moves to the new one.</DialogDescription>
             </DialogHeader>
             <div className="min-w-0 space-y-3 text-sm">
@@ -152,7 +152,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               </ul>
               {preview.merge && (
                 <p data-relocate-merge="" className="rounded-control bg-(--color-warning-subtle) px-2.5 py-2 text-xs text-(--color-text-2)">
-                  {`“${pathBasename(preview.workspace)}” is already in the sidebar${preview.target_sessions > 0 ? ` with ${plural(preview.target_sessions, 'session')}` : ''}. They are merged into one workspace.`}
+                  {`"${pathBasename(preview.workspace)}" is already in the sidebar${preview.target_sessions > 0 ? ` with ${plural(preview.target_sessions, 'session')}` : ''}. They are merged into one workspace.`}
                 </p>
               )}
               <FailureLine failure={error} of="the move" />
@@ -167,7 +167,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>{`Locate “${label}”`}</DialogTitle>
+              <DialogTitle>{`Locate "${label}"`}</DialogTitle>
               <DialogDescription>
                 {`The folder ${from ?? ''} is gone. Choose where it is now; its chats, worktrees, automations and groups move with it.`}
               </DialogDescription>

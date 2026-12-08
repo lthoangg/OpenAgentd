@@ -80,7 +80,7 @@ describe('MarkdownBlock Mermaid fences', () => {
     render(<MarkdownBlock content={['```mermaid', 'flowchart LR', '  A BROKEN B', '```'].join('\n')} />)
 
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('Couldn’t draw this diagram: Expected an arrow on line 2')
+    expect(alert.textContent).toBe('Couldn\'t draw this diagram: Expected an arrow on line 2')
     expect(screen.queryByRole('button', { name: 'Diagram' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull()
     expect(document.querySelector('[data-slot="mermaid-block"] pre')?.textContent).toContain('A BROKEN B')

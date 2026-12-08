@@ -1,5 +1,5 @@
 /**
- * The terminal's scrollback as plain lines, for the Select Text view.
+ * The terminal's scrollback as plain lines, for the Select text view.
  *
  * xterm.js selects only with a mouse: on touch a drag scrolls, so a phone
  * could select everything or nothing. The view shows these lines as ordinary

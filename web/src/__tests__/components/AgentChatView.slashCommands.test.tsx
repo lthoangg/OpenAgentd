@@ -50,7 +50,7 @@ describe('BASE_SLASH_COMMANDS', () => {
     expect(redo?.description).toBe('Redo the last message you undid')
 
     expect(redoAll).toBeDefined()
-    expect(redoAll?.label).toBe('Redo All')
+    expect(redoAll?.label).toBe('Redo all')
     expect(redoAll?.description).toBe('Redo every message you undid, up to the latest')
   })
 

@@ -216,7 +216,7 @@ export function MermaidBlock({ source }: { source: string }) {
       {failed && (
         <p role="alert" className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-3 py-1.5 text-xs text-(--color-text-muted)">
           <AlertCircle size={12} aria-hidden="true" className="shrink-0 text-(--color-error)" />
-          <span className="min-w-0 break-words">Couldn’t draw this diagram: {state.reason}</span>
+          <span className="min-w-0 break-words">Couldn't draw this diagram: {state.reason}</span>
         </p>
       )}
       <div hidden={showCode} className="oa-diagram relative px-3 py-3" aria-busy={state.status === 'loading'}>

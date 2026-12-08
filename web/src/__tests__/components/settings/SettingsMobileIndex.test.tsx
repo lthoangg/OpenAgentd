@@ -117,7 +117,7 @@ describe('SettingsMobileIndex', () => {
       renderIndex()
       const search = screen.getByRole('searchbox', { name: 'Search settings' })
       await userEvent.type(search, 'zzz')
-      expect(screen.getByText('No settings match “zzz”.')).toBeInTheDocument()
+      expect(screen.getByText('No settings match "zzz".')).toBeInTheDocument()
       await userEvent.clear(search)
       expect(screen.getByRole('button', { name: /^Agent/ })).toBeInTheDocument()
     })

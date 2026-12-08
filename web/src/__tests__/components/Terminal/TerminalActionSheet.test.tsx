@@ -20,13 +20,13 @@ describe('TerminalActionSheet', () => {
   it('is the shared phone action sheet with four rows, none greyed out', () => {
     renderSheet()
     expect(document.querySelector('[data-action-sheet]')).toBeTruthy()
-    expect(rows().map((row) => row.textContent)).toEqual(['Select Text', 'Paste', 'Find', 'Clear'])
+    expect(rows().map((row) => row.textContent)).toEqual(['Select text', 'Paste', 'Find', 'Clear'])
     for (const row of rows()) expect(row).not.toBeDisabled()
   })
 
   it('closes, then runs the chosen action', () => {
     const { onAction, onClose } = renderSheet()
-    fireEvent.click(screen.getByRole('button', { name: 'Select Text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select text' }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onAction).toHaveBeenCalledWith('select-text')
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
@@ -35,6 +35,6 @@ describe('TerminalActionSheet', () => {
 
   it('renders nothing when closed', () => {
     renderSheet({ open: false })
-    expect(screen.queryByRole('button', { name: 'Select Text' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Select text' })).toBeNull()
   })
 })

@@ -448,7 +448,7 @@ describe('ProviderCard — several OAuth accounts', () => {
     openMore('me@example.com')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out…' }))
     expect(mockDisconnectOauth).not.toHaveBeenCalled()
-    expect(await screen.findByText('Sign out of “me@example.com”?')).toBeTruthy()
+    expect(await screen.findByText('Sign out of "me@example.com"?')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(mockDisconnectOauth).toHaveBeenCalledWith('codex', 'cred_me'))
     await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Signed out'))

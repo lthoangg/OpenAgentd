@@ -60,7 +60,7 @@ describe('scheduler TanStack Form mutations', () => {
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Check the build' } })
     fireEvent.click(screen.getByRole('radio', { name: 'This chat' }))
-    expect(screen.getByText('Every run adds to “Fix the build”.')).toBeInTheDocument()
+    expect(screen.getByText('Every run adds to "Fix the build".')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((createMutate.mock.calls[0][0] as { session_id: string }).session_id).toBe('session-1')

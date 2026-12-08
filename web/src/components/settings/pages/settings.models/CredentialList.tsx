@@ -577,7 +577,7 @@ export function CredentialList({
             <ConfirmDialog
               open={target !== undefined}
               onOpenChange={(open) => { if (!open) setConfirmRemove(null) }}
-              title={isOauth ? `Sign out of “${target?.label ?? ''}”?` : `Remove the key “${target?.label ?? ''}”?`}
+              title={isOauth ? `Sign out of "${target?.label ?? ''}"?` : `Remove the key "${target?.label ?? ''}"?`}
               description={isOauth
                 ? 'OpenAgentd signs out of this account. Sign in again to use it.'
                 : 'The key is deleted from this computer. Add it again to use it.'}

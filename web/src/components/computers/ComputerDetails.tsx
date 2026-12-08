@@ -153,7 +153,7 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
             </Fact>
           ))}
         </dl>
-        {draft !== null ? <p className={cn('mt-2', TEXT.hint)}>Leave it empty to use the computer’s own name.</p> : null}
+        {draft !== null ? <p className={cn('mt-2', TEXT.hint)}>Leave it empty to use the computer's own name.</p> : null}
         {!rename && renameHint ? <p className={cn('mt-2', TEXT.hint)}>{renameHint}</p> : null}
         {error ? <Callout tone="error" role="alert" className="mt-3">{error}</Callout> : null}
         {children ? <div data-computer-actions="" className="mt-4 space-y-3 border-t border-(--color-border-subtle) pt-3">{children}</div> : null}

@@ -348,7 +348,7 @@ describe('SettingsModal — nav search and groups', () => {
     renderModal()
 
     act(() => { fireEvent.change(sidebar().getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'zzz' } }) })
-    expect(sidebar().getByText('No settings match “zzz”.')).toBeTruthy()
+    expect(sidebar().getByText('No settings match "zzz".')).toBeTruthy()
   })
 })
 

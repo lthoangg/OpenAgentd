@@ -127,7 +127,7 @@ describe('ConnectorDetailPage — leaving and deleting', () => {
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete…' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Delete “filesystem”?' })
+    const dialog = await screen.findByRole('dialog', { name: 'Delete "filesystem"?' })
     // A destructive confirm: Cancel has focus, the action is red.
     expect(dialog.querySelector('[data-variant="danger"]')?.textContent).toBe('Delete connector')
     fireEvent.click(screen.getByRole('button', { name: 'Delete connector' }))

@@ -58,7 +58,7 @@ describe('ComputerDetailsDialog', () => {
     render(<ComputerDetailsDialog open onOpenChange={() => {}} title="Work" facts={FACTS} rename={{ name: 'Work', save }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
     const input = screen.getByRole('textbox', { name: 'Name' })
-    expect(screen.getByText('Leave it empty to use the computer’s own name.')).toBeTruthy()
+    expect(screen.getByText('Leave it empty to use the computer\'s own name.')).toBeTruthy()
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(saved).toEqual(['']))

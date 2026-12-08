@@ -3,7 +3,7 @@
  *
  * Touch has no context menu, so a long press (``use-terminal-touch.ts``)
  * opens the shared phone action sheet with the terminal's touch menu
- * (``terminal-menu.ts``): Select Text, Paste, Find and Clear. Fed a
+ * (``terminal-menu.ts``): Select text, Paste, Find and Clear. Fed a
  * callback, so it has no xterm import and is testable without the renderer.
  */
 import { ActionSheet } from '@/components/ui/action-sheet'

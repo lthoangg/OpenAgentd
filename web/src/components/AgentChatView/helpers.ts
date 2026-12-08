@@ -28,7 +28,7 @@ export const BASE_SLASH_COMMANDS: SlashCommand[] = [
   { id: 'undo', label: 'Undo', description: 'Undo the previous message and its file changes' },
   { id: 'undo-messages', label: 'Undo messages', description: 'Undo the previous message and keep its file changes' },
   { id: 'redo', label: 'Redo', description: 'Redo the last message you undid' },
-  { id: 'redo-all', label: 'Redo All', description: 'Redo every message you undid, up to the latest' },
+  { id: 'redo-all', label: 'Redo all', description: 'Redo every message you undid, up to the latest' },
   { id: 'new', label: 'New chat', description: 'Start a new chat', shortcut: 'newSession' },
   { id: 'init', label: 'Init', description: 'Create or update AGENTS.md for this workspace' },
   { id: 'connectors', label: 'Connectors', description: 'Connectors for this chat', aliases: ['mcp'] },

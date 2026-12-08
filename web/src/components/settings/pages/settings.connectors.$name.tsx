@@ -281,7 +281,7 @@ export function ConnectorDetailPage({ name, onBack }: McpServerDetailPageProps) 
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete “${name}”?`}
+        title={`Delete "${name}"?`}
         description="It is removed from mcp.json and its tools stop working."
         confirmLabel="Delete connector"
         onConfirm={handleDelete}

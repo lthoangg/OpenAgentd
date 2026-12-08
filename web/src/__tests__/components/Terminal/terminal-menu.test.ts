@@ -3,14 +3,14 @@ import { describe, expect, it } from 'bun:test'
 import { terminalMenuItems, TOUCH_MENU_ITEMS } from '@/components/Terminal/terminal-menu'
 
 describe('TOUCH_MENU_ITEMS', () => {
-  it('is Select Text, Paste, Find and Clear: nothing that needs a selection xterm cannot make by touch', () => {
+  it('is Select text, Paste, Find and Clear: nothing that needs a selection xterm cannot make by touch', () => {
     expect(TOUCH_MENU_ITEMS.map((item) => item.action)).toEqual(['select-text', 'paste', 'find', 'clear'])
     expect(TOUCH_MENU_ITEMS.every((item) => item.keys === undefined && !item.disabled)).toBe(true)
   })
 })
 
 describe('terminalMenuItems (pointer)', () => {
-  it('has the full menu without Select Text', () => {
+  it('has the full menu without Select text', () => {
     const items = terminalMenuItems({ hasSelection: true, os: 'macos' })
     expect(items.map((item) => item.action)).toEqual(['copy', 'paste', 'select-all', 'find', 'add-to-chat', 'clear'])
   })

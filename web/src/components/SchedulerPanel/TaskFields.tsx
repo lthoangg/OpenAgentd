@@ -387,7 +387,7 @@ export function TaskFields({
         <p className={FIELD_HINT}>
           {values.sessionType === 'new' && 'Each run starts its own chat.'}
           {values.sessionType === 'auto' && 'Every run adds to one chat kept for this automation.'}
-          {values.sessionType === 'current' && (currentSessionTitle ? `Every run adds to “${currentSessionTitle}”.` : 'Every run adds to the chat that is open now.')}
+          {values.sessionType === 'current' && (currentSessionTitle ? `Every run adds to "${currentSessionTitle}".` : 'Every run adds to the chat that is open now.')}
           {values.sessionType === 'custom' && 'Every run adds to the chat whose ID is in More options.'}
         </p>
       </div>

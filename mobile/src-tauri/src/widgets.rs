@@ -2,11 +2,13 @@
 //!
 //! The web UI sends what the widgets show; this module checks its shape and
 //! hands it to the platform store the widgets read: the App Group container
-//! on iOS (through the Swift bridge in `mobile/ios-widget/`), SharedPreferences
-//! on Android (through the `android-plugin/`). Only the typed fields below are
-//! written back out, so nothing else (a server address, an access key) can
-//! ride along into storage another process reads; a field this shell does
-//! not know (from a newer page) is dropped rather than failing the update.
+//! on iOS (through the Swift bridge in `mobile/ios-widget/`; the WidgetKit
+//! extension is added to the Xcode project by `scripts/patch-ios-widget.sh`),
+//! SharedPreferences on Android (through the `android-plugin/`, drawn by
+//! `Widgets.kt`). Only the typed fields below are written back out, so
+//! nothing else (a server address, an access key) can ride along into
+//! storage another process reads; a field this shell does not know (from a
+//! newer page) is dropped rather than failing the update.
 //! The server the sessions are on is named only by an opaque token the web
 //! UI maps back (`web/src/lib/server-refs.ts`); widgets add it to their
 //! session links as `?srv=`.

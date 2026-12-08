@@ -1,8 +1,8 @@
 # Mobile Rust/Tauri
 
-Which file owns what: [ARCHITECTURE.md](ARCHITECTURE.md). Server config, URL
-normalization, the keyring and download limits are shared with desktop in
-`native/shell-core/`: change them there, with their tests, not in `src/lib.rs`.
+Server config, URL normalization, the keyring and download limits are shared
+with desktop in `native/shell-core/`: change them there, with their tests, not
+in `src/lib.rs`.
 
 ## Commands
 

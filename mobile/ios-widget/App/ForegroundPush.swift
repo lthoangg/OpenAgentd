@@ -1,6 +1,8 @@
 // Whether a Cloud push is shown as a banner while the app is open
 // (NotificationTapBridge.swift, `willPresent`). Plain Foundation, so
 // tests/run-swift-checks.sh compiles it on macOS.
+// Without it the notification plugin's delegate hides every push while the
+// app is open.
 //
 // Every account push is shown, even from the computer the app is on: the
 // computer holds a push for a minute and drops it when the session was seen

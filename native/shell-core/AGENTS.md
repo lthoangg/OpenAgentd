@@ -1,8 +1,8 @@
 # openagentd-shell-core
 
 Tauri-free logic both shells share: server config, URL normalization, access
-keys, bounded downloads and the preview relay. What each file holds, and why
-the crate exists: [ARCHITECTURE.md](ARCHITECTURE.md).
+keys, bounded downloads and the preview relay. Why the crate exists: the crate
+doc in `src/lib.rs`.
 
 ## Commands
 

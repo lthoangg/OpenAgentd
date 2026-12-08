@@ -16,6 +16,9 @@ import com.google.firebase.messaging.FirebaseMessaging
  *
  * Firebase is started here by hand rather than by the Google Services Gradle
  * plugin, which would need the file inside the generated app project.
+ *
+ * agentd-cloud sends through the same Firebase project, with that project's
+ * service account (its `FCM_SERVICE_ACCOUNT`).
  */
 internal object Push {
     private const val PREFS = "openagentd.push"

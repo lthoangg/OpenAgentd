@@ -1,3 +1,8 @@
+//! The mobile shell's Tauri commands and setup. The app connects to an
+//! existing OpenAgentd API and never starts one. What desktop shares (server
+//! config, URL normalization, access keys, downloads, the preview relay)
+//! lives in `openagentd-shell-core`: change it there, with its tests.
+
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;

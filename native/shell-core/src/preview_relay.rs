@@ -245,9 +245,9 @@ fn escape_html(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// The page shown in the frame when a connection cannot be tunnelled. It
-/// posts `reason` to the Browser tab (the same message shape the preview's
-/// own script uses), which shows it with Retry.
+/// The 502 page a connection that cannot be tunnelled gets instead of being
+/// dropped: it posts `reason` to the Browser tab (the message shape the
+/// preview's own script uses), which shows it with Retry.
 fn error_page(reason: &str) -> String {
     let message = serde_json::json!({
         "ns": "openagentd-preview",

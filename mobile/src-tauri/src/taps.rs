@@ -10,6 +10,9 @@
 //!   pushes are posted by `OpenAgentdMessagingService`; the shell plugin
 //!   queues their taps (approval, session) and tells the page as the app
 //!   comes to the front.
+//!
+//! The web UI routes every tap, from either platform, in
+//! `web/src/lib/notification-taps.ts`.
 
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "ios")]

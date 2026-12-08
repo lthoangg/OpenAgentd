@@ -36,7 +36,8 @@ Find a setting, change it, and have it stay changed.
   the desktop app (the Desktop app page); Plugins only when the server has
   them; Account devices only when the server has the account (`api.cloud`)
   or in the desktop and phone apps. The drive backend advertises the
-  account (its calls are answered by `scripts/cloud-stand-in.mjs`), so
+  account (its calls are answered by
+  `.agents/skills/oad/drive/scripts/cloud-stand-in.mjs`), so
   Account devices shows there.
 
 - On a phone, Settings reopens on the section list, not on the last page.

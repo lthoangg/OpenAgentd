@@ -43,3 +43,7 @@ steps, are drawn the same way inside.
 - In Simple view one fling passes many short turns; scroll until a condition
   holds (the turn left the page), not until one turn shows.
 - Browser find-in-page does not reach turns out of the page.
+- At phone width, reading back all 300 turns by touch swipes takes most of
+  `scrollUpUntil`'s 150 s on a busy machine (a run under load stopped at
+  turn 12 of 300; the same build passed alone). Run it alone before calling
+  a phone failure there a regression.

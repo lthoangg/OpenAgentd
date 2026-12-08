@@ -1,9 +1,6 @@
 //! What the api integration tests share: a home under a temp folder, a
 //! migrated database, and requests to the router from a loopback client.
 
-// Each test binary includes this module and uses only part of it.
-#![allow(dead_code)]
-
 use appv3_api::ConnInfo;
 use axum::body::Body;
 use axum::extract::ConnectInfo;

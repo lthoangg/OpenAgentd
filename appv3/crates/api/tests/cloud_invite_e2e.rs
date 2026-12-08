@@ -13,7 +13,7 @@
 //! 5. cancel and the time limit close the invitation in the cloud;
 //! 6. the link never reaches the logs.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::time::Duration;
 

@@ -9,8 +9,7 @@
 //! Settings, the kernel and the plugin registry are process-global, so this file is its own test binary and
 //! its tests run one at a time, each on a freshly emptied plugin folder.
 
-mod local_app;
-mod plugin_host;
+use crate::plugin_host;
 
 use axum::http::StatusCode;
 use plugin_host::{run_tool, serial, write, Env};

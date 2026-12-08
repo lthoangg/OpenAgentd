@@ -15,7 +15,7 @@
 //!    until `POST /api/cloud/recovered/ack`;
 //! 4. recovering an account with no devices goes on to create it.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::time::Duration;
 

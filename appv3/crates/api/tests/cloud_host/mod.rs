@@ -3,9 +3,6 @@
 //! (the same fake the protocol crate's flow tests use), the calls a test
 //! makes to it, and the phone and log stand-ins.
 
-// Each test binary uses only part of this module.
-#![allow(dead_code)]
-
 #[path = "../../../../../native/cloud/tests/fake_cloud/mod.rs"]
 pub mod fake_cloud;
 

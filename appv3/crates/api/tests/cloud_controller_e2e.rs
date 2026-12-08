@@ -20,7 +20,7 @@
 //!    over the link to the host's connector and into the preview listener;
 //! 6. closing the computer ends its bridge.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

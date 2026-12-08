@@ -13,7 +13,7 @@
 //!    device (403, in words); renaming this computer names it in both
 //!    places, and clearing it gives it the host name again.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::collections::HashMap;
 use std::time::Duration;

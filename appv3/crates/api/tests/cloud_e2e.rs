@@ -21,7 +21,7 @@
 //! 7. another computer joins by link the way `agentd cloud join` does
 //!    (`engine::join_invite`), and a relayed device cannot use the route.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::time::Duration;
 

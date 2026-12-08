@@ -4,7 +4,7 @@
 //!
 //! Settings and managers are process-global, so everything runs in one test.
 
-mod local_app;
+use crate::local_app;
 
 use appv3_api::{create_app, AppState, ConnInfo, Policy};
 use axum::body::Body;

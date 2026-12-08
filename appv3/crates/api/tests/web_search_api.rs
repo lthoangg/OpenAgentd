@@ -2,7 +2,7 @@
 //! go in and never come back out, the test search, and the `web_search`
 //! tool routing through what was saved. One test: settings are process-global.
 
-mod local_app;
+use crate::local_app;
 
 use appv3_api::{create_app, AppState, Policy};
 use appv3_core::runtime_settings as rs;

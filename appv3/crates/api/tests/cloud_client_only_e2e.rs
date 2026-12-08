@@ -2,7 +2,7 @@
 //! (spec 3.4): it is connected, its relay state is `off`, and no session
 //! reaches it. Against the fake cloud of `native/cloud/tests/fake_cloud`.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::time::Duration;
 

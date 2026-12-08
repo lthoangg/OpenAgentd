@@ -11,7 +11,7 @@
 //! 4. the right pick joins: `connected`, identity stored;
 //! 5. the scan code never reaches the logs.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use std::time::Duration;
 

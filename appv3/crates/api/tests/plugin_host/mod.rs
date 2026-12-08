@@ -1,10 +1,7 @@
 //! The plugin tests' server: one home with a plugin folder, its app, and
 //! running a plugin's tool. Settings, the kernel and the plugin registry are
-//! process-global, so each test binary boots one and runs its tests one at a
-//! time (`serial`).
-
-// Each test binary includes this module and uses only part of it.
-#![allow(dead_code)]
+//! process-global, so the plugin tests boot one and run one at a time
+//! (`serial`).
 
 use crate::local_app;
 use appv3_api::{create_app, AppState, Policy};

@@ -16,7 +16,7 @@
 //! (`X-Agentd-Approval`); the test installs a key as the app would and
 //! checks that every other proof, or none, is refused with nothing written.
 
-mod cloud_host;
+use crate::cloud_host;
 
 use axum::http::StatusCode;
 use cloud_host::fake_cloud::Fake;

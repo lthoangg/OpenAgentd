@@ -91,6 +91,7 @@ fn approve(f: &Fake, auth_url: &str) -> (String, String, String) {
 }
 
 async fn serve() -> (String, Fake) {
+    appv3_providers::http::skip_system_roots_for_tests();
     static ENV: Once = Once::new();
     ENV.call_once(|| {
         let dir = tempfile::tempdir().unwrap().keep();
@@ -112,6 +113,11 @@ fn client(name: &str, url: &str) -> McpClient {
 
 fn relay() -> Relay {
     Relay { redirect_uri: RELAY_PAGE.into(), return_to: "https://agent.example:8443/oauth-done.html".into() }
+}
+
+/// The browser that follows a redirect to the loopback listener.
+fn browser() -> reqwest::Client {
+    appv3_providers::http::client_builder().build().unwrap()
 }
 
 #[tokio::test]
@@ -213,7 +219,7 @@ async fn a_browser_on_this_machine_signs_in_through_localhost() {
     assert!(!state.contains('.'), "a local sign-in's state carries nothing: {state}");
     // The browser follows the redirect to the loopback listener.
     let back = format!("{redirect}?code={code}&state={state}");
-    reqwest::get(&back).await.unwrap();
+    browser().get(&back).send().await.unwrap();
     let (c, r) = init.await.unwrap();
     r.expect("signed in");
     c.close().await;
@@ -228,7 +234,7 @@ async fn a_registration_for_localhost_is_not_reused_for_the_relay_page() {
     let c = client("t-switch", &url);
     let init = tokio::spawn(async move { c.initialize().await.map(|_| c) });
     let (code, state, redirect) = approve(&fake, &announced.await.unwrap());
-    reqwest::get(format!("{redirect}?code={code}&state={state}")).await.unwrap();
+    browser().get(format!("{redirect}?code={code}&state={state}")).send().await.unwrap();
     init.await.unwrap().unwrap().close().await;
     assert_eq!(*fake.registrations.lock().unwrap(), 1);
 

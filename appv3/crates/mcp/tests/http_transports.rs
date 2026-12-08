@@ -104,6 +104,7 @@ async fn handle(State(f): State<Fake>, method: Method, uri: Uri, headers: Header
 }
 
 async fn serve(mode: Mode) -> (String, Fake) {
+    appv3_providers::http::skip_system_roots_for_tests();
     let fake = Fake { mode, log: Arc::default(), stream: Arc::default(), pong: Arc::default(), pong_seen: Arc::default() };
     let app = Router::new().fallback(any(handle)).with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

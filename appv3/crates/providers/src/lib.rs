@@ -12,6 +12,7 @@ pub mod creds;
 pub mod factory;
 pub mod google;
 pub mod grok;
+pub mod http;
 pub mod images;
 pub mod js_plugin;
 pub mod mock;

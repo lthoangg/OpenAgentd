@@ -20,6 +20,7 @@ const PROVIDER: &str = "probe-own";
 
 /// Settings, natives, stored credentials and the gate: process-wide, so set up once.
 fn setup() -> &'static Path {
+    appv3_providers::http::skip_system_roots_for_tests();
     static ROOT: OnceLock<tempfile::TempDir> = OnceLock::new();
     ROOT.get_or_init(|| {
         let root = tempfile::tempdir().unwrap();

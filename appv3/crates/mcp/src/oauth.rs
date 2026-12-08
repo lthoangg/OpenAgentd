@@ -762,7 +762,7 @@ pub struct OAuthProvider {
 pub fn build_oauth_provider(name: &str, url: &str, oauth: Option<&OAuthConfig>) -> Result<Option<OAuthProvider>, McpError> {
     let Some(oauth) = oauth else { return Ok(None) };
     let callback = Loopback::bind()?;
-    let http = reqwest::Client::builder()
+    let http = crate::client_builder()
         .connect_timeout(Duration::from_secs(30))
         .read_timeout(Duration::from_secs(300))
         .redirect(reqwest::redirect::Policy::none())

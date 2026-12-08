@@ -262,7 +262,7 @@ fn header_map(headers: &[(String, String)]) -> Result<reqwest::header::HeaderMap
 /// A client with `hm` that follows in-origin redirects: any of them with
 /// `any_status` (GET), else only the method-preserving ones.
 fn http_client(hm: &reqwest::header::HeaderMap, any_status: bool) -> Result<reqwest::Client, McpError> {
-    reqwest::Client::builder()
+    crate::client_builder()
         .default_headers(hm.clone())
         .connect_timeout(std::time::Duration::from_secs(30))
         .read_timeout(std::time::Duration::from_secs(300))

@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub fn setup(root: &std::path::Path) {
+    appv3_providers::http::skip_system_roots_for_tests();
     for (k, d) in [
         ("OPENAGENTD_DATA_DIR", "data"),
         ("OPENAGENTD_CONFIG_DIR", "config"),

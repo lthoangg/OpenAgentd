@@ -210,7 +210,7 @@ mod tests {
             }
             s.write_all(b"0\r\n\r\n").await.unwrap();
         });
-        let resp = reqwest::get(format!("http://{addr}/")).await.unwrap();
+        let resp = crate::openai::shared_client().get(format!("http://{addr}/")).send().await.unwrap();
         let items: Vec<_> = data_json(resp, Some("[DONE]"), true).collect().await;
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].as_ref().unwrap()["t"], "é");
@@ -236,7 +236,7 @@ mod tests {
             s.write_all(b"40\r\ndata: {\"t\"").await.unwrap();
             s.flush().await.unwrap();
         });
-        let resp = reqwest::get(format!("http://{addr}/")).await.unwrap();
+        let resp = crate::openai::shared_client().get(format!("http://{addr}/")).send().await.unwrap();
         let items: Vec<_> = data_json(resp, None, false).collect().await;
         assert_eq!(items[0].as_ref().unwrap()["t"], 1);
         let err = items.last().unwrap().as_ref().unwrap_err();

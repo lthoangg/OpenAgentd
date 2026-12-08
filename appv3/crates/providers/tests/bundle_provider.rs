@@ -38,6 +38,7 @@ export default {
 /// The root of everything this binary writes. The settings are process-wide,
 /// so they are installed once, before anything reads them.
 fn setup() -> &'static Path {
+    appv3_providers::http::skip_system_roots_for_tests();
     static ROOT: OnceLock<tempfile::TempDir> = OnceLock::new();
     ROOT.get_or_init(|| {
         let root = tempfile::tempdir().unwrap();

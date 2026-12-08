@@ -244,6 +244,18 @@
   }
 }
 
+/* A popover's defaults (ui/popover.tsx), below the utilities so a caller's
+ * own width, gap or padding replaces them. */
+@layer components {
+  .oa-popover {
+    width: min(18rem, calc(100vw - 1rem));
+    gap: calc(var(--spacing) * 2.5);
+    padding: calc(var(--spacing) * 3.5);
+    border-color: var(--color-border-subtle);
+    background-color: var(--bg-card);
+  }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

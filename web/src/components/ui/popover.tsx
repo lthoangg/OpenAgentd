@@ -291,9 +291,13 @@ function PopoverContent({
       className={cn(
         // The menu layer (ui/context-menu MENU_LAYER_CLASS): above notices.
         'fixed z-70 overscroll-contain',
-        'flex w-[min(18rem,calc(100vw-1rem))] flex-col gap-2.5',
-        'rounded-menu border border-(--color-border-subtle) bg-(--bg-card)',
-        'p-3.5 text-xs text-(--color-text) shadow-(--shadow-depth) outline-none',
+        // Width, gap, padding, border colour and fill come from
+        // ``oa-popover`` (index.css), in the components layer, so a caller's
+        // ``p-1``, ``gap-0`` or ``w-64`` wins: two utilities for one
+        // property in a class list win by stylesheet order, not by place.
+        'oa-popover flex flex-col',
+        'rounded-menu border',
+        'text-xs text-(--color-text) shadow-(--shadow-depth) outline-none',
         // Grow out of the trigger: the edge that faces it, on the aligned side.
         originClass(side, align, pos?.above ?? side === 'top'),
         className,

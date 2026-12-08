@@ -1,7 +1,9 @@
 # .agents/
 
-Tracked commands, snippets and skills for working on OpenAgentd. It is not
-the app's user-owned runtime configuration.
+Tracked skills for working on OpenAgentd. It is not the app's user-owned
+runtime configuration. There are no slash commands or snippets: in months of
+use they were almost never typed, and every skill is already a `/name`
+command.
 
 ## Commands
 
@@ -11,15 +13,13 @@ make verify-docs
 
 ## Never
 
-- Add a command (`commands/*.md`, where `$ARGUMENTS` is the user's argument)
-  or a snippet (`snippets/**/*.md`) without YAML frontmatter that has a
-  `description`.
 - Add a skill without a `SKILL.md` whose `name` matches its path (e.g.
   `oad/testing`) and a `description`. Supporting material goes in the skill's
   `references/` or `scripts/`, and every command and path it names must match
   the Makefiles and scripts.
-- Restate a skill in a command: commands delegate to skills.
-- Make a command destructive by default, or embed credentials, machine-local
-  paths or copied `.env` values.
+- Add a command (`commands/*.md`) or snippet that restates a skill; one that
+  does something no skill does needs `description` frontmatter, must not be
+  destructive by default, and embeds no credentials, machine-local paths or
+  copied `.env` values.
 - Treat `plans/` or `backlog/` as source: both are ignored local state
   (`oad/upkeep` gives the backlog format).

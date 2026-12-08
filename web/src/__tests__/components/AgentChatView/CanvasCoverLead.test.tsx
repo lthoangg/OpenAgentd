@@ -19,7 +19,6 @@ afterEach(() => {
 function renderLead(onBackToChat = () => {}) {
   return render(
     <CanvasCoverLead
-      dragHandlers={{}}
       isMacOverlay={false}
       sidebarShown={false}
       os="macos"
@@ -49,7 +48,7 @@ describe('CanvasCoverLead', () => {
       questionCard: questionCardOf({ id: 'q', sessionId: 's1', toolCallId: 'c', questions: [], kind: 'plan_review', planRevision: 1 } as never),
     })
     rerender(
-      <CanvasCoverLead dragHandlers={{}} isMacOverlay={false} sidebarShown={false} os="macos" onSidebarToggle={() => {}} chatTitle="Fix the login loop" onBackToChat={() => {}} />,
+      <CanvasCoverLead isMacOverlay={false} sidebarShown={false} os="macos" onSidebarToggle={() => {}} chatTitle="Fix the login loop" onBackToChat={() => {}} />,
     )
     expect(container.querySelector('[data-cover-chat]')!.textContent).toContain('Needs you')
   })

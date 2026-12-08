@@ -97,6 +97,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   strip's ⋯ menu, which held only Refresh, is gone. Terminal tabs are named
   in the same type as the other views; only file names and commits are
   set in mono.
+  - In the desktop app, the strip's free space moves the window like the
+    chat's header; a tab still drags along the strip to reorder, and a
+    double-click on the free end still opens **+**.
 - **Settings by what you came to change** `[v3.68.0]` — General, Models &
   keys (with the keys the agent uses), Agent, Devices, an **Extensions**
   group and About.

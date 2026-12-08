@@ -4,9 +4,9 @@
  * lead (the traffic lights' room and, with the sidebar hidden, its buttons),
  * then "‹ <chat title>", which gives the chat back, and the chat's live
  * state (Running, or Needs you while it waits on an answer). The canvas owns
- * the whole panel then, so this is how the chat stays in sight.
+ * the whole panel then, so this is how the chat stays in sight. The strip
+ * around it moves the window (DockTabBar's ``dragHandlers``).
  */
-import type { HTMLAttributes } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatusChip } from '@/components/ui/chip'
@@ -26,7 +26,6 @@ export function useCoveredChatState(): 'needsYou' | 'running' | null {
 }
 
 export function CanvasCoverLead({
-  dragHandlers,
   isMacOverlay,
   sidebarShown,
   os,
@@ -37,7 +36,6 @@ export function CanvasCoverLead({
   chatTitle,
   onBackToChat,
 }: {
-  dragHandlers: HTMLAttributes<HTMLElement>
   isMacOverlay: boolean
   sidebarShown: boolean
   os: OS
@@ -52,7 +50,7 @@ export function CanvasCoverLead({
 }) {
   const state = useCoveredChatState()
   return (
-    <div {...dragHandlers} className={cn('flex min-w-0 items-stretch', isMacOverlay && 'select-none')}>
+    <div className={cn('flex min-w-0 items-stretch', isMacOverlay && 'select-none')}>
       <ChatHeaderLead
         sidebarShown={sidebarShown}
         isMacOverlay={isMacOverlay}

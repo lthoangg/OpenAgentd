@@ -28,7 +28,7 @@
  * with ⌥⇧←/→ from the keyboard. A double-click or right-click on the strip's
  * free end opens the "+" menu there.
  */
-import { Fragment, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useReducer, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Check, ChevronDown, Maximize2, Minimize2, PanelRight, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -152,6 +152,8 @@ export interface DockTabBarProps {
   onHideCanvas?: () => void
   /** The canvas covers the chat panel (maximized, or a narrow window). */
   covering?: boolean
+  /** ``useTauriDrag``'s handlers: a press on the strip's free space moves the window. */
+  dragHandlers?: HTMLAttributes<HTMLElement>
 }
 
 /** An icon action at the strip's end; one that opens a menu says whether it is showing. */
@@ -274,6 +276,7 @@ export function DockTabBar({
   lead,
   onHideCanvas,
   covering = false,
+  dragHandlers,
 }: DockTabBarProps) {
   const stripRef = useRef<HTMLDivElement>(null)
   const drag = useTabDrag({ enabled: !mobile && onMove !== undefined, onMove: onMove ?? (() => {}) })
@@ -351,8 +354,19 @@ export function DockTabBar({
     const slot = index < DOCK_TAB_SHORTCUTS.length - 1 ? index : index === tabs.length - 1 ? DOCK_TAB_SHORTCUTS.length - 1 : -1
     return slot < 0 ? undefined : shortcutLabel(APP_SHORTCUTS[DOCK_TAB_SHORTCUTS[slot]], os)
   }
+  const gapOpensMenu = !mobile && openItems.length > 0
+  // The strip is the canvas's header, so its free space moves the window as
+  // the chat header does. A tab, padding and × included, is pressed to pick
+  // it or drag it along the strip; a double-click on the free end opens "+".
+  const startWindowDrag = dragHandlers?.onMouseDown
+  const handleStripMouseDown = startWindowDrag && ((event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element
+    if (target.closest(`[${DOCK_TAB_ATTR}]`)) return
+    if (event.detail === 2 && gapOpensMenu && target.closest('[data-dock-strip-gap]')) return
+    startWindowDrag(event)
+  })
   return (
-    <div ref={stripRef} data-dock-strip="" className={DOCK_TAB_STRIP_CLASS}>
+    <div ref={stripRef} data-dock-strip="" className={DOCK_TAB_STRIP_CLASS} onMouseDown={handleStripMouseDown}>
       {lead && (
         // The same fold as the chat header's: a column sliding between 0 and
         // the lead's width, so the tabs glide aside as the canvas covers.
@@ -465,11 +479,11 @@ export function DockTabBar({
           aria-hidden="true"
           data-dock-strip-gap=""
           className="min-w-2 flex-1"
-          onDoubleClick={mobile || openItems.length === 0 ? undefined : (event) => sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } })}
-          onContextMenu={mobile || openItems.length === 0 ? undefined : (event) => {
+          onDoubleClick={gapOpensMenu ? (event) => sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } }) : undefined}
+          onContextMenu={gapOpensMenu ? (event) => {
             event.preventDefault()
             sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } })
-          }}
+          } : undefined}
         />
       </div>
       <div className="flex shrink-0 items-center gap-0.5 px-1">

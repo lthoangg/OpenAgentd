@@ -132,6 +132,7 @@ export function WorkspacePanel({
   slideIn = false,
   coverLead,
   chatTitle = null,
+  dragHandlers,
 }: {
   workspace: string
   open: boolean
@@ -204,6 +205,8 @@ export function WorkspacePanel({
   coverLead?: React.ReactNode
   /** The chat's title: a phone's canvas page is named for its chat. */
   chatTitle?: string | null
+  /** ``useTauriDrag``'s handlers: the tab strip's free space moves the window, as the chat header's does. */
+  dragHandlers?: React.HTMLAttributes<HTMLElement>
 }) {
   const prefersReducedMotion = useReducedMotion()
   const platform = usePlatform()
@@ -642,6 +645,7 @@ export function WorkspacePanel({
               lead={mobile ? undefined : coverLead}
               onHideCanvas={mobile ? undefined : onRequestClose}
               covering={!mobile && overlay}
+              dragHandlers={phone ? undefined : dragHandlers}
             />
           )}
           <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">

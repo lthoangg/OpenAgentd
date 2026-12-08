@@ -329,3 +329,49 @@ describe('the tab ×', () => {
     expect(onClose).toHaveBeenCalledWith('b')
   })
 })
+
+// The strip is the canvas's header: in the desktop app its free space moves
+// the window, as the chat header does. A tab is pressed to pick it or drag it
+// along the strip, so it never moves the window.
+describe('moving the window by the strip', () => {
+  const press = (node: Element, detail = 1) => fireEvent.mouseDown(node, { buttons: 1, detail })
+
+  it('starts a window drag from the free end, the lead and the action cluster', () => {
+    const onMouseDown = mock((..._args: unknown[]) => {})
+    const { container } = renderStrip({ dragHandlers: { onMouseDown }, lead: <div data-testid="lead" />, covering: true })
+    press(container.querySelector('[data-dock-strip-gap]')!)
+    press(screen.getByTestId('lead'))
+    press(cluster(container))
+    expect(onMouseDown).toHaveBeenCalledTimes(3)
+  })
+
+  it('leaves a press on a tab, its padding or its × to the tab', () => {
+    const onMouseDown = mock((..._args: unknown[]) => {})
+    const terminal = { id: 't', type: 'terminal', title: 'zsh', termId: 'term-1' } as unknown as DockTab
+    const { container } = renderStrip({ dragHandlers: { onMouseDown }, tabs: [tab('a'), terminal] })
+    for (const id of ['a', 't']) {
+      const node = container.querySelector(`[data-dock-tab="${id}"]`)!
+      press(node)
+      press(node.querySelector('button')!)
+      press(node.querySelector('[data-dock-tab-close]') ?? node.lastElementChild!)
+    }
+    expect(onMouseDown).not.toHaveBeenCalled()
+  })
+
+  it('keeps a double-click on the free end for the "+" menu, not the window', () => {
+    const onMouseDown = mock((..._args: unknown[]) => {})
+    const { container } = renderStrip({ dragHandlers: { onMouseDown } })
+    const gap = container.querySelector('[data-dock-strip-gap]')!
+    press(gap, 2)
+    fireEvent.doubleClick(gap, { clientX: 120, clientY: 18 })
+    expect(onMouseDown).not.toHaveBeenCalled()
+    expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
+  })
+
+  it('lets a double-click on the free end zoom the window when "+" has nothing to open', () => {
+    const onMouseDown = mock((..._args: unknown[]) => {})
+    const { container } = renderStrip({ dragHandlers: { onMouseDown }, openItems: [] })
+    press(container.querySelector('[data-dock-strip-gap]')!, 2)
+    expect(onMouseDown).toHaveBeenCalledTimes(1)
+  })
+})

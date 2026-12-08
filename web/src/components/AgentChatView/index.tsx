@@ -707,13 +707,13 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onAddComment={handleAddFileComment}
               onRequestClose={() => setWorkspacePanel(null)}
               chatTitle={chatTitle}
+              dragHandlers={dragHandlers}
               // Covering the chat, the canvas owns the panel and its strip is
               // the one header: the chat header's lead (traffic lights' room,
               // sidebar buttons) moves onto it, then "‹ chat title" with the
-              // chat's state, and it drags the window as the header did.
+              // chat's state. The whole strip drags the window (DockTabBar).
               coverLead={stage ? (
                 <CanvasCoverLead
-                  dragHandlers={dragHandlers}
                   isMacOverlay={isMacOverlay}
                   sidebarShown={sidebarShown}
                   os={os}

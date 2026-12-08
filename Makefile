@@ -1,7 +1,7 @@
 # Makefile for openagentd
 
 .PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-signing verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
-.PHONY: build-v3 verify-v3 guardrails
+.PHONY: build-v3 verify-v3 guardrails fmt-v3 fmt-shell-core fmt-cloud web-static
 
 # Default target
 all: help
@@ -27,8 +27,7 @@ dev: kill-dev-ports ## Start the v3 backend (:8000) and Vite (:5173) together; P
 build-v3: ## Build optimized OpenAgentd v3 release binary
 	cargo build --release --manifest-path appv3/Cargo.toml -p appv3-cli
 
-verify-v3: ## Check and test all appv3 Rust crates
-	cargo fmt --all --check --manifest-path appv3/Cargo.toml
+verify-v3: fmt-v3 ## Check and test all appv3 Rust crates
 	cargo clippy --manifest-path appv3/Cargo.toml --all-targets --locked -- -D warnings
 	@cargo nextest --version >/dev/null 2>&1 || { echo "error: cargo-nextest not found; install it with 'cargo install cargo-nextest --locked' or 'brew install cargo-nextest'"; exit 1; }
 	cargo nextest run --manifest-path appv3/Cargo.toml --all-targets --locked
@@ -58,12 +57,23 @@ verify: verify-v3 verify-scripts verify-web verify-docs verify-version ## Run th
 # Static checks only, so the pre-push hook can afford to run it every time.
 # The command ACL is here because a missing entry compiles, passes every
 # cargo check, and fails at runtime.
-verify-quick: guardrails verify-docs verify-version ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
+verify-quick: guardrails verify-docs verify-version fmt-v3 fmt-shell-core fmt-cloud web-static ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
 	python3 scripts/check_no_secrets.py
 	python3 scripts/check_portable_tests.py
+
+# Steps that several verify-* targets need. Make runs a prerequisite once per
+# invocation, so `verify-changed` (verify-quick plus the selected targets)
+# formats and lints each surface once.
+fmt-v3:
 	cargo fmt --all --check --manifest-path appv3/Cargo.toml
+
+fmt-shell-core:
 	cd native/shell-core && cargo fmt --check
+
+fmt-cloud:
 	cd native/cloud && cargo fmt --check
+
+web-static:
 	cd web && bun run lint
 	cd web && bun run typecheck
 
@@ -95,9 +105,7 @@ verify-signing: $(SCRIPTS_VENV)/bin/python ## Test the macOS release signing scr
 	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest
 	$(SCRIPTS_VENV)/bin/python -m pytest scripts/tests/test_sign_macos_release.py -q
 
-verify-web: ## Lint, type-check, and test the web frontend
-	cd web && bun run lint
-	cd web && bun run typecheck
+verify-web: web-static ## Lint, type-check, and test the web frontend
 	cd web && bun test --parallel
 
 verify-docs: ## Validate documentation links, metadata, and repository references
@@ -111,25 +119,21 @@ verify-version: ## Verify release-facing versions and release docs stay synchron
 
 verify-native: verify-shell-core verify-cloud verify-desktop verify-mobile ## Run shared-crate, cloud, desktop, and mobile Rust checks (requires native build dependencies)
 
-verify-cloud: ## Format-check, lint, and test the OpenAgentd Cloud protocol crate (vectors, flows, release host pin)
-	cd native/cloud && cargo fmt --check
+verify-cloud: fmt-cloud ## Format-check, lint, and test the OpenAgentd Cloud protocol crate (vectors, flows, release host pin)
 	cd native/cloud && cargo clippy --all-targets --all-features -- -D warnings
 	cd native/cloud && cargo test --all-features
 
-verify-shell-core: ## Format-check, lint, and test the Rust crate shared by both native shells (no Tauri deps)
-	cd native/shell-core && cargo fmt --check
+verify-shell-core: fmt-shell-core ## Format-check, lint, and test the Rust crate shared by both native shells (no Tauri deps)
 	cd native/shell-core && cargo clippy --all-targets -- -D warnings
 	cd native/shell-core && cargo test
 
 verify-desktop: ## Check, test, and lint the desktop Rust crate
 	python3 scripts/check_tauri_commands.py desktop/src-tauri
-	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" cargo check --locked
 	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" cargo test --locked
 	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" cargo clippy --locked --all-targets -- -D warnings
 
 verify-mobile: ## Check and lint the mobile Rust crate
 	python3 scripts/check_tauri_commands.py mobile/src-tauri
-	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' cargo check --locked
 	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' cargo clippy --locked --all-targets -- -D warnings
 
 health: ## Rank web frontend god files + detect circular imports (text report)

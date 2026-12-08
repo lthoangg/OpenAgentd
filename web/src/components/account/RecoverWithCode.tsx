@@ -15,6 +15,7 @@ import { useState } from 'react'
 
 import { Body } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
+import { ActionRow } from '@/components/ui/action-row'
 import { Callout } from '@/components/ui/callout'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -70,10 +71,10 @@ export function RecoverWithCode({ busy, onRecover, onCancel, device }: {
       {trimmed !== '' && !ok && (
         <p role="alert" className="text-xs text-(--color-error)">A recovery code is 13 groups of 4 letters and digits.</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !ok}>Continue</Button>
+      <ActionRow>
         {onCancel && <Button size="sm" disabled={busy} onClick={onCancel}>Cancel</Button>}
-      </div>
+        <Button type="submit" variant="primary" size="sm" disabled={busy || !ok}>Continue</Button>
+      </ActionRow>
     </form>
   )
 }

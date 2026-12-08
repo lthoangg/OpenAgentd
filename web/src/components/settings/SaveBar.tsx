@@ -18,6 +18,7 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 
 import { Button } from '@/components/ui/button'
+import { ActionRow } from '@/components/ui/action-row'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { PAGE_BODY, PAGE_BODY_WIDE, TEXT } from '@/components/settings/tokens'
@@ -93,30 +94,32 @@ export function SaveBar({
           <span className={cn('flex-1', TEXT.hint, blocked && 'text-(--color-error)')} aria-live="polite">
             {blocked || 'Unsaved changes'}
           </span>
-          <Button
-            size="sm"
-            variant="quiet"
-            onClick={() => setConfirmDiscard(true)}
-            disabled={draft.isSaving}
-          >
-            Discard…
-          </Button>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={onSave}
-                  disabled={!draft.canSave}
-                  pending={draft.isSaving}
-                >
-                  {draft.isSaving ? 'Saving…' : saveLabel}
-                </Button>
-              }
-            />
-            <TooltipContent>{`${saveLabel} (${keys})`}</TooltipContent>
-          </Tooltip>
+          <ActionRow align="end" className="shrink-0">
+            <Button
+              size="sm"
+              variant="quiet"
+              onClick={() => setConfirmDiscard(true)}
+              disabled={draft.isSaving}
+            >
+              Discard…
+            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={onSave}
+                    disabled={!draft.canSave}
+                    pending={draft.isSaving}
+                  >
+                    {draft.isSaving ? 'Saving…' : saveLabel}
+                  </Button>
+                }
+              />
+              <TooltipContent>{`${saveLabel} (${keys})`}</TooltipContent>
+            </Tooltip>
+          </ActionRow>
           <ConfirmDialog
             open={confirmDiscard}
             onOpenChange={setConfirmDiscard}

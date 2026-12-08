@@ -14,6 +14,7 @@ import { draftOf, renameMachine, VIEWING, type RenameEvent } from './rename-stat
 
 import { rolesLabel } from '@/components/account/RolesChoice'
 import { Button } from '@/components/ui/button'
+import { ActionRow } from '@/components/ui/action-row'
 import { Callout } from '@/components/ui/callout'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -142,8 +143,10 @@ export function ComputerDetailsDialog({ open, onOpenChange, title, name, facts, 
                     if (event.key === 'Escape') { event.stopPropagation(); move({ type: 'cancel' }) }
                   }}
                 />
-                <Button type="button" variant="primary" size="sm" disabled={saving} onClick={() => void save()}>Save</Button>
-                <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={() => move({ type: 'cancel' })}>Cancel</Button>
+                <ActionRow className="shrink-0 flex-nowrap">
+                  <Button type="button" variant="quiet" size="sm" disabled={saving} onClick={() => move({ type: 'cancel' })}>Cancel</Button>
+                  <Button type="button" variant="primary" size="sm" disabled={saving} onClick={() => void save()}>Save</Button>
+                </ActionRow>
               </>
             )}
           </Fact> : null}

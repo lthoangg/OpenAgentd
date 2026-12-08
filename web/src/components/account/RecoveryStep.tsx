@@ -8,6 +8,7 @@ import { useState } from 'react'
 
 import { Body } from '@/components/settings/pages/remote-copy'
 import { Button } from '@/components/ui/button'
+import { ActionRow } from '@/components/ui/action-row'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PanelSection } from '@/components/ui/panel-section'
@@ -113,13 +114,13 @@ export function RecoveryStep({
             </div>
           )
         )}
-        <div className="flex flex-wrap gap-2">
+        <ActionRow>
+          <Button size="sm" disabled={busy || confirm.isPending} onClick={onCancel}>Cancel</Button>
+          <Button size="sm" disabled={confirm.isPending} onClick={() => setStep('show')}>Show the code again</Button>
           <Button type="submit" variant="primary" size="sm" disabled={confirm.isPending || !first.trim() || !second.trim()}>
             Confirm
           </Button>
-          <Button size="sm" disabled={confirm.isPending} onClick={() => setStep('show')}>Show the code again</Button>
-          <Button size="sm" disabled={busy || confirm.isPending} onClick={onCancel}>Cancel</Button>
-        </div>
+        </ActionRow>
       </form>
     </PanelSection>
   )

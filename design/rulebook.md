@@ -334,7 +334,8 @@ action is never the default button.
 Inside a modal panel the scrolling body uses `OVERLAY_BODY` (`px-4 py-5`,
 `md:px-6 md:py-6`) and stacks titled sections 32px apart. A form's commit
 actions sit in a footer bar under the scroller (`bg-sidebar` with one
-`border-subtle` hairline, right-aligned), in the same order as `DialogFooter`.
+`border-subtle` hairline, right-aligned), in the same order as `DialogFooter`,
+and so do an inline form's buttons: both use `ActionRow` (write Cancel first).
 
 #### App-level overlays
 

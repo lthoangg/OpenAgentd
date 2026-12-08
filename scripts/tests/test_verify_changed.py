@@ -23,7 +23,8 @@ sys.modules["verify_changed"] = mod
 spec.loader.exec_module(mod)
 
 # The workflow that runs each gate's checks in CI, and for tauri.yml the
-# paths-filter output that switches the gate's job on.
+# paths-filter output that switches the gate's job on. None: no CI job runs
+# the gate (verify-signing needs macOS; CI's tooling job runs on Linux).
 CI = {
     "verify-v3": ("appv3.yml", None),
     "verify-web": ("web.yml", None),
@@ -32,6 +33,7 @@ CI = {
     "verify-shell-core": ("tauri.yml", "shell_core"),
     "verify-desktop": ("tauri.yml", "desktop"),
     "verify-mobile": ("tauri.yml", "mobile"),
+    "verify-signing": None,
 }
 
 
@@ -65,6 +67,8 @@ def test_a_change_selects_every_surface_that_builds_or_reads_it():
     assert mod.targets_for(["appv3/crates/agent/data/sse_events.json"]) == ["verify-web", "verify-v3"]
     assert mod.targets_for(["appv3/crates/preview/assets/inspector.js"]) == ["verify-web", "verify-v3", "verify-desktop"]
     assert mod.targets_for(["install.sh", "mobile/scripts/publish-apk.sh"]) == ["verify-scripts"]
+    # The signing test is out of verify-scripts; a signing change still runs it.
+    assert mod.targets_for(["desktop/scripts/sign-macos-release.sh"]) == ["verify-scripts", "verify-signing"]
     # verify-quick, which always runs, covers these.
     assert mod.targets_for(["README.md", "documents/docs/features.md", "LICENSE"]) == []
 
@@ -89,7 +93,10 @@ def test_every_gate_is_a_make_target_with_a_place_in_the_run_order():
 
 @pytest.mark.parametrize(("glob", "gate"), [(glob, gate) for glob, gates in mod.RULES for gate in gates])
 def test_ci_runs_a_gate_for_every_path_that_selects_it(glob: str, gate: str):
-    workflow, job_filter = CI[gate]
+    entry = CI[gate]
+    if entry is None:
+        return
+    workflow, job_filter = entry
     for paths in _path_filters(workflow, job_filter):
         assert any(mod.glob_matches(path, _example(glob)) for path in paths), (
             f"{workflow} does not run for {glob}, so CI skips what `make {gate}` checks"

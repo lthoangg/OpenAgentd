@@ -170,6 +170,7 @@ make verify-quick   # seconds: guardrails, secret scan, portable tests, docs, ve
 make guardrails     # about a second: crate and web layers, unsafe policy, folder width, file sizes, Tauri command ACL
 make verify-v3       # v3 Rust: cargo fmt check, clippy -D warnings, tests (cargo nextest)
 make verify-scripts  # pytest for scripts, installers, and workflow contracts (local .venv)
+make verify-signing  # macOS: the release signing script test (verify-changed and releases run it)
 make verify-web      # oxlint, app/test TypeScript (tsc -b), Bun tests
 make verify-docs     # Markdown links/frontmatter/Make references
 make verify-version  # synchronized release versions and catalogue metadata

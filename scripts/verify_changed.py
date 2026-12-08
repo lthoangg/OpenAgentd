@@ -62,11 +62,17 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("mobile/**", ("verify-scripts",)),
     ("web/package.json", ("verify-scripts",)),
     ("web/bun.lock", ("verify-scripts",)),
+    # The macOS signing test, out of verify-scripts because it takes ~20 s.
+    ("desktop/scripts/sign-macos-release.sh", ("verify-signing",)),
+    ("desktop/src-tauri/entitlements.plist", ("verify-signing",)),
+    (".github/workflows/release-desktop.yml", ("verify-signing",)),
+    ("scripts/tests/test_sign_macos_release.py", ("verify-signing",)),
 )
 
 # Run order: cheapest first.
 ORDER = (
     "verify-scripts",
+    "verify-signing",
     "verify-web",
     "verify-shell-core",
     "verify-cloud",

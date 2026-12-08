@@ -1,6 +1,6 @@
 # Makefile for openagentd
 
-.PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
+.PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-signing verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
 .PHONY: build-v3 verify-v3 guardrails
 
 # Default target
@@ -86,8 +86,14 @@ $(SCRIPTS_VENV)/bin/python:
 	python3 -m venv $(SCRIPTS_VENV)
 
 verify-scripts: $(SCRIPTS_VENV)/bin/python ## Test maintainer scripts, installers, and release/workflow contracts
-	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest pyyaml pillow
-	$(SCRIPTS_VENV)/bin/python -m pytest scripts/tests -q
+	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest pytest-xdist pyyaml pillow
+	$(SCRIPTS_VENV)/bin/python -m pytest scripts/tests -q -n 4 --ignore=scripts/tests/test_sign_macos_release.py
+
+# Signs and packs a real app and DMG (about 20 s, macOS only), so it runs
+# when the signing script changes and before a release, not on every verify.
+verify-signing: $(SCRIPTS_VENV)/bin/python ## Test the macOS release signing script (macOS; verify-changed and releases run it)
+	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest
+	$(SCRIPTS_VENV)/bin/python -m pytest scripts/tests/test_sign_macos_release.py -q
 
 verify-web: ## Lint, type-check, and test the web frontend
 	cd web && bun run lint

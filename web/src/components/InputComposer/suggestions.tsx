@@ -255,134 +255,139 @@ export function InputComposerSuggestions({
         // DESIGN.md → Motion: grows out of the composer edge it sits on, at
         // ``fast`` so typing ``/`` or ``@`` never waits on it. Closing is
         // instant: a pick or Escape should feel immediate.
-        // Off a phone the key line is pinned at the foot: the scroll padding
-        // keeps an arrowed-to row above it.
-        className={`scroll-y overscroll-contain ${isPhone ? '' : 'scroll-pb-9'} ${MENU_PANEL_CLASS} animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-fast) ease-(--ease-out) ${
+        // The rows scroll inside; off a phone the key line sits under them,
+        // outside the scroller, so nothing reaches past the rows' edges for
+        // a scroll into view to shift them sideways.
+        className={`flex flex-col overflow-hidden ${MENU_PANEL_CLASS} animate-in fade-in-0 zoom-in-95 animation-duration-(--motion-fast) ease-(--ease-out) ${
           position.showBelow ? 'origin-top' : 'origin-bottom'
         }`}
         style={menuStyle}
       >
-        {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
-          if (cmd.isSeparator) {
+        {/* A scroll bar that takes room (a mouse attached) takes it on both
+            sides, so the lit row stays centred in the panel. */}
+        <div data-menu-scroll="" className="scroll-y min-h-0 flex-1 overscroll-contain [scrollbar-gutter:stable_both-edges]">
+          {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
+            if (cmd.isSeparator) {
+              return (
+                <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs text-(--color-text-muted)">{cmd.label}</div>
+              )
+            }
+            const idx = menu.selectable.findIndex((item) => item.id === cmd.id)
+            const active = idx === activeIndex
+            const { prefix, suffix } = slashDisplayParts(cmd)
+            // An action reads as the word typed after ``/<skill> ``.
+            const slash = menu.kind === 'slash' ? '/' : ''
             return (
-              <div key={cmd.id} className="px-2 pt-2.5 pb-1 text-xs text-(--color-text-muted)">{cmd.label}</div>
+              <button
+                key={cmd.id}
+                id={`${menu.id}-option-${idx}`}
+                ref={(el) => { if (idx >= 0) optionRefs.current[idx] = el }}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
+                className={`${optionClass(active)} gap-3`}
+              >
+                {isPhone ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-mono text-code text-(--color-accent)">
+                      {slash}
+                      {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
+                      <span>{suffix}</span>
+                      {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
+                    </span>
+                    {cmd.description && <span className="line-clamp-2 text-xs text-(--color-text-2)">{cmd.description}</span>}
+                  </span>
+                ) : (
+                  <>
+                    <span className="shrink-0 font-mono text-xs text-(--color-accent)">
+                      {slash}
+                      {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
+                      <span>{suffix}</span>
+                      {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-(--color-text-2)">
+                      {cmd.description}
+                    </span>
+                    {cmd.shortcut && <MenuShortcut>{shortcutLabel(APP_SHORTCUTS[cmd.shortcut], os)}</MenuShortcut>}
+                    {categoryBadge(cmd.category)}
+                  </>
+                )}
+              </button>
             )
-          }
-          const idx = menu.selectable.findIndex((item) => item.id === cmd.id)
-          const active = idx === activeIndex
-          const { prefix, suffix } = slashDisplayParts(cmd)
-          // An action reads as the word typed after ``/<skill> ``.
-          const slash = menu.kind === 'slash' ? '/' : ''
-          return (
-            <button
-              key={cmd.id}
-              id={`${menu.id}-option-${idx}`}
-              ref={(el) => { if (idx >= 0) optionRefs.current[idx] = el }}
-              type="button"
-              role="option"
-              aria-selected={active}
-              onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
-              className={`${optionClass(active)} gap-3`}
-            >
-              {isPhone ? (
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-mono text-code text-(--color-accent)">
-                    {slash}
-                    {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
-                    <span>{suffix}</span>
-                    {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
+          })}
+          {menu.kind === 'mention' && menu.rows.map((ref, index) => {
+            const active = index === activeIndex
+            const isDir = ref.type === 'directory'
+            const slash = ref.path.lastIndexOf('/')
+            const parent = slash === -1 ? '' : ref.path.slice(0, slash + 1)
+            const basename = slash === -1 ? ref.path : ref.path.slice(slash + 1)
+            return (
+              <button
+                key={`${ref.type}:${ref.path}`}
+                id={`${menu.id}-option-${index}`}
+                ref={(el) => { optionRefs.current[index] = el }}
+                type="button"
+                role="option"
+                aria-selected={active}
+                // Read whole, as it is inserted: the row draws the name first.
+                aria-label={isPhone ? undefined : `${ref.path}${isDir ? '/' : ''}`}
+                onMouseDown={(e) => { e.preventDefault(); onSelect(ref) }}
+                // Words only, as Quick Open's file rows and every menu: a folder
+                // ends in "/".
+                className={`${optionClass(active)} gap-2.5`}
+              >
+                {isPhone ? (
+                  // The name first, its folder under it.
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate font-mono text-code ${ref.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>
+                      {basename}{isDir && '/'}
+                    </span>
+                    {parent && <span className="block truncate font-mono text-meta text-(--color-text-muted)">{parent}</span>}
                   </span>
-                  {cmd.description && <span className="line-clamp-2 text-xs text-(--color-text-2)">{cmd.description}</span>}
-                </span>
-              ) : (
-                <>
-                  <span className="shrink-0 font-mono text-xs text-(--color-accent)">
-                    {slash}
-                    {prefix && <span className="text-(--color-text-muted)">{prefix}</span>}
-                    <span>{suffix}</span>
-                    {cmd.argumentHint && <span className="text-(--color-text-subtle)"> {cmd.argumentHint}</span>}
+                ) : (
+                  // The name first and whole, its folder after: a long folder
+                  // gives way, never the name (mockup 3.5).
+                  <span className="flex min-w-0 flex-1 items-baseline gap-2 font-mono text-xs">
+                    <span
+                      data-mention-name=""
+                      className={`max-w-full shrink-0 truncate ${ref.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}
+                    >
+                      {basename}{isDir && '/'}
+                    </span>
+                    {parent && <span data-mention-folder="" className="min-w-0 truncate text-(--color-text-muted)">{parent}</span>}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-(--color-text-2)">
-                    {cmd.description}
-                  </span>
-                  {cmd.shortcut && <MenuShortcut>{shortcutLabel(APP_SHORTCUTS[cmd.shortcut], os)}</MenuShortcut>}
-                  {categoryBadge(cmd.category)}
-                </>
-              )}
-            </button>
-          )
-        })}
-        {menu.kind === 'mention' && menu.rows.map((ref, index) => {
-          const active = index === activeIndex
-          const isDir = ref.type === 'directory'
-          const slash = ref.path.lastIndexOf('/')
-          const parent = slash === -1 ? '' : ref.path.slice(0, slash + 1)
-          const basename = slash === -1 ? ref.path : ref.path.slice(slash + 1)
-          return (
-            <button
-              key={`${ref.type}:${ref.path}`}
-              id={`${menu.id}-option-${index}`}
-              ref={(el) => { optionRefs.current[index] = el }}
-              type="button"
-              role="option"
-              aria-selected={active}
-              // Read whole, as it is inserted: the row draws the name first.
-              aria-label={isPhone ? undefined : `${ref.path}${isDir ? '/' : ''}`}
-              onMouseDown={(e) => { e.preventDefault(); onSelect(ref) }}
-              // Words only, as Quick Open's file rows and every menu: a folder
-              // ends in "/".
-              className={`${optionClass(active)} gap-2.5`}
-            >
-              {isPhone ? (
-                // The name first, its folder under it.
-                <span className="min-w-0 flex-1">
-                  <span className={`block truncate font-mono text-code ${ref.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}>
-                    {basename}{isDir && '/'}
-                  </span>
-                  {parent && <span className="block truncate font-mono text-meta text-(--color-text-muted)">{parent}</span>}
-                </span>
-              ) : (
-                // The name first and whole, its folder after: a long folder
-                // gives way, never the name (mockup 3.5).
-                <span className="flex min-w-0 flex-1 items-baseline gap-2 font-mono text-xs">
-                  <span
-                    data-mention-name=""
-                    className={`max-w-full shrink-0 truncate ${ref.ignored ? 'text-(--color-text-muted)' : 'text-(--color-text)'}`}
-                  >
-                    {basename}{isDir && '/'}
-                  </span>
-                  {parent && <span data-mention-folder="" className="min-w-0 truncate text-(--color-text-muted)">{parent}</span>}
-                </span>
-              )}
-            </button>
-          )
-        })}
-        {menu.kind === 'snippet' && menu.rows.map((cmd, index) => {
-          const active = index === activeIndex
-          return (
-            <button
-              key={cmd.id}
-              id={`${menu.id}-option-${index}`}
-              ref={(el) => { optionRefs.current[index] = el }}
-              type="button"
-              role="option"
-              aria-selected={active}
-              onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
-              className={`${optionClass(active)} gap-3`}
-            >
-              <span className="shrink-0 font-mono text-xs text-(--color-accent)">#{cmd.label}</span>
-              <span className="min-w-0 flex-1 truncate text-(--color-text-2)">{cmd.description}</span>
-              {categoryBadge(cmd.category)}
-            </button>
-          )
-        })}
+                )}
+              </button>
+            )
+          })}
+          {menu.kind === 'snippet' && menu.rows.map((cmd, index) => {
+            const active = index === activeIndex
+            return (
+              <button
+                key={cmd.id}
+                id={`${menu.id}-option-${index}`}
+                ref={(el) => { optionRefs.current[index] = el }}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
+                className={`${optionClass(active)} gap-3`}
+              >
+                <span className="shrink-0 font-mono text-xs text-(--color-accent)">#{cmd.label}</span>
+                <span className="min-w-0 flex-1 truncate text-(--color-text-2)">{cmd.description}</span>
+                {categoryBadge(cmd.category)}
+              </button>
+            )
+          })}
+        </div>
         {!isPhone && (
           // The keys that drive the menu; hidden from assistive tech, which
           // announces a listbox's keys itself.
           <div
             aria-hidden="true"
             data-menu-keys=""
-            className="sticky -bottom-1 -mx-1 -mb-1 mt-1 border-t border-(--color-border-subtle) bg-(--bg-card) px-3 py-1.5 pointer-coarse:hidden"
+            className="-mx-1 -mb-1 mt-1 shrink-0 border-t border-(--color-border-subtle) px-3 py-1.5 pointer-coarse:hidden"
           >
             <KeyHints
               hints={[

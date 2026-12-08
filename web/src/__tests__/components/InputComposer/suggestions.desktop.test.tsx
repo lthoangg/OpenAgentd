@@ -79,4 +79,14 @@ describe('InputComposer menus on desktop', () => {
 
     expect(keys.textContent).toBe('↑↓navigate↵insertEscclose')
   })
+
+  it('scrolls the rows apart from the key line, so nothing past the rows can shift them sideways', async () => {
+    await open('@')
+    const list = screen.getByRole('listbox', { name: 'Reference workspace file' })
+    const scroller = list.querySelector<HTMLElement>('[data-menu-scroll]')!
+
+    expect(scroller.querySelectorAll('[role="option"]').length).toBeGreaterThan(0)
+    expect(scroller.querySelector('[data-menu-keys]')).toBeNull()
+    expect(list.querySelector('[data-menu-keys]')?.parentElement).toBe(list)
+  })
 })

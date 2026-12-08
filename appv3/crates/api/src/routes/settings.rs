@@ -7,7 +7,6 @@ use crate::usage::{self, UsageError};
 use crate::util::*;
 use crate::AppState;
 use appv3_core::credentials as cred_store;
-use appv3_core::pyyaml::Py;
 use appv3_core::runtime_settings as rs;
 use appv3_core::settings;
 use appv3_providers::registry::{get_model_cost, ModelCost};
@@ -17,11 +16,9 @@ use axum::routing::{get, post, put};
 use axum::Router;
 use bytes::Bytes;
 use serde_json::{json, Map, Value};
-use std::path::Path;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/denied-paths", get(get_denied).put(put_denied))
         .route("/lsp", get(get_lsp))
         .route("/lsp/typescript/install", post(install_typescript))
         .route("/summarization", get(get_summarization).put(put_summarization))
@@ -45,97 +42,6 @@ pub fn router() -> Router<AppState> {
 
 fn internal(e: impl std::fmt::Display) -> ApiError {
     ApiError::internal(e)
-}
-
-fn write_yaml(path: &Path, v: &Value) -> std::io::Result<()> {
-    let text = appv3_core::pyyaml::safe_dump(v);
-    appv3_core::secret_files::write_atomic(path, &text)
-}
-
-// ── denied paths ────────────────────────────────────────────────────────────
-
-const DEFAULT_DENIED: [&str; 2] = ["**/.env", "**/.env.*"];
-
-/// One pydantic `ValidationError` entry as `str(exc)` renders it.
-fn pydantic_line(loc: &str, msg: &str, ty: &str, input: &Py) -> String {
-    let mut iv = input.repr();
-    let c: Vec<char> = iv.chars().collect();
-    if c.len() > 50 {
-        iv = format!("{}...{}", c[..25].iter().collect::<String>(), c[c.len() - 24..].iter().collect::<String>());
-    }
-    format!("{loc}\n  {msg} [type={ty}, input_value={iv}, input_type={}]\n    For further information visit https://errors.pydantic.dev/2.13/v/{ty}", input.type_name())
-}
-
-/// `denied_paths_config.load_config()` — 422 detail on malformed files, 500
-/// for exceptions v2's `except ValueError` does not catch.
-fn load_denied() -> Result<Vec<String>, ApiError> {
-    let cfg = &settings().config_dir;
-    let mut path = cfg.join("denied_paths.yaml");
-    if !path.exists() {
-        let legacy = cfg.join("sandbox.yaml");
-        if legacy.exists() {
-            path = legacy;
-        } else {
-            return Ok(DEFAULT_DENIED.map(String::from).to_vec());
-        }
-    }
-    let shown = pstr(&std::path::absolute(&path).unwrap_or(path.clone()));
-    let text = std::fs::read_to_string(&path).map_err(|e| ApiError::unprocessable(e.to_string()))?;
-    let raw = match appv3_core::pyyaml::safe_load_py(&text) {
-        Ok(p) if !p.truthy() => Py::Dict(vec![]),
-        Ok(p) => p,
-        Err(e) if e.is_yaml_error() => return Err(ApiError::unprocessable(format!("Invalid YAML in {shown}: {e}"))),
-        Err(e) if e.kind == "ValueError" => return Err(ApiError::unprocessable(e.to_string())),
-        Err(e) => return Err(internal(format!("{}: {e}", e.kind))),
-    };
-    let Py::Dict(items) = &raw else { return Err(ApiError::unprocessable(format!("{shown}: expected a YAML mapping at top level"))) };
-    // `DeniedPathsFileConfig.model_validate(raw)` (extra="forbid", lax str).
-    let mut errs: Vec<String> = vec![];
-    let mut patterns = DEFAULT_DENIED.map(String::from).to_vec();
-    match raw.get("denied_patterns") {
-        None => {}
-        Some(Py::List(a) | Py::Set(a) | Py::Tuple(a)) => {
-            patterns = vec![];
-            for (i, x) in a.iter().enumerate() {
-                match x {
-                    Py::Str(s) => patterns.push(s.clone()),
-                    Py::Bytes(b) => patterns.push(String::from_utf8_lossy(b).into_owned()),
-                    other => errs.push(pydantic_line(&format!("denied_patterns.{i}"), "Input should be a valid string", "string_type", other)),
-                }
-            }
-        }
-        Some(other) => errs.push(pydantic_line("denied_patterns", "Input should be a valid list", "list_type", other)),
-    }
-    for (k, v) in items {
-        if !matches!(k, Py::Str(s) if s == "denied_patterns") {
-            match k {
-                Py::Str(s) => errs.push(pydantic_line(s, "Extra inputs are not permitted", "extra_forbidden", v)),
-                other => errs.push(pydantic_line(&other.repr(), "Keys should be strings", "invalid_key", other)),
-            }
-        }
-    }
-    if !errs.is_empty() {
-        let detail = format!("{} validation error{} for DeniedPathsFileConfig\n{}", errs.len(), if errs.len() == 1 { "" } else { "s" }, errs.join("\n"));
-        return Err(ApiError::unprocessable(detail));
-    }
-    Ok(patterns.into_iter().filter(|p| !p.trim().is_empty()).collect())
-}
-
-async fn get_denied() -> ApiResult<Response> {
-    let p = blocking(load_denied).await?;
-    Ok(json(json!({"denied_patterns": p})))
-}
-
-async fn put_denied(raw: Bytes) -> ApiResult<Response> {
-    let v = body_value(&raw)?;
-    let mut b = Body::new(&v)?;
-    let patterns = b.list_str("denied_patterns");
-    b.finish(&["denied_patterns"])?;
-    let cleaned: Vec<String> = patterns.iter().map(|p| crate::routes::library::py_strip(p)).filter(|p| !p.is_empty()).collect();
-    let path = settings().config_dir.join("denied_paths.yaml");
-    write_yaml(&path, &json!({"denied_patterns": cleaned})).map_err(internal)?;
-    tracing::info!("denied_paths_config_saved path={} patterns={}", path.display(), cleaned.len());
-    Ok(json(json!({"denied_patterns": cleaned})))
 }
 
 // ── LSP (managed language servers) ──────────────────────────────────────────

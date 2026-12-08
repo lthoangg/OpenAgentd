@@ -14,7 +14,7 @@ use crate::events;
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget, APPROVE_LABEL, PLAN_REVIEW_KIND, REQUEST_CHANGES_LABEL};
 use crate::stream_store::store;
 use appv3_db::DbPool;
-use appv3_tools::{denied, Suspension, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
+use appv3_tools::{paths, Suspension, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -217,14 +217,10 @@ impl Tool for PlanTool {
         let call = parse_call(&args).map_err(|e| invalid_args(PLAN_TOOL, &e))?;
         // A held-back review still saves; the reason leads the result.
         let held = if call.submit { take_held_submit(ctx).or_else(|| unattended_submit(ctx)) } else { None };
-        let dir = denied::session_artifacts_dir(Some(&self.session_id));
+        let dir = paths::session_artifacts_dir(Some(&self.session_id));
         let saved = match &call.change {
             Some(change) => {
-                let target = if self.coding {
-                    PlanTarget::Workspace { root: &ctx.denied.workspace_root, session_id: &self.session_id, denied: Some(&ctx.denied) }
-                } else {
-                    PlanTarget::DataDir
-                };
+                let target = if self.coding { PlanTarget::Workspace { root: &ctx.paths.workspace_root, session_id: &self.session_id } } else { PlanTarget::DataDir };
                 let hints = in_plan_mode(ctx) && (!call.submit || held.is_some());
                 Some(save_plan(&dir, target, change, hints).map_err(ToolError::exec)?)
             }
@@ -402,7 +398,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let (dir, root) = (d.path().join("sid"), d.path().join("ws"));
         std::fs::create_dir_all(&root).unwrap();
-        let ws = || PlanTarget::Workspace { root: &root, session_id: SID, denied: None };
+        let ws = || PlanTarget::Workspace { root: &root, session_id: SID };
         let wrote = save_plan(&dir, ws(), &args(json!({"action": "write", "content": "# Ship it\n1. a"})), true).unwrap();
         assert_eq!(
             wrote,

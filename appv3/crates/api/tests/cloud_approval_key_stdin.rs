@@ -11,7 +11,7 @@ use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::sync::Arc;
 
-use appv3_tools::{shell::ShellTool, DeniedPaths, Tool, ToolContext, ToolOutput};
+use appv3_tools::{shell::ShellTool, Tool, ToolContext, ToolOutput, WorkspacePaths};
 use openagentd_cloud::approval;
 
 /// `(st_dev, st_ino)` of an open descriptor, or `None` when it is closed.
@@ -25,7 +25,7 @@ fn ctx(dir: &std::path::Path) -> ToolContext {
         session_id: None,
         agent_name: "t".into(),
         tool_call_id: "c".into(),
-        denied: Arc::new(DeniedPaths::with(dir, None, Some(vec![]), Some(vec![]))),
+        paths: Arc::new(WorkspacePaths::new(dir, None)),
         workspace: None,
         output: None,
         metadata: Default::default(),

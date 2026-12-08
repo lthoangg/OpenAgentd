@@ -158,7 +158,7 @@ pub async fn close(pool: &DbPool, question_id: &str, why: Closed) -> anyhow::Res
     let closed = resolve(pool, &hold, QuestionEvent::Close(why), None, None).await?;
     // A plan review closed with no decision is no longer out for review.
     if let Some(row) = closed.as_ref().filter(|r| r.kind().as_deref() == Some(crate::plan::PLAN_REVIEW_KIND)) {
-        let dir = appv3_tools::denied::session_artifacts_dir(Some(&db::codec::api_uuid(&row.session_id)));
+        let dir = appv3_tools::paths::session_artifacts_dir(Some(&db::codec::api_uuid(&row.session_id)));
         crate::plan::withdraw_review(&dir, &row.id);
     }
     Ok(closed)

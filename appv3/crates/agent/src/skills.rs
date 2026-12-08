@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 /// Bundled read-only skill files (`<skill>/<path>` → content), compiled in
-/// from `data/builtin_skills`. Agents read the reference files through the read-only root in
-/// `appv3_tools::denied`.
+/// from `data/builtin_skills` and written under
+/// [`appv3_tools::paths::builtin_skills_root`], where the agent reads them.
 const BUNDLED: &[(&str, &str)] = &[
     ("self-healing/SKILL.md", include_str!("../data/builtin_skills/self-healing/SKILL.md")),
     ("self-healing/references/agent-settings.md", include_str!("../data/builtin_skills/self-healing/references/agent-settings.md")),
@@ -37,7 +37,7 @@ const BUNDLED_EXTERNAL: &[&str] = &["self-healing/references/openagentd.d.ts"];
 pub fn builtin_skills_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let dir = appv3_tools::denied::builtin_skills_root();
+        let dir = appv3_tools::paths::builtin_skills_root();
         materialize(&dir, BUNDLED);
         dir
     })
@@ -92,7 +92,7 @@ fn home() -> PathBuf {
 }
 
 fn resolve(p: &Path) -> PathBuf {
-    appv3_tools::denied::resolve(p)
+    appv3_tools::paths::resolve(p)
 }
 
 /// The project skill root. `.agents/` is the only project folder read;
@@ -509,7 +509,7 @@ async fn load_candidate_with_meta(
 pub struct SkillTool;
 
 fn ctx_workspace(ctx: &ToolContext) -> PathBuf {
-    ctx.denied.workspace_root.clone()
+    ctx.paths.workspace_root.clone()
 }
 
 #[async_trait]

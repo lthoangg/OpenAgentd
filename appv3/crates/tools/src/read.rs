@@ -306,12 +306,12 @@ impl Tool for ReadTool {
         };
         a.finish()?;
 
-        let denied = ctx.denied.clone();
+        let paths = ctx.paths.clone();
         tokio::task::spawn_blocking(move || -> ToolResult {
-            let resolved = denied.validate_read_path(&path)?;
-            let rel = denied.display_path(&resolved);
+            let resolved = paths.resolve_input(&path)?;
+            let rel = paths.display_path(&resolved);
             if !resolved.exists() {
-                return Err(ToolError::Execution(format!("File not found: {rel}{}", denied.absolute_path_hint(&path))));
+                return Err(ToolError::Execution(format!("File not found: {rel}{}", paths.absolute_path_hint(&path))));
             }
             if resolved.is_dir() {
                 return Ok(ToolOutput::Text(format_directory(&resolved)?));

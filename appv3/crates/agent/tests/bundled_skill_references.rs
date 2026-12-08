@@ -1,8 +1,8 @@
-//! Bundled skills point the agent at reference files inside the (denied)
-//! cache dir: the index must render real paths that `read` can open while
-//! write tools stay refused, and a dropped skill must not linger.
+//! Bundled skills point the agent at reference files inside the cache dir:
+//! the index must render real paths that `read` can open, and a dropped
+//! skill must not linger.
 
-use appv3_tools::denied::DeniedPaths;
+use appv3_tools::paths::WorkspacePaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::json;
 use std::sync::Arc;
@@ -42,7 +42,7 @@ async fn self_healing_references_are_readable_but_not_writable() {
         session_id: None,
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(&ws, None)),
+        paths: Arc::new(WorkspacePaths::new(&ws, None)),
         workspace: Some(ws.display().to_string()),
         output: None,
         metadata: Default::default(),
@@ -58,7 +58,6 @@ async fn self_healing_references_are_readable_but_not_writable() {
     let read = std::sync::Arc::new(appv3_tools::read::ReadTool) as appv3_tools::ToolRef;
     let body = text(read.run(&ctx, json!({"path": path})).await.unwrap());
     assert!(body.contains("# MCP servers"), "{body}");
-    assert!(ctx.denied.validate_path(path).is_err(), "write tools keep the cache denial");
 
     let missing = text(appv3_agent::skills::SkillTool.run(&ctx, json!({"skill_name": "skill-installer"})).await.unwrap());
     assert!(missing.starts_with("Skill 'skill-installer' not found"), "{missing}");

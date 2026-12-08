@@ -202,7 +202,7 @@ impl Hook for ToolResultOffloadHook {
             return;
         }
         let tc_id = if tc.id.is_empty() { format!("tc_{name}") } else { tc.id.clone() };
-        let dir = appv3_tools::denied::session_artifacts_dir(ctx.session_id.as_deref()).join(".tool_results").join(&ctx.agent_name);
+        let dir = appv3_tools::paths::session_artifacts_dir(ctx.session_id.as_deref()).join(".tool_results").join(&ctx.agent_name);
         let digest = Sha256::digest(tc_id.as_bytes());
         let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
         let dest = dir.join(format!("{hex}.txt"));

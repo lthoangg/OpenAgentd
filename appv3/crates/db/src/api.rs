@@ -112,8 +112,8 @@ const INTERNAL_ATTACHMENT_FIELDS: [&str; 3] = ["converted_text", "path", "worksp
 /// Whether a call to `tool` that answered `content` carries it to clients.
 /// Only answers a collapsed card or a follow-up is built from do, each
 /// matching the web parser that reads it; every other output (reads, shell,
-/// search, fetches, todo and schedule lists, MCP and plugin tools) is fetched
-/// when the user opens the call. Former tool names are matched too.
+/// fetches, schedule lists, MCP and plugin tools) is fetched when the user
+/// opens the call.
 pub fn result_rides_inline(tool: &str, content: &str) -> bool {
     let text = content.trim_start();
     let first = text.lines().next().unwrap_or_default();
@@ -123,11 +123,9 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
     match tool {
         // Cards that are the answer: `AskUser`, `PlanReviewCard` (and a plan's
         // "Started a new plan"), `GoalClaimCard`.
-        "ask_user" | "plan" | "submit_plan" | "update_goal" => true,
+        "ask_user" | "plan" | "update_goal" => true,
         // `isPreviewOpenSuccess`: the Open link and auto-open.
-        "browser" | "preview" => content.starts_with("Opening "),
-        // `parseSendResult`: the link to the session a send reached.
-        "workspace" | "send_to_workspace" => text.starts_with("Sent to '") || awaits_answer,
+        "browser" => content.starts_with("Opening "),
         // A call refused because its server needs sign-in: Sign in at the call.
         "mcp" => {
             awaits_answer
@@ -136,8 +134,7 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
         // `teamMemberFromResult`: the row of the agent the call reached, and
         // the `set_groups` card while it waits. Rows stored before the merge
         // into `team` name a "subagent '…'".
-        "team" | "delegate" => names_delegate(first) || names_subagent(first) || awaits_answer,
-        t if t.starts_with("team_") => names_subagent(first),
+        "team" => names_delegate(first) || names_subagent(first) || awaits_answer,
         // `isFailedResult`: a failed patch shows no diff stats and no changed files.
         "patch" => {
             let first = first.to_ascii_lowercase();
@@ -604,13 +601,13 @@ mod tests {
         assert_eq!(m["result_omitted"], json!(true));
         assert_eq!(m["result_bytes"], json!("[1-2/2]\nVi\u{1ec7}t\nb".len()));
         assert_eq!(m["extra"], json!({"duration_ms": 4}));
-        for name in ["ask_user", "plan", "submit_plan", "update_goal"] {
+        for name in ["ask_user", "plan", "update_goal"] {
             r.name = Some(name.into());
             let m = message_response(&r);
             assert_eq!(m["content"], json!("[1-2/2]\nVi\u{1ec7}t\nb"), "{name}");
             assert!(!m.contains_key("result_omitted"), "{name}");
         }
-        for name in ["todo", "todo_manage", "schedule", "schedule_task"] {
+        for name in ["schedule", "todo"] {
             r.name = Some(name.into());
             assert!(!message_response(&r).contains_key("content"), "{name}");
         }
@@ -652,11 +649,6 @@ mod tests {
     fn only_the_answers_a_card_reads_ride_with_the_call() {
         let inline = [
             ("browser", "Opening src/a.html in the user's Browser tab (served at http://127.0.0.1:1/a.html)."),
-            // As stored before `preview` was renamed `browser`.
-            ("preview", "Opening src/a.html in the user's Browser tab (served at http://127.0.0.1:1/a.html)."),
-            ("workspace", "Sent to 'web' (/r/web) \u{2014} new session 01a00000-0000-7000-8000-000000000001 started."),
-            ("send_to_workspace", "Sent to 'web' (/r/web) \u{2014} delivered to session 01a00000-0000-7000-8000-000000000001."),
-            ("workspace", crate::queries::questions::PLACEHOLDER_RESULT),
             ("mcp", crate::queries::questions::PLACEHOLDER_RESULT),
             // The transcript offers Sign in at a call refused for it.
             ("mcp", "Error: MCP server 'excalidraw' is not ready (needs sign-in: connect it in Settings \u{2192} Connectors)"),
@@ -664,8 +656,6 @@ mod tests {
             // As stored before the Settings page was renamed.
             ("mcp", "Error: MCP server 'excalidraw' is not ready (needs sign-in: connect it in Settings \u{2192} MCP)"),
             ("team", "Subagent 'explorer#1' dispatched. Its deliverable arrives as a message."),
-            ("team_send", "Message delivered to subagent 'worker#4'. It is working."),
-            ("delegate", "Subagent 'researcher#2' dispatched with task: Research X"),
             ("team", "explorer#1 started in 'web' (/r/web), session 01a00000-0000-7000-8000-000000000001. Its answer arrives as a message."),
             ("team", "Message delivered to code#2; it is working on it."),
             ("team", "Message delivered to code#2 (session 01a00000-0000-7000-8000-000000000001)."),
@@ -684,8 +674,6 @@ mod tests {
         let fetched = [
             ("browser", "Console for http://localhost:5173 (newest first, 0 of 4 entries):\n(no entries)"),
             ("browser", "Error: No element matches [data-hero-video]."),
-            ("workspace", "Workspaces you can message (name \u{2014} path):\n- Chat"),
-            ("workspace", "The user applied the change. 'openagentd' is now in group x."),
             ("mcp", "1 tool (run one with action='call', server, tool and arguments):"),
             ("mcp", "The user applied the change. MCP server 'atlassian' saved."),
             ("mcp", "Error: MCP server 'docs' is not ready (failed to start): exit 1"),
@@ -697,7 +685,6 @@ mod tests {
             ("team", "Error: No agent called 'worker#9' works for this session yet. To start a new agent, call team again without target."),
             ("team", "The user applied the change. 'openagentd' is now in group x."),
             ("patch", "@@ openagentd-diff-meta {\"files\":[]}\nPatch applied successfully. Updated paths:\na.rs"),
-            ("todo", "Created task_1"),
             ("schedule", "Scheduled tasks (2):"),
             ("read", "[1-2/2]\na\nb"),
             ("shell", "[Succeeded]\n[Started in the background: command 3]"),

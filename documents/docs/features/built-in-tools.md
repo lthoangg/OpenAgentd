@@ -50,7 +50,7 @@ MCP.
   hits, takes one, and large intermediate results such as MCP JSON never
   reach the context. The snippet runs in a fresh, sandboxed QuickJS runtime
   with no network, file or process access of its own: each nested call goes
-  through the same Plan-mode, denied-path and plugin-hook checks as a direct
+  through the same Plan-mode and plugin-hook checks as a direct
   call, and a script cannot ask you questions, submit a plan, delegate, or
   start another script. A script stops after 270 s, which keeps the next
   model call on a warm prompt cache, and still returns what it logged.

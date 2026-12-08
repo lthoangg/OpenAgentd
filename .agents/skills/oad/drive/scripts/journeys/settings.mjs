@@ -47,10 +47,13 @@ export default async function settings({ page, expect, step, open, phone }) {
     await shot("skills")
   })
 
-  await step("Agent: rows open Tools and come back to Agent", async () => {
+  await step("Agent: rows open Tools and come back to Agent; no Blocked files row", async () => {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
     await pageRow("Agent").click()
     await expect(dialog.getByRole("heading", { name: "Agent", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("button", { name: /^Tools\b/ })).toBeVisible()
+    // The path denylist is gone, and with it its page.
+    await expect(dialog.getByRole("button", { name: /^Blocked files\b/ })).toHaveCount(0)
     await shot("agent")
     await dialog.getByRole("button", { name: /^Tools\b/ }).click()
     await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()

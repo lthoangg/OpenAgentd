@@ -4,7 +4,7 @@ import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/
 
 /**
  * Scheduler invalidation is driven by tool_end events whose tool is in
- * SCHEDULER_MUTATING_TOOLS (currently just 'schedule_task').
+ * SCHEDULER_MUTATING_TOOLS (currently just 'schedule').
  *
  * When a scheduler-mutating tool completes, the SSE reducer pushes a
  * ``{ kind: 'scheduler' }`` event onto ``cacheInvalidations``.  The
@@ -14,7 +14,7 @@ import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/
  * ``team-cache-bridge.test.tsx``).
  *
  * This test suite verifies the store-level behaviour:
- * 1. Event fires for schedule_task tool_end events
+ * 1. Event fires for schedule tool_end events
  * 2. Event does NOT fire for non-scheduler tools
  * 3. Workspace events are independent of scheduler events
  * 4. Multiple scheduler mutations queue multiple events
@@ -23,40 +23,40 @@ import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/
 describe("useAgentStore — scheduler invalidation", () => {
   beforeEach(() => resetToolStore())
 
-  // ── Happy path: schedule_task invalidates scheduler.list() ────────────────
+  // ── Happy path: schedule invalidates scheduler.list() ────────────────
 
-  it("emits scheduler event when tool_end fires with name: 'schedule_task'", () => {
-    primeBlock("claude", "schedule_task", "tc-1", { task: "daily_standup", time: "09:00" })
-    endTool("claude", "schedule_task", "tc-1", "Task scheduled successfully")
+  it("emits scheduler event when tool_end fires with name: 'schedule'", () => {
+    primeBlock("claude", "schedule", "tc-1", { task: "daily_standup", time: "09:00" })
+    endTool("claude", "schedule", "tc-1", "Task scheduled successfully")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task with action: 'create'", () => {
-    primeBlock("claude", "schedule_task", "tc-2", {
+  it("emits scheduler event for schedule with action: 'create'", () => {
+    primeBlock("claude", "schedule", "tc-2", {
       action: "create",
       task_name: "weekly_review",
       schedule: "0 9 * * 1",
     })
-    endTool("claude", "schedule_task", "tc-2", "Created scheduled task")
+    endTool("claude", "schedule", "tc-2", "Created scheduled task")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task with action: 'update'", () => {
-    primeBlock("claude", "schedule_task", "tc-3", {
+  it("emits scheduler event for schedule with action: 'update'", () => {
+    primeBlock("claude", "schedule", "tc-3", {
       action: "update",
       slug: "task-123",
       schedule: "0 10 * * 1",
     })
-    endTool("claude", "schedule_task", "tc-3", "Updated scheduled task")
+    endTool("claude", "schedule", "tc-3", "Updated scheduled task")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task with action: 'delete'", () => {
-    primeBlock("claude", "schedule_task", "tc-4", {
+  it("emits scheduler event for schedule with action: 'delete'", () => {
+    primeBlock("claude", "schedule", "tc-4", {
       action: "delete",
       slug: "task-456",
     })
-    endTool("claude", "schedule_task", "tc-4", "Deleted scheduled task")
+    endTool("claude", "schedule", "tc-4", "Deleted scheduled task")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
@@ -94,13 +94,13 @@ describe("useAgentStore — scheduler invalidation", () => {
 
   // ── Multiple mutations ───────────────────────────────────────────────────
 
-  it("queues one event per schedule_task call across multiple calls", () => {
+  it("queues one event per schedule call across multiple calls", () => {
     const state = useAgentStore.getState()
     for (let i = 0; i < 3; i++) {
       const tcid = `tc-multi-${i}`
-      primeBlock("claude", "schedule_task", tcid, { task: `task-${i}` })
+      primeBlock("claude", "schedule", tcid, { task: `task-${i}` })
       state._handleSSEEvent("tool_end", {
-        name: "schedule_task",
+        name: "schedule",
         agent: "claude",
         tool_call_id: tcid,
         result: "ok",
@@ -113,14 +113,14 @@ describe("useAgentStore — scheduler invalidation", () => {
     ])
   })
 
-  it("queues one event per schedule_task call across different agents", () => {
+  it("queues one event per schedule call across different agents", () => {
     const state = useAgentStore.getState()
     for (let i = 0; i < 2; i++) {
       const agent = i === 0 ? "claude" : "gpt4"
       const tcid = `tc-agent-${i}`
-      primeBlock(agent, "schedule_task", tcid, { task: `task-${i}` })
+      primeBlock(agent, "schedule", tcid, { task: `task-${i}` })
       state._handleSSEEvent("tool_end", {
-        name: "schedule_task",
+        name: "schedule",
         agent,
         tool_call_id: tcid,
         result: "ok",
@@ -145,8 +145,8 @@ describe("useAgentStore — scheduler invalidation", () => {
   })
 
   it("scheduler event fires independently of memory event", () => {
-    primeBlock("claude", "schedule_task", "tc-13", { task: "test" })
-    endTool("claude", "schedule_task", "tc-13", "ok")
+    primeBlock("claude", "schedule", "tc-13", { task: "test" })
+    endTool("claude", "schedule", "tc-13", "ok")
     // Scheduler event only — no memory event
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
@@ -154,8 +154,8 @@ describe("useAgentStore — scheduler invalidation", () => {
   // ── Tool block state is still updated ────────────────────────────────────
 
   it("still updates the tool block state on tool_end even when emitting scheduler event", () => {
-    primeBlock("claude", "schedule_task", "tc-14", { task: "test" })
-    endTool("claude", "schedule_task", "tc-14", "Task scheduled")
+    primeBlock("claude", "schedule", "tc-14", { task: "test" })
+    endTool("claude", "schedule", "tc-14", "Task scheduled")
 
     const agentStream = useAgentStore.getState().agentStreams["claude"]
     expect(agentStream).toBeDefined()
@@ -168,14 +168,14 @@ describe("useAgentStore — scheduler invalidation", () => {
 
   // ── Edge cases ───────────────────────────────────────────────────────────
 
-  it("emits scheduler event for schedule_task with minimal arguments", () => {
-    primeBlock("claude", "schedule_task", "tc-15", {})
-    endTool("claude", "schedule_task", "tc-15", "ok")
+  it("emits scheduler event for schedule with minimal arguments", () => {
+    primeBlock("claude", "schedule", "tc-15", {})
+    endTool("claude", "schedule", "tc-15", "ok")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task with complex nested arguments", () => {
-    primeBlock("claude", "schedule_task", "tc-16", {
+  it("emits scheduler event for schedule with complex nested arguments", () => {
+    primeBlock("claude", "schedule", "tc-16", {
       action: "create",
       task: {
         name: "complex_task",
@@ -186,20 +186,20 @@ describe("useAgentStore — scheduler invalidation", () => {
         },
       },
     })
-    endTool("claude", "schedule_task", "tc-16", "ok")
+    endTool("claude", "schedule", "tc-16", "ok")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task with empty result string", () => {
-    primeBlock("claude", "schedule_task", "tc-17", { task: "test" })
-    endTool("claude", "schedule_task", "tc-17", "")
+  it("emits scheduler event for schedule with empty result string", () => {
+    primeBlock("claude", "schedule", "tc-17", { task: "test" })
+    endTool("claude", "schedule", "tc-17", "")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task with undefined result", () => {
-    primeBlock("claude", "schedule_task", "tc-18", { task: "test" })
+  it("emits scheduler event for schedule with undefined result", () => {
+    primeBlock("claude", "schedule", "tc-18", { task: "test" })
     useAgentStore.getState()._handleSSEEvent("tool_end", {
-      name: "schedule_task",
+      name: "schedule",
       agent: "claude",
       tool_call_id: "tc-18",
       // result is undefined
@@ -207,16 +207,16 @@ describe("useAgentStore — scheduler invalidation", () => {
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
-  it("emits scheduler event for schedule_task without tool_call_id (matches by toolName)", () => {
+  it("emits scheduler event for schedule without tool_call_id (matches by toolName)", () => {
     const state = useAgentStore.getState()
-    state._handleSSEEvent("tool_call", { name: "schedule_task", agent: "claude" })
+    state._handleSSEEvent("tool_call", { name: "schedule", agent: "claude" })
     state._handleSSEEvent("tool_start", {
-      name: "schedule_task",
+      name: "schedule",
       agent: "claude",
       arguments: JSON.stringify({ task: "test" }),
     })
     state._handleSSEEvent("tool_end", {
-      name: "schedule_task",
+      name: "schedule",
       agent: "claude",
       result: "ok",
     })
@@ -224,12 +224,12 @@ describe("useAgentStore — scheduler invalidation", () => {
   })
 
   it("emits scheduler event even if the tool block was not primed (orphan tool_end)", () => {
-    endTool("claude", "schedule_task", "tc-orphan", "ok")
+    endTool("claude", "schedule", "tc-orphan", "ok")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
   it("emits scheduler event even if agent stream doesn't exist yet", () => {
-    endTool("unknown_agent", "schedule_task", "tc-new", "ok")
+    endTool("unknown_agent", "schedule", "tc-new", "ok")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
   })
 
@@ -237,12 +237,12 @@ describe("useAgentStore — scheduler invalidation", () => {
 
   it("scheduler event is queued after agent_status changes", () => {
     useAgentStore.setState({ sessionId: "sid-19" })
-    primeBlock("claude", "schedule_task", "tc-19", { task: "test" })
+    primeBlock("claude", "schedule", "tc-19", { task: "test" })
     useAgentStore.getState()._handleSSEEvent("agent_status", {
       agent: "claude",
       status: "working",
     })
-    endTool("claude", "schedule_task", "tc-19", "ok")
+    endTool("claude", "schedule", "tc-19", "ok")
     expect(useAgentStore.getState().cacheInvalidations).toEqual([
       { kind: "session_running", sessionId: "sid-19", running: true },
       { kind: "scheduler" },
@@ -251,8 +251,8 @@ describe("useAgentStore — scheduler invalidation", () => {
 
   it("scheduler event is queued before done event (and survives the done)", () => {
     useAgentStore.setState({ sessionId: "sid-20" })
-    primeBlock("claude", "schedule_task", "tc-20", { task: "test" })
-    endTool("claude", "schedule_task", "tc-20", "ok")
+    primeBlock("claude", "schedule", "tc-20", { task: "test" })
+    endTool("claude", "schedule", "tc-20", "ok")
     useAgentStore.getState()._handleSSEEvent("done", {})
     // Event was queued during tool_end; done() does not clear the queue
     // (only newSession() and the bridge drain do). done also queues a

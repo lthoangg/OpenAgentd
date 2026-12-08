@@ -269,7 +269,7 @@ return {
         session_id: None,
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: std::sync::Arc::new(appv3_tools::DeniedPaths::new(&std::env::temp_dir(), None)),
+        paths: std::sync::Arc::new(appv3_tools::WorkspacePaths::new(&std::env::temp_dir(), None)),
         workspace: None,
         output: None,
         metadata: Default::default(),

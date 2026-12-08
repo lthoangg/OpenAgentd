@@ -1,28 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { canonicalToolName, isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
-
-describe('canonicalToolName', () => {
-  it('maps former tool names to the current ones', () => {
-    expect(canonicalToolName('schedule_task')).toBe('schedule')
-    expect(canonicalToolName('send_to_workspace')).toBe('team')
-    expect(canonicalToolName('workspace')).toBe('team')
-    expect(canonicalToolName('delegate')).toBe('team')
-    expect(canonicalToolName('preview')).toBe('browser')
-  })
-
-  it('leaves current and unrelated names alone', () => {
-    for (const name of ['todo', 'schedule', 'team', 'team_manage', 'read', 'mcp', 'browser']) {
-      expect(canonicalToolName(name)).toBe(name)
-    }
-  })
-})
+import { isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
 
 describe('isPlanSubmission', () => {
-  it('recognises a plan call with submit, streaming or complete, and the former submit_plan', () => {
+  it('recognises a plan call with submit, streaming or complete', () => {
     expect(isPlanSubmission('plan', '{"submit": true}')).toBe(true)
     expect(isPlanSubmission('plan', '{"action":"write","content":"# P","submit":true,"summ')).toBe(true)
     expect(isPlanSubmission('plan', '{"submit": "true"}')).toBe(true)
-    expect(isPlanSubmission('submit_plan', '{}')).toBe(true)
   })
 
   it('leaves plain saves and other tools alone, even when the plan text mentions submit', () => {
@@ -31,6 +14,8 @@ describe('isPlanSubmission', () => {
     expect(isPlanSubmission('plan', '{"action":"write","content":"Call {\\"submit\\": true}"}')).toBe(false)
     expect(isPlanSubmission('plan', undefined)).toBe(false)
     expect(isPlanSubmission('ask_user', '{"submit": true}')).toBe(false)
+    // The retired ``submit_plan`` tool is an unknown tool now.
+    expect(isPlanSubmission('submit_plan', '{}')).toBe(false)
   })
 })
 
@@ -39,8 +24,6 @@ describe('opensConfirmation', () => {
     expect(opensConfirmation('mcp', '{"action": "save", "server": "x"}')).toBe(true)
     expect(opensConfirmation('mcp', '{"action":"remove"}')).toBe(true)
     expect(opensConfirmation('team', '{"action": "set_groups"}')).toBe(true)
-    expect(opensConfirmation('workspace', '{"action": "set_groups"}')).toBe(true)
-    expect(opensConfirmation('send_to_workspace', '{"action": "set_groups"}')).toBe(true)
     expect(opensConfirmation('mcp', '{"action": "save", "server": "exc')).toBe(true)
   })
 
@@ -52,5 +35,8 @@ describe('opensConfirmation', () => {
     expect(opensConfirmation('team', 'not json')).toBe(false)
     expect(opensConfirmation('shell', '{"action": "save"}')).toBe(false)
     expect(opensConfirmation('mcp', undefined)).toBe(false)
+    // Former names of ``team`` are unknown tools now, and no name reaches the prototype.
+    expect(opensConfirmation('workspace', '{"action": "set_groups"}')).toBe(false)
+    expect(opensConfirmation('toString', '{"action": "save"}')).toBe(false)
   })
 })

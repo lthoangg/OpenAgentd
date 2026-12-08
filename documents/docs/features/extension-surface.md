@@ -339,8 +339,7 @@ Four orthogonal ways to add capability.
     full-page panel placement, and optional custom HTML settings pages.
   - **Plugins that make files and use your saved keys** `[v3.68.0]` — two
     new permissions: `workspace` (`"read"` or `"write"`) lets a plugin's tools
-    read and save files in the workspace of the session calling them, under
-    the same blocked paths as the built-in tools, and `credentials` (provider
+    read and save files in the workspace of the session calling them, and `credentials` (provider
     ids) lets it use the API key or ChatGPT sign-in you saved under Models.
     Both show in the install summary and on the plugin's card. `fetch` also
     sends and receives exact bytes and multipart forms. Image and video

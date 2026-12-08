@@ -58,7 +58,7 @@ import { useToolArguments, useToolResult } from './useToolResult'
 import { toolFileTargets } from './fileTargets'
 import { formatMetaDuration } from '@/components/ui/meta-row'
 import type { ToolCallState } from './types'
-import { canonicalToolName, isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
+import { isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
 import { GoalClaimCard } from '../GoalClaimCard'
 import { UPDATE_GOAL_TOOL } from '@/lib/goal'
 import { lazySurface } from '@/lib/lazy-surface'
@@ -230,24 +230,21 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // its state sits in the call's row, and a tap on it opens the session
   // (``RowLink``).
   const teamTarget = useMemo(
-    () => (canonicalToolName(name) === TEAM_TOOL && done ? parseTeamResult(result) : null),
+    () => (name === TEAM_TOOL && done ? parseTeamResult(result) : null),
     [name, done, result],
   )
   // An image the agent read opens in the dock.
   const imageRead = useMemo(() => (name === 'read' && done ? parseImageRead(result) : null), [name, done, result])
   // A call refused because its MCP server waits on sign-in offers Sign in here.
-  const signInServer = useMemo(() => (canonicalToolName(name) === 'mcp' && done ? mcpSignInServer(result) : null), [name, done, result])
-  // Pending-state header comes from getToolDisplay's no-args branch
-  // (e.g. ``recall`` → "Checking memory…"). Tools without a custom pending header return
-  // ``header: null`` from that branch and fall back to the raw tool name
-  // below, preserving the previous behaviour for every other tool.
+  const signInServer = useMemo(() => (name === 'mcp' && done ? mcpSignInServer(result) : null), [name, done, result])
+  // Without arguments getToolDisplay returns ``header: null``, and the row
+  // falls back to the raw tool name below.
   const visibleHeader = header
   const shownResult = suppressResult ? undefined : result
   const rawLiveOutput = (suppressResult || shownResult) ? undefined : liveOutput
   const shownLiveOutput = done ? rawLiveOutput : clampLiveOutput(rawLiveOutput)
   const hasReadResult = usesReadView || (usesScriptView && Boolean(args))
-  const isBackgroundProcess = name === 'bg'
-  const isScheduleTaskList = canonicalToolName(name) === 'schedule' && shownResult?.startsWith('Scheduled tasks (')
+  const isScheduleTaskList = name === 'schedule' && shownResult?.startsWith('Scheduled tasks (')
   const isShell = language === 'bash'
   // The terminal block holds a shell call's command, output and result
   // state, even while the command or the result is still loading.
@@ -592,8 +589,6 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                     </div>
                   )}
 
-                  {/* Background-process output owns its PID/status header, so it
-                      replaces the generic Result caption rather than nesting below it. */}
                   {awaitingResult && !shownLiveOutput && !isShellTerminal && (
                     <div>
                       <SectionHeader
@@ -610,9 +605,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                     </div>
                   )}
                   {shownResult && !isShellTerminal && (
-                    isBackgroundProcess ? (
-                      <ToolResult toolName={name} result={shownResult} headerAction={resultCopyButton} onCollapse={() => setManualExpanded(false)} />
-                    ) : isScheduleTaskList ? (
+                    isScheduleTaskList ? (
                       <ToolResult toolName={name} result={shownResult} />
                     ) : (
                       <div>

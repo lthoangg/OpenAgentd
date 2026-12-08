@@ -69,7 +69,6 @@ mock.module('@/components/settings/pages/settings.skills.$name', () => ({ SkillE
 mock.module('@/components/settings/pages/settings.connectors.new', () => ({ NewConnectorPage: () => <div>new-mcp</div> }))
 mock.module('@/components/settings/pages/settings.connectors.$name', () => ({ ConnectorDetailPage: () => <div>mcp-edit</div> }))
 mock.module('@/components/settings/pages/settings.models', () => ({ ModelsSettingsPage: () => <div>providers</div> }))
-mock.module('@/components/settings/pages/settings.blocked_files', () => ({ BlockedFilesSettingsPage: () => <div>denied-paths</div> }))
 
 import { SettingsModal } from '@/components/SettingsModal'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -414,7 +413,6 @@ describe('SettingsModal — one name for the switch computer section', () => {
     }
     expect(first('providers')).toContain('Models & keys')
     expect(first('mcp')).toContain('Connectors')
-    expect(first('denied')).toContain('Blocked files')
     expect(first('retention')).toContain('Chats')
     expect(first('server')).toContain('Devices')
     expect(first('computers')).toContain('Devices')

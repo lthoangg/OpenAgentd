@@ -153,9 +153,9 @@ pub fn downloads_enabled() -> bool {
 }
 
 pub fn find_project_tsserver(project_root: &Path) -> Option<PathBuf> {
-    let root = crate::denied::resolve(project_root);
+    let root = crate::paths::resolve(project_root);
     let cand = root.join("node_modules/typescript/lib/tsserver.js");
-    let resolved = crate::denied::resolve(&cand);
+    let resolved = crate::paths::resolve(&cand);
     (resolved.starts_with(&root) && resolved.is_file()).then_some(resolved)
 }
 
@@ -473,7 +473,7 @@ impl ManagedLspTools {
     }
 
     pub async fn announce_typescript_required(&self, project_root: &Path) {
-        let key = crate::denied::resolve(project_root).to_string_lossy().into_owned();
+        let key = crate::paths::resolve(project_root).to_string_lossy().into_owned();
         {
             let mut g = self.st.lock().unwrap();
             let now = Instant::now();

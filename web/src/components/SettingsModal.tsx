@@ -61,7 +61,6 @@ import { NewConnectorPage } from '@/components/settings/pages/settings.connector
 import { ConnectorDetailPage } from '@/components/settings/pages/settings.connectors.$name'
 import { MemorySettingsPage } from '@/components/settings/pages/settings.memory'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
-import { BlockedFilesSettingsPage } from '@/components/settings/pages/settings.blocked_files'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { WorkspacesSettingsPage } from '@/components/settings/pages/settings.workspaces'
 import { SessionsSettingsPage } from '@/components/settings/pages/settings.sessions'
@@ -298,7 +297,6 @@ function SectionContent({
     case 'memory':       return <MemorySettingsPage />
     case 'plugins':      return <PluginsSettingsPage />
     case 'models':        return <ModelsSettingsPage />
-    case 'blocked_files': return <BlockedFilesSettingsPage />
     case 'web_search': return <WebSearchSettingsPage />
     case 'workspaces':   return <WorkspacesSettingsPage />
     case 'sessions':     return <SessionsSettingsPage />

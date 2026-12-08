@@ -1,5 +1,5 @@
 /**
- * Settings → Agent (redesign 5.1): today's Tools, Web search, Blocked files,
+ * Settings → Agent (redesign 5.1): today's Tools, Web search,
  * Memory, Sessions and Workspaces pages as rows of one page; each opens its
  * own page, and History lands on its setting.
  */
@@ -30,7 +30,7 @@ describe('AgentSettingsPage', () => {
     expect(screen.getByRole('heading', { name: 'What it can use' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'What it remembers' })).toBeInTheDocument()
     const names = screen.getAllByRole('button').map((row) => row.querySelector('[data-row-label]')?.textContent)
-    expect(names).toEqual(['Tools', 'Web search', 'Blocked files', 'Memory', 'Titles, summaries and goals', 'History', 'Workspaces'])
+    expect(names).toEqual(['Tools', 'Web search', 'Memory', 'Titles, summaries and goals', 'History', 'Workspaces'])
   })
 
   it('opens each row as its own page, History on its setting', () => {

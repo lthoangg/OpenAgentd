@@ -148,15 +148,11 @@ mod tests {
     /// (`web/src/__tests__/api/tools-contract.test.ts`), so a tool added here
     /// without it would reach the transcript with no row of its own.
     #[test]
-    fn the_tool_contract_file_lists_the_registry_and_the_former_names() {
+    fn the_tool_contract_file_lists_the_registry() {
         let contract: serde_json::Value = serde_json::from_str(include_str!("../data/tools.json")).unwrap();
         let listed: Vec<&str> = contract["tools"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
         let names: Vec<&str> = TOOLS.iter().map(|e| e.name).collect();
         assert_eq!(listed, names, "appv3/crates/agent/data/tools.json must list the tools of TOOLS in tool_registry.rs, in order; then run the web test it names");
-
-        for (old, new) in contract["former_names"].as_object().unwrap() {
-            assert!(names.contains(&new.as_str().unwrap()), "tools.json: former name {old} points at {new}, which is not a tool");
-        }
     }
 
     #[test]

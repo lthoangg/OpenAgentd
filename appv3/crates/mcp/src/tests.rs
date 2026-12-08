@@ -43,7 +43,7 @@ fn plan_hub(m: &Arc<McpManager>, dir: &std::path::Path) -> (hub::McpHubTool, app
         session_id: None,
         agent_name: "t".into(),
         tool_call_id: "c".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(dir, None)),
+        paths: Arc::new(appv3_tools::WorkspacePaths::new(dir, None)),
         workspace: None,
         output: None,
         metadata: Arc::new(Mutex::new(meta)),

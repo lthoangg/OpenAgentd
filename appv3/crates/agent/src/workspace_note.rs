@@ -50,7 +50,7 @@ impl AnnounceEvent {
     /// [`AnnounceEvent::Sync`] for a session's stored workspace, in the
     /// resolved form the tools run in.
     pub fn sync(workspace: &str) -> Self {
-        let workspace = if workspace.is_empty() { String::new() } else { appv3_tools::denied::resolve(Path::new(workspace)).display().to_string() };
+        let workspace = if workspace.is_empty() { String::new() } else { appv3_tools::paths::resolve(Path::new(workspace)).display().to_string() };
         AnnounceEvent::Sync { workspace }
     }
 }

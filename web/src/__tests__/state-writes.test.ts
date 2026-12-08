@@ -751,13 +751,6 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/settings/StartupSection.tsx', siblings: { view: 'the mirror of autostart.current for drawing, set only by move' } },
   },
-  'folder browser': {
-    file: 'components/settings/pages/folder-browser-state.ts',
-    // A ref, so each read takes the number its answer carries; ``view`` mirrors it.
-    fields: ['folders.current'],
-    initial: [],
-    heldIn: { file: 'components/settings/pages/settings.blocked_files.tsx', siblings: { view: 'the mirror of folders.current for drawing, set only by move' } },
-  },
   'search test': {
     file: 'components/settings/pages/web-search/search-test-state.ts',
     fields: ['searchTest.current'],

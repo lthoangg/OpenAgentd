@@ -1,7 +1,7 @@
 use super::*;
 
-fn dp(ws: &Path) -> DeniedPaths {
-    DeniedPaths::with(ws, None, Some(vec![]), Some(vec![]))
+fn dp(ws: &Path) -> WorkspacePaths {
+    WorkspacePaths::new(ws, None)
 }
 
 fn ctx(ws: &Path, mode: &str) -> ToolContext {
@@ -11,7 +11,7 @@ fn ctx(ws: &Path, mode: &str) -> ToolContext {
         session_id: None,
         agent_name: "lead".into(),
         tool_call_id: "c1".into(),
-        denied: std::sync::Arc::new(dp(ws)),
+        paths: std::sync::Arc::new(dp(ws)),
         workspace: Some(ws.display().to_string()),
         output: None,
         metadata: std::sync::Arc::new(std::sync::Mutex::new(meta)),
@@ -38,7 +38,7 @@ fn plan_mode_allows_the_global_memory_root_only() {
     let memory = t.path().join("config").join("memory");
     std::fs::create_dir_all(&ws).unwrap();
     std::fs::create_dir_all(&memory).unwrap();
-    let (ws, memory) = (crate::denied::resolve(&ws), crate::denied::resolve(&memory));
+    let (ws, memory) = (crate::paths::resolve(&ws), crate::paths::resolve(&memory));
 
     assert_eq!(plan_mode_refusal(&ws, &memory.join("preferences.md"), &memory), None);
     assert_eq!(plan_mode_refusal(&ws, &memory.join("projects").join("shop.md"), &memory), None);

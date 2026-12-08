@@ -103,7 +103,7 @@ describe("AgentView — reader transcript", () => {
   describe("with a subagent report", () => {
     const delegated = [
       makeUserBlock("u1", "Find the bug"),
-      makeToolBlock("d1", "delegate"),
+      makeToolBlock("d1", "team"),
       makeTextBlock("n1", "Waiting on the explorer."),
       { id: "r1", type: "user", content: "The bug is in a.ts.", extra: { from_agent: "explorer#1" } } as ContentBlock,
       makeTextBlock("a1", "Fixed the bug in a.ts."),

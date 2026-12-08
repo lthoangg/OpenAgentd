@@ -186,7 +186,7 @@ async fn serves_workspace_files() {
     assert_eq!(page.headers()[header::CACHE_CONTROL], "no-store");
     assert!(page.text().await.unwrap().contains(INSPECTOR_PATH));
     let env = http().get(format!("{base}/.env")).send().await.unwrap();
-    assert_eq!(env.status(), StatusCode::FORBIDDEN);
+    assert_eq!(env.status(), StatusCode::OK, "a dot-file in the workspace is served like any other file");
     let dir_redirect = http().get(format!("{base}/designs")).send().await.unwrap();
     assert_eq!(dir_redirect.status(), StatusCode::FOUND);
     let post = http().post(format!("{base}/designs/landing.html")).send().await.unwrap();

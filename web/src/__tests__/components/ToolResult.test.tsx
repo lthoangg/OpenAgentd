@@ -162,153 +162,6 @@ describe("ToolResult — read", () => {
 })
 
 // ---------------------------------------------------------------------------
-// Background-process renderer
-// ---------------------------------------------------------------------------
-
-describe("ToolResult - bg", () => {
-  /** The Chip wrapping `text`: its tone and whether it carries the live dot. */
-  function chipOf(text: string) {
-    const chip = screen.getByText(text).closest('[data-slot="chip"]')
-    if (!chip) throw new Error(`no chip around "${text}"`)
-    return { tone: chip.getAttribute("data-tone"), dot: chip.querySelector('[aria-hidden="true"]') !== null }
-  }
-
-  it("renders the process list as structured rows", () => {
-    render(
-      <ToolResult
-        toolName="bg"
-        result={"PID     | Status  | Command\n--------|---------|--------\n1234    | running | bun run dev\n5678    | exited (1) | bun test"}
-      />,
-    )
-
-    expect(screen.getByText("2 background processes")).toBeTruthy()
-    // Rows are mono (the pid inherits it from the row)
-    expect(screen.getByText("pid 1234").closest("li")?.className).toContain("font-mono")
-    expect(screen.getByText("pid 5678")).toBeTruthy()
-    expect(screen.queryByText("PID 1234")).toBeNull()
-    expect(screen.getByText("bun run dev")).toBeTruthy()
-    // Status is a chip: running is info with the live dot, exited is neutral
-    expect(chipOf("running")).toEqual({ tone: "info", dot: true })
-    expect(chipOf("exited (1)")).toEqual({ tone: "neutral", dot: false })
-  })
-
-  it("titles a single-process list in the singular", () => {
-    render(
-      <ToolResult
-        toolName="bg"
-        result={"PID     | Status  | Command\n--------|---------|--------\n1234    | running | bun run dev"}
-      />,
-    )
-
-    expect(screen.getByText("1 background process")).toBeTruthy()
-  })
-
-  it("renders a process status with command and buffered-line metadata", () => {
-    render(
-      <ToolResult
-        toolName="bg"
-        result={"PID 1234: running\nCommand: bun run dev\nBuffered lines: 18"}
-      />,
-    )
-
-    expect(screen.getByText("pid 1234").className).toContain("font-mono")
-    expect(chipOf("running")).toEqual({ tone: "info", dot: true })
-    expect(screen.getByText("bun run dev")).toBeTruthy()
-    const detail = screen.getByText("18 new lines")
-    expect(detail.className).toContain("font-sans")
-    expect(detail.className).toContain("text-(--color-text-muted)")
-    expect(screen.queryByText("18 buffered lines")).toBeNull()
-  })
-
-  it("reads a single buffered line in the singular", () => {
-    render(<ToolResult toolName="bg" result={"PID 1234: running\nCommand: bun run dev\nBuffered lines: 1"} />)
-
-    expect(screen.getByText("1 new line")).toBeTruthy()
-  })
-
-  it("keeps captured output in a scrollable terminal block", () => {
-    const { container } = render(
-      <ToolResult toolName="bg" result={"PID 1234 output:\nfirst line\nsecond line"} />,
-    )
-
-    // `pid 1234` with the detail "output" (there is no status to show)
-    expect(screen.getByText("pid 1234")).toBeTruthy()
-    expect(screen.getByText("output").className).toContain("text-(--color-text-muted)")
-    expect(screen.queryByText("PID 1234 output")).toBeNull()
-    expect(screen.getByText(/first line/)).toBeTruthy()
-    // Up and down only: long lines wrap, never a sideways scrollbar.
-    const pre = container.querySelector("pre")!
-    expect(pre.className.split(" ")).toContain("scroll-y")
-    expect(pre.className).not.toContain("overflow-x-auto")
-  })
-
-  it("renders background tool wait timeout with structured process header and guidance message", () => {
-    render(
-      <ToolResult
-        toolName="bg"
-        result={"PID 13601: still running after 120 seconds.\nUse status or output to inspect it, wait again, or stop it."}
-      />,
-    )
-
-    expect(screen.getByText("pid 13601")).toBeTruthy()
-    expect(chipOf("still running")).toEqual({ tone: "info", dot: true })
-    expect(screen.getByText("after 120 seconds")).toBeTruthy()
-    expect(screen.getByText("Use status or output to inspect it, wait again, or stop it.")).toBeTruthy()
-    expect(document.querySelector("pre")).toBeNull()
-  })
-
-  it("renders background tool error with structured PID header, 'not found' status, and error message", () => {
-    render(
-      <ToolResult
-        toolName="bg"
-        result="Error: No tracked background process with PID 33315. Known PIDs: none."
-      />,
-    )
-
-    expect(screen.getByText("pid 33315")).toBeTruthy()
-    // Anything that is not running / exited / stopped reads as an error chip
-    expect(chipOf("not found")).toEqual({ tone: "error", dot: false })
-    expect(screen.getByText("known: none")).toBeTruthy()
-    expect(screen.queryByText("Known PIDs: none")).toBeNull()
-    expect(screen.getByText("No tracked background process with PID 33315. Known PIDs: none.")).toBeTruthy()
-    expect(document.querySelector("pre")).toBeNull()
-  })
-
-  it("renders an empty process list as a concise empty state", () => {
-    render(<ToolResult toolName="bg" result="No background processes running." />)
-
-    // The header carries the whole message; there is no body paragraph
-    expect(screen.getByText("No background processes")).toBeTruthy()
-    expect(screen.queryByText("No background processes running.")).toBeNull()
-    expect(document.querySelector("pre")).toBeNull()
-  })
-
-  it("lists the known PIDs as detail when a process is not found", () => {
-    render(<ToolResult toolName="bg" result="Error: No tracked background process with PID 7. Known PIDs: 1, 2." />)
-
-    expect(screen.getByText("pid 7")).toBeTruthy()
-    expect(screen.getByText("known: 1, 2")).toBeTruthy()
-  })
-
-  it("shows a bare error chip when the error names no PID", () => {
-    render(<ToolResult toolName="bg" result="Error: Unknown action." />)
-
-    expect(chipOf("error")).toEqual({ tone: "error", dot: false })
-    expect(screen.queryByText(/^pid /)).toBeNull()
-  })
-
-  it("reads an exited process with captured output as a neutral chip with no output detail", () => {
-    render(<ToolResult toolName="bg" result={"PID 9: exited (code 0)\nFinal output:\ndone"} />)
-
-    expect(screen.getByText("pid 9")).toBeTruthy()
-    expect(chipOf("exited (code 0)")).toEqual({ tone: "neutral", dot: false })
-    // The "output" detail only shows when there is no status
-    expect(screen.queryByText("output")).toBeNull()
-    expect(screen.getByText(/done/)).toBeTruthy()
-  })
-})
-
-// ---------------------------------------------------------------------------
 // GenericResult fallback
 // ---------------------------------------------------------------------------
 
@@ -395,19 +248,14 @@ describe("ToolResult — LSP Diagnostics", () => {
 })
 
 // ---------------------------------------------------------------------------
-// An old session's todo call: the tool is gone, its result reads as text
+// A tool the web does not know (a plugin's, or one the backend dropped)
 // ---------------------------------------------------------------------------
 
-describe("ToolResult — an old session's todo call", () => {
-  it("shows the stored board as plain text", () => {
+describe("ToolResult — an unknown tool", () => {
+  it("shows its result as plain text", () => {
     const board = "[task_1] [completed] Write the migration\n[task_2] [pending] Wire the endpoint"
-    for (const name of ["todo", "todo_manage"]) {
-      const { unmount } = render(<ToolResult toolName={name} result={board} />)
-      expect(screen.getByText(/Wire the endpoint/)).toBeTruthy()
-      // No board view: no empty state, no status icons, the text as stored.
-      expect(screen.queryByText("No tasks")).toBeNull()
-      unmount()
-    }
+    render(<ToolResult toolName="todo" result={board} />)
+    expect(screen.getByText(/Wire the endpoint/)).toBeTruthy()
   })
 })
 
@@ -478,13 +326,5 @@ describe("ToolResult — team tool", () => {
     expect(container.querySelector("[data-subagent-row]")).toBeNull()
     expect(container.textContent).toContain("No agent works for this session yet.")
     expect(container.textContent).toContain("- infra (/r/infra)")
-  })
-
-  it("renders results saved by the former tools without crashing", () => {
-    const { container } = render(<ToolResult toolName="delegate" result={JSON.stringify({ member_id: "explorer#1", status: "working" })} />)
-    expect(container.querySelector("pre")?.textContent).toContain("explorer#1")
-    cleanup()
-    render(<ToolResult toolName="send_to_workspace" result={`Sent to 'infra' (/r/infra) — new session ${SID} started.`} />)
-    expect(screen.getByText("infra")).toBeTruthy()
   })
 })

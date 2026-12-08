@@ -487,52 +487,52 @@ describe("parseAgentBlocks", () => {
 });
 
 // ---------------------------------------------------------------------------
-// parseAgentBlocks — todo_manage rendering
+// parseAgentBlocks — a tool the web does not know (a plugin's, a dropped one)
 // ---------------------------------------------------------------------------
 
-describe("parseAgentBlocks — todo_manage rendering", () => {
-  it("includes todo_manage tool calls in blocks (board mutations are visible)", () => {
+describe("parseAgentBlocks — unknown tools", () => {
+  it("includes an unknown tool's calls in blocks", () => {
     const msgs = [makeMsg({
       role: "assistant",
       content: null,
       tool_calls: [
-        { id: "tc1", type: "function", function: { name: "todo_manage", arguments: '{"action":"create"}' } },
+        { id: "tc1", type: "function", function: { name: "plugin_tool", arguments: '{"input":"x"}' } },
       ],
     })];
     const blocks = parseAgentBlocks(msgs);
     expect(blocks).toHaveLength(1);
     expect(blocks[0].type).toBe("tool");
-    expect(blocks[0].toolName).toBe("todo_manage");
+    expect(blocks[0].toolName).toBe("plugin_tool");
   });
 
-  it("includes todo_manage alongside other tool calls", () => {
+  it("includes an unknown tool alongside built-in ones", () => {
     const msgs = [makeMsg({
       role: "assistant",
       content: null,
       tool_calls: [
-        { id: "tc1", type: "function", function: { name: "todo_manage", arguments: '{"action":"create"}' } },
+        { id: "tc1", type: "function", function: { name: "plugin_tool", arguments: '{"input":"x"}' } },
         { id: "tc2", type: "function", function: { name: "web_search", arguments: '{"q":"test"}' } },
       ],
     })];
     const blocks = parseAgentBlocks(msgs);
     expect(blocks).toHaveLength(2);
-    expect(blocks.map((b) => b.toolName)).toEqual(["todo_manage", "web_search"]);
+    expect(blocks.map((b) => b.toolName)).toEqual(["plugin_tool", "web_search"]);
   });
 
-  it("links the board-state result onto the todo_manage block", () => {
+  it("links the result onto the unknown tool's block", () => {
     const t = new Date().toISOString();
     const msgs = [
       makeMsg({
         role: "assistant",
         content: null,
         tool_calls: [
-          { id: "tc1", type: "function", function: { name: "todo_manage", arguments: '{}' } },
+          { id: "tc1", type: "function", function: { name: "plugin_tool", arguments: '{}' } },
         ],
         created_at: t,
       }),
       makeMsg({
         role: "tool",
-        content: "[task_1] [completed] (high) claimed=executor#1 Do the thing",
+        content: "Made 1 thing",
         tool_call_id: "tc1",
         created_at: t,
       }),
@@ -540,7 +540,7 @@ describe("parseAgentBlocks — todo_manage rendering", () => {
     const blocks = parseAgentBlocks(msgs);
     expect(blocks).toHaveLength(1);
     expect(blocks[0].toolDone).toBe(true);
-    expect(blocks[0].toolResult).toBe("[task_1] [completed] (high) claimed=executor#1 Do the thing");
+    expect(blocks[0].toolResult).toBe("Made 1 thing");
   });
 });
 

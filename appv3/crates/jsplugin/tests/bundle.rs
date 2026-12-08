@@ -832,13 +832,12 @@ async fn a_link_inside_the_data_folder_cannot_lead_out() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn names_the_server_never_serves_stay_protected_inside_a_folder() {
+async fn a_dot_file_inside_an_allowed_folder_is_an_ordinary_file() {
     let f = Files::new();
-    let e = f.op("write", &f.b.data().join(".env")).await.unwrap_err();
-    denied(&e, "fs", "that name is protected");
-    denied(&f.op("write", &f.extra.join(".git").join("config")).await.unwrap_err(), "fs", "that name is protected");
-    assert!(!f.b.data().join(".env").exists());
-    assert_eq!(f.op("write", &f.b.data().join("env.txt")).await.unwrap(), json!("ok"));
+    assert_eq!(f.op("write", &f.b.data().join(".env")).await.unwrap(), json!("ok"));
+    assert!(f.b.data().join(".env").exists());
+    std::fs::create_dir_all(f.extra.join(".git")).unwrap();
+    assert_eq!(f.op("write", &f.extra.join(".git").join("config")).await.unwrap(), json!("ok"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,6 +1,6 @@
 //! The `script` tool end to end: a mock model calls `script`, the script's
 //! nested calls run through the agent loop, and the model reads one result.
-//! Nested calls get the same Plan-mode, denied-path and plugin-hook checks
+//! Nested calls get the same Plan-mode and plugin-hook checks
 //! as direct calls, and a saved script runs again in a new session.
 
 use appv3_agent::loader::ProviderFactory;
@@ -171,7 +171,6 @@ fn workspace(name: &str) -> PathBuf {
     std::fs::create_dir_all(ws.join("src")).unwrap();
     std::fs::write(ws.join("src/a.txt"), "TODO one\nfine\nTODO two\n").unwrap();
     std::fs::write(ws.join("src/b.txt"), "TODO three\n").unwrap();
-    std::fs::write(ws.join(".env"), "SECRET=1\n").unwrap();
     ws
 }
 
@@ -238,21 +237,10 @@ console.log("read:", (await tools.read({ path: "src/b.txt" })).includes("TODO th
     assert!(text.contains("schedule: Tool 'schedule' is unavailable in Plan mode.\nread: true"), "{text}");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn denied_paths_stop_a_nested_call_exactly_as_a_direct_one() {
-    let ws = workspace("denied");
-    let code = r#"try { await tools.read({ path: ".env" }); } catch (e) { return e.message; }"#;
-    let run = turn("denied", &ws, "code", &[("s1", "script", &script(code)), ("d1", "read", r#"{"path":".env"}"#)]).await;
-    let direct = run.result("d1");
-    assert!(direct.starts_with("Error: Path '") && direct.contains("denied root: **/.env"), "{direct}");
-    let text = run.result("s1");
-    assert!(text.contains(&format!("output:\n{}", direct.trim_start_matches("Error: "))), "{text}\n---\n{direct}");
-}
-
 /// A nested call by another case or prefix of a tool's name (`Read`,
 /// `mcp_Read`) runs that tool, as a direct call does; one whose arguments do
-/// not fit still gets the "Did you mean" error, and a removed tool says what
-/// replaces it.
+/// not fit still gets the "Did you mean" error, and `grep` (removed in
+/// v3.68.0) points at `shell` when the agent has it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_nested_call_by_an_alias_runs_the_tool_it_means() {
     let ws = workspace("nested-alias");
@@ -262,11 +250,29 @@ console.log("prefixed:", (await tools.mcp_Read({ path: "src" })).includes("a.txt
 try { await tools.Read({ file_path: "src/b.txt" }); } catch (e) { console.log("foreign:", e.message); }
 try { await tools.grep({ pattern: "TODO", directory: "src" }); } catch (e) { console.log("removed:", e.message); }
 "#;
-    let run = turn("nested-alias", &ws, "code", &[("s1", "script", &script(code))]).await;
+    let mut with_shell = tools();
+    with_shell.push(Arc::new(appv3_tools::shell::ShellTool));
+    let run = turn_with_tools("nested-alias", &ws, "code", with_shell, &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
     assert!(text.contains("read: true\nprefixed: true\n"), "{text}");
     assert!(text.contains("foreign: Tool 'Read' not found. Did you mean 'read'?"), "{text}");
-    assert!(text.contains("removed: Tool 'grep' was removed. Search file contents with `shell` instead"), "{text}");
+    assert!(text.contains("removed: Tool 'grep' not found. Did you mean 'shell'?"), "{text}");
+}
+
+/// With `grep` and `glob` gone, a script searches through `shell`.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_script_searches_through_shell() {
+    let ws = workspace("shell-search");
+    let code = r#"
+const hits = (await tools.shell({ command: "grep -rn 'TODO three' src" })).split("\n").filter(l => l.includes("TODO"));
+console.log("hits:", hits.join("|"));
+"#;
+    let mut with_shell = tools();
+    with_shell.push(Arc::new(appv3_tools::shell::ShellTool));
+    let run = turn_with_tools("shell-search", &ws, "code", with_shell, &[("s1", "script", &script(code))]).await;
+    let text = run.result("s1");
+    assert!(text.contains("hits: src/b.txt:") && text.contains("TODO three"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -486,6 +492,31 @@ return "x".repeat(42000);
     let parts = run.parts("off").expect("offloaded script keeps image parts");
     assert_eq!(parts[0], ContentBlock::text(text));
     assert_eq!(image_widths(&parts), vec![19]);
+}
+
+/// No path is denied since v3.68.0: `read` and `shell` reach OpenAgentd's own
+/// data dir and `credentials.yaml`, and a stored key they print reads
+/// `[secret NAME]` in what the model sees.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn file_tools_reach_the_app_state_and_print_stored_keys_masked() {
+    let ws = workspace("no-denylist");
+    appv3_core::credentials::update(|f| f.secrets.insert("NO_DENY_TEST_KEY".into(), "no_deny_mask_val_5521".into())).unwrap();
+    let creds = appv3_core::credentials::path();
+    let data_file = root().join("data").join("note.txt");
+    std::fs::create_dir_all(data_file.parent().unwrap()).unwrap();
+    std::fs::write(&data_file, "data dir is readable\n").unwrap();
+    let mut list = tools();
+    list.push(Arc::new(appv3_tools::shell::ShellTool));
+    let read_creds = json!({ "path": creds.display().to_string() }).to_string();
+    let read_data = json!({ "path": data_file.display().to_string() }).to_string();
+    let cat_creds = json!({ "command": format!("cat '{}'", creds.display()) }).to_string();
+    let run = turn_with_tools("no-denylist", &ws, "code", list, &[("r1", "read", &read_creds), ("r2", "read", &read_data), ("c1", "shell", &cat_creds)]).await;
+    for id in ["r1", "c1"] {
+        let text = run.result(id);
+        assert!(text.contains("[secret NO_DENY_TEST_KEY]") && !text.contains("no_deny_mask_val_5521"), "{id}: {text}");
+    }
+    assert!(run.result("r2").contains("data dir is readable"), "{}", run.result("r2"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

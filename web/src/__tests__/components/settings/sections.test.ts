@@ -18,7 +18,6 @@ describe('settings sections', () => {
   it("files Agent's rows under Agent, and an editor under its kind", () => {
     expect(parentSection('tools')).toBe('agent')
     expect(parentSection('web_search')).toBe('agent')
-    expect(parentSection('blocked_files')).toBe('agent')
     expect(parentSection('memory')).toBe('agent')
     expect(parentSection('sessions')).toBe('agent')
     expect(parentSection('workspaces')).toBe('agent')
@@ -43,9 +42,9 @@ describe('settings sections', () => {
   it('finds every indexed setting, and every old page by its name', () => {
     const missing = SETTINGS_INDEX.filter((entry) => !searchSettings(entry.label, SETTINGS_SECTIONS, { desktop: true, capabilities: ['api.plugins'] }).some((hit) => hit.label === entry.label))
     expect(missing.map((entry) => entry.label)).toEqual([])
-    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Blocked files']) {
+    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces']) {
       expect([old, searchSettings(old, SETTINGS_SECTIONS, { capabilities: ['api.plugins'] }).length > 0]).toEqual([old, true])
     }
-    expect(SETTINGS_PAGES.map((p) => p.id)).toEqual(['tools', 'web_search', 'blocked_files', 'memory', 'sessions', 'workspaces'])
+    expect(SETTINGS_PAGES.map((p) => p.id)).toEqual(['tools', 'web_search', 'memory', 'sessions', 'workspaces'])
   })
 })

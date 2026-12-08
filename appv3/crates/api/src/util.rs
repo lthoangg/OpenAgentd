@@ -301,7 +301,7 @@ pub fn expanduser(p: &str) -> std::path::PathBuf {
 
 /// `Path.resolve(strict=False)`.
 pub fn resolve(p: &std::path::Path) -> std::path::PathBuf {
-    appv3_tools::denied::resolve(p)
+    appv3_tools::paths::resolve(p)
 }
 
 /// Run blocking filesystem work off the async runtime.

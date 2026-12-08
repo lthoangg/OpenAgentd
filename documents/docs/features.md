@@ -90,9 +90,9 @@ run from the terminal (the native Rust binary since v3.0.0).
 
 ---
 
-## 8. Path denylist and permissions
+## 8. Trust model and permissions
 
-- [Path denylist and permissions](features/permissions.md) — The trust model, blocked files, and what the agent may touch.
+- [Trust model and permissions](features/permissions.md) — The trust model, and how secrets stay out of the agent's view.
 
 ---
 

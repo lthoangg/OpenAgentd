@@ -530,7 +530,7 @@ pub const READ_MAX: u64 = 256 * 1024;
 
 /// The `commands/` folder of `session_id` (its API id).
 pub fn session_dir(session_id: &str) -> PathBuf {
-    crate::denied::session_artifacts_dir(Some(session_id)).join(DIR)
+    crate::paths::session_artifacts_dir(Some(session_id)).join(DIR)
 }
 
 /// The record of command `number` in `dir` (see [`write_record`]).

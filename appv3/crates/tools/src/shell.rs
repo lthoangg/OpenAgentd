@@ -528,21 +528,13 @@ impl Tool for ShellTool {
         let wait = a.bool_or(&["wait"], false);
         a.finish()?;
         let cwd = match &workdir {
-            None => ctx.denied.workspace_root.clone(),
+            None => ctx.paths.workspace_root.clone(),
             Some(w) => {
                 let home = appv3_core::home::home_dir_opt().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
                 let expanded = if let Some(rest) = w.strip_prefix("~") { format!("{home}{rest}") } else { w.clone() };
-                ctx.denied.validate_path(&expanded)?
+                ctx.paths.resolve_input(&expanded)?
             }
         };
-        if let Some(hit) = ctx.denied.check_command_at(&command, &cwd) {
-            return Err(ToolError::Execution(format!(
-                "Sandbox blocked 'shell': '{}' resolves to {}, inside the denied path or pattern '{}'. Relative paths resolve from the working directory (after any `cd`); set `workdir` instead of `cd ..` and keep paths inside the workspace.",
-                hit.token,
-                hit.resolved.display(),
-                hit.root
-            )));
-        }
         let shell_bin = acceptable();
         let desc_tag = if description.is_empty() { String::new() } else { format!(" ({description})") };
         tracing::info!(
@@ -782,7 +774,7 @@ mod tests {
             session_id: None,
             agent_name: "t".into(),
             tool_call_id: "c".into(),
-            denied: Arc::new(crate::DeniedPaths::with(ws, None, Some(vec![]), Some(vec![]))),
+            paths: Arc::new(crate::WorkspacePaths::new(ws, None)),
             workspace: None,
             output: None,
             metadata: Default::default(),
@@ -830,21 +822,6 @@ mod tests {
         assert!(a[2].ends_with("setopt nonomatch 2>/dev/null; eval \"$1\""), "{}", a[2]);
         let s = crate::shell_snapshot::argv(crate::shell_snapshot::Kind::Zsh, Path::new("/tmp/s"), "x");
         assert!(s.iter().any(|x| x.contains("setopt nonomatch 2>/dev/null; eval \"$1\"")), "{s:?}");
-    }
-
-    #[tokio::test]
-    async fn sandbox_error_names_the_token_and_suggests_workdir() {
-        let tmp = tempfile::tempdir().unwrap();
-        let data = tmp.path().join("data");
-        let ws = data.join("worktrees/repo/feature");
-        std::fs::create_dir_all(ws.join("web")).unwrap();
-        let mut c = ctx(&ws);
-        c.denied = Arc::new(crate::DeniedPaths::with(&ws, None, Some(vec![data.clone()]), Some(vec![])));
-        let err = ShellTool.run(&c, serde_json::json!({"command": "ls ../../x"})).await.unwrap_err().to_string();
-        assert!(err.contains("'../../x'") && err.contains("workdir"), "{err}");
-        // `cd web && ls ..` stays inside the worktree: not blocked.
-        let ok = ShellTool.run(&c, serde_json::json!({"command": "cd web && ls .."})).await;
-        assert!(ok.is_ok(), "{ok:?}");
     }
 
     #[test]

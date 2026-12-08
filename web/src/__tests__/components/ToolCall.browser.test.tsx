@@ -28,9 +28,9 @@ describe('browser tool card', () => {
     expect(header('browser: Console errors')).toBeTruthy()
   })
 
-  it('draws a call by its former name, preview, like a browser call', () => {
-    render(<ToolCall name="preview" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} done result={OPENED} />)
-    expect(header('preview: localhost:5173/pricing')).toBeTruthy()
+  it('offers Open in Browser on a finished open, in words', () => {
+    render(<ToolCall name="browser" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} done result={OPENED} />)
+    expect(header('browser: localhost:5173/pricing')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open in Browser' })).toBeTruthy()
     // It has words, so no icon (design/redesign.md → Icons).
     expect(screen.getByRole('button', { name: 'Open in Browser' }).querySelector('svg')).toBeNull()
@@ -144,11 +144,11 @@ describe('usePreviewToolAutoOpen', () => {
     }
   })
 
-  it('selects finished browser calls only, by either name', () => {
+  it('selects finished browser calls only, not the former preview name', () => {
     const calls = selectFinishedPreviewCalls({
       agentStreams: { a: { currentBlocks: [previewBlock('x'), previewBlock('y', { toolDone: false }), previewBlock('z', { toolName: 'shell' }), previewBlock('old', { toolName: 'preview' })] } },
     })
-    expect(calls.map((b) => b.id)).toEqual(['x', 'old'])
+    expect(calls.map((b) => b.id)).toEqual(['x'])
     expect(selectFinishedPreviewCalls({})).toEqual([])
   })
 })

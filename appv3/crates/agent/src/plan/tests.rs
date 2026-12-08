@@ -3,7 +3,7 @@ use super::*;
 const SID: &str = "01a0ecf9-22d0-7665-96c1-611316df61f9";
 
 fn workspace(root: &Path) -> PlanTarget<'_> {
-    PlanTarget::Workspace { root, session_id: SID, denied: None }
+    PlanTarget::Workspace { root, session_id: SID }
 }
 
 fn edit(old: &str, new: &str) -> PlanEdit {
@@ -35,14 +35,14 @@ fn a_workspace_plan_is_created_in_a_git_ignored_folder() {
     let out = save_agent(&dir, workspace(&root), PlanChange::Write("# Fix it\n1. a")).unwrap();
     assert_eq!(out.doc.workspace_path().as_deref(), Some(".agents/plans/fix-it-16df61f9.md"));
     assert_eq!(std::fs::read_to_string(&out.doc.path).unwrap(), "# Fix it\n1. a\n");
-    let plans = denied::resolve(&root).join(WORKSPACE_PLANS_DIR);
+    let plans = paths::resolve(&root).join(WORKSPACE_PLANS_DIR);
     assert_eq!(std::fs::read_to_string(plans.join(".gitignore")).unwrap(), "*\n");
     assert_eq!((out.doc.revision, out.doc.agent_revision, out.changed), (1, 1, true));
 
     // A user who deletes the .gitignore to commit plans keeps it deleted.
     std::fs::remove_file(plans.join(".gitignore")).unwrap();
     let other = tempfile::tempdir().unwrap();
-    save_agent(other.path(), PlanTarget::Workspace { root: &root, session_id: "aaaaaaaa-0000-0000-0000-000000000001", denied: None }, PlanChange::Write("# Other")).unwrap();
+    save_agent(other.path(), PlanTarget::Workspace { root: &root, session_id: "aaaaaaaa-0000-0000-0000-000000000001" }, PlanChange::Write("# Other")).unwrap();
     assert!(!plans.join(".gitignore").exists());
 }
 

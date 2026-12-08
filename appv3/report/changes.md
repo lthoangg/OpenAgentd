@@ -2,6 +2,25 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## No path denylist, and no special handling of old tool names (v3.68.0)
+
+- **Removed.** `GET`/`PUT /api/settings/denied-paths`. `denied_paths.yaml`
+  and `sandbox.yaml` are left on disk and not read.
+- **Tools.** File tools and `shell` reach any path the user can: the data,
+  state and cache dirs, `credentials.yaml`, `mcp.json` and `.env` files are
+  no longer refused, and `shell` no longer scans commands for path tokens.
+  Tilde paths are still refused by file tools. Stored credential values are
+  still masked in tool output.
+- **Preview and plugins.** The static preview server serves any file inside
+  its root (`.git`, `.env`, keys included), and a plugin's file access reaches
+  any name inside its allowed folders; both still refuse paths outside them.
+- **Old tool names.** `tools.json` is `{about, tools}`: `former_names` and
+  `retired` are gone, and so are the model-facing aliases of our own former
+  names (`submit_plan`, `preview`, `delegate`, `workspace`,
+  `send_to_workspace`, `schedule_task`). Rows of retired or renamed tools in
+  old transcripts render as unknown tools' rows, and their results are fetched
+  on open like any other tool's.
+
 ## The `secret` tool is gone (v3.68.0)
 
 - **Removed.** `GET /api/secrets`, `PUT /api/secrets/{name}` and
@@ -11,8 +30,8 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
 - **Questions.** A `secret_request` card left pending by an older version is
   dismissed at server startup (`question::close_removed_cards`), not answered
   as a plain question, which would ask for a key in the chat's text field.
-- **Tools.** `secret` is retired; a call fails with `Tool 'secret' was
-  removed. …`. `shell` no longer takes `secrets`.
+- **Tools.** `secret` is gone; a call fails as for any unknown tool.
+  `shell` no longer takes `secrets`.
 - **On disk.** `credentials.yaml` keeps its `agent_secrets` section as
   written: nothing reads it, a rewrite keeps it, and its values are still
   masked in tool output. Connector configs no longer resolve `${NAME}` from
@@ -21,9 +40,8 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
 ## The `todo` tool and the task board are gone (v3.68.0)
 
 - **Removed.** `GET /api/agent/sessions/{id}/todos`.
-- **Tools.** `todo` is no longer offered; `tools.json` lists it under
-  `retired` and drops the `todo_manage` former name. A call fails with
-  `Tool 'todo' was removed. There is no task list: …`.
+- **Tools.** `todo` is no longer offered; a call fails as for any unknown
+  tool.
 - **On disk.** A session's `.todos.json` is left in place and not read.
 - **Model-facing text.** Plan approval, compaction (`<session_plan>` no
   longer carries `<task_board>` or `status="tasks_finished"`), goal
@@ -32,13 +50,10 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
 
 ## `grep`, `glob` and the `lsp` tool are gone (v3.68.0)
 
-- **Tools.** `grep` and `glob` are no longer offered, and `tools.json` lists
-  them under `retired`. A call to either fails with `Tool '<name>' was
-  removed. …`, naming the `shell` command to use instead. The unregistered
-  `lsp` navigation tool's code is gone; the post-edit `[LSP Diagnostics]`
-  block stays.
-- **Transcripts.** Old `grep`, `glob` and `lsp` rows keep their stored
-  arguments and results, and the web client draws them as plain tool rows.
+- **Tools.** `grep` and `glob` are no longer offered. A call to either
+  fails with `Tool '<name>' not found. Did you mean 'shell'?` (both are
+  other harnesses' names too). The unregistered `lsp` navigation tool's code
+  is gone; the post-edit `[LSP Diagnostics]` block stays.
 
 ## The Browser tab is local only (v3.68.0)
 

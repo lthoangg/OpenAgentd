@@ -228,7 +228,7 @@ async fn send_reply_retry_and_guards() {
         session_id: Some(app_sid.clone()),
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::with(Path::new(&app_ws), None, Some(vec![]), Some(vec![]))),
+        paths: Arc::new(appv3_tools::WorkspacePaths::new(Path::new(&app_ws), None)),
         workspace: Some(app_ws.clone()),
         output: None,
         metadata: Default::default(),

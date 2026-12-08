@@ -394,7 +394,7 @@ mod tests {
             checkpointer: None,
             provider: None,
             model_id: Some("mock:mock".into()),
-            denied: Arc::new(appv3_tools::DeniedPaths::new(std::path::Path::new("/tmp"), None)),
+            paths: Arc::new(appv3_tools::WorkspacePaths::new(std::path::Path::new("/tmp"), None)),
             workspace: Some("/w/app".into()),
         }
     }

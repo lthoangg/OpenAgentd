@@ -40,7 +40,7 @@ use appv3_core::runtime_settings::{self as rs, GoalSettings, MAX_GOAL_MAX_TURNS}
 use appv3_db::codec::{db_id, json_col};
 use appv3_db::{self as db, DbPool, NewMessage, SessionGoal, GOAL_ACHIEVED, GOAL_CLEARED, GOAL_PAUSED};
 use appv3_providers::AssistantMessage;
-use appv3_tools::denied;
+use appv3_tools::paths;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use state::GoalEvent;
@@ -128,7 +128,7 @@ pub struct PlanWork {
 /// The plan of `session_id`, read from its artifacts, and its background
 /// commands still running.
 pub fn plan_work(session_id: &str) -> PlanWork {
-    PlanWork { running_commands: crate::background_commands::reminder_line(session_id), ..plan_work_in(&denied::session_artifacts_dir(Some(session_id))) }
+    PlanWork { running_commands: crate::background_commands::reminder_line(session_id), ..plan_work_in(&paths::session_artifacts_dir(Some(session_id))) }
 }
 
 /// [`plan_work`] for the session whose artifacts dir is `dir`.

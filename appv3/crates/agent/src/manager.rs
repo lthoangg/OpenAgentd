@@ -60,7 +60,7 @@ fn expanduser(p: &str) -> PathBuf {
 
 /// `validate_workspace`.
 pub fn validate_workspace(workspace: &str, require_exists: bool) -> Result<String, String> {
-    let resolved = appv3_tools::denied::resolve(&expanduser(workspace));
+    let resolved = appv3_tools::paths::resolve(&expanduser(workspace));
     if require_exists && !resolved.is_dir() {
         return Err(format!("Workspace does not exist or is not a directory: {}", resolved.display()));
     }

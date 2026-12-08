@@ -2,7 +2,7 @@
 //! in the cached tools block, so it is fixed for a session; a skill's body
 //! is read from disk on every load, so edits to it apply right away.
 
-use appv3_tools::denied::DeniedPaths;
+use appv3_tools::paths::WorkspacePaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::json;
 use std::path::Path;
@@ -33,7 +33,7 @@ fn ctx(ws: &Path, session: &str) -> ToolContext {
         session_id: Some(session.into()),
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(ws, Some(session.into()))),
+        paths: Arc::new(WorkspacePaths::new(ws, Some(session.into()))),
         workspace: Some(ws.display().to_string()),
         output: None,
         metadata: Default::default(),

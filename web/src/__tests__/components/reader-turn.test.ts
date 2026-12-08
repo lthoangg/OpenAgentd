@@ -150,7 +150,7 @@ describe('summarizeWork', () => {
     const blocks = [
       thinking('t1'),
       tool('r1', 'read'), tool('r2', 'read'),
-      tool('g1', 'grep'), tool('g2', 'glob'), tool('w1', 'web_search'),
+      tool('w1', 'web_search'),
       tool('f1', 'web_fetch'),
       tool('s1', 'shell', {}, { toolResult: '[Failed — exit code 1]\nnope' }),
       patch('p1', ['*** Update File: a.ts', '@@', '-a', '+b']),
@@ -164,10 +164,10 @@ describe('summarizeWork', () => {
     const summary = summarizeWork(blocks)
 
     expect(summary).toEqual({
-      reads: 2, searches: 3, fetches: 1, commands: 1, scripts: 0, edits: 1, plans: 0, questions: 0, delegations: 1,
+      reads: 2, searches: 1, fetches: 1, commands: 1, scripts: 0, edits: 1, plans: 0, questions: 0, delegations: 1,
       reports: 1, previews: 0, mcpCalls: 0, checks: 1, other: 1, thought: true,
     })
-    expect(workSummaryDetail(summary)).toBe('2 reads, 3 searches, 1 fetch, 1 command, 1 edit, 1 delegation, 1 report, 1 goal check, 1 other')
+    expect(workSummaryDetail(summary)).toBe('2 reads, 1 search, 1 fetch, 1 command, 1 edit, 1 delegation, 1 report, 1 goal check, 1 other')
   })
 
   it('does not count failures; a failed step counts as its kind', () => {
@@ -181,22 +181,23 @@ describe('summarizeWork', () => {
     const blocks = [
       tool('sk', 'skill'),
       tool('sc2', 'script'),
-      tool('pl', 'plan'), tool('sp', 'submit_plan'), tool('td', 'todo'), tool('sc', 'schedule'),
-      tool('au', 'ask_user'), tool('al', 'ask_lead'),
-      tool('tm', 'team'), tool('ws', 'workspace'),
-      tool('pv', 'browser'), tool('pv2', 'preview'),
+      tool('pl', 'plan'), tool('sc', 'schedule'),
+      tool('au', 'ask_user'),
+      tool('tm', 'team'),
+      tool('pv', 'browser'),
       tool('ms', 'mcp', { action: 'search', query: 'issues' }), tool('mc', 'mcp', { action: 'call', server: 'github', tool: 'list' }),
     ]
 
     expect(workSummaryDetail(summarizeWork(blocks))).toBe(
-      '1 read, 1 search, 1 script, 4 plan updates, 2 questions, 2 delegations, 2 browser actions, 1 connector call',
+      '1 read, 1 search, 1 script, 2 plan updates, 1 question, 1 delegation, 1 browser action, 1 connector call',
     )
   })
 
-  it('groups a tool saved under its former name with its current one', () => {
-    const blocks = [tool('d1', 'delegate'), tool('s1', 'schedule_task'), tool('w1', 'send_to_workspace')]
+  it('counts a tool the backend dropped or renamed as other, as old sessions hold it', () => {
+    const blocks = [tool('d1', 'delegate'), tool('s1', 'schedule_task'), tool('sp', 'submit_plan'), tool('g1', 'grep')]
 
-    expect(workSummaryDetail(summarizeWork(blocks))).toBe('1 plan update, 2 delegations')
+    expect(summarizeWork(blocks).other).toBe(4)
+    expect(summarizeWork(blocks).plans).toBe(0)
   })
 
   it('says nothing about steps for a trace that only thought', () => {

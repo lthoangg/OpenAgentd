@@ -3,7 +3,7 @@
 use super::client::{path_as_uri, py_list_repr, Event, LspClient};
 use super::managed::{find_packaged_python_command, find_project_tsserver, managed_lsp_tools};
 use super::{py_str, py_strip};
-use crate::denied::resolve;
+use crate::paths::resolve;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;

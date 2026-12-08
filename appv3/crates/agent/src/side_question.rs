@@ -24,7 +24,7 @@ use appv3_core::otel::{Span, SpanKind};
 use appv3_core::settings::settings;
 use appv3_db::{self as db, DbPool, SideOutcome, SideQuestion};
 use appv3_providers::{usage::usage_to_dict, ChatMessage, Kwargs, LlmProvider, ProviderError};
-use appv3_tools::{DeniedPaths, ToolContext};
+use appv3_tools::{ToolContext, WorkspacePaths};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -105,7 +105,7 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
         session_id: Some(sid.to_string()),
         agent_name: agent.name.clone(),
         tool_call_id: String::new(),
-        denied: Arc::new(DeniedPaths::new(&ws_path, Some(sid.to_string()))),
+        paths: Arc::new(WorkspacePaths::new(&ws_path, Some(sid.to_string()))),
         workspace: ws,
         output: None,
         metadata: state.metadata.clone(),

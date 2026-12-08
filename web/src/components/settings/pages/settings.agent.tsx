@@ -1,7 +1,7 @@
 /**
  * Settings → Agent (redesign 5.1, gallery page 6): what the agent may use,
  * what it remembers, and how chats are kept. Each row opens the page for it
- * (Tools, Web search, Blocked files, Memory, Chats, Workspaces) with the
+ * (Tools, Web search, Memory, Chats, Workspaces) with the
  * page's own name and description from `SETTINGS_PAGES`, so the row and the
  * page never disagree. Chats shows as two rows, its titles, summaries and
  * goals, and History, which lands on its setting.
@@ -27,7 +27,7 @@ function pageRow(section: SettingsSection): AgentRow {
   return { section, label: page?.label ?? section, description: page?.description ?? '' }
 }
 
-const CAN_USE: readonly AgentRow[] = [pageRow('tools'), pageRow('web_search'), pageRow('blocked_files')]
+const CAN_USE: readonly AgentRow[] = [pageRow('tools'), pageRow('web_search')]
 
 const REMEMBERS: readonly AgentRow[] = [
   pageRow('memory'),

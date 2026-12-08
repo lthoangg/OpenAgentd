@@ -26,7 +26,6 @@ const PAGE_SOURCES: Record<TopLevelSection | (typeof SETTINGS_PAGES)[number]['id
   about: [`${P}/settings.about.tsx`],
   tools: [`${P}/settings.tools.tsx`],
   web_search: [`${P}/settings.web_search.tsx`, `${P}/web-search/SourceList.tsx`],
-  blocked_files: [`${P}/settings.blocked_files.tsx`],
   memory: [`${P}/settings.memory.tsx`],
   sessions: [`${P}/sessions/titles.tsx`, `${P}/sessions/summaries.tsx`, `${P}/sessions/goals.tsx`, `${P}/sessions/history.tsx`],
   workspaces: [`${P}/settings.workspaces.tsx`],

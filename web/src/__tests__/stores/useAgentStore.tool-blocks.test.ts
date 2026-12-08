@@ -5,30 +5,31 @@ import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/
 /**
  * Tool blocks at the store level, and the caches a finished call refreshes.
  *
- * The todo tool is gone, but old sessions hold ``todo_manage`` calls: they
- * render as blocks like any other tool and refresh nothing. A finished
- * ``plan`` call refreshes the session plan, ``schedule`` the scheduler.
+ * A tool the web does not know (a plugin's, or one the backend dropped that
+ * old sessions hold) renders as a block like any other and refreshes
+ * nothing. A finished ``plan`` call refreshes the session plan,
+ * ``schedule`` the scheduler.
  */
 
-describe("useAgentStore — rendering an old session's todo_manage calls, and what a finished call refreshes", () => {
+describe("useAgentStore — tool blocks of known and unknown tools, and what a finished call refreshes", () => {
   beforeEach(() => resetToolStore({ sessionId: "sess-123" }))
 
   // ── tool_call rendering ──────────────────────────────────────────────────
 
   describe("tool_call event rendering", () => {
-    it("creates a block for todo_manage tool_call (board mutations are visible)", () => {
+    it("creates a block for an unknown tool's tool_call", () => {
       useAgentStore.getState()._handleSSEEvent("tool_call", {
         agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
+        name: "plugin_tool",
+        tool_call_id: "tc-plugin-1",
       })
       const stream = useAgentStore.getState().agentStreams["lead"]
       expect(stream.currentBlocks).toHaveLength(1)
       expect(stream.currentBlocks[0].type).toBe("tool")
-      expect(stream.currentBlocks[0].toolName).toBe("todo_manage")
+      expect(stream.currentBlocks[0].toolName).toBe("plugin_tool")
     })
 
-    it("creates a block for non-todo tool_call (regression guard)", () => {
+    it("creates a block for a built-in tool's tool_call", () => {
       useAgentStore.getState()._handleSSEEvent("tool_call", {
         agent: "lead",
         name: "web_search",
@@ -40,48 +41,46 @@ describe("useAgentStore — rendering an old session's todo_manage calls, and wh
       expect(stream.currentBlocks[0].toolName).toBe("web_search")
     })
 
-    it("creates one block per todo_manage call", () => {
+    it("creates one block per call", () => {
       useAgentStore.getState()._handleSSEEvent("tool_call", {
         agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
+        name: "plugin_tool",
+        tool_call_id: "tc-plugin-1",
       })
       useAgentStore.getState()._handleSSEEvent("tool_call", {
         agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-2",
+        name: "plugin_tool",
+        tool_call_id: "tc-plugin-2",
       })
       const stream = useAgentStore.getState().agentStreams["lead"]
       expect(stream.currentBlocks).toHaveLength(2)
-      expect(stream.currentBlocks.every((b) => b.toolName === "todo_manage")).toBe(true)
+      expect(stream.currentBlocks.every((b) => b.toolName === "plugin_tool")).toBe(true)
     })
   })
 
   // ── tool_start rendering ─────────────────────────────────────────────────
 
   describe("tool_start event rendering", () => {
-    it("creates a block with args for todo_manage tool_start", () => {
+    it("creates a block with args for an unknown tool's tool_start", () => {
       useAgentStore.getState()._handleSSEEvent("tool_start", {
         agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        arguments: '{"actions":[{"action":"create","content":"Buy milk"}]}',
+        name: "plugin_tool",
+        tool_call_id: "tc-plugin-1",
+        arguments: '{"input":"Buy milk"}',
       })
       const stream = useAgentStore.getState().agentStreams["lead"]
       expect(stream.currentBlocks).toHaveLength(1)
       expect(stream.currentBlocks[0].type).toBe("tool")
-      expect(stream.currentBlocks[0].toolName).toBe("todo_manage")
-      expect(stream.currentBlocks[0].toolArgs).toBe(
-        '{"actions":[{"action":"create","content":"Buy milk"}]}',
-      )
+      expect(stream.currentBlocks[0].toolName).toBe("plugin_tool")
+      expect(stream.currentBlocks[0].toolArgs).toBe('{"input":"Buy milk"}')
     })
 
-    it("renders todo_manage alongside other tools in the same turn", () => {
+    it("renders an unknown tool alongside built-in ones in the same turn", () => {
       useAgentStore.getState()._handleSSEEvent("tool_start", {
         agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
-        arguments: '{"actions":[{"action":"read"}]}',
+        name: "plugin_tool",
+        tool_call_id: "tc-plugin-1",
+        arguments: '{"input":"x"}',
       })
       useAgentStore.getState()._handleSSEEvent("tool_start", {
         agent: "lead",
@@ -92,7 +91,7 @@ describe("useAgentStore — rendering an old session's todo_manage calls, and wh
       const stream = useAgentStore.getState().agentStreams["lead"]
       expect(stream.currentBlocks).toHaveLength(2)
       expect(stream.currentBlocks.map((b) => b.toolName)).toEqual([
-        "todo_manage",
+        "plugin_tool",
         "web_search",
       ])
     })
@@ -121,14 +120,14 @@ describe("useAgentStore — rendering an old session's todo_manage calls, and wh
       expect(block.toolOutput).toBe("hello\nworld\n")
     })
 
-    it("routes todo_manage output to its live block", () => {
-      primeBlock("lead", "todo_manage", "tc-todo-1", {
-        actions: [{ action: "read" }],
+    it("routes an unknown tool's output to its live block", () => {
+      primeBlock("lead", "plugin_tool", "tc-plugin-1", {
+        input: "x",
       })
       useAgentStore.getState()._handleSSEEvent("tool_output_delta", {
         agent: "lead",
-        name: "todo_manage",
-        tool_call_id: "tc-todo-1",
+        name: "plugin_tool",
+        tool_call_id: "tc-plugin-1",
         text: "streamed",
       })
       const block = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
@@ -139,23 +138,23 @@ describe("useAgentStore — rendering an old session's todo_manage calls, and wh
   // ── tool_end: block completion ───────────────────────────────────────────
 
   describe("tool_end event: block completion", () => {
-    it("completes the todo_manage block with the board-state result", () => {
-      primeBlock("lead", "todo_manage", "tc-todo-1", {
-        actions: [{ action: "claim", task_id: "task_1" }],
+    it("completes an unknown tool's block with its result", () => {
+      primeBlock("lead", "plugin_tool", "tc-plugin-1", {
+        input: "x",
       })
       const block = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(block.toolDone).toBe(false)
 
-      endTool("lead", "todo_manage", "tc-todo-1", "[task_1] [in_progress] (high) claimed=lead Do the thing")
+      endTool("lead", "plugin_tool", "tc-plugin-1", "Made 1 thing")
 
       const updatedBlock = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(updatedBlock.toolDone).toBe(true)
       expect(updatedBlock.toolResult).toBe(
-        "[task_1] [in_progress] (high) claimed=lead Do the thing",
+        "Made 1 thing",
       )
     })
 
-    it("completes non-todo tools normally (regression guard)", () => {
+    it("completes built-in tools the same way", () => {
       primeBlock("lead", "web_search", "tc-search-1", { q: "test" })
       const block = useAgentStore.getState().agentStreams["lead"].currentBlocks[0]
       expect(block.toolDone).toBe(false)
@@ -171,21 +170,20 @@ describe("useAgentStore — rendering an old session's todo_manage calls, and wh
   // ── tool_end: what a finished call refreshes ───────────────────
 
   describe("tool_end event: cache refreshes", () => {
-    it("refreshes nothing for an old session's todo_manage call", () => {
-      endTool("lead", "todo_manage", "tc-todo-1", "Todo created")
-      endTool("lead", "todo", "tc-todo-2", "Todo updated")
+    it("refreshes nothing for an unknown tool's call", () => {
+      endTool("lead", "plugin_tool", "tc-plugin-1", "Done")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([])
     })
 
-    it("emits NOTHING when tool_end fires with a non-todo tool (no path match)", () => {
+    it("emits nothing for a built-in tool that changes no cache", () => {
       primeBlock("lead", "web_search", "tc-search-1", { q: "test" })
       endTool("lead", "web_search", "tc-search-1", "search results")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([])
     })
 
-    it("emits a scheduler event for schedule_task", () => {
-      primeBlock("lead", "schedule_task", "tc-sched-1", { task: "daily_standup" })
-      endTool("lead", "schedule_task", "tc-sched-1", "Task scheduled")
+    it("emits a scheduler event for schedule", () => {
+      primeBlock("lead", "schedule", "tc-sched-1", { task: "daily_standup" })
+      endTool("lead", "schedule", "tc-sched-1", "Task scheduled")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
     })
   })

@@ -237,7 +237,7 @@ async fn answer_plan_review(pool: &DbPool, sid: &str, qid: &str, row: &db::Pendi
     // Checked before the review closes, so a refused goal leaves it open.
     let goal = match keep_going.filter(|_| decision == ReviewDecision::Approve) {
         Some(max_turns) => {
-            let dir = appv3_tools::denied::session_artifacts_dir(Some(sid));
+            let dir = appv3_tools::paths::session_artifacts_dir(Some(sid));
             let objective = plan::sync(&dir).and_then(|d| plan::done_when(&d.content)).unwrap_or_default();
             appv3_agent::goal::validate(&objective, max_turns).map_err(goal_err)?;
             Some((objective, max_turns))
@@ -300,7 +300,7 @@ async fn get_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
     if py_uuid(&sid).is_none() {
         return Err(ApiError::bad_request("Invalid session id."));
     }
-    let dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     Ok(json(json!({"plan": plan::sync(&dir).as_ref().map(plan_json)})))
 }
 
@@ -322,7 +322,7 @@ async fn put_plan(AxPath(sid): AxPath<String>, body: Bytes) -> ApiResult<Respons
         None => return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "base_revision"]), "Field required", b.clone())])),
         Some(o) => return Err(ApiError::validation(vec![verr("int_type", &loc(&["body", "base_revision"]), "Input should be a valid integer", o.clone())])),
     };
-    let dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     match plan::save_user(&dir, &content, base_revision) {
         Ok(doc) => {
             tracing::info!("plan_saved_by_user session_id={} revision={}", sid, doc.revision);
@@ -331,7 +331,7 @@ async fn put_plan(AxPath(sid): AxPath<String>, body: Bytes) -> ApiResult<Respons
         Err(PlanError::NoPlan) => Err(ApiError::not_found("No plan to edit.")),
         Err(e @ PlanError::Conflict) => Err(ApiError::conflict(e.to_string())),
         Err(e @ (PlanError::Empty | PlanError::TooLong)) => Err(ApiError::unprocessable(e.to_string())),
-        Err(e @ (PlanError::Escapes | PlanError::Denied(_))) => Err(ApiError::new(403, e.to_string())),
+        Err(e @ PlanError::Escapes) => Err(ApiError::new(403, e.to_string())),
         Err(e) => Err(ApiError::new(500, e.to_string())),
     }
 }
@@ -345,7 +345,7 @@ async fn delete_plan(State(st): State<AppState>, AxPath(sid): AxPath<String>) ->
     if db::get_pending_question(&st.pool, &sid).await?.is_some_and(|q| q.kind().as_deref() == Some(plan::PLAN_REVIEW_KIND)) {
         return Err(ApiError::conflict("The plan is awaiting review."));
     }
-    let deleted = plan::detach(&appv3_tools::denied::session_artifacts_dir(Some(&sid)))?;
+    let deleted = plan::detach(&appv3_tools::paths::session_artifacts_dir(Some(&sid)))?;
     Ok(json(json!({"deleted": deleted})))
 }
 

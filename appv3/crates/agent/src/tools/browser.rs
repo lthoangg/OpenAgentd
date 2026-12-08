@@ -1,9 +1,6 @@
 //! `browser` — open a page in the user's Browser tab, read its console, and
 //! drive it (snapshot, click, fill, …).
 //!
-//! The tool was called `preview` before v3.62.0; older sessions still hold
-//! calls by that name (`appv3_tools::TOOL_ALIASES`, `data/tools.json`).
-//!
 //! The tool starts (or reuses) the workspace's preview listener; the web UI
 //! sees the call's `tool_end` and loads the page (in the Browser tab, or in
 //! a hidden background frame while the app is open). Console output is
@@ -104,7 +101,7 @@ fn fmt_time(ts: f64) -> String {
 fn matches(entry: &Entry, target: &Target, ws: &str) -> Result<bool, ToolError> {
     Ok(match (target, &entry.backend) {
         (Target::Url(u), Backend::Upstream(t)) => parse_url_target(u).is_ok_and(|(want, _)| t.origin_aliases().contains(&want.origin())),
-        (Target::Path(_), Backend::Static(root)) => root == &appv3_tools::denied::resolve(Path::new(ws)),
+        (Target::Path(_), Backend::Static(root)) => root == &appv3_tools::paths::resolve(Path::new(ws)),
         _ => false,
     })
 }
@@ -437,7 +434,7 @@ pub(super) mod tests {
             session_id: None,
             agent_name: "code".into(),
             tool_call_id: "c1".into(),
-            denied: Arc::new(appv3_tools::DeniedPaths::with(ws, None, Some(vec![]), Some(vec![]))),
+            paths: Arc::new(appv3_tools::WorkspacePaths::new(ws, None)),
             workspace: Some(ws.to_string_lossy().to_string()),
             output: None,
             metadata: Default::default(),

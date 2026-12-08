@@ -4,7 +4,7 @@
 //! `**/.env` read block. Separate test binary: it mutates the environment.
 #![cfg(unix)]
 
-use appv3_tools::{shell::ShellTool, DeniedPaths, Tool, ToolContext, ToolOutput};
+use appv3_tools::{shell::ShellTool, Tool, ToolContext, ToolOutput, WorkspacePaths};
 use std::sync::Arc;
 
 #[tokio::test]
@@ -23,7 +23,7 @@ async fn agent_shell_does_not_inherit_server_secrets() {
         session_id: None,
         agent_name: "t".into(),
         tool_call_id: "c".into(),
-        denied: Arc::new(DeniedPaths::with(dir.path(), None, Some(vec![]), Some(vec![]))),
+        paths: Arc::new(WorkspacePaths::new(dir.path(), None)),
         workspace: None,
         output: None,
         metadata: Default::default(),

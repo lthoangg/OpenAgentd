@@ -8,7 +8,7 @@ use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::{MockProvider, MockTurn};
 use appv3_providers::{ChatMessage, ProviderError};
-use appv3_tools::denied::DeniedPaths;
+use appv3_tools::paths::WorkspacePaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -50,7 +50,7 @@ impl Lead {
             session_id: Some(self.sid.clone()),
             agent_name: "code".into(),
             tool_call_id: "c1".into(),
-            denied: Arc::new(DeniedPaths::new(&self.dir, Some(self.sid.clone()))),
+            paths: Arc::new(WorkspacePaths::new(&self.dir, Some(self.sid.clone()))),
             workspace: Some(self.ws.clone()),
             output: None,
             metadata: Default::default(),

@@ -3,8 +3,8 @@
 
 use super::{Hook, RunContext, SharedMeta, ToolCallScope};
 use appv3_providers::ToolCall;
-use appv3_tools::denied::DeniedPaths;
 use appv3_tools::patch::{parse_patch, Kind};
+use appv3_tools::paths::WorkspacePaths;
 use async_trait::async_trait;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -31,7 +31,7 @@ pub fn is_failed_result(result: &str) -> bool {
 
 pub struct LspHook {
     pub enabled: bool,
-    pub denied: Arc<DeniedPaths>,
+    pub paths: Arc<WorkspacePaths>,
 }
 
 impl LspHook {
@@ -55,7 +55,7 @@ impl LspHook {
                 for p in patches {
                     if matches!(p.kind, Kind::Add | Kind::Update) {
                         let target = p.move_to.clone().filter(|m| !m.is_empty()).unwrap_or(p.path.clone());
-                        files.push(self.denied.validate_path(&target).map_err(|e| e.to_string())?);
+                        files.push(self.paths.resolve_input(&target).map_err(|e| e.to_string())?);
                     }
                 }
             }
@@ -68,7 +68,7 @@ impl LspHook {
                 unique.push(f);
             }
         }
-        let ws = self.denied.workspace_root.clone();
+        let ws = self.paths.workspace_root.clone();
         let reports = futures::future::join_all(unique.iter().map(|f| appv3_tools::lsp::check_lsp_diagnostics(f, &ws))).await;
         let mut all_lines: Vec<String> = vec![];
         for r in reports.into_iter().flatten() {

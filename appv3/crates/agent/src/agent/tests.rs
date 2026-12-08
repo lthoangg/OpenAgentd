@@ -74,7 +74,7 @@ async fn stop_during_a_model_call_is_not_an_empty_response() {
         checkpointer: None,
         provider: None,
         model_id: None,
-        denied: Arc::new(DeniedPaths::new(root.path(), None)),
+        paths: Arc::new(WorkspacePaths::new(root.path(), None)),
         workspace: None,
     };
 
@@ -97,7 +97,7 @@ fn run_opts(root: &Path, interrupt: Option<Event>) -> RunOptions<'_> {
         checkpointer: None,
         provider: None,
         model_id: None,
-        denied: Arc::new(DeniedPaths::new(root, None)),
+        paths: Arc::new(WorkspacePaths::new(root, None)),
         workspace: None,
     }
 }

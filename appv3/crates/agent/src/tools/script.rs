@@ -4,8 +4,8 @@
 //!
 //! The code runs in a fresh QuickJS sandbox (`appv3_jsplugin::script`) with
 //! no I/O of its own. Each `tools.x(args)` is a nested call the agent loop
-//! runs through the same path as a direct call (Plan mode, denied paths,
-//! plugin hooks, OTEL), handed to this tool as the task-local [`NESTED`]
+//! runs through the same path as a direct call (Plan mode, plugin hooks,
+//! OTEL), handed to this tool as the task-local [`NESTED`]
 //! runner. Tools that wait on a person, delegate, or run scripts themselves
 //! are refused inside a script.
 //!
@@ -341,15 +341,15 @@ fn parse_source(ctx: &ToolContext, args: &Value, dirs: &ScriptDirs) -> Result<So
         return dirs.find(name).map(Source::File).ok_or_else(|| ToolError::Execution(format!("No saved script named '{name}'. Call script with list: true to see them.")));
     }
     let raw = s("path").unwrap_or_default();
-    let resolved = ctx.denied.validate_read_path(raw)?;
-    if !resolved.starts_with(&ctx.denied.workspace_root) {
+    let resolved = ctx.paths.resolve_input(raw)?;
+    if !resolved.starts_with(&ctx.paths.workspace_root) {
         return Err(ToolError::Execution(format!("'{raw}' is outside the workspace: path runs workspace files only (use name for a personal script).")));
     }
     if !matches!(resolved.extension().and_then(|e| e.to_str()), Some("ts" | "js" | "mts" | "mjs")) {
         return Err(ToolError::Execution(format!("'{raw}' is not a .ts or .js file.")));
     }
     if !resolved.is_file() {
-        return Err(ToolError::Execution(format!("File not found: {}", ctx.denied.display_path(&resolved))));
+        return Err(ToolError::Execution(format!("File not found: {}", ctx.paths.display_path(&resolved))));
     }
     Ok(Source::File(resolved))
 }

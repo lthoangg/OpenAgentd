@@ -49,7 +49,7 @@ impl SessionError {
 /// `session_workspace_dir(sid, workspace)`.
 pub fn session_workspace_dir(session_id: &str, workspace: Option<&str>) -> PathBuf {
     match workspace.filter(|w| !w.is_empty()) {
-        Some(w) => appv3_tools::denied::resolve(Path::new(w)),
+        Some(w) => appv3_tools::paths::resolve(Path::new(w)),
         None => settings().session_workspace_dir(session_id),
     }
 }

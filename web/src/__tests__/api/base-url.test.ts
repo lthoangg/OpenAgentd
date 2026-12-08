@@ -55,7 +55,7 @@ describe('apiBaseUrl', () => {
     const { apiBaseUrl, apiUrl } = await import('@/api/base-url')
 
     expect(apiBaseUrl()).toBe('http://localhost:4082/api')
-    expect(apiUrl('/settings/denied-paths')).toBe('http://localhost:4082/api/settings/denied-paths')
+    expect(apiUrl('/settings/summarization')).toBe('http://localhost:4082/api/settings/summarization')
   })
 
   it('updates the desktop API base URL at runtime and notifies listeners', async () => {

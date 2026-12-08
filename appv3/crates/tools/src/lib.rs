@@ -7,11 +7,11 @@
 
 pub mod arg_check;
 pub mod args;
-pub mod denied;
 pub mod ignores;
 pub mod jobs;
 pub mod lsp;
 pub mod patch;
+pub mod paths;
 pub mod read;
 pub mod shell;
 mod shell_env;
@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-pub use denied::DeniedPaths;
+pub use paths::WorkspacePaths;
 
 const CONTRACT_JSON: &str = include_str!("../data/tool_definitions.json");
 
@@ -83,7 +83,7 @@ pub struct ToolContext {
     pub session_id: Option<String>,
     pub agent_name: String,
     pub tool_call_id: String,
-    pub denied: Arc<DeniedPaths>,
+    pub paths: Arc<WorkspacePaths>,
     /// Coding workspace (`_workspace`), when the session has one.
     pub workspace: Option<String>,
     pub output: Option<OutputSink>,
@@ -95,11 +95,11 @@ pub struct ToolContext {
 
 impl ToolContext {
     pub fn workspace_root(&self) -> PathBuf {
-        self.denied.workspace_root.clone()
+        self.paths.workspace_root.clone()
     }
     /// `{DATA_DIR}/sessions/<sid>` (or the sessions root when no session).
     pub fn artifacts_dir(&self) -> PathBuf {
-        denied::session_artifacts_dir(self.session_id.as_deref())
+        paths::session_artifacts_dir(self.session_id.as_deref())
     }
 }
 
@@ -158,8 +158,8 @@ pub trait Tool: Send + Sync {
             || serde_json::json!({"type": "function", "function": {"name": self.name(), "description": "", "parameters": {"type": "object", "properties": {}, "required": []}}}),
         )
     }
-    /// Definition rendered for a specific run (v2 dynamic descriptions that
-    /// read the active `DeniedPathsConfig`, e.g. `skill`).
+    /// Definition rendered for a specific run (dynamic descriptions, e.g.
+    /// `skill`).
     fn definition_for(&self, _ctx: &ToolContext) -> Value {
         self.definition()
     }
@@ -297,8 +297,7 @@ pub async fn execute(tools: &ToolSet, ctx: &ToolContext, name: &str, raw_args: &
 
 pub use appv3_core::pystr::py_repr_str;
 
-/// Names models reach for that mean one of ours: other harnesses' names,
-/// and our own former names, which older sessions still have in history.
+/// Names other harnesses give the tools models reach for, which mean one of ours.
 const TOOL_ALIASES: &[(&str, &str)] = &[
     ("bash", "shell"),
     ("sh", "shell"),
@@ -315,13 +314,9 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("view", "read"),
     ("find", "shell"),
     ("search", "shell"),
+    ("grep", "shell"),
+    ("glob", "shell"),
     ("load_skill", "skill"),
-    ("schedule_task", "schedule"),
-    ("send_to_workspace", "team"),
-    ("workspace", "team"),
-    ("delegate", "team"),
-    ("submit_plan", "plan"),
-    ("preview", "browser"),
 ];
 
 /// The tool of `tools` the model most likely meant by `name`: the same name
@@ -361,26 +356,12 @@ pub fn resolve_tool_alias(tools: &ToolSet, name: &str, raw_args: &str) -> Option
     fits.then_some(target)
 }
 
-/// Built-in tools that no longer exist, with what to do instead. Older
-/// sessions still call them from their history, and so do scripts.
-const REMOVED_TOOLS: &[(&str, &str)] = &[
-    ("grep", "Search file contents with `shell` instead: `rg -n PATTERN DIR` (or `grep -rn`; `Select-String` in PowerShell)."),
-    ("glob", "Find files with `shell` instead: `rg --files -g 'GLOB' DIR` (or `find`; `Get-ChildItem -Recurse` in PowerShell)."),
-    ("todo", "There is no task list: work through the steps in order and say in your reply which one you are on."),
-    ("todo_manage", "There is no task list: work through the steps in order and say in your reply which one you are on."),
-    ("secret", "Ask the user to make the key available to commands themselves (an environment variable or a file the project reads); never ask them to paste it in chat."),
-];
-
 /// `Tool 'x' not found.`, plus the tool the model most likely meant and the
 /// ones it can call, so the next turn recovers instead of guessing again.
-/// A removed built-in says so and what replaces it.
 pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
     let names = tools.names();
-    let mut msg = match REMOVED_TOOLS.iter().find(|(n, _)| *n == name) {
-        Some((_, instead)) => format!("Tool '{name}' was removed. {instead}"),
-        None => format!("Tool '{name}' not found."),
-    };
-    if let Some(g) = intended_tool(tools, name).filter(|_| !msg.contains("was removed")) {
+    let mut msg = format!("Tool '{name}' not found.");
+    if let Some(g) = intended_tool(tools, name) {
         msg.push_str(&format!(" Did you mean '{g}'?"));
     }
     if !names.is_empty() {
@@ -432,7 +413,7 @@ mod tests {
             session_id: None,
             agent_name: "t".into(),
             tool_call_id: "c".into(),
-            denied: Arc::new(DeniedPaths::with(ws, None, Some(vec![]), Some(vec![]))),
+            paths: Arc::new(WorkspacePaths::new(ws, None)),
             workspace: None,
             output: None,
             metadata: Default::default(),
@@ -513,20 +494,15 @@ mod tests {
         assert_eq!(run("teleport").await, "Error: Tool 'teleport' not found. Available tools: read, shell, patch, schedule, skill.");
     }
 
-    /// `grep`, `glob` and `todo` are gone; a call from an old session's
-    /// history or a script says so and what to do instead.
+    /// `grep` and `glob` (also other harnesses' names) point at `shell`.
     #[tokio::test]
-    async fn a_removed_tool_says_what_replaces_it() {
+    async fn a_search_tool_call_points_at_shell() {
         let set = named(&["read", "shell"]);
         let d = tempfile::tempdir().unwrap();
         let grep = execute(&set, &ctx(d.path()), "grep", r#"{"pattern": "x"}"#).await.unwrap().text;
-        assert!(grep.starts_with("Error: Tool 'grep' was removed. Search file contents with `shell` instead: `rg -n"), "{grep}");
-        assert!(!grep.contains("Did you mean"), "{grep}");
-        let glob = execute(&set, &ctx(d.path()), "glob", "{}").await.unwrap().text;
-        assert!(glob.contains("was removed. Find files with `shell` instead"), "{glob}");
-        assert!(glob.ends_with("Available tools: read, shell."), "{glob}");
+        assert_eq!(grep, "Error: Tool 'grep' not found. Did you mean 'shell'? Available tools: read, shell.");
         let todo = execute(&set, &ctx(d.path()), "todo", "{}").await.unwrap().text;
-        assert!(todo.starts_with("Error: Tool 'todo' was removed. There is no task list"), "{todo}");
+        assert_eq!(todo, "Error: Tool 'todo' not found. Available tools: read, shell.");
     }
 
     fn real_tools() -> ToolSet {
@@ -567,20 +543,6 @@ mod tests {
         let mut set = ToolSet::new();
         set.add(Arc::new(read::ReadTool));
         assert_eq!(resolve_tool_alias(&set, "bash", r#"{"command": "ls"}"#), None);
-    }
-
-    /// A session from before the renames calls the old names from its
-    /// history; the error points it to the new one.
-    #[tokio::test]
-    async fn a_former_tool_name_points_to_its_new_name() {
-        let set = named(&["schedule", "team", "plan", "browser"]);
-        let d = tempfile::tempdir().unwrap();
-        for (old, new) in
-            [("schedule_task", "schedule"), ("send_to_workspace", "team"), ("workspace", "team"), ("delegate", "team"), ("submit_plan", "plan"), ("preview", "browser")]
-        {
-            let text = execute(&set, &ctx(d.path()), old, "{}").await.unwrap().text;
-            assert_eq!(text, format!("Error: Tool '{old}' not found. Did you mean '{new}'? Available tools: schedule, team, plan, browser."));
-        }
     }
 
     /// `/DESIGN.md` is a machine path; when only the workspace's `DESIGN.md`

@@ -114,7 +114,7 @@ async fn handle(State(entry): State<Arc<Entry>>, req: Request) -> Response {
         }
         Backend::Static(root) => {
             let _guard = entry.begin();
-            crate::static_files::serve(&entry, &root, req).await
+            crate::static_files::serve(&root, req).await
         }
     }
 }

@@ -1,6 +1,6 @@
 import { useHealthQuery } from '@/queries/useHealthQuery'
 import { isDesktopShell } from '@/lib/desktop-shell'
-import { useDeniedPathsSettingsQuery, useMcpServersQuery, useSkillFilesQuery } from '@/queries'
+import { useMcpServersQuery, useSkillFilesQuery } from '@/queries'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 import { SETTINGS_SECTIONS, type SettingsSectionDef } from './sections'
 import { pluralOrNull } from '@/lib/plural'
@@ -27,15 +27,12 @@ export function useVisibleSettingsSections(): readonly SettingsSectionDef[] {
 export function useSettingsSectionCounts(): Partial<Record<SettingsSection, string | null>> {
   const skillsQ = useSkillFilesQuery()
   const mcpQ = useMcpServersQuery()
-  const deniedPathsQ = useDeniedPathsSettingsQuery()
   const servers = mcpQ.data?.servers
   const signIn = servers?.filter((s) => s.enabled && s.state === 'auth_required').length ?? 0
   const skills = skillsQ.data?.skills.length
-  const rules = deniedPathsQ.data?.denied_patterns.length
   return {
     skills: pluralOrNull(skills, 'skill'),
     // What needs you first, else how many.
     connectors: signIn > 0 ? `${signIn} needs sign-in` : pluralOrNull(servers?.length, 'connector'),
-    blocked_files: pluralOrNull(rules, 'rule'),
   }
 }

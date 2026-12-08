@@ -1,5 +1,5 @@
 /**
- * PlanReviewCard — the ``submit_plan`` card in the transcript.
+ * PlanReviewCard — the card of a ``plan`` call with ``submit: true`` in the transcript.
  *
  * The card says how the review ended and opens the plan; it never decides the
  * review (Approve and Request changes live only in the Plan panel). Like the ``ask_user`` card it prefers the outcome recorded in the
@@ -252,8 +252,8 @@ describe('PlanReviewCard', () => {
   })
 
   it('shows a failed submit', () => {
-    render(<PlanReviewCard toolCallId="call-1" result="Error: submit_plan is only available in Plan mode." done />)
-    expect(screen.getByText('Not submitted · submit_plan is only available in Plan mode.')).toBeTruthy()
+    render(<PlanReviewCard toolCallId="call-1" result="Error: plan submission is only available in Plan mode." done />)
+    expect(screen.getByText('Not submitted · plan submission is only available in Plan mode.')).toBeTruthy()
   })
 
   it('shows the plan being submitted while the call streams', () => {
@@ -327,13 +327,13 @@ describe('planReviewFromResult', () => {
 
   it('reads an approval in code mode', () => {
     const result =
-      'The user approved plan revision 2. Implement the plan in `.agents/plans/ship-it.md` from its first step and track progress with `todo_manage`.'
+      'The user approved plan revision 2. Implement the plan in `.agents/plans/ship-it.md` from its first step, in order, verifying each step before the next.'
     expect(planReviewFromResult(result)).toEqual({ kind: 'approved' })
   })
 
   it('reads a change request in code mode, before and after the tools merged', () => {
     const result =
-      'The user requested changes to plan revision 2:\n\nDrop step 2.\n\nAddress every point, update the plan with the `plan` tool, then call `submit_plan` again.'
+      'The user requested changes to plan revision 2:\n\nDrop step 2.\n\nAddress every point, update the plan with the `plan` tool, then submit it again.'
     expect(planReviewFromResult(result)).toEqual({
       kind: 'changes',
       feedback: 'Drop step 2.',
@@ -352,7 +352,7 @@ describe('planReviewFromResult', () => {
 
   it('reads dismissed, merged and expired closings', () => {
     expect(planReviewFromResult('Question(s) being dismissed.')).toEqual({ kind: 'closed', reason: 'dismissed' })
-    expect(planReviewFromResult('Merged into your other submit_plan call.')).toEqual({ kind: 'merged' })
+    expect(planReviewFromResult('Merged into your later plan submission in this response.')).toEqual({ kind: 'merged' })
     expect(planReviewFromResult('Merged into your later plan submission in this response.\nPlan saved as revision 1 (1 line) at p.md.')).toEqual({
       kind: 'merged',
     })

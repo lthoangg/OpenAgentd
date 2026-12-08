@@ -148,12 +148,4 @@ async fn mcp_secrets_live_in_the_credential_store() {
     assert_eq!(resolve_secret_refs_with("${OPENAI_API_KEY}", true), "sk-provider", "the user's own servers as before");
     assert_eq!(resolve_secret_refs_with("${OPENAI_API_KEY}", false), "${OPENAI_API_KEY}");
     assert_eq!(resolve_secret_refs_with("${PROJ_NAMED}", false), "named-v");
-
-    // ── the agent's file and shell tools cannot open mcp.json ────────────
-    let ws = root.path().join("ws").join("repo");
-    let denied = appv3_tools::denied::DeniedPaths::new(&ws, None);
-    let p = mcp_json.display().to_string();
-    assert!(denied.validate_read_path(&p).is_err() && denied.validate_path(&p).is_err());
-    assert!(denied.check_command(&format!("cat {p}")).is_some());
-    assert!(denied.validate_read_path(ws.join(".agents").join("mcp.json").to_str().unwrap()).is_ok(), "a project's own file stays readable");
 }

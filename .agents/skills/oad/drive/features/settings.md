@@ -6,8 +6,7 @@ Find a setting, change it, and have it stay changed.
 
 - The Settings dialog and its six pages: General, Models & keys, Extensions,
   Agent, Devices, and About apart at the bottom. Agent's rows (Tools, Web
-  search, Blocked files, Memory, Titles/summaries/goals, History,
-  Workspaces) open their own page with "Back to Agent".
+  search, Memory, Titles/summaries/goals, History, Workspaces) open their own page with "Back to Agent".
 - Search, whose results name a section or a setting inside one.
 - Device settings on the General page: theme and text size.
 
@@ -34,5 +33,5 @@ Find a setting, change it, and have it stay changed.
   the desktop app; Plugins only when the server has them.
 
 - On a phone, Settings reopens on the section list, not on the last page.
-- Settings stored on the server (models, agents, blocked files) are not
+- Settings stored on the server (models, agents) are not
   driven by this journey.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { getToolDisplay } from '@/components/ToolCall/display'
 
 describe('ToolCall team display', () => {
-  /** Tools the app no longer has get the ordinary card: name, then the call as JSON. */
+  /** Tools the app no longer has, under any former name, get the ordinary card: name, then the call as JSON. */
   it('shows a retired tool as an ordinary tool card', () => {
     const calls: [string, Record<string, unknown>][] = [
       ['team_spawn', { task: 'Find all auth files' }],
@@ -11,6 +11,10 @@ describe('ToolCall team display', () => {
       ['team_stop', { member_id: 'explorer#1' }],
       ['team_manage', { action: 'stop', member_id: 'explorer#1' }],
       ['send_to_lead', { message: 'Completed audit', end_turn: true }],
+      ['ask_lead', { question: 'Which auth method should I audit?' }],
+      ['delegate', { task: 'Scan API files' }],
+      ['send_to_workspace', { workspace: 'infra', message: 'Add a queue' }],
+      ['schedule_task', { action: 'list' }],
     ]
     for (const [name, args] of calls) {
       const display = getToolDisplay(name, JSON.stringify(args))
@@ -19,13 +23,6 @@ describe('ToolCall team display', () => {
       expect(display.formattedArgs).toBe(JSON.stringify(args, null, 2))
     }
     expect(getToolDisplay('team_list', '{}').formattedArgs).toBeNull()
-  })
-
-  /** `ask_lead` is retired but listed in tools.json `retired`, so old sessions still show its question. */
-  it('still shows the question of a retired ask_lead call', () => {
-    const display = getToolDisplay('ask_lead', JSON.stringify({ question: 'Which auth method should I audit?' }))
-    expect(display.headerTitle).toBe('Question for the parent agent: Which auth method should I audit?')
-    expect(display.formattedArgs).toBe('Which auth method should I audit?')
   })
 
   it('says a send without a target starts a copy, a fork when asked, or names the target handle, and shows the message', () => {
@@ -44,11 +41,6 @@ describe('ToolCall team display', () => {
     const target = getToolDisplay('team', JSON.stringify({ target: 'explorer#1', message: 'Use JWT' }))
     expect(target.headerTitle).toBe('send explorer#1')
     expect(target.formattedArgs).toBe('Use JWT')
-  })
-
-  it('reads the message from its old name, task', () => {
-    const display = getToolDisplay('team', JSON.stringify({ task: 'Scan API files' }))
-    expect(display.formattedArgs).toBe('Scan API files')
   })
 
   it('names the interrupt, stop, list and set_groups actions', () => {
@@ -77,25 +69,5 @@ describe('ToolCall team display', () => {
     expect(getToolDisplay('team', JSON.stringify({ message: 'x', fork: true, reply: false })).headerTitle).toBe('start fork · no reply')
     expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: false })).headerTitle).toBe('send agent#1 · no reply')
     expect(getToolDisplay('team', JSON.stringify({ target: 'agent#1', message: 'x', reply: true })).headerTitle).toBe('send agent#1')
-  })
-
-  /** Old transcripts keep the former names; each renders as the current tool does. */
-  it('renders renamed tools the same under their former and current names', () => {
-    const pairs: [string, string, Record<string, unknown>][] = [
-      ['delegate', 'team', { task: 'Scan API files' }],
-      ['delegate', 'team', { action: 'stop', target: 'explorer#1' }],
-      ['delegate', 'team', { action: 'list' }],
-      ['send_to_workspace', 'team', { workspace: 'infra', message: 'Add a queue', reply: true }],
-      ['workspace', 'team', { worktree: 'auth', message: 'Add a queue' }],
-      ['workspace', 'team', { action: 'list', workspace: 'infra' }],
-      ['schedule_task', 'schedule', { action: 'list' }],
-    ]
-    for (const [former, current, args] of pairs) {
-      const before = getToolDisplay(former, JSON.stringify(args))
-      const after = getToolDisplay(current, JSON.stringify(args))
-      expect(after.headerTitle).toBe(before.headerTitle)
-      expect(after.formattedArgs).toEqual(before.formattedArgs)
-      expect(after.headerTitle).not.toBeNull()
-    }
   })
 })

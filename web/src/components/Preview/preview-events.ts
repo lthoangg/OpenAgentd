@@ -3,14 +3,13 @@
  * tool card), and reading the tool call's target.
  */
 import type { AgentDevice, AgentOrientation, PreviewTarget } from '@/api/preview'
-import { canonicalToolName } from '@/utils/tool-names'
 
 export const BROWSER_TOOL = 'browser'
 export const OPEN_PREVIEW_EVENT = 'oa:open-preview'
 
-/** Whether `name` is the `browser` tool, or `preview` as older sessions call it. */
+/** Whether `name` is the `browser` tool. */
 export function isBrowserTool(name: string | undefined): boolean {
-  return canonicalToolName(name ?? '') === BROWSER_TOOL
+  return name === BROWSER_TOOL
 }
 
 export function requestOpenPreview(target: PreviewTarget): void {

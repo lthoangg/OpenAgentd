@@ -71,7 +71,7 @@ fn ctx() -> ToolContext {
         session_id: None,
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(&std::env::temp_dir(), None)),
+        paths: Arc::new(appv3_tools::WorkspacePaths::new(&std::env::temp_dir(), None)),
         workspace: None,
         output: None,
         metadata: Default::default(),

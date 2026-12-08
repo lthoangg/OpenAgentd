@@ -18,7 +18,6 @@ import type { ToolDisplay } from './types'
 import { patchFiles } from './diffUtils'
 import { pathBasename } from '@/utils/workspace'
 import { parsePartialJSON } from './displayText'
-import { canonicalToolName } from '@/utils/tool-names'
 import { scriptSource } from './scriptTrace'
 import {
   str,
@@ -43,7 +42,6 @@ const HIDE_ARGS_TOOLS = new Set([
   'read',
   'web_search',
   'web_fetch',
-  'bg',
   'skill',
 ])
 
@@ -52,8 +50,7 @@ const HIDE_ARGS_TOOLS = new Set([
  * call runs and after it finishes (`list`, `add "Add tests"`, a path, a
  * command): the result summary, not the header, says how it went.
  */
-export function getToolDisplay(rawName: string, args: string | undefined): ToolDisplay {
-  const name = canonicalToolName(rawName)
+export function getToolDisplay(name: string, args: string | undefined): ToolDisplay {
   if (!args) {
     return { header: null, headerTitle: null, formattedArgs: null }
   }
@@ -147,59 +144,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── remember: conversational header, list of [category] key: value ──
-  if (name === 'remember') {
-    const items = Array.isArray(parsed.items) ? parsed.items as Record<string, unknown>[] : []
-    const lines = items.map((it) => {
-      const cat = typeof it.category === 'string' ? it.category : ''
-      const k = typeof it.key === 'string' ? it.key : ''
-      const v = typeof it.value === 'string' ? it.value : ''
-      return `[${cat}] ${k}: ${v}`
-    })
-    const saved = items.length === 1 && typeof items[0].key === 'string' ? `"${items[0].key}"` : items.length > 1 ? `${items.length} items` : null
-    return {
-      header: saved ? <Arg>{saved}</Arg> : null,
-      headerTitle: saved,
-      formattedArgs: lines.length > 0 ? lines.join('\n') : null,
-    }
-  }
-
-  // ── forget: conversational header, list of category: key ──────────
-  if (name === 'forget') {
-    const items = Array.isArray(parsed.items) ? parsed.items as Record<string, unknown>[] : []
-    const lines = items.map((it) => {
-      const cat = typeof it.category === 'string' ? it.category : ''
-      const k = typeof it.key === 'string' ? it.key : null
-      return k ? `${cat}: ${k}` : cat
-    })
-    const removed = lines.length === 1 ? `"${lines[0]}"` : lines.length > 1 ? `${lines.length} items` : null
-    return {
-      header: removed ? <Arg>{removed}</Arg> : null,
-      headerTitle: removed,
-      formattedArgs: lines.length > 0 ? lines.join('\n') : null,
-    }
-  }
-
-  // ── recall: conversational header, filter as args ──────────────────
-  if (name === 'recall') {
-    const category = str(parsed, 'category')
-    const key = str(parsed, 'key')
-    const filter = [category, key].filter(Boolean).join(': ')
-    return {
-      header: filter ? <Arg>{`"${trunc(filter)}"`}</Arg> : null,
-      headerTitle: filter ? `"${filter}"` : null,
-      formattedArgs: filter || null,
-    }
-  }
-
-  // ── bg: `pid 4312` plus the action, hide raw JSON ────────
-  if (name === 'bg') {
-    const action = str(parsed, 'action')?.toLowerCase()
-    const pid = parsed['pid'] != null ? String(parsed['pid']) : null
-    const label = [action, pid ? `pid ${pid}` : null].filter(Boolean).join(' ') || null
-    return { header: label ? <Arg>{label}</Arg> : null, headerTitle: label, formattedArgs: null }
-  }
-
   // ── skill: conversational header, result body shown on expand ──
   if (name === 'skill') {
     const skillName = str(parsed, 'skill_name')
@@ -207,15 +151,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       header: skillName ? <Arg>{skillName}</Arg> : null,
       headerTitle: skillName ? skillName : null,
       formattedArgs: null,
-    }
-  }
-
-  // ── note: conversational header, note body as args ─────────────
-  if (name === 'note') {
-    return {
-      header: null,
-      headerTitle: null,
-      formattedArgs: str(parsed, 'content'),
     }
   }
 
@@ -275,13 +210,11 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
 
   // ── team: hand work to a copy of this agent, which may run in another workspace ──
   // A send without a ``target`` starts a copy of the sender (``fork``: with
-  // a copy of its conversation); with one it messages that agent. Old
-  // ``workspace`` / ``delegate`` calls canonicalize to ``team``; their
-  // ``task`` argument is the old name of ``message``.
+  // a copy of its conversation); with one it messages that agent.
   if (name === 'team') {
     const action = str(parsed, 'action') || 'send'
     const target = str(parsed, 'target')
-    const message = str(parsed, 'message') ?? str(parsed, 'task')
+    const message = str(parsed, 'message')
     const workspace = str(parsed, 'workspace')
     const workspaceLabel = workspace ? trunc(pathBasename(workspace) || workspace) : null
     const worktree = str(parsed, 'worktree')
@@ -329,16 +262,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       header: label ? <Arg>{label}</Arg> : null,
       headerTitle: label,
       formattedArgs: mcpArguments(parsed.arguments),
-    }
-  }
-
-  // ── ask_lead: retired; kept so old sessions still show the question ──
-  if (name === 'ask_lead') {
-    const question = str(parsed, 'question')
-    return {
-      header: question ? <Arg>{`"${trunc(question, 50)}"`}</Arg> : null,
-      headerTitle: question ? `Question for the parent agent: ${question}` : null,
-      formattedArgs: question,
     }
   }
 

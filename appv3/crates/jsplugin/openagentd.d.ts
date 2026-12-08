@@ -60,8 +60,8 @@
 //   there. Children get the server's environment minus the server's own variables and secrets, and are not
 //   limited by `fs` or `env`: grant programs with care.
 // * env: `env.all()` returns only the listed variables that are set.
-// * workspace: `ctx.files` reaches only the workspace of the session whose call is running the tool, under the
-//   same denied paths as the built-in tools, and only while that call runs. Paths are relative to the workspace.
+// * workspace: `ctx.files` reaches only the workspace of the session whose call is running the tool, and only
+//   while that call runs. Paths are relative to the workspace.
 // * credentials: `credentials.get(id)` returns the user's saved key (`{ apiKey }`) or, for `codex`, the ChatGPT
 //   sign-in (`{ accessToken, accountId }`, renewed when it expired) of a listed provider; it throws when none is saved.
 // * credentials (`credentialStore`, `tokenPath`, OAuth storage) work only for the provider that the default export

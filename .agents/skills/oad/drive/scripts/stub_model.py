@@ -43,8 +43,11 @@ message:
   with those arguments, e.g. ``{"action": "call", "server": "openagentd-media",
   "tool": "generate_image", "arguments": {"prompt": "…"}}`` (only when the
   request offers ``mcp``)
+- a user message holding ``drive:ask_user <JSON arguments>``: one ``ask_user``
+  tool call with those arguments, e.g. ``{"questions": [{"question": "…",
+  "header": "…"}]}`` (only when the request offers ``ask_user``)
 - ``drive:shell`` followed by a JSON object passes it as the ``shell`` call's
-  arguments, e.g. ``{"command": "echo $K", "secrets": ["K"]}``
+  arguments, e.g. ``{"command": "sleep 5", "background": true}``
 - a user message holding ``drive:limit <seconds>``: HTTP 429 with that
   ``Retry-After`` for a request sent with the API key ``drive-limited``, the
   usual answer for any other key, so a provider with several keys moves on
@@ -90,11 +93,11 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|plan|read|team|mcp)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|browser|plan|read|team|mcp|ask_user)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
 RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("browser", "plan", "read", "team", "mcp")
+JSON_DIRECTIVES = ("browser", "plan", "read", "team", "mcp", "ask_user")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")

@@ -60,7 +60,7 @@ mod tests {
             safe_dump(&v),
             "image:\n  model: googlegenai:gemini-3.1-flash-image-preview\n  aspect_ratio: '1:1'\n  image_size: 1K\nvideo:\n  resolution: 720p\n  duration_seconds: '8'\n"
         );
-        assert_eq!(safe_dump(&json!({"denied_patterns": ["**/.env", "**/.env.*"]})), "denied_patterns:\n- '**/.env'\n- '**/.env.*'\n");
+        assert_eq!(safe_dump(&json!({"patterns": ["**/.env", "**/.env.*"]})), "patterns:\n- '**/.env'\n- '**/.env.*'\n");
         assert_eq!(
             safe_dump(&json!({"a": [], "b": {}, "c": null, "d": true, "e": 3.0, "f": 1e-5, "g": "yes", "h": "", "i": "it's"})),
             "a: []\nb: {}\nc: null\nd: true\ne: 3.0\nf: 1.0e-05\ng: 'yes'\nh: ''\ni: it's\n"

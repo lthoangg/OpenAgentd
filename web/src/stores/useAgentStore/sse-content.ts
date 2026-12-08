@@ -24,7 +24,6 @@ import { endAttachReplay } from './sse-turn'
 import { applyReplay, mayReplayText } from './replay-state'
 import { applyRun, runSince } from './run-state'
 import type { CacheInvalidation, AgentStore, StoreGet, StoreSet } from './types'
-import { canonicalToolName } from '@/utils/tool-names'
 import type { ContentBlock } from '@/api/types'
 
 type BufferedTextKind = 'message' | 'thinking'
@@ -287,15 +286,14 @@ function queueToolEndInvalidations(
       if (sid) events.push({ kind: 'workspace_files', sessionId: sid })
     }
   }
-  const tool = canonicalToolName(toolName)
-  if (SCHEDULER_MUTATING_TOOLS.has(tool)) {
+  if (SCHEDULER_MUTATING_TOOLS.has(toolName)) {
     events.push({ kind: 'scheduler' })
   }
   if (PLAN_MUTATING_TOOLS.has(toolName)) {
     const sid = get().sessionId
     if (sid) events.push({ kind: 'plan', sessionId: sid })
   }
-  if (tool === 'team') {
+  if (toolName === 'team') {
     const sid = get().sessionId
     if (sid) events.push({ kind: 'team', sessionId: sid })
   }

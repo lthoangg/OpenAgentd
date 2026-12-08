@@ -1,11 +1,9 @@
 //! Serve a workspace directory for previews of plain HTML files.
 //!
-//! Paths stay inside the root, and the same denied-path rules as the file
-//! tools apply, so `.git`, `.env*`, keys, and the app's data dirs are never
-//! served.
+//! Paths stay inside the root: `..`, absolute paths and symlinks that lead
+//! out of it are refused.
 
 use crate::inject::inject;
-use crate::manager::Entry;
 use crate::proxy::plain;
 use axum::body::Body;
 use axum::extract::Request;
@@ -23,17 +21,17 @@ pub fn url_path(rel: &str) -> String {
     format!("/{}", encoded.join("/"))
 }
 
-/// A workspace file to preview: relative, inside the root, not denied.
+/// A workspace file to preview: relative and inside the root.
 pub fn resolve_workspace_file(root: &Path, rel: &str) -> Result<String, String> {
     let rel = rel.trim().trim_start_matches("./").replace('\\', "/");
     if rel.is_empty() || rel.starts_with('/') || (rel.len() >= 2 && rel.as_bytes()[1] == b':') {
         return Err("path must be relative to the workspace.".into());
     }
-    if Path::new(&rel).components().any(|c| matches!(c, std::path::Component::ParentDir)) || appv3_core::security::is_denied_path(Path::new(&rel)) {
+    if Path::new(&rel).components().any(|c| matches!(c, std::path::Component::ParentDir)) {
         return Err(format!("'{rel}' cannot be previewed."));
     }
-    let root = appv3_tools::denied::resolve(root);
-    let resolved = appv3_tools::denied::resolve(&root.join(&rel));
+    let root = appv3_tools::paths::resolve(root);
+    let resolved = appv3_tools::paths::resolve(&root.join(&rel));
     if !resolved.starts_with(&root) {
         return Err(format!("'{rel}' is outside the workspace."));
     }
@@ -53,7 +51,7 @@ pub(crate) enum Resolved {
 }
 
 /// Map a URL path onto a file under `root` (already resolved).
-pub(crate) fn resolve_path(root: &Path, url_path: &str, denied: Option<&appv3_tools::denied::DeniedPaths>) -> Resolved {
+pub(crate) fn resolve_path(root: &Path, url_path: &str) -> Resolved {
     let decoded = percent_encoding::percent_decode_str(url_path).decode_utf8_lossy().to_string();
     if decoded.contains('\0') || decoded.contains('\\') {
         return Resolved::NotFound;
@@ -63,19 +61,8 @@ pub(crate) fn resolve_path(root: &Path, url_path: &str, denied: Option<&appv3_to
     if rel_path.components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::Prefix(_) | std::path::Component::RootDir)) {
         return Resolved::NotFound;
     }
-    if appv3_core::security::is_denied_path(rel_path) {
-        return Resolved::Denied;
-    }
-    let resolved = appv3_tools::denied::resolve(&root.join(rel_path));
+    let resolved = appv3_tools::paths::resolve(&root.join(rel_path));
     if !resolved.starts_with(root) {
-        return Resolved::Denied;
-    }
-    if let Ok(inner) = resolved.strip_prefix(root) {
-        if appv3_core::security::is_denied_path(inner) {
-            return Resolved::Denied;
-        }
-    }
-    if denied.is_some_and(|d| d.is_denied_read_path(&resolved)) {
         return Resolved::Denied;
     }
     if resolved.is_dir() {
@@ -92,13 +79,13 @@ pub(crate) fn resolve_path(root: &Path, url_path: &str, denied: Option<&appv3_to
     }
 }
 
-pub(crate) async fn serve(entry: &Entry, root: &Path, req: Request) -> Response {
+pub(crate) async fn serve(root: &Path, req: Request) -> Response {
     if req.method() != Method::GET && req.method() != Method::HEAD {
         return plain(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed.");
     }
     let head = req.method() == Method::HEAD;
     let url_path = req.uri().path().to_string();
-    let file = match resolve_path(root, &url_path, entry.denied.as_ref()) {
+    let file = match resolve_path(root, &url_path) {
         Resolved::File(f) => f,
         Resolved::RedirectToSlash => {
             let query = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
@@ -213,7 +200,7 @@ mod tests {
 
     fn root() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let root = appv3_tools::denied::resolve(dir.path());
+        let root = appv3_tools::paths::resolve(dir.path());
         std::fs::create_dir_all(root.join("site/css")).unwrap();
         std::fs::write(root.join("site/index.html"), "<html></html>").unwrap();
         std::fs::write(root.join("site/css/a.css"), "a{}").unwrap();
@@ -227,23 +214,23 @@ mod tests {
     #[test]
     fn serves_files_and_directory_indexes() {
         let (_d, r) = root();
-        assert_eq!(resolve_path(&r, "/page.html", None), Resolved::File(r.join("page.html")));
-        assert_eq!(resolve_path(&r, "/site/", None), Resolved::File(r.join("site/index.html")));
-        assert_eq!(resolve_path(&r, "/site", None), Resolved::RedirectToSlash);
-        assert_eq!(resolve_path(&r, "/site/css/a.css", None), Resolved::File(r.join("site/css/a.css")));
-        assert_eq!(resolve_path(&r, "/site/css/", None), Resolved::NotFound);
-        assert_eq!(resolve_path(&r, "/missing.html", None), Resolved::NotFound);
+        assert_eq!(resolve_path(&r, "/page.html"), Resolved::File(r.join("page.html")));
+        assert_eq!(resolve_path(&r, "/site/"), Resolved::File(r.join("site/index.html")));
+        assert_eq!(resolve_path(&r, "/site"), Resolved::RedirectToSlash);
+        assert_eq!(resolve_path(&r, "/site/css/a.css"), Resolved::File(r.join("site/css/a.css")));
+        assert_eq!(resolve_path(&r, "/site/css/"), Resolved::NotFound);
+        assert_eq!(resolve_path(&r, "/missing.html"), Resolved::NotFound);
     }
 
     #[test]
-    fn refuses_traversal_and_denied_paths() {
+    fn refuses_traversal_and_serves_dotfiles() {
         let (_d, r) = root();
-        assert_eq!(resolve_path(&r, "/../etc/passwd", None), Resolved::NotFound);
-        assert_eq!(resolve_path(&r, "/%2e%2e/etc/passwd", None), Resolved::NotFound);
-        assert_eq!(resolve_path(&r, "/site/%2E%2E/%2E%2E/x", None), Resolved::NotFound);
-        assert_eq!(resolve_path(&r, "/.git/config", None), Resolved::Denied);
-        assert_eq!(resolve_path(&r, "/.env", None), Resolved::Denied);
-        assert_eq!(resolve_path(&r, "/a%00.html", None), Resolved::NotFound);
+        assert_eq!(resolve_path(&r, "/../etc/passwd"), Resolved::NotFound);
+        assert_eq!(resolve_path(&r, "/%2e%2e/etc/passwd"), Resolved::NotFound);
+        assert_eq!(resolve_path(&r, "/site/%2E%2E/%2E%2E/x"), Resolved::NotFound);
+        assert_eq!(resolve_path(&r, "/.git/config"), Resolved::File(r.join(".git/config")));
+        assert_eq!(resolve_path(&r, "/.env"), Resolved::File(r.join(".env")));
+        assert_eq!(resolve_path(&r, "/a%00.html"), Resolved::NotFound);
     }
 
     #[cfg(unix)]
@@ -253,7 +240,7 @@ mod tests {
         let outside = tempfile::tempdir().unwrap();
         std::fs::write(outside.path().join("secret.txt"), "x").unwrap();
         std::os::unix::fs::symlink(outside.path().join("secret.txt"), r.join("link.txt")).unwrap();
-        assert_eq!(resolve_path(&r, "/link.txt", None), Resolved::Denied);
+        assert_eq!(resolve_path(&r, "/link.txt"), Resolved::Denied);
     }
 
     #[test]
@@ -318,7 +305,8 @@ mod tests {
         std::fs::write(dir.path().join(".env"), "x").unwrap();
         std::fs::create_dir(dir.path().join("sub")).unwrap();
         assert_eq!(resolve_workspace_file(dir.path(), "./index.html").unwrap(), "index.html");
-        for bad in ["", "/etc/passwd", "../x.html", ".env", "sub", "missing.html", "C:/x.html"] {
+        assert_eq!(resolve_workspace_file(dir.path(), ".env").unwrap(), ".env");
+        for bad in ["", "/etc/passwd", "../x.html", "sub", "missing.html", "C:/x.html"] {
             assert!(resolve_workspace_file(dir.path(), bad).is_err(), "{bad}");
         }
     }

@@ -298,7 +298,7 @@ fn ctx(ws: &str, sid: &str, mode: Option<&str>) -> ToolContext {
         session_id: Some(sid.into()),
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::with(Path::new(ws), None, Some(vec![]), Some(vec![]))),
+        paths: Arc::new(appv3_tools::WorkspacePaths::new(Path::new(ws), None)),
         workspace: Some(ws.into()),
         output: None,
         metadata: Arc::new(std::sync::Mutex::new(metadata)),

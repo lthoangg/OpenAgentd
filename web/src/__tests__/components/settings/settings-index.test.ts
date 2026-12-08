@@ -24,7 +24,6 @@ describe('searchSettings', () => {
   it('finds a single setting by its name, or by a word people use for it', () => {
     expect(labelsFor('text size')).toContain('setting:general:Text size')
     expect(labelsFor('dark')).toContain('setting:general:Theme')
-    expect(labelsFor('gitignore')).toContain('setting:blocked_files:Blocked patterns')
     expect(labelsFor('retention days')).toContain('setting:sessions:Keep usage history for')
   })
 
@@ -65,8 +64,6 @@ describe('searchSettings', () => {
     expect(firstSection('mcp servers')).toMatchObject({ section: 'connectors', label: 'Connectors' })
     expect(firstSection('provider')).toMatchObject({ section: 'models', label: 'Models & keys' })
     expect(firstSection('providers')).toMatchObject({ section: 'models', label: 'Models & keys' })
-    expect(firstSection('denied')).toMatchObject({ section: 'blocked_files', label: 'Blocked files' })
-    expect(firstSection('denied paths')).toMatchObject({ section: 'blocked_files', label: 'Blocked files' })
     expect(firstSection('server')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
     expect(firstSection('switch computer')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
     expect(firstSection('remote control')).toMatchObject({ section: 'switch_computer', label: 'Devices' })

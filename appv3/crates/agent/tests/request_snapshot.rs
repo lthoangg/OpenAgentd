@@ -18,7 +18,7 @@ use appv3_agent::tools::team::TeamTool;
 use appv3_agent::{manager, store};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
-use appv3_tools::denied::DeniedPaths;
+use appv3_tools::paths::WorkspacePaths;
 use appv3_tools::{Tool, ToolContext};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -106,7 +106,7 @@ async fn copy_request() -> Value {
         session_id: Some(sid.clone()),
         agent_name: "code".into(),
         tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(&dir, Some(sid.clone()))),
+        paths: Arc::new(WorkspacePaths::new(&dir, Some(sid.clone()))),
         workspace: Some(ws.clone()),
         output: None,
         metadata: Default::default(),

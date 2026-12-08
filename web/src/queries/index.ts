@@ -49,10 +49,6 @@ export {
   useRevokeMcpServerMutation,
 } from './useMcpQuery'
 export {
-  useDeniedPathsSettingsQuery,
-  useUpdateDeniedPathsSettingsMutation,
-} from './useDeniedPathsSettingsQuery'
-export {
   useWebSearchSettingsQuery,
   useUpdateWebSearchSettingsMutation,
   useSaveWebSearchKeyMutation,

@@ -13,9 +13,6 @@
  * rather than an overlay. Theme-aware, no hard-coded rgba.
  */
 
-import type { ReactNode } from 'react'
-import { canonicalToolName } from '@/utils/tool-names'
-import { BackgroundProcessResult } from './BackgroundProcessResult'
 import { FileReadResult } from './FileResults'
 import { GenericResult } from './GenericResult'
 import { LspDiagnosticsView, parseLspDiagnostics } from './LspDiagnostics'
@@ -24,13 +21,9 @@ import { ShellResult } from './ShellResult'
 import { TeamToolResult } from './TeamToolResult'
 import { WebSearchResult } from './WebSearchResult'
 
-function ToolResultInner({ toolName: rawName, result, headerAction, onCollapse }: { toolName: string; result: string; headerAction?: ReactNode; onCollapse?: () => void }) {
-  const toolName = canonicalToolName(rawName)
+function ToolResultInner({ toolName, result }: { toolName: string; result: string }) {
   if (toolName === 'web_search') {
     return <WebSearchResult result={result} />
-  }
-  if (toolName === 'bg') {
-    return <BackgroundProcessResult result={result} headerAction={headerAction} onCollapse={onCollapse} />
   }
   if (toolName === 'schedule') {
     return <ScheduleTaskListResult result={result} />
@@ -48,17 +41,17 @@ function ToolResultInner({ toolName: rawName, result, headerAction, onCollapse }
   return <GenericResult result={result} />
 }
 
-export function ToolResult({ toolName, result, headerAction, onCollapse }: { toolName: string; result: string; headerAction?: ReactNode; onCollapse?: () => void }) {
+export function ToolResult({ toolName, result }: { toolName: string; result: string }) {
   const lspData = parseLspDiagnostics(result)
 
   if (lspData) {
     return (
       <div className="flex flex-col gap-1">
-        <ToolResultInner toolName={toolName} result={lspData.cleanText} headerAction={headerAction} onCollapse={onCollapse} />
+        <ToolResultInner toolName={toolName} result={lspData.cleanText} />
         <LspDiagnosticsView diagnostics={lspData.diagnostics} overflowCount={lspData.overflowCount} />
       </div>
     )
   }
 
-  return <ToolResultInner toolName={toolName} result={result} headerAction={headerAction} onCollapse={onCollapse} />
+  return <ToolResultInner toolName={toolName} result={result} />
 }

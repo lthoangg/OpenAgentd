@@ -354,17 +354,8 @@ async fn render_snippet_route(AxPath(rest): AxPath<String>, q: Qs) -> ApiResult<
 
 // ── skills ──────────────────────────────────────────────────────────────────
 
-/// `skill._project_root()` outside an agent run: the default
-/// `DeniedPathsConfig` workspace, or `Path.cwd()` while constructing that
-/// (process-wide, cached once built) singleton raises.
+/// The project root skill discovery uses outside an agent run.
 fn default_project_root() -> PathBuf {
-    static BUILT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !BUILT.load(std::sync::atomic::Ordering::Relaxed) {
-        if appv3_tools::denied::default_config_escapes() {
-            return std::env::current_dir().unwrap_or_default();
-        }
-        BUILT.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
     std::env::temp_dir().join("openagentd-default-workspace")
 }
 

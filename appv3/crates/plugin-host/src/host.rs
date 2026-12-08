@@ -490,7 +490,7 @@ fn workspace_file(st: &HostState, name: &str, arg: &Value) -> NResult {
     let Some(ws) = crate::calls::call_workspace(s(arg, "callId"), &st.plugin) else {
         return Err(NativeError::error("ctx.files works only while the tool call that received this ctx is running"));
     };
-    let path = ws.resolve(raw, access.writes()).map_err(|e| NativeError::new("PermissionError", e))?;
+    let path = ws.resolve(raw).map_err(|e| NativeError::new("PermissionError", e))?;
     let shown = ws.display(&path);
     let base64 = s(arg, "encoding") == "base64";
     match name {

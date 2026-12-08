@@ -1,32 +1,13 @@
 //! Where a repository's managed worktrees live: one folder per repository,
-//! `<repo>-<key>`, under each worktrees root. Shared by the worktree code
-//! (which makes them) and [`crate::denied`] (which lets a session of that
-//! repository use them although they sit under the denied data dir).
+//! `<repo>-<key>`, under each worktrees root.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// `<repo>-<key>`: one folder per repository under a worktrees root.
 pub fn repo_folder(source: &Path) -> String {
     let key = hex(&sha1(source.display().to_string().as_bytes()))[..10].to_string();
     let name = source.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     format!("{name}-{key}")
-}
-
-/// The worktree folders a session in `workspace` may use: its own
-/// repository's folder under each root, and, when `workspace` is itself a
-/// managed worktree, the folder that holds it and its siblings. All paths
-/// are resolved by the caller.
-pub fn repo_worktree_folders(workspace: &Path, roots: &[PathBuf]) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    for root in roots {
-        out.push(root.join(repo_folder(workspace)));
-        if let Ok(rest) = workspace.strip_prefix(root) {
-            if let Some(first) = rest.components().next() {
-                out.push(root.join(first));
-            }
-        }
-    }
-    out
 }
 
 fn hex(b: &[u8]) -> String {

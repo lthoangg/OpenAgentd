@@ -52,32 +52,9 @@ describe('tool content is at least 12px', () => {
     expectContentSize(screen.getByText(/"status": "ok"/))
   })
 
-  it('reads background-process output, listings, status bodies and errors at text-xs', () => {
-    const output = render(<ToolResult toolName="bg" result={'PID 7 output:\nserver listening'} />)
-    expectContentSize(screen.getByText(/server listening/))
-    output.unmount()
-
-    const list = render(
-      <ToolResult toolName="bg" result={'PID     | Status  | Command\n--------|---------|--------\n7       | running | bun run dev'} />,
-    )
-    expectContentSize(screen.getByText('bun run dev'))
-    list.unmount()
-
-    const status = render(<ToolResult toolName="bg" result={'PID 7: running\nCommand: bun run dev\nBuffered lines: 3'} />)
-    expectContentSize(screen.getByText('bun run dev'))
-    status.unmount()
-
-    const body = render(<ToolResult toolName="bg" result={'PID 7: still running after 2s\nno new output yet'} />)
-    expectContentSize(screen.getByText('no new output yet'))
-    body.unmount()
-
-    render(<ToolResult toolName="bg" result={'Error: PID 9 not found. Known PIDs: 7'} />)
-    expectContentSize(screen.getByText(/PID 9 not found/))
-  })
-
   it('reads diagnostics and the scheduled-task table at text-xs', () => {
     const diagnostics = render(
-      <ToolResult toolName="write" result={'Wrote a.py\n\n[LSP Diagnostics]\n- a.py:1:1: error: Expected expression (pyright)'} />,
+      <ToolResult toolName="patch" result={'Wrote a.py\n\n[LSP Diagnostics]\n- a.py:1:1: error: Expected expression (pyright)'} />,
     )
     expectContentSize(screen.getByText('Expected expression'))
     diagnostics.unmount()

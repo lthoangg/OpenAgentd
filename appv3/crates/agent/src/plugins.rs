@@ -423,8 +423,7 @@ impl ExtraRun for JsTool {
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let tctx = ToolCtx { session_id: ctx.session_id.clone(), agent_name: ctx.agent_name.clone(), workspace: ctx.workspace.clone(), call_id: ctx.tool_call_id.clone() };
         // `ctx.files` reaches this call's workspace, under the built-in tools' path rules.
-        let _files =
-            (!ctx.tool_call_id.is_empty()).then(|| appv3_plugin_host::register_call_workspace(&ctx.tool_call_id, &self.plugin, Arc::new(SessionFiles(ctx.denied.clone()))));
+        let _files = (!ctx.tool_call_id.is_empty()).then(|| appv3_plugin_host::register_call_workspace(&ctx.tool_call_id, &self.plugin, Arc::new(SessionFiles(ctx.paths.clone()))));
         match self.js.run_tool(&self.name, args, tctx).await {
             Ok(Value::String(text)) => Ok(ToolOutput::Text(text)),
             Ok(Value::Array(blocks)) => Ok(ToolOutput::Parts { parts: blocks.iter().filter_map(content_block).collect(), mcp_app: None }),
@@ -450,16 +449,15 @@ impl ExtraRun for JsTool {
 }
 
 /// The workspace of one tool call, as a plugin's `ctx.files` sees it.
-struct SessionFiles(Arc<appv3_tools::DeniedPaths>);
+struct SessionFiles(Arc<appv3_tools::WorkspacePaths>);
 
 impl appv3_plugin_host::CallWorkspace for SessionFiles {
-    fn resolve(&self, raw: &str, write: bool) -> Result<std::path::PathBuf, String> {
+    fn resolve(&self, raw: &str) -> Result<std::path::PathBuf, String> {
         if raw.trim().is_empty() {
             return Err("the path is empty; name a file in the workspace".into());
         }
-        let r = if write { self.0.validate_path(raw) } else { self.0.validate_read_path(raw) };
-        let resolved = r.map_err(|e| e.to_string())?;
-        // The built-in tools only deny listed roots; a sandboxed plugin stays inside the workspace.
+        let resolved = self.0.resolve_input(raw).map_err(|e| e.to_string())?;
+        // The built-in tools reach any path; a sandboxed plugin stays inside the workspace.
         if !resolved.starts_with(&self.0.workspace_root) {
             return Err(format!("Path '{raw}' is outside the session's workspace"));
         }

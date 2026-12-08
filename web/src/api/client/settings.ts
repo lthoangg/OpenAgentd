@@ -1,13 +1,11 @@
 /**
- * OpenAgentd API client — settings group: sandbox, title, providers, OAuth.
+ * OpenAgentd API client — settings group: title, providers, OAuth.
  */
 
 import { apiBaseUrl } from '../base-url'
 import { readSSE } from '../sse'
 import type { SSECallbacks } from '../sse'
 import { parseDetailOrThrow } from './_shared'
-
-export type DeniedPathsSettings = { denied_patterns: string[] }
 
 export type LspToolsStatus = {
   downloads_enabled: boolean
@@ -23,24 +21,6 @@ export type LspToolsStatus = {
 export async function installTypeScriptLsp(): Promise<LspToolsStatus> {
   const res = await fetch(`${apiBaseUrl()}/settings/lsp/typescript/install`, { method: 'POST' })
   if (!res.ok) await parseDetailOrThrow(res, 'POST /settings/lsp/typescript/install')
-  return res.json()
-}
-
-export async function getDeniedPathsSettings(): Promise<DeniedPathsSettings> {
-  const res = await fetch(`${apiBaseUrl()}/settings/denied-paths`)
-  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/denied-paths')
-  return res.json()
-}
-
-export async function updateDeniedPathsSettings(
-  body: DeniedPathsSettings,
-): Promise<DeniedPathsSettings> {
-  const res = await fetch(`${apiBaseUrl()}/settings/denied-paths`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/denied-paths')
   return res.json()
 }
 

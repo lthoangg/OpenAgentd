@@ -163,9 +163,8 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::NOT_FOUND, "the agent file API is gone");
 
     // ── validation envelopes (pydantic shape) ────────────────────────────
-    let (st, v) = c.json("PUT", "/api/settings/denied-paths", Some(json!({"x": 1}))).await;
-    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(v["detail"].is_array() || v["detail"].is_string(), "{v}");
+    let (st, _) = c.json("GET", "/api/settings/denied-paths", None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "the path denylist is gone");
     let (st, v) = c.json("POST", "/api/mcp/servers", Some(json!({"name": "1bad", "server": {"transport": "stdio", "command": "x"}}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     let (st, v) = c.json("GET", "/api/nope", None).await;
@@ -923,8 +922,8 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     std::fs::create_dir_all(&ws).unwrap();
     let new = appv3_db::NewSession { workspace: ws.display().to_string(), interaction_mode: Some("plan".into()), ..Default::default() };
     let sid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
-    let dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
-    let target = || PlanTarget::Workspace { root: &ws, session_id: &sid, denied: None };
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
+    let target = || PlanTarget::Workspace { root: &ws, session_id: &sid };
     plan::save_agent(&dir, target(), PlanChange::Write("# Tests\n\n## Approach\n1. Fix them")).unwrap();
     let qid = open_review(pool, &sid, "call-goal-1", 1, true).await;
     let answer_uri = format!("/api/agent/{sid}/question/{qid}/answer");
@@ -1766,8 +1765,8 @@ async fn workspace_isolation_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std:
     assert_eq!((st, v["workspace"].as_str()), (StatusCode::OK, Some(ws_b.as_str())), "the registry still answers for b: {v}");
     assert_eq!(serving(), vec![ws_a.clone()], "no session for {sid} may start in b");
 
-    let dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
-    plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &sid, denied: None }, PlanChange::Write("# Isolate")).unwrap();
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
+    plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &sid }, PlanChange::Write("# Isolate")).unwrap();
     let qid = open_review(pool, &sid, "call-iso-1", 1, true).await;
     let (st, v) = c.json("POST", &format!("/api/agent/{sid}/question/{qid}/answer"), Some(json!({"answers": [["Approve"]]}))).await;
     assert_eq!((st, v["resumed"].clone()), (StatusCode::OK, json!(true)), "{v}");
@@ -1959,8 +1958,8 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     use appv3_agent::plan::{self, PlanChange, PlanTarget};
     let new = appv3_db::NewSession { workspace: ws.display().to_string(), interaction_mode: Some("plan".into()), ..Default::default() };
     let psid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
-    let dir = appv3_tools::denied::session_artifacts_dir(Some(&psid));
-    let saved = plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &psid, denied: None }, PlanChange::Write("# Ship it\n1. Build")).unwrap();
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&psid));
+    let saved = plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &psid }, PlanChange::Write("# Ship it\n1. Build")).unwrap();
     let plan_uri = format!("/api/agent/sessions/{psid}/plan");
     let (st, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!(st, StatusCode::OK);

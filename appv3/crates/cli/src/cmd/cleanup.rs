@@ -116,7 +116,7 @@ async fn session_rows(db: &SqlitePool) -> Result<Option<Vec<SessionRow>>, sqlx::
 
 fn resolve(p: &Path) -> PathBuf {
     let abs = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
-    appv3_tools::denied::resolve(&abs)
+    appv3_tools::paths::resolve(&abs)
 }
 
 async fn cleanup_generated_artifacts(db: &SqlitePool, db_path: &Path, older_than_days: Option<i64>, dry_run: bool, vacuum: bool) -> Result<CleanupResult, sqlx::Error> {
@@ -162,7 +162,7 @@ async fn cleanup_generated_artifacts(db: &SqlitePool, db_path: &Path, older_than
             }
         }
     };
-    scan(s.data_dir.join(appv3_tools::denied::SESSIONS_DIR), ("expired coding session artifacts", "expired session artifacts"), "orphaned session artifacts", &mut candidates);
+    scan(s.data_dir.join(appv3_tools::paths::SESSIONS_DIR), ("expired coding session artifacts", "expired session artifacts"), "orphaned session artifacts", &mut candidates);
     scan(s.state_dir.join("snapshot"), ("expired coding session snapshots", "expired session snapshots"), "old session snapshots", &mut candidates);
 
     // The current worktrees root and the pre-v3.50.0 one in the data dir.

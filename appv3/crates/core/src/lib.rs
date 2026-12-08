@@ -20,7 +20,6 @@ pub mod release;
 pub mod runtime_settings;
 pub mod secret_files;
 pub mod secret_mask;
-pub mod security;
 pub mod settings;
 pub mod slug;
 pub mod update_run;

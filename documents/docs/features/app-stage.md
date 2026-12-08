@@ -106,7 +106,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - Extensions holds Skills, Connectors and Plugins, each its own page in
     the sidebar; adding one is a chat message, and a failed one has
     **Fix**, which starts a chat with the error for the agent.
-  - Agent holds Tools, Web search, Blocked files, Memory, Chats (titles,
+  - Agent holds Tools, Web search, Memory, Chats (titles,
     summaries and goals), History and Workspaces.
   - Devices lists each computer and phone once.
   - In the desktop app, Settings' header moves the window like the chat's

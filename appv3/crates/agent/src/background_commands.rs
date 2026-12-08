@@ -393,7 +393,7 @@ fn cut_off_text(jobs: &[Job]) -> String {
 /// off, once. A session that waited for one starts a turn on the note.
 /// Returns how many sessions were told.
 pub async fn report_cut_off(pool: &DbPool) -> usize {
-    let root = appv3_tools::denied::sessions_root();
+    let root = appv3_tools::paths::sessions_root();
     let cut = tokio::task::spawn_blocking(move || jobs::take_cut_off(&root)).await.unwrap_or_default();
     let mut by_session: BTreeMap<String, Vec<Job>> = BTreeMap::new();
     for job in cut.into_iter().filter(|j| j.reports) {

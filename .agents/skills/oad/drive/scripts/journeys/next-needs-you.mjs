@@ -20,7 +20,7 @@ export default async function nextNeedsYou({ page, expect, step, newSessionInDem
     }
     await page.emulateMedia({ colorScheme: null })
   }
-  const ask = (which) => ({ action: "request", reason: `Chat ${which} ${run} needs a key.`, keys: [{ name: `DRIVE_J_${which}_${run.toUpperCase().replace(/[^A-Z0-9]/g, "_")}` }] })
+  const ask = (which) => ({ questions: [{ question: `Chat ${which} ${run} needs an answer.`, header: "Answer" }] })
   const ids = []
   // The chats waiting on the user (the server's active list; Needs you shows these).
   // The order through many of them, across projects, is the unit test's.
@@ -34,8 +34,8 @@ export default async function nextNeedsYou({ page, expect, step, newSessionInDem
   await step("two chats wait on a question", async () => {
     for (const which of ["A", "B"]) {
       await newSessionInDemo()
-      await send(`drive:secret ${JSON.stringify(ask(which))}`)
-      await expect(page.getByText(`Chat ${which} ${run} needs a key.`, { exact: true })).toBeVisible()
+      await send(`drive:ask_user ${JSON.stringify(ask(which))}`)
+      await expect(page.getByText(`Chat ${which} ${run} needs an answer.`, { exact: true })).toBeVisible()
       ids.push(sessionId())
     }
     const waiting = await waitingIds()

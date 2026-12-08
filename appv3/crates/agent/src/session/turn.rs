@@ -26,7 +26,7 @@ use crate::restart_resume::{self, InflightEvent};
 use crate::stream_store::store;
 use appv3_core::settings::settings;
 use appv3_db as db;
-use appv3_tools::DeniedPaths;
+use appv3_tools::WorkspacePaths;
 use futures::FutureExt;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -378,7 +378,7 @@ impl AgentSession {
             credential = self.pinned_credential(&row).await;
         }
         if self.parent_session_id.is_none() {
-            let plan_dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
+            let plan_dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
             if let Err(e) = crate::plan::announce_user_edits(&self.pool, &sid, &plan_dir).await {
                 tracing::warn!("plan_edit_note_failed session_id={} error={}", sid, e);
             }
@@ -393,7 +393,7 @@ impl AgentSession {
         let goal = if opts.work().is_conversation() { self.goal_for_turn(&sid, &interaction).await } else { None };
 
         let ws_path = session_workspace_dir(&sid, Some(&workspace));
-        let denied = Arc::new(DeniedPaths::new(&ws_path, Some(sid.clone())));
+        let paths = Arc::new(WorkspacePaths::new(&ws_path, Some(sid.clone())));
         let memory = self.memory_context().await;
         let mut otel_hook = crate::hooks::otel::OtelHook::new(&name, effective_model.as_deref());
         if let Some(g) = &goal {
@@ -403,7 +403,7 @@ impl AgentSession {
             Arc::new(CurrentDateHook),
             Arc::new(StreamPublisherHook::new(&sid, &name, true)),
             Arc::new(otel_hook),
-            Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", denied: denied.clone() }),
+            Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
             Arc::new(RuntimeProtocolHook),
             Arc::new(MemoryContextHook { content: memory }),
         ];
@@ -457,7 +457,7 @@ impl AgentSession {
         if let Some(h) = build_summarization_hook(provider_for_hooks.clone(), agent_mode, effective_model.as_deref(), provider_for_hooks.support_interrupt()) {
             let h = h.with_guard(self.compaction.clone());
             let h = if is_lead {
-                let mut h = h.with_plan_dir(appv3_tools::denied::session_artifacts_dir(Some(&sid)));
+                let mut h = h.with_plan_dir(appv3_tools::paths::session_artifacts_dir(Some(&sid)));
                 if let Some(retitle) = build_summary_retitle(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
                     h = h.with_on_summary(retitle);
                 }
@@ -531,7 +531,7 @@ impl AgentSession {
                     checkpointer: Some(&checkpointer),
                     provider: runtime_provider,
                     model_id: effective_model.clone(),
-                    denied,
+                    paths,
                     workspace: if workspace.is_empty() { None } else { Some(workspace.clone()) },
                 },
             )

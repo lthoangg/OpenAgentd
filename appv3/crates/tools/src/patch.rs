@@ -1,7 +1,7 @@
 //! The `patch` tool.
 
 use crate::args::Args;
-use crate::denied::DeniedPaths;
+use crate::paths::WorkspacePaths;
 use crate::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use regex::Regex;
@@ -513,7 +513,7 @@ fn stage_file(path: &Path, data: &[u8], mode: u32, full_sync: bool) -> std::io::
 
 fn is_memory_path(p: &Path) -> bool {
     let root = appv3_core::settings().config_dir.join("memory");
-    if crate::denied::resolve(p).starts_with(crate::denied::resolve(&root)) {
+    if crate::paths::resolve(p).starts_with(crate::paths::resolve(&root)) {
         return true;
     }
     let s = p.to_string_lossy();
@@ -532,13 +532,13 @@ pub const PLAN_ATTACHMENTS_ROOT: &str = ".agents/plans";
 /// and the memory rules have the lead save in the same turn in every mode.
 /// The plan files themselves (`.agents/plans/*.md`) belong to the `plan`
 /// tool, which tracks their revisions. `resolved` must already be resolved
-/// (symlinks followed), as [`DeniedPaths::validate_path`] returns it.
+/// (symlinks followed), as [`WorkspacePaths::validate_path`] returns it.
 pub fn plan_mode_refusal(root: &Path, resolved: &Path, memory_root: &Path) -> Option<String> {
-    if resolved.starts_with(crate::denied::resolve(memory_root)) {
+    if resolved.starts_with(crate::paths::resolve(memory_root)) {
         return None;
     }
-    let root = crate::denied::resolve(root);
-    let plans = crate::denied::resolve(&root.join(PLAN_ATTACHMENTS_ROOT));
+    let root = crate::paths::resolve(root);
+    let plans = crate::paths::resolve(&root.join(PLAN_ATTACHMENTS_ROOT));
     let inside = plans.starts_with(&root).then(|| resolved.strip_prefix(&plans).ok()).flatten();
     let shown = resolved.strip_prefix(&root).map(|r| r.display().to_string()).unwrap_or_else(|_| resolved.display().to_string());
     match inside.map(|rel| rel.components().count()) {
@@ -551,7 +551,7 @@ pub fn plan_mode_refusal(root: &Path, resolved: &Path, memory_root: &Path) -> Op
 }
 
 /// Synchronous apply (caller holds path locks). Returns (result text, changed paths).
-pub fn apply_patch(denied: &DeniedPaths, patch_text: &str) -> Result<(String, Vec<PathBuf>), ToolError> {
+pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, Vec<PathBuf>), ToolError> {
     let patches = parse_patch(patch_text)?;
     let mut original: HashMap<PathBuf, Option<Snap>> = HashMap::new();
     let mut virt: HashMap<PathBuf, Option<VFile>> = HashMap::new();
@@ -568,16 +568,16 @@ pub fn apply_patch(denied: &DeniedPaths, patch_text: &str) -> Result<(String, Ve
             Ok(virt[p].clone())
         };
     for fp in &patches {
-        let resolved = denied.validate_path(&fp.path)?;
+        let resolved = paths.resolve_input(&fp.path)?;
         let target = match &fp.move_to {
-            Some(m) => Some(denied.validate_path(m)?),
+            Some(m) => Some(paths.resolve_input(m)?),
             None => None,
         };
         let current = load(&resolved, &mut original, &mut virt, &mut touched)?;
         match fp.kind {
             Kind::Add => {
                 if current.is_some() {
-                    return Err(verr(format!("Path already exists: {}", denied.display_path(&resolved))));
+                    return Err(verr(format!("Path already exists: {}", paths.display_path(&resolved))));
                 }
                 virt.insert(resolved.clone(), Some(VFile { content: lines_to_text(&fp.contents).into_bytes(), mode: DEFAULT_FILE_MODE }));
                 metadata.push(json!({"path": fp.path, "hunks": [{"old_start": 1, "new_start": 1}]}));
@@ -585,7 +585,7 @@ pub fn apply_patch(denied: &DeniedPaths, patch_text: &str) -> Result<(String, Ve
             }
             Kind::Delete => {
                 if current.is_none() {
-                    return Err(verr(format!("File not found: {}{}", denied.display_path(&resolved), denied.absolute_path_hint(&fp.path))));
+                    return Err(verr(format!("File not found: {}{}", paths.display_path(&resolved), paths.absolute_path_hint(&fp.path))));
                 }
                 virt.insert(resolved.clone(), None);
                 continue;
@@ -593,7 +593,7 @@ pub fn apply_patch(denied: &DeniedPaths, patch_text: &str) -> Result<(String, Ve
             Kind::Update => {}
         }
         let Some(cur) = current else {
-            return Err(verr(format!("File not found: {}{}", denied.display_path(&resolved), denied.absolute_path_hint(&fp.path))));
+            return Err(verr(format!("File not found: {}{}", paths.display_path(&resolved), paths.absolute_path_hint(&fp.path))));
         };
         let content = String::from_utf8(cur.content.clone()).map_err(|e| verr(format!("'utf-8' codec can't decode byte: {e}")))?;
         let (new_content, hunks) = apply_chunks(&content, &fp.chunks, &fp.path)?;
@@ -610,7 +610,7 @@ pub fn apply_patch(denied: &DeniedPaths, patch_text: &str) -> Result<(String, Ve
             }
             Some(t) => {
                 if load(&t, &mut original, &mut virt, &mut touched)?.is_some() {
-                    return Err(verr(format!("Move destination already exists: {}", denied.display_path(&t))));
+                    return Err(verr(format!("Move destination already exists: {}", paths.display_path(&t))));
                 }
                 virt.insert(resolved.clone(), None);
                 virt.insert(t.clone(), Some(updated));
@@ -711,7 +711,7 @@ pub fn apply_patch(denied: &DeniedPaths, patch_text: &str) -> Result<(String, Ve
         return Err(e);
     }
     tracing::info!("patch_applied files={}", changed.len());
-    let summary = changed.iter().map(|p| denied.display_path(p)).collect::<Vec<_>>().join("\n");
+    let summary = changed.iter().map(|p| paths.display_path(p)).collect::<Vec<_>>().join("\n");
     let meta = appv3_core::pyjson::dumps_compact(&json!({"files": metadata}));
     Ok((format!("@@ openagentd-diff-meta {meta}\nPatch applied successfully. Updated paths:\n{summary}"), changed))
 }
@@ -745,22 +745,22 @@ impl Tool for PatchTool {
         let plan_mode = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
         let mut paths: Vec<PathBuf> = vec![];
         for p in parse_patch(&text)? {
-            paths.push(ctx.denied.validate_path(&p.path)?);
+            paths.push(ctx.paths.resolve_input(&p.path)?);
             if let Some(m) = &p.move_to {
-                paths.push(ctx.denied.validate_path(m)?);
+                paths.push(ctx.paths.resolve_input(m)?);
             }
         }
         if plan_mode {
             let memory_root = appv3_core::settings().config_dir.join("memory");
-            if let Some(refusal) = paths.iter().find_map(|p| plan_mode_refusal(&ctx.denied.workspace_root, p, &memory_root)) {
+            if let Some(refusal) = paths.iter().find_map(|p| plan_mode_refusal(&ctx.paths.workspace_root, p, &memory_root)) {
                 return Err(ToolError::Execution(refusal));
             }
         }
         paths.sort();
         paths.dedup();
         let _guards = appv3_core::acquire_all_locks(&paths).await;
-        let denied = ctx.denied.clone();
-        let (out, _changed) = tokio::task::spawn_blocking(move || apply_patch(&denied, &text)).await.map_err(ToolError::exec)??;
+        let paths = ctx.paths.clone();
+        let (out, _changed) = tokio::task::spawn_blocking(move || apply_patch(&paths, &text)).await.map_err(ToolError::exec)??;
         Ok(ToolOutput::Text(out))
     }
 }

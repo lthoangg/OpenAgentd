@@ -1,6 +1,6 @@
 /**
  * The plan review card, rendered inline in the transcript for a ``plan`` call
- * with ``submit: true`` (or the former ``submit_plan`` tool).
+ * with ``submit: true``.
  *
  * It marks where the agent submitted the plan, says how the review ended, and
  * opens the plan. It never decides the review: Approve and Reply in chat
@@ -55,7 +55,7 @@ const CLOSED_PREFIXES: readonly (readonly [string, PlanReviewState])[] = [
   ['This question is no longer relevant', { kind: 'closed', reason: 'expired' }],
   ['Not submitted for review: a scheduled task', { kind: 'failed', message: 'an automation started this turn' }],
   ['Not submitted:', { kind: 'not_submitted' }],
-  // ``Merged into your other submit_plan call`` before the tools merged.
+  // ``Merged into your later plan submission in this response.``
   ['Merged into your', { kind: 'merged' }],
   ['The plan could not be submitted', { kind: 'failed', message: null }],
   ['Tool execution was interrupted', { kind: 'failed', message: null }],

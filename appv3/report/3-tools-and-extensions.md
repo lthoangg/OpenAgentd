@@ -112,11 +112,10 @@ Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keep
   `multimodal.yaml` schema, and no skill discovery cache. v2's `skill-installer`
   became `references/skills.md`. Materialisation deletes files that are no
   longer bundled, so an old copy is not discovered. The files live in the
-  denied cache dir, so `DeniedPaths::read_only_roots` lets `read`/`grep`/`glob`
-  open them. Write tools and `shell` still refuse them, and the denied patterns
-  still apply. v2 kept bundled skills in the source tree, where they were
-  readable. Tests: `agent/src/skills.rs`, `tools/src/denied/tests.rs`,
-  `agent/tests/bundled_skill_references.rs`.
+  cache dir, which every agent tool can reach since v3.68.0 removed the path
+  denylist (before that, a read-only carve-out let file tools open them). v2
+  kept bundled skills in the source tree, where they were readable. Tests:
+  `agent/src/skills.rs`, `agent/tests/bundled_skill_references.rs`.
 - **MCP request deadlines (v3 only):** `mcp.json` server entries (stdio and
   http) accept an optional integer `timeout` in seconds, 1–270, written only
   when set; the MCP settings API returns 422 outside that range. `tools/call`

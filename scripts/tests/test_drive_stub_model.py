@@ -114,6 +114,18 @@ READ_TOOL = {
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_ask_user_directive_becomes_an_ask_user_call(protocol: str) -> None:
+    prompt = 'drive:ask_user {"questions": [{"question": "Which?", "header": "Pick"}]}'
+    body = user_turn(protocol, prompt)
+    offered = {"chat": {"type": "function", "function": {"name": "ask_user"}}, "responses": {"type": "function", "name": "ask_user"}, "messages": {"name": "ask_user", "input_schema": {}}}
+    body["tools"] = body["tools"] + [offered[protocol]]
+    kind, value = stub.plan(protocol, body)
+    assert kind == "ask_user"
+    assert json.loads(stub.tool_arguments(kind, value)) == {"questions": [{"question": "Which?", "header": "Pick"}]}
+    assert stub.plan(protocol, user_turn(protocol, prompt))[0] == "text"
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_the_retired_directive_calls_a_tool_the_request_does_not_offer(server: str, protocol: str) -> None:
     prompt = 'drive:retired grep {"pattern": "needle"}'
     body = user_turn(protocol, prompt)

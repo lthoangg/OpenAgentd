@@ -148,8 +148,6 @@ export const queryKeys = {
     detail: (name: string) => ['mcp', 'detail', name] as const,
   },
   settings: {
-    deniedPaths: () => ['settings', 'denied-paths'] as const,
-    sandbox: () => ['settings', 'denied-paths'] as const,
     summarization: () => ['settings', 'summarization'] as const,
     titleGeneration: () => ['settings', 'titleGeneration'] as const,
     goals: () => ['settings', 'goals'] as const,

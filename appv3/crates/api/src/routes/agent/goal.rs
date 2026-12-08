@@ -63,7 +63,7 @@ async fn start_goal(State(st): State<AppState>, AxPath(raw): AxPath<String>, bod
     if db::live_session_goal(&st.pool, &sid).await?.is_some() {
         return Err(ApiError::conflict("The session already has a goal."));
     }
-    let dir = appv3_tools::denied::session_artifacts_dir(Some(&sid));
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     let doc = plan::sync(&dir).ok_or_else(|| ApiError::unprocessable("The session has no plan."))?;
     if doc.approved_revision != Some(doc.revision) {
         return Err(ApiError::unprocessable("Approve the plan first: a goal runs the approved plan."));

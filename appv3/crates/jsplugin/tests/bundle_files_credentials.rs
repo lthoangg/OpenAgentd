@@ -33,11 +33,11 @@ export default {
 };
 "#;
 
-/// A workspace folder with the agent's rule: inside it, and never `secret.txt`.
+/// A workspace folder that refuses `..` and, to test a refusal, `secret.txt`.
 struct Folder(PathBuf);
 
 impl CallWorkspace for Folder {
-    fn resolve(&self, raw: &str, _write: bool) -> Result<PathBuf, String> {
+    fn resolve(&self, raw: &str) -> Result<PathBuf, String> {
         let p = self.0.join(raw);
         let normal = p.components().all(|c| !matches!(c, std::path::Component::ParentDir));
         if !normal || raw.ends_with("secret.txt") {

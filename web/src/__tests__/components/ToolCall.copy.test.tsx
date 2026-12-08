@@ -100,39 +100,10 @@ describe("ToolCall — copy formattedArgs instead of raw JSON", () => {
     expect(screen.queryByLabelText("Copy arguments")).toBeNull()
   })
 
-  it("copies formattedArgs for remember (formatted items)", async () => {
-    const args = JSON.stringify({
-      items: [
-        { category: "identity", key: "role", value: "Engineer" },
-        { category: "preference", key: "style", value: "concise" },
-      ],
-    })
-    const copiedText = await copyFrom(<ToolCall name="remember" args={args} done={false} />)
-    expect(copiedText).toContain("[identity] role: Engineer")
-    expect(copiedText).toContain("[preference] style: concise")
-    expect(copiedText).not.toContain("items")
-    expect(copiedText).not.toContain("category")
-  })
-
-  it("copies formattedArgs for recall (filter string)", async () => {
-    const args = JSON.stringify({ category: "preference", key: "style" })
-    const copiedText = await copyFrom(<ToolCall name="recall" args={args} done={false} />)
-    expect(copiedText).toBe("preference: style")
-    expect(copiedText).not.toContain("category")
-    expect(copiedText).not.toContain("key")
-  })
-
-  it("copies formattedArgs for forget (formatted items)", async () => {
-    const args = JSON.stringify({
-      items: [
-        { category: "preference", key: "style" },
-        { category: "identity" },
-      ],
-    })
-    const copiedText = await copyFrom(<ToolCall name="forget" args={args} done={false} />)
-    expect(copiedText).toContain("preference: style")
-    expect(copiedText).toContain("identity")
-    expect(copiedText).not.toContain("items")
+  it("copies formattedArgs for team (the message, not the JSON)", async () => {
+    const args = JSON.stringify({ message: "Review the diff", fork: true })
+    const copiedText = await copyFrom(<ToolCall name="team" args={args} done={false} />)
+    expect(copiedText).toBe("Review the diff")
   })
 
   it("copies full JSON for tools without custom formatting", async () => {
@@ -166,14 +137,6 @@ describe("ToolCall — getToolDisplay called before copy handlers", () => {
     render(<ToolCall name="web_fetch" args={args} done result="# Python" />)
     await user.click(screen.getByRole("button"))
     expect(screen.queryByLabelText("Copy arguments")).toBeNull()
-  })
-
-  it("formattedArgs is available in copy handler for remember", async () => {
-    const args = JSON.stringify({
-      items: [{ category: "test", key: "key1", value: "val1" }],
-    })
-    const copiedText = await copyFrom(<ToolCall name="remember" args={args} done={false} />)
-    expect(copiedText).toContain("[test] key1: val1")
   })
 
   it("displays nested JSON strings inside arguments as pretty-printed JSON and applies max-height classes", async () => {

@@ -139,16 +139,6 @@ describe("a team call's agent link", () => {
     expect(screen.getByRole('button', { name: 'Open in auth' })).toBeTruthy()
   })
 
-  it('offers the link under the former tool names as well', () => {
-    const text = `Sent to 'infra' (/r/infra) — new session ${SUB} started.`
-    for (const name of ['workspace', 'send_to_workspace']) {
-      renderWithRoster(<ToolCall name={name} args={JSON.stringify({ workspace: 'infra', message: 'x' })} done result={text} />, null)
-      fireEvent.click(screen.getByRole('button', { name: 'Open in infra' }))
-      cleanup()
-    }
-    expect(opened).toEqual([{ sessionId: SUB, workspace: '/r/infra' }, { sessionId: SUB, workspace: '/r/infra' }])
-  })
-
   it("offers nothing to open until something knows the agent's session", () => {
     renderWithRoster(
       <ToolCall name="team" args={JSON.stringify({ target: 'agent#1', message: 'x' })} done result="Message delivered to agent#1; it is working on it." />,

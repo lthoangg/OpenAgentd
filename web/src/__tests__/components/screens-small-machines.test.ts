@@ -9,7 +9,6 @@ import { qrScanMachine, SCAN_IDLE } from '@/components/phone/qr-scan-state'
 import { renameMachine, VIEWING, draftOf } from '@/components/computers/rename-state'
 import { PASTE_CLOSED, pasteAddressMachine } from '@/components/settings/paste-address-state'
 import { AUTOSTART_READING, autostartMachine, autostartValue } from '@/components/settings/autostart-state'
-import { folderBrowserMachine, FOLDERS_UNREAD } from '@/components/settings/pages/folder-browser-state'
 import { searchTestMachine, TEST_IDLE } from '@/components/settings/pages/web-search/search-test-state'
 import { openWorkspaceMachine, pendingRead, workspaceDialogClosed } from '@/components/Sidebar/open-workspace-state'
 import { DRAFT_IDLE, draftSaveMachine } from '@/components/settings/draft-save-state'
@@ -74,21 +73,6 @@ describe('autostart', () => {
     const saving = autostartMachine.transition({ kind: 'shown', on: false, error: null }, { type: 'change', want: true })
     expect(autostartValue(saving)).toBe(true)
     expect(autostartMachine.transition(saving, { type: 'failed', error: 'no' })).toEqual({ kind: 'shown', on: false, error: 'no' })
-  })
-})
-
-describe('folder browser', () => {
-  it('keeps the folder shown while it reads, and drops an earlier click', () => {
-    rejectsUnlisted(folderBrowserMachine, [FOLDERS_UNREAD, { kind: 'loading', n: 1, listing: null }], [
-      { type: 'open' }, { type: 'browse' }, { type: 'listed', n: 1, listing: listing('/a') }, { type: 'failed', n: 1, error: 'x' },
-    ])
-    const first = folderBrowserMachine.transition(FOLDERS_UNREAD, { type: 'open' })
-    const shown = folderBrowserMachine.transition(first, { type: 'listed', n: first.n, listing: listing('/a') })
-    const twice = folderBrowserMachine.transition(folderBrowserMachine.transition(shown, { type: 'browse' }), { type: 'browse' })
-    expect(twice.listing?.path).toBe('/a')
-    expect(folderBrowserMachine.transition(twice, { type: 'listed', n: twice.n - 1, listing: listing('/b') })).toBe(twice)
-    // A new open starts at the server's starting folder.
-    expect(folderBrowserMachine.transition(shown, { type: 'open' }).listing).toBeNull()
   })
 })
 

@@ -57,4 +57,9 @@ it('reopens the last visited section, and General when its id no longer exists',
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'extensions' }, version: 0 }))
   await useSettingsStore.persist.rehydrate()
   expect(useSettingsStore.getState().section).toBe('skills')
+
+  // Blocked files is gone: its parent, Agent, opens.
+  window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'blocked_files' }, version: 0 }))
+  await useSettingsStore.persist.rehydrate()
+  expect(useSettingsStore.getState().section).toBe('agent')
 })

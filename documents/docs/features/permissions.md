@@ -1,30 +1,38 @@
 ---
-title: "Features: Path denylist and permissions"
-description: "The trust model, blocked files, and what the agent may touch."
+title: "Features: Trust model and permissions"
+description: "The trust model, and how secrets stay out of the agent's view."
 ---
 
-# Path denylist and permissions
+# Trust model and permissions
 
-Part of the [feature catalogue](../features.md), under *8. Path denylist and permissions*. The index explains the version tags.
+Part of the [feature catalogue](../features.md), under *8. Trust model and permissions*. The index explains the version tags.
 
 Single-user trust model. The host is trusted. The operator is the user.
 
-- **Path denylist** `[since v1.0]` — absolute paths anywhere on disk are accepted
+- **Path denylist** `[since v1.0]` *(deprecated in v3.68.0: see **No path denylist**)* — absolute paths anywhere on disk are accepted
   *unless* they resolve under a denied root (`OPENAGENTD_DATA_DIR`,
   `OPENAGENTD_STATE_DIR`, `OPENAGENTD_CACHE_DIR`) or match a user-defined glob
   in `denied_paths.yaml`. User-defined deny globs are enforced inside the active
   workspace too, not only outside it `[v1.74.0]`. Symlinks are rejected only
   when targeting a denied root, wherever they sit in the path, including
   before a missing folder and `..` `[v3.65.0]`. Tilde paths are always rejected.
-- **Self-diagnostic carve-outs** `[v1.120.4]` — agents can read their own
+- **Self-diagnostic carve-outs** `[v1.120.4]` *(deprecated in v3.68.0: nothing is denied, so nothing needs a carve-out)* — agents can read their own
   runtime diagnostics inside the denied state root: `{STATE_DIR}/logs`,
   `{STATE_DIR}/otel` (span/metric rollups), and `{STATE_DIR}/telemetry`
   (per-turn context-window dumps), plus the current session's own artifact dir.
   Credentials (`OPENAGENTD_CACHE_DIR`), the SQLite DB, undo/redo snapshots, and
   other sessions' artifacts stay denied. This is what makes the
   `oad/debug-prod` log/telemetry workflow usable without disabling the path denylist.
-- **Shell command pre-scan** `[since v1.0]` — best-effort path-token scan
+- **Shell command pre-scan** `[since v1.0]` *(deprecated in v3.68.0)* — best-effort path-token scan
   inside shell commands.
+- **No path denylist** `[v3.68.0]` — the agent's file tools and shell
+  reach any path the user can, the app's own data, state, cache and config
+  folders and `.env` files included; Settings → Blocked files and
+  `denied_paths.yaml` are gone (the file is left on disk, unread). What
+  protects secrets is the scrubbed environment of the commands the agent runs
+  and the masking of stored values in tool output. The static preview server
+  serves any file inside its folder, and a plugin's file access any name
+  inside its allowed folders; both still refuse paths outside them.
 - **Secret-free shell environment** `[v3.11.1]` — the agent's shell tool and
   the built-in terminal do not inherit secrets the server holds: its access
   token, provider API keys, and every other value it loaded from a `.env` file
@@ -57,9 +65,9 @@ Single-user trust model. The host is trusted. The operator is the user.
   file is wrong (a line and column, or a field such as `providers.openai`) and
   repeats no value from it, in the log and in Settings alike `[v3.63.0]`;
   the provider pages show it. Agent file tools and
-  shell commands are denied the store, its lock, and the backup. It is
-  plaintext, so shell tools running as the user could still read it outside
-  those checks.
+  shell commands are denied the store, its lock, and the backup *(deprecated
+  in v3.68.0: they can read it; the values they print are masked)*. It is
+  plaintext.
 - **Production and development modes** `[v3.32.0]` — the build picks the mode:
   the installed app and `agentd` (release builds) run in production with the
   `~/.local/share/openagentd`-style dirs, and a source checkout's `cargo run`,

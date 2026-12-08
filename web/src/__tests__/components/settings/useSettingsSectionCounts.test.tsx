@@ -10,13 +10,12 @@ import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
 const server = useSettingsServer()
 
-function serve(data: { skills: number; connectors: Array<{ state: string }>; rules: number }) {
+function serve(data: { skills: number; connectors: Array<{ state: string }> }) {
   server.use(
     http.get('http://localhost/api/skills', () => HttpResponse.json({ skills: Array.from({ length: data.skills }, (_, i) => ({ name: `s${i}` })) })),
     http.get('http://localhost/api/mcp/servers', () => HttpResponse.json({
       servers: data.connectors.map((c, i) => ({ name: `c${i}`, transport: 'http', enabled: true, state: c.state, error: null, tool_names: [], started_at: null })),
     })),
-    http.get('http://localhost/api/settings/denied-paths', () => HttpResponse.json({ denied_patterns: Array.from({ length: data.rules }, (_, i) => `**/f${i}`) })),
   )
 }
 
@@ -27,16 +26,15 @@ function counts() {
 }
 
 describe('useSettingsSectionCounts', () => {
-  it('counts connectors, skills and rules in words', async () => {
-    serve({ skills: 4, connectors: [{ state: 'ready' }, { state: 'ready' }], rules: 1 })
+  it('counts connectors and skills in words', async () => {
+    serve({ skills: 4, connectors: [{ state: 'ready' }, { state: 'ready' }] })
     const { result } = counts()
-    await waitFor(() => expect(result.current.blocked_files).toBe('1 rule'))
     await waitFor(() => expect(result.current.connectors).toBe('2 connectors'))
     await waitFor(() => expect(result.current.skills).toBe('4 skills'))
   })
 
   it('says a connector needs sign-in before it counts them', async () => {
-    serve({ skills: 0, connectors: [{ state: 'auth_required' }, { state: 'ready' }], rules: 0 })
+    serve({ skills: 0, connectors: [{ state: 'auth_required' }, { state: 'ready' }] })
     const { result } = counts()
     await waitFor(() => expect(result.current.connectors).toBe('1 needs sign-in'))
   })
@@ -46,9 +44,8 @@ describe('useSettingsSectionCounts', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(queryKeys.skillFiles.list(), { skills: [] })
     client.setQueryData(queryKeys.mcp.list(), { servers: [] })
-    client.setQueryData(queryKeys.settings.deniedPaths(), { denied_patterns: [] })
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
     const { result } = renderHook(() => useSettingsSectionCounts(), { wrapper })
-    expect(result.current).toEqual({ skills: null, connectors: null, blocked_files: null })
+    expect(result.current).toEqual({ skills: null, connectors: null })
   })
 })

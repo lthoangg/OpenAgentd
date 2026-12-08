@@ -13,7 +13,7 @@ use appv3_agent::workspace_note::{self, AnnounceEvent};
 use appv3_db::NewMessage;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
-use appv3_tools::denied::DeniedPaths;
+use appv3_tools::paths::WorkspacePaths;
 use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -100,7 +100,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
         session_id: Some(lead.clone()),
         agent_name: "code".into(),
         tool_call_id: "c9".into(),
-        denied: Arc::new(DeniedPaths::new(&dir, Some(lead.clone()))),
+        paths: Arc::new(WorkspacePaths::new(&dir, Some(lead.clone()))),
         workspace: Some(ws.clone()),
         output: None,
         metadata: Arc::new(std::sync::Mutex::new(serde_json::Map::new())),

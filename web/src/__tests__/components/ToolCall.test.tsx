@@ -254,100 +254,6 @@ describe("ToolCall — web_fetch display", () => {
 })
 
 // ---------------------------------------------------------------------------
-// Custom tool display — memory tools (remember, forget, recall)
-// ---------------------------------------------------------------------------
-
-describe("ToolCall — remember display", () => {
-  it("shows conversational header", () => {
-    const args = JSON.stringify({ items: [{ category: "preference", key: "style", value: "concise" }] })
-    render(<ToolCall name="remember" args={args} done={false} />)
-    // The target is the saved key; the real tool name leads the row.
-    const header = getHeader('remember: "style"')
-    expectPlainArg(header, '"style"')
-    expect(screen.getByText("remember")).toBeTruthy()
-    expect(header.textContent).not.toContain("Saving")
-  })
-
-  it("shows [category] key: value as args", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ items: [{ category: "preference", key: "style", value: "concise" }] })
-    render(<ToolCall name="remember" args={args} done={false} />)
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText(/\[preference\] style: concise/)).toBeTruthy()
-  })
-
-  it("shows multiple items on separate lines", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ items: [
-      { category: "identity", key: "role", value: "Engineer" },
-      { category: "preference", key: "style", value: "concise" },
-    ]})
-    render(<ToolCall name="remember" args={args} done={false} />)
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText(/\[identity\] role: Engineer/)).toBeTruthy()
-    expect(screen.getByText(/\[preference\] style: concise/)).toBeTruthy()
-  })
-})
-
-describe("ToolCall — forget display", () => {
-  it("shows conversational header", () => {
-    const args = JSON.stringify({ items: [{ category: "preference", key: "style" }] })
-    render(<ToolCall name="forget" args={args} done={false} />)
-    const header = getHeader('forget: "preference: style"')
-    expectPlainArg(header, '"preference: style"')
-    expect(screen.getByText("forget")).toBeTruthy()
-    expect(header.textContent).not.toContain("Removing")
-  })
-
-  it("shows category: key as args", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ items: [{ category: "preference", key: "style" }] })
-    render(<ToolCall name="forget" args={args} done={false} />)
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText("preference: style")).toBeTruthy()
-  })
-
-  it("shows just category when no key", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ items: [{ category: "preference" }] })
-    render(<ToolCall name="forget" args={args} done={false} />)
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText("preference")).toBeTruthy()
-  })
-})
-
-describe("ToolCall — recall display", () => {
-  it("shows just the tool name when no args", () => {
-    // The tool_call → tool_start gap (typically <50ms) shows the real name only.
-    render(<ToolCall name="recall" done={false} />)
-    expect(screen.getByText("recall")).toBeTruthy()
-    expect(screen.queryByText("Checking memory…")).toBeNull()
-  })
-
-  it("shows the filter as the target when args are present", () => {
-    const args = JSON.stringify({ category: "preference" })
-    render(<ToolCall name="recall" args={args} done={false} />)
-    const header = getHeader('recall: "preference"')
-    expectPlainArg(header, '"preference"')
-    expect(screen.getByText("recall")).toBeTruthy()
-    expect(header.textContent).not.toContain("Checking memory")
-  })
-
-  it("shows no target when recall has no filter", () => {
-    render(<ToolCall name="recall" args="{}" done={false} />)
-    expect(getHeader("recall")).toBeTruthy()
-  })
-
-  it("shows category filter as args when provided", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ category: "preference" })
-    render(<ToolCall name="recall" args={args} done={true} />)
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText("preference")).toBeTruthy()
-  })
-})
-
-// ---------------------------------------------------------------------------
 // Default display — uncustomised tools show name + JSON
 // ---------------------------------------------------------------------------
 
@@ -538,7 +444,7 @@ describe("ToolCall — skill display", () => {
 })
 
 // ---------------------------------------------------------------------------
-// Custom tool display — plan / schedule_task
+// Custom tool display — plan / schedule
 // ---------------------------------------------------------------------------
 
 describe("ToolCall — plan display", () => {
@@ -610,19 +516,16 @@ describe("ToolCall — plan display", () => {
     expect(screen.queryByRole("button", { name: "Open plan" })).toBeNull()
   })
 
-  it("shows a plan call with submit as the review card, like the former submit_plan", () => {
+  it("shows a plan call with submit as the review card", () => {
     const args = JSON.stringify({ action: "write", content: "# Ship it", submit: true, summary: "First draft." })
-    const { rerender } = render(<ToolCall name="plan" args={args} done result="The user approved plan revision 1." />)
+    render(<ToolCall name="plan" args={args} done result="The user approved plan revision 1." />)
     expect(screen.getByText("Plan review")).toBeTruthy()
     expect(screen.getByText("Approved")).toBeTruthy()
     expect(screen.getByText("First draft.")).toBeTruthy()
-
-    rerender(<ToolCall name="submit_plan" args="{}" done result="The user approved plan revision 1." />)
-    expect(screen.getByText("Plan review")).toBeTruthy()
   })
 })
 
-describe("ToolCall — schedule_task display", () => {
+describe("ToolCall — schedule display", () => {
   it("shows create summary and schedule prompt args", async () => {
     const user = userEvent.setup()
     const args = JSON.stringify({
@@ -633,9 +536,9 @@ describe("ToolCall — schedule_task display", () => {
       timezone: "Asia/Ho_Chi_Minh",
       prompt: "Draft the standup summary.",
     })
-    render(<ToolCall name="schedule_task" args={args} done={false} />)
+    render(<ToolCall name="schedule" args={args} done={false} />)
 
-    expectPlainArg(getHeader("schedule_task: create daily-standup"), "create daily-standup")
+    expectPlainArg(getHeader("schedule: create daily-standup"), "create daily-standup")
     await user.click(screen.getByRole("button"))
     expect(screen.getByText(/schedule: cron 0 8 \* \* 1-5 \(Asia\/Ho_Chi_Minh\)/)).toBeTruthy()
     expect(screen.getByText(/prompt: Draft the standup summary\./)).toBeTruthy()
@@ -645,11 +548,11 @@ describe("ToolCall — schedule_task display", () => {
   it("hides redundant list args", async () => {
     const user = userEvent.setup()
     const args = JSON.stringify({ action: "list" })
-    render(<ToolCall name="schedule_task" args={args} done={false} />)
+    render(<ToolCall name="schedule" args={args} done={false} />)
 
-    expect(getHeader("schedule_task: list")).toBeTruthy()
+    expect(getHeader("schedule: list")).toBeTruthy()
     expect(screen.queryByRole("button")).toBeNull()
-    await user.click(screen.getByLabelText("schedule_task (no details)"))
+    await user.click(screen.getByLabelText("schedule (no details)"))
     expect(screen.queryByText("arguments")).toBeNull()
   })
 
@@ -657,9 +560,9 @@ describe("ToolCall — schedule_task display", () => {
     const user = userEvent.setup()
     const result = "Scheduled tasks (1):\n  slug=daily-standup | name=Daily standup | schedule=cron '0 8 * * 1-5' (UTC) | status=enabled/pending | runs=2/5 | next=2026-07-20 08:00:00+00:00"
 
-    render(<ToolCall name="schedule_task" args={JSON.stringify({ action: "list" })} done result={result} />)
+    render(<ToolCall name="schedule" args={JSON.stringify({ action: "list" })} done result={result} />)
 
-    await user.click(screen.getByRole("button", { name: "Expand schedule_task details" }))
+    await user.click(screen.getByRole("button", { name: "Expand schedule details" }))
     expect(screen.getByRole("table")).toBeTruthy()
     expect(screen.queryByText("result")).toBeNull()
     expect(screen.getByText("Daily standup")).toBeTruthy()
@@ -709,150 +612,6 @@ describe("ToolCall — concise tool labels", () => {
     expect(title!.length).toBeLessThan(80)
   })
 
-})
-
-// ---------------------------------------------------------------------------
-// Custom tool display — bg
-// ---------------------------------------------------------------------------
-
-describe("ToolCall — bg display", () => {
-  // The row leads with the real tool name `bg`, then `<action> pid <n>`
-  // (or just the action, or just `list`), worded the same running or done.
-
-  it("shows 'list' after the tool name for action=list", () => {
-    const args = JSON.stringify({ action: "list" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg: list")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("bg").className).toContain("font-mono")
-    expect(screen.getByText("list")).toBeTruthy()
-    expect(header.textContent).not.toContain("Listing")
-  })
-
-  it("shows '<action> pid <n>' for action=status with pid", () => {
-    const args = JSON.stringify({ action: "status", pid: 1234 })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    expectPlainArg(getHeader("bg: status pid 1234"), "status pid 1234")
-  })
-
-  it("shows just the action for action=status without pid", () => {
-    const args = JSON.stringify({ action: "status" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg: status")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("status")).toBeTruthy()
-  })
-
-  it("shows '<action> pid <n>' for action=output with pid", () => {
-    const args = JSON.stringify({ action: "output", pid: 5678 })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    expectPlainArg(getHeader("bg: output pid 5678"), "output pid 5678")
-  })
-
-  it("shows just the action for action=output without pid", () => {
-    const args = JSON.stringify({ action: "output" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg: output")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("output")).toBeTruthy()
-  })
-
-  // `wait` was removed from the bg tool (it duplicated foreground shell while
-  // capping at 300s). Stored transcripts still contain it, so the generic
-  // fallback has to stay readable rather than render blank.
-  it("keeps the retired wait action readable as '<action> pid <n>'", () => {
-    const args = JSON.stringify({ action: "wait", pid: 2468 })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    expectPlainArg(getHeader("bg: wait pid 2468"), "wait pid 2468")
-  })
-
-  it("shows '<action> pid <n>' for action=stop with pid", () => {
-    const args = JSON.stringify({ action: "stop", pid: 9999 })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    expectPlainArg(getHeader("bg: stop pid 9999"), "stop pid 9999")
-  })
-
-  it("shows just the action for action=stop without pid", () => {
-    const args = JSON.stringify({ action: "stop" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg: stop")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("stop")).toBeTruthy()
-  })
-
-  it("shows just the pid when there is no action", () => {
-    const args = JSON.stringify({ pid: 1234 })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg: pid 1234")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("pid 1234")).toBeTruthy()
-  })
-
-  it("shows only the tool name when action is empty", () => {
-    const args = JSON.stringify({ action: "" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("bg")).toBeTruthy()
-  })
-
-  it("shows only the tool name when action is whitespace", () => {
-    const args = JSON.stringify({ action: "   " })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const header = getHeader("bg")
-    expect(header.querySelector("em")).toBeNull()
-    expect(screen.getByText("bg")).toBeTruthy()
-  })
-
-  it("hides args section (formattedArgs is null)", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ action: "list" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    // Args section is not rendered and there is nothing to open: not a button
-    expect(screen.queryByRole("button")).toBeNull()
-    await user.click(screen.getByLabelText("bg (no details)"))
-    expect(screen.queryByText("arguments")).toBeNull()
-  })
-
-  it("handles action case-insensitively", () => {
-    const args = JSON.stringify({ action: "LIST" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    expect(getHeader("bg: list")).toBeTruthy()
-  })
-
-  it("handles mixed case action", () => {
-    const args = JSON.stringify({ action: "Status", pid: 42 })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    expectPlainArg(getHeader("bg: status pid 42"), "status pid 42")
-  })
-
-  it("is not expandable (no details to show)", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ action: "list" })
-    render(<ToolCall name="bg" args={args} done={false} />)
-    const row = screen.getByLabelText("bg (no details)")
-    expect(row.tagName).toBe("DIV")
-    expect(screen.queryByRole("button")).toBeNull()
-    // Verify clicking does not expand
-    await user.click(row)
-    expect(screen.queryByText("arguments")).toBeNull()
-  })
-
-  it("shows bg output without a generic result section", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ action: "output", pid: 123 })
-    render(
-      <ToolCall
-        name="bg"
-        args={args}
-        done={true}
-        result="process output here"
-      />
-    )
-    await user.click(screen.getByRole("button"))
-    expect(screen.queryByText("result")).toBeNull()
-    expect(screen.getByText("process output here")).toBeTruthy()
-  })
 })
 
 describe("ToolCall — empty args {} show no args section", () => {

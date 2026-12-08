@@ -23,7 +23,7 @@ fn expanduser(p: &Path) -> PathBuf {
 /// Absolute, with symlinks resolved as far as the path exists.
 fn resolve(p: &Path) -> PathBuf {
     let abs = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
-    appv3_tools::denied::resolve(&abs)
+    appv3_tools::paths::resolve(&abs)
 }
 
 fn config_dir(arg: Option<&Path>) -> PathBuf {

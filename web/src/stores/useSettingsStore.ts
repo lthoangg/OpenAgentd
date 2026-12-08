@@ -37,7 +37,6 @@ export const SETTINGS_SECTION_IDS = [
   // The rows of Agent, each its own page.
   'tools',
   'web_search',
-  'blocked_files',
   'memory',
   'sessions',
   'workspaces',
@@ -185,8 +184,9 @@ export const useSettingsStore = create<SettingsStore>()(
       merge: (persisted, current) => {
         const saved = (persisted as { section?: unknown } | undefined)?.section
         // Pages that joined another: Remote control (Devices), Desktop (General),
-        // Secrets (Models & keys); Extensions split into its kinds, Skills first.
-        const moved: Record<string, SettingsSection> = { remote: 'switch_computer', desktop: 'general', secrets: 'models', extensions: 'skills' }
+        // Secrets (Models & keys); Extensions split into its kinds, Skills first;
+        // Blocked files is gone, so its parent, Agent, opens.
+        const moved: Record<string, SettingsSection> = { remote: 'switch_computer', desktop: 'general', secrets: 'models', extensions: 'skills', blocked_files: 'agent' }
         if (typeof saved === 'string' && moved[saved]) return { ...current, section: moved[saved] }
         return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'general' }
       },

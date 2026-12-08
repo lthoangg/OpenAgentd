@@ -234,7 +234,7 @@ return {
 struct Folder(std::path::PathBuf);
 
 impl appv3_plugin_host::CallWorkspace for Folder {
-    fn resolve(&self, raw: &str, _write: bool) -> Result<std::path::PathBuf, String> {
+    fn resolve(&self, raw: &str) -> Result<std::path::PathBuf, String> {
         Ok(self.0.join(raw))
     }
     fn display(&self, resolved: &Path) -> String {

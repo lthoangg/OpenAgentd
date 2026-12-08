@@ -30,7 +30,7 @@ import type { ContentBlock } from '@/api/types'
 import { isGoalOutcome, UPDATE_GOAL_TOOL } from '@/lib/goal'
 import { isShellNote } from '@/utils/command-report'
 import { isAgentReport } from '@/utils/turns'
-import { canonicalToolName, isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
+import { isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
 
 import { patchFileStats } from '../ToolCall/diffUtils'
 import { isFailedResult } from '../ToolCall/toolResultStatus'
@@ -137,36 +137,22 @@ export interface WorkSummary {
 
 type StepKind = Exclude<keyof WorkSummary, 'thought'>
 
-/** Each tool's group, by its current name; ``bg`` and ``recall`` are gone but old transcripts hold them. */
+/** Each tool's group; a name no group knows (a plugin's, an MCP server's, a retired tool's) is "other". */
 export const STEP_KIND: Record<string, StepKind> = {
   read: 'reads',
   // Loading a skill reads its instructions.
   skill: 'reads',
-  // ``grep``, ``glob``, ``lsp`` and ``recall`` are retired, but old transcripts hold them.
-  grep: 'searches',
-  glob: 'searches',
-  lsp: 'searches',
-  recall: 'searches',
   web_search: 'searches',
   web_fetch: 'fetches',
   shell: 'commands',
-  bg: 'commands',
   script: 'scripts',
   patch: 'edits',
   plan: 'plans',
-  submit_plan: 'plans',
-  // Retired, but old transcripts hold it.
-  todo: 'plans',
   schedule: 'plans',
   ask_user: 'questions',
-  // Retired, but old transcripts hold it.
-  ask_lead: 'questions',
-  // ``workspace`` and ``delegate`` calls in old transcripts canonicalize to ``team``.
   team: 'delegations',
   browser: 'previews',
   mcp: 'mcpCalls',
-  // Retired, but old transcripts hold it.
-  secret: 'questions',
   [UPDATE_GOAL_TOOL]: 'checks',
 }
 
@@ -180,7 +166,7 @@ function mcpAction(args: string | undefined): unknown {
 }
 
 function stepKind(block: ContentBlock): StepKind {
-  const name = canonicalToolName(block.toolName ?? '')
+  const name = block.toolName ?? ''
   // The MCP hub both finds tools and calls them.
   if (name === 'mcp' && mcpAction(block.toolArgs) === 'search') return 'searches'
   return Object.hasOwn(STEP_KIND, name) ? STEP_KIND[name] : 'other'

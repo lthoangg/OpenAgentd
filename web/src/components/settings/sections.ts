@@ -66,7 +66,7 @@ export interface SettingsSectionDef {
 const SECTION_DEFS = {
   general: { label: 'General', description: 'Theme, text size, how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'main' },
   models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'main' },
-  agent: { label: 'Agent', description: 'Tools, memory, chats', keywords: ['tools', 'web search', 'blocked files', 'memory', 'sessions', 'workspaces', 'history', 'titles', 'summaries', 'goals'], icon: Bot, group: 'main' },
+  agent: { label: 'Agent', description: 'Tools, memory, chats', keywords: ['tools', 'web search', 'memory', 'sessions', 'workspaces', 'history', 'titles', 'summaries', 'goals'], icon: Bot, group: 'main' },
   // One home: the computers, Remote control (the account) and the local network.
   switch_computer: { label: 'Devices', description: 'Computers, phones, your account', keywords: ['computers', 'server', 'connection', 'backend', 'switch computer', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone'], icon: MonitorSmartphone, group: 'main' },
   skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], icon: Sparkles, group: 'extensions' },
@@ -94,7 +94,6 @@ export interface SettingsSubPageDef {
 export const SETTINGS_PAGES: readonly SettingsSubPageDef[] = [
   { id: 'tools', parent: 'agent', label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['built-in tools', 'capabilities'] },
   { id: 'web_search', parent: 'agent', label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'] },
-  { id: 'blocked_files', parent: 'agent', label: 'Blocked files', description: "Files and folders agents can't read or change", keywords: ['denied paths', 'denied', 'deny'] },
   { id: 'memory', parent: 'agent', label: 'Memory', description: 'Markdown pages shared by every chat' },
   { id: 'sessions', parent: 'agent', label: 'Chats', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['sessions', 'session titles', 'context', 'goals', 'retention', 'history'] },
   { id: 'workspaces', parent: 'agent', label: 'Workspaces', description: 'Messages and groups across workspaces' },

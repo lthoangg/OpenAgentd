@@ -2,11 +2,9 @@ import { describe, it, expect, beforeEach } from "bun:test"
 import { useAgentStore } from "@/stores/useAgentStore"
 import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/tool-events"
 
-describe("useAgentStore — renamed tools refresh what they changed", () => {
+describe("useAgentStore — a finished schedule or team call refreshes what it changed", () => {
   beforeEach(() => resetToolStore())
 
-  // The backend renamed schedule_task → schedule and delegate → team; live
-  // turns now stream the new names.
   for (const [name, kind] of [["schedule", "scheduler"], ["team", "team"]] as const) {
     it(`emits a ${kind} event when ${name} completes`, () => {
       useAgentStore.setState({ sessionId: "s-1" })

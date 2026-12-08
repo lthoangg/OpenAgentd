@@ -220,7 +220,7 @@ async fn validate_branch(source: &Path, v: Option<&str>, name: &str, detached: b
 }
 
 pub fn resolve(p: &Path) -> PathBuf {
-    appv3_tools::denied::resolve(p)
+    appv3_tools::paths::resolve(p)
 }
 
 /// The folder for `source`'s new worktrees, under [`Settings::worktrees_dir`].

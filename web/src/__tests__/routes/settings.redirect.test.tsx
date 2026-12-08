@@ -46,7 +46,7 @@ describe('/settings', () => {
 
   it('opens a page under one in the sidebar, not the last section viewed', () => {
     useSettingsStore.setState({ section: 'about' })
-    for (const section of ['tools', 'web_search', 'blocked_files', 'memory', 'sessions', 'workspaces', 'skills', 'connectors', 'plugins']) {
+    for (const section of ['tools', 'web_search', 'memory', 'sessions', 'workspaces', 'skills', 'connectors', 'plugins']) {
       params = { section }
       render(<SettingsPage />)
       expect(useSettingsStore.getState()).toMatchObject({ open: true, section })

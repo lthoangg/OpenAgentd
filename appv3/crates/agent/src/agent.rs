@@ -10,7 +10,7 @@ use crate::hooks::{AgentState, HookRef, ModelRequest, RunContext};
 use crate::streaming::{stream_and_assemble, ModelError, StreamArgs};
 use crate::util::Event;
 use appv3_providers::{usage::usage_to_dict, AssistantMessage, ChatMessage, ContentBlock, LlmProvider, MessageMeta, ToolCall, Usage};
-use appv3_tools::{DeniedPaths, Suspension, ToolContext, ToolRef, ToolSet};
+use appv3_tools::{Suspension, ToolContext, ToolRef, ToolSet, WorkspacePaths};
 use futures::stream::{FuturesUnordered, StreamExt};
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
@@ -141,7 +141,7 @@ pub struct RunOptions<'a> {
     pub checkpointer: Option<&'a Checkpointer>,
     pub provider: Option<Arc<dyn LlmProvider>>,
     pub model_id: Option<String>,
-    pub denied: Arc<DeniedPaths>,
+    pub paths: Arc<WorkspacePaths>,
     pub workspace: Option<String>,
 }
 
@@ -292,7 +292,7 @@ impl Agent {
             session_id: ctx.session_id.clone(),
             agent_name: self.name.clone(),
             tool_call_id: String::new(),
-            denied: opts.denied.clone(),
+            paths: opts.paths.clone(),
             workspace: opts.workspace.clone(),
             output: None,
             metadata: state.metadata.clone(),

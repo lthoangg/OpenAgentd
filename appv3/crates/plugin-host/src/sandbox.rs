@@ -644,27 +644,18 @@ impl Policy {
         v
     }
 
-    /// The path a file-system native may use for `raw`. Anything below an
-    /// allowed folder passes, except names the server never serves from a
-    /// folder (`.git`, `.env*`, `.ssh`, `credentials.yaml` …).
+    /// The path a file-system native may use for `raw`: anything below an
+    /// allowed folder.
     pub fn fs_path(&self, raw: &str, access: Access) -> Result<PathBuf, Denied> {
         let deny = |why: &str| self.deny("fs", raw, format!("may not {} {raw} ({why})", access.verb()));
         let path = Path::new(raw);
         let Some(real) = (if access == Access::Remove { resolve_entry(path) } else { resolve(path) }) else {
             return Err(deny("the path cannot be resolved"));
         };
-        let mut protected = false;
-        for root in self.fs_roots(access.writes()) {
-            let Ok(rel) = real.strip_prefix(root) else { continue };
-            if appv3_core::security::is_denied_path(rel) {
-                protected = true;
-                continue;
-            }
+        if self.fs_roots(access.writes()).iter().any(|root| real.starts_with(root)) {
             return Ok(real);
         }
-        Err(deny(if protected {
-            "that name is protected"
-        } else if access.writes() {
+        Err(deny(if access.writes() {
             "writes are limited to its data folder and permissions.fs"
         } else {
             "reads are limited to its own folder, its data folder and permissions.fs"
@@ -825,10 +816,9 @@ mod tests {
         // `..` out of an allowed folder, with and without the middle part existing.
         assert!(p.fs_path(&s(&data.join("../other.txt")), Access::Read).is_err());
         assert!(p.fs_path(&s(&data.join("nope/../../other.txt")), Access::Read).is_err());
-        // Names that are never served from a folder stay protected inside it.
-        assert!(p.fs_path(&s(&data.join(".env")), Access::Write).unwrap_err().message.contains("protected"));
-        assert!(p.fs_path(&s(&extra.join(".git/config")), Access::Read).is_err());
-        assert!(p.fs_path(&s(&data.join(".envrc")), Access::Write).is_ok());
+        // Any name inside an allowed folder is usable, dotfiles included.
+        assert!(p.fs_path(&s(&data.join(".env")), Access::Write).is_ok());
+        assert!(p.fs_path(&s(&extra.join(".git/config")), Access::Read).is_ok());
     }
 
     #[cfg(unix)]

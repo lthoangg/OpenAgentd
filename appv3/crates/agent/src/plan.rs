@@ -20,7 +20,7 @@ use self::review::{ReviewEvent, ReviewMachine, ReviewState};
 use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
 use appv3_db::{self as db, DbPool, NewMessage, PendingQuestion};
-use appv3_tools::{denied, DeniedPaths};
+use appv3_tools::paths;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -146,8 +146,6 @@ pub enum PlanError {
     ApprovedPlan { revision: u64, path: String },
     #[error("The plan folder resolves outside the workspace.")]
     Escapes,
-    #[error("The plan folder is inside a denied path: {0}")]
-    Denied(String),
     #[error("The plan changed since you opened it.")]
     Conflict,
     #[error("{0}")]
@@ -178,7 +176,7 @@ pub enum PlanChange<'a> {
 /// Where a first plan is created.
 pub enum PlanTarget<'a> {
     /// A project workspace: `<root>/.agents/plans/`.
-    Workspace { root: &'a Path, session_id: &'a str, denied: Option<&'a DeniedPaths> },
+    Workspace { root: &'a Path, session_id: &'a str },
     /// The session's data dir (chat workspaces).
     DataDir,
 }
@@ -313,29 +311,25 @@ fn id8(session_id: &str) -> String {
     hex[hex.len().saturating_sub(8)..].to_ascii_lowercase()
 }
 
-/// Refuse a plan location that a symlink carries out of the workspace, or
-/// that the denied-paths policy covers.
-fn check_inside(path: &Path, root: &Path, denied: Option<&DeniedPaths>) -> Result<PathBuf, PlanError> {
-    let resolved = denied::resolve(path);
+/// Refuse a plan location that a symlink carries out of the workspace.
+fn check_inside(path: &Path, root: &Path) -> Result<PathBuf, PlanError> {
+    let resolved = paths::resolve(path);
     if !resolved.starts_with(root) {
         return Err(PlanError::Escapes);
-    }
-    if denied.is_some_and(|d| d.is_denied_path(&resolved)) {
-        return Err(PlanError::Denied(resolved.display().to_string()));
     }
     Ok(resolved)
 }
 
 /// A new, unused plan file in the workspace's plans folder.
-fn new_workspace_file(root: &Path, session_id: &str, denied: Option<&DeniedPaths>, body: &str) -> Result<(PathBuf, PathBuf), PlanError> {
-    let root = denied::resolve(root);
+fn new_workspace_file(root: &Path, session_id: &str, body: &str) -> Result<(PathBuf, PathBuf), PlanError> {
+    let root = paths::resolve(root);
     let dir = root.join(WORKSPACE_PLANS_DIR);
     // Checked before creating anything, so a symlinked `.agents` cannot
     // make us create folders elsewhere, and again once the folder exists.
-    check_inside(&dir, &root, denied)?;
+    check_inside(&dir, &root)?;
     let created = !dir.exists();
     std::fs::create_dir_all(&dir)?;
-    let dir = check_inside(&dir, &root, denied)?;
+    let dir = check_inside(&dir, &root)?;
     if created {
         std::fs::write(dir.join(".gitignore"), PLANS_GITIGNORE)?;
     }
@@ -414,16 +408,12 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
         None => (PlanState::default(), None),
     };
     let changed = existing.as_ref().map(|(d, _)| d.content != body).unwrap_or(true);
-    let denied = match &target {
-        PlanTarget::Workspace { denied, .. } => *denied,
-        PlanTarget::DataDir => None,
-    };
     // A workspace plan stays where it is; anything else (new, or a data-dir
     // plan from before v3.1.0) moves into the workspace on its next write.
     let (path, root) = match (&st.path, &st.root, target) {
-        (Some(p), Some(root), _) => (check_inside(p, root, denied)?, Some(root.clone())),
-        (_, _, PlanTarget::Workspace { root, session_id, denied }) => {
-            let (p, r) = new_workspace_file(root, session_id, denied, &body)?;
+        (Some(p), Some(root), _) => (check_inside(p, root)?, Some(root.clone())),
+        (_, _, PlanTarget::Workspace { root, session_id }) => {
+            let (p, r) = new_workspace_file(root, session_id, &body)?;
             (p, Some(r))
         }
         (_, _, PlanTarget::DataDir) => (data_plan_path(dir), None),
@@ -471,7 +461,7 @@ pub fn save_user(dir: &Path, body: &str, base_revision: u64) -> Result<PlanDoc, 
         return Ok(doc);
     }
     if let Some(root) = &st.root {
-        check_inside(&doc.path, root, Some(&DeniedPaths::new(root, None)))?;
+        check_inside(&doc.path, root)?;
     }
     write_atomic(&doc.path, &format!("{body}\n"))?;
     st.revision += 1;
@@ -657,7 +647,7 @@ pub async fn resolve_review(
     answers: &Value,
     keep_going: bool,
 ) -> anyhow::Result<Option<ReviewOutcome>> {
-    let dir = denied::session_artifacts_dir(Some(session_id));
+    let dir = paths::session_artifacts_dir(Some(session_id));
     let doc = sync(&dir);
     let session = db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
     let in_plan = session.interaction_mode == "plan";

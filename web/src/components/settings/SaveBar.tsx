@@ -10,8 +10,8 @@
  * The rule, one page one model: a page made only of switches and choices
  * applies each change at once and has no bar (General, Desktop, Workspaces,
  * Plugins); a page with anything typed (a field, an editor) waits for this
- * bar for everything on it, its switches included (Sessions, Blocked files,
- * Image and video, the editors). Adding or removing a list item (a computer,
+ * bar for everything on it, its switches included (Sessions, Image and
+ * video, the editors). Adding or removing a list item (a computer,
  * a model account, a workspace group) is an action, not a setting.
  */
 import { useState } from 'react'

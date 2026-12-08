@@ -45,7 +45,7 @@ fn ctx(sid: &str, call: &str, workspace: &Path, unattended: bool) -> ToolContext
         session_id: Some(sid.into()),
         agent_name: "code".into(),
         tool_call_id: call.into(),
-        denied: Arc::new(appv3_tools::DeniedPaths::new(workspace, None)),
+        paths: Arc::new(appv3_tools::WorkspacePaths::new(workspace, None)),
         workspace: Some(workspace.display().to_string()),
         output: None,
         metadata: Arc::new(Mutex::new(meta)),

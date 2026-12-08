@@ -3,7 +3,6 @@
 use crate::agent::AgentChannel;
 use crate::console::{ConsoleBuffer, ConsoleEntry};
 use crate::target::Backend;
-use appv3_tools::denied::DeniedPaths;
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
@@ -67,8 +66,6 @@ pub struct Entry {
     pub workspace: String,
     pub backend: Backend,
     pub port: u16,
-    /// Denied-path rules for static previews.
-    pub(crate) denied: Option<DeniedPaths>,
     last_active: AtomicU64,
     active: AtomicUsize,
     console: Mutex<ConsoleBuffer>,
@@ -374,17 +371,12 @@ impl Manager {
         }
         let listener = bind(preferred_port).await?;
         let port = listener.local_addr().map_err(|e| PreviewError::Bind(e.to_string()))?.port();
-        let denied = match &backend {
-            Backend::Static(root) => Some(DeniedPaths::new(root, None)),
-            Backend::Upstream(_) => None,
-        };
         let (stop, stop_rx) = watch::channel(false);
         let entry = Arc::new(Entry {
             id: uuid::Uuid::new_v4().to_string(),
             workspace: workspace.to_string(),
             backend: backend.clone(),
             port,
-            denied,
             last_active: AtomicU64::new(now_secs()),
             active: AtomicUsize::new(0),
             console: Mutex::new(ConsoleBuffer::default()),
@@ -520,7 +512,7 @@ async fn bind(preferred: Option<u16>) -> Result<tokio::net::TcpListener, Preview
 
 /// A static backend for `root`, which must be an existing directory.
 pub fn static_backend(root: &Path) -> Backend {
-    Backend::Static(appv3_tools::denied::resolve(root))
+    Backend::Static(appv3_tools::paths::resolve(root))
 }
 
 #[cfg(test)]

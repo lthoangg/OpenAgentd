@@ -549,7 +549,7 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
         session_id: None,
         agent_name: agent.name.clone(),
         tool_call_id: String::new(),
-        denied: std::sync::Arc::new(appv3_tools::DeniedPaths::new(&ws_path, None)),
+        paths: std::sync::Arc::new(appv3_tools::WorkspacePaths::new(&ws_path, None)),
         workspace: workspace.map(String::from),
         output: None,
         metadata: Default::default(),

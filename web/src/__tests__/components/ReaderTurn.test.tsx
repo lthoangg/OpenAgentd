@@ -409,10 +409,10 @@ describe('AssistantTurn — reader mode, ask_user', () => {
   })
 })
 
-describe('AssistantTurn — reader mode, submit_plan', () => {
+describe('AssistantTurn — reader mode, plan submission', () => {
   const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
   const submit = (toolResult: string): ContentBlock => ({
-    id: 'submit', type: 'tool', content: '', toolName: 'submit_plan', toolCallId: 'call-p', toolArgs: '{}', toolDone: true, toolResult,
+    id: 'submit', type: 'tool', content: '', toolName: 'plan', toolCallId: 'call-p', toolArgs: '{"action":"write","content":"# P","submit":true}', toolDone: true, toolResult,
   })
   const read = finished[1]
   const shell: ContentBlock = { id: 'run', type: 'tool', content: '', toolName: 'shell', toolArgs: '{"command":"ls"}', toolDone: true, toolResult: 'ok' }
@@ -436,19 +436,6 @@ describe('AssistantTurn — reader mode, submit_plan', () => {
     renderTurn([read, submit('The user approved plan revision 1. The session is now in Code mode with full tool access.'), shell, answer])
 
     expect(rendered('submit')).toBeNull()
-  })
-
-  it('keeps a plan call with submit waiting for review out of the fold', () => {
-    useAgentStore.setState({
-      sessionId: 's-1',
-      questionCard: questionCardOf({ id: 'q-1', sessionId: 's-1', toolCallId: 'call-p', kind: 'plan_review', planRevision: 1, questions: [] }),
-      resolvedQuestions: {},
-    })
-    const planSubmit: ContentBlock = { ...submit(PLACEHOLDER), toolName: 'plan', toolArgs: '{"action":"write","content":"# P","submit":true}' }
-
-    renderTurn([read, planSubmit])
-
-    expect(rendered('submit')).not.toBeNull()
   })
 })
 

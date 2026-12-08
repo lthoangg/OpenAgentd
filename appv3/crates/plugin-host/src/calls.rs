@@ -15,11 +15,11 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-/// The workspace of one tool call, with the same path rules as the built-in tools.
+/// The workspace of one tool call.
 pub trait CallWorkspace: Send + Sync {
     /// The absolute path `raw` (relative to the workspace, or absolute inside
-    /// it) names, when the session may read it (`write` false) or write it.
-    fn resolve(&self, raw: &str, write: bool) -> Result<PathBuf, String>;
+    /// it) names, or why the plugin may not use it.
+    fn resolve(&self, raw: &str) -> Result<PathBuf, String>;
     /// How the built-in tools show `resolved` to the model (relative to the workspace).
     fn display(&self, resolved: &Path) -> String;
 }

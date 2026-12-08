@@ -57,7 +57,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
 - **Tidier Settings** `[v3.57.0]` — Settings has four groups, and each page's
   name matches what's on it. **Basics**: General, Models, Image and video,
   Desktop. **Agent**: Agents, Skills, Connectors, Plugins, Memory. **Work**:
-  Sessions, Workspaces, Blocked files. **Devices**: Switch computer, Remote
+  Sessions, Workspaces, Blocked files *(removed in v3.68.0)*. **Devices**: Switch computer, Remote
   control. **About** sits on its own at the bottom of the sidebar.
   - Since `[v3.68.0]` **Image and video** is removed *(deprecated)*: image and
     video generation is the `openagentd-media` plugin, and its models and
@@ -83,7 +83,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - **One page, one way to save.** A page made only of switches and choices
     applies each change right away (General, Desktop, Workspaces, Plugins).
     A page with anything typed, like a field or an editor, saves everything on it from the
-    save bar (Sessions, Blocked files, Image and video, Memory and the
+    save bar (Sessions, Image and video, Memory and the
     editors). **Memory** uses the save bar, with
     **Discard…** and ⌘S, instead of its own Save button.
   - Since `[v3.62.0]` Memory's **Delete page** and **Create** send one

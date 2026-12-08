@@ -110,7 +110,9 @@ drawer and full-screen sheet.
   and ink text), so the two side columns read as one design.
 - **Geometry lives in one place.** `lib/workbench-layout.ts` owns the math and
   `useLayoutStore` (`oa.layout.v1`) persists the choices. The sidebar defaults
-  to 264px (220–440px) and opens expanded on first run at ≥1280px. The dock is
+  to 264px (220–440px) and opens expanded on first run at ≥1280px, or at
+  ≥1180px on a touch tablet (an iPad in landscape keeps its sidebar, as
+  iPadOS apps do). The dock is
   stored as a ratio of the center (default 45%), clamped so the dock keeps
   340px and the chat keeps 400px in a desktop window (520px on a touch
   tablet, where the run deck would stack).

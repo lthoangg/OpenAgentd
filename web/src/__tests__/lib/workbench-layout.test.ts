@@ -13,6 +13,7 @@ import {
   dockOverlaysChat,
   resolveDockLayout,
   resolveSidebarCollapsed,
+  sidebarAutoExpandFrom,
   sidebarIsDrawer,
 } from '@/lib/workbench-layout'
 
@@ -38,6 +39,25 @@ describe('resolveSidebarCollapsed', () => {
   it('defaults to expanded on wide windows and collapsed on narrow ones', () => {
     expect(resolveSidebarCollapsed(null, true)).toBe(false)
     expect(resolveSidebarCollapsed(undefined, false)).toBe(true)
+  })
+})
+
+// An iPad in landscape (1180-1194px) shows its sidebar, as iPadOS apps do; a
+// mouse window that wide keeps the chat to itself until 1280px.
+describe('sidebarAutoExpandFrom', () => {
+  it('opens the sidebar from an iPad landscape width on touch', () => {
+    expect(sidebarAutoExpandFrom(true)).toBe(1180)
+    expect(1194 >= sidebarAutoExpandFrom(true)).toBe(true)
+    expect(1133 >= sidebarAutoExpandFrom(true)).toBe(false) // iPad mini, landscape
+  })
+
+  it('keeps 1280px with a mouse', () => {
+    expect(sidebarAutoExpandFrom(false)).toBe(1280)
+  })
+
+  // Beside the chat, not a drawer, at that width while the canvas is closed.
+  it('leaves the sidebar a column at 1180px with no canvas', () => {
+    expect(sidebarIsDrawer(1180)).toBe(false)
   })
 })
 

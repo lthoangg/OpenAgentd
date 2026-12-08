@@ -77,7 +77,8 @@ import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { onOpenWorkspaceFileRequest } from '@/lib/open-file-request'
 import { useToastStore } from '@/stores/useToastStore'
 import { parseMentionRef, resolveWorkspaceRef, workspaceRelativePath, type FileRef } from '@/utils/file-refs'
-import { resolveSidebarCollapsed, sidebarIsDrawer, SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT } from '@/lib/workbench-layout'
+import { resolveSidebarCollapsed, sidebarAutoExpandFrom, sidebarIsDrawer } from '@/lib/workbench-layout'
+import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useViewportAtLeast, useViewportMatches } from '@/hooks/use-viewport-width'
 import { useEdgeSwipe, type EdgeSwipeHandlers } from '@/hooks/use-edge-swipe'
 import { APP_EVENTS } from '@/lib/app-events'
@@ -255,9 +256,11 @@ export function useOverlayState({
   // (Sessions has it in its toolbar), never inside the chat's Review panel.
   const schedulerInDock = Boolean(workspace) && !phoneStack
   // Desktop sidebar collapse is persisted in the layout store. Until the user
-  // toggles it once, wide windows open with the sidebar expanded.
+  // toggles it once, wide windows open with the sidebar expanded (a touch
+  // tablet from an iPad's landscape width, as iPadOS apps do).
   const storedSidebarCollapsed = useLayoutStore((s) => s.sidebarCollapsed)
-  const wideViewport = useViewportAtLeast(SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT)
+  const touchFirst = useTouchFirst()
+  const wideViewport = useViewportAtLeast(sidebarAutoExpandFrom(touchFirst))
   const sidebarCollapsed = resolveSidebarCollapsed(storedSidebarCollapsed, wideViewport)
   const setSidebarCollapsed = useCallback<Dispatch<SetStateAction<boolean>>>((value) => {
     useLayoutStore.getState().setSidebarCollapsed(

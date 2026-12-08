@@ -31,6 +31,16 @@ export const SIDEBAR_MIN_WIDTH = 220
 export const SIDEBAR_MAX_WIDTH = 360
 /** Viewports at least this wide open with the sidebar expanded on first run. */
 export const SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT = STAGE_ALL_PANELS_FROM
+/**
+ * A touch tablet opens with it from here instead: an iPad in landscape is
+ * 1180-1194px wide, and iPadOS apps keep their sidebar showing there.
+ */
+export const SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT_TOUCH = 1180
+
+/** The narrowest window that opens with the sidebar expanded on first run. */
+export function sidebarAutoExpandFrom(touchFirst: boolean): number {
+  return touchFirst ? SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT_TOUCH : SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT
+}
 
 /** Narrowest the chat panel gets beside the sidebar and the canvas. */
 export const CHAT_MIN_WIDTH = 520
@@ -57,7 +67,7 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * First-run default: expanded on wide windows (at least
- * ``SIDEBAR_AUTO_EXPAND_MIN_VIEWPORT``), collapsed otherwise.
+ * ``sidebarAutoExpandFrom``), collapsed otherwise.
  */
 export function resolveSidebarCollapsed(stored: boolean | null | undefined, wideViewport: boolean): boolean {
   if (typeof stored === 'boolean') return stored

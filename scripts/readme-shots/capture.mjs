@@ -48,6 +48,13 @@ async function simpleView(page) {
   await runCommand(page, "Toggle simple view")
 }
 
+/** The phone has no command palette: store the Detail setting (useDisplayPrefsStore) before the page loads. */
+async function startInSimpleView(page) {
+  await page.addInitScript(() =>
+    localStorage.setItem("oa.display.v1", JSON.stringify({ state: { transcriptStyle: "reader", detailSeeded: true }, version: 0 })),
+  )
+}
+
 /** Tour shots sit two to a row in the README: give the chat and the canvas the whole window. */
 async function hideSidebar(page) {
   await runCommand(page, "Toggle sidebar")
@@ -130,6 +137,7 @@ const scenes = {
   async btw(page) {
     await open(page, `/${S.hero}`)
     await hideSidebar(page)
+    await simpleView(page)
     await page.getByRole("button", { name: /Show side questions/ }).click()
     await settle(page, 1200)
     await scrollTranscriptToEnd(page)
@@ -182,6 +190,7 @@ const scenes = {
 
   phone: Object.assign(
     async (page) => {
+      await startInSimpleView(page)
       await open(page, `/${S.hero}`)
       await scrollTranscriptToEnd(page)
       await blur(page)
@@ -193,6 +202,8 @@ const scenes = {
   "banner-shot": Object.assign(
     async (page) => {
       await open(page, `/${S.hero}`)
+      // As in the hero scene: the floating chip would cover the agent's last line.
+      await page.addStyleTag({ content: 'button[aria-label^="Show side questions"] { visibility: hidden }' })
       await runCommand(page, "Toggle sidebar")
       await runCommand(page, "Open Changes")
       await page.getByRole("button", { name: "Expand diff for src/server.ts" }).click()

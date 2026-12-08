@@ -2,6 +2,7 @@
 # Regenerate the README screenshots from a throwaway, fully isolated instance.
 #
 #   scripts/readme-shots/run.sh up        fresh sandbox + demo repos, start backend and web UI
+#   scripts/readme-shots/run.sh start     start backend and web UI on the existing sandbox (retake without restaging)
 #   scripts/readme-shots/run.sh stage     run the demo agent sessions (real model calls)
 #   scripts/readme-shots/run.sh capture   take light + dark screenshots into documents/assets/readme/
 #   scripts/readme-shots/run.sh down      stop the sandbox servers
@@ -58,7 +59,12 @@ cmd_up() {
   mkdir -p "$SHOTS_DIR"/{home,data,config,state,cache,workspace,memory,code}
   touch "$SHOTS_DIR/.readme-shots"
   "$HERE/demo-repos.sh" "$SHOTS_DIR/code" >/dev/null
+  cmd_start
+}
 
+cmd_start() {
+  [[ -f "$SHOTS_DIR/.readme-shots" ]] || { echo "no sandbox in $SHOTS_DIR; run \`up\` first" >&2; exit 1; }
+  cmd_down
   log "building backend"
   cargo build -q --manifest-path "$ROOT/appv3/Cargo.toml" -p appv3-cli
 
@@ -104,8 +110,9 @@ cmd_capture() {
 
 case "${1:-}" in
   up) cmd_up ;;
+  start) cmd_start ;;
   stage) cmd_stage ;;
   capture) shift; cmd_capture "$@" ;;
   down) cmd_down ;;
-  *) sed -n '2,19p' "$0"; exit 1 ;;
+  *) sed -n '2,20p' "$0"; exit 1 ;;
 esac

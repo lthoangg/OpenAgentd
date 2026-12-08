@@ -82,6 +82,8 @@ cmd_up() {
     cd "$DRIVE_DIR/code/demo"
     git init -q -b main
     printf '# demo\n\nA repository the drive journeys change.\n' >README.md
+    # Project instructions: the model gets them in a hidden note (team journey).
+    printf '# demo\n\nDemo rule: answer in plain words.\n' >AGENTS.md
     printf 'export const greeting = "hello"\n' >greeting.ts
     git add -A
     git -c user.name=drive -c user.email=drive@example.test commit -q -m "start"

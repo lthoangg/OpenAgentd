@@ -18,6 +18,11 @@ as a message that starts the lead's next turn.
   that starts `wait=true` work and ends sends nothing (the link stays
   `working`); the turn the command's result starts sends the one reply.
 - The lead answers a plain message after its delegations.
+- Every agent gets the project's `AGENTS.md` once, in a hidden
+  `<project_instructions>` note and not in its system prompt: the lead, a fork
+  (the note it copied), a fork on a worktree (still the copied one) and a
+  fresh copy (its own). The demo repository commits an `AGENTS.md` for this,
+  and the transcript never shows it.
 - The agent's session is nested under the lead in the sidebar (and only
   there), opens with a **Forked from <lead> · N messages** divider over its
   own task, a composer and a **Started by <lead>** strip, and the strip opens
@@ -39,8 +44,11 @@ as a message that starts the lead's next turn.
   each report before checking the screen.
 - Prompt cache: run `cache_prefix.py <evidence>/model-requests.jsonl`. Every
   conversation should show `min 1.000`: each request extends the one before.
-  That was the baseline before the team merge, for the lead, the fork and
-  the worktree session alike.
+  One exception: the script groups conversations by their first user message,
+  and a fork copies its lead's, so the lead and its forks share a group. Their
+  requests interleave, and that group shows about `min 0.97` where the
+  worktree fork's request follows the lead's (already so on 2026-12-04). The
+  Rust tests check each session byte for byte (`team_fork`, `workspace_note`).
 
 ## Gotchas
 

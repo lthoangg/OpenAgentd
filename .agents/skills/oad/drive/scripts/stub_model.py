@@ -111,9 +111,10 @@ TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
 # sender's last prompt in one user message; the stub answers the task only,
 # so a copied `drive:team` does not start the fork's own agent.
 COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
-# The hidden note naming the session's workspace. It goes out merged into the
-# next user message, so the stub drops it and answers what the user wrote.
-WORKSPACE_NOTE = re.compile(r"<workspace>.*?</workspace>\s*", re.S)
+# The hidden notes naming the session's workspace and holding its project's
+# AGENTS.md. They go out merged into the next user message, so the stub drops
+# them and answers what the user wrote.
+WORKSPACE_NOTE = re.compile(r"<(workspace|project_instructions)\b[^>]*>.*?</\1>\s*", re.S)
 # A Markdown image in a tool result, which the reply after it repeats.
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
 # How much of a user message a reply echoes (`--reply-chars`).

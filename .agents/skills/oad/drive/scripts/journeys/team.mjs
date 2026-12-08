@@ -16,6 +16,8 @@ export default async function team({ page, expect, step, api, history, run, newS
   }
   const idle = async (id) => until(`session ${id} to finish`, async () => !(await history(id)).running)
   const reports = async (id) => (await history(id)).messages.filter((m) => m.extra?.from_agent || m.extra?.reply_from).length
+  // The demo repository's committed AGENTS.md (drive.sh).
+  const DEMO_RULE = "Demo rule: answer in plain words."
   let lead
 
   await step("a delegated agent reports back to the lead", async () => {
@@ -96,6 +98,26 @@ export default async function team({ page, expect, step, api, history, run, newS
     await send(`Thanks ${run}`)
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
     await idle(lead)
+  })
+
+  await step("every agent got the project's AGENTS.md once, outside its system prompt", async () => {
+    // The lead, its forks (same checkout, worktree) and its fresh copy each
+    // read demo's AGENTS.md in one hidden `<project_instructions>` note: a
+    // fork's is the one it copied, a fresh copy's its own. None has it in
+    // the system prompt, and the transcript never shows it.
+    // Title requests see only the user's message, so they are left out.
+    const sent = modelRequests()
+      .map((r) => r.request)
+      .filter((r) => JSON.stringify(r).includes(run) && !JSON.stringify(r).includes("Conversation message to title"))
+    expect(sent.length).toBeGreaterThanOrEqual(6)
+    for (const r of sent) {
+      const text = JSON.stringify(r)
+      expect(text.split("<project_instructions").length - 1).toBe(1)
+      expect(text).toContain(DEMO_RULE)
+      expect(JSON.stringify(r.messages?.[0] ?? r.system ?? "")).not.toContain(DEMO_RULE)
+    }
+    await expect(page.getByText(DEMO_RULE)).toHaveCount(0)
+    expect(JSON.stringify((await history(lead)).messages)).not.toContain("<project_instructions")
   })
 
   await step("the agent is nested under the lead in the sidebar and opens", async () => {

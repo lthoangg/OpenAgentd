@@ -156,6 +156,15 @@ def test_the_workspace_note_merged_into_a_prompt_is_not_echoed(protocol: str) ->
     assert stub.plan(protocol, user_turn(protocol, prompt)) == ("text", f"Stub reply ({protocol}): Hello there")
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_project_instructions_merged_into_a_prompt_are_not_echoed(protocol: str) -> None:
+    prompt = (
+        "<workspace>\nYour workspace root is `/repo`.\n</workspace>\n\n"
+        '<project_instructions source="AGENTS.md">\nRun make verify.\n</project_instructions>\n\nHello there'
+    )
+    assert stub.plan(protocol, user_turn(protocol, prompt)) == ("text", f"Stub reply ({protocol}): Hello there")
+
+
 TEAM_TOOL = {
     "chat": {"type": "function", "function": {"name": "team"}},
     "responses": {"type": "function", "name": "team"},

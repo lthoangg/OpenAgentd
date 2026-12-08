@@ -50,12 +50,14 @@ describe('SettingsMobileIndex', () => {
     }
   })
 
-  it('lists the pages, then Extensions by kind under its heading, About last', () => {
+  it('lists every page under its heading, Extensions by kind, About last', () => {
     renderIndex(['api.plugins'])
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     const rows = within(nav).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent)
-    expect(rows).toEqual(['General', 'Models & keys', 'Agent', 'Devices', 'Skills', 'Connectors', 'Plugins', 'About'])
-    expect(screen.getByRole('heading', { name: 'Extensions' })).toBeInTheDocument()
+    expect(rows).toEqual(['General', 'Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces', 'Devices', 'Skills', 'Connectors', 'Plugins', 'About'])
+    for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    }
   })
 
   it('hides Plugins when the server has none', () => {
@@ -119,7 +121,7 @@ describe('SettingsMobileIndex', () => {
       await userEvent.type(search, 'zzz')
       expect(screen.getByText('No settings match "zzz".')).toBeInTheDocument()
       await userEvent.clear(search)
-      expect(screen.getByRole('button', { name: /^Agent/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Tools/ })).toBeInTheDocument()
     })
   })
 

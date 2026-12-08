@@ -63,7 +63,7 @@ export function SettingsMobileIndex({
               onClick={() => onSelect(item.id)}
             />
           ))
-          // A group without a heading (the five pages, then About) is a plain card.
+          // The group without a heading (About) is a plain card.
           if (group.label === null) {
             return (
               <SectionCard key={group.id}>

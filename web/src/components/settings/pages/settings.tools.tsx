@@ -15,7 +15,7 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { SettingsLoadError, SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
 import { cn } from '@/lib/utils'
-import { pageLabel, parentSection } from '@/components/settings/sections'
+import { pagePath } from '@/components/settings/sections'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 
 /** Each tool's group; a tool not named here goes under Other. */
@@ -32,9 +32,6 @@ const CONFIGURED_IN: Record<string, SettingsSection> = {
   skill: 'skills',
   mcp: 'connectors',
 }
-
-/** "Agent → Web search": a page under one of the six, as the sidebar names them. */
-const pagePath = (section: SettingsSection) => `${pageLabel(parentSection(section))} → ${pageLabel(section)}`
 
 export function groupTools(tools: ToolCatalogEntry[]): { title: string; tools: ToolCatalogEntry[] }[] {
   const byName = new Map(tools.map((t) => [t.name, t]))

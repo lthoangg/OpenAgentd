@@ -58,8 +58,13 @@ it('reopens the last visited section, and General when its id no longer exists',
   await useSettingsStore.persist.rehydrate()
   expect(useSettingsStore.getState().section).toBe('skills')
 
-  // Blocked files is gone: its parent, Agent, opens.
+  // Blocked files is gone: Tools, the page beside it, opens.
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'blocked_files' }, version: 0 }))
   await useSettingsStore.persist.rehydrate()
-  expect(useSettingsStore.getState().section).toBe('agent')
+  expect(useSettingsStore.getState().section).toBe('tools')
+
+  // Agent's rows are pages of their own: it reopens on Models & keys, its first.
+  window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'agent' }, version: 0 }))
+  await useSettingsStore.persist.rehydrate()
+  expect(useSettingsStore.getState().section).toBe('models')
 })

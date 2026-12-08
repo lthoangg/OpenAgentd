@@ -13,11 +13,11 @@
  * label the page always shows. `settings-index.anchors.test.ts` checks that
  * every one of them is text in its section's page.
  */
-import { pageLabel, parentSection, SETTINGS_PAGES, type SettingsSectionDef } from '@/components/settings/sections'
-import { parentSection as listOf, type SettingsSection } from '@/stores/useSettingsStore'
+import { pageLabel, parentSection, type SettingsSectionDef } from '@/components/settings/sections'
+import type { SettingsSection } from '@/stores/useSettingsStore'
 
 export interface SettingEntry {
-  /** The page that shows it: one in the sidebar, or a page under one. */
+  /** The page that shows it. */
   section: SettingsSection
   /** The setting's name as its page shows it. */
   label: string
@@ -103,24 +103,16 @@ const words = (query: string) => query.trim().toLowerCase().split(/\s+/).filter(
 export function searchSettings(
   query: string,
   sections: readonly SettingsSectionDef[],
-  { desktop = false, capabilities = [] }: { desktop?: boolean; capabilities?: readonly string[] } = {},
+  { desktop = false }: { desktop?: boolean } = {},
 ): SettingsHit[] {
   const terms = words(query)
   if (terms.length === 0) return []
   const q = terms.join(' ')
   const byId = new Map(sections.map((s) => [s.id, s]))
-  const visiblePages = SETTINGS_PAGES.filter((p) => byId.has(p.parent) && (!p.capability || capabilities.includes(p.capability)))
-  const hidden = new Set<SettingsSection>(SETTINGS_PAGES.filter((p) => !visiblePages.includes(p)).map((p) => p.id))
-  // The sidebar's pages, then the pages under a shown one ("Tools", "Memory"):
-  // each is still found by the name it had before.
-  const pages: Array<{ id: SettingsSection; label: string; description: string; keywords?: readonly string[] }> = [
-    ...sections,
-    ...visiblePages.map((p) => ({ ...p, description: `${byId.get(p.parent)!.label}: ${p.description}` })),
-  ]
 
   // A section named by the query leads; one found by its description or by a
   // name it used to have ("providers", "mcp servers") follows.
-  const sectionRank = (s: (typeof pages)[number]) => {
+  const sectionRank = (s: SettingsSectionDef) => {
     const has = (text: string) => terms.every((t) => text.toLowerCase().includes(t))
     if (has(s.label)) return 0
     if (has(`${s.label} ${s.description}`)) return 1
@@ -129,7 +121,7 @@ export function searchSettings(
     if ((s.keywords ?? []).includes(q)) return 2
     return has(`${s.label} ${s.description} ${(s.keywords ?? []).join(' ')}`) ? 3 : -1
   }
-  const sectionHits: SettingsHit[] = pages
+  const sectionHits: SettingsHit[] = sections
     .map((s) => ({ s, rank: sectionRank(s) }))
     .filter(({ rank }) => rank >= 0)
     .sort((a, b) => a.rank - b.rank)
@@ -138,7 +130,7 @@ export function searchSettings(
   const scored: Array<{ hit: SettingsHit; rank: number }> = []
   for (const entry of SETTINGS_INDEX) {
     const section = byId.get(parentSection(entry.section))
-    if (!section || hidden.has(listOf(entry.section)) || (entry.desktopOnly && !desktop)) continue
+    if (!section || (entry.desktopOnly && !desktop)) continue
     const label = entry.label.toLowerCase()
     const text = `${label} ${entry.keywords.join(' ')} ${section.label} ${(section.keywords ?? []).join(' ')}`.toLowerCase()
     if (!terms.every((t) => text.includes(t))) continue

@@ -1,26 +1,27 @@
 /**
- * The settings registry: pages named for what you came to change, the
- * Extensions group split into one page per kind, Agent's rows under Agent,
- * each still found by search under its old name.
+ * The settings registry: every page is a sidebar row, under a heading for
+ * what it is about (General, Agent, Remote control, Extensions), About
+ * apart; each still found by search under its old name.
  */
 import { describe, expect, it } from 'bun:test'
 
-import { mobileBackTarget, pageLabel, parentSection, sectionDef, SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { mobileBackTarget, pageLabel, pagePath, parentSection, sectionDef, SETTINGS_GROUPS, SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { SETTINGS_INDEX, searchSettings } from '@/components/settings/settings-index'
 
 describe('settings sections', () => {
-  it('has four pages, the Extensions group by kind, then About', () => {
-    expect(SETTINGS_SECTIONS.map((s) => s.label)).toEqual(['General', 'Models & keys', 'Agent', 'Devices', 'Skills', 'Connectors', 'Plugins', 'About'])
-    expect(SETTINGS_SECTIONS.map((s) => s.group)).toEqual(['main', 'main', 'main', 'main', 'extensions', 'extensions', 'extensions', 'footer'])
+  it("lists Agent's pages in the sidebar, Models & keys first, under the Agent heading", () => {
+    const under = (group: string) => SETTINGS_SECTIONS.filter((s) => s.group === group).map((s) => s.label)
+    expect(SETTINGS_GROUPS.map((g) => g.label)).toEqual(['General', 'Agent', 'Remote control', 'Extensions', null])
+    expect(under('agent')).toEqual(['Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces'])
+    expect(under('extensions')).toEqual(['Skills', 'Connectors', 'Plugins'])
+    expect(under('footer')).toEqual(['About'])
+    expect(SETTINGS_SECTIONS.some((s) => s.label === 'Agent')).toBe(false)
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'plugins')?.capability).toBe('api.plugins')
   })
 
-  it("files Agent's rows under Agent, and an editor under its kind", () => {
-    expect(parentSection('tools')).toBe('agent')
-    expect(parentSection('web_search')).toBe('agent')
-    expect(parentSection('memory')).toBe('agent')
-    expect(parentSection('sessions')).toBe('agent')
-    expect(parentSection('workspaces')).toBe('agent')
+  it('files each page as its own row, and an editor under its kind', () => {
+    expect(parentSection('tools')).toBe('tools')
+    expect(parentSection('sessions')).toBe('sessions')
     expect(parentSection('skills')).toBe('skills')
     expect(parentSection('connectors-edit')).toBe('connectors')
     expect(parentSection('plugins')).toBe('plugins')
@@ -30,21 +31,26 @@ describe('settings sections', () => {
     expect(pageLabel('models')).toBe('Models & keys')
   })
 
-  it('goes back one level: a row of Agent to Agent, an editor to its list, a sidebar page to the list of pages', () => {
-    expect(mobileBackTarget('tools')).toBe('agent')
+  it('names a page by its heading and its row', () => {
+    expect(pagePath('web_search')).toBe('Agent → Web search')
+    expect(pagePath('skills-edit')).toBe('Extensions → Skills')
+    expect(pagePath('about')).toBe('About')
+  })
+
+  it('goes back one level: an editor to its list, a page to the list of pages', () => {
+    expect(mobileBackTarget('tools')).toBe('index')
     expect(mobileBackTarget('plugins')).toBe('index')
     expect(mobileBackTarget('skills-edit')).toBe('skills')
     expect(mobileBackTarget('connectors-new')).toBe('connectors')
     expect(mobileBackTarget('skills')).toBe('index')
-    expect(mobileBackTarget('general')).toBe('index')
+    expect(mobileBackTarget('models')).toBe('index')
   })
 
   it('finds every indexed setting, and every old page by its name', () => {
-    const missing = SETTINGS_INDEX.filter((entry) => !searchSettings(entry.label, SETTINGS_SECTIONS, { desktop: true, capabilities: ['api.plugins'] }).some((hit) => hit.label === entry.label))
+    const missing = SETTINGS_INDEX.filter((entry) => !searchSettings(entry.label, SETTINGS_SECTIONS, { desktop: true }).some((hit) => hit.label === entry.label))
     expect(missing.map((entry) => entry.label)).toEqual([])
-    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces']) {
-      expect([old, searchSettings(old, SETTINGS_SECTIONS, { capabilities: ['api.plugins'] }).length > 0]).toEqual([old, true])
+    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Agent']) {
+      expect([old, searchSettings(old, SETTINGS_SECTIONS).length > 0]).toEqual([old, true])
     }
-    expect(SETTINGS_PAGES.map((p) => p.id)).toEqual(['tools', 'web_search', 'memory', 'sessions', 'workspaces'])
   })
 })

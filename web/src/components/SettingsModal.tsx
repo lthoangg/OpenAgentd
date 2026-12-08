@@ -25,7 +25,7 @@
  * above the status bar, border and motion as every other overlay.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
@@ -33,10 +33,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { parentSection as listOf, useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
+import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import {
   SETTINGS_GROUPS,
-  isTopLevel,
   mobileBackTarget,
   pageLabel,
   parentSection,
@@ -64,7 +63,6 @@ import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { WorkspacesSettingsPage } from '@/components/settings/pages/settings.workspaces'
 import { SessionsSettingsPage } from '@/components/settings/pages/settings.sessions'
-import { AgentSettingsPage } from '@/components/settings/pages/settings.agent'
 import { ExtensionsSettingsPage } from '@/components/settings/pages/settings.extensions'
 import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugins'
 
@@ -121,9 +119,9 @@ function SidebarRow({
   )
 }
 
-function GroupLabel({ children }: { children: string }) {
+function GroupLabel({ children, first = false }: { children: string; first?: boolean }) {
   return (
-    <p className="px-2.5 pt-4 pb-1 text-xs font-semibold text-(--color-text) select-none settings-rail:hidden">
+    <p className={cn('px-2.5 pb-1 text-xs font-semibold text-(--color-text) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
       {children}
     </p>
   )
@@ -187,12 +185,12 @@ function ModalSidebar({
         'settings-list:w-60 settings-list:px-2',
       )}
     >
-      {/* The first group (General) has no label, so the field keeps its own gap. */}
+      {/* The search field's own gap sits over the first heading (General). */}
       <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="mb-3 settings-rail:hidden" />
       <RailSearch onOpen={onOpenHit} />
       {search.searching && <SettingsSearchResults search={search} onOpen={onOpenHit} className="pt-0 settings-rail:hidden" />}
       <div className={cn('flex flex-1 flex-col', search.searching && 'settings-list:hidden')}>
-        {SETTINGS_GROUPS.map((group) => {
+        {SETTINGS_GROUPS.map((group, index) => {
           const items = sections.filter((s) => s.group === group.id)
           if (items.length === 0) return null
           // The footer group (About) sits apart at the bottom.
@@ -218,7 +216,7 @@ function ModalSidebar({
               aria-label={group.label ?? 'Pages'}
               className="settings-rail:mt-1.5 settings-rail:border-t settings-rail:border-(--color-border-subtle) settings-rail:pt-1.5 settings-rail:first:mt-0 settings-rail:first:border-t-0 settings-rail:first:pt-0"
             >
-              {group.label && <GroupLabel>{group.label}</GroupLabel>}
+              {group.label && <GroupLabel first={index === 0}>{group.label}</GroupLabel>}
               <div className="flex flex-col gap-0.5">
                 {items.map((item) => (
                   <SidebarRow
@@ -250,19 +248,14 @@ function SectionContent({
   section,
   selectedName,
   setSection,
-  openAt,
 }: {
   section: SettingsSection
   selectedName: string | null
   setSection: (s: SettingsSection, name?: string) => void
-  /** Open a page on one of its settings (Agent → History). */
-  openAt: (s: SettingsSection, anchor?: string) => void
 }) {
   switch (section) {
     case 'general':
       return <GeneralSettingsPage />
-    case 'agent':
-      return <AgentSettingsPage onOpen={openAt} />
     case 'switch_computer':
       return <SwitchComputerSettingsPage />
     case 'tools':
@@ -328,10 +321,6 @@ export function SettingsModal() {
     setSection(hit.section)
     setReveal(hit.kind === 'setting' ? { anchor: hit.anchor, nonce: Date.now() } : null)
   }
-  const openAt = (target: SettingsSection, anchor?: string) => {
-    setSection(target)
-    setReveal(anchor ? { anchor, nonce: Date.now() } : null)
-  }
   useEffect(() => {
     if (!open || !reveal) return undefined
     let tries = 0
@@ -382,22 +371,10 @@ export function SettingsModal() {
     >
       {/* Keyed by the page, so a new section fades in (``fast``). */}
       <div key={`${section}:${selectedName ?? ''}`} className="oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col">
-        {/* A page under one in the sidebar (a row of Agent): on a desktop,
-            a way back to it (the sidebar shows the parent; a phone has the
-            header's Back). Editors draw their own. */}
-        {!phone && backTarget !== 'index' && isTopLevel(backTarget) && listOf(section) === section && (
-          <div className="max-md:hidden mx-auto w-full max-w-3xl px-8 pt-4">
-            <Button type="button" variant="quiet" size="sm" className="-ml-2" aria-label={`Back to ${pageLabel(backTarget)}`} onClick={goBack}>
-              <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
-              {pageLabel(backTarget)}
-            </Button>
-          </div>
-        )}
         <SectionContent
           section={section}
           selectedName={selectedName}
           setSection={setSection}
-          openAt={openAt}
         />
       </div>
     </main>

@@ -7,16 +7,13 @@
 import { useEffect } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { LoadingSplash } from '@/components/LoadingSplash'
-import { SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
-import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
+import { SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { MOVED_SECTIONS, useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 
-/** Links to a page that split or moved: Extensions is its kinds now, Skills first. */
-const MOVED: Record<string, SettingsSection> = { extensions: 'skills' }
-
-/** The sidebar's pages and the pages under them; an editor needs its item, so links never name one. */
+/** A sidebar page, or where an old page went; an editor needs its item, so links never name one. */
 function sectionFrom(value: unknown): SettingsSection | undefined {
-  if (typeof value === 'string' && MOVED[value]) return MOVED[value]
-  return SETTINGS_SECTIONS.find((s) => s.id === value)?.id ?? SETTINGS_PAGES.find((p) => p.id === value)?.id
+  if (typeof value === 'string' && MOVED_SECTIONS[value]) return MOVED_SECTIONS[value]
+  return SETTINGS_SECTIONS.find((s) => s.id === value)?.id
 }
 
 export function SettingsPage() {

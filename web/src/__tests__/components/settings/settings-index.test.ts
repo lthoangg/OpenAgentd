@@ -4,16 +4,15 @@
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 
-import { SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
+import { SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { revealSetting, searchSettings, SETTINGS_INDEX } from '@/components/settings/settings-index'
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const PLUGINS = { capabilities: ['api.plugins'] }
 const labelsFor = (query: string, sections = SETTINGS_SECTIONS) =>
-  searchSettings(query, sections, PLUGINS).map((hit) => `${hit.kind}:${hit.section}:${hit.label}`)
+  searchSettings(query, sections).map((hit) => `${hit.kind}:${hit.section}:${hit.label}`)
 
 describe('searchSettings', () => {
   it('finds nothing for an empty query', () => {
@@ -53,7 +52,7 @@ describe('searchSettings', () => {
 
   it('scrolls to the page\'s own headings for the two plugin lists', () => {
     const anchors = Object.fromEntries(
-      searchSettings('plugins', SETTINGS_SECTIONS, PLUGINS).flatMap((hit) => (hit.kind === 'setting' && hit.section === 'plugins' ? [[hit.label, hit.anchor]] : [])),
+      searchSettings('plugins', SETTINGS_SECTIONS).flatMap((hit) => (hit.kind === 'setting' && hit.section === 'plugins' ? [[hit.label, hit.anchor]] : [])),
     )
     expect(anchors).toEqual({ 'Plugin folders': 'Plugin folders', 'Single-file plugins': 'Single-file plugins' })
   })
@@ -125,7 +124,7 @@ describe('searchSettings', () => {
   it('finds Plugins only when the server has them', () => {
     // Without the capability, Plugins is not among the visible sections (useVisibleSettingsSections).
     const without = SETTINGS_SECTIONS.filter((s) => s.id !== 'plugins')
-    expect(searchSettings('plugin folders', without, PLUGINS)).toEqual([])
+    expect(searchSettings('plugin folders', without)).toEqual([])
     expect(labelsFor('plugin folders')).toContain('setting:plugins:Plugin folders')
   })
 
@@ -140,7 +139,7 @@ describe('searchSettings', () => {
   })
 
   it('indexes only sections that exist', () => {
-    const ids = new Set([...SETTINGS_SECTIONS, ...SETTINGS_PAGES].map((s) => s.id as string))
+    const ids = new Set(SETTINGS_SECTIONS.map((s) => s.id as string))
     for (const entry of SETTINGS_INDEX) expect([entry.label, ids.has(entry.section)]).toEqual([entry.label, true])
   })
 })

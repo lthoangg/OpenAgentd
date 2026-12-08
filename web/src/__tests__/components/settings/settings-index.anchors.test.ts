@@ -11,17 +11,16 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { SETTINGS_INDEX } from '@/components/settings/settings-index'
-import { pageLabel, SETTINGS_PAGES, SETTINGS_SECTIONS, type TopLevelSection } from '@/components/settings/sections'
+import { pageLabel, SETTINGS_SECTIONS, type TopLevelSection } from '@/components/settings/sections'
 
 const SRC = fileURLToPath(new URL('../../../', import.meta.url))
 const P = 'components/settings/pages'
 
-/** The source files that render each page: the sidebar's, and the pages under them. */
+/** The source files that render each page of the sidebar. */
 const DESKTOP = [`${P}/settings.desktop.tsx`, 'components/settings/PetSettingsSection.tsx', 'components/settings/StartupSection.tsx']
-const PAGE_SOURCES: Record<TopLevelSection | (typeof SETTINGS_PAGES)[number]['id'], readonly string[]> = {
+const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   general: [`${P}/settings.general.tsx`, ...DESKTOP],
   models: [`${P}/settings.models.tsx`, 'components/settings/DefaultModelCard.tsx'],
-  agent: [`${P}/settings.agent.tsx`],
   switch_computer: [`${P}/settings.switch_computer.tsx`, 'components/AppBackendPanel.tsx', 'components/computers/ComputersList.tsx', 'components/NetworkAccessCard.tsx', 'components/DirectSessionsCard.tsx', `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],
   about: [`${P}/settings.about.tsx`],
   tools: [`${P}/settings.tools.tsx`],
@@ -45,7 +44,7 @@ function shows(source: string, text: string): boolean {
 
 describe('settings search anchors', () => {
   it('lists every page in the source map', () => {
-    expect(Object.keys(PAGE_SOURCES).sort()).toEqual([...SETTINGS_SECTIONS, ...SETTINGS_PAGES].map((s) => s.id).sort())
+    expect(Object.keys(PAGE_SOURCES).sort()).toEqual(SETTINGS_SECTIONS.map((s) => s.id).sort())
   })
 
   it('lands every result on text its page shows', () => {

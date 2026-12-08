@@ -15,17 +15,20 @@ import { immer } from 'zustand/middleware/immer'
 import { useUIStore, _registerCloseSettings } from './useUIStore'
 
 /**
- * Every page Settings can show: the ones in the sidebar, then the pages under
- * them (`sections.ts`). `-new` / `-edit` are the drill-down editors of a list.
+ * Every page Settings can show, each a row of the sidebar (`sections.ts`).
+ * `-new` / `-edit` are the drill-down editors of a list.
  */
 export const SETTINGS_SECTION_IDS = [
-  // The sidebar: General, Models & keys, Agent, Devices, the Extensions
-  // group (Skills, Connectors, Plugins), About.
   'general',
-  'models',
-  'agent',
   'switch_computer',
   'about',
+  // Agent: Models & keys, then what the agent uses and remembers.
+  'models',
+  'tools',
+  'web_search',
+  'memory',
+  'sessions',
+  'workspaces',
   // Extensions, one page per kind, and the editors a row opens.
   'skills',
   'skills-new',
@@ -34,12 +37,6 @@ export const SETTINGS_SECTION_IDS = [
   'connectors-new',
   'connectors-edit',
   'plugins',
-  // The rows of Agent, each its own page.
-  'tools',
-  'web_search',
-  'memory',
-  'sessions',
-  'workspaces',
 ] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTION_IDS)[number]
@@ -47,6 +44,22 @@ export type SettingsSection = (typeof SETTINGS_SECTION_IDS)[number]
 /** Whether `value` names a section (a saved or linked id may be stale). */
 export function isSettingsSection(value: unknown): value is SettingsSection {
   return (SETTINGS_SECTION_IDS as readonly unknown[]).includes(value)
+}
+
+/**
+ * Pages that joined or split into others, by their old id, for a saved
+ * section and a `/settings/<page>` link: Remote control (Devices), Desktop
+ * (General), Secrets (Models & keys); Extensions split into its kinds,
+ * Skills first; Agent's rows became pages of their own, Models & keys
+ * first; Blocked files is gone, so Tools opens.
+ */
+export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
+  remote: 'switch_computer',
+  desktop: 'general',
+  secrets: 'models',
+  extensions: 'skills',
+  agent: 'models',
+  blocked_files: 'tools',
 }
 
 /**
@@ -183,11 +196,7 @@ export const useSettingsStore = create<SettingsStore>()(
       // A section saved under an id that no longer exists opens General.
       merge: (persisted, current) => {
         const saved = (persisted as { section?: unknown } | undefined)?.section
-        // Pages that joined another: Remote control (Devices), Desktop (General),
-        // Secrets (Models & keys); Extensions split into its kinds, Skills first;
-        // Blocked files is gone, so its parent, Agent, opens.
-        const moved: Record<string, SettingsSection> = { remote: 'switch_computer', desktop: 'general', secrets: 'models', extensions: 'skills', blocked_files: 'agent' }
-        if (typeof saved === 'string' && moved[saved]) return { ...current, section: moved[saved] }
+        if (typeof saved === 'string' && MOVED_SECTIONS[saved]) return { ...current, section: MOVED_SECTIONS[saved] }
         return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'general' }
       },
     },

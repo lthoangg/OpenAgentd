@@ -14,12 +14,13 @@ with no word: a light sweeps over its name and target (`oa-shimmer`, one
 run of words so the sweep crosses both at once), as over a running call
 inside a script, and the meta column's timer counts. A 6px live mark
 (`ui/live-mark`: a still ink dot with a ring breathing out of it) leads
-the Working row of a folded turn ("Working" in sans, the step in mono), a
-phone's run bar above the composer, and the waiting line while something
+a phone's run bar above the composer and the waiting line while something
 is coming back (that line is a pill on the keycap wash). Its list is a
 menu: one wash covers a row and its quiet Stop, and a running chat or
 command shows the mark and "Running" in muted text, not a spinner chip;
 only Needs you keeps a chip. The sidebar keeps its spinner.
+The Working row of a folded turn has no mark: "Working" (sans, the step
+after it in mono) says it in words.
 A failed row shows its summary in error colour and an `exit 1` or
 `error` chip. Rows without details render as a `div`, not a button.
 A delegated agent's row is a button to its session, with its state in words

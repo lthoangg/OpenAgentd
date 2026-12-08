@@ -11,10 +11,9 @@
  *
  * While the agent works, the row reads "Working · 1m 12s · shell bun test":
  * how long the turn has run, then the step taking output (or the counts so
- * far). The live mark
- * (``ui/live-mark``) marks it, as it does a running step; no text blinks.
- * "Working" is a word, in sans; the step stays in mono, as a tool row names
- * it. A turn waiting on the user is not working, so its row shows the counts.
+ * far). The word says it on its own: no dot beside it, and no text blinks.
+ * "Working" is in sans; the step stays in mono, as a tool row names it. A
+ * turn waiting on the user is not working, so its row shows the counts.
  * A compaction divider ends the row before it, which then shows its counts;
  * the steps after the divider get a row of their own.
  *
@@ -28,7 +27,6 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import type { ContentBlock } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
-import { LiveMark } from '@/components/ui/live-mark'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
 import { foldWasOpen, useTranscriptFoldStore } from '@/stores/useTranscriptFoldStore'
 import { subscribeLiveClock } from '../ToolCall'
@@ -125,7 +123,6 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
           />
           {live ? (
             <>
-              <LiveMark className="mx-0.5" />
               <span className="shrink-0 font-sans font-semibold text-(--color-text)">Working</span>
               {elapsed && <span className="shrink-0 text-(--color-text-muted)">{` · ${elapsed}`}</span>}
               {doing && <span className="min-w-0 truncate">{` · ${doing}`}</span>}

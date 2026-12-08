@@ -170,6 +170,12 @@ describe('AssistantTurn — reader mode', () => {
     expect(screen.queryByText(/files? changed/)).toBeNull()
   })
 
+  it('says Working in words alone, with no live dot beside it', () => {
+    renderTurn(running, { isWorking: true })
+
+    expect(screen.getByRole('button', { name: /^Working/ }).querySelector('[data-live-mark]')).toBeNull()
+  })
+
   it('says how long the turn has been working, and keeps counting', () => {
     const clock = fakeClock(1_000_000)
     try {

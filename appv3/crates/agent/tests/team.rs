@@ -106,7 +106,7 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     // ── interrupt: the cut-off step reports nothing ──────────────────────
     call(json!({"message": "Check every crate.", "fork": false}), "code").await;
     wait_until("the copy's command to start", || copy_mock.calls.lock().unwrap().len() >= 4).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     let interrupted = call(json!({"action": "interrupt", "target": "agent#2", "message": "Only check the API crate."}), "code").await;
     assert!(interrupted.starts_with("agent#2 was interrupted and is now working on your message"), "{interrupted}");
     wait_until("the redirected report", || reports("agent#2")().iter().any(|t| t.contains("redirected report"))).await;
@@ -115,13 +115,13 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     // ── stop: no report, and a message resumes it ────────────────────────
     call(json!({"message": "Run the slow suite."}), "code").await;
     wait_until("the second copy's command to start", || copy_mock.calls.lock().unwrap().len() >= 6).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     let stopped = call(json!({"action": "stop", "target": "agent#3"}), "code").await;
     assert!(stopped.starts_with("agent#3 stopped. It sends no report."), "{stopped}");
     let w2 = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#3").await.unwrap().unwrap();
     let w2_sid = appv3_db::codec::api_uuid(&w2.session_id);
     wait_until("the stopped turn to end", || manager::find_live_session_serving_session(&w2_sid).is_some_and(|s| !s.is_busy())).await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert_eq!(status(&pool, &lead, "agent#3").await, "stopped");
     assert!(reports("agent#3")().is_empty(), "a stopped delegate reported: {:?}", reports("agent#3")());
     let again = call(json!({"action": "stop", "target": "agent#3"}), "code").await;

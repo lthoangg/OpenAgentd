@@ -27,6 +27,7 @@ use crate::delegation::state::TurnOutcome;
 use crate::session::TurnOrigin;
 use appv3_db::{self as db, DbPool, NewMessage};
 use serde_json::{json, Map};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// `extra` key of the note a restart leaves in the transcript:
@@ -49,8 +50,15 @@ pub const NOT_CONTINUED_NOTE: &str = "The server restarted again before the cont
 pub const MAX_RESUMES: i64 = 1;
 
 /// Pause between two continued sessions, so a restart with many running
-/// sessions does not send every request to the provider at once.
-const RESUME_SPACING: Duration = Duration::from_millis(250);
+/// sessions does not send every request to the provider at once: 250 ms
+/// unless a test sets it ([`set_resume_spacing`]).
+static RESUME_SPACING_MS: AtomicU64 = AtomicU64::new(250);
+
+/// Override the pause between continued sessions (tests only).
+#[doc(hidden)]
+pub fn set_resume_spacing(spacing: Duration) {
+    RESUME_SPACING_MS.store(spacing.as_millis() as u64, Ordering::Relaxed);
+}
 
 /// What [`resume_after_restart`] did, by session id (API form).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -119,7 +127,7 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
             }
         };
         if spaced {
-            tokio::time::sleep(RESUME_SPACING).await;
+            tokio::time::sleep(Duration::from_millis(RESUME_SPACING_MS.load(Ordering::Relaxed))).await;
         }
         spaced = true;
         match resume_lead(pool, &sid, &session, InflightState::of(Some(&row))).await {

@@ -40,19 +40,19 @@ async fn a_follow_up_to_a_working_delegate_joins_its_running_turn() {
     let child = lead.delegate_sid("agent#1").await;
     let member = manager::find_live_session_serving_session(&child).expect("the delegate is live");
     wait_until("the delegate's build to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
 
     // The sender follows up while the delegate is still building.
     let busy = call(serde_json::json!({"target": "agent#1", "message": "also run the tests"})).await;
     assert!(busy.starts_with("agent#1 is busy: it reads your message before its next step"), "{busy}");
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert_eq!(worker_mock.calls.lock().unwrap().len(), 1, "the follow-up started a second model call beside the running turn");
 
     // The build finishes; the delegate's own turn makes the next model call,
     // which parks on the quota wait.
     std::fs::write(&release, "").unwrap();
     wait_until("the delegate's next model call", || worker_mock.calls.lock().unwrap().len() >= 2).await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(member.is_busy(), "the delegate is parked in the quota wait");
     assert_eq!(worker_mock.calls.lock().unwrap().len(), 2, "a second turn made a model call beside the first");
     // The running turn read the follow-up before that call.
@@ -61,7 +61,7 @@ async fn a_follow_up_to_a_working_delegate_joins_its_running_turn() {
     // Stop reaches the only turn there is.
     appv3_agent::delegation::stop_all(pool, sid).await;
     wait_until("the delegate's turn to end", || !member.is_busy()).await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(!member.is_busy(), "a turn kept running after Stop");
     assert_eq!(worker_mock.calls.lock().unwrap().len(), 2, "a stopped delegate went on to another model call");
     assert_eq!(lead.link_status("agent#1").await, "stopped");

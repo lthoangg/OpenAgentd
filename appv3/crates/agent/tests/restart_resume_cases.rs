@@ -116,6 +116,8 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
     appv3_db::save_message(&pool, &unfinished, NewMessage::assistant(Some("All cleaned up.".into()))).await.unwrap();
     mark(&pool, &unfinished, InflightEvent::Start { resume: false }).await;
 
+    // Five marked sessions: no need to space them out for a mock provider.
+    restart_resume::set_resume_spacing(Duration::ZERO);
     let report = restart_resume::resume_after_restart(&pool).await;
     let mut continued = report.continued.clone();
     continued.sort();

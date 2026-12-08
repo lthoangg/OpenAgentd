@@ -229,12 +229,12 @@ async fn a_long_waited_command_checks_in_and_the_lead_decides_to_end_it() {
     let never = tmp.path().join("never");
     let l = lead(tmp.path(), vec![]).await;
     // The shell tool starts a waited command checking in every 30 minutes;
-    // the same start here checks in every second.
+    // the same start here checks in every 400 ms.
     let script = format!("echo building; {}", common::wait_for_file(&never, "built"));
     let mut cmd = tokio::process::Command::new("sh"); // posix-only: this test is unix-only
     cmd.args(["-c", &script]).stdin(std::process::Stdio::null()).process_group(0);
     let dir = appv3_core::settings::settings().data_dir.join("sessions").join(&l.sid).join(jobs::DIR);
-    let spec = jobs::Start { session_id: &l.sid, dir, command: "make build", description: "", wait: true, reports: true, check_in: Some(Duration::from_secs(1)) };
+    let spec = jobs::Start { session_id: &l.sid, dir, command: "make build", description: "", wait: true, reports: true, check_in: Some(Duration::from_millis(400)) };
     let job = jobs::start(cmd, spec).unwrap();
     l.script(MockProvider::text("Still building; I will keep waiting."));
     l.script(MockProvider::tool_call("k1", "shell", &json!({"command": jobs::end_command(&job)}).to_string()));

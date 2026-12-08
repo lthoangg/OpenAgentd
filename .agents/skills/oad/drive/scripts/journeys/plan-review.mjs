@@ -11,7 +11,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     content: `# Ship it ${run}\n\n**Outcome:** the endpoint ships (${rev}).\n\n## Approach\n\n1. ${passage}\n2. **Wire the endpoint ${run}.** Route it. *Checkpoint:* it answers.\n\n**Done when:** the endpoint answers ${run}.`,
     submit: true,
   })
-  // The same words on the transcript row and the composer's card or line.
+  // The same words on the transcript row and the strip above the composer.
   const review = page.getByText(/^Needs you · plan rev \d+/).first()
   // Every Approve on screen waits while comments are pending.
   const approvesDisabled = async () => {
@@ -21,9 +21,9 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
   }
   // The plan's line, not the prompt that carried it.
   const planLine = page.getByText(passage, { exact: true })
-  // One place answers: the Plan tab's footer while it is on screen, the composer's card otherwise.
+  // Only the Plan tab answers; the composer stays a composer.
   const replyButton = (label) => page.getByRole("button", { name: label, exact: true }).first()
-  // The phone opens the plan from the composer's card; the desktop dock opens it by itself.
+  // The phone opens the plan from the strip above the composer; the desktop dock opens it by itself.
   const openPlan = async () => {
     if (phone) await page.getByRole("button", { name: "Open plan" }).filter({ visible: true }).last().click()
     await expect(replyButton("Reply in chat")).toBeVisible()
@@ -40,9 +40,12 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(planLine).toBeVisible()
     await expect(page.getByLabel("Feedback on the plan")).toHaveCount(0)
     await expect(page.getByText("Select plan text to comment, or reply in chat")).toBeVisible()
+    // The composer stays a composer for a reply.
+    await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
     if (!phone) {
-      // The Plan tab answers, so the composer keeps one line and no buttons of its own.
-      await expect(page.getByText(/· open in the canvas ·/)).toBeVisible()
+      // The Plan tab on screen answers and names its keys; the strip steps aside.
+      await expect(page.getByText(/Select plan text to comment, or reply in chat · .+ approves/)).toBeVisible()
+      await expect(page.locator("[data-plan-waiting]")).toHaveCount(0)
       await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1)
       await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
     }
@@ -50,12 +53,9 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
 
   await step("the user comments on a passage", async () => {
     if (!phone) {
-      // With nothing to move, the Plan tab's Reply in chat still gives the
-      // message box back (it once left the one-line card, with no box to type in).
+      // With nothing to move, the Plan tab's Reply in chat focuses the message box.
       await replyButton("Reply in chat").click()
-      await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
-      expect((await page.getByRole("textbox", { name: "Message input" }).boundingBox()).height).toBeGreaterThan(15)
     }
     await planLine.selectText()
     await page.getByRole("button", { name: "Comment on selection" }).click()
@@ -71,8 +71,12 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(page.getByText("Plan comments · 1 comment")).toBeVisible()
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
     if (phone) {
-      // The sheet closed on the chat; the plan waits in the thread's review card.
-      await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" }).last()).toBeVisible()
+      // The sheet closed on the chat; the strip above the composer opens the
+      // plan, so the transcript row has no link of its own.
+      await expect(page.locator("[data-plan-waiting]").getByRole("button", { name: "Open plan" })).toBeVisible()
+      await expect(page.locator("[data-plan-waiting]")).toContainText(`Ship it ${run}`)
+      await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: /^Approve/ }).filter({ visible: true })).toHaveCount(0)
       // The plan's page parks beside the screen a moment after it closes, and
       // showing its open tab then slid the whole chat off the left edge until
       // the next keystroke. Nothing on screen marks that moment, hence the wait.
@@ -122,7 +126,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     if (!phone) await page.getByRole("button", { name: "Change turns" }).click()
     await expect(page.getByLabel("Turns for this goal")).toBeEnabled()
     await page.getByLabel("Turns for this goal").fill("1")
-    // On a phone the plan sheet covers the composer's copy: the one on screen.
+    // The Plan tab's own button (a phone's closed plan page keeps it off screen).
     await page.getByRole("button", { name: "Approve and keep going (1 turn)" }).filter({ visible: true }).last().click()
     await expect(review).toHaveCount(0)
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)

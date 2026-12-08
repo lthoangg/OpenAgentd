@@ -1,24 +1,24 @@
 /**
- * Where a plan review answers is decided once (``planAnswerPlace``): the
- * Plan tab while the shell says it is on screen, else a mounted composer
- * card, else nowhere (the transcript row then links to the plan).
+ * Where an open plan review shows is decided once (``planShownPlace``): the
+ * Plan tab while the shell says it is on screen (the decision is there),
+ * else a mounted strip that links to it, else nowhere (the transcript row
+ * then links to the plan).
  */
 import { afterEach, describe, expect, it } from 'bun:test'
-import { planAnswerPlace, resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
+import { planShownPlace, resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
 
 afterEach(resetPlanSurface)
 
-describe('planAnswerPlace', () => {
-  it('is the tab while it shows, the composer card while one is mounted, and none otherwise', () => {
-    expect(planAnswerPlace({ tabShown: false, cards: 0 })).toBe('none')
-    expect(planAnswerPlace({ tabShown: false, cards: 1 })).toBe('composer')
-    expect(planAnswerPlace({ tabShown: true, cards: 0 })).toBe('tab')
-    // The tab wins: the composer card stays mounted and shrinks to one line.
-    expect(planAnswerPlace({ tabShown: true, cards: 2 })).toBe('tab')
+describe('planShownPlace', () => {
+  it('is the tab while it shows, a link while a strip is mounted, and none otherwise', () => {
+    expect(planShownPlace({ tabShown: false, links: 0 })).toBe('none')
+    expect(planShownPlace({ tabShown: false, links: 1 })).toBe('link')
+    expect(planShownPlace({ tabShown: true, links: 0 })).toBe('tab')
+    expect(planShownPlace({ tabShown: true, links: 2 })).toBe('tab')
   })
 
   it('reads the store', () => {
-    usePlanSurface.setState({ cards: 1 })
-    expect(planAnswerPlace(usePlanSurface.getState())).toBe('composer')
+    usePlanSurface.setState({ links: 1 })
+    expect(planShownPlace(usePlanSurface.getState())).toBe('link')
   })
 })

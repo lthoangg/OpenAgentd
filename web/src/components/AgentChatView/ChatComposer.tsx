@@ -26,6 +26,7 @@ import type { InputComposerHandle } from '../InputComposer'
 import { useSteerConfirm } from '../InputComposer/steer-confirm'
 import { useComposerNeed } from '../composer/useComposerNeed'
 import { ComposerNeedSlot, useNeedReply } from './ComposerNeedSlot'
+import { PlanWaitingStrip } from '../PlanReview/PlanWaitingStrip'
 import { HandledByStrip } from './HandledByStrip'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { deliverFromComposer, pushStoppedToast, stopTurn } from './heldMessages'
@@ -154,8 +155,9 @@ export function ChatComposer({
   // The child composer's ref is set before this runs.
   useEffect(() => { onMount?.() }, [onMount])
 
-  // A question, a plan to approve or a stopped run takes the box's place;
-  // Reply in chat gives it back (ComposerNeedSlot).
+  // A question or a stopped run takes the box's place; Reply in chat gives
+  // it back (ComposerNeedSlot). A plan to approve leaves the box alone and
+  // shows a strip above it (PlanWaitingStrip).
   const { shown: need, reply, showAgain } = useNeedReply(useComposerNeed())
   const replyInChat = useCallback(() => {
     reply()
@@ -341,6 +343,7 @@ export function ChatComposer({
       ) : null}
       aboveComposer={(
         <>
+          <PlanWaitingStrip />
           {/* Another session handed this one its work and is waiting on it.
               The desktop header names it (HeaderCrumb); narrow windows and
               phones keep the strip. */}

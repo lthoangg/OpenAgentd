@@ -4,9 +4,9 @@
  *
  * It marks where the agent submitted the plan, says how the review ended, and
  * opens the plan. It never decides the review: Approve and Reply in chat
- * live in one place at a time, the composer's card (ComposerPlanReview) or
- * the Plan tab (``plan-surface``); while either shows, the waiting row is a
- * record with no link of its own. Comments sent with
+ * live in the Plan tab, and the composer's strip links to it
+ * (``plan-surface``); while either shows, the waiting row is a record with
+ * no link of its own. Comments sent with
  * Reply in chat close the review as superseded and show in the user's
  * message; an older review answered with Request changes still shows its
  * comments here.
@@ -29,7 +29,7 @@ import { openQuestion } from '@/stores/useAgentStore/question-state'
 import type { AgentStoreState, ResolvedQuestion } from '@/stores/useAgentStore'
 import type { PendingQuestion } from '@/api/question-types'
 import { parsePlanReview } from './plan-comments'
-import { planAnswerPlace, usePlanSurface } from './plan-surface'
+import { planShownPlace, usePlanSurface } from './plan-surface'
 
 /** Mirrors the pending-question placeholder the server writes as the result. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -208,7 +208,7 @@ export function PlanReviewCard({
 }) {
   const openReview = useAgentStore(selectOpenReview)
   const resolved = useAgentStore((state) => (toolCallId ? state.resolvedQuestions[toolCallId] : undefined))
-  const shownElsewhere = usePlanSurface((s) => planAnswerPlace(s) !== 'none')
+  const shownElsewhere = usePlanSurface((s) => planShownPlace(s) !== 'none')
 
   const open = openReview !== null && openReview.toolCallId === toolCallId
   const state = planReviewState({ open, resolved, result, done })
@@ -231,10 +231,9 @@ export function PlanReviewCard({
   )
 
   if (open) {
-    // The decision is in one place (the composer's card or the Plan tab), so
-    // the thread keeps one line: where the plan came in, in the same words.
-    // Its link shows only while neither place is on screen (the composer
-    // was given back with Reply in chat, and the tab is closed).
+    // The decision is in the Plan tab, so the thread keeps one line: where
+    // the plan came in, in the same words. Its link shows only while neither
+    // the tab nor the composer's strip is on screen.
     return (
       <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
         <div className="flex min-h-9 items-center gap-3 py-1 pr-1.5 pl-3">

@@ -39,7 +39,7 @@ function composer() {
 
 beforeEach(() => {
   clearPlanReviewDrafts()
-  usePlanCommentsInChat.setState({ block: null, repliedReview: null })
+  usePlanCommentsInChat.setState({ block: null })
   useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(REVIEW) })
 })
 
@@ -57,7 +57,7 @@ describe('useChatPlanComments', () => {
     expect(handle.addPlanComments.mock.calls).toEqual([[BLOCK]])
     expect(handle.appendValue.mock.calls).toEqual([['Old note', { paragraph: true }]])
     expect(setWorkspacePanel.mock.calls).toEqual([[null]])
-    // Said at once, so the plan in the box's place gives the box back.
+    // Said at once, so the Plan tab knows comments wait in the box.
     expect(usePlanCommentsInChat.getState().block).toBe(BLOCK)
     // Focus waits for the render that shows the box.
     expect(handle.focus).not.toHaveBeenCalled()
@@ -74,8 +74,6 @@ describe('useChatPlanComments', () => {
     expect(handle.addPlanComments).not.toHaveBeenCalled()
     expect(handle.appendValue).not.toHaveBeenCalled()
     expect(setWorkspacePanel).not.toHaveBeenCalled()
-    // The box comes back for the open review, so focus has somewhere to land.
-    expect(usePlanCommentsInChat.getState().repliedReview).toBe('q-1')
     await new Promise((r) => setTimeout(r, 0))
     expect(handle.focus).toHaveBeenCalledTimes(1)
   })

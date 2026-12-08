@@ -11,7 +11,7 @@ import { openQuestion } from '@/stores/useAgentStore/question-state'
 import type { InputComposerHandle } from '../InputComposer'
 import { readPlanReviewDraft, writePlanReviewDraft } from '../PlanReview/plan-comments'
 import { composeWithPlanComments, type PlanCommentsBlock, type PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
-import { replyToPlanInChat, setPlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
+import { setPlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { sendFromComposer } from './heldMessages'
 
 export function useChatPlanComments({ workspace, isMobile, inputRef, setWorkspacePanel }: {
@@ -21,14 +21,10 @@ export function useChatPlanComments({ workspace, isMobile, inputRef, setWorkspac
   setWorkspacePanel: (panel: null) => void
 }) {
   const handleSendPlanComments = useCallback(({ block, text }: PlanCommentsHandoff) => {
-    // The box comes back for this review even with nothing to move: the
-    // composer's card stood in its place, so there was nowhere to type.
-    const review = openQuestion(useAgentStore.getState())
-    if (review?.kind === 'plan_review') replyToPlanInChat(review.id)
     if (block) {
       inputRef.current?.addPlanComments(block)
-      // Said now, not after the box reports its chip: the plan in the box's
-      // place gives the box back at once (``useNeedReply``), so focus lands.
+      // Said now, not after the box reports its chip, so the Plan tab's
+      // Approve waits for them at once.
       setPlanCommentsInChat(block)
     }
     if (text?.trim()) inputRef.current?.appendValue(text.trim(), { paragraph: true })

@@ -43,7 +43,7 @@ export const STATUS = {
 
 /**
  * A plan waiting for its review, in the same words on the transcript row,
- * the composer card, the Plan tab and what a screen reader hears:
+ * the composer's strip, the Plan tab and what a screen reader hears:
  * "Needs you · plan rev 2".
  */
 export function planReviewLabel(revision: number | null | undefined): string {

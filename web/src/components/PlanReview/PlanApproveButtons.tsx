@@ -1,13 +1,13 @@
 /**
- * The two answers to a plan, drawn by whichever place answers it (one place
- * at a time, see ``plan-surface``): Approve, and — when the plan has a Done
+ * The two answers to a plan, drawn in the Plan tab's footer (see
+ * ``plan-surface``): Approve, and — when the plan has a Done
  * when to check against — Approve and keep going, which starts a goal with
  * the real turn count in its name. The count is changed from the button's
  * own ⌄ (a small popover with the turns and what keeping going means), so
  * it shows once. Settings → Chats' "keep going by default" makes the
  * keep-going answer the main (primary) one; otherwise Approve is. ⌘↵
- * approves and ⌘⇧↵ keeps going wherever the review is open (the composer
- * slot owns the keys and says so with `planApprovalKeysHint`).
+ * approves and ⌘⇧↵ keeps going while the tab is on screen
+ * (``PlanAnswerKeys``; the footer says so with `planApprovalKeysHint`).
  */
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 import { KeepGoingTurns } from './KeepGoingControl'
 import type { PlanDecision } from './usePlanDecision'
 
-/** "⌘↵ approves · ⌘⇧↵ keeps going", under the composer card's answers. */
+/** "⌘↵ approves · ⌘⇧↵ keeps going", in the Plan tab's footer hint. */
 export function planApprovalKeysHint(os: OS, canKeepGoing: boolean): string {
   const yes = `${formatChord({ key: 'Enter', mod: true }, os)} approves`
   return canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes
@@ -26,13 +26,10 @@ export function planApprovalKeysHint(os: OS, canKeepGoing: boolean): string {
 
 /**
  * Where the answers are drawn:
- * - ``card``: the composer's card on a desktop window;
- * - ``card-phone``: the composer's card on a phone, which changes the turns
- *   on the Plan tab;
  * - ``footer``: the Plan tab's footer, inside an ``@container``;
  * - ``deck``: a phone's Plan tab, whose turns have a row of their own.
  */
-export type PlanAnswersLayout = 'card' | 'card-phone' | 'footer' | 'deck'
+export type PlanAnswersLayout = 'footer' | 'deck'
 
 /**
  * Per layout: the keep-going button's words (its name always keeps the whole
@@ -40,9 +37,7 @@ export type PlanAnswersLayout = 'card' | 'card-phone' | 'footer' | 'deck'
  * turns)" below 28rem of its container, so the footer's answers keep to one
  * row in a narrow canvas; ``short`` reads "Keep going".
  */
-const LAYOUTS: Record<PlanAnswersLayout, { label: 'whole' | 'fit' | 'short'; turnsMenu: boolean }> = {
-  card: { label: 'whole', turnsMenu: true },
-  'card-phone': { label: 'whole', turnsMenu: false },
+const LAYOUTS: Record<PlanAnswersLayout, { label: 'fit' | 'short'; turnsMenu: boolean }> = {
   footer: { label: 'fit', turnsMenu: true },
   deck: { label: 'short', turnsMenu: false },
 }
@@ -94,12 +89,12 @@ export function PlanApproveButtons({
             disabled={blocked || decision.submitting || decision.keepGoingTurnsProblem !== null}
             onClick={() => answer(true)}
           >
-            {label === 'short' ? 'Keep going' : label === 'fit' ? (
+            {label === 'short' ? 'Keep going' : (
               <>
                 <span className="@md:hidden">{decision.keepGoingLabel.replace(/^Approve and keep going/, 'Keep going')}</span>
                 <span className="hidden @md:inline">{decision.keepGoingLabel}</span>
               </>
-            ) : decision.keepGoingLabel}
+            )}
           </Button>
           {turnsMenu && (
             <Popover>

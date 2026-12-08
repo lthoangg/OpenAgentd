@@ -8,18 +8,17 @@ and replies in the chat.
 
 - The Plan tab shows the plan with a review footer: comments, **Reply in
   chat** and **Approve**. There is no feedback box.
-- One place answers at a time. While the Plan tab is on screen beside the
-  chat, its footer has the answers and the composer keeps one line
-  ("Needs you · plan rev N · open in the canvas · ⌘↵ Approve · ⌘⇧↵ Keep
-  going") with no buttons; ⌘↵ and ⌘⇧↵ still answer. Otherwise the composer's
-  card answers and offers **Open plan**. The transcript row links to the
-  plan only while neither shows it.
+- Only the Plan tab answers: its footer has **Approve**, **Approve and keep
+  going** and **Reply in chat**, and its hint names ⌘↵ / ⌘⇧↵, which answer
+  only while the tab is on screen and never from the chat box. The composer
+  stays a composer; above it a strip ("Needs you · plan rev N · <title>",
+  **Open plan**) opens the plan, and steps aside while the tab is on screen.
+  The transcript row links to the plan only while neither shows it.
 - Selecting plan text offers **Comment on selection**; the comment is listed
   in the footer and Approve waits until it is sent or removed.
 - **Reply in chat (N)** moves the comments into the chat box as one
   "Plan comments" chip and focuses the box. A phone closes the plan sheet.
-  With no comments, **Reply in chat** gives the message box back in the
-  composer card's place and focuses it.
+  With no comments, **Reply in chat** focuses the message box.
 - Sending it is a normal message: the bubble shows the typed text and a
   **Plan comments** card; the server stores a `<plan-comments>` block; the
   review closes as superseded and the model reads the block.
@@ -33,7 +32,7 @@ and replies in the chat.
 
 - Ask for a plan (Plan mode). Desktop: the Plan tab opens in the canvas
   by itself, once the plan has loaded. Phone: tap **Open plan** on the
-  "Needs you · plan rev N" card in the chat box's place.
+  "Needs you · plan rev N" strip above the chat box.
 
 ## Driving it with Playwright
 
@@ -50,14 +49,13 @@ and replies in the chat.
 
 ## Gotchas
 
-- The plan card and the Plan tab wait for the plan (`usePlanLoadedFor`): the
-  card arrives at full height with the plan's name and Approve and keep going,
-  and the canvas opens straight on the Plan tab. A check that expects the
-  card right after the `plan` call must wait for it, not for "A plan to
-  review".
+- The strip and the Plan tab wait for the plan (`usePlanLoadedFor`): the
+  strip arrives with the plan's name, and the canvas opens straight on the
+  Plan tab. A check that expects the strip right after the `plan` call must
+  wait for it.
 
 - The text "Needs you · plan rev N" shows on the transcript row and the
-  composer's card or line ("Needs you · plan to review" in the Result tab);
+  strip above the composer ("Needs you · plan to review" in the Result tab);
   take the first match.
 - On a phone the closed plan page parks beside the screen. Anything that
   calls `scrollIntoView` on an element in it scrolls `<body>` and slides the

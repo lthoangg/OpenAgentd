@@ -1,24 +1,24 @@
 /**
- * Where a plan review answers (one place at a time). The decision is drawn
- * once: the Plan tab's footer while the tab is on screen beside the chat,
- * otherwise the composer's card (``ComposerPlanReview``), which then offers
- * **Open plan**. While the tab answers, the composer keeps one line naming
- * it, and ⌘↵ / ⌘⇧↵ still answer from anywhere. The transcript's row is a
- * record: it links to the plan only while neither place shows it.
+ * Where an open plan review shows. The decision (Approve, Keep going, Reply
+ * in chat, ⌘↵ / ⌘⇧↵) lives only with the plan, in the Plan tab. While the
+ * tab is not on screen, the strip above the chat composer
+ * (``PlanWaitingStrip``) names the plan and opens it; the composer stays a
+ * composer. The transcript's row is a record: it links to the plan only
+ * while neither shows it.
  *
  * ``tabShown`` is set by the chat shell (the dock is open on the Plan tab,
- * on a window wider than a phone's); ``cards`` counts the composer cards
- * mounted. ``planAnswerPlace`` reads the one answer from both.
+ * on a window wider than a phone's); ``links`` counts the strips mounted.
+ * ``planShownPlace`` reads the one answer from both.
  */
 import { useEffect } from 'react'
 import { create } from 'zustand'
 
 interface PlanSurface {
   tabShown: boolean
-  cards: number
+  links: number
 }
 
-export const usePlanSurface = create<PlanSurface>(() => ({ tabShown: false, cards: 0 }))
+export const usePlanSurface = create<PlanSurface>(() => ({ tabShown: false, links: 0 }))
 
 /** The chat shell says whether the Plan tab is on screen. */
 export function usePlanTabShown(shown: boolean): void {
@@ -28,27 +28,27 @@ export function usePlanTabShown(shown: boolean): void {
   }, [shown])
 }
 
-/** A composer card stands for the review while mounted. */
-export function usePlanCardHost(): void {
+/** A link to the plan (the composer's strip) is on screen while mounted. */
+export function usePlanLinkHost(): void {
   useEffect(() => {
-    usePlanSurface.setState((s) => ({ cards: s.cards + 1 }))
-    return () => usePlanSurface.setState((s) => ({ cards: Math.max(0, s.cards - 1) }))
+    usePlanSurface.setState((s) => ({ links: s.links + 1 }))
+    return () => usePlanSurface.setState((s) => ({ links: Math.max(0, s.links - 1) }))
   }, [])
 }
 
 /**
- * Where the review answers: the Plan tab while it is on screen (a mounted
- * composer card then shrinks to one line), else a composer card, else
- * nowhere on screen, so the transcript's row links to the plan.
+ * Where the open review shows: the Plan tab while it is on screen, else a
+ * strip that links to it, else nowhere, so the transcript's row links to
+ * the plan.
  */
-export type PlanAnswerPlace = 'tab' | 'composer' | 'none'
+export type PlanShownPlace = 'tab' | 'link' | 'none'
 
-export function planAnswerPlace(s: PlanSurface): PlanAnswerPlace {
+export function planShownPlace(s: PlanSurface): PlanShownPlace {
   if (s.tabShown) return 'tab'
-  return s.cards > 0 ? 'composer' : 'none'
+  return s.links > 0 ? 'link' : 'none'
 }
 
 /** Test seam. */
 export function resetPlanSurface(): void {
-  usePlanSurface.setState({ tabShown: false, cards: 0 })
+  usePlanSurface.setState({ tabShown: false, links: 0 })
 }

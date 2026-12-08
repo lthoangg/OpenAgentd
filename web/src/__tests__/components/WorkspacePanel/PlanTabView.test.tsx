@@ -23,6 +23,8 @@ import { clearPlanReviewDrafts, readPlanReviewDraft, writePlanReviewDraft } from
 import type { PlanCommentsHandoff } from '@/components/PlanReview/plan-comments-block'
 import { usePlanCommentsInChat } from '@/components/PlanReview/plan-comments-in-chat'
 import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision'
+import { resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
+import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import type { ContentBlock, SessionGoal, SessionPlan } from '@/api/types'
@@ -107,6 +109,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetPlanSurface()
+  _resetKeyboardForTests()
   useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {}, leadName: null, agentStreams: {} })
 })
 
@@ -214,14 +218,13 @@ describe('PlanTabView', () => {
   it('shows the review footer while a plan review is open', () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
-    // The same words as the composer card and the transcript: Needs you.
+    // The same words as the composer's strip and the transcript: Needs you.
     expect(screen.getByText('Needs you')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in chat' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reply in chat' }).getAttribute('data-variant')).toBe('quiet')
-    // How to comment, at every width: selecting text is the only way in, and
-    // the composer card beside the plan already says which keys answer.
-    expect(screen.getByText('Select plan text to comment, or reply in chat')).toBeTruthy()
-    expect(screen.queryByText(planApprovalKeysHint(getPlatform().os, false))).toBeNull()
+    // How to comment (selecting text is the only way in), then the keys that
+    // answer: they are the plan's, so the tab says them.
+    expect(screen.getByText(`Select plan text to comment, or reply in chat · ${planApprovalKeysHint(getPlatform().os, false)}`)).toBeTruthy()
     // Feedback is written in the chat composer: no box of its own.
     expect(screen.queryByLabelText('Feedback on the plan')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -240,6 +243,52 @@ describe('PlanTabView', () => {
     ]) {
       expect(column.contains(control)).toBe(true)
     }
+  })
+
+  describe('the keys that answer', () => {
+    // The platform's own modifier: ⌘ on macOS, Ctrl elsewhere.
+    const mod = ['macos', 'ios'].includes(getPlatform().os) ? { metaKey: true } : { ctrlKey: true }
+    const approveKey = (target: Element | Window = window) => fireEvent.keyDown(target, { key: 'Enter', ...mod })
+
+    it('approves with ⌘↵ from inside the tab', async () => {
+      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+      usePlanSurface.setState({ tabShown: true })
+      renderTab()
+      approveKey(screen.getByRole('button', { name: 'Approve' }))
+      await waitFor(() => expect(answerCalls()).toHaveLength(1))
+      expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']] })
+    })
+
+    it('approves with ⌘↵ while focus is nowhere in particular and the tab is on screen', async () => {
+      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+      usePlanSurface.setState({ tabShown: true })
+      renderTab()
+      approveKey(document.body)
+      await waitFor(() => expect(answerCalls()).toHaveLength(1))
+    })
+
+    it('leaves ⌘↵ to the chat box: typing a reply there never approves', async () => {
+      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+      usePlanSurface.setState({ tabShown: true })
+      renderTab()
+      const box = document.body.appendChild(document.createElement('textarea'))
+      try {
+        box.focus()
+        approveKey(box)
+        await new Promise((r) => setTimeout(r, 20))
+        expect(answerCalls()).toHaveLength(0)
+      } finally {
+        box.remove()
+      }
+    })
+
+    it('answers nothing while the tab is not on screen', async () => {
+      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+      renderTab()
+      approveKey(document.body)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(answerCalls()).toHaveLength(0)
+    })
   })
 
   it('ignores an ask_user question: only plan reviews get the footer', () => {
@@ -522,7 +571,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
     expect(screen.queryByRole('checkbox', { name: 'Keep going until done' })).toBeNull()
   })
 
-  it('reads as the composer card: Approve, then Approve and keep going with the turns behind its ⌄, once', async () => {
+  it('reads Approve, then Approve and keep going with the turns behind its ⌄, once', async () => {
     goalSettings = { ...goalSettings, max_turns: 30 }
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })

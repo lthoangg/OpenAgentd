@@ -46,6 +46,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { usePlatform } from '@/hooks/use-platform'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { dismissKeyboard } from '@/hooks/use-mobile-viewport'
@@ -65,7 +66,8 @@ import { workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { KeepGoingTurns } from '../PlanReview/KeepGoingControl'
-import { PlanApproveButtons } from '../PlanReview/PlanApproveButtons'
+import { PlanAnswerKeys } from '../PlanReview/PlanAnswerKeys'
+import { PlanApproveButtons, planApprovalKeysHint } from '../PlanReview/PlanApproveButtons'
 import { PlanCommentsSendRow, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
 import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
@@ -176,6 +178,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // where they sit on the soft keyboard; the footer compacts while it is up.
   const mobile = useIsMobile()
   const keyboardOpen = useKeyboardOpen()
+  const { os } = usePlatform()
+  const rootRef = useRef<HTMLDivElement>(null)
   const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, onOpenFile, onOpenPreview), [workspace, onOpenFile, onOpenPreview])
 
@@ -340,9 +344,10 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       : comments.length || commentsInChat
         ? UNSENT_COMMENTS_HINT
         : null
-  // How to comment, at every width: selecting text is the only way in. The
-  // keys that answer are on the composer card beside the plan.
-  const footerHint = approveHint ?? decision.keepGoingTurnsProblem ?? REPLY_HINT
+  // How to comment, at every width: selecting text is the only way in. Then
+  // the keys that answer, where there is a keyboard to press them.
+  const footerHint = approveHint ?? decision.keepGoingTurnsProblem
+    ?? (mobile ? REPLY_HINT : `${REPLY_HINT} · ${planApprovalKeysHint(os, decision.canKeepGoing)}`)
 
   const startEditing = () => {
     moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })
@@ -481,7 +486,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     )
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       <CanvasToolbar className="pr-1.5">
         <span className="text-xs text-(--color-text)">Plan</span>
         <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>
@@ -671,6 +676,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         // (``oa-review-column``, index.css), so a wide or maximized dock does
         // not stretch it across the screen.
         <div data-plan-review-footer="" className={mobile ? REVIEW_BAND_MOBILE : REVIEW_BAND_DESKTOP}>
+          <PlanAnswerKeys decision={decision} blocked={approveHint !== null} within={rootRef} />
           <div className="oa-review-column @container space-y-1.5">
             {comments.length > 0 && (!compactFooter || showComments) && (
               <CommentList
@@ -712,8 +718,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 <ErrorDetails of="the plan answer" error={decision.errorDetail} />
               </div>
             )}
-            {/* One row at the end, as the composer card's: Reply in chat,
-                Approve, Approve and keep going (its turns behind its ⌄). */}
+            {/* One row at the end: Reply in chat, Approve, Approve and keep
+                going (its turns behind its ⌄). */}
             <ReviewDeck className={cn('mt-0 justify-end', mobile ? undefined : 'flex-wrap')}>
               <Button
                 type="button"
@@ -726,7 +732,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               >
                 <span className="truncate">{unsentHere > 0 ? `Reply in chat (${unsentHere})` : 'Reply in chat'}</span>
               </Button>
-              {/* The composer card's two answers, in its words and order. */}
               <PlanApproveButtons
                 decision={decision}
                 blocked={approveHint !== null}

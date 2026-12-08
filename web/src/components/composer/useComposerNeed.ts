@@ -1,8 +1,10 @@
 /**
- * What, if anything, takes the composer's place (``NeedFrame``): the open
- * question, the plan waiting for approval, or the error a finished run
- * stopped on. One at a time, in that order. ``id`` changes with each new
- * need, so a "Reply in chat" for one does not hide the next.
+ * What, if anything, the agent needs: the open question, the plan waiting
+ * for approval, or the error a finished run stopped on. One at a time, in
+ * that order. A question or an error takes the composer's place
+ * (``NeedFrame``); a plan is answered in the Plan tab, so the slot draws
+ * nothing for it (``ComposerNeedSlot``). ``id`` changes with each new need,
+ * so a "Reply in chat" for one does not hide the next.
  */
 import { useEffect, useState } from 'react'
 import type { ContentBlock } from '@/api/types'
@@ -58,7 +60,7 @@ function needOf(state: AgentStoreState): ComposerNeed | null {
 
 /**
  * Whether the plan for the plan review ``reviewId`` has loaded, so what shows
- * it (the composer's card, the canvas's Plan tab) arrives whole instead of
+ * it (the composer's strip, the canvas's Plan tab) arrives whole instead of
  * swapping its words and growing a frame later. The review can come before
  * the cache knows of the plan (it held "no plan" from when the chat opened):
  * then it fetches the plan once and waits, and shows anyway if there is still

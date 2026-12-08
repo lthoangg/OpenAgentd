@@ -27,14 +27,6 @@ function draw(layout: PlanAnswersLayout) {
 }
 
 describe('PlanApproveButtons layout', () => {
-  it('card: the whole answer, turns behind its ⌄', () => {
-    expect(draw('card')).toEqual({ text: 'Approve and keep going (50 turns)', turnsMenu: true })
-  })
-
-  it('card-phone: the whole answer, turns changed on the Plan tab', () => {
-    expect(draw('card-phone')).toEqual({ text: 'Approve and keep going (50 turns)', turnsMenu: false })
-  })
-
   it('footer: words that fit the footer, turns behind its ⌄', () => {
     expect(draw('footer')).toEqual({ text: 'Keep going (50 turns)Approve and keep going (50 turns)', turnsMenu: true })
   })

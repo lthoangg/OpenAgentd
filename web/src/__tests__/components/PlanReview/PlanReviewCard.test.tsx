@@ -97,8 +97,8 @@ describe('PlanReviewCard', () => {
     const frame = container.querySelector('[data-question-waiting]') as HTMLElement
     expect(frame).not.toBeNull()
     // One row: the wait, with its revision, and Open plan while nothing else
-    // shows the plan. The plan's title and its answers are in the chat box
-    // or the Plan tab.
+    // shows the plan. The plan's title is in the chat box's
+    // strip or the Plan tab.
     expect(frame.children).toHaveLength(1)
     expect(frame.textContent).toBe('Needs you · plan rev 3Open plan')
     expect(screen.queryByText('Adds the plan tab')).toBeNull()
@@ -107,13 +107,13 @@ describe('PlanReviewCard', () => {
     window.removeEventListener(APP_EVENTS.openPlan, opened)
   })
 
-  it('drops its Open plan while the composer card or the Plan tab shows the plan', () => {
+  it('drops its Open plan while the composer strip or the Plan tab shows the plan', () => {
     useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    usePlanSurface.setState({ cards: 1 })
+    usePlanSurface.setState({ links: 1 })
     const { container, rerender } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
     expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
     expect(container.textContent).toBe('Needs you · plan rev 3')
-    usePlanSurface.setState({ cards: 0, tabShown: true })
+    usePlanSurface.setState({ links: 0, tabShown: true })
     rerender(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
     expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
   })

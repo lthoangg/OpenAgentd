@@ -325,7 +325,7 @@ describe('PlanTabView on a phone', () => {
     expect(deck.contains(screen.getByRole('button', { name: 'Reply in chat' }))).toBe(true)
     // With no comments it only takes the user to the chat box.
     expect((screen.getByRole('button', { name: 'Reply in chat' }) as HTMLButtonElement).disabled).toBe(false)
-    // The phone deck's two answers, as the composer card's; no checkbox or toggle.
+    // The phone deck's two answers; no checkbox or toggle.
     expect(screen.queryByRole('checkbox', { name: 'Keep going until done' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Keep going until done' })).toBeNull()
   })

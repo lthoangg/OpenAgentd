@@ -425,9 +425,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     chatCoveredByDock,
     backToChat,
   } = useDockCover({ workspace, workspacePanel, isMobile, returnFocusToComposer, closeDock: () => setWorkspacePanel(null) })
-  // A plan review answers in one place: the Plan tab while it is on screen,
-  // the composer's card otherwise (PlanReview/plan-surface). A phone's canvas
-  // is a page of its own, so its card keeps answering.
+  // A plan review answers only in the Plan tab; while the tab is on screen
+  // the composer's strip steps aside (PlanReview/plan-surface). A phone's
+  // canvas is a page of its own, so the strip stays there.
   usePlanTabShown(!isMobile && dockViewsEnabled && workspacePanel !== null && dockActiveView === 'plan')
   // What the chat is called where the canvas stands in for it (its covering strip, a phone's canvas page).
   const chatTitle = sessionTitle || (sessionIdState ? 'Untitled chat' : 'New chat')

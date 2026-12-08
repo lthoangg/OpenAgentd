@@ -14,7 +14,7 @@ import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStor
 
 afterEach(() => {
   cleanup()
-  useSettingsStore.setState({ open: false, section: 'general', selectedName: null, dirtyDrafts: {}, pendingNavigation: null })
+  useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null, dirtyDrafts: {}, pendingNavigation: null })
 })
 
 function withClient(children: ReactNode) {

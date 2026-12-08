@@ -165,7 +165,7 @@ describe('ConnectorDetailPage — a server from a plugin', () => {
   }
 
   afterEach(() => {
-    useSettingsStore.setState({ section: 'general', selectedName: null })
+    useSettingsStore.setState({ section: 'appearance', selectedName: null })
   })
 
   it('asks for the server by its URL-encoded name, since the name holds a slash', async () => {

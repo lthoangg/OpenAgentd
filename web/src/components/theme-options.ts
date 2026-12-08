@@ -1,5 +1,5 @@
 /**
- * The theme choices every theme control offers (Settings → General, the
+ * The theme choices every theme control offers (Settings → Appearance, the
  * drawer's toggle, the phone's toolbar, the palette), in one place.
  */
 import { Monitor, Moon, Sun } from 'lucide-react'

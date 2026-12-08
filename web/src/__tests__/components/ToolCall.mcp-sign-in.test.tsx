@@ -30,7 +30,7 @@ beforeEach(() => {
   phone = false
   servers = []
   connect.mockClear()
-  useSettingsStore.setState({ open: false, section: 'general', selectedName: null })
+  useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null })
 })
 afterEach(cleanup)
 

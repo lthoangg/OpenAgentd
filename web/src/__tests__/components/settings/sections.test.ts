@@ -12,6 +12,8 @@ describe('settings sections', () => {
   it("lists Agent's pages in the sidebar, Models & keys first, under the Agent heading", () => {
     const under = (group: string) => SETTINGS_SECTIONS.filter((s) => s.group === group).map((s) => s.label)
     expect(SETTINGS_GROUPS.map((g) => g.label)).toEqual(['General', 'Agent', 'Remote control', 'Extensions', null])
+    expect(under('general')).toEqual(['Appearance', 'Chat', 'Desktop app'])
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'desktop')?.desktopOnly).toBe(true)
     expect(under('agent')).toEqual(['Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces'])
     expect(under('extensions')).toEqual(['Skills', 'Connectors', 'Plugins'])
     expect(under('footer')).toEqual(['About'])
@@ -49,7 +51,7 @@ describe('settings sections', () => {
   it('finds every indexed setting, and every old page by its name', () => {
     const missing = SETTINGS_INDEX.filter((entry) => !searchSettings(entry.label, SETTINGS_SECTIONS, { desktop: true }).some((hit) => hit.label === entry.label))
     expect(missing.map((entry) => entry.label)).toEqual([])
-    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Agent']) {
+    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Agent', 'General']) {
       expect([old, searchSettings(old, SETTINGS_SECTIONS).length > 0]).toEqual([old, true])
     }
   })

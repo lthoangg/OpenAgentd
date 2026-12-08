@@ -157,7 +157,7 @@ export function automationsLine(tasks: readonly ScheduledTaskResponse[] | undefi
 /**
  * The list's end (gallery page 5): Automations and Usage of this computer,
  * each with one line worth reading. They take the bottom toolbar's place;
- * the theme lives in Settings → General.
+ * the theme lives in Settings → Appearance.
  */
 export function SessionsPageEnd({ onOpenScheduler, onOpenUsage }: { onOpenScheduler: () => void; onOpenUsage: () => void }) {
   const { name } = useComputerTitle()

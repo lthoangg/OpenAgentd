@@ -21,17 +21,17 @@ describe('searchSettings', () => {
   })
 
   it('finds a single setting by its name, or by a word people use for it', () => {
-    expect(labelsFor('text size')).toContain('setting:general:Text size')
-    expect(labelsFor('dark')).toContain('setting:general:Theme')
+    expect(labelsFor('text size')).toContain('setting:appearance:Text size')
+    expect(labelsFor('dark')).toContain('setting:appearance:Theme')
     expect(labelsFor('retention days')).toContain('setting:sessions:Keep usage history for')
   })
 
   it('finds the Detail setting by its new name and by every old one', () => {
     for (const query of ['detail', 'simple', 'full', 'reader', 'detailed', 'transcript']) {
-      expect(labelsFor(query)).toContain('setting:general:Detail')
+      expect(labelsFor(query)).toContain('setting:chat:Detail')
     }
     for (const query of ['previews', 'manually', 'canvas', 'automatically']) {
-      expect(labelsFor(query)).toContain('setting:general:Open the Browser tab')
+      expect(labelsFor(query)).toContain('setting:chat:Open the Browser tab')
     }
   })
 
@@ -90,7 +90,7 @@ describe('searchSettings', () => {
   })
 
   it('needs every word of the query, in any order', () => {
-    expect(labelsFor('size text')).toContain('setting:general:Text size')
+    expect(labelsFor('size text')).toContain('setting:appearance:Text size')
     expect(labelsFor('text zzz')).toEqual([])
   })
 
@@ -104,13 +104,13 @@ describe('searchSettings', () => {
 
   it('names the section a setting lives in', () => {
     const hit = searchSettings('climb', SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Climb on windows')
-    expect(hit).toMatchObject({ kind: 'setting', section: 'general', sectionLabel: 'General' })
+    expect(hit).toMatchObject({ kind: 'setting', section: 'desktop', sectionLabel: 'Desktop app' })
   })
 
   it('finds the pet\'s jumping and falling under climbing on windows', () => {
     for (const query of ['jump', 'fall']) {
       const hit = searchSettings(query, SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Climb on windows')
-      expect(hit).toMatchObject({ kind: 'setting', section: 'general' })
+      expect(hit).toMatchObject({ kind: 'setting', section: 'desktop' })
     }
     expect(SETTINGS_INDEX.some((e) => e.label === 'Ladders')).toBe(false)
   })

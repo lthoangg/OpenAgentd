@@ -131,7 +131,7 @@ describe('usePreviewToolAutoOpen', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('leaves a page to its Open button when previews open on click (Settings → General)', () => {
+  it('leaves a page to its Open button when previews open on click (Settings → Chat)', () => {
     useDisplayPrefsStore.setState({ previewOpen: 'click' })
     try {
       setBlocks([])

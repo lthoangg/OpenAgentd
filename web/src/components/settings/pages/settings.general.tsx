@@ -1,18 +1,20 @@
 /**
- * Settings → General — how OpenAgentd looks on this device (Appearance:
- * color theme and text size) and how chats show (Chat: how much detail,
- * Simple or Full, and whether the agent's previews open on their own). Each
- * pick applies at once. In the desktop app, its own sections follow
- * (opening at login, the notch, the pet), which was the Desktop page.
+ * The pages under Settings → General's heading that every device has:
+ * Appearance (color theme and text size) and Chat (how much detail, Simple
+ * or Full, and whether the agent's previews open on their own). Each pick
+ * applies at once. The desktop app adds its own page, Desktop app
+ * (`settings.desktop.tsx`).
  *
  * Each choice is the app's own segmented control on every platform, the
- * phone apps included.
+ * phone apps included. A page holds one card of rows: its title already
+ * names them, so the card has no heading of its own.
  */
+import type { ReactNode } from 'react'
+
 import { THEME_OPTIONS } from '@/components/theme-options'
-import { DesktopSettingsSections, hasDesktopSettings } from '@/components/settings/pages/settings.desktop'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { PanelRow } from '@/components/ui/panel-row'
-import { PanelSection } from '@/components/ui/panel-section'
+import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useThemePreference } from '@/hooks/useThemePreference'
 import { PREVIEW_OPENS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
@@ -34,46 +36,48 @@ function SegmentedChoice<T extends string>({ label, options, value, onChange }: 
   )
 }
 
-export function GeneralSettingsPage() {
+/** The page's one card of rows. */
+function Rows({ children }: { children: ReactNode }) {
+  return (
+    <SectionCard>
+      <div className="divide-y divide-(--color-border-subtle)">{children}</div>
+    </SectionCard>
+  )
+}
+
+export function AppearanceSettingsPage() {
   const { preference, setPreference } = useThemePreference()
-  const transcriptStyle = useDisplayPrefsStore((s) => s.transcriptStyle)
-  const setTranscriptStyle = useDisplayPrefsStore((s) => s.setTranscriptStyle)
   const textSize = useDisplayPrefsStore((s) => s.textSize)
   const setTextSize = useDisplayPrefsStore((s) => s.setTextSize)
-  const previewOpen = useDisplayPrefsStore((s) => s.previewOpen)
-  const setPreviewOpen = useDisplayPrefsStore((s) => s.setPreviewOpen)
-
   return (
-    <SettingsPage
-      title="General"
-      description="How the app looks and behaves. Each change applies at once."
-    >
-      <PanelSection title="Appearance" flush>
+    <SettingsPage title="Appearance" description="How the app looks on this device. Each change applies at once.">
+      <Rows>
         <PanelRow label="Theme" description="Follow the system, or always use light or dark.">
           <SegmentedChoice label="Theme" options={THEME_OPTIONS} value={preference} onChange={setPreference} />
         </PanelRow>
-        <PanelRow
-          label="Text size"
-          description="On phones and tablets, the system text size adds to it."
-        >
+        <PanelRow label="Text size" description="On phones and tablets, the system text size adds to it.">
           <SegmentedChoice label="Text size" options={TEXT_SIZES} value={textSize} onChange={setTextSize} />
         </PanelRow>
-      </PanelSection>
-      <PanelSection title="Chat" flush>
-        <PanelRow
-          label="Detail"
-          description="Simple shows answers and folds the work. Full shows every step and number."
-        >
+      </Rows>
+    </SettingsPage>
+  )
+}
+
+export function ChatSettingsPage() {
+  const transcriptStyle = useDisplayPrefsStore((s) => s.transcriptStyle)
+  const setTranscriptStyle = useDisplayPrefsStore((s) => s.setTranscriptStyle)
+  const previewOpen = useDisplayPrefsStore((s) => s.previewOpen)
+  const setPreviewOpen = useDisplayPrefsStore((s) => s.setPreviewOpen)
+  return (
+    <SettingsPage title="Chat" description="How chats show on this device. Each change applies at once.">
+      <Rows>
+        <PanelRow label="Detail" description="Simple shows answers and folds the work. Full shows every step and number.">
           <SegmentedChoice label="Detail" options={TRANSCRIPT_STYLES} value={transcriptStyle} onChange={setTranscriptStyle} />
         </PanelRow>
-        <PanelRow
-          label="Open the Browser tab"
-          description="When the agent shows a page."
-        >
+        <PanelRow label="Open the Browser tab" description="When the agent shows a page.">
           <SegmentedChoice label="Open the Browser tab" options={PREVIEW_OPENS} value={previewOpen} onChange={setPreviewOpen} />
         </PanelRow>
-      </PanelSection>
-      {hasDesktopSettings() && <DesktopSettingsSections />}
+      </Rows>
     </SettingsPage>
   )
 }

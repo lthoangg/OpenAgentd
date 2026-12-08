@@ -1,20 +1,19 @@
 /**
- * The desktop app's own group on Settings → General ("This Mac"): opening at
+ * Settings → General → Desktop app, in the desktop app only: opening at
  * login (every system), the agent status in the notch (macOS) and the
- * desktop pet (macOS and Windows). Each switch saves at once. It was its own
- * page, Desktop, before the six pages.
+ * desktop pet (macOS and Windows). Each switch saves at once.
  */
 import { useEffect, useState } from 'react'
 
 import { getPlatform } from '@/hooks/use-platform'
 import { PetSettingsSection } from '@/components/settings/PetSettingsSection'
+import { SettingsPage } from '@/components/settings/SettingsPage'
 import { StartupSection } from '@/components/settings/StartupSection'
 import { Callout } from '@/components/ui/callout'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { isDesktopShell } from '@/lib/desktop-shell'
 import { type IslandSettings, listenIslandSettings, readIslandSettings, supportsIsland, updateIslandSettings } from '@/lib/island-setting'
 import { supportsPet } from '@/lib/pet-setting'
 
@@ -115,29 +114,19 @@ function NotchStatusSection() {
   )
 }
 
-/** Whether this build has anything to show on the Desktop page: every desktop app opens at login. */
-export function hasDesktopSettings(): boolean {
-  return isDesktopShell()
-}
-
-/** What the group calls the computer: "This Mac", "This PC", else "This computer". */
+/** What the page calls the computer: "this Mac", "this PC", else "this computer". */
 function thisComputer(): string {
   const os = getPlatform().os
-  return os === 'macos' ? 'This Mac' : os === 'windows' ? 'This PC' : 'This computer'
+  return os === 'macos' ? 'this Mac' : os === 'windows' ? 'this PC' : 'this computer'
 }
 
-/**
- * The desktop app's own settings on General. The group is named for
- * assistive tech only: its sections are headings at the page's one level
- * (h2), and a visible "This Mac" over them would be a second, bigger h2 that
- * names nothing their own titles do not.
- */
-export function DesktopSettingsSections() {
+/** The desktop app's own settings: Startup, then the notch and the pet where this system has them. */
+export function DesktopSettingsPage() {
   return (
-    <section aria-label={thisComputer()} className="space-y-6 md:space-y-8">
+    <SettingsPage title="Desktop app" description={`How OpenAgentd runs on ${thisComputer()}. Each switch applies at once.`}>
       <StartupSection />
       {supportsIsland() && <NotchStatusSection />}
       {supportsPet() && <PetSettingsSection />}
-    </section>
+    </SettingsPage>
   )
 }

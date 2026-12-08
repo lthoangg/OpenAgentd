@@ -51,7 +51,8 @@ import { SettingsMobileIndex } from '@/components/settings/SettingsMobileIndex'
 import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from '@/components/settings/SettingsSearch'
 import { revealSetting, type SettingsHit } from '@/components/settings/settings-index'
 import { AboutSettingsPage } from '@/components/settings/pages/settings.about'
-import { GeneralSettingsPage } from '@/components/settings/pages/settings.general'
+import { AppearanceSettingsPage, ChatSettingsPage } from '@/components/settings/pages/settings.general'
+import { DesktopSettingsPage } from '@/components/settings/pages/settings.desktop'
 import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
 import { ToolsSettingsPage } from '@/components/settings/pages/settings.tools'
 import { NewSkillPage } from '@/components/settings/pages/settings.skills.new'
@@ -254,8 +255,12 @@ function SectionContent({
   setSection: (s: SettingsSection, name?: string) => void
 }) {
   switch (section) {
-    case 'general':
-      return <GeneralSettingsPage />
+    case 'appearance':
+      return <AppearanceSettingsPage />
+    case 'chat':
+      return <ChatSettingsPage />
+    case 'desktop':
+      return <DesktopSettingsPage />
     case 'switch_computer':
       return <SwitchComputerSettingsPage />
     case 'tools':

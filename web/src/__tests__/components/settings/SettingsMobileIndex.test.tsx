@@ -46,7 +46,7 @@ describe('SettingsMobileIndex', () => {
       expect(screen.getByRole('heading', { name: group.label! })).toBeInTheDocument()
     }
     for (const section of SETTINGS_SECTIONS.filter((s) => !s.capability && !s.desktopOnly)) {
-      expect(screen.getByRole('button', { name: new RegExp(`^${section.label}`) })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: new RegExp(`^${section.label}\\b`) })).toBeInTheDocument()
     }
   })
 
@@ -54,7 +54,7 @@ describe('SettingsMobileIndex', () => {
     renderIndex(['api.plugins'])
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     const rows = within(nav).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent)
-    expect(rows).toEqual(['General', 'Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces', 'Devices', 'Skills', 'Connectors', 'Plugins', 'About'])
+    expect(rows).toEqual(['Appearance', 'Chat', 'Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces', 'Devices', 'Skills', 'Connectors', 'Plugins', 'About'])
     for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
     }
@@ -93,9 +93,9 @@ describe('SettingsMobileIndex', () => {
       renderIndex()
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'text size')
       const results = within(screen.getByRole('list', { name: 'Search results' }))
-      expect(results.getByRole('button', { name: 'Text size, in General' })).toBeInTheDocument()
+      expect(results.getByRole('button', { name: 'Text size, in Appearance' })).toBeInTheDocument()
       // The section list gives way to the results.
-      expect(screen.queryByRole('button', { name: /^Agent/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Tools/ })).toBeNull()
     })
 
     it('opens the setting that was tapped, in its section', async () => {

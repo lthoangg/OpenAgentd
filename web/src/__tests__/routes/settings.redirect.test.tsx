@@ -20,7 +20,7 @@ afterEach(() => {
   cleanup()
   navigate.mockClear()
   params = {}
-  useSettingsStore.setState({ open: false, section: 'general' })
+  useSettingsStore.setState({ open: false, section: 'appearance' })
 })
 
 describe('/settings', () => {

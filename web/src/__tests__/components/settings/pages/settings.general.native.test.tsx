@@ -1,5 +1,5 @@
 /**
- * Settings → General in the phone apps: each choice is the app's own
+ * Settings → Appearance in the phone apps: each choice is the app's own
  * segmented control, as on every other platform, not the system's picker.
  */
 import '@testing-library/jest-dom'
@@ -15,7 +15,7 @@ const invoke = mock(async (..._args: unknown[]) => null)
 mock.module('@tauri-apps/api/core', () => ({ invoke }))
 
 const { useDisplayPrefsStore } = await import('@/stores/useDisplayPrefsStore')
-const { GeneralSettingsPage } = await import('@/components/settings/pages/settings.general')
+const { AppearanceSettingsPage } = await import('@/components/settings/pages/settings.general')
 
 afterEach(() => {
   cleanup()
@@ -24,11 +24,11 @@ afterEach(() => {
   delete document.documentElement.dataset.textSize
 })
 
-describe('General in the phone apps', () => {
+describe('Appearance in the phone apps', () => {
   it.each(['ios', 'android'])('picks the text size in the app’s own control on %s', async (os) => {
     platform.os = os
     const user = userEvent.setup()
-    render(<GeneralSettingsPage />)
+    render(<AppearanceSettingsPage />)
 
     const group = screen.getByRole('radiogroup', { name: 'Text size' })
     await user.click(screen.getByRole('radio', { name: 'Large' }))

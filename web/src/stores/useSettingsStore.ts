@@ -19,7 +19,10 @@ import { useUIStore, _registerCloseSettings } from './useUIStore'
  * `-new` / `-edit` are the drill-down editors of a list.
  */
 export const SETTINGS_SECTION_IDS = [
-  'general',
+  // General: Appearance, Chat, and the desktop app's own page.
+  'appearance',
+  'chat',
+  'desktop',
   'switch_computer',
   'about',
   // Agent: Models & keys, then what the agent uses and remembers.
@@ -48,15 +51,15 @@ export function isSettingsSection(value: unknown): value is SettingsSection {
 
 /**
  * Pages that joined or split into others, by their old id, for a saved
- * section and a `/settings/<page>` link: Remote control (Devices), Desktop
- * (General), Secrets (Models & keys); Extensions split into its kinds,
- * Skills first; Agent's rows became pages of their own, Models & keys
- * first; Blocked files is gone, so Tools opens.
+ * section and a `/settings/<page>` link: Remote control (Devices), Secrets
+ * (Models & keys); General, Extensions and Agent split into their pages,
+ * each opening on its first (Appearance, Skills, Models & keys); Blocked
+ * files is gone, so Tools opens.
  */
 export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
   remote: 'switch_computer',
-  desktop: 'general',
   secrets: 'models',
+  general: 'appearance',
   extensions: 'skills',
   agent: 'models',
   blocked_files: 'tools',
@@ -134,7 +137,7 @@ export const useSettingsStore = create<SettingsStore>()(
             state.mobileView = 'section'
           }
         }),
-        section: 'general',
+        section: 'appearance',
         selectedName: null,
         mobileView: 'index',
         openSettings: (section, name = null) => {
@@ -193,11 +196,11 @@ export const useSettingsStore = create<SettingsStore>()(
       // `open` is deliberately excluded: the modal should never reappear on
       // its own after a reload.
       partialize: (state) => ({ section: parentSection(state.section) }),
-      // A section saved under an id that no longer exists opens General.
+      // A section saved under an id that no longer exists opens Appearance, the first page.
       merge: (persisted, current) => {
         const saved = (persisted as { section?: unknown } | undefined)?.section
         if (typeof saved === 'string' && MOVED_SECTIONS[saved]) return { ...current, section: MOVED_SECTIONS[saved] }
-        return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'general' }
+        return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'appearance' }
       },
     },
   ),

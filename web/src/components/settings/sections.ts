@@ -11,16 +11,18 @@
  * has no default, so a section without a page is a type error there.
  */
 import {
+  AppWindow,
   BookOpen,
   FolderTree,
   Globe,
   Info,
   KeyRound,
+  MessageSquare,
   MessagesSquare,
   MonitorSmartphone,
+  Palette,
   Plug,
   Puzzle,
-  SlidersHorizontal,
   Sparkles,
   Wrench,
   type LucideIcon,
@@ -71,7 +73,10 @@ export interface SettingsSectionDef {
 }
 
 const SECTION_DEFS = {
-  general: { label: 'General', description: 'Theme, text size, how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'general' },
+  // General: how the app looks and how chats show on this device, then the desktop app's own.
+  appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], icon: Palette, group: 'general' },
+  chat: { label: 'Chat', description: 'How much detail chats show, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
+  desktop: { label: 'Desktop app', description: 'Open at login, the notch, the desktop pet', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.
   models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['agent', 'models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
   tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },

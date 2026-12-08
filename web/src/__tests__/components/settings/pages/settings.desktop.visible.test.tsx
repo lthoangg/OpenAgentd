@@ -1,30 +1,33 @@
 /**
- * Settings lists Desktop in every desktop app. It used to need a notch or
- * a pet, so the Linux app had no such page; it has Startup now.
+ * General lists Desktop app in every desktop app, Linux included (it has
+ * Startup), and nowhere else.
  */
 import { describe, expect, it, mock } from 'bun:test'
+import { renderHook } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 
 let shell = true
-let os = 'linux'
 
 mock.module('@/lib/desktop-shell', () => ({ isDesktopShell: () => shell }))
-mock.module('@/hooks/use-platform', () => ({
-  getPlatform: () => ({ isTauri: shell, os, isMacOverlay: false }),
-  usePlatform: () => ({ isTauri: shell, os, isMacOverlay: false }),
-}))
 
-const { hasDesktopSettings } = await import('@/components/settings/pages/settings.desktop')
+const { useVisibleSettingsSections } = await import('@/components/settings/useVisibleSections')
 
-describe('hasDesktopSettings', () => {
-  it('is true in the desktop app on every system', () => {
-    for (const system of ['linux', 'windows', 'macos']) {
-      os = system
-      expect(hasDesktopSettings()).toBe(true)
-    }
+function generalRows(): string[] {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  const { result } = renderHook(() => useVisibleSettingsSections(), { wrapper })
+  return result.current.filter((s) => s.group === 'general').map((s) => s.label)
+}
+
+describe('the Desktop app page', () => {
+  it('is listed under General in the desktop app', () => {
+    shell = true
+    expect(generalRows()).toEqual(['Appearance', 'Chat', 'Desktop app'])
   })
 
-  it('is false in a browser', () => {
+  it('is not listed in a browser', () => {
     shell = false
-    expect(hasDesktopSettings()).toBe(false)
+    expect(generalRows()).toEqual(['Appearance', 'Chat'])
   })
 })

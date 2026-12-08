@@ -4,7 +4,7 @@
  * (Connected, Connecting…, Can't reach), which opens the computers; then
  * Settings. One foot for the desktop stage and the narrow drawer: the drawer
  * adds the command palette and Usage, which the stage reaches with ⌘K. The
- * theme lives in Settings → General.
+ * theme lives in Settings → Appearance.
  */
 import { useState } from 'react'
 import { Activity, Command, Settings } from 'lucide-react'

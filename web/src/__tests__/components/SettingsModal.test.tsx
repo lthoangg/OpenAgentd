@@ -56,8 +56,10 @@ mock.module('framer-motion', () => ({
 
 mock.module('@/components/settings/pages/settings.about', () => ({ AboutSettingsPage: () => <div>hub</div> }))
 mock.module('@/components/settings/pages/settings.general', () => ({
-  GeneralSettingsPage: () => <div>general<span>Text size</span><button role="radio" aria-checked="false">Compact</button></div>,
+  AppearanceSettingsPage: () => <div>appearance<span>Text size</span><button role="radio" aria-checked="false">Compact</button></div>,
+  ChatSettingsPage: () => <div>chat</div>,
 }))
+mock.module('@/components/settings/pages/settings.desktop', () => ({ DesktopSettingsPage: () => <div>desktop</div> }))
 mock.module('@/components/settings/pages/settings.switch_computer', () => ({ SwitchComputerSettingsPage: () => <div>connection</div> }))
 mock.module('@/components/settings/pages/settings.tools', () => ({ ToolsSettingsPage: () => <div>tools</div> }))
 mock.module('@/components/settings/pages/settings.extensions', () => ({
@@ -143,7 +145,7 @@ describe('SettingsModal — sections', () => {
 
 describe('SettingsModal — phone navigation', () => {
   it('starts at the section list and opens a section from it', async () => {
-    useSettingsStore.setState({ open: false, section: 'general', selectedName: null })
+    useSettingsStore.setState({ open: false, section: 'appearance', selectedName: null })
     act(() => useSettingsStore.getState().openSettings())
     renderModal()
 
@@ -193,7 +195,7 @@ describe('SettingsModal — one overlay frame', () => {
   })
 
   it('asks "Discard changes?" before leaving unsaved settings: Cancel and Discard changes, no ×', () => {
-    useSettingsStore.setState({ open: true, section: 'general', selectedName: null, dirtyDrafts: { general: true } })
+    useSettingsStore.setState({ open: true, section: 'appearance', selectedName: null, dirtyDrafts: { appearance: true } })
     renderModal()
 
     act(() => useSettingsStore.getState().closeSettings())
@@ -314,8 +316,8 @@ describe('SettingsModal — nav search and groups', () => {
     renderModal()
 
     act(() => { fireEvent.change(sidebar().getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'text size' } }) })
-    act(() => { fireEvent.click(sidebar().getByRole('button', { name: 'Text size, in General' })) })
-    expect(useSettingsStore.getState().section).toBe('general')
+    act(() => { fireEvent.click(sidebar().getByRole('button', { name: 'Text size, in Appearance' })) })
+    expect(useSettingsStore.getState().section).toBe('appearance')
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Compact'))
   })
 
@@ -386,8 +388,8 @@ describe('SettingsModal — icon rail below 900px with a mouse', () => {
     act(() => { fireEvent.click(within(sidebar()).getByRole('button', { name: 'Search settings' })) })
     const dialog = await screen.findByRole('dialog', { name: 'Search settings' })
     act(() => { fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'dark' } }) })
-    act(() => { fireEvent.click(within(dialog).getByRole('button', { name: 'Theme, in General' })) })
-    expect(useSettingsStore.getState().section).toBe('general')
+    act(() => { fireEvent.click(within(dialog).getByRole('button', { name: 'Theme, in Appearance' })) })
+    expect(useSettingsStore.getState().section).toBe('appearance')
     // A boolean, not the element: a failing `toBeNull` pretty-prints the whole DOM node.
     await waitFor(() => expect(document.querySelector('[data-slot="dialog-content"]') === null).toBe(true))
   })

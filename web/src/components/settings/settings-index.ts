@@ -25,27 +25,27 @@ export interface SettingEntry {
   keywords: readonly string[]
   /** Text to scroll to when it differs from `label`. */
   anchor?: string
-  /** Shown only inside the desktop app (General's "This Mac" group). */
+  /** Shown only inside the desktop app (General → Desktop app). */
   desktopOnly?: true
 }
 
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
-  // General
-  { section: 'general', label: 'Theme', keywords: ['dark', 'light', 'system', 'color', 'colour', 'mode', 'appearance'] },
-  { section: 'general', label: 'Text size', keywords: ['font', 'compact', 'default', 'large', 'bigger', 'smaller', 'zoom', 'type', 'appearance'] },
-  { section: 'general', label: 'Detail', keywords: ['simple', 'full', 'reader', 'detailed', 'transcript', 'style', 'thinking', 'tool calls', 'chat layout', 'chat'] },
-  { section: 'general', label: 'Open the Browser tab', keywords: ['previews', 'preview', 'canvas', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
-  // General: This Mac (the desktop app's own group)
-  { section: 'general', label: 'Open at login', keywords: ['startup', 'autostart', 'launch', 'boot', 'background', 'sign in', 'login items'], desktopOnly: true },
-  { section: 'general', label: 'Agent status in the notch', keywords: ['notch', 'island', 'menu bar', 'macos', 'status'], desktopOnly: true },
-  { section: 'general', label: 'Show while OpenAgentd is in front', keywords: ['notch', 'frontmost', 'island'], desktopOnly: true },
-  { section: 'general', label: 'Keep finished chats until opened', keywords: ['notch', 'done', 'failed', 'island'], desktopOnly: true },
-  { section: 'general', label: 'Expand on hover', keywords: ['notch', 'island', 'hover'], desktopOnly: true },
-  { section: 'general', label: 'Show a desktop pet', keywords: ['pet', 'cat', 'duck', 'crab', 'mascot'], desktopOnly: true },
-  { section: 'general', label: 'Character', keywords: ['pet', 'cat', 'duck', 'crab'], desktopOnly: true },
-  { section: 'general', label: 'Movement', keywords: ['pet', 'calm', 'playful', 'chaotic', 'still'], desktopOnly: true },
-  { section: 'general', label: 'Show notifications in its bubble', keywords: ['pet', 'bubble', 'questions', 'finished'], desktopOnly: true },
-  { section: 'general', label: 'Climb on windows', keywords: ['pet', 'jump', 'fall'], desktopOnly: true },
+  // General: Appearance and Chat
+  { section: 'appearance', label: 'Theme', keywords: ['dark', 'light', 'system', 'color', 'colour', 'mode', 'appearance'] },
+  { section: 'appearance', label: 'Text size', keywords: ['font', 'compact', 'default', 'large', 'bigger', 'smaller', 'zoom', 'type', 'appearance'] },
+  { section: 'chat', label: 'Detail', keywords: ['simple', 'full', 'reader', 'detailed', 'transcript', 'style', 'thinking', 'tool calls', 'chat layout', 'chat'] },
+  { section: 'chat', label: 'Open the Browser tab', keywords: ['previews', 'preview', 'canvas', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
+  // General: Desktop app (the desktop app's own page)
+  { section: 'desktop', label: 'Open at login', keywords: ['startup', 'autostart', 'launch', 'boot', 'background', 'sign in', 'login items'], desktopOnly: true },
+  { section: 'desktop', label: 'Agent status in the notch', keywords: ['notch', 'island', 'menu bar', 'macos', 'status'], desktopOnly: true },
+  { section: 'desktop', label: 'Show while OpenAgentd is in front', keywords: ['notch', 'frontmost', 'island'], desktopOnly: true },
+  { section: 'desktop', label: 'Keep finished chats until opened', keywords: ['notch', 'done', 'failed', 'island'], desktopOnly: true },
+  { section: 'desktop', label: 'Expand on hover', keywords: ['notch', 'island', 'hover'], desktopOnly: true },
+  { section: 'desktop', label: 'Show a desktop pet', keywords: ['pet', 'cat', 'duck', 'crab', 'mascot'], desktopOnly: true },
+  { section: 'desktop', label: 'Character', keywords: ['pet', 'cat', 'duck', 'crab'], desktopOnly: true },
+  { section: 'desktop', label: 'Movement', keywords: ['pet', 'calm', 'playful', 'chaotic', 'still'], desktopOnly: true },
+  { section: 'desktop', label: 'Show notifications in its bubble', keywords: ['pet', 'bubble', 'questions', 'finished'], desktopOnly: true },
+  { section: 'desktop', label: 'Climb on windows', keywords: ['pet', 'jump', 'fall'], desktopOnly: true },
   // Devices: the computers, Remote control, the local network
   { section: 'switch_computer', label: 'This computer', keywords: ['built-in server', 'builtin', 'local', 'sidecar', 'backend', 'runs inside this app'], anchor: 'Computers' },
   { section: 'switch_computer', label: 'Add a computer by address', keywords: ['saved server', 'server url', 'add a server', 'remote', 'host', 'backend', 'switch', 'use', 'connect'] },

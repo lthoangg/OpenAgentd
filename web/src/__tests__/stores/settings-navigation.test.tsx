@@ -43,7 +43,7 @@ it('asks before going back to the phone section list with unsaved work', () => {
   expect(useSettingsStore.getState().section).toBe('sessions')
 })
 
-it('reopens the last visited section, and General when its id no longer exists', async () => {
+it('reopens the last visited section, and Appearance when its id no longer exists', async () => {
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'connectors-edit' }, version: 0 }))
   await useSettingsStore.persist.rehydrate()
   expect(useSettingsStore.getState().section).toBe('connectors')
@@ -51,7 +51,7 @@ it('reopens the last visited section, and General when its id no longer exists',
   // An id from before the sections were renamed (Sessions was `titles`).
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'titles' }, version: 0 }))
   await useSettingsStore.persist.rehydrate()
-  expect(useSettingsStore.getState().section).toBe('general')
+  expect(useSettingsStore.getState().section).toBe('appearance')
 
   // Extensions split by kind: it reopens on Skills.
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'extensions' }, version: 0 }))

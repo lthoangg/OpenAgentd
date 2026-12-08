@@ -98,11 +98,11 @@ colors:
   overlay: "rgba(26, 23, 20, 0.40)"
 
 typography:
-  display:
+  stat:                       # The one display size: a number a card is about (text-stat; 20px Compact)
     fontFamily: System UI
-    fontSize: 48px
-    fontWeight: 700
-    lineHeight: 1
+    fontSize: 21.7px
+    fontWeight: 600
+    lineHeight: 1.4
   title:                      # Settings pages, dialogs, canvas documents (design/redesign.md → Stage type)
     fontFamily: System UI
     fontSize: 15px
@@ -113,14 +113,9 @@ typography:
     fontSize: 13px
     fontWeight: 600
     lineHeight: 1.35
-  body-lg:
+  body-md:                    # text-sm: 15px at Default, 14px Compact, 16px Large
     fontFamily: System UI
-    fontSize: 16px
-    fontWeight: 400
-    lineHeight: 1.6
-  body-md:
-    fontFamily: System UI
-    fontSize: 14px
+    fontSize: 15px
     fontWeight: 400
     lineHeight: 1.55
   body-sm:                    # 13px at Default, 12px Compact, 14px Large
@@ -430,7 +425,7 @@ chapter for what you change. Do not load every chapter.
 | The desktop app's window, title bar, tray, notch or notifications, and what each OS draws itself | [`design/desktop.md`](design/desktop.md) |
 | Where keyboard focus goes | [`design/keyboard.md`](design/keyboard.md) |
 | The logo or app icon | [`design/brand.md`](design/brand.md) |
-| The Stage redesign on the `oad/redesign` branch: panels on a stage, colour roles, type and shape scales, parts, icons, words and keys | [`design/redesign.md`](design/redesign.md) |
+| The Stage design: panels on a stage, colour roles, type and shape scales, parts, icons, words and keys | [`design/redesign.md`](design/redesign.md) |
 
 A UI change that a phone can show also reads `design/phone.md`: the phone
 rules apply to every screen.

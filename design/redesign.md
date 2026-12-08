@@ -2,10 +2,11 @@
 
 Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the map of chapters.
 
-This chapter is the target of the redesign built on the `oad/redesign` branch.
-Where it disagrees with another chapter, this one wins on that branch, and the
-other chapter is rewritten to match before release. The pictures it describes
-are the gallery pages kept with the plan (pages 1 to 9).
+This chapter is the Stage design the app ships. It was built on the
+`oad/redesign` branch, which is merged into main. Where another chapter still
+disagrees with it, this one wins and the other chapter is rewritten to match.
+The pictures it describes are the gallery pages kept with the plan (pages 1
+to 9).
 
 ## Stage layout
 

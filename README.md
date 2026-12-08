@@ -15,7 +15,6 @@
 <p align="center">
   <a href="https://openagentd.dev">Website</a> ·
   <a href="#install">Install</a> ·
-  <a href="#a-quick-tour">Tour</a> ·
   <a href="https://openagentd.dev/features/">Features</a> ·
   <a href="https://discord.gg/cz6GQHQUMg">Discord</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -64,56 +63,6 @@ agentd server start                       # serve the desktop and phone apps
 ```
 
 `agentd --help` lists every command. On Windows, use `& ([scriptblock]::Create((irm https://openagentd.dev/install.ps1))) -Cli`.
-
-## Why OpenAgentd
-
-- **Nothing happens off-screen.** Tool calls, reasoning, shell output, edits, tokens and cost stream into one transcript you can read back later.
-- **You decide when code changes.** In Plan mode the agent explores without editing and writes a plan you can comment on and approve. While it works you can steer it, queue a message, or stop it.
-- **Made for real repositories.** Git changes and history, worktrees, a real terminal, a live preview of your web app, and language-server diagnostics after each edit.
-- **Your models, your keys.** 19 built-in providers, including Anthropic, OpenAI, Gemini, OpenRouter, Bedrock and DeepSeek; your ChatGPT, Copilot or Grok subscription; and local models through Ollama, LM Studio or any OpenAI-compatible server.
-- **Extend it.** Connect MCP servers, add skills and plugins, and schedule prompts to run on their own.
-- **Local-first.** One native Rust backend. Sessions, settings and telemetry stay on your machine, and other devices connect only when you allow it.
-
-## A quick tour
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
-        <img src="documents/assets/readme/plan-light.webp" alt="Plan review with comments on the plan and Approve">
-      </picture>
-      <h3>Plan first, then build</h3>
-      In Plan mode the agent explores without editing and writes a plan. Comment on any passage, then <b>Approve</b>, or approve with <b>Keep going</b> and it works until the plan is done. <kbd>Tab</kbd> in the composer switches modes.
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/subagents-dark.webp">
-        <img src="documents/assets/readme/subagents-light.webp" alt="An agent summarising the report of the agent it started">
-      </picture>
-      <h3>Hand work to other agents</h3>
-      The agent hands focused jobs to copies of itself, in this folder, on a worktree of their own, or in another repository. Each one is a session of its own, and its report comes back into the conversation.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/btw-dark.webp">
-        <img src="documents/assets/readme/btw-light.webp" alt="A side question answered beside the running session">
-      </picture>
-      <h3>Ask on the side</h3>
-      Type <code>/btw</code> to ask about the work without interrupting it. The answer never enters the agent's context.
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/phone-dark.webp">
-        <img src="documents/assets/readme/phone-light.webp" alt="The same session on a phone">
-      </picture>
-      <h3>Take it with you</h3>
-      Pair a phone by scanning a QR code. It shows the same sessions, notifies you when the agent needs you, and lets you reply, approve or stop.
-    </td>
-  </tr>
-</table>
 
 Every feature has its own page on [openagentd.dev](https://openagentd.dev/features/), and the [release notes](https://github.com/lthoangg/openagentd/releases) say what changed in each version.
 

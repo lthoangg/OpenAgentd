@@ -170,13 +170,12 @@ under the finger is scrolled down; until then the pull scrolls back up.
 
 ## New-session hero
 
-**New-session hero** (the draft screen): a `text-lg` semibold question with
-the folder in mono, a 24px `rounded-full` folder chip opening a filterable
-listbox (the only `shadow-depth` here), then, on desktop, the full composer
-inline at ≤ 640px, sitting a little above the
-optical middle. Recent folders are 24px `rounded-full` chips; recent sessions
-reuse the list rows. A one-line `meta` hint row lists `/`, `@`, ⌘K and ⌘N on
-desktop only. Phones keep the composer docked at the bottom and never
+**New-session hero** (the draft screen): the workspace's name at the Title
+step (`text-sm` semibold), a button that opens a filterable listbox of
+workspaces (the only `shadow-depth` here), and "on" the computer in muted
+text; then, on desktop, the full composer inline in a column up to 768px,
+sitting a little above the optical middle. A folder list that fails to load
+says so with Retry, and the picker still opens. Phones keep the composer docked at the bottom and never
 collapse it. No starter prompts: the composer is the call to action. The
 first message hands off to the chat in one motion: the composer box glides
 to its docked slot (`slow`, a translate and a width tween, never a scale),

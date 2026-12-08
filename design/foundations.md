@@ -210,13 +210,12 @@ step included. `design-lint` (`text-floor`) fails on a smaller size written
 as a class, a font size or a text-size variable; only the connector monogram,
 a mark drawn in letters, sits under it.
 
-`label-caps` (11px, 600, +0.05em, uppercase) marks dense section-card headers
-and group labels. Panel section titles are not caps: they use `text-xs` semibold (13px) in
-sentence case (`TEXT.title` in `ui/panel-tokens.ts`). It is the only uppercase style in the system, and ships as the
-`label-caps` utility (type only — pair it with `text-(--color-text-muted)` on
-card headers, `text-(--color-text-subtle)` on nav and group labels). Use
-`font-mono` with it only when the label is an identifier (a code language, a
-tool name).
+`label-caps` (11px, 600, +0.05em, uppercase) marks one thing, the captions
+inside an opened tool step (redesign → Stage type); `design-lint`
+(`upper-case-label`) holds it there. Every other label is sentence case:
+section titles use `text-xs` semibold (13px, `TEXT.title` in
+`ui/panel-tokens.ts`), and dense card headers, code-block languages and
+table heads use `text-meta` or `text-xs` in the muted colour.
 
 `text-code` (`code-lg`, 14px mono at Default, `leading-relaxed`) is the reading
 step for chat code blocks and code-editing textareas, where `code-md` is too

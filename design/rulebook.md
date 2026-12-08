@@ -45,9 +45,10 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 
 1. **Titles.** An overlay, dialog, page or pane title is the Title step,
    `text-title font-semibold` (15/600; `TEXT.pageTitle`). A heading above a
-   card is `TEXT.title`. A group label in a menu, a dense card or the sidebar
-   is sentence case at the meta step (upper case lives only in the captions
-   inside an opened step).
+   card is `TEXT.title`. A group label in a menu or a dense card is sentence
+   case at the meta step; the sidebar's section header is `text-xs` semibold
+   muted ([`navigation.md`](navigation.md)). Upper case lives only in the
+   captions inside an opened step.
 
 #### Rulebook 2: Weight
 
@@ -261,9 +262,11 @@ look:
 | Done, Stopped, Paused, Scheduled, Idle, Off | `Done`… | neutral: quiet text, never green |
 | In use | `In use` | neutral |
 | Failed, Error | `Failed`, `Error` | error (red) |
-| Healthy | `Ready`, `Connected` | success (green), the only green state |
+| Healthy | `Ready`, `Connected` | success (green), the only green state chip |
 
-Words are sentence case. Add a state to `STATUS` before using it anywhere.
+Green otherwise marks one thing, an outcome that succeeded: Copy's ✓, a met
+goal, a passed check, a successful connection test (redesign → Stage colour
+roles, Done). A list row's Done state stays quiet. Words are sentence case. Add a state to `STATUS` before using it anywhere.
 
 #### Dates
 
@@ -298,8 +301,8 @@ already clear. State is carried by words and chips.
   overlays and forms. The title (`text-xs` semibold, 13px, sentence case), an optional
   one-line description and right-aligned actions sit *above* a bordered
   `bg-card` card, which holds padded content or flush `divide-y` rows.
-- **Dense section cards** (`ui/section-card`) put a `bg-key` header strip in
-  `label-caps` inside the card, then `divide-y` rows that lift toward
+- **Dense section cards** (`ui/section-card`) put a header strip on the
+  keycap wash inside the card (`text-xs`, muted, sentence case), then `divide-y` rows that lift toward
   `bg-page` on hover. They are for data surfaces where every row counts, such
   as Telemetry breakdowns.
 

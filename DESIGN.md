@@ -475,8 +475,8 @@ citation that names nothing, so rename a rule and its citations together.
   inside a `rounded-surface` card is not. Nothing is rounder than a panel (lint:
   `off-scale-radius`).
 - Don't let the document scroll. Internal regions own scrolling.
-- Do put a section's title above its card on management surfaces; keep caps
-  header strips for dense data surfaces.
+- Do put a section's title above its card on management surfaces; keep
+  header strips (sentence case) for dense data surfaces.
 - Don't nest a bordered card inside another card. Use rows or a hairline.
 
 **Interaction**

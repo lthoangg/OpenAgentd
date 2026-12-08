@@ -158,6 +158,9 @@ fn client() -> &'static reqwest::Client {
             .redirect(reqwest::redirect::Policy::none())
             // Loopback dev servers commonly use self-signed certificates.
             .danger_accept_invalid_certs(true)
+            // So no root is ever consulted: skip reading the system's
+            // (seconds on macOS, for the first client of a process).
+            .tls_built_in_native_certs(false)
             .no_proxy()
             .connect_timeout(std::time::Duration::from_secs(5))
             .build()

@@ -377,7 +377,6 @@ function ModelRow({
             className={CONTEXT_MENU_ITEM_CLASS}
             onClick={() => { setActionsPoint(null); void onCopy(qualifiedId) }}
           >
-            <Copy size={12} aria-hidden="true" />
             Copy model ID
           </button>
         </ContextMenu>

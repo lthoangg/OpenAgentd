@@ -142,11 +142,9 @@ function FilePathLabel({ workspace, path, mobile }: { workspace: string; path: s
       {menuAt && (
         <ContextMenu at={menuAt} label={`Actions for ${path}`} onDismiss={closeMenu}>
           <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { closeMenu(); copyAbsolute() }}>
-            <Copy size={12} aria-hidden="true" />
             Copy path
           </button>
           <button type="button" role="menuitem" className={CONTEXT_MENU_ITEM_CLASS} onClick={() => { closeMenu(); copyRelative() }}>
-            <Copy size={12} aria-hidden="true" />
             Copy relative path
           </button>
         </ContextMenu>

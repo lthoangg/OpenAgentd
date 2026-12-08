@@ -22,7 +22,7 @@ interface TerminalContextMenuProps {
 export function TerminalContextMenu({ at, onDismiss, hasSelection, os, onAction }: TerminalContextMenuProps) {
   return (
     <ContextMenu at={at} label="Terminal" onDismiss={onDismiss} className="min-w-48">
-      {terminalMenuItems({ hasSelection, os }).map(({ action, label, icon: Icon, disabled, separatorBefore, keys }) => (
+      {terminalMenuItems({ hasSelection, os }).map(({ action, label, disabled, separatorBefore, keys }) => (
         <Fragment key={action}>
           {separatorBefore && <ContextMenuSeparator />}
           <button
@@ -35,7 +35,6 @@ export function TerminalContextMenu({ at, onDismiss, hasSelection, os, onAction 
               onAction(action)
             }}
           >
-            <Icon size={12} aria-hidden="true" />
             <span className="flex-1">{label}</span>
             {keys && <MenuShortcut>{keys}</MenuShortcut>}
           </button>

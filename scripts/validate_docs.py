@@ -10,13 +10,6 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
-FRONTMATTER_REQUIREMENTS: tuple[tuple[str, frozenset[str]], ...] = (
-    # Area files of the feature catalogue: the index alone carries the release
-    # line and the `updated:` date that the release script rewrites.
-    ("documents/docs/features/", frozenset({"title", "description"})),
-    ("documents/docs/", frozenset({"title", "description", "status", "updated"})),
-    (".github/ISSUE_TEMPLATE/", frozenset({"name", "about", "labels"})),
-)
 IMAGE_SUFFIXES = frozenset(
     {".avif", ".gif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 )
@@ -26,12 +19,9 @@ AGENTS_PATH_RE = re.compile(r"(?<![\w:/.-])([\w.\-/]+/AGENTS\.md)\b")
 
 # A Markdown file is read whole by an agent with a limited context window.
 MAX_MARKDOWN_BYTES = 50_000
-# These describe what shipped in a past release, so they name files that are gone.
-HISTORY_PREFIXES = ("documents/docs/features/",)
 # An index and the folder of parts it must link, so no part is orphaned.
 INDEXED_FOLDERS: tuple[tuple[str, str], ...] = (
     ("DESIGN.md", "design"),
-    ("documents/docs/features.md", "documents/docs/features"),
 )
 # `DESIGN.md`, an arrow, a rule's name; or `DESIGN.md`, a comma, the name in quotes.
 DESIGN_CITATION_RE = re.compile(r"DESIGN\.md(?:\s*(?:→|->)\s*|,\s*(?=[\"“]))")
@@ -123,9 +113,6 @@ def _required_frontmatter(relative_path: str) -> frozenset[str]:
         ".agents/snippets/"
     ):
         return frozenset({"description"})
-    for prefix, fields in FRONTMATTER_REQUIREMENTS:
-        if relative_path.startswith(prefix):
-            return fields
     return frozenset()
 
 
@@ -218,8 +205,6 @@ def _citation_errors(root: Path, citing_files: list[Path]) -> list[str]:
         return errors
     for path in sorted(citing_files, key=lambda item: _relative(root, item)):
         relative = _relative(root, path)
-        if relative.startswith(HISTORY_PREFIXES):
-            continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for line, cited in _cited_design_rules(text):
             candidates = cited.split("\n")
@@ -254,7 +239,7 @@ def validate_repository(
             errors.append(
                 f"{relative}: {size:,} bytes is over the {MAX_MARKDOWN_BYTES:,}-byte limit "
                 "for a Markdown file: split it by topic and link the parts from an index, "
-                "as documents/docs/features.md does"
+                "as DESIGN.md does"
             )
         text = path.read_text(encoding="utf-8")
         fields = _frontmatter_fields(text)
@@ -280,20 +265,19 @@ def validate_repository(
                     errors.append(
                         f"{relative}: documented Make target does not exist: {target}"
                     )
-        if not relative.startswith(HISTORY_PREFIXES):
-            missing: list[str] = []
-            for span in re.findall(r"`([^`\n]+)`", text):
-                named = _repository_path(span, top_level)
-                # A guide may name a path from the repository root or from its own folder.
-                if named and not (root / named).exists() and not (path.parent / named).exists():
-                    if relative == "AGENTS.md" and named.endswith("/AGENTS.md"):
-                        continue  # reported below, with or without backticks
-                    missing.append(named)
-            # An ignored path exists on one machine and not on the next; only tracked ones are held.
-            ignored = _git_ignored(root, sorted(set(missing)))
-            errors.extend(
-                f"{relative}: path does not exist: {named}" for named in missing if named not in ignored
-            )
+        missing: list[str] = []
+        for span in re.findall(r"`([^`\n]+)`", text):
+            named = _repository_path(span, top_level)
+            # A guide may name a path from the repository root or from its own folder.
+            if named and not (root / named).exists() and not (path.parent / named).exists():
+                if relative == "AGENTS.md" and named.endswith("/AGENTS.md"):
+                    continue  # reported below, with or without backticks
+                missing.append(named)
+        # An ignored path exists on one machine and not on the next; only tracked ones are held.
+        ignored = _git_ignored(root, sorted(set(missing)))
+        errors.extend(
+            f"{relative}: path does not exist: {named}" for named in missing if named not in ignored
+        )
 
     checked = {item.resolve() for item in markdown_files}
     for index_name, folder_name in INDEXED_FOLDERS:

@@ -90,15 +90,6 @@ replace_json_version mobile/src-tauri/tauri.conf.json
 # workspace version, which the binary reports in --version and /health.
 replace_exact_line appv3/Cargo.toml "version = \"$current_version\"" "version = \"$version\""
 
-release_date_iso=$(date -u +%F)
-release_date_human=$(LC_ALL=C date -u '+%B %-d, %Y' 2>/dev/null || LC_ALL=C date -u '+%B %d, %Y' | sed 's/ 0/ /')
-replace_exact_line documents/docs/features.md \
-    "updated: $(sed -n 's/^updated: //p' documents/docs/features.md | head -n 1)" \
-    "updated: $release_date_iso"
-replace_exact_line documents/docs/features.md \
-    "**Latest release:** v$(sed -n 's/^\*\*Latest release:\*\* v\([^ ]*\) .*$/\1/p' documents/docs/features.md | head -n 1) · $(sed -n 's/^\*\*Latest release:\*\* v[^·]* · \([^[]*\) \[release notes\].*$/\1/p' documents/docs/features.md | head -n 1) [release notes](https://github.com/lthoangg/openagentd/releases/tag/v$(sed -n 's/^\*\*Latest release:\*\* v\([^ ]*\) .*$/\1/p' documents/docs/features.md | head -n 1))" \
-    "**Latest release:** v$version · $release_date_human · [release notes](https://github.com/lthoangg/openagentd/releases/tag/v$version)"
-
 # ``cargo update --workspace`` refreshes only the workspace member's own entry
 # in Cargo.lock, which is all a version bump needs. ``cargo generate-lockfile``
 # used to be here and re-resolved the whole graph ("Locking 511 packages to

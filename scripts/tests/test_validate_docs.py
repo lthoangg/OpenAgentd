@@ -16,13 +16,13 @@ def _load_module():
 
 
 def _write_repo(tmp_path: Path) -> list[Path]:
-    (tmp_path / "documents" / "docs").mkdir(parents=True)
     (tmp_path / "docs").mkdir()
     (tmp_path / "Makefile").write_text("test:\n\t@true\n\n.PHONY: test\n")
     (tmp_path / "AGENTS.md").write_text("See `docs/AGENTS.md`.\n")
     (tmp_path / "docs" / "AGENTS.md").write_text("# Local instructions\n")
-    (tmp_path / "documents" / "docs" / "guide.md").write_text(
-        "---\ntitle: Guide\ndescription: A guide\nstatus: stable\nupdated: 2026-07-14\n---\n"
+    (tmp_path / "docs" / "guide").mkdir()
+    (tmp_path / "docs" / "guide" / "SKILL.md").write_text(
+        "---\nname: guide\ndescription: A guide\n---\n"
         "[Home](../../README.md) [Section](#section) [URL](https://example.test) "
         "[Mail](mailto:docs@example.test) ![Logo](logo.png) `make test`\n"
     )
@@ -71,8 +71,8 @@ def test_validate_repository_accepts_coherent_documentation_contract(tmp_path):
 def test_validate_repository_reports_each_documentation_contract_violation(tmp_path):
     module = _load_module()
     tracked = _write_repo(tmp_path)
-    (tmp_path / "documents" / "docs" / "guide.md").write_text(
-        "---\ntitle: Guide\nstatus: stable\nupdated: 2026-07-14\n---\n"
+    (tmp_path / "docs" / "guide" / "SKILL.md").write_text(
+        "---\nname: guide\n---\n"
         "[Missing](missing.md) `make missing`\n"
     )
     (tmp_path / "AGENTS.md").write_text("See `docs/missing/AGENTS.md`.\n")
@@ -81,24 +81,11 @@ def test_validate_repository_reports_each_documentation_contract_violation(tmp_p
     assert errors == sorted(
         [
             "AGENTS.md: referenced AGENTS path does not exist: docs/missing/AGENTS.md",
-            "documents/docs/guide.md: missing frontmatter field: description",
-            "documents/docs/guide.md: local link target does not exist: missing.md",
-            "documents/docs/guide.md: documented Make target does not exist: missing",
+            "docs/guide/SKILL.md: missing frontmatter field: description",
+            "docs/guide/SKILL.md: local link target does not exist: missing.md",
+            "docs/guide/SKILL.md: documented Make target does not exist: missing",
         ]
     )
-
-
-def test_a_feature_area_file_needs_a_title_and_description_but_no_date(tmp_path):
-    module = _load_module()
-    tracked = _write_repo(tmp_path)
-    area = tmp_path / "documents" / "docs" / "features" / "area.md"
-    area.parent.mkdir()
-    area.write_text('---\ntitle: "Features: Area"\n---\n# Area\n')
-
-    # `status` and `updated` belong to the index, which the release script rewrites.
-    assert module.validate_repository(tmp_path, [*tracked, area]) == [
-        "documents/docs/features/area.md: missing frontmatter field: description"
-    ]
 
 
 def test_a_markdown_file_over_the_size_limit_is_refused(tmp_path):
@@ -108,7 +95,7 @@ def test_a_markdown_file_over_the_size_limit_is_refused(tmp_path):
 
     assert module.validate_repository(tmp_path, tracked) == [
         "README.md: 50,007 bytes is over the 50,000-byte limit for a Markdown file: "
-        "split it by topic and link the parts from an index, as documents/docs/features.md does"
+        "split it by topic and link the parts from an index, as DESIGN.md does"
     ]
 
 
@@ -124,11 +111,7 @@ def test_a_guide_may_only_name_paths_that_exist(tmp_path):
         # From the guide's own folder, a placeholder, a glob, and prose are not checked.
         "Run `scripts/run.sh`. `web/src/<name>.ts`, `web/**`, `web or docs`.\n"
     )
-    history = tmp_path / "documents" / "docs" / "features" / "area.md"
-    history.parent.mkdir()
-    history.write_text('---\ntitle: "A"\ndescription: "B"\n---\nShipped in `web/src/old.ts`.\n')
-
-    assert module.validate_repository(tmp_path, [*tracked, history]) == [
+    assert module.validate_repository(tmp_path, tracked) == [
         "docs/AGENTS.md: path does not exist: web/src/gone.ts"
     ]
 
@@ -261,7 +244,7 @@ def test_main_returns_nonzero_and_prints_deterministic_errors(
 ):
     module = _load_module()
     tracked = _write_repo(tmp_path)
-    (tmp_path / "documents" / "docs" / "guide.md").write_text("[Missing](missing.md)\n")
+    (tmp_path / "docs" / "guide" / "SKILL.md").write_text("[Missing](missing.md)\n")
     monkeypatch.setattr(module, "tracked_markdown_files", lambda root: tracked)
     monkeypatch.setattr(module, "tracked_citing_files", lambda root: [])
     monkeypatch.setattr("sys.argv", ["validate_docs.py", "--root", str(tmp_path)])
@@ -269,7 +252,7 @@ def test_main_returns_nonzero_and_prints_deterministic_errors(
     assert module.main() == 1
     assert (
         capsys.readouterr().err
-        == "documents/docs/guide.md: local link target does not exist: missing.md\n"
+        == "docs/guide/SKILL.md: local link target does not exist: missing.md\n"
     )
 
 

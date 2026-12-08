@@ -30,10 +30,9 @@ gh issue list --repo lthoangg/openagentd --state open --search "<area from the d
 
 - Triage related issues as fixed, partial, or unrelated. Fixed → `Fixes #<n>` in the
   PR body; related but open → `Refs #<n>`. Comment on an issue when the link is not obvious.
-- User-visible changes need entries under `documents/docs/features/` with this
-  version before the bump PR (see `oad/commit` for what belongs there). List them
-  with `grep -rn '\[v<version>\]' documents/docs/features/`. If none are
-  needed, say why in the PR body.
+- The user-visible changes are the Impact sections of the commits since the last
+  tag (`scripts/release_commits_since_last_tag.sh`); they become the release notes
+  (step 5) and the bullets of the PR body.
 
 ## 3. Version PR
 
@@ -48,19 +47,17 @@ Then bump and verify:
 
 ```bash
 scripts/bump_version.sh <version>   # or --from-file after editing appv3/Cargo.toml by hand
-make verify-version                 # versions and features.md metadata agree
+make verify-version                 # every release file has the same version
 make verify-signing                 # on macOS: the release signing script keeps one stable signature
 ```
 
 `bump_version.sh` updates `appv3/Cargo.toml` + lock, `web/package.json`, the desktop
-and mobile `tauri.conf.json` / `Cargo.toml` / `Cargo.lock`, and the `updated:` /
-`Latest release:` lines in `features.md`. Commit only those files:
+and mobile `tauri.conf.json` / `Cargo.toml` / `Cargo.lock`. Commit only those files:
 
 ```bash
 git add appv3/Cargo.toml appv3/Cargo.lock web/package.json \
   desktop/src-tauri/tauri.conf.json desktop/src-tauri/Cargo.toml desktop/src-tauri/Cargo.lock \
-  mobile/src-tauri/tauri.conf.json mobile/src-tauri/Cargo.toml mobile/src-tauri/Cargo.lock \
-  documents/docs/features.md
+  mobile/src-tauri/tauri.conf.json mobile/src-tauri/Cargo.toml mobile/src-tauri/Cargo.lock
 git commit -m "chore: bump version to <version>"
 git push -u origin <branch>
 gh pr create --base main --title "<title>" --body "<bullets>"

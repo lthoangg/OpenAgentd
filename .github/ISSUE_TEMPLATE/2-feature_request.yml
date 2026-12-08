@@ -14,7 +14,7 @@ body:
       options:
         - label: I searched [existing issues](https://github.com/lthoangg/OpenAgentd/issues?q=is%3Aissue) for a duplicate or a related roadmap item.
           required: true
-        - label: I checked the [feature catalogue](https://github.com/lthoangg/OpenAgentd/blob/main/documents/docs/features.md), and this isn't already shipped.
+        - label: I checked the [features](https://openagentd.dev/features/) and the [releases](https://github.com/lthoangg/openagentd/releases), and this isn't already shipped.
           required: true
 
   - type: textarea

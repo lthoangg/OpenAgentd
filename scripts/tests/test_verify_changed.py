@@ -70,14 +70,14 @@ def test_a_change_selects_every_surface_that_builds_or_reads_it():
     # The signing test is out of verify-scripts; a signing change still runs it.
     assert mod.targets_for(["desktop/scripts/sign-macos-release.sh"]) == ["verify-scripts", "verify-signing"]
     # verify-quick, which always runs, covers these.
-    assert mod.targets_for(["README.md", "documents/docs/features.md", "LICENSE"]) == []
+    assert mod.targets_for(["README.md", "CONTRIBUTING.md", "LICENSE"]) == []
 
 
 def test_globs_follow_workflow_path_syntax():
     assert mod.glob_matches("web/**", "web/src/api/client/index.ts")
     assert not mod.glob_matches("web/**", "webview/a.ts")
     assert mod.glob_matches("**/*.md", "README.md")
-    assert mod.glob_matches("**/*.md", "documents/docs/features.md")
+    assert mod.glob_matches("**/*.md", "documents/assets/brand/README.md")
     assert mod.glob_matches("desktop/src-tauri/tauri*.conf.json", "desktop/src-tauri/tauri.dev.conf.json")
     assert not mod.glob_matches("desktop/src-tauri/*.json", "desktop/src-tauri/capabilities/default.json")
     assert not mod.glob_matches("Makefile", "mobile/Makefile")

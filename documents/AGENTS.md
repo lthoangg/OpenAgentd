@@ -1,7 +1,7 @@
 # documents/
 
-The public feature catalogue (`docs/`) and brand, README and screenshot
-assets (`assets/`). Product documentation is small on purpose.
+Brand, README and screenshot assets (`assets/`). There is no product
+documentation here: users read openagentd.dev, and the code is the reference.
 
 ## Commands
 

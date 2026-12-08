@@ -14,7 +14,7 @@
 #   - ``workflow_dispatch``: manual re-run, e.g. after fixing the cask
 #     template without cutting a fresh release.
 #
-# Scope (intentional, see documents/techdebts/distribution-coverage.md):
+# Scope (intentional):
 #   - Apple Silicon only. ``release-desktop.yml`` does not build an
 #     Intel ``.dmg``, so the cask is ``arch: :arm64``-gated. Intel users
 #     fall back to the CLI Formula (``brew install openagentd``) or

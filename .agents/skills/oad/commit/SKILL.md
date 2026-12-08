@@ -1,6 +1,6 @@
 ---
 name: oad/commit
-description: OpenAgentd commit workflow — check the staged diff, sync the feature catalogue, and write a conventional commit (Motivation / Technical Changes / Impact). Use whenever you commit a verified change or the user asks to commit.
+description: OpenAgentd commit workflow — check the staged diff, sync the docs the change touches, and write a conventional commit (Motivation / Technical Changes / Impact). Use whenever you commit a verified change or the user asks to commit.
 ---
 
 Commit only what belongs to the change, with the documentation it needs.
@@ -30,7 +30,7 @@ Pick the smallest durable record for what changed:
 
 | Change | Record |
 |---|---|
-| Shipped user-visible capability or behavior change | Version-cited entry in the area file under `documents/docs/features/` that the index `documents/docs/features.md` names (the canonical catalogue), tagged as `documents/docs/AGENTS.md` says; mark removed features *(deprecated)* for at least one release before deleting them. |
+| Shipped user-visible capability or behavior change | The commit's Impact section, in a user's words: release notes are written from it (`oad/release`). Public feature pages live on openagentd.dev, in its own repository. |
 | UI change to what a reply can render, open, or run | `app_guide` in `appv3/crates/agent/data/builtin_prompts.json`, so the agent writes for it. Nowhere else: no other prompt or tool description repeats it. |
 | Product story or first-run/setup change | `README.md` |
 | Non-obvious invariant, security, or architecture rationale | A comment beside the code (why, not what) |

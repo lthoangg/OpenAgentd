@@ -129,11 +129,8 @@ verify-web: web-static ## Lint, type-check, and test the web frontend
 verify-docs: ## Validate documentation links, metadata, and repository references
 	python3 scripts/validate_docs.py
 
-verify-version: ## Verify release-facing versions and release docs stay synchronized
+verify-version: ## Verify release-facing versions stay synchronized
 	scripts/check_version_consistency.sh
-	@VERSION=$$(scripts/release_version.sh); \
-		grep -F "**Latest release:** v$${VERSION} ·" documents/docs/features.md; \
-		grep -E '^updated: [0-9]{4}-[0-9]{2}-[0-9]{2}$$' documents/docs/features.md
 
 verify-native: verify-shell-core verify-cloud verify-desktop verify-mobile ## Run shared-crate, cloud, desktop, and mobile Rust checks (requires native build dependencies)
 

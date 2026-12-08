@@ -37,6 +37,9 @@ UI changes and new core features require discussion first — open an issue befo
 
 ## Quick start
 
+You need Bun 1.4.0, stable Rust, and Zig 0.17 (the backend links
+libghostty-vt). The checks also use `cargo-nextest` and `python3`.
+
 ```bash
 # 1. Fork + clone
 git clone https://github.com/<your-fork>/openagentd.git
@@ -72,8 +75,7 @@ openagentd/
 ├── design/                 # Design system chapters
 ├── account-pages/          # Static pages of account.openagentd.dev (connector gallery, sign-in return)
 ├── scripts/                # Release, docs, and code-health tools (+ tests/)
-├── documents/              # Feature catalogue and assets
-│   └── docs/               # Version-cited shipped features, one file per area
+├── documents/assets/       # Brand, README and screenshot assets
 ├── .agents/                # Skills, commands, plans and backlog for agents working on this repo
 └── .github/                # Issue templates, PR template, CI workflows
 ```
@@ -202,8 +204,9 @@ Issue forms ask for reproducible facts (version, how you run OpenAgentd, OS,
 model, and logs), remind you about conduct and private security reporting, and
 avoid mandatory Code of Conduct agreement checkboxes. Blank issues are disabled.
 
-GitHub issues are the roadmap; shipped capabilities belong in
-[`documents/docs/features.md`](documents/docs/features.md).
+GitHub issues are the roadmap. What shipped is in the
+[release notes](https://github.com/lthoangg/openagentd/releases) and on
+[openagentd.dev](https://openagentd.dev/features/).
 
 - **Bugs:** use the Bug report form. Its Logs field explains where the log
   files are on each OS.
@@ -214,8 +217,7 @@ GitHub issues are the roadmap; shipped capabilities belong in
 - **Documentation:** use the Documentation form for wrong, missing, or unclear
   docs.
 - **Roadmap items:** use `roadmap` plus `enhancement`. When a roadmap item ships,
-  close the issue and add the shipped feature to its area file under
-  `documents/docs/features/`.
+  close the issue with the release that shipped it.
 - **Contributor or coding-agent friction:** use the Agent / repository friction
   form (label `devex`).
 - **Security vulnerabilities:** do not open a public issue. Use GitHub Security
@@ -255,4 +257,6 @@ GitHub issues are the roadmap; shipped capabilities belong in
 
 ## Documentation
 
-All docs live in `documents/`. Start at [`documents/docs/index.md`](documents/docs/index.md).
+The code, its tests and `agentd --help` are the reference. Users read
+[openagentd.dev](https://openagentd.dev); contributors read this file, the
+`AGENTS.md` and `ARCHITECTURE.md` beside each subtree, and `DESIGN.md` for UI.

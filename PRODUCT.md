@@ -63,8 +63,8 @@ the position is the combination it commits to, not a moat:
 
 ## Capabilities and Constraints
 
-- The canonical list of shipped capabilities is `documents/docs/features.md`
-  and its area files; cite it rather than restating features.
+- What shipped is in the code, the release notes, and openagentd.dev; cite
+  them rather than restating features.
 - 19 built-in model providers, existing ChatGPT, Copilot or Grok
   subscriptions, and local OpenAI-compatible servers; plugins add others.
 - Extensible through MCP servers, skills, plugins, and image and video

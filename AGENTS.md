@@ -11,7 +11,8 @@ what is in the way. The maintainer owns product direction and everything public.
 - Any UI change: `DESIGN.md` from its `# OpenAgentd Paper` heading, then only
   the `design/` chapter its map names. Grep its YAML frontmatter for tokens.
 - Product, copy or terminology: `PRODUCT.md`.
-- A shipped user-visible change: `documents/docs/AGENTS.md` (feature catalogue).
+- A shipped user-visible change: say it in the commit's Impact section, in a
+  user's words; release notes are written from the commits (`oad/release`).
 - Debt or a bug you will not fix now, a repeated mistake, a new rule, or no
   assigned task: `oad/upkeep` (backlog, and which check enforces which rule).
 - Tests, the running app, debugging, review, commits, releases, the iOS store:
@@ -103,6 +104,6 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
 A nested `AGENTS.md` adds rules for its folder, and the closest one wins:
 `appv3/AGENTS.md`, `web/AGENTS.md`, `web/src/AGENTS.md`, `desktop/AGENTS.md`,
 `desktop/src-tauri/AGENTS.md`, `mobile/AGENTS.md`, `mobile/src-tauri/AGENTS.md`,
-`native/shell-core/AGENTS.md`, `scripts/AGENTS.md`, `documents/AGENTS.md`,
-`documents/docs/AGENTS.md` and `.agents/AGENTS.md`. Copies under build
+`native/shell-core/AGENTS.md`, `scripts/AGENTS.md`, `documents/AGENTS.md`
+and `.agents/AGENTS.md`. Copies under build
 outputs, `node_modules/` or `.openagentd/` are not part of it.

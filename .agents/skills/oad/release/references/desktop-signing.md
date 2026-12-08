@@ -87,7 +87,5 @@ artifact configuration must declare it; the uploaded file is
   the "Verify the signatures" step lists each file's signer.
 - Leak: revoke the API token in SignPath and replace the secret. The token
   cannot get a `release-signing` request signed without your approval.
-- When `release-signing` first ships, add to the Windows desktop entry of
-  `documents/docs/features/distribution-and-updates.md`: the MSI, the app
-  and its backend are signed by SignPath Foundation, tagged with that
-  release.
+- When `release-signing` first ships, say in that release's notes that the
+  Windows MSI, the app and its backend are signed by SignPath Foundation.

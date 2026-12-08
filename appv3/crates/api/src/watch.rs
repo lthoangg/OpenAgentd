@@ -668,6 +668,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(target_os = "macos", ignore = "macOS always watches recursively; per-directory FSEvents never ships and takes seconds")]
     async fn native_per_directory_backend_reports_changes() {
         exercise(Backend::PerDir).await;
     }
@@ -681,6 +682,7 @@ mod tests {
     /// event, so attaching the watch must move the generation itself: a
     /// listing cached in between would otherwise stay without that file.
     #[tokio::test]
+    #[cfg_attr(target_os = "macos", ignore = "macOS always watches recursively; per-directory FSEvents never ships and takes seconds")]
     async fn per_directory_backend_moves_the_generation_once_a_new_directory_is_watched() {
         let dir = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(dir.path()).unwrap();

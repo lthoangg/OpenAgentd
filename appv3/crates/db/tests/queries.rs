@@ -706,7 +706,8 @@ async fn first_history_page_keeps_its_newest_rows_past_the_budget() {
 async fn first_history_page_budget_skips_what_display_strips() {
     let (_d, pool) = fresh().await;
     let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
-    let parts = serde_json::json!({"parts": [{"type": "image", "data": "x".repeat(512 * 1024)}]});
+    // A page of these is three times the budget, were the images counted.
+    let parts = serde_json::json!({"parts": [{"type": "image", "data": "x".repeat(3 * FIRST_PAGE_MAX_BYTES / HISTORY_PAGE_SIZE as usize)}]});
     for i in 0..(HISTORY_PAGE_SIZE as usize) {
         save_message(&pool, &s.id, NewMessage { extra: parts.as_object().cloned(), ..NewMessage::tool(format!("call_{i}"), "browser", "Screenshot taken.") }).await.unwrap();
     }

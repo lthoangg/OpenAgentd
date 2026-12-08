@@ -474,7 +474,7 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
     <iframe
       ref={iframeRef}
       title={title}
-      className={isFullscreen ? 'h-full w-full bg-(--bg-page)' : 'w-full rounded-md border border-(--color-border) bg-(--bg-page)'}
+      className={isFullscreen ? 'h-full w-full bg-(--bg-page)' : 'w-full rounded-md border border-(--color-border-subtle) bg-(--bg-page)'}
       style={isFullscreen ? undefined : { height }}
     />
   )

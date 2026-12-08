@@ -39,7 +39,7 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
         role="status"
         data-provider-retry={exhausted ? undefined : ''}
         data-provider-exhausted={exhausted ? '' : undefined}
-        className="flex min-h-7 items-center rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-1.5 text-xs text-(--color-text-muted)"
+        className="flex min-h-7 items-center rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-1.5 text-xs text-(--color-text-muted)"
       >
         {sentence}
       </div>
@@ -56,7 +56,7 @@ export function RetryNotice({ model, attempt, maxAttempts, delay, errorType, sta
       role="status"
       data-provider-retry={exhausted ? undefined : ''}
       data-provider-exhausted={exhausted ? '' : undefined}
-      className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-1.5 text-xs text-(--color-text-muted)"
+      className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-1.5 text-xs text-(--color-text-muted)"
     >
       {exhausted ? (
         <span>

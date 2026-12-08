@@ -326,7 +326,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
         aria-label={`Preview ${item.name}`}
       >
         {imgError
-          ? <div className="flex h-30 w-30 items-center justify-center rounded-control border border-(--color-border) bg-(--bg-card) text-xs text-(--color-text-muted)">Couldn't load</div>
+          ? <div className="flex h-30 w-30 items-center justify-center rounded-control border border-(--color-border-subtle) bg-(--bg-card) text-xs text-(--color-text-muted)">Couldn't load</div>
           : (
             <img
               src={item.src}
@@ -536,7 +536,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             </Button>
           </div>
           <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
-            <div className="min-w-0 max-w-full rounded-control border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
+            <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
               <MarkdownBlock content={content} />
             </div>
           </Collapsible>

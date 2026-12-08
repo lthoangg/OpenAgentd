@@ -139,7 +139,7 @@ export function CommentComposer({
       ref={ref}
       role="group"
       aria-label="New comment"
-      className="shadow-(--shadow-depth) absolute z-20 rounded-control border border-(--color-border) bg-(--bg-card) p-2"
+      className="shadow-(--shadow-depth) absolute z-20 rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-2"
       style={!anchor ? undefined : { top: anchor.top + 6, left: overlayLeft(anchor, width), width }}
     >
       <p className="mb-1.5 line-clamp-2 border-l-2 border-(--color-border-strong) pl-2 text-xs leading-relaxed text-(--color-text-muted)">

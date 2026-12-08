@@ -142,7 +142,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               <DialogDescription>Everything that belonged to the old folder moves to the new one.</DialogDescription>
             </DialogHeader>
             <div className="min-w-0 space-y-3 text-sm">
-              <div className="min-w-0 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">
+              <div className="min-w-0 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">
                 <p data-relocate-from="" className="text-(--color-text-muted) line-through">{from}</p>
                 <p aria-hidden="true" className="text-(--color-text-muted)">↓</p>
                 <p data-relocate-to="" className="text-(--color-text)">{preview.workspace}</p>
@@ -178,12 +178,12 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               </div>
             ) : (
               <div className="min-w-0 space-y-2">
-                <div className="min-w-0 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-2">
+                <div className="min-w-0 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3 py-2">
                   <p className="min-w-0 font-mono text-xs text-(--color-text-muted) [overflow-wrap:anywhere]" title={browser?.path}>
                     {browser?.path ?? 'Loading folders…'}
                   </p>
                 </div>
-                <div className="max-h-64 space-y-1 scroll-y rounded-control border border-(--color-border) bg-(--bg-card) p-1">
+                <div className="max-h-64 space-y-1 scroll-y rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-1">
                   {browser?.parent && (
                     <button
                       type="button"

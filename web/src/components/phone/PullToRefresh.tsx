@@ -250,7 +250,7 @@ export function PullToRefresh({ onRefresh, children, disabled = false, className
           aria-label={refreshing ? 'Refreshing' : undefined}
           // A small round surface, as iOS's: a bare glyph read as a stray
           // mark over a busy list.
-          className="flex size-8 items-center justify-center rounded-full border border-(--color-border) bg-(--bg-card) shadow-(--shadow-depth)"
+          className="flex size-8 items-center justify-center rounded-full border border-(--color-border-subtle) bg-(--bg-card) shadow-(--shadow-depth)"
         >
           <Loader2
             size={16}

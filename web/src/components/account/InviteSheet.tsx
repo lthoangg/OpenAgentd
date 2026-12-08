@@ -212,7 +212,7 @@ export function InviteSheet({ actions, description, onClose, allowLink = true }:
     body = (
       <div className="space-y-3">
         <p>On the new device, choose Join with an invitation and paste this link.</p>
-        <p data-sensitive="" className="break-all rounded-control border border-(--color-border) bg-(--bg-key) p-2 font-mono text-xs text-(--color-text)">
+        <p data-sensitive="" className="break-all rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-2 font-mono text-xs text-(--color-text)">
           {invite.link}
         </p>
       </div>

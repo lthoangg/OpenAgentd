@@ -94,6 +94,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'strong-container-frame',
+    why: 'a card, notice or attachment on the card fill or the wash has one border-subtle hairline; the stronger --color-border is for text fields (rulebook → Fewer borders)',
+    pattern: /(?<![\w-])border border-\(--color-border\) (?:[\w-]+ )*?bg-\(--bg-(?:card|key)\)/g,
+    allow: {},
+  },
+  {
     name: 'px-radius',
     why: 'corners come from the radius tokens (rounded-control, -surface, -menu, -panel, xs/md), never rounded-[7px]',
     pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-\[\d+(?:\.\d+)?px\]/g,

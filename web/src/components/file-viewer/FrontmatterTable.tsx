@@ -25,11 +25,11 @@ export function FrontmatterTable({ fields, raw }: { fields: FrontmatterField[] |
   const shown = collapsible && !expanded ? fields.slice(0, FRONTMATTER_COLLAPSED_ROWS) : fields
 
   return (
-    <section aria-label="Frontmatter" className="mb-4 overflow-hidden rounded-md border border-(--color-border) text-xs">
+    <section aria-label="Frontmatter" className="mb-4 overflow-hidden rounded-md border border-(--color-border-subtle) text-xs">
       <table className="w-full table-fixed border-collapse">
         <tbody>
           {shown.map((field, index) => (
-            <tr key={`${index}-${field.key}`} className="border-(--color-border) not-last:border-b">
+            <tr key={`${index}-${field.key}`} className="border-(--color-border-subtle) not-last:border-b">
               <th
                 scope="row"
                 className="w-[28%] max-w-48 bg-(--bg-key) px-2.5 py-1.5 text-left align-top font-mono font-normal break-words text-(--color-text-2)"
@@ -48,7 +48,7 @@ export function FrontmatterTable({ fields, raw }: { fields: FrontmatterField[] |
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="w-full border-t border-(--color-border) px-2.5 py-1 text-left text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)"
+          className="w-full border-t border-(--color-border-subtle) px-2.5 py-1 text-left text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text-2)"
         >
           {expanded ? 'Show fewer fields' : `Show all ${fields.length} fields`}
         </button>

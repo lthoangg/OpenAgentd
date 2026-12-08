@@ -149,7 +149,7 @@ export function DateTimePicker({
           <span className="truncate">{displayLabel}</span>
         </PopoverTrigger>
 
-        <PopoverContent className="w-auto overflow-hidden rounded-menu border border-(--color-border) bg-(--bg-card) p-0 shadow-(--shadow-depth)" align="start">
+        <PopoverContent className="w-auto overflow-hidden rounded-menu border border-(--color-border-subtle) bg-(--bg-card) p-0 shadow-(--shadow-depth)" align="start">
           <Calendar
             mode="single"
             selected={parsed}

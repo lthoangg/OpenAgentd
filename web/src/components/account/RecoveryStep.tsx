@@ -70,7 +70,7 @@ export function RecoveryStep({
           </p>
           <div
             data-sensitive=""
-            className="select-text space-y-1 rounded-control border border-(--color-border) bg-(--bg-key) p-3 font-mono text-sm text-(--color-text)"
+            className="select-text space-y-1 rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-3 font-mono text-sm text-(--color-text)"
           >
             {lines(code).map((line) => <div key={line}>{line}</div>)}
           </div>

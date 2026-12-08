@@ -161,7 +161,7 @@ export function FileLightboxImage({ item, imgRef, panZoom, onShown }: ImageProps
       {error
         ? (
           <div
-            className="flex h-40 w-64 items-center justify-center rounded-surface border border-(--color-border) bg-(--bg-card) text-sm text-(--color-text-muted)"
+            className="flex h-40 w-64 items-center justify-center rounded-surface border border-(--color-border-subtle) bg-(--bg-card) text-sm text-(--color-text-muted)"
             onClick={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
@@ -214,7 +214,7 @@ export function FileLightboxVideo({ item }: { item: FileLightboxItem }) {
 export function FileLightboxAudio({ item }: { item: FileLightboxItem }) {
   return (
     <div
-      className="mx-4 flex w-full max-w-sm flex-col items-center gap-4 rounded-surface border border-(--color-border) bg-(--bg-card) px-6 py-8 sm:mx-0"
+      className="mx-4 flex w-full max-w-sm flex-col items-center gap-4 rounded-surface border border-(--color-border-subtle) bg-(--bg-card) px-6 py-8 sm:mx-0"
       onClick={(e) => e.stopPropagation()}
     >
       <audio key={item.src} src={item.src} controls className="w-full" />
@@ -338,7 +338,7 @@ export function FileLightboxText({ item }: { item: FileLightboxItem }) {
   return (
     <div
       ref={containerRef}
-      className="mx-4 flex h-[60dvh] max-h-full w-[min(720px,90vw)] flex-col overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-card) sm:mx-0"
+      className="mx-4 flex h-[60dvh] max-h-full w-[min(720px,90vw)] flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card) sm:mx-0"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex shrink-0 items-center border-b border-(--color-border-subtle) px-4 py-2">
@@ -365,7 +365,7 @@ export function FileLightboxText({ item }: { item: FileLightboxItem }) {
 export function FileLightboxGeneric({ item }: { item: FileLightboxItem }) {
   return (
     <div
-      className="max-w-xs rounded-surface border border-(--color-border) bg-(--bg-card) [overflow-wrap:anywhere]"
+      className="max-w-xs rounded-surface border border-(--color-border-subtle) bg-(--bg-card) [overflow-wrap:anywhere]"
       onClick={(e) => e.stopPropagation()}
     >
       <EmptyState
@@ -706,7 +706,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
           <div className="flex flex-col items-center gap-2">
             {/* Counter pill */}
             <div
-              className="rounded-full border border-(--color-border) bg-(--bg-card)/80 px-3 py-0.5 font-mono text-xs text-(--color-text-muted) backdrop-blur reduce-transparency:bg-(--bg-card) reduce-transparency:backdrop-blur-none"
+              className="rounded-full border border-(--color-border-subtle) bg-(--bg-card)/80 px-3 py-0.5 font-mono text-xs text-(--color-text-muted) backdrop-blur reduce-transparency:bg-(--bg-card) reduce-transparency:backdrop-blur-none"
               aria-live="polite"
             >
               {current + 1} / {items.length}

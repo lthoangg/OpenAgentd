@@ -185,8 +185,8 @@ export function OAuthLoginDialog({
         </DialogHeader>
         <div className="min-w-0 space-y-4">
           {showStatus && (
-            <div className="flex items-center gap-3 rounded-control border border-(--color-border) bg-(--bg-key) p-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-(--color-border) bg-(--bg-card) text-(--color-accent)">
+            <div className="flex items-center gap-3 rounded-control border border-(--color-border-subtle) bg-(--bg-key) p-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-(--color-border-subtle) bg-(--bg-card) text-(--color-accent)">
                 {isWorking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
               </div>
               <div>
@@ -247,7 +247,7 @@ export function OAuthLoginDialog({
           )}
           {latest?.event === 'code_required' && (
             <form
-              className="space-y-2 rounded-control border border-(--color-border) bg-(--bg-page) p-3"
+              className="space-y-2 rounded-control border border-(--color-border-subtle) bg-(--bg-page) p-3"
               onSubmit={(event) => {
                 event.preventDefault()
                 // A second press in the same frame finds the code already sent.
@@ -282,7 +282,7 @@ export function OAuthLoginDialog({
           )}
           {error && <p className="text-sm text-(--color-error)">{error}</p>}
           {events.length > 0 && (
-            <details className="rounded-control border border-(--color-border) bg-(--bg-page) p-3">
+            <details className="rounded-control border border-(--color-border-subtle) bg-(--bg-page) p-3">
               <summary className="flex cursor-pointer items-center gap-2 text-xs text-(--color-text-muted)">
                 <TerminalSquare size={13} aria-hidden="true" />
                 Technical details

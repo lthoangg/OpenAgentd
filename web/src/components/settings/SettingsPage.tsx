@@ -170,7 +170,7 @@ export function SettingsSkeleton({ label = 'Loading settings' }: { label?: strin
       {[0, 1].map((i) => (
         <div key={i} className="space-y-3">
           <Skeleton className="h-3 w-32" />
-          <div className="overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-card)">
+          <div className="overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card)">
             <div className="space-y-3 px-4 py-4">
               <Skeleton className="h-3 w-1/3" />
               <Skeleton className="h-9 w-full" />

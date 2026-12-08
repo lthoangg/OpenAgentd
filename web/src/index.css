@@ -1345,7 +1345,6 @@ html[data-app-hidden="true"] *::after {
 }
 .oa-prose code {
   background: var(--bg-key);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-xs);
   padding: 0.15em 0.4em;
   font-size: 0.85em;

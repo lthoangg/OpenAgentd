@@ -293,9 +293,9 @@ export function MemorySettingsPage() {
       )}
 
       {/* Split pane: File list + Editor */}
-      <div data-memory-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-page) lg:flex-row">
+      <div data-memory-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page) lg:flex-row">
         {/* Left pane: File list */}
-        <div className="flex max-h-44 w-full shrink-0 flex-col border-b border-(--color-border) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0">
+        <div className="flex max-h-44 w-full shrink-0 flex-col border-b border-(--color-border-subtle) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0">
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-(--color-border-subtle) pr-2 pl-3 select-none">
             <span className="text-xs text-(--color-text-muted)">
               Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
@@ -474,7 +474,7 @@ export function MemorySettingsPage() {
             )}
           </div>
           {/* The formatting bar, just above the keyboard. */}
-          <div role="toolbar" aria-label="Formatting" className="flex shrink-0 items-center gap-1 border-t border-(--color-border) px-2 py-1">
+          <div role="toolbar" aria-label="Formatting" className="flex shrink-0 items-center gap-1 border-t border-(--color-border-subtle) px-2 py-1">
             {MARKDOWN_TOOLS.map((tool) => (
               <Button
                 key={tool.label}

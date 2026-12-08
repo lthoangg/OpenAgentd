@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 
 const TONE: Record<Tone, string> = {
-  neutral: 'border-(--color-border) bg-(--bg-card) text-(--color-text-muted)',
+  neutral: 'border-(--color-border-subtle) bg-(--bg-card) text-(--color-text-muted)',
   info: 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-2)',
   success: 'border-(--color-success)/30 bg-(--color-success-subtle) text-(--accent-green-text)',
   warning: 'border-(--color-warning)/30 bg-(--color-warning-subtle) text-(--accent-orange-text)',

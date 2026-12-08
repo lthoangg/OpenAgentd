@@ -22,7 +22,7 @@ function SectionCard({ className, ...props }: ComponentPropsWithRef<'div'>) {
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-surface border border-(--color-border) bg-(--bg-card)',
+        'overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-card)',
         className,
       )}
       {...props}
@@ -80,20 +80,4 @@ function SectionCardRow({ className, ...props }: ComponentPropsWithRef<'div'>) {
   )
 }
 
-// ─── Inline badge ("active", "saved server", …) ──────────────────────────────
-
-function SectionCardBadge({ className, ...props }: ComponentPropsWithRef<'span'>) {
-  return (
-    <span
-      className={cn(
-        'shrink-0 select-none rounded-xs border border-(--color-border)',
-        'bg-(--bg-key) px-1.5 py-0.5',
-        'text-meta font-semibold text-(--color-text-muted)',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
-export { SectionCard, SectionCardHeader, SectionCardRows, SectionCardRow, SectionCardBadge }
+export { SectionCard, SectionCardHeader, SectionCardRows, SectionCardRow }

@@ -672,7 +672,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     <div role="status" className={cn('flex min-h-8 shrink-0 items-center gap-2 border-(--color-border-subtle) bg-(--bg-key) px-3 py-1 text-xs text-(--color-text-2)', phone ? 'order-last border-t' : 'border-b')}>
       <MousePointerClick size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
       <p className="min-w-0 flex-1 truncate">{phone ? 'Tap an element to comment' : 'Click an element to comment'}</p>
-      {!phone && <kbd aria-hidden="true" className="shrink-0 rounded-xs border border-(--color-border) bg-(--bg-card) px-1 py-0.5 font-mono text-meta text-(--color-text-muted)">Esc</kbd>}
+      {!phone && <kbd aria-hidden="true" className="shrink-0 rounded-xs border border-(--color-border-subtle) bg-(--bg-card) px-1 py-0.5 font-mono text-meta text-(--color-text-muted)">Esc</kbd>}
       <Button type="button" size="xs" variant="secondary" className="shrink-0 pointer-coarse:h-9" onClick={() => setMode('browse')}>
         Done
       </Button>
@@ -871,7 +871,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           <div
             ref={frameBoxRef}
             // White, a browser's default page, behind pages that set no background.
-            className={cn('relative shrink-0 overflow-hidden bg-white', size ? 'rounded-control border border-(--color-border) shadow-sm' : 'h-full w-full')}
+            className={cn('relative shrink-0 overflow-hidden bg-white', size ? 'rounded-control border border-(--color-border-subtle) shadow-sm' : 'h-full w-full')}
             style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
           >
             {src && (

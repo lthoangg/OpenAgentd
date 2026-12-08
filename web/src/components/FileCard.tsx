@@ -56,7 +56,7 @@ export function FileCard({
             <button
               onClick={handleClick}
               disabled={!clickable}
-              className={`flex items-center gap-2 rounded-control border border-(--color-border) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors ${
+              className={`flex items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors ${
                 clickable ? 'cursor-pointer hover:border-(--color-border-strong) hover:bg-(--color-fill-hover)' : ''
               }`}
             >

@@ -92,8 +92,8 @@ the position is the combination it commits to, not a moat:
 
 - Real, unedited product screenshots in light and dark:
   `documents/assets/readme/` (hero, plan review, sub-agents, `/btw`, phone).
-- Measured claims in the README: a 46 MB backend binary that starts in about
-  50 ms; 19 built-in providers.
+- Measured claims on openagentd.dev (`src/content/how.ts`): a 46 MB backend
+  binary that starts in about 50 ms, measured on v3.58.0; 19 built-in providers.
 - Public channels: GitHub releases and download counts, Discord, a Facebook
   group, GitHub Sponsors.
 - No customer testimonials, case studies, press or benchmarks against other

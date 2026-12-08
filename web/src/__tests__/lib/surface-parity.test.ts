@@ -94,6 +94,52 @@ describe('the widgets', () => {
     expect(iosMinutes).toBe(30)
     expect(androidMinutes).toBe(iosMinutes)
   })
+
+  // Android draws the home-screen widgets from colour resources, not the CSS,
+  // so each is held to the app token it stands for, in both themes.
+  it('paint the Android widgets in the app tokens', () => {
+    const tokens = read('web/src/styles/tokens.css')
+    const block = (theme: string) => {
+      const at = tokens.indexOf(`:root.${theme} {`)
+      return new Map([...tokens.slice(at, tokens.indexOf('\n}', at)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]))
+    }
+    const token = (vars: Map<string, string>, name: string): string => {
+      const value = vars.get(name) ?? ''
+      const ref = /^var\((--[\w-]+)\)$/.exec(value)
+      return ref ? token(vars, ref[1]!) : value
+    }
+    /** An rgba() over an opaque hex, as the one colour Android can draw. */
+    const flatten = (rgba: string, under: string) => {
+      const [r, g, b, a] = /rgba\(([^)]*)\)/i.exec(rgba)![1]!.split(',').map(Number)
+      const base = [1, 3, 5].map((i) => parseInt(under.slice(i, i + 2), 16))
+      return `#${[r, g, b].map((c, i) => Math.round(c! * a! + base[i]! * (1 - a!)).toString(16).padStart(2, '0')).join('')}`.toUpperCase()
+    }
+    for (const [theme, dir] of [['light', 'values'], ['dark', 'values-night']] as const) {
+      const vars = block(theme)
+      const t = (name: string) => token(vars, name).toUpperCase()
+      const xml = read(`mobile/android-plugin/android/src/main/res/${dir}/openagentd_widget_colors.xml`)
+      const res = Object.fromEntries([...xml.matchAll(/<color name="openagentd_widget_(\w+)">(#[0-9A-Fa-f]{6,8})<\/color>/g)].map((m) => [m[1], m[2]!.toUpperCase()]))
+      expect({ theme, res }).toEqual({
+        theme,
+        res: {
+          bg: t('--bg-card'),
+          border: t('--color-border-subtle'),
+          text: t('--color-text'),
+          muted: t('--color-text-muted'),
+          button_bg: t('--color-accent'),
+          button_text: t('--color-text-on-accent'),
+          needs_bg: t('--accent-orange-soft'),
+          needs_text: t('--accent-orange-text'),
+          running_bg: t('--bg-key'),
+          running_text: t('--color-text-2'),
+          idle_bg: '#00000000',
+          idle_text: t('--color-text-muted'),
+          failed_bg: flatten(t('--color-error-subtle'), t('--bg-card')),
+          failed_text: t('--color-error'),
+        },
+      })
+    }
+  })
 })
 
 /**

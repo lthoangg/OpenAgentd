@@ -280,19 +280,21 @@ async fn a_plugin_copied_into_the_folder_loads_without_a_restart() {
     let _g = serial().lock().await;
     e.fresh().await;
     appv3_api::config_watch::start();
-    tokio::time::sleep(Duration::from_millis(500)).await;
     // Built beside the folder, then moved in at once, as `agentd plugin add` does.
     let staging = e.plugins.join(".staging-review-kit");
     copy_dir(&fixture("review-kit"), &staging);
     std::fs::rename(&staging, e.plugins.join("review-kit")).unwrap();
     // The watcher starts on its own thread and misses changes made before it
-    // watches; on a busy machine that can be after the move, so the manifest
-    // is saved again now and then until the plugin loads. Starting it can
-    // itself take ~20 s when the whole suite runs beside the file-watch tests
-    // (macOS FSEvents was measured at 19.5 s), hence the long deadline.
+    // watches, which is usually after the move (macOS FSEvents takes 0.4-0.8 s
+    // per watched root), so the manifest is saved again now and then until the
+    // plugin loads; more often than that the debounce (300 ms) would never
+    // close. Starting it can itself take ~20 s when the whole suite runs beside
+    // the file-watch tests (macOS FSEvents was measured at 19.5 s), hence the
+    // long deadline.
     let manifest = e.plugins.join("review-kit/plugin.json");
     let deadline = Instant::now() + Duration::from_secs(60);
-    let mut resave = Instant::now() + Duration::from_secs(2);
+    let resave_every = Duration::from_millis(400);
+    let mut resave = Instant::now() + resave_every;
     while module_state("plugin:review-kit") != Some("running") {
         assert!(
             Instant::now() < deadline,
@@ -302,9 +304,9 @@ async fn a_plugin_copied_into_the_folder_loads_without_a_restart() {
         );
         if Instant::now() >= resave {
             std::fs::write(&manifest, std::fs::read(&manifest).unwrap()).unwrap();
-            resave = Instant::now() + Duration::from_secs(2);
+            resave = Instant::now() + resave_every;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(appv3_agent::skills::discover_skills(None).iter().any(|s| s.name == "review-kit/code-review"));
 }

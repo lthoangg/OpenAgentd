@@ -223,6 +223,9 @@ describe('PlusMenu', () => {
     const section = await screen.findByRole('region', { name: 'Connectors' })
     expect(section.textContent).toContain('github')
     expect(section.textContent).toContain('Needs sign-in')
+    // Apart from the add rows on the sidebar wash, as the run picker's footer: no divider.
+    expect(section.closest('[data-plus-connectors]')).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Add to message' }).querySelector('[role="separator"]')).toBeNull()
   })
 
   it('has no connector section, heading or divider while the agent has no connector', async () => {

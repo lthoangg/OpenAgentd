@@ -111,7 +111,8 @@ stacked chip (below) is 36px: its two lines need it.
 
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Side question
   and, once the agent has one, Connectors (state in words, Sign in,
-  on/off). The deck has no connector button: while one needs the user, "+"
+  on/off) under them on the sidebar wash, as the run picker's footer sits
+  under its models. The deck has no connector button: while one needs the user, "+"
   carries a 6px dot in the orange text tone (its description names the
   connector) and opens at that section.
 - **Code/Plan** is one toggle button naming the mode in force; a tap (or Tab

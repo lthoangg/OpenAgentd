@@ -236,17 +236,21 @@ function PlusMenuItems({
           <span className={hint}>/btw</span>
         </button>
       )}
-      {showConnectors && <div className={MENU_SEPARATOR_CLASS} role="separator" />}
       {!showConnectors ? null : touch ? (
-        <button type="button" className={row} onClick={() => setPage('tools')}>
-          Connectors
-          {connectorsHint && (
-            <span className="ml-auto min-w-0 truncate text-meta text-(--accent-orange-text)">{connectorsHint}</span>
-          )}
-          <ChevronRight size={14} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted)', !connectorsHint && 'ml-auto')} />
-        </button>
+        <>
+          <div className={MENU_SEPARATOR_CLASS} role="separator" />
+          <button type="button" className={row} onClick={() => setPage('tools')}>
+            Connectors
+            {connectorsHint && (
+              <span className="ml-auto min-w-0 truncate text-meta text-(--accent-orange-text)">{connectorsHint}</span>
+            )}
+            <ChevronRight size={14} aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted)', !connectorsHint && 'ml-auto')} />
+          </button>
+        </>
       ) : (
-        <div ref={mcpRef}>{mcp}</div>
+        // The session's connectors, apart from what adds to the message, on
+        // the sidebar wash: the run picker's footer for the checked model.
+        <div ref={mcpRef} data-plus-connectors="" className="mt-1 rounded-control bg-(--bg-sidebar) p-1">{mcp}</div>
       )}
     </div>
   )

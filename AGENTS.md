@@ -3,13 +3,13 @@
 A local-first coding-agent cockpit: a Rust backend (`appv3/`), one React UI
 (`web/`) and Tauri desktop and mobile shells. The agent working here owns the
 code: commit your own verified work, one logical change per commit
-(`oad/commit`). The maintainer owns product direction and everything public.
+(`oad/commit`), and in files a change touches, delete dead code and reshape
+what is in the way. The maintainer owns product direction and everything public.
 
 ## Read when
 
 - Any UI change: `DESIGN.md` from its `# OpenAgentd Paper` heading, then only
-  the `design/` chapter its map names. Grep its YAML frontmatter for a token
-  instead of reading it.
+  the `design/` chapter its map names. Grep its YAML frontmatter for tokens.
 - Product, copy or terminology: `PRODUCT.md`.
 - A shipped user-visible change: `documents/docs/AGENTS.md` (feature catalogue).
 - Debt or a bug you will not fix now, a repeated mistake, a new rule, or no

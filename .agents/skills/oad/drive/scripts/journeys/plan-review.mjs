@@ -49,6 +49,14 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
   })
 
   await step("the user comments on a passage", async () => {
+    if (!phone) {
+      // With nothing to move, the Plan tab's Reply in chat still gives the
+      // message box back (it once left the one-line card, with no box to type in).
+      await replyButton("Reply in chat").click()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
+      expect((await page.getByRole("textbox", { name: "Message input" }).boundingBox()).height).toBeGreaterThan(15)
+    }
     await planLine.selectText()
     await page.getByRole("button", { name: "Comment on selection" }).click()
     await page.getByLabel("Comment", { exact: true }).fill(`Make it reversible ${run}`)

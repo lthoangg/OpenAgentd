@@ -18,6 +18,8 @@ and replies in the chat.
   in the footer and Approve waits until it is sent or removed.
 - **Reply in chat (N)** moves the comments into the chat box as one
   "Plan comments" chip and focuses the box. A phone closes the plan sheet.
+  With no comments, **Reply in chat** gives the message box back in the
+  composer card's place and focuses it.
 - Sending it is a normal message: the bubble shows the typed text and a
   **Plan comments** card; the server stores a `<plan-comments>` block; the
   review closes as superseded and the model reads the block.

@@ -39,7 +39,7 @@ function composer() {
 
 beforeEach(() => {
   clearPlanReviewDrafts()
-  usePlanCommentsInChat.setState({ block: null })
+  usePlanCommentsInChat.setState({ block: null, repliedReview: null })
   useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(REVIEW) })
 })
 
@@ -74,6 +74,8 @@ describe('useChatPlanComments', () => {
     expect(handle.addPlanComments).not.toHaveBeenCalled()
     expect(handle.appendValue).not.toHaveBeenCalled()
     expect(setWorkspacePanel).not.toHaveBeenCalled()
+    // The box comes back for the open review, so focus has somewhere to land.
+    expect(usePlanCommentsInChat.getState().repliedReview).toBe('q-1')
     await new Promise((r) => setTimeout(r, 0))
     expect(handle.focus).toHaveBeenCalledTimes(1)
   })

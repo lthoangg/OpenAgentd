@@ -1057,10 +1057,6 @@ describe("CommandPalette — names and placeholders", () => {
     expect(screen.getByLabelText("Find file")).toBeTruthy()
   })
 
-  it("keeps the search field at 16px on touch phones so iOS does not zoom", () => {
-    render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search commands…").className).toContain("max-md:pointer-coarse:text-base")
-  })
 })
 
 describe("CommandPalette — grouped results", () => {

@@ -197,7 +197,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
           )}
         </section>
       )}
-      {title && <h3 className="text-base font-semibold text-(--color-text)">{title}</h3>}
+      {title && <h3 className="text-title font-semibold text-(--color-text)">{title}</h3>}
       {now && <NowLine now={now} />}
       <section aria-label="Done when" className="flex flex-col gap-1.5">
         <h3 className="text-xs text-(--color-text-muted)">Done when</h3>

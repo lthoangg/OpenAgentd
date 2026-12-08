@@ -512,7 +512,7 @@ export function RemoteControlSection({ around }: {
                 <p className="text-(--color-text)">{PICK_NUMBER}</p>
                 <div className="flex gap-2">
                   {status.choices.map((n) => (
-                    <Button key={n} size="lg" className="min-w-14 font-mono text-base tabular-nums" disabled={busy} onClick={() => pickNumber.mutate(n)}>
+                    <Button key={n} size="lg" className="min-w-14 font-mono text-stat tabular-nums" disabled={busy} onClick={() => pickNumber.mutate(n)}>
                       {n}
                     </Button>
                   ))}

@@ -331,7 +331,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     // The small title echoes the large one: the computer's name.
     const large = screen.getByRole('heading', { level: 1 }).textContent ?? ''
     const small = within(bar).getByText(large, { selector: 'span' })
-    expect(small.className).toContain('text-base')
+    expect(small.className).toContain('text-title')
     expect(small.className).toContain('font-semibold')
 
     const scroller = scrollerEl(view.container)

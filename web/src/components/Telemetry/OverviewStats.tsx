@@ -56,7 +56,7 @@ function OverviewStat({
     <Stat label={definition ? <Term definition={definition}>{label}</Term> : label} detail={detail} detailTone={detailTone}>
       <span className="flex min-w-0 items-baseline gap-1 font-mono tabular-nums">
         {valueKey && number !== '-' && <span className="text-meta text-(--color-text-subtle)">{valueKey}</span>}
-        <span className="text-lg font-semibold">{number}</span>
+        <span className="text-stat font-semibold">{number}</span>
         {unit && <span className="text-xs text-(--color-text-muted)">{unit}</span>}
       </span>
     </Stat>
@@ -78,7 +78,7 @@ export function SpendTile({ data, days, spend24h, chart }: { data: Headline; day
         <p className="text-meta text-(--color-text-muted)">
           <Term definition={TERMS.spendEstimate}>{`Spend (est.), ${RANGE_NAMES[days] ?? `${days} days`}`}</Term>
         </p>
-        <p className="font-mono text-lg font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>
+        <p className="font-mono text-stat font-semibold tabular-nums text-(--color-text)">{formatSpend(data.spend)}</p>
         {/* One fact per line: side by side the two amounts read as one. */}
         {days > 1 && spend24h !== undefined && (
           <p className="text-meta leading-snug text-(--color-text-subtle)">{`${formatSpend(spend24h)} in the last 24 hours`}</p>

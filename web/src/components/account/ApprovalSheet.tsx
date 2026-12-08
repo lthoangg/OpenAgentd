@@ -157,7 +157,7 @@ export function ApprovalSheet({
               {view && (
                 <p>
                   Add it only if it shows the same matching code:{' '}
-                  <strong className="font-mono text-base text-(--color-text)">{groupCode(view.code)}</strong>
+                  <strong className="font-mono text-sm text-(--color-text)">{groupCode(view.code)}</strong>
                 </p>
               )}
               {chosen && asked && (

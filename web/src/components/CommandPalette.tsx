@@ -655,8 +655,7 @@ export function CommandPalette({
               autoCapitalize="off"
               spellCheck={false}
               enterKeyHint="search"
-              // 16px on touch phones, or iOS zooms the page when the field takes focus.
-              className="min-w-0 flex-1 border-none bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none md:text-sm max-md:pointer-coarse:text-base"
+              className="min-w-0 flex-1 border-none bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none md:text-sm"
               aria-label={searchLabel}
             />
             {query && (

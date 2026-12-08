@@ -96,7 +96,6 @@ export function RenameWorktreeDialog({ worktrees, error }: { worktrees: Worktree
               value={worktreeEditTitle}
               onChange={(e) => setWorktreeEditTitle(e.target.value)}
               spellCheck={false}
-              className="max-md:pointer-coarse:text-base"
               aria-label="Worktree title"
               maxLength={255}
             />

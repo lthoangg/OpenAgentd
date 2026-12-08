@@ -147,8 +147,7 @@ export function WorkspacePicker({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            // 16px on touch phones, or iOS zooms the page when the field takes focus.
-            className="h-7 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control) max-md:pointer-coarse:text-base"
+            className="h-7 min-w-0 flex-1 bg-transparent text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted) pointer-coarse:h-9 phone:h-(--phone-control)"
           />
         </div>
         <div id={listId} role="listbox" aria-label="Workspaces" className="max-h-72 scroll-y pt-1">

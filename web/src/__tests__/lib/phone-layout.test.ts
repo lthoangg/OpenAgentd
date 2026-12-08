@@ -21,10 +21,12 @@ describe('phone layout contracts', () => {
     expect(src('CommandPalette.tsx')).toMatch(/data-palette-hints="" className="hidden [^"]*md:flex"/)
   })
 
-  it('sets the palette and folder filter fields to 16px on touch phones so iOS does not zoom', () => {
-    for (const file of ['CommandPalette.tsx', 'NewSession/WorkspacePicker.tsx']) {
-      expect(src(file)).toContain('max-md:pointer-coarse:text-base')
-    }
+  // Phone fields are 14–17px with Text size (the phone scale), under the 16px
+  // at which iOS stops zooming a focused field. maximum-scale=1 is what keeps
+  // the page still.
+  it('keeps iOS from zooming the page when a field takes focus', () => {
+    const html = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
+    expect(html).toMatch(/<meta name="viewport" content="[^"]*maximum-scale=1\.0[^"]*"/)
   })
 
   it('puts first-run provider picks in one column under 360px', () => {

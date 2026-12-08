@@ -116,7 +116,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (status.state === 'scanned') {
     return (
       <Body>
-        <p className="text-base font-semibold text-(--color-text)">Tap Add on {phone}.</p>
+        <p className="text-title font-semibold text-(--color-text)">Tap Add on {phone}.</p>
         <p>Then pick the matching number it shows here.</p>
         <div><Button disabled={busy} onClick={() => cancel.mutate()}>Cancel</Button></div>
       </Body>
@@ -126,13 +126,13 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (status.state === 'confirming') {
     return (
       <div data-number-pick="" className="space-y-4">
-        <h2 className="text-xl font-semibold text-(--color-text)">Which matching number is on {phone}?</h2>
+        <h2 className="text-title font-semibold text-(--color-text)">Which matching number is on {phone}?</h2>
         <div className="flex gap-3">
           {status.choices.map((n) => (
             <Button
               key={n}
               size="lg"
-              className="h-20 flex-1 font-mono text-3xl font-semibold tabular-nums"
+              className="h-20 flex-1 font-mono text-stat font-semibold tabular-nums"
               disabled={busy}
               onClick={() => pick.mutate(n)}
             >
@@ -168,7 +168,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   if (view === 'google') {
     return (
       <Body>
-        <p className="text-base font-semibold text-(--color-text)">Sign in with Google</p>
+        <p className="text-title font-semibold text-(--color-text)">Sign in with Google</p>
         {signingIn ? (
           <>
             <p>
@@ -196,7 +196,7 @@ export function NewDeviceSignIn({ status, initialView = 'scan' }: {
   return (
     <div data-new-device="" className="flex flex-col items-center space-y-4 text-center">
       {ended && <Callout tone={ended.tone ?? 'info'} title={ended.title} role="status" className="w-full text-left">{ended.body}</Callout>}
-      <p className="text-base text-(--color-text-2)">
+      <p className="text-sm text-(--color-text-2)">
         Open OpenAgentd on {phone} and tap <strong className="text-(--color-text)">Scan</strong>.
       </p>
       {signingIn?.add_link ? (

@@ -54,7 +54,7 @@ describe('text size', () => {
     expect(css).toMatch(/--oa-text-scale:\s*calc\(13 \/ 12\)/)
     expect(css).toMatch(/\[data-text-size="compact"\]\s*\{\s*--oa-text-scale:\s*1;/)
     expect(css).toMatch(/\[data-text-size="large"\]\s*\{\s*--oa-text-scale:\s*calc\(14 \/ 12\);/)
-    for (const step of ['xs', 'sm', 'base', 'lg', 'meta', 'code']) {
+    for (const step of ['meta', 'subhead', 'xs', 'code', 'sm', 'stat']) {
       expect({ step, scaled: new RegExp(`--text-${step}:\\s*calc\\([^;]*var\\(--oa-text-scale\\)\\)`).test(css) }).toEqual({ step, scaled: true })
     }
   })

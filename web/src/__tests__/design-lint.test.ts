@@ -183,6 +183,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'off-scale-text',
+    why: 'type has one scale: text-meta, -subhead, -xs, -code, -sm, -title and text-stat for the one display number; Tailwind’s base, lg, xl and larger steps are unset and build nothing',
+    pattern: /(?<![\w-])(?:[\w-]+:)*text-(?:base|lg|xl|[2-9]xl|reading)(?![\w-])/g,
+    allow: {},
+  },
+  {
     name: 'blue-field-focus',
     why: 'a clicked text field shows focus with a stronger edge (the subtle text tone); a blue glow on every click is not native (the ring is for keyboard focus)',
     pattern: /(?:focus|focus-within|focus-visible):border-\(--focus-ring\)|(?:focus|focus-within):ring-(?:[1-9]|\(--focus-ring\))|(?<![\w:-])ring-\(--focus-ring\)\/\d+/g,

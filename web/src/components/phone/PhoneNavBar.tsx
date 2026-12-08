@@ -1,7 +1,7 @@
 /**
  * PhoneNavBar — a pushed screen's bar on a phone: ‹ and the parent's name
  * on the left, the title, the screen's actions on the right. The app
- * header's height (44px) under the safe area, a semibold ``text-base`` title.
+ * header's height (44px) under the safe area, a semibold ``text-title`` title.
  *
  * iOS centres the title: both sides grow from nothing by the same share
  * (``flex-1``) but never below their own content, and the title, which may
@@ -105,11 +105,11 @@ export function PhoneNavBar({ title, subtitle, back, leading, trailing, separato
           pair centres in the bar instead of crowding its edges. */}
       {largeTitle ? (
         // The large title is the heading; this one only echoes it.
-        <span aria-hidden="true" className="truncate text-base font-semibold text-(--color-text) opacity-0 transition-opacity duration-(--motion-fast) group-data-title-visible/bar:opacity-100">
+        <span aria-hidden="true" className="truncate text-title font-semibold text-(--color-text) opacity-0 transition-opacity duration-(--motion-fast) group-data-title-visible/bar:opacity-100">
           {title}
         </span>
       ) : (
-        <h1 className={cn('truncate text-base font-semibold text-(--color-text)', subtitle != null && 'leading-tight')}>{title}</h1>
+        <h1 className={cn('truncate text-title font-semibold text-(--color-text)', subtitle != null && 'leading-tight')}>{title}</h1>
       )}
       {subtitle != null && <div className="truncate text-meta leading-tight text-(--color-text-muted)">{subtitle}</div>}
     </div>

@@ -339,7 +339,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
             // A touch row's height; the shell's maximum-scale=1 keeps iOS
             // from zooming on focus at the phone's 15px. A tablet's popover
             // takes the 36px touch size.
-            touch ? 'h-(--phone-control) text-base' : 'h-8 text-sm pointer-coarse:h-9',
+            touch ? 'h-(--phone-control) text-sm' : 'h-8 text-sm pointer-coarse:h-9',
           )}
         />
       </div>

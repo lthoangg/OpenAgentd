@@ -66,12 +66,12 @@ they are.
 ## Stage type
 
 The system UI font and JetBrains Mono, as today. Weight and colour make
-hierarchy; four sizes and a mono.
+hierarchy; four sizes, a mono, and one display size for a number.
 
 | Step | Size | Used for |
 |---|---|---|
-| Title | 15 / 600 | Settings pages, dialogs, canvas documents |
-| Reading | 14.5, line 1.65 | Answers, plans |
+| Title | 15 / 600 (`text-title`, the `text-sm` step) | Settings pages, dialogs, canvas documents |
+| Stat | 21.7 / 600 (`text-stat`) | The one number a card is about: a Telemetry total, a sign-in code, a number to match |
 | Interface | 13 | Rows, buttons, menus, tabs |
 | Small | 12 | Times, counts, captions |
 | Mono | 12.5 | Code, paths, commands, step rows |

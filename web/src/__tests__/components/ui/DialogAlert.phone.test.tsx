@@ -78,13 +78,13 @@ describe('ConfirmDialog on a phone: an alert', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
   })
 
-  it('sets the title in the 17px semibold step and the message in the 13px caption step, centred', () => {
+  it('sets the title in the semibold Title step and the message in the caption step, centred', () => {
     setPlatform('MacIntel')
     phone()
     confirm()
     const title = screen.getByRole('heading', { name: 'Delete this chat?' })
-    // text-base is 17px on a phone (index.css), text-meta 13px.
-    expect(classes(title)).toEqual(expect.arrayContaining(['text-base', 'font-semibold']))
+    // On a phone text-title is the body step (15px at Default, 17px at Large), text-meta 12px.
+    expect(classes(title)).toEqual(expect.arrayContaining(['text-title', 'font-semibold']))
     const message = document.querySelector<HTMLElement>('[data-slot="dialog-description"]')!
     expect(classes(message)).toContain('text-meta')
     expect(classes(message)).not.toContain('text-sm')

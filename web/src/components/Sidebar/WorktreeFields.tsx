@@ -9,7 +9,7 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
 /** Names and branches are typed as code; 16px on a touch phone so iOS does not zoom. */
-const INPUT_CLASS = 'font-mono max-md:pointer-coarse:text-base'
+const INPUT_CLASS = 'font-mono'
 
 /** The branch the server gives a worktree named ``name`` when none is sent (``worktrees.rs``: slug, then ``openagentd/``). */
 export function defaultWorktreeBranch(name: string): string {

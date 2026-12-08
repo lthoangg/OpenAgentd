@@ -72,7 +72,7 @@ export function EditTaskForm({
       <div className={headerClass}>
         <div className="flex items-center gap-2">
           <div>
-            <h2 className="text-base font-semibold tracking-tight text-(--color-text)">Edit automation</h2>
+            <h2 className="text-title font-semibold tracking-tight text-(--color-text)">Edit automation</h2>
             {!hostTitled && <p className="text-meta leading-relaxed text-(--color-text-muted)">{task.name}</p>}
           </div>
         </div>

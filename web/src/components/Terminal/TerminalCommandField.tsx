@@ -63,8 +63,7 @@ export function TerminalCommandField({ onSubmit, inputRef }: TerminalCommandFiel
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="send"
-        // 16px on touch, or iOS zooms the page when the field takes focus.
-        className="h-9 flex-1 font-mono pointer-coarse:text-base"
+        className="h-9 flex-1 font-mono"
       />
       <Button
         type="submit"

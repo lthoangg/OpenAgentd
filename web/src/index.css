@@ -142,8 +142,12 @@
  * utility (``text-xs`` → ``calc(0.75rem * …)``), so the phone block below,
  * which redeclares these variables, would change nothing. Here a utility is
  * ``font-size: var(--text-xs)`` and the phone scale takes effect
- * (``phone-scale.test.ts`` compiles this file to hold it). */
+ * (``phone-scale.test.ts`` compiles this file to hold it).
+ *
+ * One scale: Tailwind's own steps are unset (``--text-*: initial``), so
+ * text-base, -lg, -xl and up build nothing (design-lint → off-scale-text). */
 @theme {
+    --text-*: initial;
     --text-meta: calc(0.6875rem * var(--oa-text-scale));
     /* A row's second line and status words: meta on desktop, 15px on a phone. */
     --text-subhead: calc(0.6875rem * var(--oa-text-scale));
@@ -152,26 +156,20 @@
     --text-code: calc(0.8125rem * var(--oa-text-scale));
     --text-sm: calc(0.875rem * var(--oa-text-scale));
     --text-sm--line-height: calc(1.25 / 0.875);
-    --text-base: calc(1rem * var(--oa-text-scale));
-    --text-base--line-height: calc(1.5 / 1);
-    --text-lg: calc(1.125rem * var(--oa-text-scale));
-    --text-lg--line-height: calc(1.75 / 1.125);
-    --text-xl: calc(1.25rem * var(--oa-text-scale));
-    --text-xl--line-height: calc(1.75 / 1.25);
-    --text-2xl: calc(1.5rem * var(--oa-text-scale));
-    --text-2xl--line-height: calc(2 / 1.5);
+    /* The one display size: a number that is the point of its card (a
+     * Telemetry total, a sign-in code, a number to match): 20px at Compact,
+     * 21.7px at Default. */
+    --text-stat: calc(1.25rem * var(--oa-text-scale));
+    --text-stat--line-height: calc(28 / 20);
     /* The phone's page title (Sessions, Servers): 28px bold under the
      * navigation bar, 26px at Compact, 34px at Large. Only a phone screen
      * uses it, so there is no desktop value. */
     --text-large-title: var(--oa-phone-title);
     --text-large-title--line-height: calc(41 / 34);
-    /* Stage type (design/redesign.md → Stage type), at the Default text
-     * size: Title 15, Reading 14.5. Written against Default (13/12) so
-     * Compact and Large move them by the same step as the rest. */
-    --text-title: calc(0.9375rem * var(--oa-text-scale) * 12 / 13);
+    /* Stage type (design/redesign.md → Stage type): a title is the UI step
+     * in weight 600, so it follows Text size and the phone scale with it. */
+    --text-title: var(--text-sm);
     --text-title--line-height: calc(20 / 15);
-    --text-reading: calc(0.90625rem * var(--oa-text-scale) * 12 / 13);
-    --text-reading--line-height: 1.65;
 }
 
 /* Text size (stores/useDisplayPrefsStore.ts, set before paint by
@@ -1812,8 +1810,6 @@ html[data-app-hidden="true"] *::after {
     --text-code: var(--oa-phone-subhead);
     --text-sm: var(--oa-phone-body);
     --text-sm--line-height: calc(22 / 17);
-    --text-base: var(--oa-phone-body);
-    --text-base--line-height: calc(22 / 17);
     --spacing-list-row: var(--oa-phone-row);
     --spacing-app-header: var(--oa-phone-header);
     /* Controls sized outside Button (sheet rows, bar buttons). */

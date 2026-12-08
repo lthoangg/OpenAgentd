@@ -38,7 +38,6 @@ describe('phone scale', () => {
   it('reads the phone steps for UI text and chat, second lines and code, and times', () => {
     expect(phone).toMatch(/--text-xs:\s*var\(--oa-phone-body\);/)
     expect(phone).toMatch(/--text-sm:\s*var\(--oa-phone-body\);/)
-    expect(phone).toMatch(/--text-base:\s*var\(--oa-phone-body\);/)
     expect(phone).toMatch(/--text-subhead:\s*var\(--oa-phone-subhead\);/)
     expect(phone).toMatch(/--text-code:\s*var\(--oa-phone-subhead\);/)
     expect(phone).toMatch(/--text-meta:\s*var\(--oa-phone-meta\);/)
@@ -112,7 +111,22 @@ describe('phone controls', () => {
  */
 describe('phone type utilities', () => {
   const base = fileURLToPath(new URL('../..', import.meta.url))
-  const STEPS = ['text-meta', 'text-subhead', 'text-xs', 'text-sm', 'text-base', 'text-code', 'text-large-title']
+  const STEPS = ['text-meta', 'text-subhead', 'text-xs', 'text-sm', 'text-title', 'text-stat', 'text-code', 'text-large-title']
+
+  // One scale: meta, subhead, xs, code, sm (= title) and one display size,
+  // stat. Tailwind's larger steps and the old 14.5px Reading made near
+  // duplicates (15 / 15.2 / 17.3px) that drifted per file.
+  it('builds no step off the scale', async () => {
+    const compiler = await compile(read('../../index.css'), { base, onDependency() {} })
+    const off = ['text-base', 'text-lg', 'text-xl', 'text-2xl', 'text-3xl', 'text-4xl', 'text-reading']
+    const out = compiler.build(off)
+    for (const name of off) expect({ name, built: new RegExp(`\\.${name}\\s*\\{`).test(out) }).toEqual({ name, built: false })
+  })
+
+  it('sets a title in the UI step, so it follows the phone scale, and a stat at the one display size', () => {
+    expect(css).toMatch(/--text-title:\s*var\(--text-sm\);/)
+    expect(css).toMatch(/--text-stat:\s*calc\(1\.25rem \* var\(--oa-text-scale\)\);/)
+  })
 
   // The variant's query has a comma (portrait or landscape phone). Written as
   // the shorthand, Tailwind split it there and read the landscape half as a

@@ -354,8 +354,8 @@ function DialogTitle({ className, ...props }: ComponentPropsWithRef<'h2'>) {
     <h2
       id={titleId}
       data-slot="dialog-title"
-      // A phone alert takes the iOS alert title (text-base is 17px there); a dialog the Title step.
-      className={cn('font-semibold', alert ? 'text-base leading-snug' : 'text-title leading-none', className)}
+      // The Title step; a phone alert wraps its title, as iOS does.
+      className={cn('font-semibold text-title', alert ? 'leading-snug' : 'leading-none', className)}
       {...props}
     />
   )

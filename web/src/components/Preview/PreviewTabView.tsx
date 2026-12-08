@@ -30,6 +30,7 @@ import {
 import { useToastStore } from '@/stores/useToastStore'
 import { type PreviewInfo, type PreviewTarget, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
@@ -670,9 +671,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   // While picking, a click no longer follows a link: say so, with the way out.
   const commentingLine = mode === 'inspect' && (
     <div role="status" className={cn('flex min-h-8 shrink-0 items-center gap-2 border-(--color-border-subtle) bg-(--bg-key) px-3 py-1 text-xs text-(--color-text-2)', phone ? 'order-last border-t' : 'border-b')}>
-      <MousePointerClick size={14} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
       <p className="min-w-0 flex-1 truncate">{phone ? 'Tap an element to comment' : 'Click an element to comment'}</p>
-      {!phone && <kbd aria-hidden="true" className="shrink-0 rounded-xs border border-(--color-border-subtle) bg-(--bg-card) px-1 py-0.5 font-mono text-meta text-(--color-text-muted)">Esc</kbd>}
+      {!phone && <span aria-hidden="true" className="contents"><Kbd tone="card">Esc</Kbd></span>}
       <Button type="button" size="xs" variant="secondary" className="shrink-0 pointer-coarse:h-9" onClick={() => setMode('browse')}>
         Done
       </Button>

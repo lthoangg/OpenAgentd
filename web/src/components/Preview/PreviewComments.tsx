@@ -10,6 +10,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { usePlatform } from '@/hooks/use-platform'
 import { cn } from '@/lib/utils'
 import { formatChord } from '@/lib/keyboard/chord'
+import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
+import { Kbd } from '@/components/ui/kbd'
 import { PREVIEW_COMMENT_MAX_CHARS, elementLabel, type PreviewComment } from './preview-comments'
 import type { ElementDescriptor } from './preview-protocol'
 
@@ -88,10 +90,10 @@ export function PreviewCommentComposer({
         <Button type="button" variant="quiet" size="xs" className="pointer-coarse:h-9" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" size="xs" className="gap-1.5 pointer-coarse:h-9" onClick={() => onAdd(text.trim())} disabled={!text.trim()}>
+        {/* The keys that add it from the box, beside the button; no keyboard to press them on, on touch. */}
+        <span aria-hidden="true" className="contents"><Kbd className="pointer-coarse:hidden">{formatChord({ key: 'Enter', mod: true }, os)}</Kbd></span>
+        <Button type="button" variant="primary" size="xs" className="pointer-coarse:h-9" aria-keyshortcuts={isPrimaryModifierOS(os) ? 'Meta+Enter' : 'Control+Enter'} onClick={() => onAdd(text.trim())} disabled={!text.trim()}>
           Add comment
-          {/* The keys that add it from the box; no keyboard to press them on, on touch. */}
-          <kbd aria-hidden="true" className="font-sans text-meta font-normal opacity-70 pointer-coarse:hidden">{formatChord({ key: 'Enter', mod: true }, os)}</kbd>
         </Button>
       </div>
     </div>

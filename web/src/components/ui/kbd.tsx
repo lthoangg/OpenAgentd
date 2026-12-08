@@ -14,11 +14,19 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
+/** The keycap's shape. Fill and ink come from a tone (or the caller), never both: `cn` does not merge. */
 export const KBD_CLASS =
-  'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-xs bg-(--bg-key) px-1 font-mono text-meta leading-none text-(--color-text-2)'
+  'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-xs px-1 font-mono text-meta leading-none'
 
-export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
-  return <kbd className={cn(KBD_CLASS, className)}>{children}</kbd>
+const KBD_TONE = {
+  /** On a card or the page. */
+  wash: 'bg-(--bg-key) text-(--color-text-2)',
+  /** On a strip that is already the wash. */
+  card: 'bg-(--bg-card) text-(--color-text-muted)',
+} as const
+
+export function Kbd({ children, className, tone = 'wash' }: { children: ReactNode; className?: string; tone?: keyof typeof KBD_TONE }) {
+  return <kbd className={cn(KBD_CLASS, KBD_TONE[tone], className)}>{children}</kbd>
 }
 
 export interface KeyHint {

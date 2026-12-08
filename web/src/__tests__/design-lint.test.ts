@@ -388,6 +388,17 @@ const RULES: Rule[] = [
     },
   },
   {
+    name: 'hand-kbd',
+    why: 'a key on screen is Kbd (a keycap), MenuShortcut (the end of a menu row) or KeyHints (a hint row), from ui/kbd; hand-made ones drew four keycap looks, one with a border',
+    pattern: /<kbd\b/g,
+    allow: {
+      // The primitives: Kbd and MenuShortcut.
+      'components/ui/kbd.tsx': 2,
+      // An option's number key, on KBD_CLASS, toned with the option's own fill.
+      'components/AskUser/QuestionCard.tsx': 1,
+    },
+  },
+  {
     name: 'curly-quote',
     why: 'UI text uses straight quotes and apostrophes (DESIGN.md → Rulebook 11), as the OS types them; curly ones in one string and straight in the next read as two voices',
     pattern: /[‘’“”]/g,

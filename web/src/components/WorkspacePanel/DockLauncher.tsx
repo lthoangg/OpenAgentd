@@ -9,6 +9,7 @@
  */
 import { Fragment, type KeyboardEvent } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { Kbd } from '@/components/ui/kbd'
 
 import type { OS } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
@@ -151,7 +152,7 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
               <span className="flex-1">{row.label}</span>
               {row.shortcut && (
                 // Phones have no keyboard to press it with.
-                <kbd aria-hidden="true" className="hidden font-mono text-meta text-(--color-text-subtle) md:inline">{row.shortcut}</kbd>
+                <span aria-hidden="true" className="contents"><Kbd className="max-md:hidden">{row.shortcut}</Kbd></span>
               )}
             </button>
           </Fragment>

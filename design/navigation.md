@@ -48,7 +48,9 @@ phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
 hidden, then workspace · session title; the canvas toggle on the right. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
-title. A delegated session's title is read-only, like its sidebar row. A narrow mouse window keeps the sidebar toggle,
+title. A delegated session's title is its handle (`agent#1`), never the
+message it was sent, and is read-only, like its sidebar row, which shows the
+handle alone. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
 ‹ Chats, the title, and canvas (Mobile shell). Tasks open from the command
 palette and the canvas. Every header

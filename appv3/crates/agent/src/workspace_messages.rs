@@ -390,7 +390,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
                 ));
             }
-            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, &req.message, req.reply, req.fork).await.map_err(err)?;
+            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork).await.map_err(err)?;
             if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
                 sf.insert("start".into(), json!(if req.fork { "fork" } else { "copy" }));
             }

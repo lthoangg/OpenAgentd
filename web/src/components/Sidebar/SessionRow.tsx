@@ -74,9 +74,11 @@ function build(parent: SessionResponse, child: SessionResponse, member: TeamMemb
   const workspace = child.workspace || member?.workspace || parent.workspace || ''
   const view = teamStatusView(member?.status, { running: child.running ?? member?.running, needsInput: child.needs_input === true })
   const rawTitle = child.title || member?.title || ''
-  // Older titles carry the handle as a prefix (``explorer#1: Map the code``);
-  // a title that merely has a colon in it is kept whole.
-  const title = rawTitle.replace(/^[\w.-]+#\d+:\s*/, '') || handle
+  // An agent is named by its handle. Its automatic title is the handle, or
+  // on older rows the handle and its task (``explorer#1: Map the code``);
+  // either way no second name shows. A title someone gave it (which may
+  // merely have a colon in it) shows after the handle.
+  const title = rawTitle === handle || /^[\w.-]+#\d+:/.test(rawTitle) ? '' : rawTitle
   const mark = view?.waiting ? 'needs_input' : view?.running ? 'running' : view?.tone === 'error' ? 'failed' : 'idle'
   return { session: { ...child, parent_session_id: parent.id, workspace, title: rawTitle || null }, handle, title, workspace, mark, word: view?.label ?? null }
 }
@@ -538,7 +540,7 @@ function SessionRowView({
               <div key={subId} className={`group/sub flex h-(--spacing-list-row) items-center rounded-control pr-1 ${listRowSurface(isSubCurrent)}`}>
                     <button
                       type="button"
-                      title={[`${sub.handle}: ${sub.title}`, sub.word].filter(Boolean).join(' · ')}
+                      title={[sub.title ? `${sub.handle}: ${sub.title}` : sub.handle, sub.word].filter(Boolean).join(' · ')}
                       data-sidebar-session=""
                       aria-current={isSubCurrent ? 'page' : undefined}
                       {...(isSubCurrent ? {} : sessionPrefetchProps(subId, sub.workspace))}
@@ -561,9 +563,11 @@ function SessionRowView({
                       <span className="max-w-[45%] shrink-0 truncate font-mono text-(--color-text)">
                         {sub.handle}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">
-                        {sub.title}
-                      </span>
+                      {sub.title && (
+                        <span className="min-w-0 flex-1 truncate">
+                          {sub.title}
+                        </span>
+                      )}
                     </button>
               <button
                 type="button"

@@ -450,13 +450,15 @@ describe('SessionRow count pills and child rows', () => {
       expect(button.className).toContain('h-(--spacing-list-row)')
       expect(button.className).toContain('text-xs')
       expect(button.className).not.toContain('h-6 ')
-      // The name is mono in ink; the title is regular, inheriting the row's text.
-      const [name, title] = Array.from(button.querySelectorAll<HTMLElement>(':scope > span')).slice(-2)
+      // The name is mono in ink; the title, where there is one, is regular,
+      // inheriting the row's text. An agent's row has its handle alone.
+      const words = Array.from(button.querySelectorAll<HTMLElement>(':scope > span')).filter((span) => span.textContent)
+      const [name, title] = words.length > 1 ? words.slice(-2) : [words[0], undefined]
       expect(name.className).not.toContain('font-medium')
       expect(name.className).toContain('font-mono')
       expect(name.className).toContain('text-(--color-text)')
-      expect(`${name.className} ${title.className}`).not.toContain('text-meta')
-      expect(`${name.className} ${title.className}`).not.toContain('font-semibold')
+      expect(`${name.className} ${title?.className ?? ''}`).not.toContain('text-meta')
+      expect(`${name.className} ${title?.className ?? ''}`).not.toContain('font-semibold')
     }
   })
 
@@ -551,10 +553,16 @@ describe('SessionRow delegated sessions and the team roster', () => {
     expect(calls[0][1]).toBe('/other/infra')
   })
 
-  it('keeps the title a session was given, and drops only the handle prefix older titles carry', () => {
-    open(parentOf([child({ title: 'Fix: the flaky test' }), child({ id: 'c2', agent_name: 'explorer#2', title: 'explorer#2: Map the code' })]))
+  it('names an agent by its handle alone, not by the message it was sent', () => {
+    open(parentOf([child({ title: 'explorer#1' }), child({ id: 'c2', agent_name: 'explorer#2', title: 'explorer#2: Map the code' })]))
+    expect(screen.getAllByText('explorer#1')).toHaveLength(1)
+    expect(screen.getByText('explorer#2').closest('button')?.textContent).toBe('explorer#2')
+    expect(screen.queryByText(/Map the code/)).toBeNull()
+  })
+
+  it('keeps a title someone gave the session, after the handle', () => {
+    open(parentOf([child({ title: 'Fix: the flaky test' })]))
     expect(screen.getByText('Fix: the flaky test')).toBeTruthy()
-    expect(screen.getByText('Map the code')).toBeTruthy()
   })
 
   it('shows an unknown link state as its own word instead of failing', () => {

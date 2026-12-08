@@ -129,7 +129,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     let child = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#1").await.unwrap().unwrap().session_id;
     let row = appv3_db::get_session(&pool, &child).await.unwrap().unwrap();
     assert_eq!((row.model.as_deref(), row.thinking_level.as_deref()), (Some("mock:lead"), Some("high")), "a copy runs its sender's model");
-    assert_eq!(row.title.as_deref(), Some("agent#1: Fix the bug on line 3"));
+    assert_eq!(row.title.as_deref(), Some("agent#1"));
     let copied: Vec<Value> =
         appv3_db::llm_window_rows(&pool, &child, true).await.unwrap().iter().filter_map(|r| r.extra_json()).filter(|e| e.get("forked_from").is_some()).collect();
     assert_eq!(copied.len(), 7, "the lead's two notes and its five rows: {copied:?}");

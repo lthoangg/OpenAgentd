@@ -18,9 +18,10 @@ pub const FORKED_FROM: &str = "forked_from";
 
 /// Create the row of a new delegated session of `sender` in `workspace` and
 /// open its link: the sender's model, thinking level and interaction mode,
-/// and, when `fork`, a copy of its conversation. `task` (the sender's own
-/// words) titles it. Returns the row's API id and the link's handle.
-pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, task: &str, reply: bool, fork: bool) -> anyhow::Result<(String, String)> {
+/// and, when `fork`, a copy of its conversation. Its handle (`agent#1`) is
+/// its title: the task is its first message, not its name. Returns the
+/// row's API id and the link's handle.
+pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool) -> anyhow::Result<(String, String)> {
     let sender_row = db::get_session(pool, sender).await?;
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
@@ -54,9 +55,7 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, task: 
     // on another folder that it moved there.
     workspace_note::transition(pool, &sid, AnnounceEvent::sync(workspace)).await?;
     let link = super::link(pool, sender, &sid, reply).await?;
-    let clean = task.split_whitespace().collect::<Vec<_>>().join(" ");
-    let title = format!("{}: {}", link.handle, clean.chars().take(60).collect::<String>());
-    db::update_session(pool, &sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(title)), ..Default::default() }).await?;
+    db::update_session(pool, &sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;
     Ok((sid, link.handle))
 }
 

@@ -76,7 +76,7 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     let link = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#1").await.unwrap().unwrap();
     let child = appv3_db::get_session(&pool, &link.session_id).await.unwrap().unwrap();
     assert_eq!(child.parent_session_id.as_deref().map(appv3_db::codec::api_uuid), Some(lead.clone()), "it lists under its lead");
-    assert_eq!((child.agent_name.as_deref(), child.title.as_deref()), (Some("agent#1"), Some("agent#1: Map every caller of parse().")));
+    assert_eq!((child.agent_name.as_deref(), child.title.as_deref()), (Some("agent#1"), Some("agent#1")));
     // A copy is its sender: its model and thinking level, its tools, its
     // first request says it is a copy, and it is not the lead's session.
     assert_eq!((child.model.as_deref(), child.thinking_level.as_deref()), (Some("mock:sender"), Some("high")));

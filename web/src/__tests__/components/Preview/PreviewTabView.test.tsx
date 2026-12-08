@@ -118,6 +118,15 @@ async function renderView(
   return { iframe, frameWindow, commands, onSendComments, onOpenTarget }
 }
 
+// A loaded page has 0.8 s to answer before it counts as having no script.
+// Tests that judge a load skip that grace instead of sitting it out.
+let grace: ReturnType<typeof useSkippableTimers> | null = null
+afterEach(() => {
+  grace?.restore()
+  grace = null
+})
+const skippableGrace = () => (grace = useSkippableTimers({ atLeast: 500 }))
+
 function fromPage(frameWindow: Window, data: Record<string, unknown>, origin = ORIGIN) {
   act(() => {
     window.dispatchEvent(new MessageEvent('message', { data: { ns: PREVIEW_NS, v: 1, ...data }, origin, source: frameWindow }))
@@ -725,7 +734,9 @@ describe('PreviewTabView', () => {
 
   it('names the missing script when the page never answers, and calls the tool Comment', async () => {
     const { iframe } = await renderView()
+    const timers = skippableGrace()
     fireEvent.load(iframe)
+    act(() => timers.skip(800))
     expect(await screen.findByText(/Comment tools and the console are unavailable on this page/, undefined, { timeout: 2000 })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back' }).getAttribute('aria-description')).toBe("Can't go back on this page: it did not load the OpenAgentd page script")
     expect(screen.getByRole('button', { name: 'Comment (unavailable on this page)' })).toBeTruthy()
@@ -742,25 +753,28 @@ describe('PreviewTabView', () => {
 
   it('keeps the tools when the page reloads again before the first load is judged', async () => {
     const { iframe, frameWindow, commands } = await renderView({ kind: 'url', url: 'http://localhost:5173/#features' })
+    const timers = skippableGrace()
     // Page 1: ready on DOMContentLoaded, then load, answered hello.
     fromPage(frameWindow, { type: 'ready', path: '/', title: 'A', status: 'ok' })
     fireEvent.load(iframe)
     fromPage(frameWindow, { type: 'ready', path: '/', title: 'A', status: 'ok' })
     // Page 2 (a dev-server full reload) lands inside the grace window.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    act(() => timers.skip(300))
     fromPage(frameWindow, { type: 'ready', path: '/#features', title: 'A', status: 'ok' })
     fireEvent.load(iframe)
     fromPage(frameWindow, { type: 'ready', path: '/#features', title: 'A', status: 'ok' })
     expect(commands.filter((c) => c.type === 'hello')).toHaveLength(2)
     // Past the first load's grace period and the second's.
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    act(() => timers.skip(1000))
     expect(screen.queryByText(/did not load the OpenAgentd page script/)).toBeNull()
     expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('says so when a loaded page never answers the inspector', async () => {
     const { iframe } = await renderView()
+    const timers = skippableGrace()
     fireEvent.load(iframe)
+    act(() => timers.skip(800))
     expect(await screen.findByText(/did not load the OpenAgentd page script/, undefined, { timeout: 2000 })).toBeTruthy()
     expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(true)
   })

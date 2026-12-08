@@ -123,5 +123,11 @@ declare module "bun:test" {
   export function setDefaultTimeout(ms: number): void
   export const mock: Mock
   export const spyOn: <T extends object, K extends keyof T>(obj: T, method: K) => MockInstance
+  /** Bun's fake clock: timers, intervals and ``Date.now`` move only when advanced. */
+  export const jest: {
+    useFakeTimers(): void
+    useRealTimers(): void
+    advanceTimersByTime(ms: number): void
+  }
   export const expect: Expect
 }

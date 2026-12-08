@@ -322,6 +322,10 @@ describe('preview inspector — agent commands', () => {
 
   it('clicks, fills, checks, selects, and submits with Enter', async () => {
     const doc = frame.document
+    // Each reply waits 250 ms for the page to settle; this test checks what
+    // the actions do, so the page's clock runs 25 times faster.
+    const pageSetTimeout = frame.setTimeout
+    frame.setTimeout = ((callback: () => void, ms?: number) => pageSetTimeout(callback, (ms ?? 0) / 25)) as typeof frame.setTimeout
     let clicks = 0
     let inputs = 0
     let submits = 0

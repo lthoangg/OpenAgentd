@@ -6,8 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
+import { useSkippableTimers } from '@/__tests__/fake-timers'
 
-import { codeFromReturn, deliverSignInCode, serverFromState, signInReturnTo, signInToMcpServer, waitForSignIn } from '@/lib/mcp-sign-in'
+import { codeFromReturn, deliverSignInCode, serverFromState, SIGN_IN_POLL_MS, signInReturnTo, signInToMcpServer, waitForSignIn } from '@/lib/mcp-sign-in'
 
 const server = setupServer()
 let originalFetch: typeof fetch | undefined
@@ -98,12 +99,22 @@ describe('signInToMcpServer', () => {
         return HttpResponse.json(polls < 2 ? { status: 'waiting' } : { status: 'done', server: { name: 'notion', state: 'ready' } })
       }),
     )
-    const p = signInToMcpServer('notion')
-    const st = await p
-    expect(popup.opener).toBeNull()
-    expect(popup.location.href).toBe('https://mcp.notion.com/authorize?x=1')
-    expect(String(returnTo).endsWith('/oauth-done.html')).toBe(true)
-    expect(st.state).toBe('ready')
+    // The pause between status reads is skipped, not waited out.
+    const timers = useSkippableTimers({ atLeast: SIGN_IN_POLL_MS })
+    try {
+      const p = signInToMcpServer('notion')
+      while (polls < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        timers.skip(SIGN_IN_POLL_MS)
+      }
+      const st = await p
+      expect(popup.opener).toBeNull()
+      expect(popup.location.href).toBe('https://mcp.notion.com/authorize?x=1')
+      expect(String(returnTo).endsWith('/oauth-done.html')).toBe(true)
+      expect(st.state).toBe('ready')
+    } finally {
+      timers.restore()
+    }
   })
 
   it('closes its window when the server connects without asking', async () => {

@@ -7,8 +7,17 @@ import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { usePressSlide, type PressSlideOptions } from '@/hooks/use-press-slide'
 import { LONG_PRESS_MS } from '@/hooks/use-long-press'
+import { useFakeTimers } from '../fake-timers'
 
 afterEach(cleanup)
+
+// A hold's wait runs on a stepped clock, not a real one.
+let stepped: ReturnType<typeof useFakeTimers> | null = null
+afterEach(() => {
+  stepped?.restore()
+  stepped = null
+})
+const steppedClock = () => (stepped = useFakeTimers())
 
 // Three 40px targets in a row: a 0–40, b 40–80, c 80–120 (y 0–40).
 function place(element: HTMLElement, left: number) {
@@ -119,36 +128,39 @@ describe('usePressSlide', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('fires a hold once on a still press where canHold allows, and reports it on release', async () => {
+  it('fires a hold once on a still press where canHold allows, and reports it on release', () => {
+    const clock = steppedClock()
     const onHold = mock(() => {})
     const onRelease = mock(() => {})
     render(<Harness onRelease={onRelease} onHold={onHold} canHold={(id) => id === 'c'} />)
 
     fireEvent.pointerDown(screen.getByText('c'), touch(100))
-    await act(() => new Promise((resolve) => setTimeout(resolve, LONG_PRESS_MS + 40)))
+    act(() => clock.tick(LONG_PRESS_MS + 40))
     expect(onHold).toHaveBeenCalledWith('c')
     fireEvent.pointerUp(screen.getByText('c'), touch(100))
     expect(onRelease).toHaveBeenCalledWith('c', { moved: false, held: true })
 
     fireEvent.pointerDown(screen.getByText('a'), touch(20))
-    await act(() => new Promise((resolve) => setTimeout(resolve, LONG_PRESS_MS + 40)))
+    act(() => clock.tick(LONG_PRESS_MS + 40))
     expect(onHold).toHaveBeenCalledTimes(1)
     fireEvent.pointerUp(screen.getByText('a'), touch(20))
   })
 
-  it('drops the hold once the finger moves', async () => {
+  it('drops the hold once the finger moves', () => {
+    const clock = steppedClock()
     const onHold = mock(() => {})
     render(<Harness onRelease={() => {}} onHold={onHold} />)
 
     fireEvent.pointerDown(screen.getByText('a'), touch(20))
     fireEvent.pointerMove(screen.getByText('a'), touch(60))
-    await act(() => new Promise((resolve) => setTimeout(resolve, LONG_PRESS_MS + 40)))
+    act(() => clock.tick(LONG_PRESS_MS + 40))
 
     expect(onHold).not.toHaveBeenCalled()
     fireEvent.pointerUp(screen.getByText('a'), touch(60))
   })
 
-  it('swallows the click a hold\'s release raises on a sheet outside the container, but not a new tap there', async () => {
+  it('swallows the click a hold\'s release raises on a sheet outside the container, but not a new tap there', () => {
+    const clock = steppedClock()
     // ✎'s hold opens an action sheet in a portal; its Cancel row lies under
     // the finger, and the release's click would close it.
     const onCancelRow = mock(() => {})
@@ -160,7 +172,7 @@ describe('usePressSlide', () => {
     )
     const c = screen.getByText('c')
     fireEvent.pointerDown(c, touch(100))
-    await act(() => new Promise((resolve) => setTimeout(resolve, LONG_PRESS_MS + 40)))
+    act(() => clock.tick(LONG_PRESS_MS + 40))
     fireEvent.pointerUp(c, touch(100))
     fireEvent.click(screen.getByText('Cancel'))
     expect(onCancelRow).not.toHaveBeenCalled()

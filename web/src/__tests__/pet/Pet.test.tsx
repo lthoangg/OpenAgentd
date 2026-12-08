@@ -374,12 +374,19 @@ describe('Pet', () => {
       at += SLEEP_AFTER_MS + 1000
       act(() => tickClock())
       expect(petEl()).toHaveClass('pet--sleep')
-      fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
-      fireEvent.pointerUp(petEl(), { clientX: 10, clientY: 10 })
-      expect(petEl()).toHaveClass('pet--hop')
-      await waitFor(() => expect(petEl()).not.toHaveClass('pet--hop'), { timeout: 3000 })
-      act(() => tickClock())
-      expect(petEl()).not.toHaveClass('pet--sleep')
+      const timers = useFakeTimers()
+      try {
+        fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
+        fireEvent.pointerUp(petEl(), { clientX: 10, clientY: 10 })
+        expect(petEl()).toHaveClass('pet--hop')
+        // Past the 1.7 s hop.
+        act(() => timers.tick(1800))
+        expect(petEl()).not.toHaveClass('pet--hop')
+        act(() => tickClock())
+        expect(petEl()).not.toHaveClass('pet--sleep')
+      } finally {
+        timers.restore()
+      }
     } finally {
       Date.now = realDateNow
       window.setInterval = realInterval
